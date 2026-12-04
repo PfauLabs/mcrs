@@ -6656,19 +6656,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_jukebox_song"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_core",
- "mcrs_minecraft_fixtures",
- "mcrs_minecraft_registries",
- "mcrs_minecraft_sound",
- "mcrs_minecraft_text",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "mcrs_minecraft_keys"
 version = "0.5.8"
 dependencies = [
@@ -7067,18 +7054,6 @@ name = "mcrs_minecraft_pack_file"
 version = "0.5.8"
 dependencies = [
  "mcrs_molang",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "mcrs_minecraft_painting_variant"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_core",
- "mcrs_minecraft_fixtures",
- "mcrs_minecraft_resource",
- "mcrs_minecraft_text",
  "serde",
  "serde_json",
 ]

@@ -131,7 +131,6 @@ sources:
   - crates/mcrs_minecraft_item_key/Cargo.toml
   - crates/mcrs_minecraft_item_stack/Cargo.toml
   - crates/mcrs_minecraft_item_table/Cargo.toml
-  - crates/mcrs_minecraft_jukebox_song/Cargo.toml
   - crates/mcrs_minecraft_keys/Cargo.toml
   - crates/mcrs_minecraft_lang/Cargo.toml
   - crates/mcrs_minecraft_light_color/Cargo.toml
@@ -154,7 +153,6 @@ sources:
   - crates/mcrs_minecraft_noise/Cargo.toml
   - crates/mcrs_minecraft_numeric/Cargo.toml
   - crates/mcrs_minecraft_pack_file/Cargo.toml
-  - crates/mcrs_minecraft_painting_variant/Cargo.toml
   - crates/mcrs_minecraft_particle/Cargo.toml
   - crates/mcrs_minecraft_physics/Cargo.toml
   - crates/mcrs_minecraft_player_holders/Cargo.toml
@@ -420,7 +418,6 @@ The original `mcrs_minecraft_engine` now assembles `EnginePlugin` and the code b
 | `mcrs_minecraft_item_stack` | The saved, wire and hashed forms of an item stack and of each item component | yes | - | - |
 | `mcrs_minecraft_item_table` | Item prototype tables, baking and item-name lookup | yes | - | - |
 | `mcrs_minecraft_item_tooltip` | The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills | yes | - | - |
-| `mcrs_minecraft_jukebox_song` | The JukeboxSong value of the jukebox song registry: its sound event, description, length in seconds and comparator output. | yes | - | - |
 | `mcrs_minecraft_lang` | A language file of the game: translation patterns by key, and the strict parser of their placeholders | yes | - | - |
 | `mcrs_minecraft_light_color` | Light colours of block states and the light a held item emits | yes | - | - |
 | `mcrs_minecraft_light_engine` | Block and sky light propagation over sections, without Bevy | yes | - | - |
@@ -434,7 +431,6 @@ The original `mcrs_minecraft_engine` now assembles `EnginePlugin` and the code b
 | `mcrs_minecraft_move_predict` | The movement checks with a world: the prediction of each client tick of a player from the physics model | yes | - | - |
 | `mcrs_minecraft_move_validate` | The movement checks without a world: one serverbound packet, and the stream of one connection | yes | - | - |
 | `mcrs_minecraft_noise` | Perlin, simplex, normal and blended noise and the interval and grid types they sample over | yes | - | - |
-| `mcrs_minecraft_painting_variant` | The value of the painting variant registry | yes | - | - |
 | `mcrs_minecraft_particle` | Particle types and their options as data packs and attributes write them | yes | - | - |
 | `mcrs_minecraft_pathfind` | Path type queries and ground node evaluation | yes | - | - |
 | `mcrs_minecraft_physics` | The entity physics kernel: boxes, block shapes, the collision algorithm, step-up and the move procedure | yes | - | - |
