@@ -5,7 +5,7 @@ use serde::ser::Impossible;
 
 use crate::node_hash::ArrayHash;
 use crate::node_hash::NodeHash;
-use crate::node_serializer::Unhashable;
+use crate::unhashable::Unhashable;
 
 pub(crate) fn array_hash<T: Serialize + ?Sized>(
     variant: &str,

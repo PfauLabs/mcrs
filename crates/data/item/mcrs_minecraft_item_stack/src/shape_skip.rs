@@ -2,10 +2,7 @@ use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 use crate::WireError;
-use crate::nbt_depth::LIST_TEMPLATE_LEVELS;
-use crate::nbt_depth::SLOT_TEMPLATE_LEVELS;
-use crate::wire_scan::scan_template;
-use crate::wire_value::read_var_int;
+use crate::var_int::read_var_int;
 
 #[derive(Clone, Copy)]
 pub(crate) struct ShapeSkip {
@@ -112,13 +109,5 @@ impl ShapeSkip {
             return Err(WireError::TooDeep);
         }
         Ok(Self { depth, ..self })
-    }
-
-    pub(crate) fn list_template(self, input: &mut &[u8]) -> Result<(), WireError> {
-        scan_template(input, self.depth, LIST_TEMPLATE_LEVELS)
-    }
-
-    pub(crate) fn slot_template(self, input: &mut &[u8]) -> Result<(), WireError> {
-        scan_template(input, self.depth, SLOT_TEMPLATE_LEVELS)
     }
 }

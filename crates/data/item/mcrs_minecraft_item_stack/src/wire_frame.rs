@@ -5,7 +5,7 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_wire::ErrorKind;
 
 use crate::WireError;
-use crate::wire::Entries;
+use crate::entries::Entries;
 use crate::wire_scan::Head;
 use crate::wire_scan::read_head;
 use crate::wire_scan::scan_stack;

@@ -1,6 +1,4 @@
 use alloc::vec::Vec;
-use core::error::Error;
-use core::fmt;
 
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use serde::Serialize;
@@ -11,6 +9,7 @@ use crate::array_serializer::array_hash;
 use crate::node_hash::ListHash;
 use crate::node_hash::MapEntry;
 use crate::node_hash::NodeHash;
+use crate::unhashable::Unhashable;
 
 pub(crate) fn hash_of<T: Serialize + ?Sized>(
     value: &T,
@@ -19,23 +18,6 @@ pub(crate) fn hash_of<T: Serialize + ?Sized>(
     value
         .serialize(NodeSerializer { entries })?
         .ok_or(Unhashable)
-}
-
-#[derive(Debug)]
-pub(crate) struct Unhashable;
-
-impl fmt::Display for Unhashable {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("the value has no node of the saved form")
-    }
-}
-
-impl Error for Unhashable {}
-
-impl ser::Error for Unhashable {
-    fn custom<T: fmt::Display>(_message: T) -> Self {
-        Self
-    }
 }
 
 type Node = Option<NodeHash>;

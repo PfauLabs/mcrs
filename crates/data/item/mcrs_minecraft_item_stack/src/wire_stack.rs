@@ -9,7 +9,7 @@ use mcrs_minecraft_wire::Encode;
 
 use crate::NameLookup;
 use crate::WireError;
-use crate::wire::Entries;
+use crate::entries::Entries;
 use crate::wire::read_wire;
 use crate::wire::read_wire_not_empty;
 use crate::wire::write_wire;

@@ -1,11 +1,9 @@
 use alloc::borrow::Cow;
-use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::num::NonZeroU8;
 use core::ops::RangeInclusive;
-use std::io::Cursor;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_item_component::ArgbColor;
@@ -100,9 +98,7 @@ use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
 use mcrs_minecraft_nbt::from_tag;
-use mcrs_minecraft_nbt::serializer::WriteAdaptor;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
@@ -115,18 +111,17 @@ use crate::NameLookup;
 use crate::NameTable;
 use crate::SavedError;
 use crate::SlotStack;
-use crate::check_saved_form::NOT_NEGATIVE;
-use crate::check_saved_form::OMINOUS_AMPLIFIER;
-use crate::check_saved_form::POSITIVE;
-use crate::check_saved_form::STACK_SIZE;
-use crate::nbt_depth::LIST_TEMPLATE_LEVELS;
-use crate::nbt_depth::SLOT_TEMPLATE_LEVELS;
-use crate::nbt_depth::STACK_LEVEL;
+use crate::fault::Fault;
+use crate::is_air::is_air;
+use crate::nbt_bytes::decode;
+use crate::nbt_bytes::encode;
 use crate::nbt_depth::check_nbt_depth;
+use crate::nbt_level::LIST_TEMPLATE_LEVELS;
+use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
+use crate::nbt_level::STACK_LEVEL;
 use crate::saved_form::DISPLAY_DEFAULT;
 use crate::saved_form::DISPLAY_HIDDEN;
 use crate::saved_form::DISPLAY_OVERRIDE;
-use crate::saved_form::Fault;
 use crate::saved_form::is_instrument_range;
 use crate::saved_form::is_use_duration;
 use crate::saved_form::saved_form;
@@ -138,6 +133,10 @@ use crate::saved_text::read_lore;
 use crate::saved_text::read_text;
 use crate::tag_number::TagNumber;
 use crate::tag_sink::TagSink;
+use crate::value_range::NOT_NEGATIVE;
+use crate::value_range::OMINOUS_AMPLIFIER;
+use crate::value_range::POSITIVE;
+use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
@@ -145,7 +144,6 @@ const ID: &str = "id";
 const COUNT: &str = "count";
 const COMPONENTS: &str = "components";
 const SLOT: &str = "Slot";
-const AIR: &str = "air";
 
 pub fn read_saved<L: NameLookup>(
     saved: &NbtCompound,
@@ -276,10 +274,6 @@ pub fn write_saved_with_slot<L: NameLookup>(
     Ok(saved)
 }
 
-pub(crate) fn is_air(item: ResourceLocation<'_>) -> bool {
-    item.namespace() == DEFAULT_NAMESPACE && item.path() == AIR
-}
-
 fn read_entry<L: NameLookup>(
     key: SavedKey<'_>,
     value: &NbtTag,
@@ -348,26 +342,6 @@ fn write_entry<L: NameLookup>(
         PatchEntry::Custom(_) => {}
     }
     Ok(())
-}
-
-fn encode(tag: &NbtTag) -> Result<Box<[u8]>, SavedError> {
-    let mut writer = WriteAdaptor::new(Vec::new());
-    tag.serialize(&mut writer)
-        .map_err(|_| SavedError::BadUndecodedBytes)?;
-    Ok(writer.into_inner().into_boxed_slice())
-}
-
-pub(crate) fn decode(bytes: &[u8]) -> Result<NbtTag, SavedError> {
-    let mut reader = NbtReadHelper::new(Cursor::new(bytes));
-    let tag = NbtTag::deserialize(&mut reader).map_err(|_| SavedError::BadUndecodedBytes)?;
-    let end = reader
-        .position()
-        .map_err(|_| SavedError::BadUndecodedBytes)?;
-    let is_whole = usize::try_from(end).is_ok_and(|end| end == bytes.len());
-    if matches!(tag, NbtTag::End) || !is_whole {
-        return Err(SavedError::BadUndecodedBytes);
-    }
-    Ok(tag)
 }
 
 pub(crate) fn read_value<L: NameLookup>(

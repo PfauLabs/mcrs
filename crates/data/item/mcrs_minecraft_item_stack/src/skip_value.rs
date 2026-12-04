@@ -1,12 +1,18 @@
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_nbt::MAX_DEPTH;
 
 use crate::WireError;
 use crate::any_names::AnyNames;
+use crate::entries::Entries;
+use crate::nbt_level::LIST_TEMPLATE_LEVELS;
+use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
+use crate::prefixed_value::prefixed_value;
 use crate::shape_skip::ShapeSkip;
-use crate::wire_scan::skip_component_map;
-use crate::wire_value::read_value_at;
+use crate::var_int::length;
+use crate::var_int::read_var_int;
+use crate::wire_read::read_value_at;
 
 const F32: usize = 4;
 const I32: usize = 4;
@@ -125,7 +131,7 @@ pub(crate) fn skip_value(
             skip.boolean(input)?;
             skip.list(input, consume_effect)
         }
-        UseRemainder | SulfurCubeContent => skip.list_template(input),
+        UseRemainder | SulfurCubeContent => list_template(skip, input),
         UseCooldown => {
             skip.bytes(input, F32)?;
             skip.optional(input, ShapeSkip::string)
@@ -166,7 +172,7 @@ pub(crate) fn skip_value(
         DyedColor => value(BuiltinKey::DyedColor, input),
         MapId => value(BuiltinKey::MapId, input),
         MapDecorations => value(BuiltinKey::MapDecorations, input),
-        ChargedProjectiles | BundleContents => skip.list(input, ShapeSkip::list_template),
+        ChargedProjectiles | BundleContents => skip.list(input, list_template),
         PotionContents => value(BuiltinKey::PotionContents, input),
         SuspiciousStewEffects => value(BuiltinKey::SuspiciousStewEffects, input),
         WritableBookContent => skip.list(input, |skip, input| {
@@ -203,13 +209,11 @@ pub(crate) fn skip_value(
         BannerPatterns => value(BuiltinKey::BannerPatterns, input),
         PotDecorations => {
             for _ in 0..4 {
-                skip.optional(input, ShapeSkip::slot_template)?;
+                skip.optional(input, slot_template)?;
             }
             Ok(())
         }
-        Container => skip.list(input, |skip, input| {
-            skip.optional(input, ShapeSkip::slot_template)
-        }),
+        Container => skip.list(input, |skip, input| skip.optional(input, slot_template)),
         BlockState => value(BuiltinKey::BlockState, input),
         Bees => value(BuiltinKey::Bees, input),
         ContainerLoot => value(BuiltinKey::ContainerLoot, input),
@@ -337,4 +341,58 @@ fn state_property(skip: ShapeSkip, input: &mut &[u8]) -> Result<(), WireError> {
         skip.optional(input, ShapeSkip::string)?;
         skip.optional(input, ShapeSkip::string)
     }
+}
+
+fn list_template(skip: ShapeSkip, input: &mut &[u8]) -> Result<(), WireError> {
+    scan_template(input, skip.depth, LIST_TEMPLATE_LEVELS)
+}
+
+fn slot_template(skip: ShapeSkip, input: &mut &[u8]) -> Result<(), WireError> {
+    scan_template(input, skip.depth, SLOT_TEMPLATE_LEVELS)
+}
+
+pub(crate) fn scan_template(input: &mut &[u8], depth: u32, levels: u32) -> Result<(), WireError> {
+    let depth = depth.saturating_add(levels);
+    if depth > MAX_DEPTH {
+        return Err(WireError::TooDeep);
+    }
+    read_var_int(input, WireError::of_frame)?;
+    read_var_int(input, WireError::of_frame)?;
+    scan_patch(input, Entries::Bare, depth)
+}
+
+pub(crate) fn scan_patch(input: &mut &[u8], entries: Entries, depth: u32) -> Result<(), WireError> {
+    let values = length(input)?;
+    let removals = length(input)?;
+    for _ in 0..values {
+        let component = read_type(input)?;
+        match entries {
+            Entries::Bare => skip_value(component, input, depth)?,
+            Entries::LengthPrefixed => {
+                let id = ComponentType(component.id().number());
+                prefixed_value(input, id, |value| skip_value(component, value, depth))?;
+            }
+        }
+    }
+    for _ in 0..removals {
+        read_type(input)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn skip_component_map(input: &mut &[u8], depth: u32) -> Result<(), WireError> {
+    let values = length(input)?;
+    for _ in 0..values {
+        let component = read_type(input)?;
+        skip_value(component, input, depth)?;
+    }
+    Ok(())
+}
+
+fn read_type(input: &mut &[u8]) -> Result<DataComponentType, WireError> {
+    let raw = read_var_int(input, WireError::of_frame)?;
+    u16::try_from(raw)
+        .ok()
+        .and_then(DataComponentType::from_protocol_id)
+        .ok_or(WireError::UnknownComponentType(raw))
 }

@@ -4,7 +4,7 @@ use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
-use crate::saved_form::Fault;
+use crate::fault::Fault;
 
 pub(crate) const TAG_MARKER: &str = "#";
 

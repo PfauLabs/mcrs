@@ -12,7 +12,6 @@ use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::BundleContents;
 use mcrs_minecraft_item_component::ChargedProjectiles;
-use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::ContainerLoot;
 use mcrs_minecraft_item_component::CustomData;
@@ -65,20 +64,14 @@ use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
-use crate::HashError;
 use crate::NameLookup;
 use crate::NameTable;
-use crate::SavedError;
-use crate::WireError;
-use crate::check_saved_form::NOT_NEGATIVE;
-use crate::check_saved_form::OMINOUS_AMPLIFIER;
-use crate::check_saved_form::POSITIVE;
-use crate::check_saved_form::STACK_SIZE;
-use crate::nbt_depth::LIST_TEMPLATE_LEVELS;
-use crate::nbt_depth::SLOT_TEMPLATE_LEVELS;
-use crate::nbt_depth::STACK_LEVEL;
-use crate::saved::decode;
-use crate::saved::is_air;
+use crate::fault::Fault;
+use crate::is_air::is_air;
+use crate::nbt_bytes::decode;
+use crate::nbt_level::LIST_TEMPLATE_LEVELS;
+use crate::nbt_level::SLOT_TEMPLATE_LEVELS;
+use crate::nbt_level::STACK_LEVEL;
 use crate::saved_sink::Field;
 use crate::saved_sink::KeyedEntry;
 use crate::saved_sink::Leaf;
@@ -86,6 +79,10 @@ use crate::saved_sink::MapKey;
 use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
+use crate::value_range::NOT_NEGATIVE;
+use crate::value_range::OMINOUS_AMPLIFIER;
+use crate::value_range::POSITIVE;
+use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 pub(crate) const DISPLAY_DEFAULT: &str = "default";
@@ -94,55 +91,6 @@ pub(crate) const DISPLAY_OVERRIDE: &str = "override";
 
 const DEFAULT_MINING_SPEED: f32 = 1.0;
 const DEFAULT_DAMAGE_PER_BLOCK: i32 = 1;
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) enum Fault {
-    BadValue(BuiltinKey),
-    OutOfRange(BuiltinKey),
-    UnnamedId {
-        component: BuiltinKey,
-        table: NameTable,
-    },
-    TooDeep,
-    WireValueOnly {
-        component: BuiltinKey,
-        component_type: ComponentType,
-    },
-}
-
-impl Fault {
-    pub(crate) fn into_saved(self) -> SavedError {
-        match self {
-            Self::BadValue(component) => SavedError::BadValue(component),
-            Self::OutOfRange(component) => SavedError::OutOfRange(component),
-            Self::UnnamedId { table, .. } => SavedError::UnnamedId(table),
-            Self::TooDeep => SavedError::TooDeep,
-            Self::WireValueOnly { component_type, .. } => SavedError::WireValueOnly(component_type),
-        }
-    }
-
-    pub(crate) fn into_hash(self) -> HashError {
-        match self {
-            Self::BadValue(component) => HashError::BadValue(component),
-            Self::OutOfRange(component) => HashError::OutOfRange(component),
-            Self::UnnamedId { component, table } => HashError::UnknownEntry { component, table },
-            Self::TooDeep => HashError::TooDeep,
-            Self::WireValueOnly { component_type, .. } => {
-                HashError::UndecodedComponent(component_type)
-            }
-        }
-    }
-
-    pub(crate) fn into_wire(self) -> WireError {
-        match self {
-            Self::BadValue(component) => WireError::BadValue(component),
-            Self::OutOfRange(component) => WireError::OutOfRange(component),
-            Self::UnnamedId { component, table } => WireError::UnknownEntry { component, table },
-            Self::TooDeep => WireError::TooDeep,
-            Self::WireValueOnly { component, .. } => WireError::BadValue(component),
-        }
-    }
-}
 
 pub(crate) fn saved_form<S: SavedSink, L: NameLookup>(
     value: &Builtin,

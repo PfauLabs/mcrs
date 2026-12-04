@@ -1,36 +1,23 @@
 use alloc::vec::Vec;
-use core::mem;
 
-use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
-use mcrs_minecraft_item_component::PatchEntry;
-use mcrs_minecraft_item_component::UndecodedWireValue;
 use mcrs_minecraft_nbt::NbtBudget;
-use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::NameLookup;
 use crate::NameTable;
 use crate::WireError;
 use crate::check_saved_form::check_saved_form;
-use crate::nbt_depth::STACK_LEVEL;
+use crate::entries::Entries;
+use crate::fault::Fault;
+use crate::is_air::is_air;
 use crate::nbt_depth::check_nbt_depth;
-use crate::saved::is_air;
-use crate::saved_form::Fault;
-use crate::wire_scan::prefixed_value;
-use crate::wire_value::put_length;
-use crate::wire_value::put_var_int;
-use crate::wire_value::read_value_at;
-use crate::wire_value::read_var_int;
-use crate::wire_value::write_value;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Entries {
-    Bare,
-    LengthPrefixed,
-}
+use crate::nbt_level::STACK_LEVEL;
+use crate::var_int::put_var_int;
+use crate::var_int::read_var_int;
+use crate::wire_read::read_patch;
+use crate::wire_write::write_patch;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],
@@ -63,10 +50,6 @@ pub fn write_wire_not_empty<L: NameLookup>(
         return Err(WireError::EmptyStack);
     }
     write_wire(Some(stack), names, output)
-}
-
-fn frame_length(input: &mut &[u8]) -> Result<usize, WireError> {
-    usize::try_from(read_var_int(input, WireError::of_frame)?).map_err(|_| WireError::Malformed)
 }
 
 pub(crate) fn read_frame<L: NameLookup>(
@@ -105,105 +88,6 @@ fn read_budgeted_frame<L: NameLookup>(
     }
     check_nbt_depth(stack.patch(), names).map_err(Fault::into_wire)?;
     Ok(Some(stack))
-}
-
-pub(crate) fn read_patch<L: NameLookup>(
-    input: &mut &[u8],
-    names: &L,
-    entries: Entries,
-    depth: u32,
-    stack: &mut ItemTemplate,
-) -> Result<(), WireError> {
-    let values = frame_length(input)?;
-    let removals = frame_length(input)?;
-    for _ in 0..values {
-        let component = read_type(input, names)?;
-        match entries {
-            Entries::Bare => read_bare_value(input, names, &component, depth),
-            Entries::LengthPrefixed => read_prefixed_value(input, names, &component),
-        }
-        .and_then(|entry| put_new(stack, entry, component.id))?;
-    }
-    read_removals(input, names, removals, stack)
-}
-
-#[inline(never)]
-fn read_removals<L: NameLookup>(
-    input: &mut &[u8],
-    names: &L,
-    removals: usize,
-    stack: &mut ItemTemplate,
-) -> Result<(), WireError> {
-    for _ in 0..removals {
-        let component = read_type(input, names)?;
-        let entry = match component.builtin {
-            Some(key) => PatchEntry::Removal(key),
-            None => PatchEntry::UndecodedRemoval(component.name.to_buf()),
-        };
-        put_new(stack, entry, component.id)?;
-    }
-    Ok(())
-}
-
-struct TypeRef<'names> {
-    id: ComponentType,
-    name: ResourceLocation<'names>,
-    builtin: Option<BuiltinKey>,
-}
-
-fn read_type<'names, L: NameLookup>(
-    input: &mut &[u8],
-    names: &'names L,
-) -> Result<TypeRef<'names>, WireError> {
-    let raw = read_var_int(input, WireError::of_frame)?;
-    let id = u16::try_from(raw).map_err(|_| WireError::UnknownComponentType(raw))?;
-    let name = names
-        .name(NameTable::ComponentType, id)
-        .ok_or(WireError::UnknownComponentType(raw))?;
-    Ok(TypeRef {
-        id: ComponentType(id),
-        name,
-        builtin: BuiltinKey::from_location(name),
-    })
-}
-
-fn read_bare_value<L: NameLookup>(
-    input: &mut &[u8],
-    names: &L,
-    component: &TypeRef<'_>,
-    depth: u32,
-) -> Result<PatchEntry, WireError> {
-    let unsupported = WireError::UnsupportedComponentType(component.id);
-    let key = component.builtin.ok_or(unsupported)?;
-    read_value_at(key, input, names, depth).map(PatchEntry::Value)
-}
-
-fn read_prefixed_value<L: NameLookup>(
-    input: &mut &[u8],
-    names: &L,
-    component: &TypeRef<'_>,
-) -> Result<PatchEntry, WireError> {
-    prefixed_value(input, component.id, |value| match component.builtin {
-        Some(key) => read_value_at(key, value, names, STACK_LEVEL).map(PatchEntry::Value),
-        None => Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-            component.id,
-            component.builtin,
-            mem::take(value),
-        ))),
-    })
-}
-
-fn put_new(
-    stack: &mut ItemTemplate,
-    entry: PatchEntry,
-    component: ComponentType,
-) -> Result<(), WireError> {
-    let before = stack.patch().len();
-    stack.put_entry(entry);
-    if stack.patch().len() == before {
-        return Err(WireError::RepeatedComponentType(component));
-    }
-    Ok(())
 }
 
 pub(crate) fn present<'stack, L: NameLookup, E>(
@@ -249,100 +133,4 @@ fn write_present<L: NameLookup>(
     put_var_int(output, i32::from(stack.count.get()));
     put_var_int(output, i32::from(stack.kind.0));
     write_patch(stack.patch(), names, entries, STACK_LEVEL, output)
-}
-
-pub(crate) fn write_patch<L: NameLookup>(
-    patch: &[PatchEntry],
-    names: &L,
-    entries: Entries,
-    depth: u32,
-    output: &mut Vec<u8>,
-) -> Result<(), WireError> {
-    if patch
-        .iter()
-        .any(|entry| matches!(entry, PatchEntry::Undecoded(_)))
-    {
-        return Err(WireError::SavedValueOnly);
-    }
-    put_length(output, patch.iter().filter(|entry| is_value(entry)).count())?;
-    put_length(
-        output,
-        patch.iter().filter(|entry| is_removal(entry)).count(),
-    )?;
-    for entry in patch {
-        if is_value(entry) {
-            put_var_int(output, type_id(entry, names)?);
-            match entries {
-                Entries::Bare => write_entry_value(entry, names, depth, output)?,
-                Entries::LengthPrefixed => write_prefixed_value(entry, names, depth, output)?,
-            }
-        }
-    }
-    for entry in patch {
-        if is_removal(entry) {
-            put_var_int(output, type_id(entry, names)?);
-        }
-    }
-    Ok(())
-}
-
-fn is_value(entry: &PatchEntry) -> bool {
-    matches!(entry, PatchEntry::Value(_) | PatchEntry::UndecodedWire(_))
-}
-
-fn is_removal(entry: &PatchEntry) -> bool {
-    matches!(
-        entry,
-        PatchEntry::Removal(_) | PatchEntry::UndecodedRemoval(_)
-    )
-}
-
-fn type_id<L: NameLookup>(entry: &PatchEntry, names: &L) -> Result<i32, WireError> {
-    let name = match entry {
-        PatchEntry::Value(value) => value.key().location().ok_or(WireError::UnregisteredType)?,
-        PatchEntry::Removal(key) => key.location().ok_or(WireError::UnregisteredType)?,
-        PatchEntry::UndecodedRemoval(name) => name.as_location(),
-        PatchEntry::UndecodedWire(value) => return Ok(i32::from(value.component().0)),
-        PatchEntry::Undecoded(_) | PatchEntry::Custom(_) => {
-            return Err(WireError::UnregisteredType);
-        }
-    };
-    names
-        .id(NameTable::ComponentType, name)
-        .map(i32::from)
-        .ok_or(WireError::UnregisteredType)
-}
-
-fn write_entry_value<L: NameLookup>(
-    entry: &PatchEntry,
-    names: &L,
-    depth: u32,
-    output: &mut Vec<u8>,
-) -> Result<(), WireError> {
-    match entry {
-        PatchEntry::Value(value) => write_value(value, names, depth, output),
-        PatchEntry::UndecodedWire(value) => {
-            output.extend_from_slice(value.bytes());
-            Ok(())
-        }
-        _ => Ok(()),
-    }
-}
-
-fn write_prefixed_value<L: NameLookup>(
-    entry: &PatchEntry,
-    names: &L,
-    depth: u32,
-    output: &mut Vec<u8>,
-) -> Result<(), WireError> {
-    let start = output.len();
-    write_entry_value(entry, names, depth, output)?;
-    let length = output.len().saturating_sub(start);
-    let before = output.len();
-    put_length(output, length)?;
-    let size = output.len().saturating_sub(before);
-    if let Some(tail) = output.get_mut(start..) {
-        tail.rotate_right(size);
-    }
-    Ok(())
 }
