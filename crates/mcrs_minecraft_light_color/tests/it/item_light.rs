@@ -14,13 +14,14 @@ use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_worldgen_fixtures::assets_dir;
 use proptest::prelude::*;
 
-use crate::corpus::{blocks, corpus, items};
+use crate::corpus::{blocks, items};
+use mcrs_minecraft_game_registries::test_corpus::read_json_directory;
 
 fn colours() -> &'static LightColors {
     static COLOURS: OnceLock<LightColors> = OnceLock::new();
     COLOURS.get_or_init(|| {
         LightColors::from_files(
-            corpus(mcrs_minecraft_light_color::colors::CORPUS_DIRECTORY),
+            read_json_directory(mcrs_minecraft_light_color::colors::CORPUS_DIRECTORY),
             blocks(),
             &test_registries()
                 .tags::<Block>()
@@ -34,7 +35,7 @@ fn shipped() -> &'static ItemLights {
     static LIGHTS: OnceLock<ItemLights> = OnceLock::new();
     LIGHTS.get_or_init(|| {
         ItemLights::from_files(
-            corpus(mcrs_minecraft_light_color::item::CORPUS_DIRECTORY),
+            read_json_directory(mcrs_minecraft_light_color::item::CORPUS_DIRECTORY),
             blocks(),
             items(),
             test_registries(),

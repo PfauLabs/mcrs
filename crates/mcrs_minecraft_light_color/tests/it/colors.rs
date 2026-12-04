@@ -9,7 +9,8 @@ use mcrs_minecraft_light_color::colors::{
 use mcrs_minecraft_worldgen_fixtures::{assets_dir, json_files};
 use mcrs_voxel::BlockStateId;
 
-use crate::corpus::{blocks, corpus};
+use crate::corpus::blocks;
+use mcrs_minecraft_game_registries::test_corpus::read_json_directory;
 
 fn block(id: &str) -> &'static BlockEntry {
     blocks()
@@ -60,7 +61,7 @@ fn light_colours_load_against_the_block_corpus() {
 
 fn shipped_colours_are_uniform_per_block_and_only_on_emitters() {
     let colours = LightColors::from_files(
-        corpus(CORPUS_DIRECTORY),
+        read_json_directory(CORPUS_DIRECTORY),
         blocks(),
         &test_registries()
             .tags::<Block>()

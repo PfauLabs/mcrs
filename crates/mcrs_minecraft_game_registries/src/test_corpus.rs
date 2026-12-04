@@ -46,7 +46,7 @@ fn corpus() -> &'static ((Blocks, Items), ItemTable) {
     })
 }
 
-fn read_json_directory(directory: &str) -> Vec<(String, Vec<u8>)> {
+pub fn read_json_directory(directory: &str) -> Vec<(String, Vec<u8>)> {
     let root = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets")).join(directory);
     let mut names: Vec<OsString> = fs::read_dir(&root)
         .expect("the corpus directory is readable")
