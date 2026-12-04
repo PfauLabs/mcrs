@@ -5852,7 +5852,6 @@ dependencies = [
  "image",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_core",
- "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_animation",
  "mcrs_minecraft_entity_model",

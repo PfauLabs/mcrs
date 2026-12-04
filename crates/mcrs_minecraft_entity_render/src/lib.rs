@@ -30,6 +30,8 @@ mod render_world;
 mod repository_pack;
 mod skin_image;
 mod slot_upload;
+#[cfg(test)]
+mod test_entity;
 mod variant_source;
 
 pub use counts_readback::EntityFrameCounts;

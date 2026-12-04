@@ -158,11 +158,11 @@ pub(crate) fn release_skin(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::{EntityLight, Placement};
+    use mcrs_minecraft_entity_visual::EntityLight;
 
     use super::*;
+    use crate::test_entity::living_entity;
     use crate::{EntityPack, EntityPasses, EntityRenderPlugin, EntitySlot, SlotArena};
 
     fn texture(identifier: &str) -> TextureImage {
@@ -206,12 +206,10 @@ mod tests {
             .insert_resource(assets);
         app.finish();
         app.insert_resource(EntityPasses::ON);
-        let player =
-            host_living_entity(EntityType::Player, Default::default(), Placement::default());
         let skin = || PlayerSkin(SkinImage::from_rgba(64, 64, vec![0; 64 * 64 * 4]).unwrap());
         let entity = app
             .world_mut()
-            .spawn((player.unwrap(), PlayerModel::Slim, skin()))
+            .spawn((living_entity(EntityType::Player), PlayerModel::Slim, skin()))
             .id();
         let layer = |app: &App| {
             let slot = app.world().get::<EntitySlot>(entity).unwrap().slot;

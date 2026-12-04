@@ -492,13 +492,12 @@ pub(crate) fn write_inputs(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::Placement;
 
     use super::*;
     use crate::records::CULL_VIEWS_SHIFT;
     use crate::slot_upload::SCATTER_FRESH;
+    use crate::test_entity::living_entity;
     use crate::{EntityPack, EntityPasses, EntityRenderPlugin, TextureImage};
 
     #[test]
@@ -516,11 +515,14 @@ mod tests {
             .insert_resource(assets);
         app.finish();
         app.insert_resource(EntityPasses::ON);
-        let pig = || host_living_entity(EntityType::Pig, Default::default(), Placement::default());
-        let world = app.world_mut().spawn(pig().unwrap()).id();
+        let world = app.world_mut().spawn(living_entity(EntityType::Pig)).id();
         let figure = app
             .world_mut()
-            .spawn((pig().unwrap(), EntityViews::FIGURE, FramePosed))
+            .spawn((
+                living_entity(EntityType::Pig),
+                EntityViews::FIGURE,
+                FramePosed,
+            ))
             .id();
         app.update();
         let slot = |app: &App, entity| app.world().get::<EntitySlot>(entity).unwrap().slot;
