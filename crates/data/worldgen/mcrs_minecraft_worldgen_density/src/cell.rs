@@ -288,7 +288,7 @@ impl CellBounds {
                 *value = corner;
             }
         }
-        for &id in self.terms.iter() {
+        for &id in &self.terms {
             let node = program.node(id);
             if matches!(node, Node::Interpolated { .. }) {
                 continue;

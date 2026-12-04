@@ -73,7 +73,7 @@ fn project_slot_icons(
         models: &models,
         registries: registries.as_deref().map(|registries| &**registries),
     };
-    for &stack in dirty.iter() {
+    for &stack in &dirty {
         let Some(value) = stacks.to_value(stack) else {
             continue;
         };

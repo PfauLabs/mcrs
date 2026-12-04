@@ -136,7 +136,7 @@ mod tests {
         ];
         for (json, states) in cases {
             let predicate: StatePropertiesPredicate = serde_json::from_str(json).unwrap();
-            for (state, expected) in states.iter() {
+            for (state, expected) in states {
                 assert_eq!(
                     predicate.matches_fluid(*state),
                     *expected,

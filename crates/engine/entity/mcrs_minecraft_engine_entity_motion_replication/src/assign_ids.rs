@@ -53,7 +53,7 @@ pub(crate) fn assign_ids(
         });
     }
     batch.sort_unstable_by_key(|newcomer| (newcomer.order, newcomer.index));
-    for newcomer in batch.iter() {
+    for newcomer in &batch {
         let entity = newcomer.entity;
         let Some(id) = ids.allocate() else {
             tracing::warn!(?entity, "the cell has no entity id left; the entity waits");

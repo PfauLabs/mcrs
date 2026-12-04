@@ -76,7 +76,7 @@ pub(crate) fn spawn_motions(
         });
     }
     batch.sort_unstable_by_key(|newcomer| (newcomer.sequence, newcomer.index));
-    for newcomer in batch.iter() {
+    for newcomer in &batch {
         let Ok((stack, dropped, launching, fixed)) = pending.get(newcomer.stack) else {
             continue;
         };

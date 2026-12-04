@@ -167,7 +167,7 @@ impl Debug for DirectionSet {
         let mut first = true;
         write!(f, "{:b}", self.0)?;
         write!(f, "[")?;
-        for direction in Direction::all().iter() {
+        for direction in &Direction::all() {
             if self.contains(*direction) {
                 if !first {
                     write!(f, ", ")?;

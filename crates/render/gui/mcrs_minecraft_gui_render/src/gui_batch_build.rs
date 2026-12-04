@@ -95,7 +95,7 @@ pub(crate) fn build_gui_batch(
         flat_start: None,
         has_glint: false,
     };
-    for slot in order.iter() {
+    for slot in &order {
         let Ok((_, layer, _)) = layers.get(slot.entity) else {
             continue;
         };
@@ -118,7 +118,7 @@ pub(crate) fn build_gui_batch(
             };
             decorations_buffer.clear();
             decorations(origin, &decorated, font, &mut *decorations_buffer);
-            for &decoration in decorations_buffer.iter() {
+            for &decoration in &decorations_buffer {
                 emitter.emit(decoration, None);
             }
         }

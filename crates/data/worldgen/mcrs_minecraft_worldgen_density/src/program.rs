@@ -2217,7 +2217,7 @@ mod tests {
 
         let mut accumulated = [0.0f32; 8];
         let mut value = bottom;
-        for slot in accumulated.iter_mut() {
+        for slot in &mut accumulated {
             *slot = value;
             value += step;
         }

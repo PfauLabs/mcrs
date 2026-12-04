@@ -1159,7 +1159,7 @@ fn prune(
     nodes.truncate(next);
     axes.truncate(next);
     ranges.truncate(next);
-    for node in nodes.iter_mut() {
+    for node in &mut nodes {
         remap_inputs(node, &map);
     }
     let roots = roots

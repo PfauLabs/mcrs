@@ -78,7 +78,7 @@ pub(crate) fn publish_motion(
         }
     }
     moved.sort_unstable();
-    for &subject in moved.iter() {
+    for &subject in &moved {
         let Ok((state, outcome, _, vitals, mut published)) = entities.get_mut(subject.entity)
         else {
             continue;

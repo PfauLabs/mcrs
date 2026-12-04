@@ -338,7 +338,7 @@ impl<R> Encode for WireSet<R> {
                 let max = i32::MAX as usize;
                 let len = i32::try_from(len).map_err(|_| ErrorKind::TooLong { len, max })?;
                 VarInt(len).encode(&mut w)?;
-                for id in ids.iter() {
+                for id in ids {
                     id.encode(&mut w)?;
                 }
                 Ok(())

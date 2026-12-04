@@ -20,7 +20,7 @@ pub(crate) fn rebuild_saved_monument_rooms(
     sections: Query<(Entity, &SectionPos), With<TakenFromStore>>,
     mut commands: Commands,
 ) {
-    for (&(_, column), (structures, _)) in landed.0.iter_mut() {
+    for (&(_, column), (structures, _)) in &mut landed.0 {
         if !rebuild_rooms(&mut structures.0, column, seed.0 as i64) {
             continue;
         }

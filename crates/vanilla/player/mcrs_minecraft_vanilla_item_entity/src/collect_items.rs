@@ -68,7 +68,7 @@ pub(crate) fn collect_items(
         };
         let bounds = Aabb::of_body(stepped.position, ITEM_SIZE, ITEM_SIZE);
         let owner = owner.map(|owner| owner.0);
-        for &(uuid, collector, reach) in sorted.iter() {
+        for &(uuid, collector, reach) in &sorted {
             if can_pick_up(item.pickup_delay, owner, uuid) && reach.intersects(&bounds) {
                 let stack = stepped.stack;
                 commands.queue(move |world: &mut World| {

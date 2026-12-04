@@ -42,7 +42,7 @@ pub(crate) fn publish_mob_attributes(
     }
     touched.sort_unstable();
     touched.dedup();
-    for touched in touched.iter() {
+    for touched in &touched {
         let subject = touched.subject;
         let Ok((published, attributes)) = mobs.get(subject.entity) else {
             continue;

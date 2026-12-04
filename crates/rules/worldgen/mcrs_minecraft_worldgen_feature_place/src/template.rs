@@ -891,7 +891,7 @@ pub fn place_template<W: WorldGenVolume>(
         .any(|p| matches!(p, CompiledProcessor::Capped { .. }));
 
     let mut processed = Vec::with_capacity(blocks.len());
-    for block in blocks.iter() {
+    for block in blocks {
         let template_pos = IVec3::from(block.pos.map(i32::from));
         let world_pos = transform(template_pos, p.mirror, p.rotation, p.pivot) + p.position;
         if !whole_piece && !inside(world_pos) {

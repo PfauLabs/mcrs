@@ -134,7 +134,7 @@ pub(crate) fn stages<'f>(
     for stage in Stage::ALL {
         let mut report = Report::default();
         let mut decoding = Vec::new();
-        for declaration in declarations.iter_mut() {
+        for declaration in &mut declarations {
             if declaration.stage != stage {
                 continue;
             }

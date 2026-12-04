@@ -62,7 +62,7 @@ impl<V: Hash + Eq + Copy + Send + Sync + 'static, const DIM: usize> VoxelPalette
         match &self.0 {
             Homogeneous(value) => f(*value),
             Heterogeneous(data) => {
-                for value in data.palette.iter() {
+                for value in &data.palette {
                     f(*value);
                 }
             }

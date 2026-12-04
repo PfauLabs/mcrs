@@ -106,7 +106,7 @@ impl NbtCompound {
                     None => target.child_tags.push((key.clone(), copy)),
                 }
             }
-            for (key, value) in target.child_tags.iter_mut() {
+            for (key, value) in &mut target.child_tags {
                 if let NbtTag::Compound(target_value) = value
                     && let Some(NbtTag::Compound(source_value)) = source.get(key)
                 {

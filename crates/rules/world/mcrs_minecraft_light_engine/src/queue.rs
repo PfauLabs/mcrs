@@ -72,7 +72,7 @@ impl<T> PriorityColumns<T> {
 
     pub fn reprioritize(&mut self, mut score: impl FnMut(ColumnPos) -> Priority) {
         self.order.clear();
-        for (column, (priority, _)) in self.columns.iter_mut() {
+        for (column, (priority, _)) in &mut self.columns {
             *priority = score(*column);
             self.order.insert((*priority, *column));
         }

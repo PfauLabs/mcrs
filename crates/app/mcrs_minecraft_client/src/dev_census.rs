@@ -53,7 +53,7 @@ pub fn census(
     traces.snapshot(&mut samples);
     let mut counts = [0usize; ColumnStage::ALL.len()];
     sent.clear();
-    for sample in samples.iter() {
+    for sample in &samples {
         counts[sample.stage as usize] += 1;
         if let Some(after) = sample.sent_after {
             sent.push(after);

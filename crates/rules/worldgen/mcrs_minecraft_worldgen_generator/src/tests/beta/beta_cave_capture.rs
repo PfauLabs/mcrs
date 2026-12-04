@@ -367,7 +367,7 @@ mod exhaustive {
                 .map(|_| Some((BlockPalette::default(), BiomePalette::default())))
                 .collect();
 
-            for fix_col in fixture_cols.iter() {
+            for fix_col in fixture_cols {
                 let (local_x, local_z) = (fix_col.wx - block_x, fix_col.wz - block_z);
                 write_pre_cave(&mut sections, &y_sections, fix_col, local_x, local_z);
             }
@@ -376,7 +376,7 @@ mod exhaustive {
             carve(&mut column, *cx, *cz, world_seed, &router, &table);
             column.write_back(&mut sections);
 
-            for fix_col in fixture_cols.iter() {
+            for fix_col in fixture_cols {
                 total_columns += 1;
                 let local_x = fix_col.wx - block_x;
                 let local_z = fix_col.wz - block_z;

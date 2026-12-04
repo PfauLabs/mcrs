@@ -15,7 +15,7 @@ impl AnswerLog {
         let thread = std::thread::Builder::new()
             .name("console-log".to_owned())
             .spawn(move || {
-                for answer in receive.iter() {
+                for answer in &receive {
                     write(&language, &answer);
                 }
             })?;

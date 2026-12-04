@@ -12,7 +12,7 @@ where
     fn encode(&self, mut w: impl Write) -> Result<()> {
         encode_len(self.len(), &mut w)?;
 
-        for pair in self.iter() {
+        for pair in self {
             pair.encode(&mut w)?;
         }
 

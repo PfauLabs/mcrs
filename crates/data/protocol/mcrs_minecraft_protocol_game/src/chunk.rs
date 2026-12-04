@@ -270,7 +270,7 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
             (bits as u8).encode(&mut w)?;
             let (palette, packed) = container.to_palette_and_packed_data(bits as u8);
             VarInt(palette.len() as i32).encode(&mut w)?;
-            for value in palette.iter() {
+            for value in &palette {
                 encode_registry_id((*value).into(), &mut w)?;
             }
             packed
@@ -285,7 +285,7 @@ pub fn encode_container<V: SectionEntry + Hash + Eq, const DIM: usize>(
             pack_from(bits, cells, |&value| u32::from(Into::<u16>::into(value)))
         }
     };
-    for word in packed.iter() {
+    for word in &packed {
         word.encode(&mut w)?;
     }
     Ok(())

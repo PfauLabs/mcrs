@@ -242,7 +242,7 @@ fn render(
     let mut off_map = 0usize;
     let mut slowest: Option<(ColumnPos, ColumnStage, Duration)> = None;
 
-    for sample in samples.iter() {
+    for sample in &samples {
         if let Some(count) = counts.get_mut(sample.stage as usize) {
             *count += 1;
         }
