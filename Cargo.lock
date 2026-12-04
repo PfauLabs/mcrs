@@ -5979,8 +5979,6 @@ dependencies = [
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
- "mcrs_minecraft_loot_condition",
- "mcrs_minecraft_loot_table",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_protocol",
