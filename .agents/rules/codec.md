@@ -20,7 +20,6 @@ paths:
   - "crates/data/item/mcrs_minecraft_enchantment/**"
   - "crates/rules/entity/mcrs_minecraft_damage/**"
   - "crates/**/mcrs_minecraft_worldgen*/**"
-  - "tools/mcrs_minecraft_worldgen_fixtures/**"
   - "crates/wire/mcrs_minecraft_protocol/**"
   - "crates/data/protocol/mcrs_minecraft_protocol_game/**"
   - "crates/wire/mcrs_minecraft_wire/**"

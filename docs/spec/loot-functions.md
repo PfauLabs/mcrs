@@ -92,8 +92,8 @@ it compares the state of the generator after an evaluation. Each draw thus has a
 ### 0.3 Artefacts cited
 
 - The data pack of the client jar: `data/minecraft/loot_table/` and
-  `data/minecraft/villager_trade/`. `tools/mcrs_minecraft_fixtures` installs it. The data pack has
-  no entry of the registry `minecraft:item_modifier`.
+  `data/minecraft/villager_trade/`. `crates/data/registry/mcrs_minecraft_fixtures` installs it.
+  The data pack has no entry of the registry `minecraft:item_modifier`.
 
 The vanilla data pack uses these 23 types: `apply_bonus`, `copy_components`, `copy_state`,
 `discard`, `enchant_randomly`, `enchant_with_levels`, `enchanted_count_increase`,

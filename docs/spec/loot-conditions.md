@@ -93,7 +93,7 @@ The reference that the author read is the game version above. Each rule states i
 - The data pack of the client jar: `data/minecraft/predicate/` (3 entries),
   `data/minecraft/context_int_provider/` and `data/minecraft/context_float_provider/`, and the
   conditions inside `data/minecraft/loot_table/`, `advancement/` and `enchantment/`.
-  `tools/mcrs_minecraft_fixtures` installs it.
+  `crates/data/registry/mcrs_minecraft_fixtures` installs it.
 
 The vanilla data pack uses these condition types: `all_of`, `any_of`, `inverted`,
 `random_chance`, `random_chance_with_enchanted_bonus`, `entity_properties`, `killed_by_player`,

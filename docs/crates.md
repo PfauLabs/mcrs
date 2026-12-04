@@ -106,6 +106,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_carver`: Cave and canyon carvers
 - `mcrs_minecraft_worldgen_density`: Density functions, their compiler and evaluator, the noise router and the aquifer
 - `mcrs_minecraft_worldgen_feature`: Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place
+- `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
 - `mcrs_minecraft_worldgen_structure`: Structures, structure sets, template pools, jigsaw assembly and structure placement
 - `mcrs_minecraft_worldgen_surface`: Surface rules: the material rule compiler and evaluator
 
@@ -122,6 +123,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value and its keys
 - `mcrs_minecraft_enchantment`: The enchantment file and the keys of the enchantment registries
 - `mcrs_minecraft_environment`: Environment attributes, timelines and world clocks
+- `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, with their entries and tags
@@ -344,11 +346,9 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
-- `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
 - `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
-- `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
 - `mcrs_molang_corpus`: Extracts the Molang expressions of Bedrock packs and reports aggregate statistics
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

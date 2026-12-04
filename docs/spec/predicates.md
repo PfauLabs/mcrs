@@ -77,8 +77,8 @@ defines it.
 
 - The data pack of the client jar: `data/minecraft/predicate/`, `data/minecraft/loot_table/`,
   `data/minecraft/advancement/` and `data/minecraft/enchantment/`.
-  `tools/mcrs_minecraft_fixtures` installs it. These files show which predicates the game uses.
-  They do not show a result.
+  `crates/data/registry/mcrs_minecraft_fixtures` installs it.
+  These files show which predicates the game uses. They do not show a result.
 - The generated block definitions of this repository: `assets/mcrs/block_definition/`.
   `cargo run -p mcrs_minecraft_update` writes them. They list the values of each property of each
   block, in the order of the block report (PRED-BLK-009).
