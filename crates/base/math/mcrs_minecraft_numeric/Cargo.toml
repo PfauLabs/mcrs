@@ -11,9 +11,3 @@ doctest = false
 workspace = true
 
 [dependencies]
-
-[dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true
-serde.workspace = true
-serde_json.workspace = true
-sha2.workspace = true

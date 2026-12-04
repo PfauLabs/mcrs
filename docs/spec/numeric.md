@@ -28,7 +28,7 @@ architecture, a module or a name of a function.
 - **Wrapping integer step**: an i32 addition, subtraction or multiplication that keeps the low
   32 bits of the exact result.
 - **Same zero**: a zero with the same sign as the input zero.
-- **Numeric artefact**: the file `crates/base/math/mcrs_minecraft_numeric/tests/fixtures/vanilla/numeric.json`.
+- **Numeric artefact**: the file `crates/wire/mcrs_minecraft_fixtures/tests/fixtures/vanilla/numeric.json`.
   The task `dumpNumeric` of `tools/vanilla-oracle` writes it. Each float in it is the hex text
   of its bits, big-endian: 8 digits for an f32, 16 digits for an f64. Each integer is decimal
   text.

@@ -5936,8 +5936,10 @@ name = "mcrs_minecraft_fixtures"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_core",
+ "mcrs_minecraft_numeric",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.18",
 ]
 
@@ -6868,12 +6870,6 @@ dependencies = [
 [[package]]
 name = "mcrs_minecraft_numeric"
 version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_fixtures",
- "serde",
- "serde_json",
- "sha2",
-]
 
 [[package]]
 name = "mcrs_minecraft_pack_file"
