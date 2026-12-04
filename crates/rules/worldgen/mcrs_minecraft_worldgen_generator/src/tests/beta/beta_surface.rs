@@ -237,14 +237,12 @@ fn beta_terrain_height_matches_back2beta_oracle() {
         let delta = rust_y - corpus_y;
 
         table_rows.push(format!(
-            "  ({:+5},{:+5})  corpus_top={:3}  rust_top={:3}  delta={:+4}",
-            wx, wz, corpus_y, rust_y, delta
+            "  ({wx:+5},{wz:+5})  corpus_top={corpus_y:3}  rust_top={rust_y:3}  delta={delta:+4}"
         ));
 
         if rust_top != corpus_top {
             failures.push(format!(
-                "column ({},{}) rust_stone_top={:?} != corpus_terrain_top={:?}",
-                wx, wz, rust_top, corpus_top
+                "column ({wx},{wz}) rust_stone_top={rust_top:?} != corpus_terrain_top={corpus_top:?}"
             ));
         }
     }
@@ -252,7 +250,7 @@ fn beta_terrain_height_matches_back2beta_oracle() {
     println!("\n=== Terrain-top Y diagnostic (seed 12345) ===");
     println!("  {:^11}   corpus_top   rust_top   delta", "(wx,wz)");
     for row in &table_rows {
-        println!("{}", row);
+        println!("{row}");
     }
 
     assert!(

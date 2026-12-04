@@ -379,7 +379,7 @@ fn variables(out: &mut String, corpus: &Corpus) {
     }
     let list: Vec<String> = by_rate
         .iter()
-        .map(|((domain, class), count)| format!("{domain:?} {} {count}", class))
+        .map(|((domain, class), count)| format!("{domain:?} {class} {count}"))
         .collect();
     let _ = writeln!(
         out,

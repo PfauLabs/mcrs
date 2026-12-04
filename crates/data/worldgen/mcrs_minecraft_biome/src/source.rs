@@ -283,14 +283,12 @@ mod tests {
         assert_eq!(
             seen.len(),
             11,
-            "Expected all 11 land buckets to be reachable, got {:?}",
-            seen
+            "Expected all 11 land buckets to be reachable, got {seen:?}"
         );
         for expected in 0u8..=10 {
             assert!(
                 seen.contains(&expected),
-                "Bucket with discriminant {} is not reachable from the 64x64 table",
-                expected
+                "Bucket with discriminant {expected} is not reachable from the 64x64 table"
             );
         }
     }

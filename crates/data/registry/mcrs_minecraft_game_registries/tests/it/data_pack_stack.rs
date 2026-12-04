@@ -78,7 +78,7 @@ fn a_pack_directory_the_loader_cannot_read_is_reported_and_not_loaded() {
                 matches!(diagnostic, Diagnostic::Pack(PackDiagnostic::UnavailablePack { pack, .. }) if pack == "file/zz_test")
             })
             .collect();
-        assert_eq!(reported.len(), 1, "{case}: {:?}", diagnostics);
+        assert_eq!(reported.len(), 1, "{case}: {diagnostics:?}");
         assert_eq!(reported[0].level(), Level::Warning, "{case}");
     }
 }

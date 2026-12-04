@@ -131,10 +131,7 @@ fn play_login_targets_host_anchor() {
                 "PlayerLogin target must be the session, not an entity of either world"
             );
         }
-        other => panic!(
-            "PlayerLogin target must be SinglePlayer(session), got {:?}",
-            other
-        ),
+        other => panic!("PlayerLogin target must be SinglePlayer(session), got {other:?}"),
     }
 }
 

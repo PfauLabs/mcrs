@@ -215,7 +215,7 @@ fn biome_tag_mask<T, R>(
     key: TagKey<'static, Biome>,
 ) -> Result<BiomeMask, String> {
     biome_mask(inputs, &KeySet::Tag(key.into()))
-        .map_err(|_| format!("{owner}: names the biome tag #{}, which is not loaded", key))
+        .map_err(|_| format!("{owner}: names the biome tag #{key}, which is not loaded"))
 }
 
 fn freeze_pools<'a, T, R>(

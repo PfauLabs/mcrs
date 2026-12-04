@@ -501,8 +501,7 @@ fn a_pack_directory_without_a_namespace_has_no_files() {
             diagnostic,
             Diagnostic::Pack(PackDiagnostic::UnavailablePack { pack, .. }) if pack == "file/zz_empty"
         )),
-        "{:?}",
-        diagnostics
+        "{diagnostics:?}"
     );
 }
 

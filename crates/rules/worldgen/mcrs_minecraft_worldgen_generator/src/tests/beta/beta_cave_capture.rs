@@ -396,7 +396,7 @@ mod exhaustive {
                 .map(|(wx, wz, diffs)| {
                     let first_diff = diffs
                         .first()
-                        .map(|(y, got, want)| format!("Y={} got={} want={}", y, got, want))
+                        .map(|(y, got, want)| format!("Y={y} got={got} want={want}"))
                         .unwrap_or_default();
                     format!(
                         "  ({:+5},{:+5}): {} block mismatches [{}]",
@@ -432,13 +432,12 @@ mod exhaustive {
         let count = count_rng_draws_for_chunk(0, 0, 12345);
 
         if DRAW_COUNT_CHUNK_0_0_SEED_12345 == 0 {
-            println!("DRAW COUNT PIN (chunk 0,0 seed 12345): {}", count);
+            println!("DRAW COUNT PIN (chunk 0,0 seed 12345): {count}");
             assert!(count > 0, "carver must consume RNG draws");
         } else {
             assert_eq!(
                 count, DRAW_COUNT_CHUNK_0_0_SEED_12345,
-                "LegacyRandom draw count for chunk (0,0) at seed 12345 changed: expected {}, got {}",
-                DRAW_COUNT_CHUNK_0_0_SEED_12345, count,
+                "LegacyRandom draw count for chunk (0,0) at seed 12345 changed: expected {DRAW_COUNT_CHUNK_0_0_SEED_12345}, got {count}",
             );
         }
     }

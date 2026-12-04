@@ -284,13 +284,11 @@ mod exhaustive {
                 let first_block = m
                     .block_mismatches
                     .first()
-                    .map(|(y, gid, fid, band)| {
-                        format!("Y={} band={} gen={} fix={}", y, band, gid, fid)
-                    })
+                    .map(|(y, gid, fid, band)| format!("Y={y} band={band} gen={gid} fix={fid}"))
                     .unwrap_or_default();
                 let biome_s = m
                     .biome_mismatch
-                    .map(|(g, f)| format!(", biome gen={} fix={}", g, f))
+                    .map(|(g, f)| format!(", biome gen={g} fix={f}"))
                     .unwrap_or_default();
                 format!(
                     "  ({:+5},{:+5}) {} block mismatches [{}{}]",
@@ -332,24 +330,21 @@ mod exhaustive {
 
         let cause_note = if bedrock_count > 0 {
             format!(
-                "LIKELY CAUSE: RNG-order or surface-pass bug ({} bedrock-band mismatches — \
+                "LIKELY CAUSE: RNG-order or surface-pass bug ({bedrock_count} bedrock-band mismatches — \
              bedrock is placed by the same LegacyRandom stream as the surface; \
-             wrong draw order corrupts both)",
-                bedrock_count
+             wrong draw order corrupts both)"
             )
         } else if biome_count > 0 {
             format!(
                 "LIKELY CAUSE: Climate-sampling or biome-algorithm divergence \
-             ({} biome mismatches)",
-                biome_count
+             ({biome_count} biome mismatches)"
             )
         } else {
             format!(
-                "LIKELY CAUSE: Genuine f32 zero-crossing drift ({} surface-band-only \
+                "LIKELY CAUSE: Genuine f32 zero-crossing drift ({surface_only_count} surface-band-only \
              mismatches, no bedrock or biome failures — sparse f32 accumulation error \
              expected near terrain boundary; consider widening band or f64 path \
-             after user review)",
-                surface_only_count
+             after user review)"
             )
         };
 
@@ -454,9 +449,7 @@ mod exhaustive {
 
         assert!(
             mismatched * 1280 <= total_columns,
-            "parity gate: {} mismatches / {} columns exceeds 1-per-1280 threshold",
-            mismatched,
-            total_columns
+            "parity gate: {mismatched} mismatches / {total_columns} columns exceeds 1-per-1280 threshold"
         );
     }
 
@@ -477,8 +470,7 @@ mod exhaustive {
 
             if gen_id != expected_biome_id {
                 failures.push(format!(
-                    "  ({:+4},{:+4}): expected biome_id={} got {} (temp={:.6} rain={:.6})",
-                    wx, wz, expected_biome_id, gen_id, temp, rain
+                    "  ({wx:+4},{wz:+4}): expected biome_id={expected_biome_id} got {gen_id} (temp={temp:.6} rain={rain:.6})"
                 ));
             }
         }
