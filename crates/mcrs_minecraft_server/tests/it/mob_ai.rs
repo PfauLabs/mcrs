@@ -1,7 +1,6 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_brain::{BrainState, MobAi};
 use mcrs_minecraft_entity::EntityTypeData;
@@ -10,6 +9,7 @@ use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaMobBrainPlugin};
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
 
 use crate::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

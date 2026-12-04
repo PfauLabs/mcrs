@@ -1,7 +1,6 @@
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
@@ -10,6 +9,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::TextContent;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
 
 use crate::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

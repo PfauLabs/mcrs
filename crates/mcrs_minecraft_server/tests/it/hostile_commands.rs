@@ -1,11 +1,11 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::{Color, TextContent};
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
 
 use crate::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

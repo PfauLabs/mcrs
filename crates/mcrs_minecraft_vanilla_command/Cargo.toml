@@ -1,5 +1,5 @@
 [package]
-name = "mcrs_minecraft_command_vanilla"
+name = "mcrs_minecraft_vanilla_command"
 description = "The vanilla commands execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write"
 version.workspace = true
 edition.workspace = true

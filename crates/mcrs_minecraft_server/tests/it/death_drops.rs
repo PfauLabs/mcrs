@@ -5,7 +5,6 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity_motion::MotionId;
@@ -35,6 +34,7 @@ use mcrs_minecraft_server::{
     VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaItemPlugin, VanillaRespawnPlugin,
 };
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
 
 use crate::commands::load_stone_column;
 use crate::host_app::{self, Arrival, PlayServer};

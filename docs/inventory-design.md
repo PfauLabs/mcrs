@@ -349,7 +349,7 @@ The edge keeps the stack network ids in a component of the connection (ITX-BED-0
 `RequestResult` with its own source and sends the answer. It reads `SlotChanged` to give a new
 network id to each changed slot.
 
-**Commands `give`, `clear`, `item`.** Crate: `mcrs_minecraft_command_vanilla` over `give`,
+**Commands `give`, `clear`, `item`.** Crate: `mcrs_minecraft_vanilla_command` over `give`,
 `clear_items`, `put_at` and `load_inventory`. They need a specification first.
 
 # 6. The tick: input, cancel point, change source, sync

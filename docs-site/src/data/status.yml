@@ -114,7 +114,7 @@
     ru: "Диалект команд Bedrock не реализован. У команды swing есть спецификация и поддержка в движке, но она не зарегистрирована. У заморозки тиков и чтения данных остались недоработки."
   state: partial
   issues: [285, 667, 1072, 1101]
-  evidence: "crates/mcrs_minecraft_server/tests/it/commands.rs; crates/mcrs_minecraft_server/tests/it/attribute_command.rs; crates/mcrs_minecraft_server/tests/it/op_level.rs; crates/mcrs_minecraft_command_engine/src/command_tree.rs; crates/mcrs_minecraft_command_vanilla/src/plugin.rs; crates/mcrs_minecraft_command_vanilla/src/data.rs; crates/mcrs_minecraft_command_vanilla/src/list.rs; crates/mcrs_minecraft_command_vanilla/src/world/tick.rs"
+  evidence: "crates/mcrs_minecraft_server/tests/it/commands.rs; crates/mcrs_minecraft_server/tests/it/attribute_command.rs; crates/mcrs_minecraft_server/tests/it/op_level.rs; crates/mcrs_minecraft_command_engine/src/command_tree.rs; crates/mcrs_minecraft_vanilla_command/src/plugin.rs; crates/mcrs_minecraft_vanilla_command/src/data.rs; crates/mcrs_minecraft_vanilla_command/src/list.rs; crates/mcrs_minecraft_vanilla_command/src/world/tick.rs"
   verified: 2026-11-30
 
 - id: entities

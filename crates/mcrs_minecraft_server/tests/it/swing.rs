@@ -4,7 +4,6 @@ use bevy_time::TimeUpdateStrategy;
 use bytes::Bytes;
 use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
@@ -39,6 +38,7 @@ use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaItemPlugin, VanillaSwingPlugin,
 };
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_voxel::BlockPos;
 
 use crate::commands::load_stone_column;

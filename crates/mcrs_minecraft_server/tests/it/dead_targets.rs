@@ -1,6 +1,5 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_nbt::tag::NbtTag;
@@ -12,6 +11,7 @@ use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
 };
 use mcrs_minecraft_text::TranslateArg;
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
 
 use crate::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

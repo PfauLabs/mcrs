@@ -154,7 +154,6 @@ module-cycle mcrs_minecraft_client_widget::tab,mcrs_minecraft_client_widget::tab
 module-cycle mcrs_minecraft_client_widget::widgets,mcrs_minecraft_client_widget::widgets_draw,mcrs_minecraft_client_widget::widgets_edit,mcrs_minecraft_client_widget::widgets_focus
 module-cycle mcrs_minecraft_command::permission,mcrs_minecraft_command::source
 module-cycle mcrs_minecraft_command_argument_vanilla::entity::bounds,mcrs_minecraft_command_argument_vanilla::entity::option_map,mcrs_minecraft_command_argument_vanilla::entity::options,mcrs_minecraft_command_argument_vanilla::entity::scalar_option,mcrs_minecraft_command_argument_vanilla::entity::selector,mcrs_minecraft_command_argument_vanilla::entity::type_option
-module-cycle mcrs_minecraft_command_vanilla::execute,mcrs_minecraft_command_vanilla::execute_view
 module-cycle mcrs_minecraft_datapack::filter,mcrs_minecraft_datapack::metadata
 module-cycle mcrs_minecraft_engine_columns::advance_production,mcrs_minecraft_engine_columns::cold_columns,mcrs_minecraft_engine_columns::column_asks,mcrs_minecraft_engine_columns::column_production,mcrs_minecraft_engine_columns::column_store,mcrs_minecraft_engine_columns::column_store_mail,mcrs_minecraft_engine_columns::column_streams,mcrs_minecraft_engine_columns::stored_columns_landing,mcrs_minecraft_engine_columns::wanted_column
 module-cycle mcrs_minecraft_engine_item::dropped,mcrs_minecraft_engine_item::in_slot
@@ -205,6 +204,7 @@ module-cycle mcrs_minecraft_resource::tag_key,mcrs_minecraft_resource::tag_key_b
 module-cycle mcrs_minecraft_simulation::behaviour,mcrs_minecraft_simulation::chain,mcrs_minecraft_simulation::cx,mcrs_minecraft_simulation::overlay,mcrs_minecraft_simulation::random_tick,mcrs_minecraft_simulation::shard,mcrs_minecraft_simulation::ticking_positions,mcrs_minecraft_simulation::tile_task
 module-cycle mcrs_minecraft_snbt::number,mcrs_minecraft_snbt::reader
 module-cycle mcrs_minecraft_text::hover_event,mcrs_minecraft_text::into_text,mcrs_minecraft_text::style,mcrs_minecraft_text::text,mcrs_minecraft_text::text_content,mcrs_minecraft_text::text_inner,mcrs_minecraft_text::translate_arg
+module-cycle mcrs_minecraft_vanilla_command::execute,mcrs_minecraft_vanilla_command::execute_view
 module-cycle mcrs_minecraft_vanilla_inventory::close_inventory_menu,mcrs_minecraft_vanilla_inventory::close_place,mcrs_minecraft_vanilla_inventory::insert_stack
 module-cycle mcrs_minecraft_vanilla_worldgen::generation_dispatch,mcrs_minecraft_vanilla_worldgen::generation_stage
 module-cycle mcrs_minecraft_volume::access,mcrs_minecraft_volume::block,mcrs_minecraft_volume::bounds,mcrs_minecraft_volume::visit
@@ -286,7 +286,6 @@ wide-directory crates/mcrs_minecraft_client_widget/src/
 wide-directory crates/mcrs_minecraft_client_world/src/
 wide-directory crates/mcrs_minecraft_command_argument/src/
 wide-directory crates/mcrs_minecraft_command_engine/src/
-wide-directory crates/mcrs_minecraft_command_vanilla/src/
 wide-directory crates/mcrs_minecraft_core/src/
 wide-directory crates/mcrs_minecraft_engine_columns/src/
 wide-directory crates/mcrs_minecraft_engine_edge/src/
@@ -340,6 +339,7 @@ wide-directory crates/mcrs_minecraft_server/tests/it/
 wide-directory crates/mcrs_minecraft_simulation/src/
 wide-directory crates/mcrs_minecraft_text/src/
 wide-directory crates/mcrs_minecraft_value_provider/src/
+wide-directory crates/mcrs_minecraft_vanilla_command/src/
 wide-directory crates/mcrs_minecraft_vanilla_inventory/src/
 wide-directory crates/mcrs_minecraft_vanilla_item_entity/src/
 wide-directory crates/mcrs_minecraft_volume/src/

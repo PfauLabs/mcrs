@@ -7,7 +7,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
 use mcrs_minecraft_core::{Direction, Look};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_columns::ColumnStoreLink;
@@ -32,6 +31,7 @@ use mcrs_minecraft_save::{PlayerDat, RespawnData};
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
 };
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
 
 use crate::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, PlayServer, sent_to};

@@ -1,7 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_shared::{GameTime, PacketPayload};
@@ -13,6 +12,7 @@ use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, Clientb
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::TextContent;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
+use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
 
 use crate::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

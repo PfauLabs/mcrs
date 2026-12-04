@@ -37,7 +37,7 @@ from `Vitals`.
 | `mcrs_minecraft_vanilla_player_attack` (new) | 5 | the attack packet becomes a `DamageRequest` and a knockback |
 | `mcrs_minecraft_vanilla_death` (new) | 5 | death drops and death messages, two plugins |
 | `mcrs_minecraft_vanilla_respawn` (new) | 5 | the respawn packet becomes a `RespawnRequest`; the respawn position rules |
-| `mcrs_minecraft_command_vanilla` | 5 | `/damage` and `/kill` write a `DamageRequest` |
+| `mcrs_minecraft_vanilla_command` | 5 | `/damage` and `/kill` write a `DamageRequest` |
 | `mcrs_minecraft_client_world` | 4 | `Vitals` on the own player, written from the health packet |
 | `mcrs_minecraft_client_gui` | 6 | health HUD plugin, death screen plugin |
 
