@@ -611,7 +611,7 @@ mod tests {
                 .block(&format!("minecraft:{name}"))
                 .unwrap_or_else(|| panic!("the corpus has {name}"));
             for id in (0..block.state_count).filter_map(|offset| block.state_at(offset)) {
-                let state = crate::block_catalog::state_key(corpus, id).unwrap();
+                let state = crate::block_state_key::state_key(corpus, id).unwrap();
                 let info = super::build_one(
                     &mut BlockModels::new(ResourceSet::corpus()),
                     corpus.block_index(id).and_then(Block::from_id).unwrap(),
@@ -752,7 +752,7 @@ mod tests {
                 .with_text(id, key, value)
                 .unwrap_or_else(|| panic!("{name} has no {key}={value}"));
         }
-        let state = crate::block_catalog::state_key(corpus, id).unwrap();
+        let state = crate::block_state_key::state_key(corpus, id).unwrap();
         super::build_one(
             &mut BlockModels::new(ResourceSet::corpus()),
             corpus

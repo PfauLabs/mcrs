@@ -10,7 +10,7 @@ use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_voxel::BlockStateId;
 
-pub use crate::block_state_key::{BlockStateKey, state_key};
+use crate::block_state_key::state_key;
 
 pub struct Catalog {
     pub blocks: Vec<BlockInfo>,

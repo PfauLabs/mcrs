@@ -21,8 +21,7 @@ use mcrs_minecraft_model_file::model_file::{
 };
 use mcrs_minecraft_model_file::model_resolver::{MergedModel, ModelResolver};
 
-pub use crate::item_quad::ItemQuad;
-use crate::item_quad::{element_quads, plain_element};
+use crate::item_quad::{ItemQuad, element_quads, plain_element};
 
 #[derive(Debug, Clone)]
 pub struct BakedItemModel {
