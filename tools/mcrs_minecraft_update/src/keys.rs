@@ -5,6 +5,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+use crate::crate_dirs::CrateDirs;
 use crate::{corpus, names, registries};
 
 pub type Files = BTreeMap<String, String>;
@@ -76,8 +77,8 @@ impl Target {
         }
     }
 
-    fn source(&self, module: &str) -> String {
-        format!("crates/{}/src/{module}.rs", self.krate)
+    fn source(&self, module: &str, dirs: &CrateDirs) -> Result<String, String> {
+        dirs.source(&self.krate, module)
     }
 
     fn path(&self, item: &str) -> String {
@@ -104,6 +105,7 @@ pub fn generate(
     owners: &[Owner],
     above_catalog: &BTreeSet<String>,
     own_lists: &BTreeSet<String>,
+    dirs: &CrateDirs,
 ) -> Result<Files, String> {
     let named = registries
         .keys()
@@ -242,13 +244,13 @@ pub fn generate(
         }
         if let Some(text) = text {
             let entries_module = target.entries_module(&module);
-            files.insert(target.source(&entries_module), text);
+            files.insert(target.source(&entries_module, dirs)?, text);
             target.modules.push(entries_module);
         }
         if let Some(tags) = tags {
             let tags_module = target.tags_module(&module);
             files.insert(
-                target.source(&tags_module),
+                target.source(&tags_module, dirs)?,
                 named_constants(registry, value, "TagKey", tags)?,
             );
             target.modules.push(tags_module);
@@ -258,22 +260,22 @@ pub fn generate(
     for target in targets.values_mut() {
         target.modules.sort();
         if target.owned() {
-            files.insert(target.source(REGISTRY_KEYS), registry_keys_file(target));
+            files.insert(
+                target.source(REGISTRY_KEYS, dirs)?,
+                registry_keys_file(target),
+            );
         } else {
-            files.insert(target.source("registry"), registry_file(target));
+            files.insert(target.source("registry", dirs)?, registry_file(target));
             target.modules.push("registry".to_owned());
             target.modules.sort();
-            files.insert(target.source("lib"), lib_file(&target.modules));
+            files.insert(target.source("lib", dirs)?, lib_file(&target.modules));
         }
     }
     statics.sort_by_key(|&(protocol_id, _)| protocol_id);
     let statics: Vec<String> = statics.into_iter().map(|(_, line)| line).collect();
+    files.insert(dirs.source(CATALOG_CRATE, "lib")?, catalog_file(&statics));
     files.insert(
-        format!("crates/{CATALOG_CRATE}/src/lib.rs"),
-        catalog_file(&statics),
-    );
-    files.insert(
-        format!("crates/{CATALOG_CRATE}/Cargo.toml"),
+        dirs.file(CATALOG_CRATE, "Cargo.toml")?,
         catalog_manifest(&static_owners),
     );
     for (path, text) in &mut files {
@@ -314,10 +316,14 @@ pub fn rustfmt(path: &str, text: &str) -> Result<String, String> {
     String::from_utf8(output.stdout).map_err(|error| format!("{path}: rustfmt: {error}"))
 }
 
-pub fn above_catalog(root: &Path, owners: &[Owner]) -> Result<BTreeSet<String>, String> {
+pub fn above_catalog(
+    root: &Path,
+    owners: &[Owner],
+    dirs: &CrateDirs,
+) -> Result<BTreeSet<String>, String> {
     let mut above = BTreeSet::new();
     for owner in owners {
-        let manifest = root.join("crates").join(owner.krate).join("Cargo.toml");
+        let manifest = root.join(dirs.file(owner.krate, "Cargo.toml")?);
         let text = fs::read_to_string(&manifest).map_err(|error| corpus::io(&manifest, error))?;
         if text
             .lines()
@@ -329,7 +335,7 @@ pub fn above_catalog(root: &Path, owners: &[Owner]) -> Result<BTreeSet<String>, 
     Ok(above)
 }
 
-pub fn write(root: &Path, files: &Files) -> Result<(), String> {
+pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String> {
     let mut written = 0;
     for (path, text) in files {
         if !holds(root, path, text) {
@@ -337,14 +343,14 @@ pub fn write(root: &Path, files: &Files) -> Result<(), String> {
         }
     }
 
-    let stale = stale(root, files)?;
+    let stale = stale(root, files, dirs)?;
     for path in &stale {
         let full = root.join(path);
         fs::remove_file(&full).map_err(|error| corpus::io(&full, error))?;
         println!("deleted {path}");
     }
     println!("keys: {written} written, {} deleted", stale.len());
-    let undeclared = undeclared(root, files)?;
+    let undeclared = undeclared(root, files, dirs)?;
     if undeclared.is_empty() {
         Ok(())
     } else {
@@ -355,14 +361,14 @@ pub fn write(root: &Path, files: &Files) -> Result<(), String> {
     }
 }
 
-fn undeclared(root: &Path, files: &Files) -> Result<Vec<String>, String> {
+fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
     let mut missing = Vec::new();
     let mut libs: BTreeMap<String, String> = BTreeMap::new();
     for path in files.keys() {
-        let Some((krate, module)) = owned_module(path) else {
+        let Some((krate, module)) = owned_module(path, dirs) else {
             continue;
         };
-        let lib = format!("crates/{krate}/src/lib.rs");
+        let lib = dirs.source(krate, "lib")?;
         let text = match libs.get(&lib) {
             Some(text) => text,
             None => {
@@ -379,9 +385,8 @@ fn undeclared(root: &Path, files: &Files) -> Result<Vec<String>, String> {
     Ok(missing)
 }
 
-fn owned_module(path: &str) -> Option<(&str, &str)> {
-    let rest = path.strip_prefix("crates/")?;
-    let (krate, file) = rest.split_once("/src/")?;
+fn owned_module<'a>(path: &'a str, dirs: &'a CrateDirs) -> Option<(&'a str, &'a str)> {
+    let (krate, file) = dirs.owner_of(path)?;
     let module = file.strip_suffix(".rs")?;
     let owned = krate != KEYS_CRATE && krate != CATALOG_CRATE;
     (owned && !module.contains('/') && module.ends_with("_keys")).then_some((krate, module))
@@ -406,19 +411,16 @@ fn unskipped(text: &str) -> String {
         .collect()
 }
 
-fn stale(root: &Path, files: &Files) -> Result<Vec<String>, String> {
-    let crates = root.join("crates");
+fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
     let mut on_disk = Vec::new();
     for krate in [KEYS_CRATE, CATALOG_CRATE] {
-        let dir = crates.join(krate).join("src");
+        let dir = root.join(dirs.file(krate, "src")?);
         if dir.is_dir() {
             corpus::files_below(root, &dir, &mut on_disk)?;
         }
     }
-    let listing = fs::read_dir(&crates).map_err(|error| corpus::io(&crates, error))?;
-    for entry in listing {
-        let entry = entry.map_err(|error| corpus::io(&crates, error))?;
-        let src = entry.path().join("src");
+    for sources in dirs.sources() {
+        let src = root.join(sources);
         let Ok(sources) = fs::read_dir(&src) else {
             continue;
         };
@@ -792,6 +794,30 @@ mod tests {
         )
     }
 
+    fn dirs() -> CrateDirs {
+        [
+            ("mcrs_minecraft_biome", "crates/mcrs_minecraft_biome"),
+            ("mcrs_minecraft_food", "crates/mcrs_minecraft_food"),
+            (
+                "mcrs_minecraft_game_registries",
+                "crates/mcrs_minecraft_game_registries",
+            ),
+            ("mcrs_minecraft_gone", "crates/mcrs_minecraft_gone"),
+            ("mcrs_minecraft_keys", "crates/mcrs_minecraft_keys"),
+            (
+                "mcrs_minecraft_registry_catalog",
+                "crates/mcrs_minecraft_registry_catalog",
+            ),
+            (
+                "mcrs_minecraft_worldgen_block",
+                "crates/mcrs_minecraft_worldgen_block",
+            ),
+        ]
+        .into_iter()
+        .map(|(krate, dir)| (krate.to_owned(), dir.to_owned()))
+        .collect()
+    }
+
     const CATALOG_LIB: &str = "crates/mcrs_minecraft_registry_catalog/src/lib.rs";
     const CATALOG_MANIFEST: &str = "crates/mcrs_minecraft_registry_catalog/Cargo.toml";
 
@@ -816,6 +842,7 @@ mod tests {
             owners,
             &BTreeSet::new(),
             &BTreeSet::new(),
+            &dirs(),
         )
         .map(in_keys_crate)
     }
@@ -1069,6 +1096,7 @@ mod tests {
             &[],
             &BTreeSet::new(),
             &BTreeSet::new(),
+            &dirs(),
         )
         .map(in_keys_crate)
     }
@@ -1297,6 +1325,7 @@ mod tests {
                 &[],
                 &BTreeSet::new(),
                 &BTreeSet::new(),
+                &dirs(),
             ),
             &["minecraft:block"],
         );
@@ -1311,6 +1340,7 @@ mod tests {
                 &[],
                 &BTreeSet::new(),
                 &BTreeSet::new(),
+                &dirs(),
             ),
             &["minecraft:worldgen/biome"],
         );
@@ -1325,6 +1355,7 @@ mod tests {
                 &[],
                 &BTreeSet::new(),
                 &BTreeSet::new(),
+                &dirs(),
             ),
             &["minecraft:worldgen/biome"],
         );
@@ -1341,6 +1372,7 @@ mod tests {
                 &[],
                 &BTreeSet::new(),
                 &BTreeSet::new(),
+                &dirs(),
             ),
             &["minecraft:block"],
         );
@@ -1535,6 +1567,7 @@ mod tests {
             )],
             &above,
             &BTreeSet::new(),
+            &dirs(),
         )
         .unwrap();
         assert!(files.contains_key("crates/mcrs_minecraft_game_registries/src/registry_keys.rs"));
@@ -1549,6 +1582,7 @@ mod tests {
                 &[owner("minecraft:block", ValueType::Enum("Block"))],
                 &above,
                 &BTreeSet::new(),
+                &dirs(),
             ),
             &["minecraft:block", "mcrs_minecraft_game_registries"],
         );
@@ -1571,6 +1605,7 @@ mod tests {
             &[owner],
             &BTreeSet::new(),
             &own,
+            &dirs(),
         )
         .unwrap();
         assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_worldgen_block"));
@@ -1624,7 +1659,7 @@ mod tests {
             ),
         ]);
 
-        let error = write(&root, &files).unwrap_err();
+        let error = write(&root, &files, &dirs()).unwrap_err();
 
         assert!(
             error.contains("crates/mcrs_minecraft_biome/src/lib.rs: add `pub mod biome_keys;`"),
@@ -1654,6 +1689,7 @@ mod tests {
             &[],
             &BTreeSet::new(),
             &BTreeSet::new(),
+            &dirs(),
         )
         .unwrap();
         let block = "crates/mcrs_minecraft_keys/src/block.rs";
@@ -1661,7 +1697,7 @@ mod tests {
         let unformatted = format!("#[rustfmt::skip]\n{unformatted}");
         fs::write(root.join(block), &unformatted).unwrap();
 
-        write(&root, &files).unwrap();
+        write(&root, &files, &dirs()).unwrap();
 
         for (path, text) in files.iter().filter(|(path, _)| *path != block) {
             assert_eq!(

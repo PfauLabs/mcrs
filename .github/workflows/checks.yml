@@ -45,7 +45,7 @@ jobs:
             if [ -s "${RUNNER_TEMP}/files" ] && ! grep -qvE "${inert}" "${RUNNER_TEMP}/files"; then
               code=false
             fi
-            worldgen=$(sed -nE 's#^(crates|tools)/([^/]+)/.*#\2#p' "${RUNNER_TEMP}/files" | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
+            worldgen=$(grep -E '^(crates|tools)/' "${RUNNER_TEMP}/files" | tr '/' '\n' | grep -xE "${GENERATION_CRATES}" | sort -u | tr '\n' ' ')
           fi
           echo "code=${code}" >> "${GITHUB_OUTPUT}"
           echo "worldgen=${worldgen}" >> "${GITHUB_OUTPUT}"
@@ -247,7 +247,8 @@ jobs:
         run: |
           set --
           filter=
-          for manifest in crates/*/Cargo.toml tools/*/Cargo.toml; do
+          shopt -s globstar
+          for manifest in crates/**/Cargo.toml tools/*/Cargo.toml; do
             package=$(basename "$(dirname "${manifest}")")
             if ! echo "${package}" | grep -qxE "${GENERATION_CRATES}"; then continue; fi
             set -- "$@" -p "${package}"

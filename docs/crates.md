@@ -1,24 +1,43 @@
 # Crate map
 
-This file is generated from the `description` of each crate under `crates/`.
-Do not edit it. Run `cargo run -p xtask -- crate-map` to regenerate it.
+This file is generated from the `description` of each crate under `crates/` and
+`tools/`, grouped by layer. Do not edit it. Run `cargo run -p xtask -- crate-map` to regenerate it.
 
 Read this file before you write a helper or a value type.
 Use the crate that owns the item. Do not write a second copy.
 
-## bedrock
+## tools
+
+### client
+
+- `mcrs_minecraft_client_recorder`: Records the client ticks of a vanilla client behind a proxy to the vanilla server, one scripted experiment at a time
+- `mcrs_minecraft_client_ticks`: The text format of the client ticks that the client recorder writes and the physics parity tests read
+
+### Other
+
+- `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
+- `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
+- `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
+- `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
+- `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
+- `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
+- `mcrs_molang_corpus`: Extracts the Molang expressions of Bedrock packs and reports aggregate statistics
+
+## Without a layer
+
+### bedrock
 
 - `mcrs_minecraft_bedrock_protocol`: Bedrock Edition protocol crate: batch framing, compression and the handshake packets
 - `mcrs_minecraft_bedrock_protocol_game`: Bedrock Edition game packets: StartGame, Text, MovePlayer, PlayerAuthInput, SetTime, UpdateBlock, ChunkColumn
 - `mcrs_minecraft_bedrock_wire`: Bedrock Edition wire encoding: varints, little-endian primitives, byte arrays and the packet header
 - `mcrs_minecraft_bedrock_wire_macros`: Derive macros for the codec traits of mcrs_minecraft_bedrock_wire
 
-## biome
+### biome
 
 - `mcrs_minecraft_biome`: Biomes, climate parameters and biome sources
 - `mcrs_minecraft_biome_file`: The biome file as data packs write it, its built-in draft, and the columns it is stored as
 
-## block
+### block
 
 - `mcrs_minecraft_block`: Block and fluid definitions, block tags and map colours
 - `mcrs_minecraft_block_break`: The survival dig kernel: the rate of one tick, the progress sum, the crack stage and what a finish action does
@@ -27,12 +46,12 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_block_support`: Block support: the support predicates of the block definitions, baked and evaluated, and the shape function that removes a block without support
 - `mcrs_minecraft_block_transformer`: The block transformer registry value and its keys
 
-## chat
+### chat
 
 - `mcrs_minecraft_chat_client`: The client chat screen without rendering: the input box, the history, client-side command suggestions, hint lines and the chat log
 - `mcrs_minecraft_chat_server`: The chat handling of the server as a plugin that a user can replace
 
-## client
+### client
 
 - `mcrs_minecraft_client`: Minecraft client: window, asset corpus, environment registries and the voxel renderer
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
@@ -43,7 +62,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_widget`: The widgets of the client GUI without rendering: rectangles, layout, pointer and keyboard input, focus and widget state
 - `mcrs_minecraft_client_world`: The world state of a Minecraft client without a window or a renderer: session registries, columns, the local player, game mode and chat
 
-## command
+### command
 
 - `mcrs_command`: A command tree, a parser and suggestions that agree with Brigadier, without allocation on the parse
 - `mcrs_minecraft_command`: The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player
@@ -52,24 +71,23 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_command_engine`: The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world
 - `mcrs_minecraft_command_registry`: The registries and the block table that a host lends to the command arguments
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
-- `mcrs_minecraft_vanilla_command`: The vanilla commands execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write
 
-## container
+### container
 
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 
-## creative
+### creative
 
 - `mcrs_minecraft_creative_content`: The tab lists and the search list of the creative screen, built from the creative report and the session
 - `mcrs_minecraft_creative_report`: The creative report: the stacks of each items tab of the creative screen and the feature flags of each item
 
-## dimension
+### dimension
 
 - `mcrs_minecraft_dimension`: The dimension and dimension type registry values
 - `mcrs_minecraft_dimension_environment`: Dimension types and the environment attribute layers of a dimension
 
-## engine
+### engine
 
 - `mcrs_engine_cell`: Worlds that tick in lockstep: owned input in, owned output out, each world placed inline or on a thread of its own
 - `mcrs_engine_link`: The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline or on a thread of its own
@@ -96,7 +114,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_shared`: The vocabulary of the engine crates: the packet bus messages, the player values that the host and the dimensions share, the ban, op and whitelist files, the persisted component registry, game time and the running dimensions
 - `mcrs_minecraft_engine_world`: Chunk and column entities, dimensions, tickets, area of interest, sessions, the server loop, block updates and drops, game rules, and the world seed, birth clock and entity ids that new entities take
 
-## entity
+### entity
 
 - `mcrs_minecraft_entity`: Plain identity types of the entity domain registries and the type data table of the entity types
 - `mcrs_minecraft_entity_animation`: Entity animation on the CPU: clips, keyframes, the play list of a client entity, its scripts and the bone pose of a frame
@@ -106,13 +124,13 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_entity_render`: GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records
 - `mcrs_minecraft_entity_visual`: The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame
 
-## game
+### game
 
 - `mcrs_minecraft_game_mode`: The game modes of a player, their names and their wire forms, and the abilities that a game mode gives
 - `mcrs_minecraft_game_registries`: The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys
 - `mcrs_minecraft_game_rule`: Game rules, their categories, value types, defaults and bounds
 
-## gui
+### gui
 
 - `mcrs_minecraft_gui_atlas`: The GUI atlas of a resource pack: the sprites, the textures and the font pages stitched into one Bevy image, with the stitch requests and the image handles
 - `mcrs_minecraft_gui_primitives`: The draw primitives of the GUI: text, sprites, tiled textures, outlined boxes, tooltips, item icons and their decorations
@@ -120,7 +138,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_gui_scene`: The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the fade, the draw gates and the F3 chord state
 - `mcrs_minecraft_gui_screen`: The screen stack of the client GUI: each open screen is an entity, with its order, the top marker, its Escape rule and the one Escape system
 
-## inventory
+### inventory
 
 - `mcrs_minecraft_inventory_click`: The operations of a Java Edition menu click: pick up, quick move, swap with a hotbar key, clone, throw, drag and pick up all
 - `mcrs_minecraft_inventory_client`: The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player, and the clicks of the local player predicted and sent
@@ -131,7 +149,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_inventory_server`: The packet edge of the player inventory: packet decode, clicks to requests, and the sync of the inventory menu
 - `mcrs_minecraft_inventory_transaction`: The planner of an atomic inventory request: split, merge, swap and drop over slots, applied in full or rejected with a reason
 
-## item
+### item
 
 - `mcrs_minecraft_item`: Item definitions and the item table, data components, ComponentPatch, wire and hashed stack forms, and the ItemStack of an item id and a count
 - `mcrs_minecraft_item_component`: Every item component value type, the builtin value enum, the data component type enum, and the kind, count and typed patch of an item stack
@@ -142,78 +160,75 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack
 - `mcrs_minecraft_item_tooltip`: The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills
 
-## light
+### light
 
 - `mcrs_minecraft_light_color`: Light colours of block states and the light a held item emits
 - `mcrs_minecraft_light_engine`: Block and sky light propagation over sections, without Bevy
 - `mcrs_minecraft_light_render`: Coloured block light for the lighting pass: a paged light volume propagated on the GPU
 
-## loot
+### loot
 
 - `mcrs_minecraft_loot`: The keys of the loot registries
 - `mcrs_minecraft_loot_condition`: The loot context, the loot conditions and the context number providers, baked and evaluated
 - `mcrs_minecraft_loot_table`: Loot tables as a data pack writes them, baked by id and evaluated
 
-## menu
+### menu
 
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
 - `mcrs_minecraft_menu_key`: The keys of the menu registry
 
-## model
+### model
 
 - `mcrs_minecraft_model`: Block and item models baked from a Minecraft resource pack: the pack, model files, sprite atlas, block catalog and item model trees
 - `mcrs_minecraft_model_file`: Block model files, block state files and the face bake of a resource pack, with no Bevy
 
-## molang
-
-- `mcrs_molang`: Molang compiler, scalar and batch evaluator, independent of any game host
-
-## move
+### move
 
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 
-## nbt
+### nbt
 
 - `mcrs_minecraft_nbt`: NBT tags and the Nbt type, serde serializers and deserializers, the three encodings, compression and the read budget
 - `mcrs_minecraft_nbt_path`: An NBT path read from text, and its selection, get-or-create and set on NBT tags
 
-## protocol
+### protocol
 
 - `mcrs_minecraft_protocol`: Protocol library for Minecraft: Java Edition: framing, compression, and the handshake, status, login and configuration packets
 - `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
 
-## registries
+### registries
 
 - `mcrs_minecraft_registries`: The Registries store: registry tables, tags, declarations, diagnostics, and the loader and wire forms of a registry snapshot
 - `mcrs_minecraft_registries_derive`: The registry_value attribute and the Resolve derive of mcrs_minecraft_registries
 
-## render
+### render
 
 - `mcrs_minecraft_render`: Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages
 - `mcrs_minecraft_render_controller`: Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
 
-## resource
+### resource
 
 - `mcrs_minecraft_resource`: Resource locations, resource keys, tag keys, registry keys and registry ids
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 
-## server
+### server
 
 - `mcrs_minecraft_server`: The vanilla server plugin group MinecraftServerPlugins: it adds the engine, the vanilla gameplay plugins and the commands to an app
 - `mcrs_minecraft_server_settings`: The settings of a server run that the MCRS_ environment variables set, read in one place
 
-## text
+### text
 
 - `mcrs_minecraft_text`: Text components: content, style, click and hover events, JSON and NBT codecs
 - `mcrs_minecraft_text_bedrock`: A text component as a Bedrock formatted string or rawtext: dynamic parts resolved on the server, and the features Bedrock lacks counted
 - `mcrs_minecraft_text_flatten`: A text component as flat runs of styled text: translations filled from a language, styles inherited, and the plain and the formatting-code strings made from the runs
 
-## vanilla
+### vanilla
 
 - `mcrs_minecraft_vanilla_attributes`: Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode
 - `mcrs_minecraft_vanilla_block_place`: Vanilla block placing in the dimension worlds: a block item used on a block face places its block
+- `mcrs_minecraft_vanilla_command`: The vanilla commands execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write
 - `mcrs_minecraft_vanilla_death`: Vanilla consequences of the death of a player: the drop of its inventory and of the stacks it holds, and the death message
 - `mcrs_minecraft_vanilla_falling_block`: The vanilla falling block: a requested fall moves with the motion pass and lands as a block or an item
 - `mcrs_minecraft_vanilla_inventory`: The gameplay of the player inventory: the hand actions, the close, the drops and the player file
@@ -224,12 +239,12 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_vanilla_swing`: Vanilla arm swings in the dimension worlds: punch, stab, and attack_animation item components
 - `mcrs_minecraft_vanilla_worldgen`: World generation wired into the dimension worlds: the routers, carvers, features and structures of each dimension, and the column scheduler that generates or reads its columns
 
-## wire
+### wire
 
 - `mcrs_minecraft_wire`: Encode and decode traits, variable-length integers and primitive codecs for the Minecraft: Java Edition protocol
 - `mcrs_minecraft_wire_macros`: Derive macros for the codec traits of mcrs_minecraft_wire
 
-## worldgen
+### worldgen
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
 - `mcrs_minecraft_worldgen_builtin`: The worldgen registry entries the game and the beta preset define, built by code
@@ -237,13 +252,13 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_density`: Density functions, their compiler and evaluator, the noise router and the aquifer
 - `mcrs_minecraft_worldgen_feature`: Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place
 - `mcrs_minecraft_worldgen_feature_place`: The feature generators: trees, ores, geodes, templates and the rest of what a placed feature writes
+- `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
 - `mcrs_minecraft_worldgen_structure`: Structures, structure sets, template pools, jigsaw assembly and structure placement
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
 - `mcrs_minecraft_worldgen_surface`: Surface rules: the material rule compiler and evaluator
-- `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
 
-## Other
+### Other
 
 - `mcrs_minecraft_anvil`: Anvil region files and chunk records: RegionFile, parse_chunk, write_chunk, and the saved ticks, structure starts and retrogen data
 - `mcrs_minecraft_assets`: Data pack loading: JSON loaders, the registry access and the load state
@@ -265,7 +280,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_goals`: The goals of passive mobs for the AI stage: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
-- `mcrs_minecraft_jukebox_song`: The JukeboxSong value of the jukebox song registry: its sound event, description, length in seconds and comparator output.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, with their entries and tags
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_map_decoration`: The keys of the map decoration type registry
@@ -275,7 +289,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_noise`: Perlin, simplex, normal and blended noise and the interval and grid types they sample over
 - `mcrs_minecraft_numeric`: Bit-exact numeric operations: integer division, comparisons, interpolation, angle wrap, sine tables and the arctangent
 - `mcrs_minecraft_pack_file`: Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields
-- `mcrs_minecraft_painting_variant`: The value of the painting variant registry
 - `mcrs_minecraft_particle`: Particle types and their options as data packs and attributes write them
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
 - `mcrs_minecraft_physics`: The entity physics kernel: boxes, block shapes, the collision algorithm, step-up and the move procedure
@@ -298,6 +311,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries
 - `mcrs_minecraft_value_provider`: Int, float and height providers and their codecs
 - `mcrs_minecraft_volume`: One block access API over every store of world data: bounds, per-section access, section handles and cursors
+- `mcrs_molang`: Molang compiler, scalar and batch evaluator, independent of any game host
 - `mcrs_raknet`: Sans-IO RakNet transport implementation with an optional tokio UDP driver
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests
 - `mcrs_voxel`: Owns the block, section, local and column positions and the block state id of a voxel world; the chunk position type is ColumnPos

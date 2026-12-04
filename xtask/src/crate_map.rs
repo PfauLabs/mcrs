@@ -6,11 +6,15 @@ use std::path::Path;
 const MAP_PATH: &str = "docs/crates.md";
 const COMMAND: &str = "cargo run -p xtask -- crate-map";
 const OTHER: &str = "Other";
+const UNLAYERED: &str = "Without a layer";
+const LAYERS: [&str; 10] = [
+    "base", "wire", "network", "data", "rules", "engine", "vanilla", "render", "app", "tools",
+];
 
 const HEADER: &str = "# Crate map
 
-This file is generated from the `description` of each crate under `crates/`.
-Do not edit it. Run `cargo run -p xtask -- crate-map` to regenerate it.
+This file is generated from the `description` of each crate under `crates/` and
+`tools/`, grouped by layer. Do not edit it. Run `cargo run -p xtask -- crate-map` to regenerate it.
 
 Read this file before you write a helper or a value type.
 Use the crate that owns the item. Do not write a second copy.
@@ -40,11 +44,22 @@ fn words(text: &str) -> String {
         .to_owned()
 }
 
+fn layer(dir: &str) -> Option<&str> {
+    match dir.split_once('/') {
+        Some(("tools", _)) => Some("tools"),
+        Some(("crates", rest)) => rest
+            .split_once('/')
+            .map(|(layer, _)| layer)
+            .filter(|layer| LAYERS.contains(layer)),
+        _ => None,
+    }
+}
+
 fn crates(workspace: &Workspace) -> Vec<&Package> {
     let mut crates: Vec<&Package> = workspace
         .packages
         .iter()
-        .filter(|package| package.dir.starts_with("crates/"))
+        .filter(|package| package.dir.starts_with("crates/") || package.dir.starts_with("tools/"))
         .collect();
     crates.sort_by(|a, b| a.name.cmp(&b.name));
     crates
@@ -52,8 +67,25 @@ fn crates(workspace: &Workspace) -> Vec<&Package> {
 
 pub(crate) fn render(workspace: &Workspace) -> String {
     let crates = crates(workspace);
+    let mut by_layer: BTreeMap<usize, Vec<&Package>> = BTreeMap::new();
+    for package in crates {
+        let rank = layer(&package.dir)
+            .and_then(|layer| LAYERS.iter().position(|known| *known == layer))
+            .unwrap_or(LAYERS.len());
+        by_layer.entry(rank).or_default().push(package);
+    }
+    let mut text = String::from(HEADER);
+    for (rank, packages) in by_layer {
+        let name = LAYERS.get(rank).copied().unwrap_or(UNLAYERED);
+        text.push_str(&format!("\n## {name}\n"));
+        render_layer(&mut text, &packages);
+    }
+    text
+}
+
+fn render_layer(text: &mut String, crates: &[&Package]) {
     let mut by_domain: BTreeMap<&str, Vec<Entry>> = BTreeMap::new();
-    for package in &crates {
+    for package in crates {
         by_domain
             .entry(domain(&package.name))
             .or_default()
@@ -73,17 +105,15 @@ pub(crate) fn render(workspace: &Workspace) -> String {
     }
     other.sort_by(|a, b| a.name.cmp(b.name));
     sections.push((OTHER, other));
-    let mut text = String::from(HEADER);
     for (name, entries) in sections {
         if entries.is_empty() {
             continue;
         }
-        text.push_str(&format!("\n## {name}\n\n"));
+        text.push_str(&format!("\n### {name}\n\n"));
         for entry in entries {
             text.push_str(&format!("- `{}`: {}\n", entry.name, entry.description));
         }
     }
-    text
 }
 
 pub(crate) fn problems<'a>(

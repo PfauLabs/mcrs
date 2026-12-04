@@ -2,9 +2,9 @@ use crate::scope::{self, Head};
 use std::path::Path;
 
 pub(crate) const MARKED: [&str; 3] = [
-    "crates/*/src/*_keys.rs",
-    "crates/mcrs_minecraft_keys/src/**",
-    "crates/mcrs_minecraft_registry_catalog/src/**",
+    "crates/**/src/*_keys.rs",
+    "crates/**/mcrs_minecraft_keys/src/**",
+    "crates/**/mcrs_minecraft_registry_catalog/src/**",
 ];
 
 pub(crate) const GENERATE: [&str; 6] = [
@@ -24,23 +24,23 @@ fn segment_matches(glob: &str, segment: &str) -> bool {
     }
 }
 
+fn segments_match(glob: &[&str], path: &[&str]) -> bool {
+    match glob.split_first() {
+        None => path.is_empty(),
+        Some((&"**", [])) => !path.is_empty(),
+        Some((&"**", rest)) => (0..=path.len())
+            .filter_map(|skipped| path.get(skipped..))
+            .any(|tail| segments_match(rest, tail)),
+        Some((glob, rest)) => path.split_first().is_some_and(|(segment, tail)| {
+            segment_matches(glob, segment) && segments_match(rest, tail)
+        }),
+    }
+}
+
 fn matches(glob: &str, path: &str) -> bool {
     let glob: Vec<&str> = glob.split('/').collect();
     let path: Vec<&str> = path.split('/').collect();
-    let (literal, rest_needed) = match glob.split_last() {
-        Some((&"**", head)) => (head, true),
-        _ => (glob.as_slice(), false),
-    };
-    let length_fits = if rest_needed {
-        path.len() > literal.len()
-    } else {
-        path.len() == literal.len()
-    };
-    length_fits
-        && literal
-            .iter()
-            .zip(&path)
-            .all(|(glob, segment)| segment_matches(glob, segment))
+    segments_match(&glob, &path)
 }
 
 pub(crate) fn is_marked(path: &str) -> bool {
@@ -112,7 +112,7 @@ pub(crate) fn check(
         return Err(failure(
             "these files sit under the key paths but the generator did not write them:",
             &marked.foreign,
-            "only cargo run -p mcrs_minecraft_update -- keys writes crates/*/src/*_keys.rs and under crates/mcrs_minecraft_keys/src and crates/mcrs_minecraft_registry_catalog/src; rename hand-written files or move them out",
+            "only cargo run -p mcrs_minecraft_update -- keys writes the src/*_keys.rs files of a crate and the src directories of mcrs_minecraft_keys and mcrs_minecraft_registry_catalog; rename hand-written files or move them out",
         ));
     }
     let before = dirty(repo)?;
@@ -161,7 +161,7 @@ mod tests {
             ("crates/mcrs_minecraft_engine_world/Cargo.toml", true),
             ("crates/mcrs_minecraft_block/src/lib.rs", false),
             ("crates/mcrs_minecraft_block/src/keys.rs", false),
-            ("crates/a/b/src/x_keys.rs", false),
+            ("crates/a/b/src/x_keys.rs", true),
             ("crates/a/src/_keys.rs", false),
             ("crates/a/src/keys/x.rs", false),
             ("crates/mcrs_minecraft_keys/README.md", false),

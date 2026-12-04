@@ -40,10 +40,9 @@ struct Report {
 }
 
 fn crate_of(path: &str) -> &str {
-    match path.split_once('/') {
-        Some(("crates", rest)) => rest.split_once('/').map_or("mcrs", |(name, _)| name),
-        Some(("xtask", _)) => "xtask",
-        _ => "mcrs",
+    match route::crate_root(path) {
+        "" => "mcrs",
+        root => root.rsplit('/').next().unwrap_or(root),
     }
 }
 
@@ -636,6 +635,7 @@ mod tests {
             ("crates/a/src/x.rs", "a"),
             ("crates/b/tests/it/y.rs", "b"),
             ("crates/a_b/src/lib.rs", "a_b"),
+            ("crates/l/g/c/tests/it/y.rs", "c"),
             ("xtask/src/z.rs", "xtask"),
             ("src/m.rs", "mcrs"),
             ("build.rs", "mcrs"),

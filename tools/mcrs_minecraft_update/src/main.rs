@@ -18,9 +18,12 @@ use std::process::Command;
 
 use mcrs_minecraft_client_jar::{RELEASE, get, official_dir};
 
+use crate::crate_dirs::CrateDirs;
+
 mod block_entity_assets;
 mod blocks;
 mod corpus;
+mod crate_dirs;
 mod creative_tabs;
 mod definitions;
 mod fixtures;
@@ -317,7 +320,11 @@ fn datapack_report(stored: &Path) -> Result<names::Datapack, String> {
     names::Datapack::parse(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-fn keys_files(root: &Path, names: Option<&names::Names>) -> Result<keys::Files, String> {
+fn keys_files(
+    root: &Path,
+    names: Option<&names::Names>,
+    dirs: &CrateDirs,
+) -> Result<keys::Files, String> {
     let stored = root.join(REPORTS);
     let read;
     let names = match names {
@@ -328,7 +335,7 @@ fn keys_files(root: &Path, names: Option<&names::Names>) -> Result<keys::Files, 
         }
     };
     let registries = registries::read(&stored.join("registries.json"))?;
-    let above = keys::above_catalog(root, owners::OWNERS)?;
+    let above = keys::above_catalog(root, owners::OWNERS, dirs)?;
     let mut files = keys::generate(
         &registries,
         &datapack_report(&stored)?,
@@ -339,6 +346,7 @@ fn keys_files(root: &Path, names: Option<&names::Names>) -> Result<keys::Files, 
             .iter()
             .map(|krate| (*krate).to_owned())
             .collect(),
+        dirs,
     )?;
     let appended = [
         AppendedImpl {
@@ -386,7 +394,8 @@ struct AppendedImpl {
 }
 
 fn write_keys(root: &Path, names: Option<&names::Names>) -> Result<(), String> {
-    keys::write(root, &keys_files(root, names)?)
+    let dirs = CrateDirs::read(root)?;
+    keys::write(root, &keys_files(root, names, &dirs)?, &dirs)
 }
 
 fn with_gradle_output(

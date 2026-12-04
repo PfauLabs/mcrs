@@ -113,11 +113,16 @@ fn matches_pattern(pattern: &str, name: &str) -> bool {
     rest.ends_with(last)
 }
 
-fn crate_root(path: &str) -> &str {
-    if let Some(inside) = path.strip_prefix("crates/")
-        && let Some((directory, _)) = inside.split_once('/')
-    {
-        return &path[.."crates/".len() + directory.len()];
+const CRATE_PARTS: [&str; 5] = ["src", "tests", "benches", "examples", "build.rs"];
+
+pub fn crate_root(path: &str) -> &str {
+    if path.starts_with("crates/") {
+        for (at, _) in path.match_indices('/').skip(1) {
+            let next = path[at + 1..].split('/').next().unwrap_or_default();
+            if CRATE_PARTS.contains(&next) {
+                return &path[..at];
+            }
+        }
     }
     if path.starts_with("xtask/") {
         "xtask"
