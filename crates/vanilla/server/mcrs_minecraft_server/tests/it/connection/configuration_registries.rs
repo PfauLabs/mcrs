@@ -175,7 +175,9 @@ pub(crate) fn shipped_packs() -> Vec<ShippedPack> {
         id: VANILLA_PACK.to_owned(),
         namespaces: vec![(
             VANILLA_ROOT.to_owned(),
-            mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+            mcrs_minecraft_client_jar::vanilla_dir()
+                .expect("the vanilla data pack is installed")
+                .to_owned(),
         )],
     }];
     let mut local: Vec<_> = std::fs::read_dir(assets.join("mcrs/datapacks"))

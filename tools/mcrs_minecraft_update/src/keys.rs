@@ -1415,7 +1415,8 @@ mod tests {
         use mcrs_minecraft_block::{block_tag_keys, registry_keys::BLOCK};
         use mcrs_minecraft_item_key::{item_tag_keys, registry_keys::ITEM};
 
-        let vanilla = mcrs_minecraft_fixtures::vanilla_dir();
+        let vanilla =
+            mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");
         let rows = [
             (
                 tag_file(BLOCK, block_tag_keys::MINEABLE_PICKAXE),

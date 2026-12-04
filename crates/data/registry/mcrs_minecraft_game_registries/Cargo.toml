@@ -18,7 +18,7 @@ required-features = ["test-support"]
 [features]
 default = []
 test-support = [
-    "dep:mcrs_minecraft_fixtures",
+    "dep:mcrs_minecraft_client_jar",
     "dep:mcrs_minecraft_worldgen_builtin",
     "mcrs_minecraft_item/bevy",
 ]
@@ -58,7 +58,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-mcrs_minecraft_fixtures = { workspace = true, optional = true }
+mcrs_minecraft_client_jar = { workspace = true, optional = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
 
 [dev-dependencies]

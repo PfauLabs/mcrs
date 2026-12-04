@@ -14,7 +14,7 @@ The arguments:
 
 - `--assets`: the `assets` directory of this repository.
 - `--vanilla`: the `data/minecraft` tree of the pinned client jar.
-  `mcrs_minecraft_fixtures::vanilla_dir` gives it after
+  `mcrs_minecraft_client_jar::vanilla_dir` gives it after
   `cargo run -p mcrs_minecraft_client_jar --example fetch`.
 - `--pack`: a data pack directory with `pack.mcmeta` and `data/`. Repeat it for
   more packs; a later pack is above an earlier one, and every extra pack is

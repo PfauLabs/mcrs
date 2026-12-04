@@ -78,7 +78,9 @@ fn add_client_registries(client: &mut App) {
             mcrs_minecraft_client_world::asset_source::asset_source(
                 &mcrs_minecraft_assets::packs::PackRoots {
                     assets: assets.clone(),
-                    vanilla: mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+                    vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .to_owned(),
                 },
             ),
         )

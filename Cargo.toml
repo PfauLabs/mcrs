@@ -290,7 +290,7 @@ mcrs_minecraft_heightmap = { path = "crates/data/world/mcrs_minecraft_heightmap"
 mcrs_minecraft_volume = { path = "crates/data/world/mcrs_minecraft_volume" }
 mcrs_minecraft_simulation = { path = "crates/rules/world/mcrs_minecraft_simulation" }
 mcrs_minecraft_client_ticks = { path = "tools/mcrs_minecraft_client_ticks" }
-mcrs_minecraft_fixtures = { path = "crates/data/registry/mcrs_minecraft_fixtures" }
+mcrs_minecraft_fixtures = { path = "crates/wire/mcrs_minecraft_fixtures" }
 mcrs_minecraft_probe = { path = "tools/mcrs_minecraft_probe" }
 wtransport = "0.7.2"
 
@@ -351,7 +351,7 @@ bevy_asset.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
-mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_registries.workspace = true
 
 [features]

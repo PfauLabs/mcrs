@@ -74,7 +74,9 @@ fn new_world(name: &str, game_mode: NewWorldMode) -> NewWorld {
 fn server() -> LocalServerPlugin {
     LocalServerPlugin {
         asset_path: concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets").to_owned(),
-        data_pack: mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+        data_pack: mcrs_minecraft_client_jar::vanilla_dir()
+            .expect("the vanilla data pack is installed")
+            .to_owned(),
         ops_file: None,
         username: "Player".to_owned(),
         open_to_lan: false,
@@ -294,7 +296,10 @@ fn a_job_queued_behind_the_data_pack_load_waits_for_it_and_no_second_load_runs()
     std::fs::remove_dir_all(&saves).ok();
     let pack = std::env::temp_dir().join(format!("mcrs-world-queue-pack-{}", std::process::id()));
     std::fs::remove_dir_all(&pack).ok();
-    link_folder(mcrs_minecraft_fixtures::vanilla_dir(), &pack);
+    link_folder(
+        mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed"),
+        &pack,
+    );
     let store = |server: LocalServerPlugin| {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)

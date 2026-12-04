@@ -48,7 +48,7 @@ Each rule states its kind, as `docs/spec/README.md` defines it.
 ### 0.3 Artefacts cited
 
 - The data pack of the client jar: `data/minecraft/loot_table/blocks/` (1226 block tables) and
-  `data/minecraft/predicate/tool/`. `crates/data/registry/mcrs_minecraft_fixtures` installs it.
+  `data/minecraft/predicate/tool/`. `crates/data/registry/mcrs_minecraft_client_jar` installs it.
 - `assets/mcrs/block_definition/`: the component `minecraft:loot` of each block.
 
 ### 0.4 ID prefixes

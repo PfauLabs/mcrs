@@ -19,7 +19,9 @@ use crate::registry_load::load_registries;
 pub fn test_packs() -> mcrs_minecraft_datapack::DirectoryPacks {
     mcrs_minecraft_datapack::DirectoryPacks::new(
         assets(),
-        mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+        mcrs_minecraft_client_jar::vanilla_dir()
+            .expect("the vanilla data pack is installed")
+            .to_owned(),
     )
 }
 

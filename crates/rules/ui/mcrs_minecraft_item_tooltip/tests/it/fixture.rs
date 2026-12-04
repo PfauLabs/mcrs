@@ -4,7 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_fixtures::vanilla_dir;
+use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -47,7 +47,13 @@ impl Registries {
                 .map(|(name, entry)| (name, entry.protocol_id))
                 .collect()
         };
-        let pack = |path: &str| pack_table(&vanilla_dir().join(path));
+        let pack = |path: &str| {
+            pack_table(
+                &vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .join(path),
+            )
+        };
         let tables = HashMap::from([
             (NameTable::Attribute, static_table("minecraft:attribute")),
             (NameTable::Block, static_table("minecraft:block")),

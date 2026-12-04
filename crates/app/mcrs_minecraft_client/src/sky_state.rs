@@ -350,7 +350,8 @@ mod tests {
 
     fn dimension_type(name: &str) -> Dimension {
         let bytes = std::fs::read(
-            mcrs_minecraft_fixtures::vanilla_dir()
+            mcrs_minecraft_client_jar::vanilla_dir()
+                .expect("the vanilla data pack is installed")
                 .join("dimension_type")
                 .join(name),
         )
@@ -360,7 +361,8 @@ mod tests {
 
     fn timeline(name: &str) -> Timeline {
         let bytes = std::fs::read(
-            mcrs_minecraft_fixtures::vanilla_dir()
+            mcrs_minecraft_client_jar::vanilla_dir()
+                .expect("the vanilla data pack is installed")
                 .join("timeline")
                 .join(name),
         )
@@ -375,7 +377,8 @@ mod tests {
 
     fn tagged_timelines(tag: &str) -> Vec<Timeline> {
         fn collect(tag: &str, out: &mut Vec<String>) {
-            let path = mcrs_minecraft_fixtures::vanilla_dir()
+            let path = mcrs_minecraft_client_jar::vanilla_dir()
+                .expect("the vanilla data pack is installed")
                 .join("tags/timeline")
                 .join(format!("{}.json", tag.trim_start_matches("minecraft:")));
             let file: TimelineTag = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();

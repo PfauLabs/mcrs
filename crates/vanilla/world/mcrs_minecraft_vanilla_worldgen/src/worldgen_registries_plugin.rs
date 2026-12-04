@@ -238,7 +238,12 @@ mod tests {
         let assets = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let metadata = std::fs::read(assets.join("mcrs/datapacks/beta/pack.mcmeta")).unwrap();
         let source = WithExtraPack {
-            base: DirectoryPacks::new(assets, mcrs_minecraft_fixtures::vanilla_dir().to_owned()),
+            base: DirectoryPacks::new(
+                assets,
+                mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .to_owned(),
+            ),
             files: vec![
                 ("mcrs/datapacks/extra/pack.mcmeta".to_owned(), metadata),
                 (

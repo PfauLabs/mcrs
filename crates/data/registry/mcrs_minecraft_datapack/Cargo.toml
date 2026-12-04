@@ -16,7 +16,7 @@ serde_json = { workspace = true, features = ["unbounded_depth"] }
 serde_path_to_error.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

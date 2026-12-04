@@ -92,7 +92,9 @@ pub fn the_dimension_timelines_tag_round_trips_to_the_string_the_asset_holds(app
             .unwrap_or_else(|| panic!("{rl} has no pack"))
             .id();
         let root = match pack {
-            "vanilla" => mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+            "vanilla" => mcrs_minecraft_client_jar::vanilla_dir()
+                .expect("the vanilla data pack is installed")
+                .to_owned(),
             pack => std::path::PathBuf::from(format!(
                 "assets/{PACKS_ROOT}/{}/minecraft",
                 pack.trim_start_matches("file/")

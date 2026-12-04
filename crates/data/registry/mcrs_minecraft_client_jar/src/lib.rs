@@ -23,6 +23,12 @@ mod index_layer;
 #[cfg(not(target_family = "wasm"))]
 mod native;
 mod schedule;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+mod test_data_error;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+mod vanilla_dir;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+mod vanilla_round_trip;
 #[cfg(target_family = "wasm")]
 mod web;
 
@@ -33,6 +39,12 @@ pub use fonts::{FontHint, font_files};
 pub use index_layer::{IndexLayer, ObjectFailure};
 #[cfg(not(target_family = "wasm"))]
 pub use native::*;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+pub use test_data_error::TestDataError;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+pub use vanilla_dir::vanilla_dir;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+pub use vanilla_round_trip::assert_vanilla_round_trip;
 #[cfg(target_family = "wasm")]
 pub use web::{fetch, index_assets};
 

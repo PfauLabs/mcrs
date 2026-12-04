@@ -17,5 +17,5 @@ mcrs_minecraft_text.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true

@@ -47,7 +47,9 @@ fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> Ap
             },
             LocalServerPlugin {
                 asset_path: concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets").to_owned(),
-                data_pack: mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+                data_pack: mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .to_owned(),
                 ops_file: None,
                 username: "Player".to_owned(),
                 open_to_lan: false,

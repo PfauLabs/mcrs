@@ -33,7 +33,9 @@ pub fn boot(extra: impl FnOnce(&mut App)) -> App {
         AssetSourceId::Default,
         asset_source(&mcrs_minecraft_assets::packs::PackRoots {
             assets: assets.clone(),
-            vanilla: mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
+            vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+                .expect("the vanilla data pack is installed")
+                .to_owned(),
         }),
     );
     app.add_plugins(AssetPlugin {

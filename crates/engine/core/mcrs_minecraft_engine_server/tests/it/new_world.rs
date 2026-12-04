@@ -30,7 +30,11 @@ fn started_in(mut app: App, worlds: DimensionWorldsPlugin) -> App {
         ServerCorePlugin {
             owns_task_pools: false,
             asset_path: Some(ASSETS.to_owned()),
-            data_pack: DataPack::Directory(mcrs_minecraft_fixtures::vanilla_dir().to_owned()),
+            data_pack: DataPack::Directory(
+                mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .to_owned(),
+            ),
             ..Default::default()
         },
         worlds,

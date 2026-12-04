@@ -55,7 +55,11 @@ pub fn tags_load_resolve_and_freeze_on_the_way_to_playing(app: &App) {
 
     let resolved = tags.iter().count();
     println!("block tags resolved: {resolved}");
-    let shipped = count_json(&mcrs_minecraft_fixtures::vanilla_dir().join("tags/block"));
+    let shipped = count_json(
+        &mcrs_minecraft_client_jar::vanilla_dir()
+            .expect("the vanilla data pack is installed")
+            .join("tags/block"),
+    );
     assert!(
         resolved >= shipped,
         "the loader must pick up every shipped block tag: {resolved} < {shipped}"

@@ -5,19 +5,16 @@
 )]
 
 mod error;
-mod vanilla_round_trip;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_client_jar::{ClientJar, Progress, vanilla_data};
 use mcrs_minecraft_core::VERSION;
 use serde::Deserialize;
 
 pub use error::FixtureError;
-pub use vanilla_round_trip::assert_vanilla_round_trip;
 
 pub const MANIFEST: &str = "tools/captures.json";
 const TABLE_FILE: &str = "tools/fixtures.json";
@@ -28,18 +25,6 @@ const HEADER_LEN: usize = 16;
 const DUMP_FORMAT: u32 = 1;
 
 type Manifest = BTreeMap<String, String>;
-
-pub fn vanilla_dir() -> &'static Path {
-    static DIR: LazyLock<PathBuf> = LazyLock::new(|| {
-        vanilla_data(&ClientJar::Installed, None, &Progress::default()).unwrap_or_else(|error| {
-            panic!(
-                "the vanilla data pack is unavailable: {error}; \
-                 `cargo run -p mcrs_minecraft_client_jar --example fetch` installs it"
-            )
-        })
-    });
-    &DIR
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Files {

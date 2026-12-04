@@ -640,7 +640,9 @@ mod sky_regression {
     }
 
     fn read<T: serde::de::DeserializeOwned>(relative: &str) -> T {
-        let path = mcrs_minecraft_fixtures::vanilla_dir().join(relative);
+        let path = mcrs_minecraft_client_jar::vanilla_dir()
+            .expect("the vanilla data pack is installed")
+            .join(relative);
         let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         serde_json::from_slice(&bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
     }

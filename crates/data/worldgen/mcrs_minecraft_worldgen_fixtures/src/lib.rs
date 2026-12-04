@@ -17,7 +17,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-pub use mcrs_minecraft_fixtures::vanilla_dir;
+pub fn vanilla_dir() -> &'static Path {
+    mcrs_minecraft_client_jar::vanilla_dir().unwrap_or_else(|error| panic!("{error}"))
+}
 
 pub fn assets_dir() -> PathBuf {
     Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets")

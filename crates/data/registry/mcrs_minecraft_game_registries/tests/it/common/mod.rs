@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
-use mcrs_minecraft_fixtures::vanilla_dir;
 use mcrs_minecraft_game_registries::registry_load::{
     RegistryLoadError, load_registries, test_additions,
 };
@@ -22,7 +22,12 @@ pub fn items() -> &'static Items {
 }
 
 pub fn directory_packs() -> DirectoryPacks {
-    DirectoryPacks::new(assets(), vanilla_dir().to_owned())
+    DirectoryPacks::new(
+        assets(),
+        vanilla_dir()
+            .expect("the vanilla data pack is installed")
+            .to_owned(),
+    )
 }
 
 pub const TEST_PACK: &str = "mcrs/datapacks/zz_test";

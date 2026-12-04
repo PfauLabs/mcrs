@@ -4,7 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_fixtures::vanilla_dir;
+use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_item_component::AttributeModifiers;
 use mcrs_minecraft_item_component::BannerPatterns;
 use mcrs_minecraft_item_component::Bees;
@@ -91,11 +91,19 @@ impl Registries {
             ),
             (
                 NameTable::Enchantment,
-                pack_table(&vanilla_dir().join("enchantment")),
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("enchantment"),
+                ),
             ),
             (
                 NameTable::BlockTag,
-                pack_table(&vanilla_dir().join("tags/block")),
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("tags/block"),
+                ),
             ),
             (NameTable::SoundEvent, static_table("minecraft:sound_event")),
             (NameTable::EntityType, static_table("minecraft:entity_type")),
@@ -103,19 +111,35 @@ impl Registries {
             (NameTable::Potion, static_table("minecraft:potion")),
             (
                 NameTable::Instrument,
-                pack_table(&vanilla_dir().join("instrument")),
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("instrument"),
+                ),
             ),
             (
                 NameTable::TrimMaterial,
-                pack_table(&vanilla_dir().join("trim_material")),
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("trim_material"),
+                ),
             ),
             (
                 NameTable::TrimPattern,
-                pack_table(&vanilla_dir().join("trim_pattern")),
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("trim_pattern"),
+                ),
             ),
             (
                 NameTable::EntityTypeTag,
-                pack_table(&vanilla_dir().join("tags/entity_type")),
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("tags/entity_type"),
+                ),
             ),
         ]);
         Self { tables }

@@ -23,7 +23,10 @@ impl Family {
     ) {
         self.values += 1;
         let file = file
-            .strip_prefix(mcrs_minecraft_fixtures::vanilla_dir())
+            .strip_prefix(
+                mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed"),
+            )
             .unwrap_or(file)
             .display();
         let registries = test_registries();
@@ -83,7 +86,11 @@ fn json_files(dir: &Path) -> Vec<PathBuf> {
 
 fn run(name: &str, visit: impl Fn(&mut Family, &Path, &Value)) {
     let mut family = Family::default();
-    for file in json_files(&mcrs_minecraft_fixtures::vanilla_dir().join(name)) {
+    for file in json_files(
+        &mcrs_minecraft_client_jar::vanilla_dir()
+            .expect("the vanilla data pack is installed")
+            .join(name),
+    ) {
         let text = std::fs::read_to_string(&file).unwrap();
         let root: Value =
             serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", file.display()));

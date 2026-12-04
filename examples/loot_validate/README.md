@@ -12,8 +12,8 @@ The executable takes three directories:
 
 1. The data pack: a directory that holds `pack.mcmeta` and `data/`.
 2. The vanilla directory: the `data/minecraft` tree of the pinned client jar.
-   `mcrs_minecraft_fixtures::vanilla_dir`
-   (`crates/data/registry/mcrs_minecraft_fixtures`) gives it after
+   `mcrs_minecraft_client_jar::vanilla_dir`
+   (`crates/data/registry/mcrs_minecraft_client_jar`) gives it after
    `cargo run -p mcrs_minecraft_client_jar --example fetch`.
 3. The assets directory: the `assets` directory of this repository. It holds
    the block definitions in `mcrs/block_definition`. The bake needs them
