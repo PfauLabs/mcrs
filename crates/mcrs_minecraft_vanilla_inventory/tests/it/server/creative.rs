@@ -21,7 +21,7 @@ use crate::server::fixture::patched_stone;
 use crate::server::fixture::slot_stack;
 use crate::server::fixture::stacks;
 
-fn send(world: &mut World, player: Entity, slot: i16, kind: Kind, count: u8) {
+pub(crate) fn send(world: &mut World, player: Entity, slot: i16, kind: Kind, count: u8) {
     let mut body = slot.to_be_bytes().to_vec();
     let id = u8::try_from(kind.0).expect("a test item id fits one VarInt byte");
     if count == 0 {

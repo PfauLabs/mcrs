@@ -6,4 +6,5 @@ mod creative;
 mod fixture;
 mod full_state;
 mod hand;
+mod input_order;
 mod menu;
