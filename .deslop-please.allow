@@ -142,7 +142,7 @@ long-file crates/data/worldgen/mcrs_minecraft_worldgen_builtin/src/structure/vil
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_density/src/program.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/piece.rs
 long-file crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/feature_program.rs
-long-file crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs
+long-file crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs
 module-cycle mcrs_command::argument,mcrs_command::parse
 module-cycle mcrs_command::error,mcrs_command::reader
 module-cycle mcrs_minecraft_biome::multi_noise_biome_source_parameter_list_keys,mcrs_minecraft_biome::parameter_list
@@ -339,7 +339,6 @@ wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/src
 wide-directory crates/vanilla/command/mcrs_minecraft_vanilla_command/src/
 wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/
 wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_item_entity/src/
-wide-directory crates/vanilla/server/mcrs_minecraft_server/tests/it/
 wide-directory crates/wire/bedrock/mcrs_minecraft_bedrock_protocol/src/
 wide-directory crates/wire/bedrock/mcrs_minecraft_bedrock_wire/src/
 wide-directory crates/wire/mcrs_minecraft_core/src/

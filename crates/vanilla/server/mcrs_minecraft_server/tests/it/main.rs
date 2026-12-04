@@ -7,75 +7,95 @@
     reason = "test input is written as JSON"
 )]
 
-mod anvil_block_states;
-mod attribute_command;
-mod ban;
-mod block_break;
-mod block_entities;
-mod block_loot_addressing;
-mod block_place;
-mod block_support;
-mod bridge_dispatch;
-mod bridge_inbound;
-mod bridge_outbound;
-mod bus_e2e;
-mod channel_overload;
-mod chat;
-mod client_join;
-mod column_store;
-mod commands;
-mod configuration_registries;
-mod configuration_start;
-mod configuration_tags;
-mod cross_player_isolation;
-mod dead_targets;
-mod death_drops;
-mod death_messages;
-mod dimension_change;
-mod dimension_list;
-mod dimension_plugins;
-mod dimension_type;
-mod disconnect;
-mod entity_ids;
-mod entity_replication;
-mod epoch_round_trip;
-mod falling_block;
-mod game_pause;
+mod access {
+    mod ban;
+    mod op_level;
+    mod probe_bans;
+    mod whitelist;
+}
+mod block {
+    mod anvil_block_states;
+    mod block_break;
+    mod block_entities;
+    mod block_loot_addressing;
+    mod block_place;
+    mod block_support;
+    mod falling_block;
+}
+mod bridge {
+    mod bridge_dispatch;
+    mod bridge_inbound;
+    mod bridge_outbound;
+    mod bus_e2e;
+    mod channel_overload;
+}
+mod command {
+    mod attribute_command;
+    pub(crate) mod chat;
+    pub(crate) mod commands;
+    mod hostile_commands;
+}
+mod connection {
+    pub(crate) mod client_join;
+    pub(crate) mod configuration_registries;
+    mod configuration_start;
+    mod configuration_tags;
+    mod cross_player_isolation;
+    mod disconnect;
+    mod epoch_round_trip;
+    mod login_handshake_e2e;
+    mod login_profile;
+    mod play_state_delivery;
+    pub(crate) mod proxy_forwarding;
+    mod session_lifecycle;
+    mod teleport_confirmation;
+}
+mod dimension {
+    mod dimension_change;
+    mod dimension_list;
+    mod dimension_plugins;
+    mod dimension_type;
+}
+mod mob {
+    mod dead_targets;
+    mod entity_ids;
+    mod entity_replication;
+    mod item_summon;
+    mod mob_ai;
+    pub(crate) mod mob_replication;
+}
+mod player {
+    mod death_drops;
+    mod death_messages;
+    mod inventory;
+    mod own_attributes;
+    mod player_attack;
+    mod player_pose;
+    mod respawn;
+    mod sprint_attribute;
+    mod swing;
+}
+mod runtime {
+    mod game_pause;
+    mod host_subapp_handoff;
+    mod run_server_loop_exit;
+    mod schedule_ambiguity;
+    mod subapp_lifecycle;
+    mod thread_budget;
+    mod tick_determinism;
+    mod tick_freeze;
+}
+mod world {
+    mod column_store;
+    mod light_engine_e2e;
+    pub(crate) mod persistence;
+    mod player_file;
+    mod view_distance;
+    mod world_cells;
+    pub(crate) mod world_server;
+    mod worldgen_y_range_clamp;
+}
 mod host_app;
-mod host_subapp_handoff;
-mod hostile_commands;
-mod inventory;
-mod item_summon;
-mod light_engine_e2e;
-mod login_handshake_e2e;
-mod login_profile;
-mod mob_ai;
-mod mob_replication;
 #[path = "common/mock_connection.rs"]
 mod mock_connection;
-mod op_level;
-mod own_attributes;
-mod persistence;
-mod play_state_delivery;
-mod player_attack;
-mod player_file;
-mod player_pose;
-mod probe_bans;
-mod proxy_forwarding;
-mod respawn;
-mod run_server_loop_exit;
-mod schedule_ambiguity;
-mod session_lifecycle;
-mod sprint_attribute;
-mod subapp_lifecycle;
 mod support;
-mod swing;
-mod teleport_confirmation;
-mod thread_budget;
-mod tick_determinism;
-mod tick_freeze;
-mod view_distance;
-mod whitelist;
-mod world_cells;
-mod world_server;
-mod worldgen_y_range_clamp;
