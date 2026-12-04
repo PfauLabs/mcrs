@@ -19,7 +19,7 @@ required-features = ["test-support"]
 default = []
 test-support = [
     "dep:mcrs_minecraft_fixtures",
-    "dep:mcrs_minecraft_worldgen",
+    "dep:mcrs_minecraft_worldgen_builtin",
     "mcrs_minecraft_item/bevy",
 ]
 
@@ -61,7 +61,7 @@ thiserror.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 mcrs_minecraft_fixtures = { workspace = true, optional = true }
-mcrs_minecraft_worldgen = { workspace = true, optional = true, features = ["fast"] }
+mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
 
 [dev-dependencies]
 mcrs_minecraft_protocol_game.workspace = true

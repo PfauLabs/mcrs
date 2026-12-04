@@ -24,7 +24,7 @@ pub fn test_additions() -> RegistryAdditions {
     additions
         .local_packs
         .extend(mcrs_minecraft_datapack::REPOSITORY_PACKS.map(str::to_owned));
-    mcrs_minecraft_worldgen::registries::add_vanilla_worldgen(&mut additions)
+    mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen(&mut additions)
         .unwrap_or_else(|error| panic!("{error}"));
     additions
 }

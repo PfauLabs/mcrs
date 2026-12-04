@@ -1,3 +1,4 @@
+mod add_vanilla_worldgen;
 mod beta;
 mod biome;
 mod density;
@@ -6,6 +7,8 @@ mod settings;
 mod structure;
 mod template_pool;
 mod terrain;
+
+pub use add_vanilla_worldgen::add_vanilla_worldgen;
 
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_environment::AttributeError;

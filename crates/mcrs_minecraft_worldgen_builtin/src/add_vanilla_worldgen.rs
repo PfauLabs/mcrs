@@ -7,7 +7,6 @@ use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{
     DataDeclaration, DataValue, Declaration, RegistryAdditions, insert_entry,
 };
-use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
@@ -16,6 +15,8 @@ use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 use mcrs_minecraft_worldgen_surface::proto::{MaterialConditionHolder, MaterialRuleHolder};
+
+use crate::BuiltinError;
 
 const STATIC_REGISTRIES: [&[(
     mcrs_minecraft_resource::ResourceLocation<'static>,
@@ -29,9 +30,7 @@ const STATIC_REGISTRIES: [&[(
     mcrs_minecraft_worldgen_surface::registry_keys::STATIC_REGISTRIES,
 ];
 
-pub fn add_vanilla_worldgen(
-    additions: &mut RegistryAdditions,
-) -> Result<(), builtin::BuiltinError> {
+pub fn add_vanilla_worldgen(additions: &mut RegistryAdditions) -> Result<(), BuiltinError> {
     for (key, names) in STATIC_REGISTRIES.into_iter().flatten() {
         let names = names.iter().map(|&name| name.into()).collect();
         additions
@@ -81,15 +80,15 @@ fn biome_declaration() -> DataDeclaration<BiomeFile> {
 
 const BETA_PACK: &str = "file/beta";
 
-fn insert_built_ins(files: &mut PackFiles) -> Result<(), builtin::BuiltinError> {
-    insert_all::<BiomeFile>(files, VANILLA_PACK, builtin::biomes()?);
-    insert_all::<TemplatePool>(files, VANILLA_PACK, builtin::template_pools()?);
-    insert_all::<NoiseParam>(files, VANILLA_PACK, builtin::vanilla_noises());
-    insert_all::<NoiseParam>(files, BETA_PACK, builtin::beta_noises());
-    insert_all::<DensityFunctionHolder>(files, VANILLA_PACK, builtin::vanilla_density_functions());
-    insert_all::<DensityFunctionHolder>(files, BETA_PACK, builtin::beta_density_functions());
-    insert_all::<NoiseGeneratorSettings>(files, VANILLA_PACK, builtin::vanilla_noise_settings());
-    insert_all::<NoiseGeneratorSettings>(files, BETA_PACK, builtin::beta_noise_settings());
+fn insert_built_ins(files: &mut PackFiles) -> Result<(), BuiltinError> {
+    insert_all::<BiomeFile>(files, VANILLA_PACK, crate::biomes()?);
+    insert_all::<TemplatePool>(files, VANILLA_PACK, crate::template_pools()?);
+    insert_all::<NoiseParam>(files, VANILLA_PACK, crate::vanilla_noises());
+    insert_all::<NoiseParam>(files, BETA_PACK, crate::beta_noises());
+    insert_all::<DensityFunctionHolder>(files, VANILLA_PACK, crate::vanilla_density_functions());
+    insert_all::<DensityFunctionHolder>(files, BETA_PACK, crate::beta_density_functions());
+    insert_all::<NoiseGeneratorSettings>(files, VANILLA_PACK, crate::vanilla_noise_settings());
+    insert_all::<NoiseGeneratorSettings>(files, BETA_PACK, crate::beta_noise_settings());
     Ok(())
 }
 

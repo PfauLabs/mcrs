@@ -38,7 +38,7 @@ use mcrs_minecraft_registries::{Registries, RegistryAdditions};
 use mcrs_minecraft_save::{SaveError, SaveLock, read_weather};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
-use mcrs_minecraft_worldgen::registries::add_vanilla_worldgen;
+use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 
 use crate::config;
 

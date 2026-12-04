@@ -12,7 +12,7 @@ use std::path::Path;
 
 use crate::template_asset::{TemplateAsset, WorldgenAssetsPlugin};
 use crate::template_handle::template_path;
-use mcrs_minecraft_worldgen::registries::add_vanilla_worldgen;
+use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;
 
 pub struct WorldgenRegistriesPlugin;

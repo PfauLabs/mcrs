@@ -32,10 +32,14 @@ mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_worldgen_density.workspace = true
 mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_datapack.workspace = true
+mcrs_minecraft_worldgen_carver.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
 mcrs_minecraft_worldgen_fixtures.workspace = true
 sha2.workspace = true
