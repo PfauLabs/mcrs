@@ -35,6 +35,8 @@ pub mod registries;
 pub mod registry_load;
 mod registry_load_error;
 pub mod sulfur_cube_archetype;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+mod test_registries;
 pub mod test_types;
 pub mod variant;
 pub mod villager_trade;

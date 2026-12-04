@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod dense_world;
 mod fixture;
 mod ground;

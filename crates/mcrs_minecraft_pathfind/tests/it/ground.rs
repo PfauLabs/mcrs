@@ -53,10 +53,6 @@ struct Evaluation {
     neighbours: Vec<Node>,
 }
 
-#[expect(
-    clippy::expect_used,
-    reason = "test fixtures require an evaluator and its returned nodes"
-)]
 fn evaluate<W: CollisionWorld>(
     world: &W,
     tables: &Tables,

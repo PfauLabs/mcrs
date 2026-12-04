@@ -14,7 +14,6 @@ pub static TYPES: LazyLock<PathTypeTable> =
     LazyLock::new(|| table(&TABLES.collision, Some(BLOCKS.water)));
 pub static SPECIAL: LazyLock<Special> = LazyLock::new(Special::new);
 
-#[expect(clippy::expect_used, reason = "test flags cover every collision state")]
 pub fn table(collision: &CollisionTable, water: Option<BlockStateId>) -> PathTypeTable {
     let flags = (0..collision.len())
         .map(|index| {
@@ -51,11 +50,6 @@ pub struct Special {
     states: HashMap<PathType, BlockStateId>,
 }
 
-#[expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "test fixtures require the states they define"
-)]
 impl Special {
     fn new() -> Self {
         use PathType::*;

@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 use std::hash::DefaultHasher;
 use std::hash::Hash;
 use std::hash::Hasher;
@@ -224,10 +226,6 @@ fn forward() -> Vec<u32> {
     (0..PIGS).collect()
 }
 
-#[expect(
-    clippy::indexing_slicing,
-    reason = "a test helper reports a failure by panicking"
-)]
 fn run_orders(ticks: u64, orders: &[Vec<u32>]) -> Crowd {
     let mut runs: Vec<Run> = orders.iter().map(|order| Run::new(order)).collect();
     let start = runs[0].positions();

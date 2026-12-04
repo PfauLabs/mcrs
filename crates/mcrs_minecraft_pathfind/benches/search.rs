@@ -9,6 +9,11 @@ use std::hint::black_box;
 
 #[path = "../tests/it/fixture.rs"]
 #[expect(
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    reason = "benchmark fixtures must produce valid searches and paths"
+)]
+#[expect(
     dead_code,
     reason = "the bench shares the integration fixtures and uses a subset"
 )]
