@@ -50,7 +50,7 @@ impl EntityAssets {
         array_layers: u32,
     ) {
         textures.extend(skin_textures());
-        add_kinds(&pack, &mut self.kinds, &mut self.radii);
+        self.add_kinds(&pack);
         self.library = EntityLibrary::build(
             &pack.sources(),
             &textures,
@@ -59,6 +59,34 @@ impl EntityAssets {
         self.library.skin_variants = skin_variants(&self.library);
         self.pack = pack;
         self.index_textures();
+    }
+    fn add_kinds(&mut self, pack: &EntityPack) {
+        self.radii = pack
+            .entities
+            .iter()
+            .enumerate()
+            .map(|(index, entity)| {
+                let kind = EntityType::read(&entity.resources.identifier);
+                if let Some(kind) = kind {
+                    self.kinds.insert(kind, index);
+                }
+                let (width, height) = kind
+                    .and_then(EntityTypeData::of)
+                    .map_or((0.0, 0.0), |type_data| (type_data.width, type_data.height));
+                let half = width / 2.0 + 0.5;
+                let box_radius = Vec3::new(half, (height + 0.5).max(0.5), half).length();
+                let bounds = entity
+                    .geometries
+                    .iter()
+                    .flatten()
+                    .map(|geometry| {
+                        let bounds = geometry.visible_bounds;
+                        bounds.min.abs().max(bounds.max.abs()).length()
+                    })
+                    .fold(0.0f32, f32::max);
+                box_radius.max(bounds)
+            })
+            .collect();
     }
 }
 
@@ -148,33 +176,4 @@ fn textures(resources: &ResourceSet, identifiers: BTreeSet<String>) -> Vec<Textu
         }
     }
     textures
-}
-
-fn add_kinds(pack: &EntityPack, kinds: &mut HashMap<EntityType, usize>, radii: &mut Vec<f32>) {
-    *radii = pack
-        .entities
-        .iter()
-        .enumerate()
-        .map(|(index, entity)| {
-            let kind = EntityType::read(&entity.resources.identifier);
-            if let Some(kind) = kind {
-                kinds.insert(kind, index);
-            }
-            let (width, height) = kind
-                .and_then(EntityTypeData::of)
-                .map_or((0.0, 0.0), |type_data| (type_data.width, type_data.height));
-            let half = width / 2.0 + 0.5;
-            let box_radius = Vec3::new(half, (height + 0.5).max(0.5), half).length();
-            let bounds = entity
-                .geometries
-                .iter()
-                .flatten()
-                .map(|geometry| {
-                    let bounds = geometry.visible_bounds;
-                    bounds.min.abs().max(bounds.max.abs()).length()
-                })
-                .fold(0.0f32, f32::max);
-            box_radius.max(bounds)
-        })
-        .collect();
 }
