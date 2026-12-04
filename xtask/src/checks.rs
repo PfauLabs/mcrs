@@ -83,7 +83,7 @@ const NO_BEVY_PACKAGES: [&str; 142] = [
     "mcrs_minecraft_client_widget",
     "mcrs_minecraft_goals",
     "mcrs_minecraft_mob_control",
-    "mcrs_mob_bench",
+    "mcrs_minecraft_mob_bench",
     "mcrs_minecraft_client_ticks",
     "mcrs_minecraft_collision_table",
     "mcrs_minecraft_command",

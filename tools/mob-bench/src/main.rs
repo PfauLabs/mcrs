@@ -1,5 +1,5 @@
 use anyhow::bail;
-use mcrs_mob_bench::{args, run};
+use mcrs_minecraft_mob_bench::{args, run};
 
 fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt()

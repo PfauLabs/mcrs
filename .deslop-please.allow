@@ -53,6 +53,7 @@ field-leak mcrs_minecraft_mesh::scratch::Scratch::shade
 field-leak mcrs_minecraft_mesh::scratch::Scratch::sloped
 field-leak mcrs_minecraft_mesh::scratch::Scratch::smooth_light
 field-leak mcrs_minecraft_mesh::scratch::Scratch::used
+field-leak mcrs_minecraft_mob_bench::run::Bench::console
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::animations
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::arrays
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::table
@@ -134,7 +135,6 @@ field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::conditions
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::noise_bands
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::tape
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::veins
-field-leak mcrs_mob_bench::run::Bench::console
 field-leak mcrs_raknet::session::RaknetSession::client_guid
 long-file crates/mcrs_minecraft_anvil/src/tests.rs
 long-file crates/mcrs_minecraft_game_registries/tests/it/loaded_registries.rs

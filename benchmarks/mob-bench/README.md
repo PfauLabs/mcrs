@@ -9,7 +9,7 @@ load average).
 ## How to rerun
 
 ```sh
-cargo build --release -p mcrs_mob_bench -p mcrs --bins
+cargo build --release -p mcrs_minecraft_mob_bench -p mcrs --bins
 # Horizon, in its own checkout, with its own target folder:
 (cd <horizon checkout> && CARGO_TARGET_DIR=target-mobbench \
     cargo build --release -p horizon-client --no-default-features && \

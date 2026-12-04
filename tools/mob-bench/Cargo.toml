@@ -1,5 +1,5 @@
 [package]
-name = "mcrs_mob_bench"
+name = "mcrs_minecraft_mob_bench"
 description = "Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion"
 version.workspace = true
 edition.workspace = true
