@@ -33,8 +33,10 @@ pub fn loot_registries() -> &'static Registries {
     &LOOT_REGISTRIES
 }
 
-pub static LOOT: LazyLock<(LootTables, Vec<LootIssue>)> =
-    LazyLock::new(|| LootTables::bake(blocks(), loot_registries(), &test_item_table()));
+pub static LOOT: LazyLock<(LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
+    LootTables::bake(blocks(), loot_registries(), &test_item_table())
+        .expect("the loot registries are declared")
+});
 
 const ORIGIN: DVec3 = DVec3::new(0.5, 64.5, 0.5);
 

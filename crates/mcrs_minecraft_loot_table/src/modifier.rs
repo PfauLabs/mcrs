@@ -505,7 +505,8 @@ mod tests {
         };
         let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
         let registries = test_registries_with(add_loot_tables);
-        let (named, _) = NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table());
+        let (named, _) = NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table())
+            .expect("the loot registries are declared");
         let evaluation = Evaluation {
             tables: &[],
             named: &named,

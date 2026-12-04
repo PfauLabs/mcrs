@@ -47,9 +47,7 @@ impl Baker<'_, '_> {
     }
 
     fn named(&mut self, name: &ResourceLocationBuf, path: &str) -> Modifier {
-        let id = self
-            .modifier_files
-            .and_then(|files| files.by_name(name.as_location()));
+        let id = self.modifier_files.by_name(name.as_location());
         let Some(id) = id else {
             self.problems.push((
                 path.to_owned(),

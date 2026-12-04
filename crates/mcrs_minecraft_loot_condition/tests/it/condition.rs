@@ -29,7 +29,8 @@ use crate::number_provider::{VANILLA, inputs};
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 
 pub fn condition(json: &str) -> Condition {
-    let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA);
+    let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA)
+        .expect("the loot registries are declared");
     let file: ConditionFile = serde_json::from_str(json).expect(json);
     let condition = baker.condition(&file);
     assert_eq!(baker.drain_problems().collect::<Vec<_>>(), [], "{json}");

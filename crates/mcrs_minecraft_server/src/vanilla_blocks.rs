@@ -154,7 +154,14 @@ fn add_loot_rules(sub_app: &mut SubApp) {
         sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks));
         return;
     };
-    let (loot, issues) = LootTables::bake(blocks, registries, items);
+    let (loot, issues) = match LootTables::bake(blocks, registries, items) {
+        Ok(baked) => baked,
+        Err(error) => {
+            tracing::error!("{error}; the blocks drop nothing");
+            sub_app.add_plugins(BlockSimulationPlugin::new(InertBlocks));
+            return;
+        }
+    };
     for issue in &issues {
         tracing::error!("{issue}");
     }

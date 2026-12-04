@@ -274,7 +274,8 @@ static REPLAY: LazyLock<Replay> = LazyLock::new(|| {
     additions.embedded_packs.push("replay".to_owned());
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
     let items = test_item_table();
-    let (loot, issues) = LootTables::bake(blocks(), &registries, &items);
+    let (loot, issues) =
+        LootTables::bake(blocks(), &registries, &items).expect("the loot registries are declared");
     Replay {
         registries,
         loot,
@@ -481,26 +482,32 @@ fn without_problems<T>(baker: &mut ConditionBaker, baked: T) -> Result<T, String
     }
 }
 
-static ENTRIES: LazyLock<NamedEntries> =
-    LazyLock::new(|| NamedEntries::bake(blocks(), loot_registries(), test_item_table()).0);
+static ENTRIES: LazyLock<NamedEntries> = LazyLock::new(|| {
+    NamedEntries::bake(blocks(), loot_registries(), test_item_table())
+        .expect("the loot registries are declared")
+        .0
+});
 
 fn condition(case: &Case) -> Result<Condition, String> {
     let file: ConditionFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
+        .expect("the loot registries are declared");
     let condition = baker.condition(&file);
     without_problems(&mut baker, condition)
 }
 
 fn int_provider(case: &Case) -> Result<IntProvider, String> {
     let file: IntProviderFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
+        .expect("the loot registries are declared");
     let provider = baker.int_provider(&file);
     without_problems(&mut baker, provider)
 }
 
 fn float_provider(case: &Case) -> Result<FloatProvider, String> {
     let file: FloatProviderFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
+        .expect("the loot registries are declared");
     let provider = baker.float_provider(&file);
     without_problems(&mut baker, provider)
 }

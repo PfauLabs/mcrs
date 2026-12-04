@@ -7,7 +7,7 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::loot::LootTable;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionBaker, ConditionFile, ContextParams, DynamicName, FloatProvider,
-    FloatProviderFile, IntProvider, IntProviderFile, NamedEntries,
+    FloatProviderFile, IntProvider, IntProviderFile, LootRegistriesMissing, NamedEntries,
 };
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
@@ -29,19 +29,20 @@ pub(crate) fn bake(
     registries: &Registries,
     entries: &NamedEntries,
     issues: &mut Vec<LootIssue>,
-) -> Vec<Table> {
-    let files = registries.registry::<LootTableFile>();
+) -> Result<Vec<Table>, LootRegistriesMissing> {
+    let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
+    let modifier_files = LootRegistriesMissing::require::<ModifierFile>(registries)?;
     let load = Load {
         definitions,
         registries,
         entries,
         files,
-        modifier_files: registries.registry::<ModifierFile>(),
-        first_modifier: files.map_or(0, Registry::len),
+        modifier_files,
+        first_modifier: files.len(),
     };
     let nodes = load
         .first_modifier
-        .saturating_add(load.modifier_files.map_or(0, Registry::len));
+        .saturating_add(load.modifier_files.len());
     let mut graph = Graph {
         names: Vec::with_capacity(nodes),
         tables: Vec::with_capacity(nodes),
@@ -52,16 +53,16 @@ pub(crate) fn bake(
         tables: Vec::new(),
         links: Vec::new(),
     };
-    for (id, name, file) in files.into_iter().flat_map(Registry::iter) {
-        let mut baker = load.baker(file.key_set, id.index(), IssueOwner::Table, &mut inline);
+    for (id, name, file) in files.iter() {
+        let mut baker = load.baker(file.key_set, id.index(), IssueOwner::Table, &mut inline)?;
         let mut baked = baker.table(file, "");
         baked.table.name_key = keyed_seed::name_key(name.as_str());
         graph.push(baker, baked, name, issues);
     }
-    for (id, name, file) in load.modifier_files.into_iter().flat_map(Registry::iter) {
+    for (id, name, file) in load.modifier_files.iter() {
         let owner = load.first_modifier.saturating_add(id.index());
         let kind = IssueOwner::ItemModifier;
-        let mut baker = load.baker(ContextKeySet::Generic, owner, kind, &mut inline);
+        let mut baker = load.baker(ContextKeySet::Generic, owner, kind, &mut inline)?;
         let modifiers = baker.modifiers(Some(file), "");
         let baked = mem::take(&mut baker.parts).baked(Box::new([]), modifiers);
         graph.push(baker, baked, name, issues);
@@ -74,15 +75,15 @@ pub(crate) fn bake(
     tables.append(&mut inline.tables);
     links.append(&mut inline.links);
     table_links::check(&links, &mut tables, &names, issues);
-    tables
+    Ok(tables)
 }
 
 struct Load<'a> {
     definitions: &'a BlockDefinitions,
     registries: &'a Registries,
     entries: &'a NamedEntries,
-    files: Option<&'a Registry<LootTableFile>>,
-    modifier_files: Option<&'a Registry<ModifierFile>>,
+    files: &'a Registry<LootTableFile>,
+    modifier_files: &'a Registry<ModifierFile>,
     first_modifier: usize,
 }
 
@@ -93,20 +94,20 @@ impl<'a> Load<'a> {
         owner: usize,
         kind: IssueOwner,
         inline: &'i mut Inline,
-    ) -> Baker<'a, 'i> {
-        Baker {
+    ) -> Result<Baker<'a, 'i>, LootRegistriesMissing> {
+        Ok(Baker {
             registries: self.registries,
             files: self.files,
             modifier_files: self.modifier_files,
             first_modifier: self.first_modifier,
-            conditions: ConditionBaker::new(self.definitions, self.registries, self.entries),
+            conditions: ConditionBaker::new(self.definitions, self.registries, self.entries)?,
             key_set,
             owner,
             kind,
             problems: Vec::new(),
             parts: Parts::default(),
             inline,
-        }
+        })
     }
 }
 
@@ -187,8 +188,8 @@ struct Baked {
 
 pub(crate) struct Baker<'a, 'i> {
     pub(crate) registries: &'a Registries,
-    files: Option<&'a Registry<LootTableFile>>,
-    pub(crate) modifier_files: Option<&'a Registry<ModifierFile>>,
+    files: &'a Registry<LootTableFile>,
+    pub(crate) modifier_files: &'a Registry<ModifierFile>,
     pub(crate) first_modifier: usize,
     pub(crate) conditions: ConditionBaker<'a>,
     key_set: ContextKeySet,
@@ -423,9 +424,7 @@ impl Baker<'_, '_> {
     }
 
     pub(crate) fn table_key(&mut self, name: &ResourceLocationBuf, path: &str) -> Option<usize> {
-        let id = self
-            .files
-            .and_then(|files| files.by_name(name.as_location()));
+        let id = self.files.by_name(name.as_location());
         if id.is_none() {
             self.problems
                 .push((path.to_owned(), LootProblem::UnknownTable(name.to_string())));

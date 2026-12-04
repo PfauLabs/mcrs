@@ -379,11 +379,11 @@ impl<'a> ConditionBaker<'a> {
     pub(crate) fn named<F: RegistryValue, N>(
         &mut self,
         key: &ResourceLocationBuf,
-        registry: Option<&'a Registry<F>>,
+        registry: &'a Registry<F>,
         kind: EntryKind,
         reference: fn(usize, ContextParams) -> N,
     ) -> Option<N> {
-        let index = registry.and_then(|registry| registry.by_name(key.as_location()));
+        let index = registry.by_name(key.as_location());
         let steps = self.chain.len().saturating_add(1);
         let reads = match (index, &mut self.named) {
             (None, _) => None,

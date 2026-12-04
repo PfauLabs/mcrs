@@ -1,19 +1,17 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::{PredicateIssue, SmokeTable};
-use mcrs_minecraft_registries::{Registries, Registry};
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::condition::Test;
 use crate::condition_baker::ConditionBaker;
-use crate::condition_file::ConditionFile;
 use crate::condition_problem::ConditionProblem;
 use crate::context_params::ContextParams;
 use crate::entry_kind::EntryKind;
 use crate::float_provider::FloatNode;
-use crate::float_provider_file::FloatProviderFile;
 use crate::int_provider::IntNode;
-use crate::int_provider_file::IntProviderFile;
+use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::named_issue::NamedIssue;
 use crate::named_source::Dependency;
 use crate::provider_baker::CHAIN_LIMIT;
@@ -83,22 +81,19 @@ struct Frame {
 }
 
 impl NamedEntries {
-    #[must_use]
     pub fn bake(
         definitions: &BlockDefinitions,
         registries: &Registries,
         items: ItemTable,
-    ) -> (Self, Vec<NamedIssue>) {
+    ) -> Result<(Self, Vec<NamedIssue>), LootRegistriesMissing> {
         let smoke = SmokeTable::bake(registries, definitions);
         let mut issues = Vec::new();
-        let mut baker = ConditionBaker::recording(definitions, registries, items, smoke.as_ref());
+        let mut baker = ConditionBaker::recording(definitions, registries, items, smoke.as_ref())?;
+        let (int_files, float_files, predicate_files) =
+            (baker.int_providers, baker.float_providers, baker.predicates);
         let mut links = Vec::new();
         let mut ints = Vec::new();
-        for (_, name, file) in registries
-            .registry::<IntProviderFile>()
-            .into_iter()
-            .flat_map(Registry::iter)
-        {
+        for (_, name, file) in int_files.iter() {
             let node = baker.int_provider(file).0;
             links.push(link(
                 &mut baker,
@@ -110,11 +105,7 @@ impl NamedEntries {
             ints.push(node);
         }
         let mut floats = Vec::new();
-        for (_, name, file) in registries
-            .registry::<FloatProviderFile>()
-            .into_iter()
-            .flat_map(Registry::iter)
-        {
+        for (_, name, file) in float_files.iter() {
             let node = baker.float_provider(file).0;
             links.push(link(
                 &mut baker,
@@ -126,11 +117,7 @@ impl NamedEntries {
             floats.push(node);
         }
         let mut predicates = Vec::new();
-        for (_, name, file) in registries
-            .registry::<ConditionFile>()
-            .into_iter()
-            .flat_map(Registry::iter)
-        {
+        for (_, name, file) in predicate_files.iter() {
             let node = baker.test(file);
             let reads = node.reads();
             links.push(link(
@@ -156,7 +143,7 @@ impl NamedEntries {
             smoke,
             items,
         };
-        (entries, issues)
+        Ok((entries, issues))
     }
 
     pub(crate) fn reach(&self, kind: EntryKind, index: usize) -> Option<Reach> {

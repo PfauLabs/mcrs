@@ -305,7 +305,8 @@ static NAMED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new
     }
     additions.embedded_packs.push("n".to_owned());
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table());
+    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table())
+        .expect("the loot registries are declared");
     (registries, loot, issues)
 });
 

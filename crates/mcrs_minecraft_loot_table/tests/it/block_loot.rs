@@ -296,7 +296,8 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
     }
     additions.embedded_packs.push("tags".to_owned());
     let (registries, _) = load_registries(&test_packs(), additions).expect("the pack loads");
-    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table());
+    let (loot, issues) = LootTables::bake(blocks(), &registries, &test_item_table())
+        .expect("the loot registries are declared");
 
     let (looped, issues): (Vec<_>, Vec<_>) = issues
         .into_iter()

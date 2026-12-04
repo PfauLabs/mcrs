@@ -18,7 +18,9 @@ use crate::fixture::loot_registries;
 const SEED: u64 = 42;
 
 pub static VANILLA: LazyLock<NamedEntries> = LazyLock::new(|| {
-    NamedEntries::bake(&test_corpus().0.0, loot_registries(), test_item_table()).0
+    NamedEntries::bake(&test_corpus().0.0, loot_registries(), test_item_table())
+        .expect("the loot registries are declared")
+        .0
 });
 
 pub fn inputs<'i, 'c, W>(
@@ -47,7 +49,8 @@ fn bake<T>(
     json: &str,
     bake: impl FnOnce(&mut ConditionBaker, &str) -> T,
 ) -> (T, Vec<ConditionProblem>) {
-    let mut baker = ConditionBaker::new(&test_corpus().0.0, registries, providers);
+    let mut baker = ConditionBaker::new(&test_corpus().0.0, registries, providers)
+        .expect("the loot registries are declared");
     let baked = bake(&mut baker, json);
     let problems = baker.drain_problems().collect();
     (baked, problems)
@@ -506,7 +509,8 @@ static PACK: LazyLock<(Registries, NamedEntries, Vec<NamedIssue>)> = LazyLock::n
         .expect("the pack loads")
         .0;
     let (providers, issues) =
-        NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table());
+        NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table())
+            .expect("the loot registries are declared");
     (registries, providers, issues)
 });
 
@@ -624,7 +628,9 @@ fn reg_fld_722_the_vanilla_named_entries_bake() {
             .registry::<FloatProviderFile>()
             .is_some_and(|floats| !floats.is_empty())
     );
-    let issues = NamedEntries::bake(&test_corpus().0.0, registries, test_item_table()).1;
+    let issues = NamedEntries::bake(&test_corpus().0.0, registries, test_item_table())
+        .expect("the loot registries are declared")
+        .1;
     assert_eq!(issues, []);
 }
 

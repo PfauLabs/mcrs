@@ -87,7 +87,7 @@ fn run() -> anyhow::Result<Findings> {
         }
     }
     let blocks = block_definitions(&assets)?;
-    let (_, issues) = LootTables::bake(&blocks, &registries, &ItemTable::leak(Vec::new()));
+    let (_, issues) = LootTables::bake(&blocks, &registries, &ItemTable::leak(Vec::new()))?;
     Ok(Findings {
         diagnostics: reported,
         issues,

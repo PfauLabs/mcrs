@@ -3,7 +3,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::loot::LootTable;
 use mcrs_minecraft_loot_condition::{
-    ContextParam, ContextParams, LootContext, LootWorld, NamedEntries,
+    ContextParam, ContextParams, LootContext, LootRegistriesMissing, LootWorld, NamedEntries,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -30,30 +30,30 @@ pub struct LootTables {
 }
 
 impl LootTables {
-    #[must_use]
     pub fn bake(
         definitions: &BlockDefinitions,
         registries: &Registries,
         items: &ItemTable,
-    ) -> (Self, Vec<LootIssue>) {
+    ) -> Result<(Self, Vec<LootIssue>), LootRegistriesMissing> {
         let mut issues = Vec::new();
-        let files = registries.registry::<LootTableFile>();
+        let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
         let rules = ItemRules::bake(registries, items);
-        let (entries, entry_issues) = NamedEntries::bake(definitions, registries, *items);
+        let (entries, entry_issues) = NamedEntries::bake(definitions, registries, *items)?;
         issues.extend(entry_issues.into_iter().map(|issue| LootIssue {
             name: issue.entry,
             owner: IssueOwner::Named(issue.kind),
             path: String::new(),
             problem: LootProblem::Condition(issue.problem),
         }));
-        let tables = baker::bake(definitions, registries, &entries, &mut issues).into_boxed_slice();
-        let named = files.map_or(0, |files| files.len());
+        let tables =
+            baker::bake(definitions, registries, &entries, &mut issues)?.into_boxed_slice();
+        let named = files.len();
         let by_block = (0..definitions.loot_table_count())
             .map(|number| {
                 let name = u16::try_from(number)
                     .ok()
                     .and_then(|number| definitions.loot_table(LootId(number)))?;
-                let id = files.and_then(|files| files.by_name(name.as_location()));
+                let id = files.by_name(name.as_location());
                 if id.is_none() {
                     issues.push(LootIssue {
                         name: name.clone(),
@@ -72,7 +72,7 @@ impl LootTables {
             by_block,
             rules,
         };
-        (loot, issues)
+        Ok((loot, issues))
     }
 
     #[must_use]

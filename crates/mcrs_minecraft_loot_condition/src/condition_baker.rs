@@ -23,15 +23,16 @@ use crate::entity_target::EntityTarget;
 use crate::entry_kind::EntryKind;
 use crate::float_provider_file::FloatProviderFile;
 use crate::int_provider_file::IntProviderFile;
+use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::named_entries::NamedEntries;
 use crate::named_source::{Dependency, NamedSource};
 
 pub struct ConditionBaker<'a> {
     pub(crate) definitions: &'a BlockDefinitions,
     pub(crate) registries: &'a Registries,
-    pub(crate) predicates: Option<&'a Registry<ConditionFile>>,
-    pub(crate) int_providers: Option<&'a Registry<IntProviderFile>>,
-    pub(crate) float_providers: Option<&'a Registry<FloatProviderFile>>,
+    pub(crate) predicates: &'a Registry<ConditionFile>,
+    pub(crate) int_providers: &'a Registry<IntProviderFile>,
+    pub(crate) float_providers: &'a Registry<FloatProviderFile>,
     pub(crate) items: ItemTable,
     smoke: Option<PredicateIssue>,
     pub(crate) problems: Vec<ConditionProblem>,
@@ -48,12 +49,11 @@ pub(crate) enum ProviderScope {
 }
 
 impl<'a> ConditionBaker<'a> {
-    #[must_use]
     pub fn new(
         definitions: &'a BlockDefinitions,
         registries: &'a Registries,
         entries: &'a NamedEntries,
-    ) -> Self {
+    ) -> Result<Self, LootRegistriesMissing> {
         let smoke = entries.smoke.as_ref().err().copied();
         let named = NamedSource::Baked(entries);
         Self::with_named(definitions, registries, entries.items, smoke, named)
@@ -64,7 +64,7 @@ impl<'a> ConditionBaker<'a> {
         registries: &'a Registries,
         items: ItemTable,
         smoke: Result<&SmokeTable, &PredicateIssue>,
-    ) -> Self {
+    ) -> Result<Self, LootRegistriesMissing> {
         let smoke = smoke.err().copied();
         let named = NamedSource::Recording(Vec::new());
         Self::with_named(definitions, registries, items, smoke, named)
@@ -76,13 +76,13 @@ impl<'a> ConditionBaker<'a> {
         items: ItemTable,
         smoke: Option<PredicateIssue>,
         named: NamedSource<'a>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, LootRegistriesMissing> {
+        Ok(Self {
             definitions,
             registries,
-            predicates: registries.registry::<ConditionFile>(),
-            int_providers: registries.registry::<IntProviderFile>(),
-            float_providers: registries.registry::<FloatProviderFile>(),
+            predicates: LootRegistriesMissing::require::<ConditionFile>(registries)?,
+            int_providers: LootRegistriesMissing::require::<IntProviderFile>(registries)?,
+            float_providers: LootRegistriesMissing::require::<FloatProviderFile>(registries)?,
             items,
             smoke,
             problems: Vec::new(),
@@ -90,7 +90,7 @@ impl<'a> ConditionBaker<'a> {
             longest: 0,
             scope: ProviderScope::Outside,
             named,
-        }
+        })
     }
 
     pub fn take_longest_chain(&mut self) -> usize {
