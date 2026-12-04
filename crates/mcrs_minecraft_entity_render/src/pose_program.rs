@@ -465,7 +465,7 @@ impl Generator<'_> {
                     let name = format!("channel_{}", self.next_function);
                     self.next_function += 1;
                     self.functions
-                        .push_str(&mcrs_molang_wgsl::lower(&program, &name));
+                        .push_str(&mcrs_molang::wgsl::lower(&program, &name));
                     let mut call = format!("{name}(frame.opaque_zero");
                     for input in program.inputs() {
                         let argument = match input {

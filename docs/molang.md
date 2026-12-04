@@ -39,7 +39,6 @@ Workload facts from the pinned Bedrock vanilla packs, `bedrock-samples` `1.26.60
 | Crate | Content | Depends on |
 |---|---|---|
 | `mcrs_molang` | lexer, parser, IR, passes, bytecode, scalar VM, batch VM, math library, the classification of channels | none of the game crates |
-| `mcrs_molang_wgsl` | lowering of a pure program to WGSL, the WGSL math library, the CPU twin | `mcrs_molang` |
 
 The core crate knows no query. Each host declares its queries:
 
@@ -55,8 +54,9 @@ math.rs  subject.rs  scalar.rs  batch_subject.rs  batch.rs
 input_range.rs  pure_program.rs  channel_class.rs
 ```
 
-The classification needs the bytecode, so it stays in `mcrs_molang`. `mcrs_molang_wgsl` is a
-separate crate because its GPU tests need `wgpu` and `naga`.
+The classification needs the bytecode, so it stays in `mcrs_molang`. The module
+`mcrs_molang::wgsl` lowers a pure program to WGSL and holds the WGSL math library. It is behind
+the off-by-default feature `wgsl`, and the GPU tests of the module need `wgpu` and `naga`.
 
 `intern.rs`, `random.rs` and `disassemble.rs` come with the first consumer that needs them.
 
@@ -385,7 +385,7 @@ The lowering follows `docs/spec/molang.md`, MOL-NUM-005:
 that is a pose input. For a `Pure` channel, the class holds a `PureProgram`: the bytecode with
 number registers only, and a list of inputs (`this`, a query slot or a variable slot).
 
-`mcrs_molang_wgsl::lower` writes one WGSL function for one `PureProgram`:
+`mcrs_molang::wgsl::lower` writes one WGSL function for one `PureProgram`:
 
 ```
 fn <name>(opaque_zero: u32, i0: f32, i1: f32, …) -> f32
@@ -400,9 +400,9 @@ fn <name>(opaque_zero: u32, i0: f32, i1: f32, …) -> f32
   reorders constants, drops the sign of zero and flushes subnormal values. Each operand and each
   result of a float operation goes through an integer operation with this zero, so the compiler
   has nothing to rewrite.
-- The functions call `mcrs_molang_wgsl::LIBRARY`. A module holds it once.
+- The functions call `mcrs_molang::wgsl::LIBRARY`. A module holds it once.
 
-The CPU twin (`Twin` of the `mcrs_molang_wgsl` tests) runs a `PureProgram` with the algorithms of the library,
+The CPU twin (`Twin` of the `mcrs_molang::wgsl` tests) runs a `PureProgram` with the algorithms of the library,
 operation for operation. Its result has the bits of the GPU result. Each float result is
 flushed to zero when it is subnormal, in the twin and on the GPU. The twin is the reference of
 the GPU parity tests, and only of those tests. The scalar VM stays the reference of the
@@ -447,7 +447,7 @@ The tests catch regressions with independent oracles. Count is not a goal.
    must be equal bit for bit.
 5. **WGSL equals CPU twin.** Run the lowered channels in a compute shader on a headless device.
    The results must have the bits of the CPU twin, and must agree with the scalar VM within the
-   pose tolerance (`crates/mcrs_molang_wgsl/tests/it/gpu_fuzz.rs`).
+   pose tolerance (`crates/mcrs_molang/tests/it/wgsl/gpu_fuzz.rs`).
 6. **Fuzzing.** A grammar-based generator feeds checks 3, 4 and the parser round trip. A round
    trip alone does not replace check 2.
 7. **Unit cases** for rules that the corpus does not use: the loop limit, `break`, `continue`,

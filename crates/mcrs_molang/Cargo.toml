@@ -12,16 +12,32 @@ doctest = false
 [lints]
 workspace = true
 
+[features]
+wgsl = []
+
 [dependencies]
 hashbrown.workspace = true
 libm = { workspace = true, features = ["arch"] }
 
 [dev-dependencies]
+bytemuck.workspace = true
 criterion = { workspace = true }
+futures-lite.workspace = true
+mcrs_molang = { path = ".", features = ["wgsl"] }
+naga = { workspace = true, features = ["wgsl-in"] }
 proptest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+wgpu = { workspace = true, features = ["wgsl"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+wgpu = { workspace = true, features = ["metal"] }
 
 [[bench]]
 name = "eval"
 harness = false
+
+[[bench]]
+name = "gpu"
+harness = false
+required-features = ["wgsl"]

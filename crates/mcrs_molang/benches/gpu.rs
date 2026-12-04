@@ -6,7 +6,7 @@
     reason = "a measurement program has no caller to return an error to"
 )]
 
-#[path = "../tests/it/device/mod.rs"]
+#[path = "../tests/it/wgsl/device/mod.rs"]
 mod gpu;
 
 use std::fmt::Write as _;
@@ -151,7 +151,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
 }
 
 fn fast_library() -> String {
-    mcrs_molang_wgsl::LIBRARY
+    mcrs_molang::wgsl::LIBRARY
         .replace(
             "fn molang_opaque(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) | molang_zero); }",
             "fn molang_opaque(x: f32) -> f32 { return x; }",
@@ -414,11 +414,11 @@ fn main() {
     let mut variants: Vec<(String, String)> =
         vec![("records only".to_owned(), kernel("", "", baseline_body))];
     for (name, channel) in [("walk", &walk), ("thirty nodes", &thirty)] {
-        let function = mcrs_molang_wgsl::lower(&channel.program, "channel");
+        let function = mcrs_molang::wgsl::lower(&channel.program, "channel");
         let body = format!("value = channel({});", channel.arguments);
         variants.push((
             format!("{name}, bit-exact"),
-            kernel(mcrs_molang_wgsl::LIBRARY, &function, &body),
+            kernel(mcrs_molang::wgsl::LIBRARY, &function, &body),
         ));
         variants.push((
             format!("{name}, no barriers"),

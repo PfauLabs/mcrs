@@ -27,6 +27,8 @@ mod scalar;
 mod subject;
 mod syntax;
 mod value;
+#[cfg(feature = "wgsl")]
+pub mod wgsl;
 
 pub use accesses::Accesses;
 pub use batch::BatchVm;

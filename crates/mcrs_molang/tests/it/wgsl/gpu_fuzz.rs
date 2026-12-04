@@ -1,26 +1,19 @@
-#[path = "../../../mcrs_molang/tests/generator/mod.rs"]
-#[expect(
-    dead_code,
-    reason = "this test uses only the GPU profile of the shared generator"
-)]
-mod generator;
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use mcrs_molang::wgsl::{LIBRARY, lower};
 use mcrs_molang::{
     BinaryFn, ChannelClass, CompileOptions, EaseDirection, EaseShape, Easing, Expression,
     InputRange, Milestone, PureInput, PureInstr, PureProgram, QueryRegistry, QueryValues, ScalarVm,
     Source, Subject, TernaryFn, UnaryFn, Value, VariableLayout, Variables, compile,
 };
-use mcrs_molang_wgsl::{LIBRARY, lower};
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
 use wgpu::{BufferDescriptor, BufferUsages, MapMode, PollType};
 
-use crate::device::{self, Gpu};
-use crate::twin::Twin;
-use generator::{Profile, program, registry};
+use crate::generator::{Profile, program, registry};
+use crate::wgsl::device::{self, Gpu};
+use crate::wgsl::twin::Twin;
 
 const LANES: usize = 64;
 const STRIDE: usize = 8;

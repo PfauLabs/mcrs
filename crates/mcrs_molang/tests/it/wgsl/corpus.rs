@@ -6,10 +6,7 @@ use mcrs_molang::{
 };
 use serde::Deserialize;
 
-#[path = "../../../mcrs_molang/tests/entity_queries/mod.rs"]
-mod entity_queries;
-
-use entity_queries::{ENTITY_QUERIES, PoseInput, registry};
+use crate::entity_queries::{ENTITY_QUERIES, PoseInput, registry};
 
 const TEXT_FORMS: [&str; 3] = ["string", "script_array", "versioned_object"];
 
@@ -77,7 +74,7 @@ fn every_pure_expression_of_the_corpus_lowers_to_valid_wgsl() {
     };
     let mut all = Tally::default();
     let mut channels = Tally::default();
-    let mut source = String::from(mcrs_molang_wgsl::LIBRARY);
+    let mut source = String::from(mcrs_molang::wgsl::LIBRARY);
     for line in text.lines() {
         let record: Record = serde_json::from_str(line).unwrap();
         let Some(expression) = record
@@ -101,7 +98,7 @@ fn every_pure_expression_of_the_corpus_lowers_to_valid_wgsl() {
                 ChannelClass::Constant => "constant".to_owned(),
                 ChannelClass::Pure(program) => {
                     let name = format!("channel_{}", all.pure);
-                    source.push_str(&mcrs_molang_wgsl::lower(&program, &name));
+                    source.push_str(&mcrs_molang::wgsl::lower(&program, &name));
                     "pure".to_owned()
                 }
                 ChannelClass::State(reason) => {

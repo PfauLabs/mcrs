@@ -337,7 +337,7 @@ The CPU sets the flag `full rig only` while the entity dies or is upside down.
 
 One lane per full rig, grouped by client entity definition. Each definition with full rigs gets
 one indirect dispatch of its own pose pipeline. An impostor gets no pose. The pose pipeline contains the WGSL
-function that `mcrs_molang_wgsl` generates for the definition. A lane:
+function that `mcrs_molang::wgsl` generates for the definition. A lane:
 
 1. interpolates the previous and current tick records with the partial tick, computes the
    clock `C` (section 4.2),
@@ -524,7 +524,7 @@ runs in CI on native.
 The three paths share:
 
 - the static data of section 3 and the slot records of section 4;
-- the compiled channels: the WGSL of `mcrs_molang_wgsl` for the compute paths, and the CPU batch
+- the compiled channels: the WGSL of `mcrs_molang::wgsl` for the compute paths, and the CPU batch
   VM of `mcrs_molang` for the same channels on the Minimal path (`docs/molang.md`, section 10).
   The Minimal path does not use the CPU twin. Its poses agree with the GPU paths within
   EANIM-GPU-003, not bit for bit;

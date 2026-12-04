@@ -12,3 +12,4 @@ mod entity_queries;
 #[path = "../generator/mod.rs"]
 mod generator;
 mod spec;
+mod wgsl;

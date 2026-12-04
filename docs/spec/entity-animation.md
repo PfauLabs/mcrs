@@ -544,7 +544,7 @@ architecture (`docs/molang.md` and `docs/entity-render.md`). Only the result is 
 
 Provenance: `design` (the accuracy of the trigonometric functions of WGSL is about `2^−11`.
 A vanilla walk clip multiplies a cosine by about 80°, which gives about `7e-4` radian. The
-relative term of item 1 and item 7 come from the GPU fuzz of `mcrs_molang_wgsl`: above the
+relative term of item 1 and item 7 come from the GPU fuzz of `mcrs_molang::wgsl`: above the
 absolute limits one `f32` step is too large, and at a discontinuity no tolerance holds). Kind:
 semantic. Confidence: medium.
 

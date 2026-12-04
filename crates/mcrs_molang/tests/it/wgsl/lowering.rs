@@ -41,9 +41,9 @@ const EVERY_FORM: [&str; 12] = [
 
 #[test]
 fn the_library_and_every_lowered_form_validate_with_naga() {
-    let mut source = String::from(mcrs_molang_wgsl::LIBRARY);
+    let mut source = String::from(mcrs_molang::wgsl::LIBRARY);
     for (index, text) in EVERY_FORM.iter().enumerate() {
-        source.push_str(&mcrs_molang_wgsl::lower(
+        source.push_str(&mcrs_molang::wgsl::lower(
             &pure(text),
             &format!("channel_{index}"),
         ));

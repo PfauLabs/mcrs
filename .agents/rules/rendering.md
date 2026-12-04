@@ -2,7 +2,7 @@
 paths:
   - "crates/mcrs_minecraft_{render,render_controller,render_probe,entity_render,light_render,mesh,model}/**"
   - "crates/mcrs_minecraft_{client,client_gui}/**"
-  - "crates/mcrs_molang_wgsl/**"
+  - "crates/mcrs_molang/src/wgsl.rs"
 ---
 
 # Rendering: what the CPU does, what the GPU does

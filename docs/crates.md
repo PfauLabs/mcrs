@@ -166,7 +166,6 @@ Use the crate that owns the item. Do not write a second copy.
 ## molang
 
 - `mcrs_molang`: Molang compiler, scalar and batch evaluator, independent of any game host
-- `mcrs_molang_wgsl`: Lowering of pure Molang channels to WGSL and the WGSL math library
 
 ## move
 
