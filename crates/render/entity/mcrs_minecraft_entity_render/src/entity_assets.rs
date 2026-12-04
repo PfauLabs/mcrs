@@ -7,34 +7,9 @@ use mcrs_molang::string_hash;
 
 use crate::entity_library::EntityLibrary;
 use crate::entity_pack::EntityPack;
-use crate::frame_queries::VariantEntry;
+use crate::variants::{VariantInfo, Variants};
 
 pub(crate) const MISSING_TEXTURE: &str = "mcrs:missing";
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct VariantInfo {
-    pub adult: VariantEntry,
-    pub baby_asset: Option<u64>,
-}
-
-impl VariantInfo {
-    #[must_use]
-    pub fn entry(&self, baby: bool) -> VariantEntry {
-        match (self.baby_asset, baby) {
-            (Some(asset), true) => VariantEntry {
-                asset,
-                ..self.adult
-            },
-            _ => self.adult,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct VariantKey {
-    pub kind: EntityType,
-    pub number: u16,
-}
 
 #[derive(Clone, Debug, Default, Resource)]
 pub struct EntityAssets {
@@ -42,8 +17,7 @@ pub struct EntityAssets {
     pub pack: EntityPack,
     pub library: EntityLibrary,
     pub kinds: HashMap<EntityType, usize>,
-    pub variants: HashMap<VariantKey, VariantInfo>,
-    pub default_variants: HashMap<EntityType, u16>,
+    pub(crate) variants: Variants,
     pub equipment_textures: HashMap<(String, String), String>,
     pub radii: Vec<f32>,
     texture_hashes: HashMap<u64, u16>,
@@ -70,11 +44,7 @@ impl EntityAssets {
 
     #[must_use]
     pub fn variant(&self, kind: EntityType, variant: Option<VariantId>) -> Option<&VariantInfo> {
-        let number = match variant {
-            Some(id) => id.number(),
-            None => *self.default_variants.get(&kind)?,
-        };
-        self.variants.get(&VariantKey { kind, number })
+        self.variants.get(kind, variant)
     }
 }
 

@@ -26,13 +26,7 @@ impl EntityAssets {
         let mut assets = Self::default();
         let mut identifiers: BTreeSet<String> = BTreeSet::new();
         for registry in &VARIANT_REGISTRIES {
-            (registry.add)(
-                registries,
-                registry,
-                &mut assets.variants,
-                &mut assets.default_variants,
-                &mut identifiers,
-            );
+            (registry.add)(registries, registry, &mut assets.variants, &mut identifiers);
         }
         add_equipment(resources, &mut assets.equipment_textures, &mut identifiers);
         for entity in &pack.entities {

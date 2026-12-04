@@ -37,12 +37,13 @@ mod slot_upload;
 #[cfg(test)]
 mod test_entity;
 mod variant_source;
+mod variants;
 
 pub use capacities::Capacities;
 pub use counts_readback::EntityFrameCounts;
 pub use cpu_inputs::input_record;
 pub use draw_targets::DrawTargets;
-pub use entity_assets::{EntityAssets, VariantInfo, VariantKey};
+pub use entity_assets::EntityAssets;
 pub use entity_gpu::{ComputePass, EntityGpu, PassQueries};
 pub use entity_library::{
     DefinitionSource, DefinitionTables, EntityLibrary, TextureArray, TextureImage, VariantRecord,
@@ -70,3 +71,4 @@ pub use records::{
 pub use render_world::FULL_RIG_CAP;
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
 pub use slot_upload::{RecordRange, SlotArena, SlotUpload};
+pub use variants::{VariantInfo, VariantKey};
