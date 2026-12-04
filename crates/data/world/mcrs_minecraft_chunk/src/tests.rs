@@ -13,7 +13,7 @@ fn packing_and_unpacking_are_inverses() {
         let cells: Vec<u16> = (0..Section16::ENTRY_COUNT)
             .map(|i| (i as u16).wrapping_mul(2654) & ((1u32 << bits) - 1) as u16)
             .collect();
-        let packed = pack_from(bits, &cells, |&c| c as u32);
+        let packed = pack_from(bits, &cells, |&c| u32::from(c));
         assert_eq!(packed.len(), packed_len(bits, cells.len()));
 
         let mut out = vec![0u16; Section16::ENTRY_COUNT];
@@ -37,7 +37,7 @@ fn a_data_array_of_the_wrong_length_is_an_error() {
 #[test]
 fn remapping_translates_every_cell_through_the_table() {
     let cells: Vec<u16> = (0..64u16).map(|i| i % 4).collect();
-    let packed = pack_from(2, &cells, |&c| c as u32);
+    let packed = pack_from(2, &cells, |&c| u32::from(c));
     let table = [70u16, 71, 72, 73];
     let mut out = [0u16; 64];
     remap_into(2, &packed, &table, &mut out).unwrap();
@@ -61,9 +61,9 @@ fn the_word_wise_bound_test_matches_a_cell_by_cell_scan() {
         let width = 1u32 << bits;
         for entry_count in [1usize, 2, 63, 64, 65, 100, 4096] {
             let cells: Vec<u16> = (0..entry_count)
-                .map(|_| (next() % width as u64) as u16)
+                .map(|_| (next() % u64::from(width)) as u16)
                 .collect();
-            let packed = pack_from(bits, &cells, |&c| c as u32);
+            let packed = pack_from(bits, &cells, |&c| u32::from(c));
             for limit in [1usize, 2, 3, (width / 2) as usize, width as usize] {
                 let naive = cells.iter().any(|&c| c as usize >= limit);
                 assert_eq!(
@@ -84,7 +84,7 @@ fn the_word_wise_bound_test_matches_a_cell_by_cell_scan() {
 #[test]
 fn padding_past_the_last_cell_is_not_an_entry() {
     let entry_count = 10;
-    let mut packed = pack_from(3, &vec![1u16; entry_count], |&c| c as u32);
+    let mut packed = pack_from(3, &vec![1u16; entry_count], |&c| u32::from(c));
     let last = packed.len() - 1;
     packed[last] |= 0b111 << (3 * (entry_count % entries_per_long(3)));
     assert!(!any_entry_past(3, &packed, entry_count, 2));
@@ -96,7 +96,7 @@ fn first_entry_past_finds_the_earliest_offender() {
     let mut cells = vec![0u16; 64];
     cells[9] = 5;
     cells[40] = 6;
-    let packed = pack_from(4, &cells, |&c| c as u32);
+    let packed = pack_from(4, &cells, |&c| u32::from(c));
     assert_eq!(first_entry_past(4, &packed, 64, 2), Some(5));
     assert_eq!(first_entry_past(4, &packed, 64, 7), None);
 }
@@ -110,7 +110,7 @@ fn a_single_out_of_range_entry_is_found_wherever_it_sits() {
         for position in 0..entry_count {
             let mut cells = vec![0u16; entry_count];
             cells[position] = limit as u16;
-            let packed = pack_from(bits, &cells, |&c| c as u32);
+            let packed = pack_from(bits, &cells, |&c| u32::from(c));
             assert!(
                 any_entry_past(bits, &packed, entry_count, limit),
                 "{bits} bits, cell {position}"

@@ -39,7 +39,7 @@ fn checksum(label: &str, router: &mcrs_minecraft_worldgen_density::router::Noise
                         let id = blocks.get(LocalPos::from(BlockPos::new(x, y, z)));
                         checksum = checksum
                             .wrapping_mul(1099511628211)
-                            .wrapping_add(id.0 as u64);
+                            .wrapping_add(u64::from(id.0));
                     }
                 }
             }

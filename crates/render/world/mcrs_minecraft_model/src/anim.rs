@@ -76,7 +76,7 @@ impl Animation {
     }
 
     pub fn unroll(&self, sprite: &str, image: (u32, u32)) -> Unrolled {
-        let total = self.frame_count(image) as i64;
+        let total = i64::from(self.frame_count(image));
         let listed: Vec<(i64, i64)> = match &self.frames {
             Some(frames) => frames
                 .iter()

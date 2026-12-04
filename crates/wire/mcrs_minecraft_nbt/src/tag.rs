@@ -552,7 +552,7 @@ impl From<f64> for NbtTag {
 
 impl From<bool> for NbtTag {
     fn from(value: bool) -> Self {
-        NbtTag::Byte(value as i8)
+        NbtTag::Byte(i8::from(value))
     }
 }
 
@@ -621,7 +621,7 @@ impl<'de> Deserialize<'de> for NbtTag {
                 if v.fract() == 0.0 && (-9223372036854775808.0..9223372036854775808.0).contains(&v)
                 {
                     self.integer(v as i64)
-                } else if (v as f32) as f64 == v {
+                } else if f64::from(v as f32) == v {
                     NbtTag::Float(v as f32)
                 } else {
                     NbtTag::Double(v)
@@ -637,7 +637,7 @@ impl<'de> Deserialize<'de> for NbtTag {
             }
 
             fn visit_bool<E>(self, v: bool) -> Result<Self::Value, E> {
-                Ok(NbtTag::Byte(v as i8))
+                Ok(NbtTag::Byte(i8::from(v)))
             }
 
             fn visit_i8<E>(self, v: i8) -> Result<Self::Value, E> {

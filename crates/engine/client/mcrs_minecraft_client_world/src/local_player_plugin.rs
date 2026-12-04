@@ -292,8 +292,8 @@ mod tests {
 
     #[test]
     fn the_sprint_state_puts_and_removes_the_sprint_modifier() {
-        let base = 0.1_f32 as f64;
-        let sprinting = base * (1.0 + 0.3_f32 as f64);
+        let base = f64::from(0.1_f32);
+        let sprinting = base * (1.0 + f64::from(0.3_f32));
         let mut app = App::new();
         app.add_systems(Update, give_sprint_modifier);
         let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player)
@@ -343,7 +343,7 @@ mod tests {
 
     #[test]
     fn a_held_sprint_key_sprints_again_after_a_respawn_and_a_login() {
-        let sprinting = (0.1_f32 as f64 * (1.0 + 0.3_f32 as f64)).to_bits();
+        let sprinting = (f64::from(0.1_f32) * (1.0 + f64::from(0.3_f32))).to_bits();
         let held = MovementInput {
             forward: true,
             sprint: true,

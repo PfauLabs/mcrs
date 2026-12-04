@@ -62,10 +62,10 @@ pub fn pack(bricks: &SectionBricks) -> PackedBrick {
                     }),
                 }
             }
-            entry as u32
-                | (veto as u32) << 4
-                | (seed.emission as u32) << 8
-                | (seed.light_type.0 as u32) << 16
+            u32::from(entry)
+                | u32::from(veto) << 4
+                | u32::from(seed.emission) << 8
+                | u32::from(seed.light_type.0) << 16
         })
         .collect();
     emitters.sort_by_key(|e| (e.light_type, e.level));
@@ -103,12 +103,12 @@ pub fn reaching_types<'a>(
                         .zip(e.max)
                         .zip(low.into_iter().zip(high))
                         .map(|(((base, min), max), (low, high))| {
-                            let lo = base + min as i32;
-                            let hi = base + max as i32;
+                            let lo = base + i32::from(min);
+                            let hi = base + i32::from(max);
                             (lo - high).max(low - hi).max(0)
                         })
                         .sum();
-                    gap < e.level as i32
+                    gap < i32::from(e.level)
                 })
                 .map(|e| e.light_type)
         })
@@ -171,7 +171,7 @@ pub fn job_words(
     }
     for (word, lane) in words[COLOURS..].iter_mut().zip(lanes) {
         *word = lane.colour.map_or(0, |[r, g, b]| {
-            r as u32 | (g as u32) << 8 | (b as u32) << 16 | 1 << 24
+            u32::from(r) | u32::from(g) << 8 | u32::from(b) << 16 | 1 << 24
         });
     }
     words

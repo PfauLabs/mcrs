@@ -251,7 +251,7 @@ fn every_generated_kind_survives_a_save_load_round_trip_and_reaches_a_client() {
         );
         let pos = expected.position();
         assert_eq!(*packed_xz, (((pos.x & 15) << 4) | (pos.z & 15)) as i8);
-        assert_eq!(*y as i32, pos.y);
+        assert_eq!(i32::from(*y), pos.y);
     }
 }
 

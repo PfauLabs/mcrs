@@ -190,7 +190,7 @@ fn main() {
             queue.push_with_priority(
                 column,
                 influence,
-                d.clamp(0, Priority::MAX as i32) as Priority,
+                d.clamp(0, i32::from(Priority::MAX)) as Priority,
             );
         } else {
             queue.push(column, influence);

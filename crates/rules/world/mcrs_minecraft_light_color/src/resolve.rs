@@ -16,7 +16,7 @@ impl Lanes {
 }
 
 pub fn light_weight(level: u8) -> f32 {
-    let f = level as f32 / 15.0;
+    let f = f32::from(level) / 15.0;
     f / (4.0 - 3.0 * f)
 }
 

@@ -84,7 +84,7 @@ pub fn place_geode<W: WorldGenVolume>(
     origin: BlockPos,
 ) -> bool {
     let point_count = config.distribution_points.sample(rng);
-    let crack_adjustment = point_count as f64 / config.outer_wall_distance_max as f64;
+    let crack_adjustment = f64::from(point_count) / f64::from(config.outer_wall_distance_max);
     let inner_air = inv_sqrt(config.filling_thickness);
     let innermost_layer = inv_sqrt(config.inner_layer_thickness + crack_adjustment);
     let inner_crust = inv_sqrt(config.middle_layer_thickness + crack_adjustment);
@@ -98,7 +98,7 @@ pub fn place_geode<W: WorldGenVolume>(
                 0.0
             },
     );
-    let crack = (rng.next_f32() as f64) < config.generate_crack_chance;
+    let crack = f64::from(rng.next_f32()) < config.generate_crack_chance;
 
     let Some(points) = sample_points(config, volume, rng, origin, point_count) else {
         return false;
@@ -114,12 +114,15 @@ pub fn place_geode<W: WorldGenVolume>(
         for y in config.min_gen_offset..=config.max_gen_offset {
             for x in config.min_gen_offset..=config.max_gen_offset {
                 let pos = origin + IVec3::new(x, y, z);
-                let noise = config.noise.get(pos.x as f64, pos.y as f64, pos.z as f64) as f64
-                    * config.noise_multiplier;
+                let noise = f64::from(config.noise.get(
+                    f64::from(pos.x),
+                    f64::from(pos.y),
+                    f64::from(pos.z),
+                )) * config.noise_multiplier;
                 let mut shell = 0.0;
                 for (point, bud) in &points {
-                    shell +=
-                        inv_sqrt((pos - *point).as_dvec3().length_squared() + *bud as f64) + noise;
+                    shell += inv_sqrt((pos - *point).as_dvec3().length_squared() + f64::from(*bud))
+                        + noise;
                 }
                 if shell < outer_crust {
                     continue;
@@ -133,13 +136,13 @@ pub fn place_geode<W: WorldGenVolume>(
                 for point in &crack_points {
                     crack_distance += inv_sqrt(
                         (pos - *point).as_dvec3().length_squared()
-                            + config.crack_point_offset as f64,
+                            + f64::from(config.crack_point_offset),
                     ) + noise;
                 }
                 if crack && crack_distance >= crack_size {
                     volume.set_unless(&config.cannot_replace, pos, volume.world().air);
                 } else if shell >= innermost_layer {
-                    let alternate = (rng.next_f32() as f64) < config.use_alternate_layer0_chance;
+                    let alternate = f64::from(rng.next_f32()) < config.use_alternate_layer0_chance;
                     let provider = if alternate {
                         &config.alternate_inner_layer
                     } else {
@@ -148,7 +151,7 @@ pub fn place_geode<W: WorldGenVolume>(
                     let state = provider.state(volume, rng, pos);
                     volume.set_unless(&config.cannot_replace, pos, state);
                     if (!config.placements_require_layer0_alternate || alternate)
-                        && (rng.next_f32() as f64) < config.use_potential_placements_chance
+                        && f64::from(rng.next_f32()) < config.use_potential_placements_chance
                     {
                         crystal_spots.push(pos);
                     }

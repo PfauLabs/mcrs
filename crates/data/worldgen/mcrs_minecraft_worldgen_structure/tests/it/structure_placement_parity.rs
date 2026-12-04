@@ -172,7 +172,7 @@ mod exhaustive {
                             set.id,
                             seed.seed
                         );
-                        hits += *is_structure as usize;
+                        hits += usize::from(*is_structure);
                     }
                 }
             }

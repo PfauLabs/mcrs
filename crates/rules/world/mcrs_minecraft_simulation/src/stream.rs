@@ -83,8 +83,8 @@ impl SectionStreams {
 #[inline]
 fn words(x: i32, y: i32, z: i32) -> [u64; 2] {
     [
-        (x as u32 as u64).wrapping_shl(32) | u64::from(z as u32),
-        y as u32 as u64,
+        u64::from(x as u32).wrapping_shl(32) | u64::from(z as u32),
+        u64::from(y as u32),
     ]
 }
 

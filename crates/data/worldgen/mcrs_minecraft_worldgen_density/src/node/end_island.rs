@@ -43,8 +43,8 @@ impl EndIslandParams {
         let mut height = -100.0f32;
         for offset_x in -12..=12 {
             for offset_z in -12..=12 {
-                let cell_x = (chunk_x + offset_x) as i64;
-                let cell_z = (chunk_z + offset_z) as i64;
+                let cell_x = i64::from(chunk_x + offset_x);
+                let cell_z = i64::from(chunk_z + offset_z);
                 if cell_x * cell_x + cell_z * cell_z <= 4096 {
                     continue;
                 }

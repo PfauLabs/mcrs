@@ -245,11 +245,11 @@ impl<N: Noise> NoiseStack<N> {
             let layer_xz = xz_scale * f;
             let layer_y = y_scale * f;
             for (slot, height) in scratch.scaled.iter_mut().zip(heights.clone()) {
-                *slot = height as f64 * layer_y;
+                *slot = f64::from(height) * layer_y;
             }
             layer.noise.get_column(
-                block_x as f64 * layer_xz,
-                block_z as f64 * layer_xz,
+                f64::from(block_x) * layer_xz,
+                f64::from(block_z) * layer_xz,
                 &scratch.scaled,
                 &mut scratch.layer,
             );

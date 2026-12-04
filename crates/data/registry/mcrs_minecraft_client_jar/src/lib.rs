@@ -134,11 +134,11 @@ fn record(bytes: &[u8]) -> Option<(Entry, usize)> {
     let name = std::str::from_utf8(bytes.get(46..46 + name_len)?).ok()?;
     let entry = Entry {
         name: name.to_owned(),
-        offset: u32_at(bytes, 42)? as u64,
+        offset: u64::from(u32_at(bytes, 42)?),
         method: u16_at(bytes, 10)?,
         crc32: u32_at(bytes, 16)?,
-        compressed: u32_at(bytes, 20)? as u64,
-        size: u32_at(bytes, 24)? as u64,
+        compressed: u64::from(u32_at(bytes, 20)?),
+        size: u64::from(u32_at(bytes, 24)?),
     };
     Some((entry, end))
 }
@@ -205,7 +205,7 @@ impl Directory {
             .rposition(|word| word == END_OF_DIRECTORY)
             .filter(|&end| zip.len() >= end + 22)
             .ok_or("no end of central directory record")?;
-        let start = u32_at(zip, end + 16).ok_or("no end of central directory record")? as u64;
+        let start = u64::from(u32_at(zip, end + 16).ok_or("no end of central directory record")?);
         let bytes = zip
             .get(start as usize..)
             .ok_or("the central directory lies past the end")?;

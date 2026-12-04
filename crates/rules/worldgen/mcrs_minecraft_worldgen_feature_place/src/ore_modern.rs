@@ -38,17 +38,17 @@ pub fn place_modern_ore<W: WorldGenVolume>(
     let size = cfg.size;
     let dir = rng.next_f32() * std::f32::consts::PI;
     let spread_xy = size as f32 / 8.0;
-    let max_radius = (((size as f32 / 16.0 * 2.0 + 1.0) / 2.0) as f64).ceil() as i32;
-    let sin_dir = (dir as f64).sin();
-    let cos_dir = (dir as f64).cos();
-    let x0 = origin_x as f64 + sin_dir * spread_xy as f64;
-    let x1 = origin_x as f64 - sin_dir * spread_xy as f64;
-    let z0 = origin_z as f64 + cos_dir * spread_xy as f64;
-    let z1 = origin_z as f64 - cos_dir * spread_xy as f64;
-    let y0 = (origin_y + rng.next_i32_bound(3) - 2) as f64;
-    let y1 = (origin_y + rng.next_i32_bound(3) - 2) as f64;
+    let max_radius = f64::from((size as f32 / 16.0 * 2.0 + 1.0) / 2.0).ceil() as i32;
+    let sin_dir = f64::from(dir).sin();
+    let cos_dir = f64::from(dir).cos();
+    let x0 = f64::from(origin_x) + sin_dir * f64::from(spread_xy);
+    let x1 = f64::from(origin_x) - sin_dir * f64::from(spread_xy);
+    let z0 = f64::from(origin_z) + cos_dir * f64::from(spread_xy);
+    let z1 = f64::from(origin_z) - cos_dir * f64::from(spread_xy);
+    let y0 = f64::from(origin_y + rng.next_i32_bound(3) - 2);
+    let y1 = f64::from(origin_y + rng.next_i32_bound(3) - 2);
 
-    let ceil_spread = (spread_xy as f64).ceil() as i32;
+    let ceil_spread = f64::from(spread_xy).ceil() as i32;
     let x_start = origin_x - ceil_spread - max_radius;
     let y_start = origin_y - 2 - max_radius;
     let z_start = origin_z - ceil_spread - max_radius;
@@ -90,7 +90,7 @@ fn do_place<W: WorldGenVolume>(
     let mut placed = 0u32;
     let largest_radius = fill_spheres(spheres, rng, size, [x0, x1, z0, z1, y0, y1]);
     let (dx, dy, dz) = (x1 - x0, y1 - y0, z1 - z0);
-    let step_distance = (dx * dx + dy * dy + dz * dz).sqrt() / size as f64;
+    let step_distance = (dx * dx + dy * dy + dz * dz).sqrt() / f64::from(size);
     drop_nested_spheres(spheres, step_distance, largest_radius);
 
     let extent = volume.extent();
@@ -121,14 +121,14 @@ fn do_place<W: WorldGenVolume>(
         touched_max_z = touched_max_z.max(z_max - z_start);
 
         for x in x_min..x_max + 1 {
-            let dx = x as f64 + 0.5 - xx;
+            let dx = f64::from(x) + 0.5 - xx;
             let remaining_after_x = r_squared - dx * dx;
             if remaining_after_x <= 0.0 {
                 continue;
             }
             let row_offset = (x - x_start) * size_xz - z_start;
             for z in z_min..z_max + 1 {
-                let dz = z as f64 + 0.5 - zz;
+                let dz = f64::from(z) + 0.5 - zz;
                 let remaining = remaining_after_x - dz * dz;
                 if remaining <= 0.0 {
                     continue;
@@ -187,9 +187,9 @@ fn fill_spheres(
     let mut largest_radius = 0.0f64;
     for i in 0..size.max(0) {
         let step = i as f32 / size as f32;
-        let alpha = step as f64;
-        let scale = rng.next_f64() * size as f64 / 16.0;
-        let bulge = (sin_truncated((std::f32::consts::PI * step) as f64) + 1.0) as f64;
+        let alpha = f64::from(step);
+        let scale = rng.next_f64() * f64::from(size) / 16.0;
+        let bulge = f64::from(sin_truncated(f64::from(std::f32::consts::PI * step)) + 1.0);
         let radius = (bulge * scale + 1.0) / 2.0;
         spheres.push([
             lerp(alpha, x0, x1),

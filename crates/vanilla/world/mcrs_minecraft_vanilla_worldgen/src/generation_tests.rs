@@ -65,8 +65,8 @@ enum Order {
 
 fn scramble(seed: u64, col: ColumnPos) -> u64 {
     let mut h = seed
-        ^ (col.x as u32 as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ (col.z as u32 as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+        ^ u64::from(col.x as u32).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ u64::from(col.z as u32).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
     h ^= h >> 33;
     h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
     h ^ (h >> 33)

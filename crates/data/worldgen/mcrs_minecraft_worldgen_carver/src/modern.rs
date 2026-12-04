@@ -100,19 +100,19 @@ pub fn carve_caves_into<T: CarveTarget, R: Random>(
     let live = target.live(source_x, source_z);
     let cave_count = count.sample(rng);
     for _ in 0..cave_count {
-        let x = (source_x * 16 + rng.next_i32_bound(16)) as f64;
-        let y = y_provider.sample(rng, context) as f64;
-        let z = (source_z * 16 + rng.next_i32_bound(16)) as f64;
-        let horizontal_multiplier = horizontal_radius_multiplier.sample(rng) as f64;
-        let vertical_multiplier = vertical_radius_multiplier.sample(rng) as f64;
-        let start_vertical_multiplier = start_vertical_radius_multiplier.sample(rng) as f64;
+        let x = f64::from(source_x * 16 + rng.next_i32_bound(16));
+        let y = f64::from(y_provider.sample(rng, context));
+        let z = f64::from(source_z * 16 + rng.next_i32_bound(16));
+        let horizontal_multiplier = f64::from(horizontal_radius_multiplier.sample(rng));
+        let vertical_multiplier = f64::from(vertical_radius_multiplier.sample(rng));
+        let start_vertical_multiplier = f64::from(start_vertical_radius_multiplier.sample(rng));
         let shape_kind = CarveShape::Cave {
-            floor_level: floor_level_provider.sample(rng) as f64,
+            floor_level: f64::from(floor_level_provider.sample(rng)),
         };
 
         let mut tunnels = 1;
         if rng.next_i32_bound(4) == 0 {
-            let y_scale = room_vertical_radius_multiplier.sample(rng) as f64;
+            let y_scale = f64::from(room_vertical_radius_multiplier.sample(rng));
             let thickness = 1.0 + rng.next_f32() * 6.0;
             create_room_into(target, live, x, y, z, thickness, y_scale, shape_kind);
             tunnels += rng.next_i32_bound(4);
@@ -178,7 +178,7 @@ fn create_room_into<T: CarveTarget>(
     shape_kind: CarveShape<'_>,
 ) {
     let horizontal_radius =
-        1.5 + (sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * thickness) as f64;
+        1.5 + f64::from(sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * thickness);
     target.carve(
         live,
         x + 1.0,
@@ -282,9 +282,9 @@ mod tests {
         let mut replayed = empty_mask();
         let mut unused = LegacyRandom::new(1);
         let shape_kind = CarveShape::Cave { floor_level: -0.7 };
-        let x = replay.next_i32_bound(16) as f64;
+        let x = f64::from(replay.next_i32_bound(16));
         let y = 40.0;
-        let z = replay.next_i32_bound(16) as f64;
+        let z = f64::from(replay.next_i32_bound(16));
         let mut tunnels = 1;
         if replay.next_i32_bound(4) == 0 {
             let thickness = 1.0 + replay.next_f32() * 6.0;
@@ -375,8 +375,8 @@ mod tests {
             8.0,
             40.0,
             8.0,
-            1.5 + (sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0) as f64,
-            1.5 + (sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0) as f64,
+            1.5 + f64::from(sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0),
+            1.5 + f64::from(sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0),
             CarveShape::Cave { floor_level: -0.7 },
             &WaterMask::default(),
             &mut centred,
@@ -394,7 +394,7 @@ mod tests {
     fn digest(runs: &[(i32, i32, i32, i32)]) -> u64 {
         let mut hash = 0xcbf2_9ce4_8422_2325u64;
         for value in runs.iter().flat_map(|run| [run.0, run.1, run.2, run.3]) {
-            hash = (hash ^ value as u32 as u64).wrapping_mul(0x100_0000_01b3);
+            hash = (hash ^ u64::from(value as u32)).wrapping_mul(0x100_0000_01b3);
         }
         hash
     }

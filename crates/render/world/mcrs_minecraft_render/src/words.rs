@@ -101,7 +101,7 @@ impl Words {
             Array::Buffer(buffer) => buffer.size(),
             Array::Texture(words) => {
                 let size = words.texture.size();
-                let rows = if size.height as u64 == LAYER_ROWS {
+                let rows = if u64::from(size.height) == LAYER_ROWS {
                     LAYER_ROWS * u64::from(size.depth_or_array_layers)
                 } else {
                     u64::from(size.height)

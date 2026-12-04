@@ -657,7 +657,7 @@ fn coverage(pixels: &[u8], texels: usize, scale: f32) -> f32 {
         .0
         .iter()
         .take(texels)
-        .filter(|&&[.., alpha]| alpha as f32 * scale >= 128.0)
+        .filter(|&&[.., alpha]| f32::from(alpha) * scale >= 128.0)
         .count();
     kept as f32 / texels as f32
 }
@@ -673,7 +673,7 @@ fn match_coverage(pixels: &mut [u8], texels: usize, target: f32) {
         }
     }
     for [.., alpha] in pixels.as_chunks_mut::<4>().0.iter_mut().take(texels) {
-        *alpha = (*alpha as f32 * hi).round().min(255.0) as u8;
+        *alpha = (f32::from(*alpha) * hi).round().min(255.0) as u8;
     }
 }
 
@@ -989,7 +989,7 @@ mod tests {
         for frame in 0..4u32 {
             let cut = cut(&image, 4, 2, frame).expect("the frame is inside the image");
             assert!(
-                cut.iter().step_by(4).all(|&byte| byte as u32 == frame),
+                cut.iter().step_by(4).all(|&byte| u32::from(byte) == frame),
                 "frame {frame} was cut from the wrong cell",
             );
         }

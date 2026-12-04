@@ -399,7 +399,8 @@ mod tests {
             let block_x = column as i32 * 16 * 37 - 2048;
             let block_z = column as i32 * 16 * 53 + 496;
             let choose = |x: i32, y: i32, z: i32| {
-                let mixed = (x as i64 * 341 + y as i64 * 59 + z as i64 * 7919).unsigned_abs();
+                let mixed =
+                    (i64::from(x) * 341 + i64::from(y) * 59 + i64::from(z) * 7919).unsigned_abs();
                 palette[mixed as usize % palette.len()]
             };
             let mut eval = MaterialEval::new(

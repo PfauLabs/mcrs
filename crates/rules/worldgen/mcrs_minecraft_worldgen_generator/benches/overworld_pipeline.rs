@@ -412,7 +412,7 @@ fn report(seed: u64, side: i32, offset: i32, repeats: u32, names: &[String], bes
         sink,
     } = best;
     let total = lowest.unwrap_or_default();
-    let n = (side * side) as f64;
+    let n = f64::from(side * side);
     let ms = |d: Duration| d.as_secs_f64() * 1e3 / n;
     let all = total.fill + total.biomes + total.surface + total.carve + total.pack;
     let pct = |d: Duration| 100.0 * d.as_secs_f64() / all.as_secs_f64();
@@ -466,7 +466,7 @@ fn report(seed: u64, side: i32, offset: i32, repeats: u32, names: &[String], bes
     rows.sort_by_key(|(_, (n, _))| std::cmp::Reverse(*n));
     println!("by dominant biome:      cols     all    fill  biomes surface");
     for (id, (n, s)) in rows {
-        let each = |d: Duration| d.as_secs_f64() * 1e3 / n as f64;
+        let each = |d: Duration| d.as_secs_f64() * 1e3 / f64::from(n);
         let all = s.fill + s.biomes + s.surface + s.carve + s.pack;
         println!(
             "  {:<22} {:4}  {:6.3}  {:6.3}  {:6.3}  {:6.3}",

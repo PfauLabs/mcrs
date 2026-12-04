@@ -139,23 +139,23 @@ impl NoiseFunctionParams {
         }
         each_column(out, ext, |run, ix, iz| {
             let (xs, ys, zs) = (xs.col(ix, iz), ys.col(ix, iz), zs.col(ix, iz));
-            let base_x = ext.block_x(ix as i32) as f64 * self.xz_scale;
-            let base_z = ext.block_z(iz as i32) as f64 * self.xz_scale;
-            let block_y = |i: usize| ext.block_y(i as i32) as f64 * self.y_scale;
+            let base_x = f64::from(ext.block_x(ix as i32)) * self.xz_scale;
+            let base_z = f64::from(ext.block_z(iz as i32)) * self.xz_scale;
+            let block_y = |i: usize| f64::from(ext.block_y(i as i32)) * self.y_scale;
             if xs.len() > 1 || zs.len() > 1 {
                 for (i, slot) in run.iter_mut().enumerate() {
                     *slot = noise.get(
-                        base_x + at(xs, i) as f64,
-                        block_y(i) + at(ys, i) as f64,
-                        base_z + at(zs, i) as f64,
+                        base_x + f64::from(at(xs, i)),
+                        block_y(i) + f64::from(at(ys, i)),
+                        base_z + f64::from(at(zs, i)),
                     );
                 }
                 return;
             }
-            let x = base_x + at(xs, 0) as f64;
-            let z = base_z + at(zs, 0) as f64;
+            let x = base_x + f64::from(at(xs, 0));
+            let z = base_z + f64::from(at(zs, 0));
             scaled_ys.clear();
-            scaled_ys.extend((0..run.len()).map(|i| block_y(i) + at(ys, i) as f64));
+            scaled_ys.extend((0..run.len()).map(|i| block_y(i) + f64::from(at(ys, i))));
             noise.fill_column(run, x, z, scaled_ys, column);
         });
     }
@@ -308,9 +308,9 @@ mod tests {
         let out = shifted(&n, &p, &c, &[sx], &[sy], &[sz]);
         for (i, value) in out.iter().enumerate() {
             let expected = n.get(
-                -9.0 * 0.25 + sx as f64,
-                c.block_y(i as i32) as f64 * 0.125 + sy as f64,
-                13.0 * 0.25 + sz as f64,
+                -9.0 * 0.25 + f64::from(sx),
+                f64::from(c.block_y(i as i32)) * 0.125 + f64::from(sy),
+                13.0 * 0.25 + f64::from(sz),
             );
             assert_eq!(value.to_bits(), expected.to_bits());
         }
@@ -365,9 +365,9 @@ mod tests {
         let out = shifted(&n, &p, &c, &xs, &[0.0], &zs);
         for (i, value) in out.iter().enumerate() {
             let expected = n.get(
-                4.0 * 0.25 + xs[i] as f64,
-                c.block_y(i as i32) as f64 * 0.125,
-                -6.0 * 0.25 + zs[i] as f64,
+                4.0 * 0.25 + f64::from(xs[i]),
+                f64::from(c.block_y(i as i32)) * 0.125,
+                -6.0 * 0.25 + f64::from(zs[i]),
             );
             assert_eq!(value.to_bits(), expected.to_bits());
         }
@@ -383,8 +383,8 @@ mod tests {
             p.eval_plain(&n, &mut out, &c, &mut ShiftedScratch::default());
             for (i, value) in out.iter().enumerate() {
                 let scalar = n.get(
-                    bx as f64 * 0.25,
-                    c.block_y(i as i32) as f64 * 0.125,
+                    f64::from(bx) * 0.25,
+                    f64::from(c.block_y(i as i32)) * 0.125,
                     3.0 * 0.25,
                 );
                 assert_eq!(value.to_bits(), scalar.to_bits());

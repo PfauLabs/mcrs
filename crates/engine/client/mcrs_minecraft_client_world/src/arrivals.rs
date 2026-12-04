@@ -133,12 +133,12 @@ impl Arrivals {
 
     pub(crate) fn rate_after_batch(&mut self, batch_size: u32, elapsed: Option<Duration>) -> f32 {
         if let (Some(elapsed), true) = (elapsed, batch_size > 0) {
-            let measured = elapsed.as_nanos() as f64 / batch_size as f64;
+            let measured = elapsed.as_nanos() as f64 / f64::from(batch_size);
             let clamped = measured.clamp(
                 self.nanos_per_column / CLAMP_COEFFICIENT,
                 self.nanos_per_column * CLAMP_COEFFICIENT,
             );
-            let weight = self.old_samples_weight as f64;
+            let weight = f64::from(self.old_samples_weight);
             self.nanos_per_column = (self.nanos_per_column * weight + clamped) / (weight + 1.0);
             self.old_samples_weight = (self.old_samples_weight + 1).min(MAX_OLD_SAMPLES_WEIGHT);
         }

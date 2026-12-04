@@ -26,7 +26,7 @@ pub fn define(f: &mut Functions) {
     let detail = Df::reference(CLIMATE_DETAIL);
     let temperature = (Df::noise(
         rl!("mcrs:beta/temperature"),
-        0.025f32 as f64 / SIMPLEX_STRETCH,
+        f64::from(0.025f32) / SIMPLEX_STRETCH,
         0.0,
     ) * 0.15
         + 0.7)
@@ -34,7 +34,7 @@ pub fn define(f: &mut Functions) {
         + &detail * 0.01;
     let vegetation = (Df::noise(
         rl!("mcrs:beta/vegetation"),
-        0.05f32 as f64 / SIMPLEX_STRETCH,
+        f64::from(0.05f32) / SIMPLEX_STRETCH,
         0.0,
     ) * 0.15
         + 0.5)

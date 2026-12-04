@@ -61,7 +61,7 @@ impl Default for FireworkExplosion {
 pub const MAX_EXPLOSIONS: usize = 256;
 
 fn flight_duration<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
-    unsigned_byte(d).map(|b| b as u8 as i32)
+    unsigned_byte(d).map(|b| i32::from(b as u8))
 }
 
 fn unsigned_byte_tag<S: Serializer>(value: &i32, s: S) -> Result<S::Ok, S::Error> {

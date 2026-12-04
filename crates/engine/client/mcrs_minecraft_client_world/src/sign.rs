@@ -52,7 +52,7 @@ pub fn sign_block(blocks: &Blocks, state: BlockStateId) -> Option<SignBlock> {
     let angle = match mount {
         SignMount::Wall => yaw_of(&text("facing")?)?,
         SignMount::Ground | SignMount::Ceiling => {
-            text("rotation")?.parse::<u8>().ok()? as f32 * 22.5
+            f32::from(text("rotation")?.parse::<u8>().ok()?) * 22.5
         }
     };
     Some(SignBlock {

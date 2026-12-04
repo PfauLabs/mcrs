@@ -421,7 +421,7 @@ mod exhaustive {
                             .map(|id| frozen.structures[id.0 as usize].id.to_string());
                         assert_eq!(ours, *expected, "{label}");
                         cases += 1;
-                        selected += ours.is_some() as u32;
+                        selected += u32::from(ours.is_some());
                     }
                 }
             }

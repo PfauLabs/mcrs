@@ -35,7 +35,7 @@ pub fn place_scattered_ore<W: WorldGenVolume>(
 
 fn axis_offset(rng: &mut WorldgenRandom, max: i32) -> i32 {
     let drift = (rng.next_f32() - rng.next_f32()) * max as f32;
-    (drift as f64 + 0.5).floor() as i32
+    (f64::from(drift) + 0.5).floor() as i32
 }
 
 #[cfg(test)]
@@ -80,7 +80,7 @@ mod tests {
             let spread = try_index.min(MAX_DIST_FROM_ORIGIN);
             for _ in 0..3 {
                 let drift = (replay.next_f32() - replay.next_f32()) * spread as f32;
-                assert!((drift as f64 + 0.5).floor().abs() as i32 <= spread);
+                assert!((f64::from(drift) + 0.5).floor().abs() as i32 <= spread);
             }
         }
         assert_eq!(rng, replay, "{tries} tries of six floats each");

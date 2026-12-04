@@ -21,9 +21,9 @@ pub static KERNEL: LazyLock<[f32; KERNEL_LEN]> = LazyLock::new(|| {
         let yi = index % KERNEL_SIZE;
         let xi = index / KERNEL_SIZE % KERNEL_SIZE;
         let zi = index / (KERNEL_SIZE * KERNEL_SIZE);
-        let dx = (xi - KERNEL_RADIUS) as f64;
-        let dy = (yi - KERNEL_RADIUS) as f64 + 0.5;
-        let dz = (zi - KERNEL_RADIUS) as f64;
+        let dx = f64::from(xi - KERNEL_RADIUS);
+        let dy = f64::from(yi - KERNEL_RADIUS) + 0.5;
+        let dz = f64::from(zi - KERNEL_RADIUS);
         let distance_sq = dx * dx + dy * dy + dz * dz;
         *weight = std::f64::consts::E.powf(-distance_sq / 16.0) as f32;
     }
@@ -365,7 +365,7 @@ fn bury_contribution(dx: f32, dy: f32, dz: f32) -> f32 {
     if distance_sq >= 36.0 {
         0.0
     } else {
-        1.0 - (distance_sq as f64).sqrt() as f32 / 6.0
+        1.0 - f64::from(distance_sq).sqrt() as f32 / 6.0
     }
 }
 
@@ -385,7 +385,7 @@ fn beard_contribution(
     let dy_offset = y_to_ground as f32 + 0.5;
     let (dx, dz) = (dx as f32, dz as f32);
     let distance_sq = dx * dx + dy_offset * dy_offset + dz * dz;
-    let value = -dy_offset * inverse_sqrt_estimate((distance_sq / 2.0) as f64) as f32 / 2.0;
+    let value = -dy_offset * inverse_sqrt_estimate(f64::from(distance_sq / 2.0)) as f32 / 2.0;
     kernel
         .get(kernel_index(xi, yi, zi))
         .map_or(0.0, |weight| value * weight)

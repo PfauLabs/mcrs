@@ -251,7 +251,7 @@ fn generate_block<W: WorldGenVolume>(
     let compare = if is_ellipse {
         -0.5
     } else {
-        (-6 - rng.next_i32_bound(3)) as f64
+        f64::from(-6 - rng.next_i32_bound(3))
     };
     if distance > compare && rng.next_f64() > 0.9 {
         return;
@@ -291,8 +291,8 @@ fn set_iceberg_block<W: WorldGenVolume>(
     let water = volume.world().water_states.contains(index);
     if snow_on_top
         && !water
-        && (depth as f64)
-            <= rng.next_i32_bound((height / divisor).max(1)) as f64 + height as f64 * 0.6
+        && f64::from(depth)
+            <= f64::from(rng.next_i32_bound((height / divisor).max(1))) + f64::from(height) * 0.6
         && randomness
     {
         volume.set(pos, cfg.snow_block);
@@ -351,14 +351,14 @@ fn ellipse_c_at(y_off: i32, height: i32, ellipse_c: i32) -> i32 {
 
 fn signed_distance_circle(rng: &mut WorldgenRandom, xo: i32, zo: i32, radius: i32) -> f64 {
     let offset = 10.0 * rng.next_f32().clamp(0.2, 0.8) / radius as f32;
-    offset as f64 + (xo * xo) as f64 + (zo * zo) as f64 - (radius as f64).powi(2)
+    f64::from(offset) + f64::from(xo * xo) + f64::from(zo * zo) - f64::from(radius).powi(2)
 }
 
 fn signed_distance_ellipse(xo: i32, zo: i32, origin: IVec3, a: i32, c: i32, angle: f64) -> f64 {
-    let dx = (xo - origin.x) as f64;
-    let dz = (zo - origin.z) as f64;
-    ((dx * angle.cos() - dz * angle.sin()) / a as f64).powi(2)
-        + ((dx * angle.sin() + dz * angle.cos()) / c as f64).powi(2)
+    let dx = f64::from(xo - origin.x);
+    let dz = f64::from(zo - origin.z);
+    ((dx * angle.cos() - dz * angle.sin()) / f64::from(a)).powi(2)
+        + ((dx * angle.sin() + dz * angle.cos()) / f64::from(c)).powi(2)
         - 1.0
 }
 

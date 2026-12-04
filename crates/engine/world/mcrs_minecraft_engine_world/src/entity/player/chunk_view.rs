@@ -64,16 +64,16 @@ impl ChunkTrackingView {
     }
 
     fn min_x(&self) -> i32 {
-        self.center.x - (self.distance as i32 + 1)
+        self.center.x - (i32::from(self.distance) + 1)
     }
     fn min_z(&self) -> i32 {
-        self.center.z - (self.distance as i32 + 1)
+        self.center.z - (i32::from(self.distance) + 1)
     }
     fn max_x(&self) -> i32 {
-        self.center.x + (self.distance as i32 + 1)
+        self.center.x + (i32::from(self.distance) + 1)
     }
     fn max_z(&self) -> i32 {
-        self.center.z + (self.distance as i32 + 1)
+        self.center.z + (i32::from(self.distance) + 1)
     }
 
     #[must_use]
@@ -89,13 +89,13 @@ impl ChunkTrackingView {
         let dz = pos.z.saturating_sub(self.center.z).unsigned_abs();
         pos.y >= self.min_section_y
             && pos.y <= self.max_section_y
-            && dy <= self.vert_distance as u32
-            && dx <= self.distance as u32
-            && dz <= self.distance as u32
+            && dy <= u32::from(self.vert_distance)
+            && dx <= u32::from(self.distance)
+            && dz <= u32::from(self.distance)
     }
 
     pub fn each_column(&self, mut f: impl FnMut(ColumnPos)) {
-        let d = self.distance as i32;
+        let d = i32::from(self.distance);
         for x in self.center.x.saturating_sub(d)..=self.center.x.saturating_add(d) {
             for z in self.center.z.saturating_sub(d)..=self.center.z.saturating_add(d) {
                 f(ColumnPos::new(x, z));

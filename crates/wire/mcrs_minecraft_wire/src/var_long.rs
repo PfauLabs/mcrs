@@ -52,7 +52,7 @@ impl Decode<'_> for VarLong {
             if i == Self::MAX_SIZE - 1 && (byte & 0b0111_1110 != 0) {
                 return Err(ErrorKind::VarIntTooLong.into());
             }
-            val |= (byte as i64 & 0b01111111) << (i * 7);
+            val |= (i64::from(byte) & 0b01111111) << (i * 7);
             if byte & 0b10000000 == 0 {
                 return Ok(VarLong(val));
             }

@@ -983,9 +983,9 @@ pub(crate) fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> 
     let mut rng = WorldgenRandom::new(world_seed as u64);
     let a = rng.next_java_long() | 1;
     let b = rng.next_java_long() | 1;
-    (origin_x as i64)
+    i64::from(origin_x)
         .wrapping_mul(a)
-        .wrapping_add((origin_z as i64).wrapping_mul(b))
+        .wrapping_add(i64::from(origin_z).wrapping_mul(b))
         ^ world_seed
 }
 
@@ -1312,7 +1312,7 @@ mod tests {
                 col,
                 ColumnDelta {
                     source_rank: rank,
-                    writes: vec![(cell, VoxelId(rank as u16 * 10))],
+                    writes: vec![(cell, VoxelId(u16::from(rank) * 10))],
                     block_entities: Vec::new(),
                     entities: Vec::new(),
                     ticks: Vec::new(),

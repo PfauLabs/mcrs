@@ -30,12 +30,12 @@ fn mix(hash: u64, value: u64) -> u64 {
 
 fn mask_digest(mask: &CarvingMask) -> u64 {
     let mut hash = mix(
-        mix(FNV_OFFSET, mask.min_y() as u32 as u64),
-        mask.max_y() as u32 as u64,
+        mix(FNV_OFFSET, u64::from(mask.min_y() as u32)),
+        u64::from(mask.max_y() as u32),
     );
     mask.visit(|x, z, bottom, top| {
         for value in [x, z, bottom, top] {
-            hash = mix(hash, value as u32 as u64);
+            hash = mix(hash, u64::from(value as u32));
         }
     });
     hash

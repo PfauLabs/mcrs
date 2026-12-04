@@ -370,7 +370,7 @@ fn scan_down<'a>(
                     continue;
                 }
                 let kinds = predicates.get(cells.get(local_y, cell));
-                remaining -= close(set, open, cell, kinds, top) as usize;
+                remaining -= usize::from(close(set, open, cell, kinds, top));
             }
         }
     }
@@ -384,7 +384,7 @@ fn close_all(
 ) -> usize {
     open.iter_mut()
         .enumerate()
-        .map(|(cell, open)| close(set, open, cell, kinds, top) as usize)
+        .map(|(cell, open)| usize::from(close(set, open, cell, kinds, top)))
         .sum()
 }
 

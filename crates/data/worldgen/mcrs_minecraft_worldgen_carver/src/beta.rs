@@ -32,10 +32,10 @@ pub fn carve_beta_caves<R: Random>(
     };
 
     for _ in 0..cave_count {
-        let x = (source_x * 16 + rng.next_i32_bound(16)) as f64;
+        let x = f64::from(source_x * 16 + rng.next_i32_bound(16));
         let y_bound = rng.next_i32_bound(120) + 8;
-        let y = rng.next_i32_bound(y_bound) as f64;
-        let z = (source_z * 16 + rng.next_i32_bound(16)) as f64;
+        let y = f64::from(rng.next_i32_bound(y_bound));
+        let z = f64::from(source_z * 16 + rng.next_i32_bound(16));
 
         let mut tunnels = 1;
         if rng.next_i32_bound(4) == 0 {
@@ -133,11 +133,11 @@ mod tests {
         let mut columns = 0;
         mask.visit(|x, z, bottom, top| {
             columns += 1;
-            let xd = (x as f64 + 0.5 - 8.0) / 3.0;
-            let zd = (z as f64 + 0.5 - 8.0) / 3.0;
+            let xd = (f64::from(x) + 0.5 - 8.0) / 3.0;
+            let zd = (f64::from(z) + 0.5 - 8.0) / 3.0;
             assert!(xd * xd + zd * zd < 1.0, "column ({x}, {z}) is outside");
-            assert!((bottom as f64 - 0.5 - 50.0) / 2.0 > -0.7);
-            assert!((top as f64 - 0.5 - 50.0) / 2.0 < 1.0);
+            assert!((f64::from(bottom) - 0.5 - 50.0) / 2.0 > -0.7);
+            assert!((f64::from(top) - 0.5 - 50.0) / 2.0 < 1.0);
         });
         assert!(columns > 0);
     }

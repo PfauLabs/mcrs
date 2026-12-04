@@ -195,7 +195,7 @@ fn matrix(bench: &Bench, side: i32, offsets: &[i32]) {
 
     let mut column = ColumnBlocks::new(y_sections);
     let mut scratch = MaterialScratch::default();
-    let columns = (side * side) as f64 * offsets.len() as f64;
+    let columns = f64::from(side * side) * offsets.len() as f64;
 
     run_pinned(
         bench,
@@ -375,7 +375,7 @@ fn report(seed: u64, side: i32, offset: i32, names: &[String], per: BTreeMap<u8,
     let mut rows: Vec<_> = per.into_iter().collect();
     rows.sort_by_key(|(_, (n, ..))| std::cmp::Reverse(*n));
     for (id, (n, real, pinned)) in rows {
-        let (real, pinned) = (real / n as f64, pinned / n as f64);
+        let (real, pinned) = (real / f64::from(n), pinned / f64::from(n));
         println!(
             "{:<28} {n:>6} {real:>8.3}ms {pinned:>8.3}ms {:>7.2}x",
             names[id as usize],

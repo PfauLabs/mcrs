@@ -58,8 +58,9 @@ pub fn digit(state: VoxelId, base: u16, stride: u16, count: u16) -> u16 {
 }
 
 pub fn with_digit(state: VoxelId, base: u16, stride: u16, count: u16, index: u16) -> VoxelId {
-    let shift = (index as i32 - digit(state, base, stride, count) as i32) * stride as i32;
-    VoxelId((state.0 as i32 + shift) as u16)
+    let shift =
+        (i32::from(index) - i32::from(digit(state, base, stride, count))) * i32::from(stride);
+    VoxelId((i32::from(state.0) + shift) as u16)
 }
 
 #[derive(Clone, Debug, Default)]

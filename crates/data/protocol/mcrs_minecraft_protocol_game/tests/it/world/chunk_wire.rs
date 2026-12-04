@@ -146,7 +146,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
     for id in [2, 0, 1] {
         VarInt(id).encode(&mut bytes).unwrap();
     }
-    for word in pack_from(4, &indices, |&index| index as u32).iter() {
+    for word in pack_from(4, &indices, |&index| u32::from(index)).iter() {
         word.encode(&mut bytes).unwrap();
     }
     assert!(decoded_blocks(&mut bytes.as_slice()).is_err());
@@ -155,7 +155,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
 fn a_hand_built_direct_biome_container(declared_bits: u8) -> Vec<u8> {
     let mut bytes = Vec::new();
     declared_bits.encode(&mut bytes).unwrap();
-    for _ in 0..packed_len(declared_bits as u32, Biomes::ENTRY_COUNT) {
+    for _ in 0..packed_len(u32::from(declared_bits), Biomes::ENTRY_COUNT) {
         0i64.encode(&mut bytes).unwrap();
     }
     bytes

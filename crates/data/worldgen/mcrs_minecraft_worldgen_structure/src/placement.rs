@@ -94,7 +94,7 @@ pub fn frequency_gate(
         FrequencyReduction::LegacyType1 => {
             let region_x = x >> 4;
             let region_z = z >> 4;
-            let mut rng = LegacyRandom::new(((region_x ^ (region_z << 4)) as i64 ^ seed) as u64);
+            let mut rng = LegacyRandom::new((i64::from(region_x ^ (region_z << 4)) ^ seed) as u64);
             rng.next_i32();
             rng.next_i32_bound((1.0f32 / frequency) as i32) == 0
         }
@@ -102,7 +102,7 @@ pub fn frequency_gate(
             LegacyRandom::large_feature_with_salt(seed, x, z, 10387320).next_f32() < frequency
         }
         FrequencyReduction::LegacyType3 => {
-            LegacyRandom::large_feature(seed, x, z).next_f64() < frequency as f64
+            LegacyRandom::large_feature(seed, x, z).next_f64() < f64::from(frequency)
         }
     }
 }
@@ -183,12 +183,12 @@ pub fn ring_starts(
     let mut spread = spread;
     let mut starts = Vec::with_capacity(count as usize);
     for i in 0..count {
-        let dist = (4 * distance + distance * circle * 6) as f64
-            + (rng.next_f64() - 0.5) * (distance as f64 * 2.5);
+        let dist = f64::from(4 * distance + distance * circle * 6)
+            + (rng.next_f64() - 0.5) * (f64::from(distance) * 2.5);
         let initial_x = java_round(angle.cos() * dist);
         let initial_z = java_round(angle.sin() * dist);
         starts.push((ColumnPos::new(initial_x, initial_z), rng.fork()));
-        angle += PI * 2.0 / spread as f64;
+        angle += PI * 2.0 / f64::from(spread);
         position_in_circle += 1;
         if position_in_circle == spread {
             circle += 1;
@@ -318,7 +318,7 @@ mod tests {
     #[test]
     fn the_pillager_outpost_gate_keys_on_the_region() {
         let (region_x, region_z) = (7 >> 4, -3 >> 4);
-        let mut rng = LegacyRandom::new(((region_x ^ (region_z << 4)) as i64 ^ SEED) as u64);
+        let mut rng = LegacyRandom::new((i64::from(region_x ^ (region_z << 4)) ^ SEED) as u64);
         rng.next_i32();
         let expected = rng.next_i32_bound(5) == 0;
         assert_eq!(
@@ -371,7 +371,7 @@ mod tests {
         assert_eq!(positions.len(), 128);
         let mut per_ring = [0usize; 8];
         for ColumnPos { x, z } in positions {
-            let radius = ((x * x + z * z) as f64).sqrt();
+            let radius = f64::from(x * x + z * z).sqrt();
             let ring = ((radius - 4.0 * 32.0) / (6.0 * 32.0)).round();
             assert!((0.0..8.0).contains(&ring), "({x}, {z}) radius {radius}");
             let centre = 4.0 * 32.0 + 6.0 * 32.0 * ring;

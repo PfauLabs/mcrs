@@ -499,7 +499,7 @@ impl Walker {
         *seen = merged;
         self.reached[(cell >> 5) as usize] |= 1u32 << (cell & 31);
         self.queue
-            .push(cell | entry << QUEUE_ENTRY_SHIFT | (merged as u32) << QUEUE_DIRS_SHIFT);
+            .push(cell | entry << QUEUE_ENTRY_SHIFT | u32::from(merged) << QUEUE_DIRS_SHIFT);
     }
 }
 

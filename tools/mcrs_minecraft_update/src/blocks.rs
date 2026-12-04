@@ -138,7 +138,7 @@ fn mismatches(report: &Report, descriptions: &[Description]) -> Vec<String> {
         for state in &block.states {
             match state_index(description, state) {
                 Ok(index) => {
-                    let expected = description.base_state_id as u32 + index;
+                    let expected = u32::from(description.base_state_id) + index;
                     if state.id != expected {
                         mismatches.push(format!("{name}: state {} should be {expected}", state.id));
                     }
@@ -152,7 +152,7 @@ fn mismatches(report: &Report, descriptions: &[Description]) -> Vec<String> {
             .filter(|state| state.default)
             .map(|state| state.id)
             .collect();
-        if defaults != [description.default_state_id as u32] {
+        if defaults != [u32::from(description.default_state_id)] {
             mismatches.push(format!(
                 "{name}: reported defaults {defaults:?}, definition {}",
                 description.default_state_id

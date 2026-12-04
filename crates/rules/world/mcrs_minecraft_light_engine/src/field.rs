@@ -17,9 +17,9 @@ pub type CellIndex = u32;
 
 pub fn block_in(section: SectionPos, local: LocalPos) -> BlockPos {
     BlockPos::new(
-        section.x * SECTION_WIDTH + local.x() as i32,
-        section.y * SECTION_WIDTH + local.y() as i32,
-        section.z * SECTION_WIDTH + local.z() as i32,
+        section.x * SECTION_WIDTH + i32::from(local.x()),
+        section.y * SECTION_WIDTH + i32::from(local.y()),
+        section.z * SECTION_WIDTH + i32::from(local.z()),
     )
 }
 

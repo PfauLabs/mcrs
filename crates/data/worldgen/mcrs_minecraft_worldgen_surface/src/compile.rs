@@ -873,8 +873,9 @@ pub(crate) mod tests {
     }
 
     fn hash_id(name: &str) -> u32 {
-        name.bytes()
-            .fold(2166136261u32, |h, b| (h ^ b as u32).wrapping_mul(16777619))
+        name.bytes().fold(2166136261u32, |h, b| {
+            (h ^ u32::from(b)).wrapping_mul(16777619)
+        })
     }
 
     pub(crate) fn settings(name: &str) -> NoiseGeneratorSettings {

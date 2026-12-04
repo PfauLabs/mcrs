@@ -45,7 +45,7 @@ pub(super) struct Sloped {
 
 #[inline]
 pub(super) fn fluid_kind(cell: u8) -> usize {
-    (cell & FLUID_LAVA != 0) as usize
+    usize::from(cell & FLUID_LAVA != 0)
 }
 
 #[inline]
@@ -235,7 +235,7 @@ fn group_face(kind: usize, face: usize) -> u64 {
     if kind == fluid_kind(FLUID_LAVA) {
         face as u64
     } else {
-        FACE_NONE as u64
+        u64::from(FACE_NONE)
     }
 }
 
@@ -286,9 +286,9 @@ fn face_attr(
     };
 
     let mut words = [0u32; FACE_WORDS];
-    FACE_SPRITE.set(&mut words, sprite as u64);
+    FACE_SPRITE.set(&mut words, u64::from(sprite));
     if !fluid.lava {
-        FACE_TINT.set(&mut words, Tint::Water.index() as u64);
+        FACE_TINT.set(&mut words, u64::from(Tint::Water.index()));
     }
     cube::set_corners(&mut words, [0; 4], [light; 4]);
     if face >= 2 {
@@ -553,7 +553,7 @@ mod tests {
         let interior = SECTION_SIZE as u64 - 2;
         assert_eq!(
             surfaces,
-            [(interior, interior, drop_steps(8) as u64)],
+            [(interior, interior, u64::from(drop_steps(8)))],
             "a flat sea did not come out as a single sunk quad"
         );
         assert!(

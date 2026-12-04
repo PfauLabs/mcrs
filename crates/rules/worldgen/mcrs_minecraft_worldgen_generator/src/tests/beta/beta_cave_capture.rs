@@ -198,9 +198,9 @@ fn count_rng_draws_for_chunk(chunk_x: i32, chunk_z: i32, world_seed: i64) -> u64
 
     for origin_x in (chunk_x - radius)..=(chunk_x + radius) {
         for origin_z in (chunk_z - radius)..=(chunk_z + radius) {
-            let seed: i64 = (origin_x as i64)
+            let seed: i64 = i64::from(origin_x)
                 .wrapping_mul(l)
-                .wrapping_add((origin_z as i64).wrapping_mul(i1))
+                .wrapping_add(i64::from(origin_z).wrapping_mul(i1))
                 ^ world_seed;
 
             let mut counting_rng = CountingRng::new(seed as u64, draws.clone());

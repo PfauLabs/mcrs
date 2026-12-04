@@ -123,9 +123,9 @@ impl Noise for LegacyPerlin2dNoise {
         let size = volume.size();
         let mut slots = out.iter_mut();
         for iz in 0..size.z {
-            let z = volume.block_z(iz) as f64 * xz_scale;
+            let z = f64::from(volume.block_z(iz)) * xz_scale;
             for ix in 0..size.x {
-                let value = amplitude * self.get_xz(volume.block_x(ix) as f64 * xz_scale, z);
+                let value = amplitude * self.get_xz(f64::from(volume.block_x(ix)) * xz_scale, z);
                 for slot in slots.by_ref().take(size.y as usize) {
                     *slot += value;
                 }
@@ -205,7 +205,7 @@ fn fudged_local_y<const SMEARED: bool>(local_y: f64, original_y: f64, fudge_y_sc
     } else {
         local_y
     };
-    local_y - ((t / fudge_y_scale + 1.0E-7f32 as f64).floor() as i32) as f64 * fudge_y_scale
+    local_y - f64::from((t / fudge_y_scale + f64::from(1.0E-7f32)).floor() as i32) * fudge_y_scale
 }
 
 struct Lane {
@@ -370,14 +370,14 @@ impl GradientNoise {
         let size = volume.size();
         let mut slots = out.iter_mut();
         for iz in 0..size.z {
-            let shifted_z = wrap(volume.block_z(iz) as f64 * xz_scale) + self.offset_z;
+            let shifted_z = wrap(f64::from(volume.block_z(iz)) * xz_scale) + self.offset_z;
 
             for ix in 0..size.x {
-                let shifted_x = wrap(volume.block_x(ix) as f64 * xz_scale) + self.offset_x;
+                let shifted_x = wrap(f64::from(volume.block_x(ix)) * xz_scale) + self.offset_x;
                 let mut lane = Lane::new(self, shifted_x, shifted_z);
 
                 for (iy, slot) in (0..size.y).zip(slots.by_ref()) {
-                    let original_y = volume.block_y(iy) as f64 * y_scale;
+                    let original_y = f64::from(volume.block_y(iy)) * y_scale;
                     let value = lane.sample::<SMEARED>(
                         self,
                         wrap(original_y) + self.offset_y,
@@ -751,7 +751,7 @@ mod collapsed_cell {
     use super::{CellCorners, CellLine, smoothstep};
 
     fn ordered(v: f32) -> i64 {
-        let bits = v.to_bits() as i64;
+        let bits = i64::from(v.to_bits());
         if bits < 0 {
             0x8000_0000i64 - bits
         } else {
@@ -794,7 +794,7 @@ mod collapsed_cell {
                     let abs = (exact - fast).abs();
                     max_abs = max_abs.max(abs);
                     max_ulps = max_ulps.max((ordered(exact) - ordered(fast)).abs());
-                    sum_abs += abs as f64;
+                    sum_abs += f64::from(abs);
                 }
             }
         }
@@ -871,11 +871,11 @@ mod modern {
         let plain = PerlinNoise::from_gradient(lattice.clone());
         for (y_step, fudge) in [(0.03_f64, 0.0_f64), (0.03, 0.25), (0.37, 2.0), (1.5, 0.0)] {
             let smeared = SmearedPerlinNoise::from_gradient(lattice.clone(), fudge);
-            let ys: Vec<f64> = (0..49).map(|k| -64.0 + k as f64 * y_step).collect();
+            let ys: Vec<f64> = (0..49).map(|k| -64.0 + f64::from(k) * y_step).collect();
             for xi in 0..7 {
                 for zi in 0..7 {
-                    let x = -12.5 + xi as f64 * 3.7;
-                    let z = 7.25 + zi as f64 * 5.3;
+                    let x = -12.5 + f64::from(xi) * 3.7;
+                    let z = 7.25 + f64::from(zi) * 5.3;
                     assert_column_matches(&plain, &smeared, fudge, x, z, &ys);
                 }
             }

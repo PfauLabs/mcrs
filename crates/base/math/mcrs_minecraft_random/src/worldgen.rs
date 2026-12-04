@@ -118,8 +118,8 @@ mod test {
     fn a_long_spends_two_draws() {
         let mut worldgen = WorldgenRandom::new(7);
         let mut raw = XoroshiroRandom::new(7);
-        let hi = (raw.next_u64() >> 32) as i32 as i64;
-        let lo = (raw.next_u64() >> 32) as i32 as i64;
+        let hi = i64::from((raw.next_u64() >> 32) as i32);
+        let lo = i64::from((raw.next_u64() >> 32) as i32);
         assert_eq!(worldgen.next_java_long(), (hi << 32).wrapping_add(lo));
     }
 }

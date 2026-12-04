@@ -184,15 +184,15 @@ fn pack_quad(
 ) -> [u32; QUAD_WORDS] {
     let anchor = quad_anchor(face, n, gu, gv);
     let mut words = [0u32; QUAD_WORDS];
-    QUAD_DROP.set(&mut words, drop as u64);
-    QUAD_FLUID.set(&mut words, fluid as u64);
+    QUAD_DROP.set(&mut words, u64::from(drop));
+    QUAD_FLUID.set(&mut words, u64::from(fluid));
     QUAD_X.set(&mut words, anchor[0] as u64);
     QUAD_Y.set(&mut words, anchor[1] as u64);
     QUAD_Z.set(&mut words, anchor[2] as u64);
     QUAD_FACE.set(&mut words, face as u64);
     QUAD_W.set(&mut words, w as u64 - 1);
     QUAD_H.set(&mut words, h as u64 - 1);
-    QUAD_FACE_BASE.set(&mut words, face_base as u64);
+    QUAD_FACE_BASE.set(&mut words, u64::from(face_base));
     words
 }
 
@@ -230,7 +230,7 @@ mod tests {
             .map(|(index, quad)| {
                 let slot = batch.quad_section[index] as usize;
                 (
-                    batch.face_base[slot] as u64 + QUAD_FACE_BASE.read(quad),
+                    u64::from(batch.face_base[slot]) + QUAD_FACE_BASE.read(quad),
                     (QUAD_W.read(quad) + 1) * (QUAD_H.read(quad) + 1),
                 )
             })

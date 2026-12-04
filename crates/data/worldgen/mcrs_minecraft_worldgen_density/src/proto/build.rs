@@ -353,7 +353,7 @@ impl DensityFunctionHolder {
         let functions = rarities
             .iter()
             .map(|rarity| {
-                let scale = 1.0 / *rarity as f64;
+                let scale = 1.0 / f64::from(*rarity);
                 Self::noise(noise, scale, scale) * *rarity
             })
             .collect();

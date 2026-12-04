@@ -44,8 +44,8 @@ pub fn carve_ellipsoid(
     water: &WaterMask,
     mask: &mut CarvingMask,
 ) -> bool {
-    let center_x = chunk_x as f64 * 16.0 + 8.0;
-    let center_z = chunk_z as f64 * 16.0 + 8.0;
+    let center_x = f64::from(chunk_x) * 16.0 + 8.0;
+    let center_z = f64::from(chunk_z) * 16.0 + 8.0;
     let max_delta = 16.0 + horizontal_radius * 2.0;
     if (x - center_x).abs() > max_delta || (z - center_z).abs() > max_delta {
         return false;
@@ -65,14 +65,14 @@ pub fn carve_ellipsoid(
     match shape {
         CarveShape::Cave { floor_level } => {
             for local_x in min_x..=max_x {
-                let xd = ((local_x + chunk_x * 16) as f64 + 0.5 - x) / horizontal_radius;
+                let xd = (f64::from(local_x + chunk_x * 16) + 0.5 - x) / horizontal_radius;
                 for local_z in min_z..=max_z {
-                    let zd = ((local_z + chunk_z * 16) as f64 + 0.5 - z) / horizontal_radius;
+                    let zd = (f64::from(local_z + chunk_z * 16) + 0.5 - z) / horizontal_radius;
                     if xd * xd + zd * zd >= 1.0 {
                         continue;
                     }
                     for world_y in (min_y + 1..=max_y).rev() {
-                        let yd = (world_y as f64 - 0.5 - y) / vertical_radius;
+                        let yd = (f64::from(world_y) - 0.5 - y) / vertical_radius;
                         if yd > floor_level && xd * xd + yd * yd + zd * zd < 1.0 {
                             mask.carve(local_x, world_y, local_z);
                         }
@@ -85,20 +85,20 @@ pub fn carve_ellipsoid(
             min_y: anchor,
         } => {
             for local_x in min_x..=max_x {
-                let xd = ((local_x + chunk_x * 16) as f64 + 0.5 - x) / horizontal_radius;
+                let xd = (f64::from(local_x + chunk_x * 16) + 0.5 - x) / horizontal_radius;
                 for local_z in min_z..=max_z {
-                    let zd = ((local_z + chunk_z * 16) as f64 + 0.5 - z) / horizontal_radius;
+                    let zd = (f64::from(local_z + chunk_z * 16) + 0.5 - z) / horizontal_radius;
                     let horizontal = xd * xd + zd * zd;
                     if horizontal >= 1.0 {
                         continue;
                     }
                     for world_y in (min_y + 1..=max_y).rev() {
-                        let yd = (world_y as f64 - 0.5 - y) / vertical_radius;
+                        let yd = (f64::from(world_y) - 0.5 - y) / vertical_radius;
                         let Some(&width) = width_factors.get((world_y - anchor - 1) as usize)
                         else {
                             continue;
                         };
-                        let width = width as f64;
+                        let width = f64::from(width);
                         if horizontal * width + yd * yd / 6.0 < 1.0 {
                             mask.carve(local_x, world_y, local_z);
                         }

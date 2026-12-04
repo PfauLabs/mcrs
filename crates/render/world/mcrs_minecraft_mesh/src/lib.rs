@@ -175,7 +175,7 @@ impl Bounds {
     }
 
     fn cover_greedy(&mut self, word: u32) {
-        let word = word as u64;
+        let word = u64::from(word);
         let corner = [QUAD_X, QUAD_Y, QUAD_Z].map(|field| field.get(word) as f32);
         let [normal, _, u_axis, u_positive, v_axis, v_positive] =
             face_axes(QUAD_FACE.get(word) as usize);
@@ -206,7 +206,7 @@ impl Bounds {
     fn cover_model(&mut self, vertex: &[u32]) {
         self.cover([MODEL_X, MODEL_Y, MODEL_Z].map(|field| {
             let word = vertex.get(field.word as usize).copied().unwrap_or(0);
-            field.get(word as u64) as f32 / MODEL_STEPS - MODEL_OVERHANG
+            field.get(u64::from(word)) as f32 / MODEL_STEPS - MODEL_OVERHANG
         }));
     }
 
@@ -467,7 +467,7 @@ mod tests {
     }
 
     fn unpack_bounds(bounds: u32) -> ([f32; 3], [f32; 3]) {
-        let get = |field: Field| field.get(bounds as u64) as f32 - MODEL_OVERHANG;
+        let get = |field: Field| field.get(u64::from(bounds)) as f32 - MODEL_OVERHANG;
         (
             [get(BOUNDS_LO_X), get(BOUNDS_LO_Y), get(BOUNDS_LO_Z)],
             [get(BOUNDS_HI_X), get(BOUNDS_HI_Y), get(BOUNDS_HI_Z)],

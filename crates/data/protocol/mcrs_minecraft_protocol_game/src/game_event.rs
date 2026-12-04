@@ -26,7 +26,7 @@ impl Encode for GameEventKind {
             GameEventKind::NoRespawnBlockAvailable => (0, 0f32),
             GameEventKind::EndRaining => (1, 0f32),
             GameEventKind::BeginRaining => (2, 0f32),
-            GameEventKind::ChangeGameMode(mode) => (3, *mode as u8 as f32),
+            GameEventKind::ChangeGameMode(mode) => (3, f32::from(*mode as u8)),
             GameEventKind::WinGame(credits) => (
                 4,
                 match credits {

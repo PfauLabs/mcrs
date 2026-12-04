@@ -21,26 +21,28 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
 
     let f = rng.next_f32() * std::f32::consts::PI;
 
-    let d0 =
-        origin_x as f64 + 8.0 + (mcrs_minecraft_numeric::sin_beta(f) * size as f32 / 8.0) as f64;
-    let d1 =
-        origin_x as f64 + 8.0 - (mcrs_minecraft_numeric::sin_beta(f) * size as f32 / 8.0) as f64;
-    let d2 =
-        origin_z as f64 + 8.0 + (mcrs_minecraft_numeric::cos_beta(f) * size as f32 / 8.0) as f64;
-    let d3 =
-        origin_z as f64 + 8.0 - (mcrs_minecraft_numeric::cos_beta(f) * size as f32 / 8.0) as f64;
-    let d4 = origin_y as f64 + rng.next_i32_bound(3) as f64 + 2.0;
-    let d5 = origin_y as f64 + rng.next_i32_bound(3) as f64 + 2.0;
+    let d0 = f64::from(origin_x)
+        + 8.0
+        + f64::from(mcrs_minecraft_numeric::sin_beta(f) * size as f32 / 8.0);
+    let d1 = f64::from(origin_x) + 8.0
+        - f64::from(mcrs_minecraft_numeric::sin_beta(f) * size as f32 / 8.0);
+    let d2 = f64::from(origin_z)
+        + 8.0
+        + f64::from(mcrs_minecraft_numeric::cos_beta(f) * size as f32 / 8.0);
+    let d3 = f64::from(origin_z) + 8.0
+        - f64::from(mcrs_minecraft_numeric::cos_beta(f) * size as f32 / 8.0);
+    let d4 = f64::from(origin_y) + f64::from(rng.next_i32_bound(3)) + 2.0;
+    let d5 = f64::from(origin_y) + f64::from(rng.next_i32_bound(3)) + 2.0;
 
     for l in 0..=size {
-        let d6 = d0 + (d1 - d0) * l as f64 / size as f64;
-        let d7 = d4 + (d5 - d4) * l as f64 / size as f64;
-        let d8 = d2 + (d3 - d2) * l as f64 / size as f64;
+        let d6 = d0 + (d1 - d0) * f64::from(l) / f64::from(size);
+        let d7 = d4 + (d5 - d4) * f64::from(l) / f64::from(size);
+        let d8 = d2 + (d3 - d2) * f64::from(l) / f64::from(size);
 
-        let d9 = rng.next_f64() * size as f64 / 16.0;
-        let sin_step =
-            (mcrs_minecraft_numeric::sin_beta(l as f32 * std::f32::consts::PI / size as f32) + 1.0)
-                as f64;
+        let d9 = rng.next_f64() * f64::from(size) / 16.0;
+        let sin_step = f64::from(
+            mcrs_minecraft_numeric::sin_beta(l as f32 * std::f32::consts::PI / size as f32) + 1.0,
+        );
         let d10 = sin_step * d9 + 1.0;
         let d11 = sin_step * d9 + 1.0;
 
@@ -62,17 +64,17 @@ fn fill_blob<V: BlockVolumeMut>(
     let j2 = (d8 + d10 / 2.0).floor() as i32;
 
     for k2 in i1..=l1 {
-        let d12 = (k2 as f64 + 0.5 - d6) / (d10 / 2.0);
+        let d12 = (f64::from(k2) + 0.5 - d6) / (d10 / 2.0);
         if d12 * d12 >= 1.0 {
             continue;
         }
         for l2 in j1..=i2 {
-            let d13 = (l2 as f64 + 0.5 - d7) / (d11 / 2.0);
+            let d13 = (f64::from(l2) + 0.5 - d7) / (d11 / 2.0);
             if d12 * d12 + d13 * d13 >= 1.0 {
                 continue;
             }
             for i3 in k1..=j2 {
-                let d14 = (i3 as f64 + 0.5 - d8) / (d10 / 2.0);
+                let d14 = (f64::from(i3) + 0.5 - d8) / (d10 / 2.0);
                 if d12 * d12 + d13 * d13 + d14 * d14 < 1.0 {
                     let at = BlockPos::new(k2, l2, i3);
                     if volume.block(at) == Ok(config.target) {

@@ -103,7 +103,7 @@ mod tests {
                 expected,
                 "state {index} shaped-ness"
             );
-            flagged += expected as usize;
+            flagged += usize::from(expected);
         }
         assert!(flagged > 0, "the corpus flags no state for light occlusion");
         assert!(flagged < blocks.state_count() / 2);

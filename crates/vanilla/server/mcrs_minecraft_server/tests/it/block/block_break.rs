@@ -850,8 +850,8 @@ fn assert_pair_breaks(
 
     let update = format!("section_blocks_update {}", after.number());
     let ack = "ack 5".to_owned();
-    let main_event = (main.pos, main.state.number() as i32);
-    let other_event = (other.pos, other.state.number() as i32);
+    let main_event = (main.pos, i32::from(main.state.number()));
+    let other_event = (other.pos, i32::from(other.state.number()));
     assert_eq!(
         level_events(&out, Client::Breaker(breaker.session)),
         [main_event],

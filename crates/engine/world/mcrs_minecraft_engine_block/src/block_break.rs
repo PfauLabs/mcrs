@@ -221,7 +221,7 @@ pub(crate) fn level_event(effect: i32, pos: BlockPos, effect_data: i32) -> Packe
 }
 
 fn break_event(pos: BlockPos, state: BlockStateId) -> PacketPayload {
-    level_event(BREAK_EVENT, pos, state.number() as i32)
+    level_event(BREAK_EVENT, pos, i32::from(state.number()))
 }
 
 fn state_after_break(blocks: &BlockDefinitions, old: BlockStateId) -> Option<BlockStateId> {

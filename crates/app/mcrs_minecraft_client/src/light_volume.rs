@@ -505,7 +505,7 @@ fn feed_light_volume(
     let rows = |column: &Column| emitter_rows(column, &registry);
     let scope = Scope {
         camera: origin.section,
-        radius: radius as i32,
+        radius: i32::from(radius),
         extent,
     };
     let generation = queue.generation();

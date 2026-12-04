@@ -142,7 +142,7 @@ fn pack(entries: &[u16], bits: u32) -> Vec<i64> {
     let mut longs = vec![0i64; entries.len().div_ceil(per_long)];
     for (index, &entry) in entries.iter().enumerate() {
         let shift = (index % per_long) as u32 * bits;
-        longs[index / per_long] |= ((entry as u64) << shift) as i64;
+        longs[index / per_long] |= (u64::from(entry) << shift) as i64;
     }
     longs
 }
@@ -722,7 +722,7 @@ fn a_256_entry_palette_is_stored_at_eight_bits() {
 #[test]
 fn a_palette_too_large_to_index_is_a_loud_error() {
     let fixture = Fixture::new("palette_too_large");
-    let palette: Vec<NbtTag> = (0..=u16::MAX as u32 + 1)
+    let palette: Vec<NbtTag> = (0..=u32::from(u16::MAX) + 1)
         .map(|i| NbtTag::Compound(block(&format!("b{i}"))))
         .collect();
     let root = chunk_nbt(

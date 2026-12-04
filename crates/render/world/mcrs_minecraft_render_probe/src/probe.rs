@@ -536,10 +536,10 @@ pub(crate) fn read(queries: Res<Queries>, timings: Res<GpuTimings>) {
 
 fn elapsed_ms(begin: u64, end: u64, period_ns: f32) -> Option<f32> {
     let ticks = end.saturating_sub(begin);
-    if end <= begin || (ticks as f64 * period_ns as f64) > IMPLAUSIBLE_NS as f64 {
+    if end <= begin || (ticks as f64 * f64::from(period_ns)) > IMPLAUSIBLE_NS as f64 {
         return None;
     }
-    Some((ticks as f64 * period_ns as f64 / 1e6) as f32)
+    Some((ticks as f64 * f64::from(period_ns) / 1e6) as f32)
 }
 
 #[cfg(test)]

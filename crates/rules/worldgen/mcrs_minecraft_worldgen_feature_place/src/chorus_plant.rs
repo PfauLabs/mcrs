@@ -26,12 +26,12 @@ pub fn connection_index(
     south: bool,
     west: bool,
 ) -> usize {
-    (down as usize) << 5
-        | (up as usize) << 4
-        | (north as usize) << 3
-        | (east as usize) << 2
-        | (south as usize) << 1
-        | (west as usize)
+    usize::from(down) << 5
+        | usize::from(up) << 4
+        | usize::from(north) << 3
+        | usize::from(east) << 2
+        | usize::from(south) << 1
+        | usize::from(west)
 }
 
 pub fn place_chorus_plant<W: WorldGenVolume>(

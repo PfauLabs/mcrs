@@ -63,7 +63,7 @@ fn section(y: i8, palette: Vec<NbtTag>) -> NbtTag {
         states.put(
             "data",
             NbtTag::LongArray(
-                mcrs_minecraft_chunk::pack_from(bits, &indices, |&i| i as u32).into_vec(),
+                mcrs_minecraft_chunk::pack_from(bits, &indices, |&i| u32::from(i)).into_vec(),
             ),
         );
     }
@@ -137,7 +137,7 @@ fn resolve(sections: Vec<(i8, Vec<NbtTag>)>) -> Result<Vec<u32>, ErrorKind> {
         let first = ids.len();
         blocks.for_each(|id| {
             if ids.len() < first + len {
-                ids.push(id.0 as u32);
+                ids.push(u32::from(id.0));
             }
         });
     }
@@ -194,7 +194,7 @@ fn the_typed_cases_resolve_to_the_ids_the_corpus_states() {
         let properties: Vec<(&str, String)> =
             saved.iter().map(|(k, v)| (*k, v.to_string())).collect();
         let ids = resolve(vec![(0, vec![entry(name, &properties)])]).unwrap();
-        assert_eq!(ids, vec![expected.number() as u32], "{name}");
+        assert_eq!(ids, vec![u32::from(expected.number())], "{name}");
     }
 }
 
@@ -230,27 +230,33 @@ fn a_decoded_chunk_resolves_every_section_palette() {
     assert_eq!(ids.len(), 6);
     assert_eq!(
         ids[0],
-        definitions
-            .block("minecraft:bedrock")
-            .unwrap()
-            .default_state_id
-            .number() as u32
+        u32::from(
+            definitions
+                .block("minecraft:bedrock")
+                .unwrap()
+                .default_state_id
+                .number()
+        )
     );
     assert_eq!(
         ids[2],
-        definitions
-            .block("minecraft:stone")
-            .unwrap()
-            .default_state_id
-            .number() as u32
+        u32::from(
+            definitions
+                .block("minecraft:stone")
+                .unwrap()
+                .default_state_id
+                .number()
+        )
     );
     assert_eq!(
         ids[3],
-        definitions
-            .block("minecraft:air")
-            .unwrap()
-            .default_state_id
-            .number() as u32
+        u32::from(
+            definitions
+                .block("minecraft:air")
+                .unwrap()
+                .default_state_id
+                .number()
+        )
     );
     assert!(
         ids.iter()
@@ -300,7 +306,10 @@ fn a_property_the_entry_leaves_out_keeps_its_default_value() {
     .expect("a partial property set resolves");
     assert_eq!(
         ids,
-        vec![default.number() as u32, facing_north.number() as u32]
+        vec![
+            u32::from(default.number()),
+            u32::from(facing_north.number())
+        ]
     );
 }
 
@@ -393,7 +402,7 @@ mod exhaustive {
             .blocks()
             .iter()
             .zip(&ids)
-            .filter(|(block, id)| **id != block.default_state_id.number() as u32)
+            .filter(|(block, id)| **id != u32::from(block.default_state_id.number()))
             .map(|(block, &id)| {
                 format!(
                     "{} resolved to {id}, expected {}",

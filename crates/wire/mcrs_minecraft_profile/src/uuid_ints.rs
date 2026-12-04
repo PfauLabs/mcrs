@@ -13,6 +13,6 @@ pub fn uuid_ints(id: Uuid) -> IntArray<4> {
 }
 
 pub fn ints_uuid(IntArray([a, b, c, d]): IntArray<4>) -> Uuid {
-    let half = |high: i32, low: i32| ((high as u32 as u64) << 32) | low as u32 as u64;
+    let half = |high: i32, low: i32| (u64::from(high as u32) << 32) | u64::from(low as u32);
     Uuid::from_u64_pair(half(a, b), half(c, d))
 }

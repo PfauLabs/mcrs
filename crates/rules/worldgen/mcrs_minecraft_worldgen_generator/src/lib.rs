@@ -1013,9 +1013,9 @@ pub fn beta_chunk_seed(world_seed: i64, chunk_x: i32, chunk_z: i32) -> i64 {
     let mut rng = LegacyRandom::new(world_seed as u64);
     let x_multiplier = rng.next_java_long() / 2 * 2 + 1;
     let z_multiplier = rng.next_java_long() / 2 * 2 + 1;
-    (chunk_x as i64)
+    i64::from(chunk_x)
         .wrapping_mul(x_multiplier)
-        .wrapping_add((chunk_z as i64).wrapping_mul(z_multiplier))
+        .wrapping_add(i64::from(chunk_z).wrapping_mul(z_multiplier))
         ^ world_seed
 }
 
@@ -1201,7 +1201,7 @@ pub fn apply_beta_surface(
     const D0: f64 = 0.03125;
 
     let (mut r, mut t) = ([0.0f32; 256], [0.0f32; 256]);
-    let offset = [block_x as f64, block_z as f64, 0.0];
+    let offset = [f64::from(block_x), f64::from(block_z), 0.0];
     beta.beach
         .fill_legacy_grid(&mut r, offset, [16, 16, 1], [D0, D0, 1.0]);
     beta.surface
@@ -1210,7 +1210,7 @@ pub fn apply_beta_surface(
     let mut s = [0.0f32; 256];
     for x in 0..16i32 {
         for z in 0..16i32 {
-            let (wx, wz) = ((block_x + x) as f64, (block_z + z) as f64);
+            let (wx, wz) = (f64::from(block_x + x), f64::from(block_z + z));
             s[(x * 16 + z) as usize] = beta.beach_flat.get(wx * D0, 0.0, wz * D0);
         }
     }
@@ -1223,9 +1223,9 @@ pub fn apply_beta_surface(
         for x_local in 0..16i32 {
             let idx = (x_local * 16 + z_local) as usize;
 
-            let flag = r[idx] as f64 + rng.next_f64() * 0.2 > 0.0;
-            let flag1 = s[idx] as f64 + rng.next_f64() * 0.2 > 3.0;
-            let i1 = (t[idx] as f64 / 3.0 + 3.0 + rng.next_f64() * 0.25) as i32;
+            let flag = f64::from(r[idx]) + rng.next_f64() * 0.2 > 0.0;
+            let flag1 = f64::from(s[idx]) + rng.next_f64() * 0.2 > 3.0;
+            let i1 = (f64::from(t[idx]) / 3.0 + 3.0 + rng.next_f64() * 0.25) as i32;
 
             let (temp, humidity) = (temperatures[idx], humidities[idx]);
             let biome_land: BetaLandBiome = beta_biome_from_climate(beta_lookup, temp, humidity);

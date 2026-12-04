@@ -86,7 +86,7 @@ fn fixed_color(index: u8) -> u32 {
         ATTACHED_STEM => 0xe0c71c,
         LILY_PAD => 0x208030,
         STEM..REDSTONE => {
-            let age = (index - STEM) as u32;
+            let age = u32::from(index - STEM);
             (age * 32) << 16 | (255 - age * 8) << 8 | (age * 4)
         }
         REDSTONE..DYE => redstone_color(index - REDSTONE),
@@ -98,7 +98,7 @@ fn fixed_color(index: u8) -> u32 {
 }
 
 fn redstone_color(power: u8) -> u32 {
-    let power = power as f32 / 15.0;
+    let power = f32::from(power) / 15.0;
     let red = power * 0.6 + if power > 0.0 { 0.4 } else { 0.3 };
     let green = (power * power * 0.7 - 0.5).clamp(0.0, 1.0);
     let blue = (power * power * 0.6 - 0.7).clamp(0.0, 1.0);

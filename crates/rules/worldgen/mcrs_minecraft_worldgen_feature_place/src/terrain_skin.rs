@@ -324,8 +324,8 @@ pub fn temperature(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> f32
         return adjusted;
     }
     let variation = TEMPERATURE_NOISE.sample_2d(
-        (pos.x as f32 / 8.0) as f64,
-        (pos.z as f32 / 8.0) as f64,
+        f64::from(pos.x as f32 / 8.0),
+        f64::from(pos.z as f32 / 8.0),
         1.0,
         1.0,
     ) as f32
@@ -334,11 +334,12 @@ pub fn temperature(climate: &BiomeClimate, pos: BlockPos, sea_level: i32) -> f32
 }
 
 fn frozen_temperature(pos: BlockPos, base_temperature: f32) -> f32 {
-    let large =
-        (FROZEN_TEMPERATURE_NOISE.get(pos.x as f64 * 0.05, 0.0, pos.z as f64 * 0.05) * 7.0) as f64;
-    let edge = biome_info_noise(pos.x as f64 * 0.2, pos.z as f64 * 0.2);
+    let large = f64::from(
+        FROZEN_TEMPERATURE_NOISE.get(f64::from(pos.x) * 0.05, 0.0, f64::from(pos.z) * 0.05) * 7.0,
+    );
+    let edge = biome_info_noise(f64::from(pos.x) * 0.2, f64::from(pos.z) * 0.2);
     if large + edge < 0.3 {
-        let small = biome_info_noise(pos.x as f64 * 0.09, pos.z as f64 * 0.09);
+        let small = biome_info_noise(f64::from(pos.x) * 0.09, f64::from(pos.z) * 0.09);
         if small < 0.8 {
             return 0.2;
         }

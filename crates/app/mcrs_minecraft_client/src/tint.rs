@@ -44,8 +44,12 @@ impl BiomeTint {
         match self.grass {
             Grass::Color(color) => color,
             Grass::Swamp => {
-                let ground =
-                    BIOME_INFO_NOISE.sample_2d(x as f64 * 0.0225, z as f64 * 0.0225, 1.0, 1.0);
+                let ground = BIOME_INFO_NOISE.sample_2d(
+                    f64::from(x) * 0.0225,
+                    f64::from(z) * 0.0225,
+                    1.0,
+                    1.0,
+                );
                 if (ground as f32) < -0.1 {
                     SWAMP_DARK
                 } else {

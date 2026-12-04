@@ -213,7 +213,7 @@ impl<M: Refs> Validate for RecipeDisplay<M> {
             ingredients,
             ..
         } = self
-            && ingredients.len() as i64 != *width as i64 * *height as i64
+            && ingredients.len() as i64 != i64::from(*width) * i64::from(*height)
         {
             return Err("Invalid shaped recipe display contents".into());
         }

@@ -235,14 +235,14 @@ impl VerticalGridPolicy {
         let step = if self.grid_step == 0 {
             1
         } else {
-            self.grid_step as i64
+            i64::from(self.grid_step)
         };
-        let rem = (ideal_first as i64).rem_euclid(step);
-        let aligned_first = (ideal_first as i64) - rem;
+        let rem = i64::from(ideal_first).rem_euclid(step);
+        let aligned_first = i64::from(ideal_first) - rem;
 
-        let clamped_first = if aligned_first > i32::MAX as i64 {
+        let clamped_first = if aligned_first > i64::from(i32::MAX) {
             i32::MAX
-        } else if aligned_first < i32::MIN as i64 {
+        } else if aligned_first < i64::from(i32::MIN) {
             i32::MIN
         } else {
             aligned_first as i32
@@ -257,10 +257,10 @@ impl VerticalGridPolicy {
             return false;
         }
 
-        let first = current_window.first_section() as i64;
-        let last = first + (current_window.num_sections() as i64) - 1;
-        let margin = self.margin_sections as i64;
-        let p = player_section_y as i64;
+        let first = i64::from(current_window.first_section());
+        let last = first + i64::from(current_window.num_sections()) - 1;
+        let margin = i64::from(self.margin_sections);
+        let p = i64::from(player_section_y);
 
         p < first + margin || p > last - margin
     }

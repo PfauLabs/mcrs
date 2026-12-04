@@ -69,18 +69,18 @@ impl Encode for LpVec3 {
 
 impl Decode<'_> for LpVec3 {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        let lowest = u8::decode(r)? as u64;
+        let lowest = u64::from(u8::decode(r)?);
         if lowest == 0 {
             return Ok(Self(DVec3::ZERO));
         }
 
-        let middle = u8::decode(r)? as u64;
-        let highest = u32::decode(r)? as u64;
+        let middle = u64::from(u8::decode(r)?);
+        let highest = u64::from(u32::decode(r)?);
         let buffer = highest << 16 | middle << 8 | lowest;
 
         let mut scale = lowest & 3;
         if lowest & CONTINUATION_FLAG == CONTINUATION_FLAG {
-            scale |= (VarInt::decode(r)?.0 as u32 as u64) << 2;
+            scale |= u64::from(VarInt::decode(r)?.0 as u32) << 2;
         }
         let scale = scale as f64;
 

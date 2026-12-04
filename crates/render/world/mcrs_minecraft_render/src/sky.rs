@@ -410,7 +410,15 @@ impl SkyDraws<'_> {
         let mut draws = 0;
         for (index, (draw, &pipeline)) in SKY_DRAWS.iter().zip(pipelines).enumerate() {
             if index != CLOUDS {
-                draws += issue(pass, draw, pipeline, extracted, binds, view_offset, cache) as u32;
+                draws += u32::from(issue(
+                    pass,
+                    draw,
+                    pipeline,
+                    extracted,
+                    binds,
+                    view_offset,
+                    cache,
+                ));
             }
         }
         self.counts.sky_draws.store(draws, Ordering::Relaxed);
@@ -462,7 +470,7 @@ impl SkyDraws<'_> {
             return 0;
         };
         pass.set_bind_group(1, &binds.textures, &[]);
-        issue(
+        u32::from(issue(
             pass,
             &SKY_DRAWS[CLOUDS],
             pipelines[CLOUDS],
@@ -470,7 +478,7 @@ impl SkyDraws<'_> {
             binds,
             view_offset,
             cache,
-        ) as u32
+        ))
     }
 }
 

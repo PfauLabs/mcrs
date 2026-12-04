@@ -50,14 +50,14 @@ impl Random for XoroshiroRandom {
     }
 
     fn next_u32_bound(&mut self, bound: u32) -> u32 {
-        let mut l = self.next_u32() as u64;
-        let mut m = l.wrapping_mul(bound as u64);
+        let mut l = u64::from(self.next_u32());
+        let mut m = l.wrapping_mul(u64::from(bound));
         let mut n = (m & 0xFFFFFFFF) as u32;
         if n < bound {
             let threshold = (!bound + 1).wrapping_rem(bound);
             while n < threshold {
-                l = self.next_u32() as u64;
-                m = l.wrapping_mul(bound as u64);
+                l = u64::from(self.next_u32());
+                m = l.wrapping_mul(u64::from(bound));
                 n = (m & 0xFFFFFFFF) as u32;
             }
         }

@@ -57,7 +57,7 @@ pub(super) fn blank_atlas(index: usize, device: &RenderDevice) -> AtlasSlot {
 pub(super) fn atlas_staging(bytes: u64, device: &RenderDevice) -> Buffer {
     device.create_buffer(&BufferDescriptor {
         label: Some("terrain atlas staging"),
-        size: bytes.max(ROW_ALIGNMENT as u64),
+        size: bytes.max(u64::from(ROW_ALIGNMENT)),
         usage: BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
         mapped_at_creation: false,
     })

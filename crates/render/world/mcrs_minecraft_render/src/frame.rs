@@ -61,7 +61,7 @@ impl Frame {
         Self {
             params: uniform(
                 "terrain draw params",
-                DrawKind::COUNT as u64 * PARAMS_STRIDE as u64,
+                DrawKind::COUNT as u64 * u64::from(PARAMS_STRIDE),
                 device,
             ),
             camera: uniform("terrain camera", CAMERA_SIZE, device),
@@ -137,7 +137,7 @@ pub(super) fn write_camera(
                 .map_or(frame_view.viewport.to_array(), |size| {
                     size.as_vec2().to_array()
                 }),
-            quad_cull: quad_cull.0 as u32,
+            quad_cull: u32::from(quad_cull.0),
             shade_table: face_shade::shader_index(shade.0),
             render_distance: u32::from(render_distance.0),
             fog_color: fog.color,

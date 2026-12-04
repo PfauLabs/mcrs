@@ -173,13 +173,13 @@ pub fn place_speleothem_cluster<W: WorldGenVolume>(
     for dx in -x_radius..=x_radius {
         for dz in -z_radius..=z_radius {
             let from_edge = (x_radius - dx.abs()).min(z_radius - dz.abs());
-            let chance = remap_clamped(
+            let chance = f64::from(remap_clamped(
                 from_edge as f32,
                 0.0,
                 config.max_distance_from_edge_affecting_chance_of_speleothem as f32,
                 config.chance_of_speleothem_at_max_distance_from_center,
                 1.0,
-            ) as f64;
+            ));
             let column = ClusterColumn {
                 pos: origin + IVec3::new(dx, 0, dz),
                 dx,
@@ -442,10 +442,10 @@ fn cluster_speleothem_height(
     }
     let from_center = dx.abs() + dz.abs();
     let mean = remap_clamped(
-        from_center as f64,
+        f64::from(from_center),
         0.0,
-        config.max_distance_from_center_affecting_height_bias as f64,
-        max_height as f64 / 2.0,
+        f64::from(config.max_distance_from_center_affecting_height_bias),
+        f64::from(max_height) / 2.0,
         0.0,
     ) as f32;
     (mean + rng.next_gaussian() as f32 * config.height_deviation as f32)
@@ -560,11 +560,11 @@ struct Wind {
 impl Wind {
     fn offset(&self, pos: BlockPos) -> BlockPos {
         let (x, z) = self.speed;
-        let scale = (self.origin_y - pos.y) as f64;
+        let scale = f64::from(self.origin_y - pos.y);
         let clamp = |value: f64| {
             (value * scale)
                 .floor()
-                .clamp(-self.max_offset as f64, self.max_offset as f64) as i32
+                .clamp(f64::from(-self.max_offset), f64::from(self.max_offset)) as i32
         };
         BlockPos::new(pos.x + clamp(x), pos.y, pos.z + clamp(z))
     }
@@ -582,15 +582,15 @@ struct Shape {
 impl Shape {
     fn height_at_radius(&self, check_radius: f32) -> i32 {
         speleothem_profile(
-            check_radius as f64,
-            self.radius as f64,
+            f64::from(check_radius),
+            f64::from(self.radius),
             self.scale,
             self.bluntness,
         ) as i32
     }
 
     fn suitable_for_wind(&self, min_radius: i32, min_bluntness: f32) -> bool {
-        self.radius >= min_radius && self.bluntness >= min_bluntness as f64
+        self.radius >= min_radius && self.bluntness >= f64::from(min_bluntness)
     }
 }
 pub fn place_large_speleothem<W: WorldGenVolume>(
@@ -627,15 +627,15 @@ pub fn place_large_speleothem<W: WorldGenVolume>(
         root: BlockPos::new(origin.x, ceiling - 1, origin.z),
         pointing_up: false,
         radius,
-        bluntness: config.stalactite_bluntness.sample(rng) as f64,
-        scale: config.height_scale.sample(rng) as f64,
+        bluntness: f64::from(config.stalactite_bluntness.sample(rng)),
+        scale: f64::from(config.height_scale.sample(rng)),
     };
     let mut stalagmite = Shape {
         root: BlockPos::new(origin.x, floor + 1, origin.z),
         pointing_up: true,
         radius,
-        bluntness: config.stalagmite_bluntness.sample(rng) as f64,
-        scale: config.height_scale.sample(rng) as f64,
+        bluntness: f64::from(config.stalagmite_bluntness.sample(rng)),
+        scale: f64::from(config.height_scale.sample(rng)),
     };
 
     let wind = (stalactite
@@ -647,8 +647,8 @@ pub fn place_large_speleothem<W: WorldGenVolume>(
         Wind {
             origin_y: origin.y,
             speed: (
-                (cos_truncated(direction as f64) * speed) as f64,
-                (sin_truncated(direction as f64) * speed) as f64,
+                f64::from(cos_truncated(f64::from(direction)) * speed),
+                f64::from(sin_truncated(f64::from(direction)) * speed),
             ),
             max_offset: 16 - radius,
         }
@@ -691,8 +691,8 @@ fn circle_mostly_embedded<W: WorldGenVolume>(volume: &W, center: BlockPos, xz_ra
     let increment = 6.0f32 / xz_radius as f32;
     let mut angle = 0.0f32;
     while angle < std::f32::consts::TAU {
-        let dx = (cos_truncated(angle as f64) * xz_radius as f32) as i32;
-        let dz = (sin_truncated(angle as f64) * xz_radius as f32) as i32;
+        let dx = (cos_truncated(f64::from(angle)) * xz_radius as f32) as i32;
+        let dz = (sin_truncated(f64::from(angle)) * xz_radius as f32) as i32;
         let at = center + IVec3::new(dx, 0, dz);
         if world.is_empty_or_water_or_lava(volume.get(at)) {
             return false;

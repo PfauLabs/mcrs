@@ -52,12 +52,12 @@ pub fn carve_canyon_into<T: CarveTarget, R: Random>(
 
     let live = target.live(source_x, source_z);
     let max_distance = (RANGE * 2 - 1) * 16;
-    let x = (source_x * 16 + rng.next_i32_bound(16)) as f64;
-    let y = y_provider.sample(rng, context) as f64;
-    let z = (source_z * 16 + rng.next_i32_bound(16)) as f64;
+    let x = f64::from(source_x * 16 + rng.next_i32_bound(16));
+    let y = f64::from(y_provider.sample(rng, context));
+    let z = f64::from(source_z * 16 + rng.next_i32_bound(16));
     let yaw = rng.next_f32() * std::f32::consts::TAU;
     let pitch = vertical_rotation.sample(rng);
-    let y_scale = shape.y_scale.sample(rng) as f64;
+    let y_scale = f64::from(shape.y_scale.sample(rng));
     let thickness = shape.thickness.sample(rng);
     let distance = (max_distance as f32 * shape.distance_factor.sample(rng)) as i32;
     let mut tunnel_rng = LegacyRandom::new(rng.next_java_long() as u64);
@@ -112,17 +112,19 @@ fn walk_canyon_into<T: CarveTarget>(
 
     for step in 0..distance {
         let mut horizontal_radius = 1.5
-            + (sin_truncated(f64::from(
-                step as f32 * std::f32::consts::PI / distance as f32,
-            )) * thickness) as f64;
+            + f64::from(
+                sin_truncated(f64::from(
+                    step as f32 * std::f32::consts::PI / distance as f32,
+                )) * thickness,
+            );
         let mut vertical_radius = horizontal_radius * y_scale;
-        horizontal_radius *= shape.horizontal_radius_factor.sample(rng) as f64;
+        horizontal_radius *= f64::from(shape.horizontal_radius_factor.sample(rng));
         vertical_radius = update_vertical_radius(rng, shape, vertical_radius, distance, step);
 
         let cos_pitch = cos_truncated(f64::from(pitch));
-        x += (cos_truncated(f64::from(yaw)) * cos_pitch) as f64;
-        y += sin_truncated(f64::from(pitch)) as f64;
-        z += (sin_truncated(f64::from(yaw)) * cos_pitch) as f64;
+        x += f64::from(cos_truncated(f64::from(yaw)) * cos_pitch);
+        y += f64::from(sin_truncated(f64::from(pitch)));
+        z += f64::from(sin_truncated(f64::from(yaw)) * cos_pitch);
 
         pitch *= 0.7;
         pitch += pitch_velocity * 0.05;
@@ -176,7 +178,7 @@ fn update_vertical_radius(
     let along = 1.0f32 - (0.5f32 - step as f32 / distance as f32).abs() * 2.0;
     let factor = shape.vertical_radius_default_factor + shape.vertical_radius_center_factor * along;
     let jitter = rng.next_f32() * (1.0 - 0.75) + 0.75;
-    factor as f64 * vertical_radius * jitter as f64
+    f64::from(factor) * vertical_radius * f64::from(jitter)
 }
 
 #[cfg(test)]
@@ -243,9 +245,9 @@ mod tests {
         let shape = shipped_shape();
         let mut replay = LegacyRandom::new(31337);
         let mut replayed = empty_mask();
-        let x = replay.next_i32_bound(16) as f64;
+        let x = f64::from(replay.next_i32_bound(16));
         let y = 40.0;
-        let z = replay.next_i32_bound(16) as f64;
+        let z = f64::from(replay.next_i32_bound(16));
         let yaw = replay.next_f32() * std::f32::consts::TAU;
         let pitch = 0.0;
         let y_scale = 3.0;

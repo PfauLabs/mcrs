@@ -13,8 +13,8 @@ pub(crate) trait BitSource {
     }
 
     fn bits_java_long(&mut self) -> i64 {
-        let hi = self.next_bits(32) as i32 as i64;
-        let lo = self.next_bits(32) as i32 as i64;
+        let hi = i64::from(self.next_bits(32) as i32);
+        let lo = i64::from(self.next_bits(32) as i32);
         (hi << 32).wrapping_add(lo)
     }
 
@@ -26,7 +26,7 @@ pub(crate) trait BitSource {
     fn bits_u32_bound(&mut self, bound: u32) -> u32 {
         if (bound & (bound - 1)) == 0 {
             let n = self.next_bits(31);
-            return ((bound as u64).wrapping_mul(n) >> 31) as u32;
+            return (u64::from(bound).wrapping_mul(n) >> 31) as u32;
         }
         let bound = bound as i32;
         loop {

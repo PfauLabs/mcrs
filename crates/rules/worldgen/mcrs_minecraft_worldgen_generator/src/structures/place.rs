@@ -75,7 +75,7 @@ pub fn place_structures<W: WorldGenVolume>(
             _ => LiquidSettings::default(),
         };
         let seed = decoration_seed
-            .wrapping_add(structure.step_index as i64)
+            .wrapping_add(i64::from(structure.step_index))
             .wrapping_add(10_000 * step as i64);
         let mut rng = WorldgenRandom::new(seed as u64);
         for (_, start) in group {
@@ -99,7 +99,7 @@ fn desert_pyramid_sink(
         .min_by(|a, b| decorates_first(*a, *b))
         .expect("a box meets at least one column");
     let seed = decoration_seed(world_seed, host.x * 16, host.z * 16)
-        .wrapping_add(structure.step_index as i64)
+        .wrapping_add(i64::from(structure.step_index))
         .wrapping_add(10_000 * structure.step as i64);
     WorldgenRandom::new(seed as u64).next_i32_bound(3)
 }

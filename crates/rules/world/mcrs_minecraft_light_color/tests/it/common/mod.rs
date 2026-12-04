@@ -110,7 +110,7 @@ pub fn registry() -> Arc<LightRegistry> {
 }
 
 pub fn colour(t: LightType) -> [u8; 3] {
-    let i = t.0 as u32;
+    let i = u32::from(t.0);
     [(i * 5) as u8, (255 - i * 3) as u8, (i * 97 % 256) as u8]
 }
 
@@ -251,9 +251,9 @@ pub fn brick_mismatch(
         let bricks = section_bricks(section, bounds, registry, colours, blocks);
         LocalPos::all().find_map(|local| {
             let at = [
-                section.x * width + local.x() as i32 - region.min.x,
-                section.y * width + local.y() as i32 - region.min.y,
-                section.z * width + local.z() as i32 - region.min.z,
+                section.x * width + i32::from(local.x()) - region.min.x,
+                section.y * width + i32::from(local.y()) - region.min.y,
+                section.z * width + i32::from(local.z()) - region.min.z,
             ];
             if at.iter().any(|&d| d < 0 || d >= region.size) {
                 return None;
@@ -305,9 +305,9 @@ pub fn many_types(centre: SectionPos, count: u16) -> Neighbourhood {
         world.set(BlockPos::new(x, base + 8, 7), LEAVES);
     }
     for i in 0..count {
-        let (x, z) = ((i % 7) as i32 * 2 + 1, (i / 7) as i32 * 2 + 1);
+        let (x, z) = (i32::from(i % 7) * 2 + 1, i32::from(i / 7) * 2 + 1);
         world.set(
-            BlockPos::new(x, base + 4 + (i % 3) as i32, z),
+            BlockPos::new(x, base + 4 + i32::from(i % 3), z),
             palette_block(i),
         );
     }

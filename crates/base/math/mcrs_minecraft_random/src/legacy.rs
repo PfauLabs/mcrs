@@ -33,7 +33,9 @@ impl LegacyRandom {
         let mut rng = LegacyRandom::new(world_seed as u64);
         let x_scale = rng.next_java_long();
         let z_scale = rng.next_java_long();
-        (chunk_x as i64).wrapping_mul(x_scale) ^ (chunk_z as i64).wrapping_mul(z_scale) ^ world_seed
+        i64::from(chunk_x).wrapping_mul(x_scale)
+            ^ i64::from(chunk_z).wrapping_mul(z_scale)
+            ^ world_seed
     }
 
     pub fn large_feature(world_seed: i64, chunk_x: i32, chunk_z: i32) -> Self {
@@ -41,11 +43,11 @@ impl LegacyRandom {
     }
 
     pub fn large_feature_with_salt(world_seed: i64, x: i32, z: i32, salt: i32) -> Self {
-        let seed = (x as i64)
+        let seed = i64::from(x)
             .wrapping_mul(341873128712)
-            .wrapping_add((z as i64).wrapping_mul(132897987541))
+            .wrapping_add(i64::from(z).wrapping_mul(132897987541))
             .wrapping_add(world_seed)
-            .wrapping_add(salt as i64);
+            .wrapping_add(i64::from(salt));
         LegacyRandom::new(seed as u64)
     }
 
@@ -133,8 +135,8 @@ impl Random for LegacyRandom {
         let hash = seed
             .as_ref()
             .iter()
-            .fold(0i32, |h, &c| h.wrapping_mul(31).wrapping_add(c as i32));
-        LegacyRandom::new(self.next_java_long() as u64 ^ hash as i64 as u64)
+            .fold(0i32, |h, &c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
+        LegacyRandom::new(self.next_java_long() as u64 ^ i64::from(hash) as u64)
     }
 }
 

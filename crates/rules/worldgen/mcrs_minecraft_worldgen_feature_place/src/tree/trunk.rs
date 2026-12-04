@@ -513,8 +513,10 @@ impl Trunk {
             let mut bz = 0;
 
             for b in 0..5 {
-                bx = (1.5 + mcrs_minecraft_numeric::cos_truncated(angle as f64) * b as f32) as i32;
-                bz = (1.5 + mcrs_minecraft_numeric::sin_truncated(angle as f64) * b as f32) as i32;
+                bx = (1.5 + mcrs_minecraft_numeric::cos_truncated(f64::from(angle)) * b as f32)
+                    as i32;
+                bz = (1.5 + mcrs_minecraft_numeric::sin_truncated(f64::from(angle)) * b as f32)
+                    as i32;
                 let at = origin + IVec3::new(bx, branch_height - 3 + b / 2, bz);
                 self.place_log(cx, rng, at, None);
             }
@@ -605,9 +607,9 @@ impl Trunk {
         origin: BlockPos,
     ) -> Vec<FoliageAttachment> {
         let height = tree_height + 2;
-        let trunk_height = (height as f64 * 0.618).floor() as i32;
+        let trunk_height = (f64::from(height) * 0.618).floor() as i32;
         cx.place_below_trunk_block(rng, origin - IVec3::Y);
-        let clusters_per_y = 1.min((1.382 + (height as f64 / 13.0).powf(2.0)).floor() as i32);
+        let clusters_per_y = 1.min((1.382 + (f64::from(height) / 13.0).powf(2.0)).floor() as i32);
         let trunk_top = origin.y + trunk_height;
 
         let mut foliage_coords = vec![(
@@ -621,8 +623,8 @@ impl Trunk {
                 continue;
             }
             for _ in 0..clusters_per_y {
-                let radius = 1.0 * shape as f64 * (rng.next_f32() as f64 + 0.328);
-                let angle = (rng.next_f32() * 2.0) as f64 * std::f64::consts::PI;
+                let radius = 1.0 * f64::from(shape) * (f64::from(rng.next_f32()) + 0.328);
+                let angle = f64::from(rng.next_f32() * 2.0) * std::f64::consts::PI;
                 let x = radius * angle.sin() + 0.5;
                 let z = radius * angle.cos() + 0.5;
                 let check_start =
@@ -634,8 +636,8 @@ impl Trunk {
                 let dx = origin.x - check_start.x;
                 let dz = origin.z - check_start.z;
                 let branch_height =
-                    check_start.y as f64 - ((dx * dx + dz * dz) as f64).sqrt() * 0.381;
-                let branch_top = if branch_height > trunk_top as f64 {
+                    f64::from(check_start.y) - f64::from(dx * dx + dz * dz).sqrt() * 0.381;
+                let branch_top = if branch_height > f64::from(trunk_top) {
                     trunk_top
                 } else {
                     branch_height as i32
@@ -1009,7 +1011,7 @@ fn shuffled_branch_directions(rng: &mut WorldgenRandom) -> Vec<Direction> {
 }
 
 fn trim_branches(height: i32, local_y: i32) -> bool {
-    local_y as f64 >= height as f64 * 0.2
+    f64::from(local_y) >= f64::from(height) * 0.2
 }
 
 fn tree_shape(height: i32, y: i32) -> f32 {
@@ -1103,7 +1105,7 @@ pub(crate) mod harness {
                 .chain(&z.to_le_bytes())
                 .chain(&state.0.to_le_bytes())
             {
-                hash ^= *byte as u64;
+                hash ^= u64::from(*byte);
                 hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
             }
         }

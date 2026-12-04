@@ -276,8 +276,8 @@ impl Gpu {
         let reps = ((25.0 / once.max(1e-3)).ceil() as u32).clamp(1, 4000);
         self.run(&record, reps);
         let runs: Vec<(f64, f64)> = (0..RUNS).map(|_| self.run(&record, reps)).collect();
-        let mut gpu: Vec<f64> = runs.iter().map(|r| r.0 / reps as f64).collect();
-        let mut wall: Vec<f64> = runs.iter().map(|r| r.1 / reps as f64).collect();
+        let mut gpu: Vec<f64> = runs.iter().map(|r| r.0 / f64::from(reps)).collect();
+        let mut wall: Vec<f64> = runs.iter().map(|r| r.1 / f64::from(reps)).collect();
         gpu.sort_by(f64::total_cmp);
         wall.sort_by(f64::total_cmp);
         (gpu[gpu.len() / 2], gpu[0], wall[wall.len() / 2])
@@ -309,7 +309,10 @@ impl Gpu {
             .unwrap();
         t.read.unmap();
         if ticks[1] > ticks[0] {
-            ((ticks[1] - ticks[0]) as f64 * t.period as f64 * 1e-6, wall)
+            (
+                (ticks[1] - ticks[0]) as f64 * f64::from(t.period) * 1e-6,
+                wall,
+            )
         } else {
             (wall, wall)
         }
@@ -422,7 +425,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
 fn arithmetic(gpu: &Gpu) {
     println!("\n# arithmetic (1,048,576 lanes)");
     let lanes = 1u32 << 20;
-    let out = gpu.buffer(lanes as u64 * 16, BufferUsages::empty());
+    let out = gpu.buffer(u64::from(lanes) * 16, BufferUsages::empty());
     for (name, source, ops, unit) in [
         ("fma f32", FMA, 1024.0 * 16.0 * 2.0, "GFLOP/s"),
         ("scalar mul-add f32", MAD, 1024.0 * 8.0 * 2.0, "GFLOP/s"),
@@ -431,7 +434,7 @@ fn arithmetic(gpu: &Gpu) {
         let pipeline = gpu.compute(source, &[]);
         let group = gpu.bind(&pipeline.get_bind_group_layout(0), &[&out]);
         let (med, min) = gpu.time_dispatch(&pipeline, &[group], lanes / 256);
-        let total = lanes as f64 * ops;
+        let total = f64::from(lanes) * ops;
         println!(
             "{name:<22} {med:8.3} ms median {min:8.3} min  {:9.1} {unit} median {:9.1} best",
             total / med * 1e-6,
@@ -495,7 +498,7 @@ fn cpu_records() {
         let mobs: Vec<Mob> = slots
             .iter()
             .map(|&slot| Mob {
-                position: [next() as f64 * 1e-4, 64.5, next() as f64 * 1e-4],
+                position: [f64::from(next()) * 1e-4, 64.5, f64::from(next()) * 1e-4],
                 yaw: [0.5, 0.25],
                 pitch: 0.1,
                 walk: [12.0, 0.4],

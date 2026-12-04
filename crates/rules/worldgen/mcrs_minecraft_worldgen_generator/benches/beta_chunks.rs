@@ -246,7 +246,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
                 count += 1;
             }
         }
-        non_air += count as u64;
+        non_air += u64::from(count);
         if count > 0 {
             per_section.push((section_y, count));
         }

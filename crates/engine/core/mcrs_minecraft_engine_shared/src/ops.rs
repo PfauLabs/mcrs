@@ -33,7 +33,7 @@ impl OpListEntry {
 
 fn clamped_level<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u8, D::Error> {
     let level = i32::deserialize(deserializer)?;
-    Ok(level.clamp(0, PlayerOpLevel::MAX as i32) as u8)
+    Ok(level.clamp(0, i32::from(PlayerOpLevel::MAX)) as u8)
 }
 
 #[derive(Resource, Clone, Debug, Default)]

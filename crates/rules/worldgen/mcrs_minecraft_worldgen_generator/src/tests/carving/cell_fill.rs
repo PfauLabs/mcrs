@@ -93,7 +93,7 @@ fn cell_elimination_matches_the_block_by_block_fill() {
                 expected,
                 "strip ({x}, {z})"
             );
-            settled += (expected != NO_TOP) as usize;
+            settled += usize::from(expected != NO_TOP);
         }
     }
     assert_eq!(

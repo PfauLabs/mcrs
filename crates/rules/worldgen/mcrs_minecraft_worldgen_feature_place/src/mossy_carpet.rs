@@ -64,9 +64,9 @@ impl MossyCarpetStates {
 }
 
 fn position_seed(pos: BlockPos) -> i64 {
-    let seed = (pos.x as i64).wrapping_mul(3_129_871)
-        ^ (pos.z as i64).wrapping_mul(116_129_781)
-        ^ pos.y as i64;
+    let seed = i64::from(pos.x).wrapping_mul(3_129_871)
+        ^ i64::from(pos.z).wrapping_mul(116_129_781)
+        ^ i64::from(pos.y);
     let seed = seed
         .wrapping_mul(seed)
         .wrapping_mul(42_317_861)

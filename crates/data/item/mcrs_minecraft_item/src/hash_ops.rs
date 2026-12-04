@@ -72,7 +72,7 @@ impl ser::Serializer for HashSerializer {
     }
 
     fn serialize_bool(self, v: bool) -> Result {
-        scalar(BOOLEAN, &[v as u8])
+        scalar(BOOLEAN, &[u8::from(v)])
     }
 
     fn serialize_i8(self, v: i8) -> Result {

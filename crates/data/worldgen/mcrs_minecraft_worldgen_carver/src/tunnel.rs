@@ -51,10 +51,10 @@ pub fn can_reach(
     total_steps: i32,
     thickness: f32,
 ) -> bool {
-    let dx = x - (chunk_x as f64 * 16.0 + 8.0);
-    let dz = z - (chunk_z as f64 * 16.0 + 8.0);
-    let remaining = (total_steps - step) as f64;
-    let reach = thickness as f64 + 2.0 + 16.0;
+    let dx = x - (f64::from(chunk_x) * 16.0 + 8.0);
+    let dz = z - (f64::from(chunk_z) * 16.0 + 8.0);
+    let remaining = f64::from(total_steps - step);
+    let reach = f64::from(thickness) + 2.0 + 16.0;
     dx * dx + dz * dz - remaining * remaining <= reach * reach
 }
 
@@ -90,16 +90,18 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
     let mut step = step;
     while step < total_steps {
         let horizontal_radius = 1.5
-            + (shape
-                .trig
-                .sin(step as f32 * std::f32::consts::PI / total_steps as f32)
-                * shape.thickness) as f64;
+            + f64::from(
+                shape
+                    .trig
+                    .sin(step as f32 * std::f32::consts::PI / total_steps as f32)
+                    * shape.thickness,
+            );
         let vertical_radius = horizontal_radius * shape.y_scale;
 
         let cos_pitch = shape.trig.cos(pitch);
-        x += (shape.trig.cos(yaw) * cos_pitch) as f64;
-        y += shape.trig.sin(pitch) as f64;
-        z += (shape.trig.sin(yaw) * cos_pitch) as f64;
+        x += f64::from(shape.trig.cos(yaw) * cos_pitch);
+        y += f64::from(shape.trig.sin(pitch));
+        z += f64::from(shape.trig.sin(yaw) * cos_pitch);
 
         pitch *= if steep { 0.92 } else { 0.7 };
         pitch += pitch_velocity * 0.1;

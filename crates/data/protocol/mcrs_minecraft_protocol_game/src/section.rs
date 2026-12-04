@@ -35,7 +35,7 @@ pub trait NetworkSectionKind: SectionKind {
 
     #[inline]
     fn wire_storage_bits(declared: u8, direct_bits: u32) -> u32 {
-        match declared as u32 {
+        match u32::from(declared) {
             0 => 0,
             bits if bits <= Self::MIN_INDIRECT_BITS => Self::MIN_INDIRECT_BITS,
             bits if bits <= Self::MAX_INDIRECT_BITS => bits,

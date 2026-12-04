@@ -176,7 +176,7 @@ impl<M: Refs> Equippable<M> {
 
 impl Encode for Equippable<Wire> {
     fn encode(&self, mut w: impl Write) -> Result<()> {
-        VarInt(self.slot.equippable_id() as i32).encode(&mut w)?;
+        VarInt(i32::from(self.slot.equippable_id())).encode(&mut w)?;
         self.equip_sound.encode(&mut w)?;
         self.asset_id.encode(&mut w)?;
         self.camera_overlay.encode(&mut w)?;

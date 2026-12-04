@@ -153,14 +153,14 @@ pub(crate) fn propagate_colour(
         pass.set_bind_group(0, even, &[]);
         pass.dispatch_workgroups(workgroups(REGION_CELLS as u64), count, 1);
         pass.set_pipeline(waves);
-        let lanes = REGION_CELLS as u64 * jobs.widest as u64;
+        let lanes = REGION_CELLS as u64 * u64::from(jobs.widest);
         for wave in 0..WAVES {
             pass.set_bind_group(0, group(wave + 1), &[]);
             pass.dispatch_workgroups(workgroups(lanes), count, 1);
         }
         pass.set_pipeline(resolve);
         pass.set_bind_group(0, group(WAVES + 1), &[]);
-        pass.dispatch_workgroups(workgroups(BRICK_SIDE.pow(3) as u64), count, 1);
+        pass.dispatch_workgroups(workgroups(u64::from(BRICK_SIDE.pow(3))), count, 1);
         span.end(&mut pass);
     }
     volume.publish(&queue);

@@ -328,8 +328,8 @@ impl std::str::FromStr for PaletteState {
 fn int_or_zero(nbt: &NbtCompound, key: &str) -> Result<i32, String> {
     Ok(match nbt.get(key) {
         None => 0,
-        Some(NbtTag::Byte(v)) => *v as i32,
-        Some(NbtTag::Short(v)) => *v as i32,
+        Some(NbtTag::Byte(v)) => i32::from(*v),
+        Some(NbtTag::Short(v)) => i32::from(*v),
         Some(NbtTag::Int(v)) => *v,
         Some(NbtTag::Long(v)) => *v as i32,
         Some(NbtTag::Float(v)) => *v as i32,

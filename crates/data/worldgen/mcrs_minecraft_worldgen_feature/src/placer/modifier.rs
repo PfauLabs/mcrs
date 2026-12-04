@@ -19,7 +19,7 @@ static BIOME_INFO_NOISE: LazyLock<SimplexNoise> =
 pub type Modifier = PlacementModifier<Predicate>;
 
 pub fn biome_info_noise(x: f64, z: f64) -> f64 {
-    BIOME_INFO_NOISE.sample_2d(x, z, 1.0, 1.0) as f32 as f64
+    f64::from(BIOME_INFO_NOISE.sample_2d(x, z, 1.0, 1.0) as f32)
 }
 
 impl PlacementModifier<Predicate> {
@@ -47,9 +47,10 @@ impl PlacementModifier<Predicate> {
                 min_inclusive,
                 max_inclusive,
             } => {
-                let surface = volume.height(*heightmap, origin.x, origin.z) as i64;
-                let range = surface + min_inclusive.0 as i64..=surface + max_inclusive.0 as i64;
-                out.extend(range.contains(&(origin.y as i64)).then_some(origin));
+                let surface = i64::from(volume.height(*heightmap, origin.x, origin.z));
+                let range =
+                    surface + i64::from(min_inclusive.0)..=surface + i64::from(max_inclusive.0);
+                out.extend(range.contains(&i64::from(origin.y)).then_some(origin));
             }
             SurfaceWaterDepthFilter { max_water_depth } => {
                 let floor = volume.height(HeightmapName::OceanFloor, origin.x, origin.z);
@@ -63,9 +64,10 @@ impl PlacementModifier<Predicate> {
                 noise_factor,
                 noise_offset,
             } => {
-                let x = origin.x as f64 / *noise_factor;
-                let noise = biome_info_noise(x, origin.z as f64 / *noise_factor);
-                let count = ((noise + *noise_offset) * *noise_to_count_ratio as f64).ceil() as i32;
+                let x = f64::from(origin.x) / *noise_factor;
+                let noise = biome_info_noise(x, f64::from(origin.z) / *noise_factor);
+                let count =
+                    ((noise + *noise_offset) * f64::from(*noise_to_count_ratio)).ceil() as i32;
                 push_repeated(out, origin, count);
             }
             NoiseThresholdCount {
@@ -73,7 +75,8 @@ impl PlacementModifier<Predicate> {
                 below_noise,
                 above_noise,
             } => {
-                let noise = biome_info_noise(origin.x as f64 / 200.0, origin.z as f64 / 200.0);
+                let noise =
+                    biome_info_noise(f64::from(origin.x) / 200.0, f64::from(origin.z) / 200.0);
                 let count = if noise < *noise_level {
                     below_noise
                 } else {

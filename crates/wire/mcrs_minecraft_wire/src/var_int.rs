@@ -38,7 +38,7 @@ impl From<VarInt> for i32 {
 
 impl From<u8> for VarInt {
     fn from(value: u8) -> Self {
-        VarInt(value as i32)
+        VarInt(i32::from(value))
     }
 }
 
@@ -88,7 +88,7 @@ impl Decode<'_> for VarInt {
             if i == Self::MAX_SIZE - 1 && (byte & 0b0111_0000 != 0) {
                 return Err(ErrorKind::VarIntTooLong.into());
             }
-            val |= (byte as i32 & 0b01111111) << (i * 7);
+            val |= (i32::from(byte) & 0b01111111) << (i * 7);
             if byte & 0b10000000 == 0 {
                 return Ok(VarInt(val));
             }

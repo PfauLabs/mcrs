@@ -32,9 +32,9 @@ fn populate_seed(chunk_x: i32, chunk_z: i32, world_seed: i64) -> i64 {
     let mut s = LegacyRandom::new(world_seed as u64);
     let i1 = s.next_java_long() / 2 * 2 + 1;
     let j1 = s.next_java_long() / 2 * 2 + 1;
-    (chunk_x as i64)
+    i64::from(chunk_x)
         .wrapping_mul(i1)
-        .wrapping_add((chunk_z as i64).wrapping_mul(j1))
+        .wrapping_add(i64::from(chunk_z).wrapping_mul(j1))
         ^ world_seed
 }
 

@@ -28,7 +28,7 @@ fn resolve_one(levels: &[(LightType, u8)]) -> [u8; 4] {
 
 fn assert_near(got: [u8; 3], want: [f32; 3]) {
     for (g, w) in got.iter().zip(want) {
-        assert!((*g as f32 - w).abs() <= 1.0, "{got:?} is not {want:?}");
+        assert!((f32::from(*g) - w).abs() <= 1.0, "{got:?} is not {want:?}");
     }
 }
 
@@ -36,7 +36,7 @@ fn assert_near(got: [u8; 3], want: [f32; 3]) {
 fn resolve_mixes_known_colours_by_the_light_weight() {
     let (torch, soul) = (colour(TORCH_TYPE), colour(SOUL_TYPE));
     let mixed = resolve_one(&[(TORCH_TYPE, 10), (SOUL_TYPE, 10)]);
-    let mean = [0, 1, 2].map(|i| (torch[i] as f32 + soul[i] as f32) / 2.0);
+    let mean = [0, 1, 2].map(|i| (f32::from(torch[i]) + f32::from(soul[i])) / 2.0);
     assert_near([mixed[0], mixed[1], mixed[2]], mean);
     assert_eq!(mixed[3], 0);
 
@@ -44,12 +44,15 @@ fn resolve_mixes_known_colours_by_the_light_weight() {
 
     let half = resolve_one(&[(LightType::DEFAULT, 9), (TORCH_TYPE, 9)]);
     assert!(half[3] == 127 || half[3] == 128, "{half:?}");
-    assert_near([half[0], half[1], half[2]], torch.map(|c| c as f32 / 2.0));
+    assert_near(
+        [half[0], half[1], half[2]],
+        torch.map(|c| f32::from(c) / 2.0),
+    );
 
     let brighter = resolve_one(&[(TORCH_TYPE, 15), (SOUL_TYPE, 5)]);
     let distance = |to: [u8; 3]| {
         (0..3)
-            .map(|i| brighter[i].abs_diff(to[i]) as u32)
+            .map(|i| u32::from(brighter[i].abs_diff(to[i])))
             .sum::<u32>()
     };
     assert!(
@@ -102,24 +105,24 @@ fn a_packed_brick_holds_the_section_bricks() {
                 let seed = bricks.seeds[local];
                 assert_eq!(
                     word & 15,
-                    bricks.entry[local] as u32,
+                    u32::from(bricks.entry[local]),
                     "{section:?} cell {local}"
                 );
                 assert_eq!(
                     word >> 4 & 7,
-                    bricks.veto[local] as u32,
+                    u32::from(bricks.veto[local]),
                     "{section:?} cell {local}"
                 );
                 assert_eq!(word >> 7 & 1, 0, "{section:?} cell {local}");
                 assert_eq!(
                     word >> 8 & 15,
-                    seed.emission as u32,
+                    u32::from(seed.emission),
                     "{section:?} cell {local}"
                 );
                 assert_eq!(word >> 12 & 15, 0, "{section:?} cell {local}");
                 assert_eq!(
                     word >> 16,
-                    seed.light_type.0 as u32,
+                    u32::from(seed.light_type.0),
                     "{section:?} cell {local}"
                 );
                 if seed.emission > 0 {

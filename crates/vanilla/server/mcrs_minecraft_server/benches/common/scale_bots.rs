@@ -80,7 +80,7 @@ pub fn run_profile_ticks(
 
     let snapshot_start = *world.resource::<BridgeTelemetry>();
     let consumed_start = snapshot_start.outbound_messages_consumed_total;
-    let entity_count_start = world.entities().len() as u64;
+    let entity_count_start = u64::from(world.entities().len());
 
     let run_start = Instant::now();
 
@@ -146,7 +146,7 @@ pub fn run_profile_ticks(
 
     let snapshot_end = *world.resource::<BridgeTelemetry>();
     let consumed_end = snapshot_end.outbound_messages_consumed_total;
-    let entity_count_end = world.entities().len() as u64;
+    let entity_count_end = u64::from(world.entities().len());
 
     ScaleReport {
         profile_name: name.to_string(),

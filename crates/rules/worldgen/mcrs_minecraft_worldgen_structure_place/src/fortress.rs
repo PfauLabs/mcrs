@@ -157,7 +157,7 @@ fn bridge_crossing<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_
 
 fn bridge_end_filler<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_, W>, seed: i32) {
     let nb = &b.bricks;
-    let mut own = LegacyRandom::new(seed as i64 as u64);
+    let mut own = LegacyRandom::new(i64::from(seed) as u64);
     for x in 0..=4 {
         for y in 3..=4 {
             let z = own.next_i32_bound(8);

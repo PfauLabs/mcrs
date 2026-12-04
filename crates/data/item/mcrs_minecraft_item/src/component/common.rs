@@ -581,7 +581,7 @@ resolvable_wire!(ResolvableInt, ResolvableFloat);
 
 impl Encode for MobEffectDetails {
     fn encode(&self, mut w: impl Write) -> Result<()> {
-        VarInt(self.amplifier() as i32).encode(&mut w)?;
+        VarInt(i32::from(self.amplifier())).encode(&mut w)?;
         VarInt(self.duration).encode(&mut w)?;
         self.ambient.encode(&mut w)?;
         self.show_particles.encode(&mut w)?;

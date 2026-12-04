@@ -283,7 +283,7 @@ impl LightStage {
 }
 
 fn player_priority(column: ColumnPos, players: &[ColumnPos]) -> Priority {
-    min_column_distance(&column, players).clamp(0, Priority::MAX as i32) as Priority
+    min_column_distance(&column, players).clamp(0, i32::from(Priority::MAX)) as Priority
 }
 
 struct Owed<'a> {

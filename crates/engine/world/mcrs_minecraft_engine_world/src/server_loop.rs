@@ -50,7 +50,7 @@ impl Plugin for VoxelServerPlugin {
         if !app.is_plugin_added::<TimePlugin>() {
             app.add_plugins(TimePlugin);
         }
-        app.insert_resource(Time::<Fixed>::from_hz(self.tick_rate.get() as f64));
+        app.insert_resource(Time::<Fixed>::from_hz(f64::from(self.tick_rate.get())));
         app.insert_resource(TickPace::new(self.tick_rate.get()));
         app.insert_resource(TimeUpdateStrategy::FixedTimesteps(1));
         let mut assets = AssetPlugin {
@@ -129,7 +129,7 @@ pub fn run_server_loop(
     mut between_ticks: impl FnMut(&mut App),
     mut until: impl FnMut(&mut App, Instant),
 ) -> AppExit {
-    let tick = Duration::from_secs_f64(1.0 / tick_rate.get() as f64);
+    let tick = Duration::from_secs_f64(1.0 / f64::from(tick_rate.get()));
     app.finish();
     app.cleanup();
     if let Some(exit) = app.should_exit() {

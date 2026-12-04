@@ -34,7 +34,7 @@ impl Field {
 
     #[cfg(test)]
     pub fn read(self, words: &[u32]) -> u64 {
-        self.get(words[self.word as usize] as u64)
+        self.get(u64::from(words[self.word as usize]))
     }
 }
 

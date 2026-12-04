@@ -301,7 +301,7 @@ pub fn decode_container<V: SectionValue + Hash + Eq + Default, const DIM: usize>
         return Ok(PalettedContainer::Homogeneous(read_id(r)?));
     }
     let storage_bits = V::Section::wire_storage_bits(bits_per_entry, direct_bits);
-    let palette = if bits_per_entry as u32 <= V::Section::MAX_INDIRECT_BITS {
+    let palette = if u32::from(bits_per_entry) <= V::Section::MAX_INDIRECT_BITS {
         let len = VarInt::decode(r)?.0;
         let len = usize::try_from(len)
             .ok()

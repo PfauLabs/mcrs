@@ -397,7 +397,7 @@ impl LightWorld {
                     for local_y in (0..SectionPos::SIZE as u8).rev() {
                         let below = blocks.get(LocalPos::new(local_x, local_y, local_z)).into();
                         if self.registry.breaks_sky_column(above, below) {
-                            return section_y * SECTION_WIDTH + local_y as i32 + 1;
+                            return section_y * SECTION_WIDTH + i32::from(local_y) + 1;
                         }
                         above = below;
                     }

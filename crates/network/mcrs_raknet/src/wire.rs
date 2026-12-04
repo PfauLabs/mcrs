@@ -27,7 +27,7 @@ impl Uint24 {
         let b0 = *buf.first()?;
         let b1 = *buf.get(1)?;
         let b2 = *buf.get(2)?;
-        let val = (b0 as u32) | ((b1 as u32) << 8) | ((b2 as u32) << 16);
+        let val = u32::from(b0) | (u32::from(b1) << 8) | (u32::from(b2) << 16);
         let rest = buf.get(3..)?;
         Some((Self(val), rest))
     }

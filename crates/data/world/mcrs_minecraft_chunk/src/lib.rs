@@ -194,7 +194,7 @@ pub fn pack_from<T>(bits: u32, cells: &[T], mut id: impl FnMut(&T) -> u32) -> Bo
         .chunks(per_long)
         .map(|chunk| {
             chunk.iter().enumerate().fold(0i64, |word, (slot, cell)| {
-                let value = id(cell) as u64;
+                let value = u64::from(id(cell));
                 debug_assert!(value >> bits == 0);
                 word | (value << (slot as u32 * bits)) as i64
             })

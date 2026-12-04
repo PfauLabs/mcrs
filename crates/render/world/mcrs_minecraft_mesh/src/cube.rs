@@ -57,7 +57,7 @@ fn face_attr(
     }
 
     let cube = *cube.get(face)?;
-    let height = 1.0 - drop as f32 / MODEL_STEPS;
+    let height = 1.0 - f32::from(drop) / MODEL_STEPS;
     let direction = face_direction(face);
     let positions = smooth_light::corners(direction, Vec3::ZERO, Vec3::new(1.0, height, 1.0));
     let path = LightPath::choose(scratch.smooth_light, &info.light, info.ambient_occlusion);
@@ -73,8 +73,8 @@ fn face_attr(
     let light = values.light.map(|light| light.with_emission(cube.emission));
 
     let mut words = [0u32; FACE_WORDS];
-    FACE_SPRITE.set(&mut words, cube.sprite as u64);
-    FACE_TINT.set(&mut words, cube.tint.index() as u64);
+    FACE_SPRITE.set(&mut words, u64::from(cube.sprite));
+    FACE_TINT.set(&mut words, u64::from(cube.tint.index()));
     FACE_UV.set(&mut words, u64::from(cube.uv.bits()));
     set_corners(&mut words, ao, light);
     Some((cube.pass | drop << PASS_KEY_BITS, words))

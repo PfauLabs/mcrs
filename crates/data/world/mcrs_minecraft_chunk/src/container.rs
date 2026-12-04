@@ -236,12 +236,12 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
         match self {
             Self::Homogeneous(registry_id) => (Box::new([*registry_id]), Box::new([])),
             Self::Heterogeneous(data) => {
-                debug_assert!(bits_per_entry as u32 >= ceillog2(data.counts.len()));
+                debug_assert!(u32::from(bits_per_entry) >= ceillog2(data.counts.len()));
                 debug_assert!(bits_per_entry <= 15);
 
                 let cells = data.cube.as_flattened().as_flattened();
                 let mut last: Option<(V, u32)> = None;
-                let packed = crate::pack_from(bits_per_entry as u32, cells, |key| {
+                let packed = crate::pack_from(u32::from(bits_per_entry), cells, |key| {
                     if let Some((value, index)) = last
                         && value == *key
                     {

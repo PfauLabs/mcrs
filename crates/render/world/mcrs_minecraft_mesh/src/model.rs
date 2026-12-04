@@ -38,17 +38,17 @@ pub(super) fn push(out: &mut Vec<u32>, quad: &Quad) {
         .zip(quad.shade)
     {
         let mut words = [0u32; 3];
-        MODEL_X.set(&mut words, fixed(x) as u64);
-        MODEL_Y.set(&mut words, fixed(y) as u64);
-        MODEL_Z.set(&mut words, fixed(z) as u64);
+        MODEL_X.set(&mut words, u64::from(fixed(x)));
+        MODEL_Y.set(&mut words, u64::from(fixed(y)));
+        MODEL_Z.set(&mut words, u64::from(fixed(z)));
         MODEL_U.set(&mut words, (u.clamp(0.0, 1.0) * scale) as u64);
         MODEL_V.set(&mut words, (v.clamp(0.0, 1.0) * scale) as u64);
-        MODEL_TINT.set(&mut words, quad.tint as u64 & MODEL_TINT.max());
-        MODEL_TINT_HIGH.set(&mut words, quad.tint as u64 >> MODEL_TINT.bits);
+        MODEL_TINT.set(&mut words, u64::from(quad.tint) & MODEL_TINT.max());
+        MODEL_TINT_HIGH.set(&mut words, u64::from(quad.tint) >> MODEL_TINT.bits);
         MODEL_BLOCK_LIGHT.set(&mut words, u64::from(light.block));
         MODEL_SKY_LIGHT.set(&mut words, u64::from(light.sky));
-        MODEL_SHADE.set(&mut words, shade as u64);
-        MODEL_SPRITE.set(&mut words, quad.sprite as u64);
+        MODEL_SHADE.set(&mut words, u64::from(shade));
+        MODEL_SPRITE.set(&mut words, u64::from(quad.sprite));
         out.extend_from_slice(&words);
     }
 }
@@ -134,7 +134,7 @@ pub(super) fn emit(scratch: &mut Scratch, sink: &mut Sink) {
     for (pass, groups) in Pass::ALL.into_iter().zip(&scratch.models_by_pass) {
         for (group, verts) in groups.iter().enumerate() {
             let face = if group == UNGROUPED {
-                FACE_NONE as u64
+                u64::from(FACE_NONE)
             } else {
                 group as u64
             };

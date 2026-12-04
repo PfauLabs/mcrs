@@ -116,7 +116,7 @@ fn container(
         c.put(
             "data",
             NbtTag::LongArray(
-                mcrs_minecraft_chunk::pack_from(bits, &indices, |&i| i as u32).into_vec(),
+                mcrs_minecraft_chunk::pack_from(bits, &indices, |&i| u32::from(i)).into_vec(),
             ),
         );
     }

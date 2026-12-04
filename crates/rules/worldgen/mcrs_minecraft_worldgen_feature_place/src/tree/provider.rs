@@ -72,7 +72,7 @@ pub struct IntProperty {
 impl IntProperty {
     pub fn set(&self, state: VoxelId, value: i32) -> VoxelId {
         let index = value - self.min;
-        if !(0..self.count as i32).contains(&index) {
+        if !(0..i32::from(self.count)).contains(&index) {
             return state;
         }
         with_digit(state, self.base, self.stride, self.count, index as u16)
@@ -258,7 +258,7 @@ impl StateProvider {
                 noise,
                 scale,
                 states,
-            } => state_at_noise(states, noise_value(noise, pos, *scale as f64)),
+            } => state_at_noise(states, noise_value(noise, pos, f64::from(*scale))),
             StateProvider::NoiseThreshold {
                 noise,
                 scale,
@@ -268,8 +268,8 @@ impl StateProvider {
                 low_states,
                 high_states,
             } => {
-                let local = noise_value(noise, pos, *scale as f64);
-                if (local as f64) < *threshold as f64 {
+                let local = noise_value(noise, pos, f64::from(*scale));
+                if f64::from(local) < f64::from(*threshold) {
                     return pick_state(low_states, rng);
                 }
                 if rng.next_f32() < *high_chance {
@@ -287,15 +287,15 @@ impl StateProvider {
                 states,
             } => {
                 let variety = remap_clamped(
-                    slow_noise_value(slow_noise, pos, *slow_scale) as f64,
+                    f64::from(slow_noise_value(slow_noise, pos, *slow_scale)),
                     -1.0,
                     1.0,
-                    *variety_min as f64,
-                    (*variety_max + 1) as f64,
+                    f64::from(*variety_min),
+                    f64::from(*variety_max + 1),
                 ) as i32;
                 let i = index_at_noise(
                     variety.max(0) as usize,
-                    noise_value(noise, pos, *scale as f64),
+                    noise_value(noise, pos, f64::from(*scale)),
                 ) as i32;
                 let offset = BlockPos::new(pos.x + i * 54545, pos.y, pos.z + i * 34234);
                 state_at_noise(states, slow_noise_value(slow_noise, offset, *slow_scale))
@@ -329,17 +329,17 @@ fn pick_state(states: &[VoxelId], rng: &mut WorldgenRandom) -> Option<VoxelId> {
 
 fn noise_value(noise: &NoiseStack<Octave>, pos: BlockPos, scale: f64) -> f32 {
     noise.get(
-        pos.x as f64 * scale,
-        pos.y as f64 * scale,
-        pos.z as f64 * scale,
+        f64::from(pos.x) * scale,
+        f64::from(pos.y) * scale,
+        f64::from(pos.z) * scale,
     )
 }
 
 fn slow_noise_value(noise: &NoiseStack<Octave>, pos: BlockPos, scale: f32) -> f32 {
     noise.get(
-        (pos.x as f32 * scale) as f64,
-        (pos.y as f32 * scale) as f64,
-        (pos.z as f32 * scale) as f64,
+        f64::from(pos.x as f32 * scale),
+        f64::from(pos.y as f32 * scale),
+        f64::from(pos.z as f32 * scale),
     )
 }
 

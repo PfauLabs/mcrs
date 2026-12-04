@@ -138,7 +138,7 @@ pub(crate) struct Pages {
 impl Pages {
     fn new(view_distance: u8, min_section_y: i32, rows: u32) -> Self {
         Self {
-            width: (2 * view_distance as u32 + 1).next_power_of_two(),
+            width: (2 * u32::from(view_distance) + 1).next_power_of_two(),
             min_section_y,
             rows,
         }
@@ -199,12 +199,12 @@ fn atlas_slots(radius: u8) -> u32 {
     if radius == 0 {
         return 1;
     }
-    let side = 2 * radius as u32 + 1;
+    let side = 2 * u32::from(radius) + 1;
     side * side * ATLAS_HALF_SLOTS_PER_COLUMN / 2 + 1
 }
 
 fn pool_bricks(radius: u8) -> u64 {
-    let side = 2 * radius as u64 + 3;
+    let side = 2 * u64::from(radius) + 3;
     side * side * POOL_BRICKS_PER_COLUMN
 }
 
@@ -220,7 +220,7 @@ fn chebyshev(a: IVec3, b: IVec3) -> i32 {
 }
 
 fn quarter(used: usize, capacity: u32) -> u32 {
-    (used as u64 * 4 / capacity.max(1) as u64).min(4) as u32
+    (used as u64 * 4 / u64::from(capacity.max(1))).min(4) as u32
 }
 
 #[derive(Default)]
@@ -356,7 +356,7 @@ impl VolumeBook {
             return;
         }
         self.followed = Some(column);
-        let outside = |section: IVec3| chebyshev(camera, section) > radius as i32;
+        let outside = |section: IVec3| chebyshev(camera, section) > i32::from(radius);
         let (free_atlas, touched) = (&mut self.free_atlas, &mut self.touched);
         self.atlas.retain(|&section, &mut slot| {
             let keep = !outside(section);
@@ -383,7 +383,7 @@ impl VolumeBook {
             .keys()
             .filter(|&&section| {
                 self.followed
-                    .is_none_or(|camera| chebyshev(camera, section) <= radius as i32)
+                    .is_none_or(|camera| chebyshev(camera, section) <= i32::from(radius))
                     && pages.index(section).is_some()
             })
             .count()
@@ -462,7 +462,7 @@ impl VolumeBook {
             .keys()
             .copied()
             .filter(|&section| {
-                chebyshev(camera, section) <= radius as i32 && pages.index(section).is_some()
+                chebyshev(camera, section) <= i32::from(radius) && pages.index(section).is_some()
             })
             .collect();
         near.sort_unstable_by_key(|&section| (section - camera).length_squared());
@@ -576,7 +576,7 @@ fn storage(label: &str, bytes: u64, device: &RenderDevice) -> Buffer {
 }
 
 fn lanes(words: u32, device: &RenderDevice) -> [Buffer; 2] {
-    let bytes = words as u64 * REGION_CELLS as u64 * 4;
+    let bytes = u64::from(words) * REGION_CELLS as u64 * 4;
     [(); 2].map(|()| storage("light colour lanes", bytes, device))
 }
 
@@ -614,7 +614,7 @@ impl Volume {
         } else {
             (binding / BRICK_BYTES).min(pool_bricks(radius)) as u32
         };
-        let per_job = LANE_WORDS_PER_JOB as u64 * REGION_CELLS as u64 * 4;
+        let per_job = u64::from(LANE_WORDS_PER_JOB) * REGION_CELLS as u64 * 4;
         let jobs_per_frame = settings
             .sections_per_frame
             .clamp(1, (binding / per_job).max(1) as u32);
@@ -622,7 +622,7 @@ impl Volume {
 
         let pool = storage(
             "light volume bricks",
-            pool_slots as u64 * BRICK_BYTES,
+            u64::from(pool_slots) * BRICK_BYTES,
             device,
         );
         let atlas_texture = texture_3d_of(
@@ -659,12 +659,12 @@ impl Volume {
         let scratch = Scratch {
             jobs: storage(
                 "light colour jobs",
-                jobs_per_frame as u64 * JOB_WORDS as u64 * 4,
+                u64::from(jobs_per_frame) * JOB_WORDS as u64 * 4,
                 device,
             ),
             cost: storage(
                 "light colour cost",
-                jobs_per_frame as u64 * REGION_CELLS as u64 * 4,
+                u64::from(jobs_per_frame) * REGION_CELLS as u64 * 4,
                 device,
             ),
             lanes: lanes(jobs_per_frame * LANE_WORDS_PER_JOB, device),
@@ -872,7 +872,7 @@ pub(crate) fn apply_volume_commands(
                 if let Some(slot) = volume.book.brick(section) {
                     render_queue.write_buffer(
                         &volume.pool,
-                        slot as u64 * BRICK_BYTES,
+                        u64::from(slot) * BRICK_BYTES,
                         bytemuck::cast_slice(&words),
                     );
                 }
@@ -901,7 +901,7 @@ pub(crate) fn write_volume_terms(
         sky_light: sky.uniform.sky_light,
         block_light: sky.uniform.block_light,
         brightness: brightness.0,
-        radius: volume.radius as i32,
+        radius: i32::from(volume.radius),
         min_section_y: volume.book.pages.map_or(0, |pages| pages.min_section_y),
         _pad: 0,
     };
@@ -957,7 +957,7 @@ mod tests {
         }
         for camera in [IVec3::ZERO, IVec3::new(edge - 2, 5, -edge + 3)] {
             let mut seen = HashSet::new();
-            let reach = view as i32;
+            let reach = i32::from(view);
             for dz in -reach..=reach {
                 for dx in -reach..=reach {
                     let at = pages.index(camera + IVec3::new(dx, 0, dz)).unwrap();
@@ -1015,7 +1015,7 @@ mod tests {
     #[test]
     fn atlas_slots_tile_inside_the_3d_limit() {
         for radius in [6, 10, 11] {
-            let side = 2 * radius as u32 + 1;
+            let side = 2 * u32::from(radius) + 1;
             let wanted = atlas_slots(radius);
             assert!(wanted > side * side * 19 / 2, "{radius}");
             let grid = AtlasGrid::holding(wanted, 2048);

@@ -44,14 +44,14 @@ impl SimplexNoise {
         let i = (px + skew).floor() as i32;
         let j = (py + skew).floor() as i32;
 
-        let unskew = (i + j) as f64 * Self::UNSKEW_2D;
-        let x0 = px - (i as f64 - unskew);
-        let y0 = py - (j as f64 - unskew);
+        let unskew = f64::from(i + j) * Self::UNSKEW_2D;
+        let x0 = px - (f64::from(i) - unskew);
+        let y0 = py - (f64::from(j) - unskew);
 
         let (i1, j1) = if x0 > y0 { (1, 0) } else { (0, 1) };
 
-        let x1 = x0 - i1 as f64 + Self::UNSKEW_2D;
-        let y1 = y0 - j1 as f64 + Self::UNSKEW_2D;
+        let x1 = x0 - f64::from(i1) + Self::UNSKEW_2D;
+        let y1 = y0 - f64::from(j1) + Self::UNSKEW_2D;
         let x2 = x0 - 1.0 + 2.0 * Self::UNSKEW_2D;
         let y2 = y0 - 1.0 + 2.0 * Self::UNSKEW_2D;
 
@@ -98,9 +98,9 @@ impl Noise for SimplexNoise {
         let size = volume.size();
         let mut slots = out.iter_mut();
         for iz in 0..size.z {
-            let z = volume.block_z(iz) as f64 * xz_scale;
+            let z = f64::from(volume.block_z(iz)) * xz_scale;
             for ix in 0..size.x {
-                let x = volume.block_x(ix) as f64 * xz_scale;
+                let x = f64::from(volume.block_x(ix)) * xz_scale;
                 let value = amplitude * self.sample_2d(x, z, 1.0, 1.0) as f32;
                 for slot in slots.by_ref().take(size.y as usize) {
                     *slot += value;

@@ -20,11 +20,11 @@ pub enum MushroomCap {
 }
 
 pub fn face_index(up: bool, west: bool, east: bool, north: bool, south: bool) -> usize {
-    (up as usize) << 4
-        | (west as usize) << 3
-        | (east as usize) << 2
-        | (north as usize) << 1
-        | (south as usize)
+    usize::from(up) << 4
+        | usize::from(west) << 3
+        | usize::from(east) << 2
+        | usize::from(north) << 1
+        | usize::from(south)
 }
 
 #[derive(Clone, Debug, Default)]

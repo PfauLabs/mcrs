@@ -1230,7 +1230,8 @@ impl Program {
         let mut found = lower_bound;
         let mut probe_y = top_y;
         while probe_y >= lower_bound {
-            let remaining = (probe_y as i64 - lower_bound as i64) / cell_height as i64 + 1;
+            let remaining =
+                (i64::from(probe_y) - i64::from(lower_bound)) / i64::from(cell_height) + 1;
             let count = remaining.min(BATCH) as usize;
             let min_y = probe_y - (count as i32 - 1) * cell_height;
             probe.clear();

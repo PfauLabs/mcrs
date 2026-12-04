@@ -80,9 +80,9 @@ where
     T: Into<IVec3>,
 {
     let pos = pos.into();
-    let mut l = (pos.x.wrapping_mul(3129871) as i64)
-        ^ (pos.z as i64).wrapping_mul(116129781)
-        ^ (pos.y as i64);
+    let mut l = i64::from(pos.x.wrapping_mul(3129871))
+        ^ i64::from(pos.z).wrapping_mul(116129781)
+        ^ i64::from(pos.y);
     l = l
         .wrapping_mul(l)
         .wrapping_mul(42317861)

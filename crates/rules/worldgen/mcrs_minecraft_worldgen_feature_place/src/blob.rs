@@ -56,7 +56,7 @@ pub fn place_block_blob<W: WorldGenVolume>(
         for z in -reach_z..=reach_z {
             for y in -reach_y..=reach_y {
                 for x in -reach_x..=reach_x {
-                    if (x * x + y * y + z * z) as f64 <= (threshold * threshold) as f64 {
+                    if f64::from(x * x + y * y + z * z) <= f64::from(threshold * threshold) {
                         volume.set(
                             BlockPos::new(origin.x + x, origin.y + y, origin.z + z),
                             cfg.state,

@@ -99,7 +99,7 @@ pub fn place_end_podium<W: WorldGenVolume>(
         for y in at.y - 1..=at.y + 32 {
             for x in at.x - 4..=at.x + 4 {
                 let pos = BlockPos::new(x, y, z);
-                let distance = (pos - at).length_squared() as f64;
+                let distance = f64::from((pos - at).length_squared());
                 let inside_rim = distance < PODIUM_RIM_RADIUS_SQR;
                 if !inside_rim && distance >= PODIUM_RADIUS_SQR {
                     continue;
@@ -243,7 +243,7 @@ pub fn seed_spikes(world_seed: i64) -> Vec<EndSpike> {
         .map(|(index, size)| {
             let angle = 2.0
                 * (-std::f64::consts::PI
-                    + (std::f64::consts::PI / NUMBER_OF_SPIKES as f64) * index as f64);
+                    + (std::f64::consts::PI / f64::from(NUMBER_OF_SPIKES)) * f64::from(index));
             EndSpike {
                 center_x: (SPIKE_DISTANCE * angle.cos()).floor() as i32,
                 center_z: (SPIKE_DISTANCE * angle.sin()).floor() as i32,
@@ -281,9 +281,9 @@ fn place_spike<W: WorldGenVolume>(
     for z in spike.center_z - radius..=spike.center_z + radius {
         for y in min_y..=max_y {
             for x in spike.center_x - radius..=spike.center_x + radius {
-                let dx = (x - spike.center_x) as f64;
-                let dz = (z - spike.center_z) as f64;
-                if dx * dx + dz * dz <= (radius * radius + 1) as f64 && y < spike.height {
+                let dx = f64::from(x - spike.center_x);
+                let dz = f64::from(z - spike.center_z);
+                if dx * dx + dz * dz <= f64::from(radius * radius + 1) && y < spike.height {
                     volume.set(BlockPos::new(x, y, z), config.obsidian);
                 } else if y > 65 {
                     volume.set(BlockPos::new(x, y, z), volume.world().air);
@@ -335,7 +335,7 @@ fn place_spike<W: WorldGenVolume>(
 }
 
 pub fn iron_bars_index(north: bool, south: bool, west: bool, east: bool) -> usize {
-    (north as usize) << 3 | (south as usize) << 2 | (west as usize) << 1 | (east as usize)
+    usize::from(north) << 3 | usize::from(south) << 2 | usize::from(west) << 1 | usize::from(east)
 }
 
 #[cfg(test)]
