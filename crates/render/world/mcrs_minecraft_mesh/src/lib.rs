@@ -9,17 +9,16 @@
 pub mod arena;
 pub mod block;
 mod connectivity;
-mod corner_uv;
 mod cube;
-mod cube_face;
+pub mod cube_face;
 mod draw_kind;
 pub mod face_shade;
 mod fluid;
 mod group;
 mod model;
-mod model_quad;
+pub mod model_quad;
 pub mod pack;
-mod pass;
+pub mod pass;
 mod pending_group;
 mod quad_format;
 mod scratch;
@@ -32,12 +31,13 @@ pub mod tint;
 pub mod uv_orientation;
 pub mod variant_pick;
 
-use crate::block::{BlockInfo, Pass, face_axes};
+use crate::block::{BlockInfo, face_axes};
 use crate::pack::{
     BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, FACE_WORDS,
     Field, MODEL_OVERHANG, MODEL_STEPS, MODEL_X, MODEL_Y, MODEL_Z, QUAD_DROP, QUAD_FACE,
     QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z,
 };
+use crate::pass::Pass;
 use crate::pending_group::PendingGroup;
 use crate::smooth_light::SmoothLight;
 use mcrs_minecraft_core::CardinalLight;
@@ -396,7 +396,8 @@ pub fn mesh_world(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::block::{CubeFace, ModelQuad};
+    use crate::cube_face::CubeFace;
+    use crate::model_quad::ModelQuad;
     use glam::Vec3;
 
     #[test]

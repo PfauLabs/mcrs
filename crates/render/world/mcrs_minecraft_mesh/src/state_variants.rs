@@ -76,8 +76,9 @@ mod tests {
     use mcrs_minecraft_core::Direction;
 
     use super::*;
-    use crate::block::{BlockInfo, Pass};
+    use crate::block::BlockInfo;
     use crate::face_shade::FaceShade;
+    use crate::pass::Pass;
     use crate::tint::Tint;
     use crate::variant_pick::PartSource;
 

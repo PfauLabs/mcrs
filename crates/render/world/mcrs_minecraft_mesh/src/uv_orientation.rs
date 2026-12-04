@@ -1,5 +1,3 @@
-use crate::corner_uv::CORNER_UV;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct UvOrientation(u8);
 
@@ -7,6 +5,8 @@ const SWAP: u8 = 1;
 const FLIP_U: u8 = 2;
 const FLIP_V: u8 = 4;
 const TOLERANCE: f32 = 1e-4;
+
+pub const CORNER_UV: [[f32; 2]; 4] = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];
 
 impl UvOrientation {
     pub const IDENTITY: UvOrientation = UvOrientation(0);

@@ -1,6 +1,7 @@
 use crate::axis_mut;
-use crate::block::{AIR, BlockInfo, Pass, face_axes};
+use crate::block::{AIR, BlockInfo, face_axes};
 use crate::pack::{FACE_NONE, FACE_WORDS, QUAD_WORDS};
+use crate::pass::Pass;
 use crate::smooth_light::{CellLight, LightState, Sample, SmoothLight};
 use crate::{SECTION_SIZE, SECTION_VOLUME};
 use mcrs_minecraft_core::CardinalLight;

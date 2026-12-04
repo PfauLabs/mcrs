@@ -1,8 +1,9 @@
-use crate::block::{BlockInfo, Pass, face_axes};
+use crate::block::{BlockInfo, face_axes};
 use crate::pack::{
     FACE_WORDS, QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS,
     QUAD_X, QUAD_Y, QUAD_Z,
 };
+use crate::pass::Pass;
 use crate::{SECTION_SIZE, axis_mut};
 
 use super::Sink;
@@ -199,10 +200,12 @@ fn pack_quad(
 #[cfg(test)]
 mod tests {
     use super::{pack_quad, quad_anchor};
-    use crate::block::{BlockInfo, CubeFace, Pass};
+    use crate::block::BlockInfo;
+    use crate::cube_face::CubeFace;
     use crate::pack::{
         FACE_SPRITE, QUAD_FACE, QUAD_FACE_BASE, QUAD_H, QUAD_W, QUAD_X, QUAD_Y, QUAD_Z,
     };
+    use crate::pass::Pass;
     use crate::{Scratch, mesh_world, one_section_world};
 
     #[test]

@@ -1,4 +1,4 @@
-use crate::block::Pass;
+use crate::pass::Pass;
 use crate::quad_format::QuadFormat;
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]

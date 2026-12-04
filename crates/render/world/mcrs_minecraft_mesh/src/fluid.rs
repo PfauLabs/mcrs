@@ -1,8 +1,9 @@
 use crate::SECTION_SIZE;
-use crate::block::{BlockInfo, Fluid, Pass};
+use crate::block::{BlockInfo, Fluid};
 use crate::pack::{
     FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
 };
+use crate::pass::Pass;
 use crate::sloped::Sloped;
 use crate::smooth_light::{CellLight, VertexLight};
 use crate::tint::Tint;
@@ -458,10 +459,12 @@ fn fluid_light(first: u8, second: u8, emission: u8) -> VertexLight {
 mod tests {
     use super::{FLUID_FULL, SIDE_CORNERS, drop_steps, side_corner_xz};
     use crate::SECTION_SIZE;
-    use crate::block::{BlockInfo, CubeFace, Fluid, Pass};
+    use crate::block::{BlockInfo, Fluid};
+    use crate::cube_face::CubeFace;
     use crate::model::fixed;
     use crate::pack::FLUID_INSET;
     use crate::pack::{FACE_SPRITE, MODEL_STEPS, QUAD_DROP, QUAD_FACE, QUAD_H, QUAD_W};
+    use crate::pass::Pass;
     use crate::{Scratch, mesh_world, one_section_world};
     use mcrs_minecraft_core::Direction as Dir;
 

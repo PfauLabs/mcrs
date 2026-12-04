@@ -1,9 +1,10 @@
 use crate::SECTION_SIZE;
-use crate::block::{BlockInfo, Pass, face_hidden};
+use crate::block::{BlockInfo, face_hidden};
 use crate::pack::{
     FACE_NONE, MODEL_BLOCK_LIGHT, MODEL_OVERHANG, MODEL_SHADE, MODEL_SKY_LIGHT, MODEL_SPRITE,
     MODEL_STEPS, MODEL_TINT, MODEL_TINT_HIGH, MODEL_U, MODEL_V, MODEL_X, MODEL_Y, MODEL_Z,
 };
+use crate::pass::Pass;
 use crate::smooth_light::{self, LightPath, VertexLight};
 
 use super::Sink;
@@ -153,8 +154,10 @@ pub(super) fn fixed(value: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::fixed;
-    use crate::block::{BlockInfo, ModelQuad, Pass};
+    use crate::block::BlockInfo;
+    use crate::model_quad::ModelQuad;
     use crate::pack::{MODEL_OVERHANG, MODEL_SHADE, MODEL_STEPS};
+    use crate::pass::Pass;
     use crate::smooth_light::{LightState, corners};
     use crate::{SECTION_SIZE, SECTION_VOLUME};
     use crate::{Scratch, mesh_world, one_section_world};

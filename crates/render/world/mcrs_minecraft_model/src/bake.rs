@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use bevy::math::Vec3;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_mesh::block::Pass;
+use mcrs_minecraft_mesh::pass::Pass;
 use mcrs_minecraft_mesh::variant_pick::{PartSource, VariantPick};
 
 use crate::bake_error::BakeError;
