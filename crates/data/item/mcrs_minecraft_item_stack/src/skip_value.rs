@@ -351,7 +351,7 @@ fn slot_template(skip: ShapeSkip, input: &mut &[u8]) -> Result<(), WireError> {
     scan_template(input, skip.depth, SLOT_TEMPLATE_LEVELS)
 }
 
-pub(crate) fn scan_template(input: &mut &[u8], depth: u32, levels: u32) -> Result<(), WireError> {
+fn scan_template(input: &mut &[u8], depth: u32, levels: u32) -> Result<(), WireError> {
     let depth = depth.saturating_add(levels);
     if depth > MAX_DEPTH {
         return Err(WireError::TooDeep);

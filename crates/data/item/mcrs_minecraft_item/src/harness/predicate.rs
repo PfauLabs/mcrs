@@ -40,7 +40,6 @@ impl Sample for AdventureModePredicate {
                         ("components.minecraft:damage", INT_ID),
                     ]);
                     tags.extend(sample_matcher_tags());
-                    tags.extend(sample_container_tags());
                 }
                 tags
             }
@@ -82,7 +81,7 @@ impl Sample for AdventureModePredicate {
                     ),
                 ])),
                 nbt: Some(NbtPredicate(sample_compound())),
-                matchers: sample_matchers_with_containers(),
+                matchers: sample_matchers(1),
             }])),
             AdventureModePredicate(CompactList(vec![
                 BlockPredicate {
@@ -102,58 +101,56 @@ impl Sample for AdventureModePredicate {
     }
 }
 
-impl Sample for ItemPredicate {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID};
-        let mut tags = vec![("", COMPOUND_ID)];
-        if let Some(items) = &self.items {
-            tags.push(("items", holder_set_tag(items)));
-        }
-        match (self.count.min, self.count.max) {
-            (Some(min), Some(max)) if min == max => tags.push(("count", INT_ID)),
-            (Some(_), _) => tags.extend([("count", COMPOUND_ID), ("count.min", INT_ID)]),
-            (None, Some(_)) => tags.extend([("count", COMPOUND_ID), ("count.max", INT_ID)]),
-            (None, None) => {}
-        }
-        if !self.matchers.is_empty() {
-            tags.extend([
-                ("components", COMPOUND_ID),
-                ("components.minecraft:max_stack_size", INT_ID),
-            ]);
-            tags.extend(sample_matcher_tags());
-        }
-        tags
+fn item_predicate_tags(predicate: &ItemPredicate) -> Vec<(&'static str, u8)> {
+    use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID};
+    let mut tags = vec![("", COMPOUND_ID)];
+    if let Some(items) = &predicate.items {
+        tags.push(("items", holder_set_tag(items)));
     }
+    match (predicate.count.min, predicate.count.max) {
+        (Some(min), Some(max)) if min == max => tags.push(("count", INT_ID)),
+        (Some(_), _) => tags.extend([("count", COMPOUND_ID), ("count.min", INT_ID)]),
+        (None, Some(_)) => tags.extend([("count", COMPOUND_ID), ("count.max", INT_ID)]),
+        (None, None) => {}
+    }
+    if !predicate.matchers.is_empty() {
+        tags.extend([
+            ("components", COMPOUND_ID),
+            ("components.minecraft:max_stack_size", INT_ID),
+        ]);
+        tags.extend(sample_matcher_tags());
+    }
+    tags
+}
 
-    fn samples() -> Vec<Self> {
-        vec![
-            ItemPredicate::default(),
-            ItemPredicate {
-                items: Some(one_set("diamond_sword")),
-                count: MinMaxBounds {
-                    min: Some(3),
-                    max: Some(3),
-                },
-                ..Default::default()
+fn item_predicate_samples() -> Vec<ItemPredicate> {
+    vec![
+        ItemPredicate::default(),
+        ItemPredicate {
+            items: Some(one_set("diamond_sword")),
+            count: MinMaxBounds {
+                min: Some(3),
+                max: Some(3),
             },
-            ItemPredicate {
-                items: Some(list_set(&["stone", "apple"])),
-                count: MinMaxBounds {
-                    min: Some(2),
-                    max: Some(5),
-                },
-                matchers: sample_matchers(),
+            ..Default::default()
+        },
+        ItemPredicate {
+            items: Some(list_set(&["stone", "apple"])),
+            count: MinMaxBounds {
+                min: Some(2),
+                max: Some(5),
             },
-            ItemPredicate {
-                items: Some(tag_set("swords")),
-                count: MinMaxBounds {
-                    min: None,
-                    max: Some(4),
-                },
-                ..Default::default()
+            matchers: sample_matchers(1),
+        },
+        ItemPredicate {
+            items: Some(tag_set("swords")),
+            count: MinMaxBounds {
+                min: None,
+                max: Some(4),
             },
-        ]
-    }
+            ..Default::default()
+        },
+    ]
 }
 
 fn sample_compound() -> mcrs_minecraft_nbt::compound::NbtCompound {
@@ -191,6 +188,11 @@ fn sample_matcher_tags() -> Vec<(&'static str, u8)> {
             "predicates.minecraft:potion_contents.effects.size",
             COMPOUND_ID,
         ),
+        ("predicates.minecraft:container", COMPOUND_ID),
+        ("predicates.minecraft:container.items", COMPOUND_ID),
+        ("predicates.minecraft:container.items.contains", LIST_ID),
+        ("predicates.minecraft:container.items.size", INT_ID),
+        ("predicates.minecraft:bundle_contents", COMPOUND_ID),
         ("predicates.minecraft:firework_explosion", COMPOUND_ID),
         ("predicates.minecraft:firework_explosion.shape", STRING_ID),
         (
@@ -247,22 +249,11 @@ fn sample_matcher_tags() -> Vec<(&'static str, u8)> {
     ]
 }
 
-fn sample_container_tags() -> Vec<(&'static str, u8)> {
-    use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, LIST_ID};
-    vec![
-        ("predicates.minecraft:container", COMPOUND_ID),
-        ("predicates.minecraft:container.items", COMPOUND_ID),
-        ("predicates.minecraft:container.items.contains", LIST_ID),
-        ("predicates.minecraft:container.items.size", INT_ID),
-        ("predicates.minecraft:bundle_contents", COMPOUND_ID),
-    ]
-}
-
 #[expect(
     clippy::too_many_lines,
     reason = "builds one matcher of every kind in a single literal, so the case reads as the value it describes"
 )]
-fn sample_matchers() -> DataComponentMatchers {
+fn sample_matchers(depth: u32) -> DataComponentMatchers {
     use crate::component::{CustomData, Damage, MaxStackSize};
     use mcrs_minecraft_core::codec::Bounded;
 
@@ -326,6 +317,20 @@ fn sample_matchers() -> DataComponentMatchers {
                         size: Some(MinMaxBounds::ANY),
                     }),
                 }),
+                ComponentPredicate::Container(ContainerPredicate {
+                    items: Some(CollectionPredicate {
+                        contains: depth.checked_sub(1).map(|inner| {
+                            vec![ItemPredicate {
+                                items: Some(one_set("apple")),
+                                count: at_least(2),
+                                matchers: sample_matchers(inner),
+                            }]
+                        }),
+                        count: None,
+                        size: Some(exactly(3)),
+                    }),
+                }),
+                ComponentPredicate::BundleContents(ContainerPredicate::default()),
                 ComponentPredicate::FireworkExplosion(FireworkPredicate {
                     shape: Some(FireworkShape::Star),
                     has_twinkle: Some(true),
@@ -404,35 +409,6 @@ fn sample_matchers() -> DataComponentMatchers {
     }
 }
 
-fn sample_matchers_with_containers() -> DataComponentMatchers {
-    let mut matchers = sample_matchers();
-    let containers = [
-        ComponentPredicate::Container(ContainerPredicate {
-            items: Some(CollectionPredicate {
-                contains: Some(vec![ItemPredicate {
-                    items: Some(one_set("apple")),
-                    count: MinMaxBounds {
-                        min: Some(2),
-                        max: None,
-                    },
-                    ..Default::default()
-                }]),
-                count: None,
-                size: Some(MinMaxBounds {
-                    min: Some(3),
-                    max: Some(3),
-                }),
-            }),
-        }),
-        ComponentPredicate::BundleContents(ContainerPredicate::default()),
-    ];
-    matchers
-        .predicates
-        .0
-        .extend(containers.map(ComponentPredicateEntry::Typed));
-    matchers
-}
-
 macro_rules! predicate_newtype_samples {
     ($($ty:ident($inner:ident<$mode:ty>)),* $(,)?) => {$(
         impl Sample for $ty {
@@ -454,55 +430,10 @@ predicate_newtype_samples!(
 
 impl Sample for Lock {
     fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = self.0.nbt_tags();
-        let container = self.0.matchers.predicates.0.iter().any(|entry| {
-            matches!(
-                entry,
-                ComponentPredicateEntry::Typed(ComponentPredicate::Container(_))
-            )
-        });
-        if container {
-            tags.extend(sample_container_tags());
-        }
-        tags
+        item_predicate_tags(&self.0)
     }
 
     fn samples() -> Vec<Self> {
-        let inner = ItemPredicate {
-            items: Some(one_set("apple")),
-            count: MinMaxBounds {
-                min: Some(2),
-                max: None,
-            },
-            matchers: sample_matchers(),
-        };
-        let containers = [
-            ComponentPredicate::Container(ContainerPredicate {
-                items: Some(CollectionPredicate {
-                    contains: Some(vec![inner]),
-                    count: None,
-                    size: Some(MinMaxBounds {
-                        min: Some(1),
-                        max: Some(1),
-                    }),
-                }),
-            }),
-            ComponentPredicate::BundleContents(ContainerPredicate::default()),
-        ];
-        let mut matchers = sample_matchers();
-        matchers
-            .predicates
-            .0
-            .extend(containers.map(ComponentPredicateEntry::Typed));
-        let nested = ItemPredicate {
-            items: Some(one_set("bundle")),
-            count: MinMaxBounds::ANY,
-            matchers,
-        };
-        ItemPredicate::samples()
-            .into_iter()
-            .chain([nested])
-            .map(Lock)
-            .collect()
+        item_predicate_samples().into_iter().map(Lock).collect()
     }
 }

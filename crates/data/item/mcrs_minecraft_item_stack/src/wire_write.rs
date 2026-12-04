@@ -67,11 +67,11 @@ use crate::saved_form::saved_form;
 use crate::tag_sink::TagSink;
 use crate::var_int::put_length;
 use crate::var_int::put_var_int;
-use crate::wire_marker::DISPLAY_DEFAULT;
-use crate::wire_marker::DISPLAY_HIDDEN;
-use crate::wire_marker::DISPLAY_OVERRIDE;
-use crate::wire_marker::HOLDER_SET_TAG;
-use crate::wire_marker::INLINE_VALUE;
+use crate::wire_marker::WIRE_DISPLAY_DEFAULT;
+use crate::wire_marker::WIRE_DISPLAY_HIDDEN;
+use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
+use crate::wire_marker::WIRE_HOLDER_SET_TAG;
+use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::write_text;
 
 fn write_enchantments(enchantments: &Enchantments, output: &mut Vec<u8>) -> Result<(), WireError> {
@@ -361,10 +361,10 @@ impl<L: NameLookup> Writer<'_, L> {
             put_var_int(output, i32::from(u8::from(modifier.operation)));
             self.list_id(&SlotGroup::ALL, modifier.slot, output)?;
             match &modifier.display {
-                ModifierDisplay::Default => put_var_int(output, DISPLAY_DEFAULT),
-                ModifierDisplay::Hidden => put_var_int(output, DISPLAY_HIDDEN),
+                ModifierDisplay::Default => put_var_int(output, WIRE_DISPLAY_DEFAULT),
+                ModifierDisplay::Hidden => put_var_int(output, WIRE_DISPLAY_HIDDEN),
                 ModifierDisplay::Override(text) => {
-                    put_var_int(output, DISPLAY_OVERRIDE);
+                    put_var_int(output, WIRE_DISPLAY_OVERRIDE);
                     write_text(text, self.component, output)?;
                 }
             }
@@ -398,7 +398,7 @@ impl<L: NameLookup> Writer<'_, L> {
                     .names
                     .name(NameTable::BlockTag, block_tag.0)
                     .ok_or(WireError::UnnamedId(NameTable::BlockTag))?;
-                put_var_int(output, HOLDER_SET_TAG);
+                put_var_int(output, WIRE_HOLDER_SET_TAG);
                 self.identifier(name, output)
             }
             BlockSet::Blocks(blocks) => {
@@ -456,7 +456,7 @@ impl<L: NameLookup> Writer<'_, L> {
                 Ok(())
             }
             SoundEventRef::Inline(inline) => {
-                put_var_int(output, INLINE_VALUE);
+                put_var_int(output, WIRE_INLINE_VALUE);
                 self.identifier(inline.sound_id.as_location(), output)?;
                 self.optional(inline.range, output, |_, range, output| {
                     output.extend_from_slice(&range.to_be_bytes());
@@ -511,7 +511,7 @@ impl<L: NameLookup> Writer<'_, L> {
         match &trim.material {
             RegistryValue::Reference(id) => write_registry_reference(output, id.0),
             RegistryValue::Inline(material) => {
-                put_var_int(output, INLINE_VALUE);
+                put_var_int(output, WIRE_INLINE_VALUE);
                 self.identifier(material.palette_id.as_location(), output)?;
                 write_text(&material.description, self.component, output)?;
             }
@@ -519,7 +519,7 @@ impl<L: NameLookup> Writer<'_, L> {
         match &trim.pattern {
             RegistryValue::Reference(id) => write_registry_reference(output, id.0),
             RegistryValue::Inline(pattern) => {
-                put_var_int(output, INLINE_VALUE);
+                put_var_int(output, WIRE_INLINE_VALUE);
                 self.identifier(pattern.asset_id.as_location(), output)?;
                 write_text(&pattern.description, self.component, output)?;
                 put_boolean(output, pattern.decal);
@@ -565,7 +565,7 @@ impl<L: NameLookup> Writer<'_, L> {
                 Ok(())
             }
             RegistryValue::Inline(inline) => {
-                put_var_int(output, INLINE_VALUE);
+                put_var_int(output, WIRE_INLINE_VALUE);
                 self.sound_event(&inline.sound_event, output)?;
                 output.extend_from_slice(&inline.use_duration.to_be_bytes());
                 output.extend_from_slice(&inline.range.to_be_bytes());
@@ -678,7 +678,7 @@ impl<L: NameLookup> Writer<'_, L> {
         match &layer.pattern {
             RegistryValue::Reference(id) => write_registry_reference(output, id.0),
             RegistryValue::Inline(pattern) => {
-                put_var_int(output, INLINE_VALUE);
+                put_var_int(output, WIRE_INLINE_VALUE);
                 self.identifier(pattern.asset_id.as_location(), output)?;
                 self.string(&pattern.translation_key, output)?;
             }
@@ -697,7 +697,7 @@ impl<L: NameLookup> Writer<'_, L> {
                     .names
                     .name(NameTable::EntityTypeTag, entity_tag.0)
                     .ok_or(WireError::UnnamedId(NameTable::EntityTypeTag))?;
-                put_var_int(output, HOLDER_SET_TAG);
+                put_var_int(output, WIRE_HOLDER_SET_TAG);
                 self.identifier(name, output)
             }
             EntityTypeSet::EntityTypes(entity_types) => {

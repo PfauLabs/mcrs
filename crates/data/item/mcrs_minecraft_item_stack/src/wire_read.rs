@@ -117,17 +117,14 @@ use crate::nbt_level::STACK_LEVEL;
 use crate::prefixed_value::prefixed_value;
 use crate::saved;
 use crate::split_nbt::split_nbt;
+use crate::var_int::length;
 use crate::var_int::read_var_int;
-use crate::wire_marker::DISPLAY_DEFAULT;
-use crate::wire_marker::DISPLAY_HIDDEN;
-use crate::wire_marker::DISPLAY_OVERRIDE;
-use crate::wire_marker::HOLDER_SET_TAG;
-use crate::wire_marker::INLINE_VALUE;
+use crate::wire_marker::WIRE_DISPLAY_DEFAULT;
+use crate::wire_marker::WIRE_DISPLAY_HIDDEN;
+use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
+use crate::wire_marker::WIRE_HOLDER_SET_TAG;
+use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::read_text;
-
-fn frame_length(input: &mut &[u8]) -> Result<usize, WireError> {
-    usize::try_from(read_var_int(input, WireError::of_frame)?).map_err(|_| WireError::Malformed)
-}
 
 pub(crate) fn read_patch<L: NameLookup>(
     input: &mut &[u8],
@@ -136,8 +133,8 @@ pub(crate) fn read_patch<L: NameLookup>(
     depth: u32,
     stack: &mut ItemTemplate,
 ) -> Result<(), WireError> {
-    let values = frame_length(input)?;
-    let removals = frame_length(input)?;
+    let values = length(input)?;
+    let removals = length(input)?;
     for _ in 0..values {
         let component = read_type(input, names)?;
         match entries {
@@ -488,9 +485,9 @@ impl<L: NameLookup> Reader<'_, L> {
             let mut modifier = AttributeModifier::new(attribute, id, amount, operation);
             modifier.slot = self.list_entry(input, &SlotGroup::ALL)?;
             modifier.display = match self.var_int(input)? {
-                DISPLAY_DEFAULT => ModifierDisplay::Default,
-                DISPLAY_HIDDEN => ModifierDisplay::Hidden,
-                DISPLAY_OVERRIDE => ModifierDisplay::Override(read_text(input, self.component)?),
+                WIRE_DISPLAY_DEFAULT => ModifierDisplay::Default,
+                WIRE_DISPLAY_HIDDEN => ModifierDisplay::Hidden,
+                WIRE_DISPLAY_OVERRIDE => ModifierDisplay::Override(read_text(input, self.component)?),
                 _ => return Err(self.bad()),
             };
             modifiers.push(modifier);
@@ -539,7 +536,7 @@ impl<L: NameLookup> Reader<'_, L> {
 
     fn block_set(&self, input: &mut &[u8]) -> Result<BlockSet, WireError> {
         let form = self.var_int(input)?;
-        if form == HOLDER_SET_TAG {
+        if form == WIRE_HOLDER_SET_TAG {
             let name = self.identifier(input)?;
             let block_tag =
                 self.names
@@ -649,7 +646,7 @@ impl<L: NameLookup> Reader<'_, L> {
 
     fn entity_type_set(&self, input: &mut &[u8]) -> Result<EntityTypeSet, WireError> {
         let form = self.var_int(input)?;
-        if form == HOLDER_SET_TAG {
+        if form == WIRE_HOLDER_SET_TAG {
             let name = self.identifier(input)?;
             let entity_tag =
                 self.names
@@ -818,7 +815,7 @@ impl<L: NameLookup> Reader<'_, L> {
 
     fn registry_form(&self, input: &mut &[u8], table: NameTable) -> Result<Option<u16>, WireError> {
         let form = self.var_int(input)?;
-        if form == INLINE_VALUE {
+        if form == WIRE_INLINE_VALUE {
             return Ok(None);
         }
         let id = form

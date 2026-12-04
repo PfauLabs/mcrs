@@ -7,11 +7,11 @@ use serde::de::MapAccess;
 use serde::de::Visitor;
 use serde::ser::SerializeMap;
 
-pub fn serialize_unit<S: Serializer>(s: S) -> Result<S::Ok, S::Error> {
+pub(crate) fn serialize_unit<S: Serializer>(s: S) -> Result<S::Ok, S::Error> {
     s.serialize_map(Some(0))?.end()
 }
 
-pub fn deserialize_unit<'de, D: Deserializer<'de>>(d: D) -> Result<(), D::Error> {
+pub(crate) fn deserialize_unit<'de, D: Deserializer<'de>>(d: D) -> Result<(), D::Error> {
     struct AnyMap;
 
     impl<'de> Visitor<'de> for AnyMap {
