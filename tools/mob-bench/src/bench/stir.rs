@@ -3,7 +3,7 @@ use std::str::FromStr;
 use anyhow::bail;
 use serde::Serialize;
 
-use crate::scene::{self, Area, FLOOR_Y};
+use crate::bench::scene::{self, Area, FLOOR_Y};
 
 pub const PERIOD: i64 = 80;
 const SLOTS: usize = PERIOD as usize;
@@ -90,7 +90,7 @@ impl Stir {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scene::{PEN, ROAM};
+    use crate::bench::scene::{PEN, ROAM};
 
     #[test]
     fn the_strips_of_one_period_tile_the_area_and_its_margin_once() {

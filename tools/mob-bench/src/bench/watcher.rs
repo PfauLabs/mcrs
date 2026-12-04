@@ -21,7 +21,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::MissedTickBehavior;
 
-use crate::scene::WATCHER_NAME;
+use crate::bench::scene::WATCHER_NAME;
 
 const POLL: Duration = Duration::from_millis(1);
 const DRAINS_PER_POLL: usize = 64;

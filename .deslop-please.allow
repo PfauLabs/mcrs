@@ -53,7 +53,7 @@ field-leak mcrs_minecraft_mesh::scratch::Scratch::shade
 field-leak mcrs_minecraft_mesh::scratch::Scratch::sloped
 field-leak mcrs_minecraft_mesh::scratch::Scratch::smooth_light
 field-leak mcrs_minecraft_mesh::scratch::Scratch::used
-field-leak mcrs_minecraft_mob_bench::run::Bench::console
+field-leak mcrs_minecraft_mob_bench::bench::run::Bench::console
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::animations
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::arrays
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::table
@@ -351,4 +351,3 @@ wide-directory crates/mcrs_minecraft_worldgen_structure_place/src/
 wide-directory crates/mcrs_molang/src/
 wide-directory tools/mcrs_minecraft_probe/src/
 wide-directory tools/mcrs_minecraft_update/src/
-wide-directory tools/mob-bench/src/

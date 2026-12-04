@@ -1,6 +1,6 @@
 use glam::DVec3;
 
-use crate::adapter::PlayerMode;
+use crate::bench::adapter::PlayerMode;
 
 pub const FLOOR_Y: i32 = -60;
 const FORCELOAD_SIDE_CHUNKS: i32 = 16;

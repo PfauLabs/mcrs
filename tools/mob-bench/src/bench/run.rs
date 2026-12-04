@@ -9,19 +9,19 @@ use glam::DVec3;
 
 use crate::{ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows, unix_now};
 
-use crate::adapter::LaunchOptions;
-use crate::args::{Args, Client};
-use crate::os;
-use crate::phase::Phase;
-use crate::probe;
-use crate::report::{
+use crate::bench::adapter::LaunchOptions;
+use crate::bench::args::{Args, Client};
+use crate::bench::phase::Phase;
+use crate::bench::probe;
+use crate::bench::report::{
     self, Answered, External, GameTimeAnswer, Machine, Motion, PhaseReport, PlayerModeCheck,
     RunReport, Sighting, Sprint, StirReport,
 };
-use crate::scene::{self, Ai, Area, PEN, PEN_WATCH, ROAM};
-use crate::session::{self, CONSOLE_TIMEOUT, JOIN_TIMEOUT};
-use crate::stir::{self, Stir};
-use crate::watcher::{PigSnapshot, Watcher};
+use crate::bench::scene::{self, Ai, Area, PEN, PEN_WATCH, ROAM};
+use crate::bench::session::{self, CONSOLE_TIMEOUT, JOIN_TIMEOUT};
+use crate::bench::stir::{self, Stir};
+use crate::bench::watcher::{PigSnapshot, Watcher};
+use crate::os;
 
 const POPULATE_TIMEOUT: Duration = Duration::from_secs(900);
 const STALL_TIMEOUT: Duration = Duration::from_secs(60);

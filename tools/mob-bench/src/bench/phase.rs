@@ -3,7 +3,7 @@ use std::str::FromStr;
 use anyhow::bail;
 use serde::Serialize;
 
-use crate::scene::Ai;
+use crate::bench::scene::Ai;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]

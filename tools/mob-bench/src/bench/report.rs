@@ -6,11 +6,11 @@ use serde::Serialize;
 
 use crate::{TickMetric, TickWindow, mean, nearest_rank, round};
 
-use crate::adapter::Target;
+use crate::bench::adapter::Target;
+use crate::bench::phase::Phase;
+use crate::bench::scene::Area;
+use crate::bench::watcher::{PigSnapshot, TimeSample};
 use crate::os::CpuReport;
-use crate::phase::Phase;
-use crate::scene::Area;
-use crate::watcher::{PigSnapshot, TimeSample};
 
 const MOVED_BLOCKS: f64 = 0.1;
 const DISPLACED_BLOCKS: f64 = 0.5;
@@ -30,7 +30,7 @@ pub struct RunReport {
     pub settings: Vec<Answered>,
     pub watcher_error: Option<String>,
     pub player_mode: Option<PlayerModeCheck>,
-    pub stir_mode: crate::stir::Mode,
+    pub stir_mode: crate::bench::stir::Mode,
     pub machine: Machine,
     pub started_unix: u64,
     pub command: Vec<String>,
@@ -155,7 +155,7 @@ pub struct Sprint {
 
 #[derive(Serialize)]
 pub struct StirReport {
-    pub mode: crate::stir::Mode,
+    pub mode: crate::bench::stir::Mode,
     pub pacing: &'static str,
     pub ticks_served: u64,
     pub lines_sent: u64,
@@ -356,7 +356,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::watcher::PigTrack;
+    use crate::bench::watcher::PigTrack;
 
     #[test]
     fn mcrs_ticks_report_nearest_rank_percentiles_of_the_sorted_ticks() {

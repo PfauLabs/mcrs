@@ -3,9 +3,9 @@ use std::time::Duration;
 
 use anyhow::{Context, bail};
 
-use crate::adapter::{PlayerMode, Target};
-use crate::phase::Phase;
-use crate::stir;
+use crate::bench::adapter::{PlayerMode, Target};
+use crate::bench::phase::Phase;
+use crate::bench::stir;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Client {

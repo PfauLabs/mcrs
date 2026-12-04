@@ -3,9 +3,9 @@ use std::time::{Duration, Instant};
 
 use crate::{ServerProcess, answers_status, mcrs_tick_millis};
 
-use crate::probe;
-use crate::scene::WATCHER_NAME;
-use crate::watcher::Watcher;
+use crate::bench::probe;
+use crate::bench::scene::WATCHER_NAME;
+use crate::bench::watcher::Watcher;
 
 pub const READY_TIMEOUT: Duration = Duration::from_secs(600);
 pub const CONSOLE_TIMEOUT: Duration = Duration::from_secs(20);

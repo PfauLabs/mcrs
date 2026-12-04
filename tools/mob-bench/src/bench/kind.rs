@@ -3,7 +3,7 @@ use std::str::FromStr;
 use anyhow::bail;
 use serde::Serialize;
 
-use crate::process::Stop;
+use crate::bench::process::Stop;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

@@ -1,6 +1,6 @@
 use glam::DVec3;
 
-use crate::scene::SAMPLE_PREFIX;
+use crate::bench::scene::SAMPLE_PREFIX;
 
 const GAME_TIME: [&str; 2] = ["The game time is ", "The time is "];
 const COUNT: [&str; 2] = ["Test passed. Count: ", "Test passed, count: "];
