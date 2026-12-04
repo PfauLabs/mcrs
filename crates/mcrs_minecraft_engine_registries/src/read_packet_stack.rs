@@ -5,7 +5,7 @@ use mcrs_minecraft_item_stack::read_wire;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::Encode;
 
-use crate::RegistryNames;
+use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 
 pub fn read_packet_stack(
     stack: &ProtoStack<Wire>,

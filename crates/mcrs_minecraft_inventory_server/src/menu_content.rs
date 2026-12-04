@@ -2,7 +2,7 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_registries::RegistryNames;
+use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_wire::VarInt;

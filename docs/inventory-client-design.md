@@ -136,8 +136,9 @@ A tag update in a session that changes the bake inputs bakes a new table. Live s
 values, and the server sends the slots again.
 
 `mcrs_minecraft_engine_registries` gets `read_packet_stack`. It reads the stack of a packet into an
-`ItemStack` through `RegistryNames`. The client edge uses it for each inbound slot. It also gets
-`ItemTableInputs`, the inputs of the bake. It reads the same registry keys as `RegistryNames`, so
+`ItemStack` through `RegistryNames`. The client edge uses it for each inbound slot.
+`mcrs_minecraft_game_registries` holds `RegistryNames` and `ItemTableInputs`, the inputs of the
+bake. It reads the same registry keys as `RegistryNames`, so
 a new name table is a new input of the bake.
 
 ## 4.2 `mcrs_minecraft_player_holders` (layer 5), new

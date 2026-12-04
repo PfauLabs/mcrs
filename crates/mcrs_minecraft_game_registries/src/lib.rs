@@ -30,10 +30,13 @@ pub mod dimension;
 pub mod enchantment_provider;
 pub mod entity;
 pub mod item;
+pub mod item_table_inputs;
+pub mod loaded_items;
 pub mod packs;
 pub mod registries;
 pub mod registry_load;
 mod registry_load_error;
+pub mod registry_names;
 pub mod sulfur_cube_archetype;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod test_registries;

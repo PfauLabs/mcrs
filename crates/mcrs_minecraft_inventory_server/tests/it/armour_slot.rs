@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_item::GateQuery;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
-use mcrs_minecraft_engine_registries::RegistryNames;
+use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EntityTypeId;

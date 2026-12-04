@@ -14,11 +14,11 @@ use mcrs_minecraft_block::definition::{
 };
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_registries::{
-    ItemTableInputs, LoadedItems, load_item_definitions, load_items,
-};
+use mcrs_minecraft_engine_registries::{load_item_definitions, load_items};
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClockPlugin, WorldClocks};
+use mcrs_minecraft_game_registries::item_table_inputs::ItemTableInputs;
+use mcrs_minecraft_game_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_game_registries::registry_load::{RegistryLoadError, load_received};
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_item::Items;

@@ -1,5 +1,5 @@
 use bevy::prelude::Resource;
-use mcrs_minecraft_engine_registries::ItemTableInputs;
+use mcrs_minecraft_game_registries::item_table_inputs::ItemTableInputs;
 use mcrs_minecraft_item_table::ItemTable;
 
 #[derive(Resource, Default)]

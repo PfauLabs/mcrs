@@ -2,8 +2,8 @@ use std::fmt::Display;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_registries::RegistryNames;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
+use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_file::FileError;
 use mcrs_minecraft_inventory_file::PlayerInventoryFile;
 use mcrs_minecraft_inventory_player::MAIN;

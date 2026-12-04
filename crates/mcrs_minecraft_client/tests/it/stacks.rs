@@ -5,7 +5,7 @@ use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_registries::RegistryNames;
+use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::EnchantmentId;
 use mcrs_minecraft_item_component::EnchantmentLevel;
