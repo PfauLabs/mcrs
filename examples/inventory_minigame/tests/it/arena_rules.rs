@@ -100,7 +100,7 @@ fn a_player_in_the_game_cannot_take_from_the_locked_slot() {
 
     let outcome = move_one(world, player, 8).map_err(|refusal| match refusal {
         Refusal::Rejected(rejected) => Some(rejected.reason),
-        _ => None,
+        Refusal::Denied(_) => None,
     });
     assert_eq!(outcome, Err(Some(Reason::TakeDenied)));
     assert!(

@@ -536,7 +536,7 @@ fn the_entity_query_table_equals_the_spec() {
         let result = match query.result {
             ValueType::Number => "number",
             ValueType::String => "string",
-            other => panic!("{name}: {other:?}"),
+            other @ ValueType::Resource => panic!("{name}: {other:?}"),
         };
         assert_eq!(row.result, result, "{name}: result");
         assert_eq!(row.rate, query.rate.to_string(), "{name}: rate class");

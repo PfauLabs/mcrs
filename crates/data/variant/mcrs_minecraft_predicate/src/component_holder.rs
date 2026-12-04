@@ -163,7 +163,7 @@ impl ComponentHolder<'_> {
             Builtin::PiercingWeapon(value) => self.get() == Some(value),
             Builtin::AttackAnimation(value) => self.get() == Some(value),
             Builtin::InteractAnimation(value) => self.get() == Some(value),
-            _ => false,
+            Builtin::Equippable(_) => false,
         }
     }
 }

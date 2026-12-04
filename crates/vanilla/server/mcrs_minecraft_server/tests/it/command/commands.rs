@@ -1559,7 +1559,7 @@ fn seen_by(
             PacketTarget::SinglePlayer(target) => *target == session,
             PacketTarget::PlayerSet(set) => set.contains(&session),
             PacketTarget::AllPlayers => true,
-            _ => false,
+            PacketTarget::AllInDim(_) => false,
         })
         .map(|packet| packet.data.clone())
         .collect()

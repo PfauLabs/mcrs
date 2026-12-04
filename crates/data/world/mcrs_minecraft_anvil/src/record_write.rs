@@ -296,7 +296,7 @@ impl RegionFile {
                     }
                 }
             }
-            writable => writable,
+            writable @ Handle::ReadWrite(_) => writable,
         };
         Ok(())
     }

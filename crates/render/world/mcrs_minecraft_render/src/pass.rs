@@ -320,7 +320,7 @@ pub(crate) fn draw_gbuffer(
         let clear = match camera.clear_color {
             ClearColorConfig::Custom(color) => Some(color),
             ClearColorConfig::None => None,
-            _ => Some(clear_color.0),
+            ClearColorConfig::Default => Some(clear_color.0),
         };
         let load = clear.map_or(LoadOp::Load, |color| {
             LoadOp::Clear(Srgba::from(color).into())

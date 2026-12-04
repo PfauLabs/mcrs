@@ -272,9 +272,11 @@ pub(crate) fn compiled(
             DirectBlockStateProvider::Typed(TypedBlockStateProvider::Simple { state }) => {
                 Ok(state.name.to_string())
             }
-            other => Err(format!("{feature}: {other:?} is not a simple provider")),
+            other @ DirectBlockStateProvider::Typed(_) => {
+                Err(format!("{feature}: {other:?} is not a simple provider"))
+            }
         },
-        other => Err(format!("{feature}: {other:?} is not a simple provider")),
+        other @ Ref::Id(_) => Err(format!("{feature}: {other:?} is not a simple provider")),
     };
     Ok(Some(CompiledTree {
         trunk_provider: StateProvider::Simple(

@@ -1054,7 +1054,7 @@ fn compile_structures(
                             .map_err(|error| error.within(&structure.id))?,
                     )))
                 }
-                _ => None,
+                StructureKind::Jigsaw { .. } => None,
             })
         })
         .collect()

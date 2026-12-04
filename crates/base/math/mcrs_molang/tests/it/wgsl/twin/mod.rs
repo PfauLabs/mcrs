@@ -81,7 +81,7 @@ impl Twin {
                         stayed_finite,
                     };
                 }
-                _ => continue,
+                PureInstr::EndIf => continue,
             };
             stayed_finite &= value.is_finite();
             if let Some(slot) = self.registers.get_mut(dst.index()) {

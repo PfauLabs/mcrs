@@ -813,7 +813,7 @@ fn build_node<T>(mut children: Vec<Node<T>>, children_per_node: usize) -> Option
         .into_iter()
         .map(|bucket| match bucket {
             Node::SubTree { children, .. } => build_node(children, children_per_node),
-            leaf => Some(leaf),
+            leaf @ Node::Leaf { .. } => Some(leaf),
         })
         .collect::<Option<_>>()?;
     Some(Node::SubTree {

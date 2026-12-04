@@ -128,7 +128,7 @@ mod exhaustive {
                 );
                 1
             }
-            _ => {
+            CellFill::Uniform(_) => {
                 assert!(
                     dense.iter().all(|d| *d <= 0.0),
                     "[{label}] cell at {min} settled empty but holds substance"

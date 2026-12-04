@@ -406,7 +406,7 @@ fn exact(program: &PureProgram, inputs: &[f32], nudge: f64) -> f64 {
                 continue;
             }
             PureInstr::Return { src } => return registers[src.index()],
-            _ => continue,
+            PureInstr::EndIf => continue,
         };
         registers[dst.index()] = if inexact(*instr) {
             value * nudge

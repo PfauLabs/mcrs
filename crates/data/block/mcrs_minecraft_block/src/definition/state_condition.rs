@@ -203,7 +203,7 @@ impl StateCondition {
     pub fn matches(&self, vm: &mut ScalarVm, inputs: &StateInputs) -> bool {
         let value = match &self.expression {
             Expression::Constant(value) => *value,
-            expression => {
+            expression @ Expression::Program(_) => {
                 let mut variables = Variables::new(&self.layout);
                 let mut subject = Subject {
                     variables: &mut variables,
