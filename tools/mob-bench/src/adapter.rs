@@ -4,7 +4,7 @@ use std::str::FromStr;
 use anyhow::bail;
 use serde::Serialize;
 
-use mcrs_minecraft_bench_support::{Kind, Stop, TickMetric};
+use crate::{Kind, Stop, TickMetric};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]

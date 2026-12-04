@@ -13,7 +13,7 @@ test = false
 workspace = true
 
 [workspace]
-members = ["crates/*", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_bench_support", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/mcrs_minecraft_fixtures", "tools/mcrs_minecraft_mcp", "tools/mcrs_minecraft_probe", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask", "xtask/comments"]
+members = ["crates/*", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/mcrs_minecraft_fixtures", "tools/mcrs_minecraft_mcp", "tools/mcrs_minecraft_probe", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask", "xtask/comments"]
 
 [workspace.package]
 version = "0.5.8"
@@ -290,7 +290,6 @@ mcrs_minecraft_heightmap = { path = "crates/mcrs_minecraft_heightmap", default-f
 mcrs_minecraft_volume = { path = "crates/mcrs_minecraft_volume" }
 mcrs_minecraft_simulation = { path = "crates/mcrs_minecraft_simulation" }
 mcrs_minecraft_client_ticks = { path = "tools/mcrs_minecraft_client_ticks" }
-mcrs_minecraft_bench_support = { path = "tools/mcrs_minecraft_bench_support" }
 mcrs_minecraft_fixtures = { path = "tools/mcrs_minecraft_fixtures" }
 mcrs_minecraft_probe = { path = "tools/mcrs_minecraft_probe" }
 wtransport = "0.7.2"

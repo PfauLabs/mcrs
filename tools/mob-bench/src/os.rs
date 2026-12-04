@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use mcrs_minecraft_bench_support::round;
+use crate::round;
 use serde::Serialize;
 
 #[cfg(target_os = "macos")]

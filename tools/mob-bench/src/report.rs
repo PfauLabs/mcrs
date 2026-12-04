@@ -4,7 +4,7 @@ use std::time::Instant;
 use glam::DVec3;
 use serde::Serialize;
 
-use mcrs_minecraft_bench_support::{TickMetric, TickWindow, mean, nearest_rank, round};
+use crate::{TickMetric, TickWindow, mean, nearest_rank, round};
 
 use crate::adapter::Target;
 use crate::os::CpuReport;

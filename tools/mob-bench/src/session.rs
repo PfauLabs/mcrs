@@ -1,7 +1,7 @@
 use std::net::SocketAddr;
 use std::time::{Duration, Instant};
 
-use mcrs_minecraft_bench_support::{ServerProcess, answers_status, mcrs_tick_millis};
+use crate::{ServerProcess, answers_status, mcrs_tick_millis};
 
 use crate::probe;
 use crate::scene::WATCHER_NAME;

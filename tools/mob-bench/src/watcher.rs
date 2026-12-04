@@ -2,11 +2,9 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+use crate::{TICK, Upkeep, announce_loaded, answer_upkeep, connect, unix_now};
 use anyhow::Context;
 use glam::DVec3;
-use mcrs_minecraft_bench_support::{
-    TICK, Upkeep, announce_loaded, answer_upkeep, connect, unix_now,
-};
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};

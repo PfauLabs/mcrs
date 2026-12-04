@@ -7,9 +7,7 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use glam::DVec3;
 
-use mcrs_minecraft_bench_support::{
-    ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows, unix_now,
-};
+use crate::{ServerProcess, TickMetric, mcrs_tick_millis, round, tick_windows, unix_now};
 
 use crate::adapter::LaunchOptions;
 use crate::args::{Args, Client};

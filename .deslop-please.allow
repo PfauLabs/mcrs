@@ -218,7 +218,6 @@ module-cycle mcrs_minecraft_worldgen_structure::hardcoded,mcrs_minecraft_worldge
 module-cycle mcrs_minecraft_worldgen_surface::compile,mcrs_minecraft_worldgen_surface::noise_band
 module-cycle mcrs_molang::accesses,mcrs_molang::bytecode,mcrs_molang::compile,mcrs_molang::emit,mcrs_molang::lower,mcrs_molang::lower_branch,mcrs_molang::lower_call,mcrs_molang::scalar
 shallow-module mcrs_command
-shallow-module mcrs_minecraft_bench_support
 shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
 shallow-module mcrs_minecraft_gui_primitives
@@ -354,3 +353,4 @@ wide-directory crates/mcrs_minecraft_worldgen_structure_place/src/
 wide-directory crates/mcrs_molang/src/
 wide-directory tools/mcrs_minecraft_probe/src/
 wide-directory tools/mcrs_minecraft_update/src/
+wide-directory tools/mob-bench/src/
