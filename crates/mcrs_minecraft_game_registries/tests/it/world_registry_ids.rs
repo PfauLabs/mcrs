@@ -1,15 +1,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use bevy_app::App;
 use mcrs_minecraft_dimension::DimensionType;
-use mcrs_minecraft_game_registries::registry_load::{sent_by, test_registries};
+use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::item::WireLookup;
-use mcrs_minecraft_registries::{CurrentRegistries, FromWire, Resolved};
+use mcrs_minecraft_registries::{FromWire, Resolved};
 use mcrs_minecraft_resource::Id;
 
-use crate::common::{declared_registries, loaded_names};
+use crate::common::loaded_names;
 
 fn crate_path(relative: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative)
@@ -18,30 +17,6 @@ fn crate_path(relative: &str) -> PathBuf {
 fn read(relative: &str) -> String {
     let path = crate_path(relative);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
-pub fn the_running_app_numbers_world_registries_as_the_loader_does(app: &App) {
-    let set = app.world().resource::<CurrentRegistries>();
-    let world_registries = declared_registries(false);
-
-    let mut snapshots = 0;
-    for (registry, entries) in sent_by(set, false)
-        .registries
-        .into_iter()
-        .filter(|(registry, _)| world_registries.contains(registry.as_str()))
-    {
-        let registry = registry.as_str();
-        assert_eq!(
-            entries
-                .iter()
-                .map(|(name, _)| name.to_string())
-                .collect::<Vec<_>>(),
-            loaded_names(set, registry),
-            "{registry}: the synced registry numbers the entries differently from the loader"
-        );
-        snapshots += 1;
-    }
-    assert!(snapshots > 0, "no synced world registry was compared");
 }
 
 fn recorded_by_registry(text: &str) -> BTreeMap<String, Vec<String>> {

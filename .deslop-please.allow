@@ -137,7 +137,6 @@ field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::tape
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::veins
 field-leak mcrs_raknet::session::RaknetSession::client_guid
 long-file crates/mcrs_minecraft_anvil/src/tests.rs
-long-file crates/mcrs_minecraft_game_registries/tests/it/loaded_registries.rs
 long-file crates/mcrs_minecraft_loot/src/loot_table_keys.rs
 long-file crates/mcrs_minecraft_server/tests/it/commands.rs
 long-file crates/mcrs_minecraft_worldgen_builtin/src/structure/village_savanna.rs
@@ -304,7 +303,6 @@ wide-directory crates/mcrs_minecraft_environment/src/
 wide-directory crates/mcrs_minecraft_falling_block/src/
 wide-directory crates/mcrs_minecraft_font/src/
 wide-directory crates/mcrs_minecraft_game_registries/src/
-wide-directory crates/mcrs_minecraft_game_registries/tests/it/
 wide-directory crates/mcrs_minecraft_inventory_click/src/
 wide-directory crates/mcrs_minecraft_inventory_client/src/
 wide-directory crates/mcrs_minecraft_inventory_server/src/

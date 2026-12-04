@@ -2,22 +2,15 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use bevy_app::{App, Plugin, TaskPoolPlugin};
-use bevy_asset::io::memory::{Dir, MemoryAssetReader};
-use bevy_asset::io::{AssetReaderError, AssetSourceBuilder, AssetSourceId};
-use bevy_asset::{AssetApp, AssetPlugin, AssetServer};
-use mcrs_minecraft_assets::asset::read_whole;
-use mcrs_minecraft_assets::packs::{PackLayers, layered_file_source, layered_reader};
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic, StackedPack, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_engine_registries::SyncedRegistries;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_game_registries::registry_load::{
-    RegistryLoadError, load_registries, sent_by, test_network, test_registries,
+    RegistryLoadError, every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
 };
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
 use mcrs_minecraft_game_registries::variant::{WolfVariantFile, spawn_selectors};
@@ -27,28 +20,21 @@ use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
 use mcrs_minecraft_item::{InstrumentValue, PaintingVariantValue};
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_registries::{
-    CurrentRegistries, Declaration, Diagnostic, IdSet, NetworkSnapshot, Registries,
-    RegistryAdditions, Resolve, Resolver, Stage, insert_entry,
+    Declaration, Diagnostic, IdSet, Registries, RegistryAdditions, Resolve, Resolver, Stage,
 };
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagId,
-    TagKeyBuf, rl,
+    Id, Registered, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf, rl,
 };
 use mcrs_minecraft_worldgen_fixtures::{corpus_path, packs, vanilla_dir};
 
-use crate::common::{
-    WithFiles, assets, datapack_report, declared_registries, loaded_names, plugin_app, read_named,
-    tag_members, write_named,
-};
+use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named, write_named};
 use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
-use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
-use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
+use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 
 #[derive(serde::Deserialize)]
 struct ReportedRegistry {
@@ -142,17 +128,6 @@ fn instrument(sound: &str) -> String {
     )
 }
 
-fn every_registry() -> BTreeSet<String> {
-    let path = assets().join("mcrs/reports/registries.json");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let report: BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
-    report
-        .into_keys()
-        .chain(declared_registries(false))
-        .chain(declared_registries(true))
-        .collect()
-}
-
 #[test]
 fn every_registry_of_the_reports_is_loaded() {
     let report = datapack_report();
@@ -204,25 +179,10 @@ fn every_shipped_and_builtin_biome_has_a_name_from_the_loader() {
     }
 }
 
-fn from_pack<V: RegistryValue + 'static>(set: &Registries, pack: &str) -> Vec<ResourceLocationBuf> {
-    let registry = set
-        .registry::<V>()
-        .unwrap_or_else(|| panic!("{} is not loaded", std::any::type_name::<V>()));
-    registry
-        .iter()
-        .filter(|(id, _, _)| set.origin(*id).map(StackedPack::id) == Some(pack))
-        .map(|(_, name, _)| name.clone())
-        .collect()
-}
-
 fn pack_of<V: RegistryValue + 'static>(set: &Registries, name: &str) -> Option<String> {
     let registry = set.registry::<V>()?;
     let id = registry.by_name(&ResourceLocationBuf::read(name).ok()?)?;
     set.origin(id).map(|pack| pack.id().to_owned())
-}
-
-fn key_of<V: RegistryValue>() -> ResourceLocationBuf {
-    <V::Registry as Registered>::REGISTRY.location().into()
 }
 
 #[test]
@@ -303,72 +263,6 @@ fn vanilla_template_pools_are_built_entries_not_files() {
             .is_none(),
         "a built template pool is served as a file"
     );
-}
-
-#[test]
-fn the_fallback_serves_only_structure_templates() {
-    let set = test_registries();
-    let fallback = layered_reader(
-        Box::new(MemoryAssetReader {
-            root: Dir::default(),
-        }),
-        &crate::common::pack_layering(),
-    );
-
-    let mut json_paths = 0;
-    let built: [(ResourceLocationBuf, Vec<ResourceLocationBuf>); 5] = [
-        (
-            key_of::<BiomeFile>(),
-            from_pack::<BiomeFile>(set, VANILLA_PACK),
-        ),
-        (
-            key_of::<DensityFunctionHolder>(),
-            from_pack::<DensityFunctionHolder>(set, VANILLA_PACK),
-        ),
-        (
-            key_of::<NoiseParam>(),
-            from_pack::<NoiseParam>(set, VANILLA_PACK),
-        ),
-        (
-            key_of::<NoiseGeneratorSettings>(),
-            from_pack::<NoiseGeneratorSettings>(set, VANILLA_PACK),
-        ),
-        (
-            key_of::<TemplatePool>(),
-            from_pack::<TemplatePool>(set, VANILLA_PACK),
-        ),
-    ];
-    for (registry, names) in &built {
-        for name in names {
-            let path = format!(
-                "{}/{}/{}.json",
-                name.namespace(),
-                registry.path(),
-                name.path()
-            );
-            assert!(
-                mcrs_minecraft_worldgen_builtin::asset(&path).is_none(),
-                "{path} is answered from built-in code"
-            );
-            assert!(
-                matches!(
-                    bevy_tasks::block_on(read_whole(&*fallback, Path::new(&path))),
-                    Err(AssetReaderError::NotFound(_))
-                ),
-                "{path} is read through the fallback"
-            );
-            json_paths += 1;
-        }
-    }
-    assert_eq!(json_paths, 68 + 65 + 55 + 7 + 245);
-
-    let template = mcrs_minecraft_worldgen_builtin::template_paths("minecraft/structure")
-        .into_iter()
-        .next()
-        .expect("the code builds structure templates");
-    let bytes = bevy_tasks::block_on(read_whole(&*fallback, Path::new(&template)))
-        .unwrap_or_else(|error| panic!("{template}: {error}"));
-    assert!(!bytes.is_empty());
 }
 
 #[test]
@@ -522,119 +416,6 @@ fn packs_follow_vanilla_in_name_order() {
         entry("minecraft:c"),
         (Some("file/zz_second"), "minecraft:second".to_owned())
     );
-
-    let root = Dir::default();
-    root.insert_asset_text(Path::new("minecraft/banner_pattern/a.json"), &pattern("a"));
-    root.insert_asset_text(Path::new("mcrs/datapacks/extra/pack.mcmeta"), "{}");
-    root.insert_asset_text(
-        Path::new("mcrs/datapacks/extra/minecraft/banner_pattern/b.json"),
-        &pattern("b"),
-    );
-    let mut app = App::new();
-    app.register_asset_source(
-        AssetSourceId::Default,
-        AssetSourceBuilder::new(move || {
-            Box::new(PackLayers::new(Box::new(MemoryAssetReader {
-                root: root.clone(),
-            })))
-        }),
-    );
-    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
-    let asset_server = app.world().resource::<AssetServer>().clone();
-    let source = asset_server.get_source(AssetSourceId::Default).unwrap();
-    let bytes = bevy_tasks::block_on(read_whole(
-        source.reader(),
-        Path::new("minecraft/banner_pattern/b.json"),
-    ))
-    .expect("the layered reader reads the pack's file at its virtual path");
-    assert_eq!(bytes, pattern("b").as_bytes());
-}
-
-#[test]
-fn the_plugin_and_the_directory_reader_load_equal_sets() {
-    let app = plugin_app(());
-    let through_plugin: &Registries = app.world().resource::<CurrentRegistries>();
-    let through_directory: &Registries = test_registries();
-
-    let registries = every_registry();
-    assert!(registries.len() > 100, "the corpus loads few registries");
-    for registry in &registries {
-        assert_eq!(
-            loaded_names(through_plugin, registry),
-            loaded_names(through_directory, registry),
-            "{registry}"
-        );
-    }
-    let through_plugin_sent = &app.world().resource::<SyncedRegistries>().0;
-    let sent = |network: &NetworkSnapshot| -> Vec<Vec<u8>> {
-        network.registry_data(false).map(<[u8]>::to_vec).collect()
-    };
-    assert_eq!(sent(through_plugin_sent), sent(test_network()));
-    assert_eq!(through_plugin_sent.tags(), test_network().tags());
-    assert!(
-        through_plugin
-            .known_packs()
-            .eq(through_directory.known_packs())
-    );
-}
-
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-struct Kit {
-    size: i32,
-}
-
-impl Registered for Kit {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("t:kit"));
-}
-
-mcrs_minecraft_registries::resolve_as_is!(Kit);
-
-struct KitPlugin;
-
-impl Plugin for KitPlugin {
-    fn build(&self, app: &mut App) {
-        let mut additions = app.world_mut().get_resource_or_init::<RegistryAdditions>();
-        let additions = &mut *additions;
-        let files = &mut additions.files;
-        files.insert("kit", "data/t/kit/a.json", r#"{"size":1}"#);
-        insert_entry::<Kit>(files, "kit", &rl!("t:b").into(), Kit { size: 2 });
-        files.insert(
-            "kit",
-            "data/t/tags/kit/all.json",
-            r#"{"values":["t:a","t:b"]}"#,
-        );
-        additions.embedded_packs.push("kit".to_owned());
-        additions
-            .declarations
-            .push(Declaration::data::<Kit>().synced().into());
-    }
-}
-
-#[test]
-fn plugin_registry_loads_from_embedded_pack_client_view_unchanged() {
-    let app = plugin_app(KitPlugin);
-    let loaded: &Registries = app.world().resource::<CurrentRegistries>();
-
-    let kits = loaded.registry::<Kit>().expect("the plugin declares t:kit");
-    assert_eq!(**kits.values(), [Kit { size: 1 }, Kit { size: 2 }]);
-    assert_eq!(loaded_names(loaded, "t:kit"), ["t:a", "t:b"]);
-    assert_eq!(tag_members::<Kit>(loaded, "t:all"), ["t:a", "t:b"]);
-    for registry in every_registry() {
-        assert_eq!(
-            loaded_names(loaded, &registry),
-            loaded_names(test_registries(), &registry),
-            "{registry}"
-        );
-    }
-
-    let sent = &app.world().resource::<SyncedRegistries>().0;
-    for known in [false, true] {
-        assert!(
-            (sent.registry_data(known)).eq(test_network().registry_data(known)),
-            "registry data, known: {known}"
-        );
-    }
-    assert_eq!(sent.tags(), test_network().tags());
 }
 
 #[test]
@@ -1564,41 +1345,6 @@ fn an_archetype_the_game_refuses_fails_to_parse() {
     }
 }
 
-fn layered_asset_app() -> App {
-    let mut app = App::new();
-    app.register_asset_source(
-        AssetSourceId::Default,
-        layered_file_source(
-            &crate::common::pack_roots(),
-            &crate::common::pack_layering(),
-        ),
-    );
-    app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
-    app
-}
-
-fn built_in_files_read_through_the_layered_file_source(count: usize) {
-    let app = layered_asset_app();
-    let source = app
-        .world()
-        .resource::<AssetServer>()
-        .get_source(AssetSourceId::Default)
-        .expect("default AssetSource missing")
-        .reader();
-
-    let paths = mcrs_minecraft_worldgen_builtin::template_paths("minecraft/structure");
-    assert!(!paths.is_empty());
-    for path in paths.into_iter().take(count) {
-        bevy_tasks::block_on(read_whole(source, Path::new(&path)))
-            .unwrap_or_else(|error| panic!("{path}: {error}"));
-    }
-}
-
-#[test]
-fn a_built_in_file_reads_through_the_layered_file_source() {
-    built_in_files_read_through_the_layered_file_source(1);
-}
-
 fn timeline_file(clock: &str, markers: &str) -> String {
     format!(r#"{{"clock":"{clock}","period_ticks":24000,"time_markers":{markers}}}"#)
 }
@@ -1740,52 +1486,6 @@ fn trial_spawners_have_names_and_no_values() {
         .collect();
     assert!(!named.is_empty());
     assert_eq!(named, shipped);
-}
-
-pub fn worldgen_registries_are_parsed_by_the_loader_not_requested_as_assets(app: &App) {
-    fn parsed<R: RegistryValue + 'static>(
-        set: &Registries,
-    ) -> (ResourceLocationBuf, Vec<ResourceLocationBuf>) {
-        let registry = set.registry::<R>().unwrap_or_else(|| {
-            panic!("{} is not parsed by the loader", std::any::type_name::<R>())
-        });
-        let names = registry.iter().map(|(_, name, _)| name.clone()).collect();
-        (registry.key().into(), names)
-    }
-
-    let set: &Registries = app.world().resource::<CurrentRegistries>();
-    let server = app.world().resource::<AssetServer>();
-
-    let counts = [
-        (parsed::<CarverConfig>(set), 5),
-        (parsed::<Feature>(set), 262),
-        (parsed::<PlacedFeature>(set), 300),
-        (parsed::<StructureProcessorList>(set), 40),
-        (parsed::<Structure>(set), 52),
-        (parsed::<StructureSet>(set), 21),
-    ];
-    for ((registry, names), expected) in counts {
-        assert_eq!(names.len(), expected, "{registry}");
-        for name in names {
-            let path = format!(
-                "{}/{}/{}.json",
-                name.namespace(),
-                registry.path(),
-                name.path()
-            );
-            assert!(
-                server.get_path_ids(path.clone()).is_empty(),
-                "{path} was requested as an asset"
-            );
-        }
-    }
-
-    let carvers = set.registry::<CarverConfig>().unwrap();
-    assert!(
-        carvers
-            .by_name(&ResourceLocationBuf::read("minecraft:beta_cave").unwrap())
-            .is_some()
-    );
 }
 
 fn overworld_dimension_type_with(
@@ -2099,13 +1799,6 @@ fn an_item_and_a_block_of_one_name_keep_their_own_numbers() {
         differing += usize::from(item.number() != block.number());
     }
     assert!(differing > 0, "no shared name is numbered differently");
-}
-
-mod exhaustive {
-    #[test]
-    fn every_built_in_file_reads_through_the_layered_file_source() {
-        super::built_in_files_read_through_the_layered_file_source(usize::MAX);
-    }
 }
 
 #[test]

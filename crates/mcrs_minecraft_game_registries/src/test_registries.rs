@@ -4,10 +4,15 @@
     reason = "test support reports a failure by panicking"
 )]
 
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 use std::sync::Arc;
 
-use mcrs_minecraft_datapack::{RootPacks, SelectedStack};
-use mcrs_minecraft_registries::{Received, Registries, RegistryAdditions};
+use mcrs_minecraft_datapack::{RootPacks, SelectedStack, StackedPack};
+use mcrs_minecraft_registries::{Namer, Received, Registries, RegistryAdditions, Resolve};
+use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
+use serde::Deserialize;
+use serde::de::{DeserializeOwned, IgnoredAny};
 
 use crate::registry_load::load_registries;
 
@@ -108,4 +113,106 @@ pub fn registries_declaring(
     )
     .map(|(registries, _)| registries)
     .unwrap_or_else(|diagnostics| panic!("the declarations do not load:\n{diagnostics}"))
+}
+
+pub fn workspace_root() -> PathBuf {
+    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    path.pop();
+    path.pop();
+    path
+}
+
+pub fn assets() -> PathBuf {
+    workspace_root().join("assets")
+}
+
+pub fn read_named<T: Resolve>(set: &Registries, json: &str) -> Result<T, String>
+where
+    T::Named: DeserializeOwned,
+{
+    let named = serde_json::from_str::<T::Named>(json).map_err(|e| e.to_string())?;
+    T::resolve(named, set).map_err(|e| e.to_string())
+}
+
+#[derive(Deserialize)]
+pub struct Flags {
+    pub elements: bool,
+    pub stable: bool,
+}
+
+#[derive(Deserialize)]
+pub struct DatapackReport {
+    pub registries: BTreeMap<String, Flags>,
+}
+
+pub fn datapack_report() -> DatapackReport {
+    let path = assets().join("mcrs/reports/datapack.json");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+pub fn declared_registries(stable: bool) -> BTreeSet<String> {
+    datapack_report()
+        .registries
+        .into_iter()
+        .filter(|(_, flags)| flags.elements && flags.stable == stable)
+        .map(|(registry, _)| registry)
+        .collect()
+}
+
+pub fn every_registry() -> BTreeSet<String> {
+    let path = assets().join("mcrs/reports/registries.json");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let report: BTreeMap<String, IgnoredAny> =
+        serde_json::from_str(&text).expect("the registry report parses");
+    report
+        .into_keys()
+        .chain(declared_registries(false))
+        .chain(declared_registries(true))
+        .collect()
+}
+
+pub fn loaded_names(set: &Registries, registry: &str) -> Vec<String> {
+    set.names_of(&ResourceLocationBuf::read(registry).expect("the registry name is a location"))
+        .unwrap_or_else(|| panic!("{registry} is not a loaded registry"))
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+pub fn tag_members<R: Registered>(set: &Registries, tag: &str) -> Vec<String> {
+    let tags = set
+        .tags::<R>()
+        .unwrap_or_else(|| panic!("the load builds the tags of {}", std::any::type_name::<R>()));
+    let id = tags
+        .id(&TagKeyBuf::from_location(
+            ResourceLocationBuf::read(tag).expect("the tag name is a location"),
+        ))
+        .unwrap_or_else(|| panic!("{tag} is a loaded tag of {}", std::any::type_name::<R>()));
+    tags.members(id)
+        .map(|member| {
+            set.name(member)
+                .expect("a tag member is a loaded entry")
+                .as_str()
+                .to_owned()
+        })
+        .collect()
+}
+
+pub fn from_pack<V: RegistryValue + 'static>(
+    set: &Registries,
+    pack: &str,
+) -> Vec<ResourceLocationBuf> {
+    let registry = set
+        .registry::<V>()
+        .unwrap_or_else(|| panic!("{} is not loaded", std::any::type_name::<V>()));
+    registry
+        .iter()
+        .filter(|(id, _, _)| set.origin(*id).map(StackedPack::id) == Some(pack))
+        .map(|(_, name, _)| name.clone())
+        .collect()
+}
+
+pub fn key_of<V: RegistryValue>() -> ResourceLocationBuf {
+    <V::Registry as Registered>::REGISTRY.location().into()
 }

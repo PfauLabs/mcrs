@@ -8,7 +8,7 @@ use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_registries::{CurrentRegistries, Resolve, Resolver};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 
-use crate::common::tag_members;
+use mcrs_minecraft_game_registries::registry_load::tag_members;
 
 const OVERWORLD_CLOCK: &str = "minecraft:overworld";
 
@@ -98,7 +98,11 @@ pub fn the_dimension_timelines_tag_round_trips_to_the_string_the_asset_holds(app
                 pack.trim_start_matches("file/")
             )),
         };
-        let raw: serde_json::Value = serde_json::from_slice(
+        #[derive(serde::Deserialize)]
+        struct Raw {
+            timelines: Option<String>,
+        }
+        let raw: Raw = serde_json::from_slice(
             &std::fs::read(root.join(format!("dimension_type/{}.json", rl.path()))).unwrap(),
         )
         .unwrap();
@@ -107,7 +111,7 @@ pub fn the_dimension_timelines_tag_round_trips_to_the_string_the_asset_holds(app
         let sent = serde_json::to_value(synced).unwrap();
         assert_eq!(
             sent.get("timelines").and_then(|v| v.as_str()),
-            raw.get("timelines").and_then(|v| v.as_str()),
+            raw.timelines.as_deref(),
             "{rl} timelines must round-trip"
         );
         seen += 1;

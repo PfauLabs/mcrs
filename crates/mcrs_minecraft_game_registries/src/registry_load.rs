@@ -62,6 +62,7 @@ pub fn load_received(
 
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use crate::test_registries::{
-    registries_declaring, sent_by, test_additions, test_network, test_packs, test_registries,
-    test_registries_with,
+    assets, datapack_report, declared_registries, every_registry, from_pack, key_of, loaded_names,
+    read_named, registries_declaring, sent_by, tag_members, test_additions, test_network,
+    test_packs, test_registries, test_registries_with, workspace_root,
 };
