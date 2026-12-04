@@ -656,9 +656,10 @@ fn registry_keys_file(target: &Target) -> String {
     let mut out = String::new();
     let mut statics = target.statics.clone();
     statics.sort_by_key(|&(protocol_id, _)| protocol_id);
-    let imports = match statics.is_empty() {
-        true => "Registered, RegistryKey, rl",
-        false => "Registered, RegistryKey, ResourceLocation, rl",
+    let imports = if statics.is_empty() {
+        "Registered, RegistryKey, rl"
+    } else {
+        "Registered, RegistryKey, ResourceLocation, rl"
     };
     out.push_str(&format!(
         "use mcrs_minecraft_resource::{{{imports}}};\n\

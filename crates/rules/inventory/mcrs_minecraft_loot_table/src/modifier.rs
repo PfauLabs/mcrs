@@ -227,9 +227,10 @@ impl Modifier {
                 on_pass,
                 on_fail,
             } => {
-                let branch = match stack.passes(filter, &evaluation.rules.items) {
-                    true => on_pass,
-                    false => on_fail,
+                let branch = if stack.passes(filter, &evaluation.rules.items) {
+                    on_pass
+                } else {
+                    on_fail
                 };
                 apply_all(branch, holder, stack, evaluation, random, scratch);
             }
@@ -275,9 +276,10 @@ impl CountIncrease {
 fn count_increase(count: i32, level: u32, per_level: f32, limit: i32) -> i32 {
     let product = level as f32 * per_level;
     let increased = count.saturating_add((product + 0.5).floor() as i32);
-    match limit > 0 && increased > limit {
-        true => limit,
-        false => increased,
+    if limit > 0 && increased > limit {
+        limit
+    } else {
+        increased
     }
 }
 

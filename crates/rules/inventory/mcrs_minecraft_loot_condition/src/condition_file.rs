@@ -164,8 +164,9 @@ fn non_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<f32>, D::
 
 fn unit_interval<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {
     let chance = f32::deserialize(deserializer)?;
-    match (0.0..=1.0).contains(&chance) {
-        true => Ok(chance),
-        false => Err(D::Error::custom("a chance outside 0 to 1")),
+    if (0.0..=1.0).contains(&chance) {
+        Ok(chance)
+    } else {
+        Err(D::Error::custom("a chance outside 0 to 1"))
     }
 }

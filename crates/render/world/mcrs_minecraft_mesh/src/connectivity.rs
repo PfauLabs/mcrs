@@ -87,9 +87,10 @@ fn resolve(occludes: &[bool; BORDER_VOLUME], steps: u32) -> u64 {
                     let mut behind = [x, y, z];
                     let along = axis_mut(&mut behind, axis);
                     *along -= step;
-                    entries |= match (0..N).contains(along) {
-                        true => cell(&reached, index(behind[0], behind[1], behind[2])),
-                        false => 1 << entry,
+                    entries |= if (0..N).contains(along) {
+                        cell(&reached, index(behind[0], behind[1], behind[2]))
+                    } else {
+                        1 << entry
                     };
                 }
                 if let Some(reached) = reached.get_mut(index(x, y, z)) {

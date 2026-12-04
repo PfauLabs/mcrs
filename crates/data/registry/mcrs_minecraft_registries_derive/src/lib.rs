@@ -211,9 +211,10 @@ impl VisitMut for Substitute<'_> {
             let rest: Punctuated<syn::PathSegment, Token![::]> =
                 path.path.segments.iter().skip(1).cloned().collect();
             let with = &self.with;
-            *ty = match rest.is_empty() {
-                true => with.clone(),
-                false => parse_quote!(<#with as ::mcrs_minecraft_registries::Refs>::#rest),
+            *ty = if rest.is_empty() {
+                with.clone()
+            } else {
+                parse_quote!(<#with as ::mcrs_minecraft_registries::Refs>::#rest)
             };
         }
         syn::visit_mut::visit_type_mut(self, ty);
@@ -273,18 +274,17 @@ fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> 
     for (at, field) in fields.iter().enumerate() {
         let binding = format_ident!("__field{at}");
         let label = label(field, at);
-        let (to_resolved, to_named) = match mentions_any(&field.ty, &[mode]) {
-            true => {
-                let ty = substitute(&field.ty, mode, resolved_mode);
-                (
-                    quote!(<#ty as #krate::#trait_name>::#to_resolved_fn(#binding, ctx).map_err(|e| e.at(#label))?),
-                    quote!(<#ty as #krate::#trait_name>::#from_resolved_fn(#binding, names).map_err(|e| e.at(#label))?),
-                )
-            }
-            false => (
+        let (to_resolved, to_named) = if mentions_any(&field.ty, &[mode]) {
+            let ty = substitute(&field.ty, mode, resolved_mode);
+            (
+                quote!(<#ty as #krate::#trait_name>::#to_resolved_fn(#binding, ctx).map_err(|e| e.at(#label))?),
+                quote!(<#ty as #krate::#trait_name>::#from_resolved_fn(#binding, names).map_err(|e| e.at(#label))?),
+            )
+        } else {
+            (
                 quote!(#binding),
                 quote!(::core::clone::Clone::clone(#binding)),
-            ),
+            )
         };
         if let Some(ident) = &field.ident {
             patterns.push(quote!(#ident: #binding));

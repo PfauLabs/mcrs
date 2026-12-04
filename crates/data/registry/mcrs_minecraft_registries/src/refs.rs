@@ -266,9 +266,10 @@ impl ResolveError {
     }
 
     fn prefixed(mut self, segment: String) -> Self {
-        self.path = match self.path.is_empty() || self.path.starts_with('[') {
-            true => segment + &self.path,
-            false => format!("{segment}.{}", self.path),
+        self.path = if self.path.is_empty() || self.path.starts_with('[') {
+            segment + &self.path
+        } else {
+            format!("{segment}.{}", self.path)
         };
         self
     }
@@ -284,9 +285,10 @@ impl ResolveError {
 
 impl fmt::Display for ResolveError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.path.is_empty() {
-            true => f.write_str(&self.message),
-            false => write!(f, "{}: {}", self.path, self.message),
+        if self.path.is_empty() {
+            f.write_str(&self.message)
+        } else {
+            write!(f, "{}: {}", self.path, self.message)
         }
     }
 }

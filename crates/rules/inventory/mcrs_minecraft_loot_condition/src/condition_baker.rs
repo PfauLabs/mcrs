@@ -238,9 +238,10 @@ impl<'a> ConditionBaker<'a> {
         let Some(predicate) = self.resolved::<BlockPredicate>(None, named) else {
             return Test::Never;
         };
-        let reads = match predicate.nbt.is_some() || !predicate.matchers.is_empty() {
-            true => ContextParams::of(&[ContextParam::BlockState, ContextParam::BlockEntity]),
-            false => ContextParams::of(&[ContextParam::BlockState]),
+        let reads = if predicate.nbt.is_some() || !predicate.matchers.is_empty() {
+            ContextParams::of(&[ContextParam::BlockState, ContextParam::BlockEntity])
+        } else {
+            ContextParams::of(&[ContextParam::BlockState])
         };
         let baked = BakedBlockPredicate::bake(&predicate, self.registries, self.definitions);
         match self.baked(baked) {

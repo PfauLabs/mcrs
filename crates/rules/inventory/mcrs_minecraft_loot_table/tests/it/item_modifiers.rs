@@ -273,9 +273,10 @@ fn modifier_chain(chain: &str, modifiers: usize) -> Vec<(String, String)> {
          "entries": [{{"type": "minecraft:item", "name": "minecraft:stick"}}]}}]}}"#
     );
     let links = (0..modifiers).map(|link| {
-        let text = match link + 1 == modifiers {
-            true => r#"{"type": "minecraft:set_count", "count": 5}"#.to_owned(),
-            false => format!(r#""n:{chain}/{}""#, link + 1),
+        let text = if link + 1 == modifiers {
+            r#"{"type": "minecraft:set_count", "count": 5}"#.to_owned()
+        } else {
+            format!(r#""n:{chain}/{}""#, link + 1)
         };
         (format!("data/n/item_modifier/{chain}/{link}.json"), text)
     });

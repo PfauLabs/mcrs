@@ -329,9 +329,10 @@ fn file_names_become_keys_or_are_skipped() {
     ];
     let files: Vec<(&str, &str)> = files.iter().map(|(p, c)| (*p, c.as_str())).collect();
     for (zip, level) in [(false, Level::Error), (true, Level::Warning)] {
-        let packs = match zip {
-            false => Packs::new().world("a", &files),
-            true => Packs::new().zip("a", &files),
+        let packs = if !zip {
+            Packs::new().world("a", &files)
+        } else {
+            Packs::new().zip("a", &files)
         };
         let (registries, diagnostics) = packs.load(declarations()).unwrap();
         assert_eq!(names::<DamageType>(&registries), ["t:", "t:sub/dir"]);

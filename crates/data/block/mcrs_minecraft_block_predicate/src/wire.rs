@@ -41,12 +41,13 @@ impl Encode for ValueMatcher {
 
 impl Decode<'_> for ValueMatcher {
     fn decode(r: &mut &[u8]) -> Result<Self> {
-        Ok(match bool::decode(r)? {
-            true => ValueMatcher::Exact(String::decode(r)?),
-            false => ValueMatcher::Ranged {
+        Ok(if bool::decode(r)? {
+            ValueMatcher::Exact(String::decode(r)?)
+        } else {
+            ValueMatcher::Ranged {
                 min: Option::decode(r)?,
                 max: Option::decode(r)?,
-            },
+            }
         })
     }
 }

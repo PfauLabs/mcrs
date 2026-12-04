@@ -213,7 +213,7 @@ impl EntityPredicate {
             .as_ref()
             .map(|set| id_bits(set, registries, PredicateIssue::UnloadedEntityTypeTags))
             .transpose()?;
-        let mut deferred = match self
+        let mut deferred = if self
             .components
             .as_ref()
             .is_some_and(|map| !map.0.is_empty())
@@ -222,8 +222,9 @@ impl EntityPredicate {
                 .as_ref()
                 .is_some_and(|map| !map.0.is_empty())
         {
-            true => DeferredTest::Unmatched,
-            false => DeferredTest::Absent,
+            DeferredTest::Unmatched
+        } else {
+            DeferredTest::Absent
         };
         for predicate in &self.type_specific {
             match predicate.scope() {

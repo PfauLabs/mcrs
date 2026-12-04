@@ -141,17 +141,19 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
             FloatNode::Pow(base, exponent) => {
                 let a = self.float(base)?;
                 let b = self.float(exponent)?;
-                Some(match a == 0.0 && b == 0.0 {
-                    true => f32::NAN,
-                    false => pow_f32(a, b),
+                Some(if a == 0.0 && b == 0.0 {
+                    f32::NAN
+                } else {
+                    pow_f32(a, b)
                 })
             }
             FloatNode::Uniform(min, max) => {
                 let a = self.float(min)?;
                 let b = self.float(max)?;
-                Some(match a >= b {
-                    true => a,
-                    false => self.random.next_f32() * (b - a) + a,
+                Some(if a >= b {
+                    a
+                } else {
+                    self.random.next_f32() * (b - a) + a
                 })
             }
             FloatNode::Aggregate(op, inputs) => self.float_aggregate(*op, inputs),
@@ -253,9 +255,10 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         on_true: &'n N,
         on_false: &'n N,
     ) -> &'n N {
-        match self.test(condition) {
-            true => on_true,
-            false => on_false,
+        if self.test(condition) {
+            on_true
+        } else {
+            on_false
         }
     }
 
@@ -302,9 +305,10 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
     }
 
     fn position<T>(&self, read: &EnvironmentRead<T>) -> Option<Option<DVec3>> {
-        match read.positional {
-            true => self.inputs.context.origin.map(Some),
-            false => Some(None),
+        if read.positional {
+            self.inputs.context.origin.map(Some)
+        } else {
+            Some(None)
         }
     }
 
@@ -347,10 +351,13 @@ fn float_unary(op: FloatUnary, a: f32) -> f32 {
         FloatUnary::Floor => a.floor(),
         FloatUnary::Ceil => ceil_to_i32(a) as f32,
         FloatUnary::Round => (f64::from(a) + 0.5).floor() as i32 as f32,
-        FloatUnary::Truncate => match a > 0.0 {
-            true => a.floor(),
-            false => a.ceil(),
-        },
+        FloatUnary::Truncate => {
+            if a > 0.0 {
+                a.floor()
+            } else {
+                a.ceil()
+            }
+        }
         FloatUnary::Sqrt => a.sqrt(),
         FloatUnary::Sin => sin_nearest(f64::from(a)),
         FloatUnary::Cos => cos_nearest(f64::from(a)),

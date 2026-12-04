@@ -261,12 +261,13 @@ pub fn brick_mismatch(
             let (i, cell) = (local.index(), region.index(at[0], at[1], at[2]));
             let id = region.blocks[cell];
             let emission = registry.emission(id);
-            let seed = match emission.is_zero() {
-                true => Seed::default(),
-                false => Seed {
+            let seed = if emission.is_zero() {
+                Seed::default()
+            } else {
+                Seed {
                     light_type: colours.light_type(id),
                     emission: emission.get(),
-                },
+                }
             };
             let interior = at.iter().all(|&d| d > 0 && d + 1 < region.size);
             let got = (bricks.entry[i], bricks.veto[i]);

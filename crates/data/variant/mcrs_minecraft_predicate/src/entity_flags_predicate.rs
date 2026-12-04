@@ -52,8 +52,9 @@ impl EntityFlagsPredicate {
 }
 
 fn is_flying<W: EntityView>(world: &W, entity: W::Entity) -> Option<bool> {
-    match world.is_fall_flying(entity)? {
-        true => Some(true),
-        false => world.has_flying_ability(entity),
+    if world.is_fall_flying(entity)? {
+        Some(true)
+    } else {
+        world.has_flying_ability(entity)
     }
 }

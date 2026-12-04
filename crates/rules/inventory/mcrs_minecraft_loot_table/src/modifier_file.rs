@@ -486,9 +486,10 @@ impl TryFrom<u8> for Generation {
     type Error = &'static str;
 
     fn try_from(generation: u8) -> Result<Self, Self::Error> {
-        match generation <= 3 {
-            true => Ok(Self(generation)),
-            false => Err("a generation above 3"),
+        if generation <= 3 {
+            Ok(Self(generation))
+        } else {
+            Err("a generation above 3")
         }
     }
 }

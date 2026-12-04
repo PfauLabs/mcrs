@@ -23,9 +23,10 @@ impl EnchantedBonus {
                 equipment_level(world, entity, enchantment, &self.slots)
             });
         let level = i32::try_from(level).unwrap_or(i32::MAX);
-        match level > 0 {
-            true => self.enchanted_chance.calculate(level),
-            false => self.unenchanted_chance,
+        if level > 0 {
+            self.enchanted_chance.calculate(level)
+        } else {
+            self.unenchanted_chance
         }
     }
 }

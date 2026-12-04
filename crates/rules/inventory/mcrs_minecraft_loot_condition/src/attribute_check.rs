@@ -63,9 +63,10 @@ impl TryFrom<AttributeCheckFile> for AttributeCheck {
 
 impl AttributeCheck {
     pub(crate) fn matches<W: EnvironmentView>(&self, world: &W, origin: Option<DVec3>) -> bool {
-        let read = match info(self.attribute).positional {
-            true => origin.and_then(|origin| world.environment_value(self.attribute, Some(origin))),
-            false => world.environment_value(self.attribute, None),
+        let read = if info(self.attribute).positional {
+            origin.and_then(|origin| world.environment_value(self.attribute, Some(origin)))
+        } else {
+            world.environment_value(self.attribute, None)
         };
         match read {
             Some(value) => same_value(&value, &self.value),

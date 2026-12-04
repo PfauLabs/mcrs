@@ -392,11 +392,10 @@ fn route<'f>(
             continue;
         };
         let files = routed.entry(key.clone()).or_default();
-        match tag {
-            true => files.tags.entry(name).or_default().push(file),
-            false => {
-                files.entries.insert(name, file);
-            }
+        if tag {
+            files.tags.entry(name).or_default().push(file);
+        } else {
+            files.entries.insert(name, file);
         }
     }
     routed

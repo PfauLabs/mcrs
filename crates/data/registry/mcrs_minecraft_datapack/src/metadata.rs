@@ -120,11 +120,12 @@ impl<'de> Deserialize<'de> for OverlayDirectory {
         let valid = name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
-        match valid {
-            true => Ok(Self(name)),
-            false => Err(de::Error::custom(format!(
+        if valid {
+            Ok(Self(name))
+        } else {
+            Err(de::Error::custom(format!(
                 "overlay directory {name:?} is not over [-_a-zA-Z0-9.]"
-            ))),
+            )))
         }
     }
 }
@@ -195,9 +196,10 @@ fn bounded(
     match (min, max) {
         (Some(min), Some(max)) => {
             let (low, high) = (min.lower()?, max.upper()?);
-            match low <= high {
-                true => Ok(Some((low, high))),
-                false => Err("min_format is above max_format".to_owned()),
+            if low <= high {
+                Ok(Some((low, high)))
+            } else {
+                Err("min_format is above max_format".to_owned())
             }
         }
         (None, None) => Ok(None),

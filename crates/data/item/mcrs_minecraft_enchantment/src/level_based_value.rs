@@ -28,9 +28,10 @@ impl LevelBasedValue {
                 denominator,
             } => {
                 let denominator = denominator.calculate(level);
-                match denominator == 0.0 {
-                    true => 0.0,
-                    false => numerator.calculate(level) / denominator,
+                if denominator == 0.0 {
+                    0.0
+                } else {
+                    numerator.calculate(level) / denominator
                 }
             }
             LevelsSquared { added } => level.wrapping_mul(level) as f32 + added,

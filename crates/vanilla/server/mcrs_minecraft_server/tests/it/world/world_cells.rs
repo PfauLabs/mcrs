@@ -361,9 +361,12 @@ fn owned_light(
         .expect("a cell");
     let mut light = BTreeMap::new();
     for ((x, y, z), section) in owned_sections(app, label, columns) {
-        let dark = |values: Vec<u8>| match values.is_empty() {
-            true => vec![0; SectionPos::VOLUME],
-            false => values,
+        let dark = |values: Vec<u8>| {
+            if values.is_empty() {
+                vec![0; SectionPos::VOLUME]
+            } else {
+                values
+            }
         };
         let row = usize::try_from(y - min_y + 1).expect("a row in the world");
         light.entry((x, z)).or_insert_with(BTreeMap::new).insert(

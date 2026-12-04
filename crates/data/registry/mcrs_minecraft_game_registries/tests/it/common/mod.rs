@@ -119,9 +119,10 @@ impl PackSource for WithFiles {
     }
 
     fn list(&self, directory: &str) -> Result<Vec<DirectoryEntry>, ReadError> {
-        let mut listed = match self.is_hidden(directory) {
-            true => Vec::new(),
-            false => self.base.list(directory)?,
+        let mut listed = if self.is_hidden(directory) {
+            Vec::new()
+        } else {
+            self.base.list(directory)?
         };
         listed.retain(|entry| !self.is_hidden(&format!("{directory}/{}", entry.name)));
         let prefix = format!("{directory}/");

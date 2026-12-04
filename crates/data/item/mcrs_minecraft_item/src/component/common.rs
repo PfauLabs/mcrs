@@ -603,9 +603,10 @@ impl Decode<'_> for MobEffectDetails {
         let ambient = bool::decode(r)?;
         let show_particles = bool::decode(r)?;
         let show_icon = bool::decode(r)?;
-        let hidden_effect = match bool::decode(r)? {
-            true => Some(Box::new(nested(|| MobEffectDetails::decode(r))?)),
-            false => None,
+        let hidden_effect = if bool::decode(r)? {
+            Some(Box::new(nested(|| MobEffectDetails::decode(r))?))
+        } else {
+            None
         };
         Ok(MobEffectDetails {
             amplifier: amplifier as i8,

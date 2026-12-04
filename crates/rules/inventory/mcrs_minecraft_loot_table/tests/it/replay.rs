@@ -379,9 +379,10 @@ impl<'de> Visitor<'de> for TypeNamesVisitor {
             if key == "type"
                 && let Some(text) = value.text
             {
-                names.push(match text.contains(':') {
-                    true => text,
-                    false => format!("minecraft:{text}"),
+                names.push(if text.contains(':') {
+                    text
+                } else {
+                    format!("minecraft:{text}")
                 });
             }
             names.extend(value.names);
@@ -476,9 +477,10 @@ fn source_file<T: serde::de::DeserializeOwned>(case: &Case) -> T {
 
 fn without_problems<T>(baker: &mut ConditionBaker, baked: T) -> Result<T, String> {
     let problems: Vec<_> = baker.drain_problems().collect();
-    match problems.is_empty() {
-        true => Ok(baked),
-        false => Err(format!("bake problems {problems:?}")),
+    if problems.is_empty() {
+        Ok(baked)
+    } else {
+        Err(format!("bake problems {problems:?}"))
     }
 }
 
@@ -559,16 +561,19 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
                 .expect("the context of the case");
             let expected: Vec<Option<ItemStack>> = expected
                 .iter()
-                .map(|stack| match stack.patch.contains(STORED_ENCHANTMENTS) {
-                    true => decode(
-                        &SavedStack {
-                            item: stack.item.clone(),
-                            count: stack.count,
-                            patch: "{}".to_owned(),
-                        },
-                        replay,
-                    ),
-                    false => decode(stack, replay),
+                .map(|stack| {
+                    if stack.patch.contains(STORED_ENCHANTMENTS) {
+                        decode(
+                            &SavedStack {
+                                item: stack.item.clone(),
+                                count: stack.count,
+                                patch: "{}".to_owned(),
+                            },
+                            replay,
+                        )
+                    } else {
+                        decode(stack, replay)
+                    }
                 })
                 .collect();
             (!exact_stacks(&stacks, &expected))
@@ -605,9 +610,10 @@ fn differences(index: usize, case: &Case, replay: &Replay) -> Result<(), String>
         return Err(difference);
     }
     let after = [random.next_java_long(), random.next_java_long()];
-    match after == case.after {
-        true => Ok(()),
-        false => Err(format!("generator {after:?}, expected {:?}", case.after)),
+    if after == case.after {
+        Ok(())
+    } else {
+        Err(format!("generator {after:?}, expected {:?}", case.after))
     }
 }
 

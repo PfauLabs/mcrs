@@ -333,9 +333,10 @@ fn loot_num_015_drawing_types_take_their_draws() {
         assert_eq!(random, expected, "the draws of seed {seed}");
 
         let mut expected = XoroshiroRandom::new(seed);
-        let value = match expected.next_f32() < 0.5 {
-            true => bounded(&mut expected, 10).expect("a bound of 10"),
-            false => 100,
+        let value = if expected.next_f32() < 0.5 {
+            bounded(&mut expected, 10).expect("a bound of 10")
+        } else {
+            100
         };
         let mut random = XoroshiroRandom::new(seed);
         assert_eq!(
@@ -492,9 +493,10 @@ static PACK: LazyLock<(Registries, NamedEntries, Vec<NamedIssue>)> = LazyLock::n
     for (chain, length) in [("chain64", 64), ("chain65", 65), ("chain66", 66)] {
         for member in 0..length {
             let next = member + 1;
-            let text = match next == length {
-                true => r#"{"type": "minecraft:survives_explosion"}"#.to_owned(),
-                false => format!(r#"{{"type": "minecraft:inverted", "term": "t:{chain}/{next}"}}"#),
+            let text = if next == length {
+                r#"{"type": "minecraft:survives_explosion"}"#.to_owned()
+            } else {
+                format!(r#"{{"type": "minecraft:inverted", "term": "t:{chain}/{next}"}}"#)
             };
             predicates.push((format!("{chain}/{member}"), text));
         }

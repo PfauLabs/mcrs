@@ -6,9 +6,10 @@ pub(crate) fn checked_level_based<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<LevelBasedValue, D::Error> {
     let value = LevelBasedValue::deserialize(deserializer)?;
-    match well_formed(&value) {
-        true => Ok(value),
-        false => Err(D::Error::custom("a clamped value with max <= min")),
+    if well_formed(&value) {
+        Ok(value)
+    } else {
+        Err(D::Error::custom("a clamped value with max <= min"))
     }
 }
 

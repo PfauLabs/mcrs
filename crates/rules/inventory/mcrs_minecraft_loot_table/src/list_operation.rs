@@ -30,9 +30,10 @@ pub(crate) fn at_most<'de, D: Deserializer<'de>, T: Deserialize<'de>, const MAX:
     deserializer: D,
 ) -> Result<Vec<T>, D::Error> {
     let values = Vec::deserialize(deserializer)?;
-    match values.len() <= MAX {
-        true => Ok(values),
-        false => Err(de::Error::invalid_length(values.len(), &"fewer values")),
+    if values.len() <= MAX {
+        Ok(values)
+    } else {
+        Err(de::Error::invalid_length(values.len(), &"fewer values"))
     }
 }
 
@@ -40,8 +41,9 @@ pub(crate) fn not_empty<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
     deserializer: D,
 ) -> Result<Vec<T>, D::Error> {
     let values = Vec::deserialize(deserializer)?;
-    match values.is_empty() {
-        true => Err(de::Error::invalid_length(0, &"at least one value")),
-        false => Ok(values),
+    if values.is_empty() {
+        Err(de::Error::invalid_length(0, &"at least one value"))
+    } else {
+        Ok(values)
     }
 }

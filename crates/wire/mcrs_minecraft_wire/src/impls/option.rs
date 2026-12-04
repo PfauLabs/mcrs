@@ -16,9 +16,10 @@ impl<T: Encode> Encode for Option<T> {
 
 impl<'a, T: Decode<'a>> Decode<'a> for Option<T> {
     fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        Ok(match bool::decode(r)? {
-            true => Some(T::decode(r)?),
-            false => None,
+        Ok(if bool::decode(r)? {
+            Some(T::decode(r)?)
+        } else {
+            None
         })
     }
 }

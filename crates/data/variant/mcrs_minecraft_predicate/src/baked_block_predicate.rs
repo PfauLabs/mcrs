@@ -53,9 +53,10 @@ impl BakedBlockPredicate {
                 Some(bits)
             }
         };
-        let components = match predicate.matchers.is_empty() {
-            true => ComponentTest::Absent,
-            false => ComponentTest::Unmatched,
+        let components = if predicate.matchers.is_empty() {
+            ComponentTest::Absent
+        } else {
+            ComponentTest::Unmatched
         };
         Ok(BakedBlockPredicate {
             states,

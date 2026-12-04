@@ -149,9 +149,10 @@ pub(crate) fn union(reads: impl Iterator<Item = ContextParams>) -> ContextParams
 }
 
 pub(crate) fn environment_reads(positional: bool) -> ContextParams {
-    match positional {
-        true => ContextParams::of(&[ContextParam::Origin]),
-        false => ContextParams::EMPTY,
+    if positional {
+        ContextParams::of(&[ContextParam::Origin])
+    } else {
+        ContextParams::EMPTY
     }
 }
 

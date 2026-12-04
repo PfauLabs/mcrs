@@ -27,8 +27,9 @@ fn main() -> ExitCode {
     for diagnostic in diagnostics.iter() {
         println!("{:?}: {diagnostic}", diagnostic.level());
     }
-    match diagnostics.iter().any(|d| d.level() == Level::Error) {
-        true => ExitCode::FAILURE,
-        false => ExitCode::SUCCESS,
+    if diagnostics.iter().any(|d| d.level() == Level::Error) {
+        ExitCode::FAILURE
+    } else {
+        ExitCode::SUCCESS
     }
 }

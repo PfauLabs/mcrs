@@ -611,9 +611,12 @@ mod tests {
         ids: &'static [usize],
     ) -> impl Fn(&KeySet<R>) -> Result<IdSet, String> {
         let wanted = tag_key::<R>(tag);
-        move |set| match set == &wanted {
-            true => Ok(self::set(ids)),
-            false => Err(format!("{set:?} is not #{tag}")),
+        move |set| {
+            if set == &wanted {
+                Ok(self::set(ids))
+            } else {
+                Err(format!("{set:?} is not #{tag}"))
+            }
         }
     }
 

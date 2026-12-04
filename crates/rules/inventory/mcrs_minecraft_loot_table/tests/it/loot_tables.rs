@@ -255,15 +255,16 @@ fn table_chain(chain: &str, tables: usize, rolls: &str) -> Vec<(String, String)>
     (0..tables)
         .map(|link| {
             let next = link + 1;
-            let (rolls, entry) = match next == tables {
-                true => (
+            let (rolls, entry) = if next == tables {
+                (
                     rolls.to_owned(),
                     r#"{"type": "minecraft:item", "name": "minecraft:stick"}"#.to_owned(),
-                ),
-                false => (
+                )
+            } else {
+                (
                     "1".to_owned(),
                     format!(r#"{{"type": "minecraft:loot_table", "value": "c:{chain}/{next}"}}"#),
-                ),
+                )
             };
             (
                 format!("data/c/loot_table/{chain}/{link}.json"),
@@ -278,9 +279,10 @@ fn provider_chain(chain: &str, providers: usize) -> Vec<(String, String)> {
     for link in 0..providers {
         let path = format!("data/c/context_int_provider/p{chain}/{link}.json");
         let next = link + 1;
-        let provider = match next == providers {
-            true => "1".to_owned(),
-            false => format!(r#"{{"type": "minecraft:abs", "input": "c:p{chain}/{next}"}}"#),
+        let provider = if next == providers {
+            "1".to_owned()
+        } else {
+            format!(r#"{{"type": "minecraft:abs", "input": "c:p{chain}/{next}"}}"#)
         };
         files.push((path, provider));
     }

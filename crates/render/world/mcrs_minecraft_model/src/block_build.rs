@@ -56,9 +56,10 @@ fn fluid_of(
     } else {
         ("minecraft:block/water_still", "minecraft:block/water_flow")
     };
-    let overlay = match lava {
-        true => None,
-        false => Some(sprites.intern(pack, "minecraft:block/water_overlay")?),
+    let overlay = if lava {
+        None
+    } else {
+        Some(sprites.intern(pack, "minecraft:block/water_overlay")?)
     };
     Ok(Some(Fluid {
         lava,

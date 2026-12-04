@@ -64,9 +64,10 @@ fn target(variant: &mut syn::Variant) -> Result<Target> {
             continue;
         }
         attr.parse_nested_meta(|meta| {
-            target = match meta.path.is_ident("id") {
-                true => Target::Id(meta.value()?.parse()?),
-                false => Target::Entry(meta.path.require_ident()?.clone()),
+            target = if meta.path.is_ident("id") {
+                Target::Id(meta.value()?.parse()?)
+            } else {
+                Target::Entry(meta.path.require_ident()?.clone())
             };
             Ok(())
         })?;
@@ -109,9 +110,10 @@ pub(crate) fn dispatch(
     let (impl_generics, ty_generics, where_clause) = input.generics.split_for_impl();
     let de = param_bounds(&input, quote!(::serde::Deserialize<'de>));
     let ser = param_bounds(&input, quote!(::serde::Serialize));
-    let (codec_generics, codec_type) = match named {
-        true => (quote!(), quote!(#name<#krate::Named>)),
-        false => (quote!(#impl_generics), quote!(#name #ty_generics)),
+    let (codec_generics, codec_type) = if named {
+        (quote!(), quote!(#name<#krate::Named>))
+    } else {
+        (quote!(#impl_generics), quote!(#name #ty_generics))
     };
     let predicates = |extra: &[WherePredicate]| {
         if named {

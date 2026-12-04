@@ -252,9 +252,10 @@ impl RootPacks {
                     continue;
                 }
             };
-            let directory = match standard {
-                true => PackDirectory::Standard(root),
-                false => PackDirectory::Local(root),
+            let directory = if standard {
+                PackDirectory::Standard(root)
+            } else {
+                PackDirectory::Local(root)
             };
             packs.directories.insert(pack.id().to_owned(), directory);
             packs.available.push(pack);
@@ -358,9 +359,10 @@ fn read_tree(
     for (path, relative) in walk(source, directory, extension)? {
         let in_pack = format!("{in_pack}/{relative}");
         if !files.holds_value(pack, &in_pack) {
-            let bytes = match needs(&relative) {
-                true => source.read(&path)?,
-                false => Vec::new(),
+            let bytes = if needs(&relative) {
+                source.read(&path)?
+            } else {
+                Vec::new()
             };
             files.insert(pack, in_pack, bytes);
         }

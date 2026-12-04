@@ -30,9 +30,10 @@ pub struct TagEntry {
 impl serde::Serialize for TagEntry {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
-        let reference = match self.tag {
-            true => format!("#{}", self.id),
-            false => self.id.to_string(),
+        let reference = if self.tag {
+            format!("#{}", self.id)
+        } else {
+            self.id.to_string()
         };
         if self.required {
             serializer.serialize_str(&reference)
@@ -294,18 +295,20 @@ fn fail_absent_members(
     } in nodes
     {
         for (member, pack) in members.iter() {
-            let resolves = match member.tag {
-                true => tag_target(index, member).is_some(),
-                false => names.get(member.id.as_location()).is_some(),
+            let resolves = if member.tag {
+                tag_target(index, member).is_some()
+            } else {
+                names.get(member.id.as_location()).is_some()
             };
             if !member.required || resolves {
                 continue;
             }
             *failed = true;
             let miss = missing(name, member, pack_id(stack, *pack));
-            match member.tag || !absent_elements_fail_load {
-                true => misses.push(miss),
-                false => unresolved.push(miss),
+            if member.tag || !absent_elements_fail_load {
+                misses.push(miss);
+            } else {
+                unresolved.push(miss);
             }
         }
     }
