@@ -255,8 +255,7 @@ const CLIENT_USABLE_PACKAGES: [&str; 3] = [
     "mcrs_minecraft_player_holders",
 ];
 
-const SERVER_ONLY_PACKAGES: [&str; 4] = [
-    "mcrs_minecraft_engine",
+const SERVER_ONLY_PACKAGES: [&str; 3] = [
     "mcrs_minecraft_engine_server",
     "mcrs_minecraft_save",
     "mcrs_minecraft_server",

@@ -4191,7 +4191,6 @@ dependencies = [
  "mcrs_minecraft_console",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_environment",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_server",
  "mcrs_minecraft_engine_shared",
@@ -4581,7 +4580,6 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_environment",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_registries",
@@ -5214,17 +5212,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_engine"
-version = "0.5.8"
-dependencies = [
- "bevy_app",
- "bevy_ecs",
- "mcrs_minecraft_engine_edge",
- "mcrs_minecraft_engine_host",
- "mcrs_minecraft_engine_player",
-]
-
-[[package]]
 name = "mcrs_minecraft_engine_attributes"
 version = "0.5.8"
 dependencies = [
@@ -5698,7 +5685,6 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_edge",
  "mcrs_minecraft_engine_host",
@@ -6351,7 +6337,6 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_damage",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_inventory_click",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -7441,7 +7426,6 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_environment",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_attributes",
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_brain",
@@ -7908,7 +7892,6 @@ dependencies = [
  "bevy_tasks",
  "glam",
  "mcrs_engine_muxer",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_item",
@@ -7944,7 +7927,6 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_core",
- "mcrs_minecraft_engine",
  "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_world",
  "mcrs_minecraft_heightmap",

@@ -1,8 +1,10 @@
 #![recursion_limit = "2048"]
 
 pub mod configuration;
+mod between_ticks;
 mod data_pack;
 mod dimension_worlds_plugin;
+mod engine_plugin;
 mod join_sources;
 mod keep_alive;
 pub mod login;
@@ -18,8 +20,10 @@ mod status;
 mod world_open_error;
 pub mod world_options;
 
+pub use between_ticks::{drain_dim_despawn_queue, drain_dim_spawn_queue, take_dim_outputs};
 pub use data_pack::{DataPack, DataPackError};
 pub use dimension_worlds_plugin::DimensionWorldsPlugin;
+pub use engine_plugin::EnginePlugin;
 pub use login::NetworkCompressionThreshold;
 pub use loopback_ops::ServerProfile;
 pub use mcrs_engine_link::Placement;

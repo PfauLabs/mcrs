@@ -20,7 +20,6 @@ mcrs_minecraft_chat_server.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_command_engine.workspace = true
 mcrs_minecraft_vanilla_command.workspace = true
-mcrs_minecraft_engine.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
@@ -114,7 +113,7 @@ mcrs_minecraft_region_disk.workspace = true
 mcrs_engine_store.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_engine_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_engine = { workspace = true, features = ["world-access"] }
+mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_edge = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_host = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_block = { workspace = true, features = ["world-access"] }

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use bevy_app::{App, AppExit, Plugin, PreStartup};
 use bevy_math::DVec3;
-use mcrs_minecraft_engine::EnginePlugin;
+use crate::engine_plugin::EnginePlugin;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
 use mcrs_minecraft_engine_host::{
     ChunkRecordCompression, RecordCompression, SynchronousChunkWrites, SynchronousWrites,
