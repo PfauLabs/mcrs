@@ -1,10 +1,10 @@
-use super::{Sample, entry};
 use crate::Text;
 use crate::component::{
     BundleContents, ChargedProjectiles, Container, CustomName, Damage, MaxStackSize,
     PotDecorations, SulfurCubeContent, Unbreakable, UseRemainder,
 };
 use crate::data_component_type_keys::DataComponentType;
+use crate::harness::{Sample, entry};
 use crate::patch::ComponentPatch;
 use crate::stack::Template;
 use mcrs_minecraft_core::codec;

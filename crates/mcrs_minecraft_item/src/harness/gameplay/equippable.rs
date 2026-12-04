@@ -1,5 +1,5 @@
-use super::{Sample, list_set, one_set, tag_set};
 use crate::component::{EquipmentSlot, Equippable};
+use crate::harness::{Sample, list_set, one_set, tag_set};
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, STRING_ID};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;

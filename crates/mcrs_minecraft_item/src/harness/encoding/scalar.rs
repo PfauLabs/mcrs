@@ -1,10 +1,10 @@
-use super::Sample;
 use crate::component::common::RgbInt;
 use crate::component::{
     AdditionalTradeCost, Damage, DyedColor, Enchantable, EnchantmentGlintOverride, MapId,
     MaxDamage, MaxStackSize, MinimumAttackCharge, OminousBottleAmplifier, PotionDurationScale,
     RepairCost, VillagerFood,
 };
+use crate::harness::Sample;
 use mcrs_minecraft_core::codec;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, INT_ID};
 

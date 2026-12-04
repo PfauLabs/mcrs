@@ -1,9 +1,9 @@
-use super::{Sample, list_set, one_set, tag_set};
 use crate::component::combat::{is_default_reductions, is_ten};
 use crate::component::{
     BlocksAttacks, DamageReduction, ItemDamageFunction, KineticCondition, KineticWeapon,
     PiercingWeapon, is_zero,
 };
+use crate::harness::{Sample, list_set, one_set, tag_set};
 use mcrs_minecraft_core::codec;
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;

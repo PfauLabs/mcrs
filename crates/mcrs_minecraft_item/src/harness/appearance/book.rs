@@ -1,7 +1,7 @@
-use super::Sample;
 use crate::Text;
 use crate::component::common::{BoundedString, Filterable};
 use crate::component::{WritableBookContent, WrittenBookContent};
+use crate::harness::Sample;
 use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_core::codec;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, INT_ID, LIST_ID, STRING_ID};

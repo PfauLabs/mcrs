@@ -1,9 +1,9 @@
-use super::Sample;
 use crate::component::{
     AxolotlVariant, DyeColor, FoxVariant, HorseVariant, LlamaVariant, MapPostProcessing,
     MooshroomVariant, ParrotVariant, RabbitVariant, Rarity, SalmonSize, SwingAnimation,
     SwingAnimationKind, TropicalFishPattern,
 };
+use crate::harness::Sample;
 use mcrs_minecraft_core::codec::{Bounded, is_default};
 use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, STRING_ID};
 

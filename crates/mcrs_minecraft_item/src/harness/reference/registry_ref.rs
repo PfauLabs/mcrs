@@ -1,4 +1,3 @@
-use super::{Sample, entry, list_set, one_set, tag_set};
 use crate::component::common::is_one;
 use crate::component::registry_ref::is_default_mining_speed;
 use crate::component::{
@@ -6,6 +5,7 @@ use crate::component::{
     MAX_MOB_VISIBILITY, MobVisibility, ProvidesBannerPatterns, Repairable, StewEntry,
     StoredEnchantments, SuspiciousStewEffects, Tool, ToolRule,
 };
+use crate::harness::{Sample, entry, list_set, one_set, tag_set};
 use mcrs_minecraft_core::codec::Bounded;
 use mcrs_minecraft_nbt::{COMPOUND_ID, FLOAT_ID, INT_ID, LIST_ID, STRING_ID};
 use mcrs_minecraft_registries::IdSet;
@@ -218,7 +218,7 @@ registry_key_component_samples! {
     BlockTransformerRef ["axe", "shovel"],
 }
 
-pub(super) fn holder_set_tag<T>(set: &IdSet<T>) -> u8 {
+pub(in crate::harness) fn holder_set_tag<T>(set: &IdSet<T>) -> u8 {
     match set {
         IdSet::List(entries) if entries.len() != 1 => LIST_ID,
         _ => STRING_ID,

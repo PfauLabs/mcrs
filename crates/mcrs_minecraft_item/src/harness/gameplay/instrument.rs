@@ -1,7 +1,7 @@
-use super::{Sample, entry};
 use crate::Text;
 use crate::component::common::WireRef;
 use crate::component::{Instrument, InstrumentValue, JukeboxPlayable};
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_core::codec::{self, is_default};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;

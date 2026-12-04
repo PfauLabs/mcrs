@@ -1,5 +1,5 @@
-use super::Sample;
 use crate::component::{GlobalPos, LodestoneTracker};
+use crate::harness::Sample;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, INT_ARRAY_ID, STRING_ID};
 use mcrs_voxel::BlockPos;
 

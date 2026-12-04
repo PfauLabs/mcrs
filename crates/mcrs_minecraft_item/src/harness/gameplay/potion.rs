@@ -1,6 +1,6 @@
-use super::{Sample, entry};
 use crate::component::PotionContents;
 use crate::component::common::{MobEffectDetails, MobEffectInstance};
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, LIST_ID, STRING_ID};
 
 impl Sample for PotionContents {

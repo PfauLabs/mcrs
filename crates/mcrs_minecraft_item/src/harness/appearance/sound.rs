@@ -1,5 +1,5 @@
-use super::Sample;
 use crate::component::BreakSound;
+use crate::harness::Sample;
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::{Sound, SoundEventValue};

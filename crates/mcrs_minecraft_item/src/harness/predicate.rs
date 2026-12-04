@@ -1,4 +1,4 @@
-use super::registry_ref::holder_set_tag;
+use super::reference::holder_set_tag;
 use super::{Sample, entry, list_set, one_set, tag_set};
 use crate::Text;
 use crate::component::fireworks::FireworkShape;

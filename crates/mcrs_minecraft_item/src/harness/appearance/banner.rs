@@ -1,6 +1,6 @@
-use super::{Sample, entry};
 use crate::component::enums::DyeColor;
 use crate::component::{BannerLayer, BannerPatterns};
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;

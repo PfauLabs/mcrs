@@ -1,5 +1,5 @@
-use super::Sample;
 use crate::component::{BrewingFuel, Compostable, CookingFuel, ResolvableFloat, ResolvableInt};
+use crate::harness::Sample;
 use mcrs_minecraft_nbt::{COMPOUND_ID, FLOAT_ID, INT_ID, STRING_ID};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 

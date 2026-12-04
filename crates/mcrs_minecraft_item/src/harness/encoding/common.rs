@@ -1,9 +1,9 @@
-use super::Sample;
 use crate::component::{
     AttackAnimation, BaseColor, CatCollar, CreativeSlotLock, CushionColor, Dye, DyeColor, Glider,
     IntangibleProjectile, InteractAnimation, SheepColor, ShulkerColor, SwingAnimation,
     TropicalFishBaseColor, TropicalFishPatternColor, Unbreakable, Waxed, WolfCollar,
 };
+use crate::harness::Sample;
 
 macro_rules! transparent_newtype_samples {
     ($($ty:ident($inner:ty)),* $(,)?) => {$(

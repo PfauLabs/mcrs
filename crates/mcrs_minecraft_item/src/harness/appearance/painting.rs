@@ -1,6 +1,6 @@
-use super::{Sample, entry};
 use crate::component::PaintingVariant;
 use crate::component::common::WireRef;
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_registries::Ref;
 
 impl Sample for PaintingVariant {

@@ -1,10 +1,10 @@
-use super::Sample;
 use crate::Text;
 use crate::component::enums::DyeColor;
 use crate::component::{
     CustomName, ItemModel, ItemName, Lore, NoteBlockSound, SignText, SignTextBack, SignTextFront,
     TooltipStyle,
 };
+use crate::harness::Sample;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::IntoText;
 

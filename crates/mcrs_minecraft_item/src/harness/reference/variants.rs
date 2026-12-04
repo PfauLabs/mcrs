@@ -1,10 +1,10 @@
 use super::registry_ref::registry_key_component_samples;
-use super::{Sample, entry};
 use crate::component::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, ProvidesPotteryPattern, VillagerVariant,
     WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
+use crate::harness::{Sample, entry};
 
 registry_key_component_samples! {
     VillagerVariant ["plains", "desert"],

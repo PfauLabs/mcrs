@@ -1,7 +1,7 @@
-use super::{Sample, entry, list_set, one_set};
 use crate::component::common::{ItemUseAnimation, MobEffectDetails, MobEffectInstance};
 use crate::component::consume::is_eat;
 use crate::component::{Consumable, ConsumeEffect, DeathProtection, is_consume_seconds_default};
+use crate::harness::{Sample, entry, list_set, one_set};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::SoundEventValue;
@@ -70,37 +70,52 @@ impl Sample for DeathProtection {
     }
 }
 
-fn every_consume_effect() -> Vec<ConsumeEffect> {
-    let effect = |path: &str, details: MobEffectDetails| MobEffectInstance {
+fn effect(path: &str, details: MobEffectDetails) -> MobEffectInstance {
+    MobEffectInstance {
         id: entry(path),
         details,
-    };
+    }
+}
+
+fn speed_effect() -> MobEffectInstance {
+    effect(
+        "speed",
+        MobEffectDetails {
+            amplifier: 1,
+            duration: 100,
+            ..Default::default()
+        },
+    )
+}
+
+fn slowness_effect() -> MobEffectInstance {
+    effect(
+        "slowness",
+        MobEffectDetails {
+            duration: 20,
+            ambient: true,
+            show_particles: false,
+            show_icon: false,
+            hidden_effect: Some(Box::new(MobEffectDetails {
+                duration: 5,
+                ..Default::default()
+            })),
+            ..Default::default()
+        },
+    )
+}
+
+fn ding_sound() -> SoundEventValue {
+    SoundEventValue {
+        sound_id: rl!("mcrs:ding").to_buf(),
+        range: None,
+    }
+}
+
+fn every_consume_effect() -> Vec<ConsumeEffect> {
     vec![
         ConsumeEffect::ApplyEffects {
-            effects: vec![
-                effect(
-                    "speed",
-                    MobEffectDetails {
-                        amplifier: 1,
-                        duration: 100,
-                        ..Default::default()
-                    },
-                ),
-                effect(
-                    "slowness",
-                    MobEffectDetails {
-                        duration: 20,
-                        ambient: true,
-                        show_particles: false,
-                        show_icon: false,
-                        hidden_effect: Some(Box::new(MobEffectDetails {
-                            duration: 5,
-                            ..Default::default()
-                        })),
-                        ..Default::default()
-                    },
-                ),
-            ],
+            effects: vec![speed_effect(), slowness_effect()],
             probability: 0.5,
         },
         ConsumeEffect::RemoveEffects {
@@ -118,10 +133,7 @@ fn every_consume_effect() -> Vec<ConsumeEffect> {
             sound: Ref::Id(SoundEvent::EntityItemBreak.id()),
         },
         ConsumeEffect::PlaySound {
-            sound: Ref::Inline(Arc::new(SoundEventValue {
-                sound_id: rl!("mcrs:ding").to_buf(),
-                range: None,
-            })),
+            sound: Ref::Inline(Arc::new(ding_sound())),
         },
     ]
 }

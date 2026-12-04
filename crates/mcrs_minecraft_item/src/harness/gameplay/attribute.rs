@@ -1,9 +1,9 @@
-use super::{Sample, entry};
 use crate::Text;
 use crate::component::common::EquipmentSlotGroup;
 use crate::component::{
     AttributeDisplay, AttributeEntry, AttributeModifierValue, AttributeModifiers,
 };
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_nbt::LIST_ID;
 use mcrs_minecraft_resource::{ResourceLocation, rl};

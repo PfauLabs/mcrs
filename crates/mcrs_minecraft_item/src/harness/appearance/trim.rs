@@ -1,6 +1,6 @@
-use super::{Sample, entry};
 use crate::Text;
 use crate::component::{ProvidesTrimMaterial, Trim, TrimMaterial, TrimMaterialRef, TrimPattern};
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
 use std::sync::Arc;

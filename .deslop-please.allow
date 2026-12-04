@@ -222,7 +222,6 @@ shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
 shallow-module mcrs_minecraft_gui_primitives
 shallow-module mcrs_minecraft_gui_scene
-shallow-module mcrs_minecraft_item::harness
 shallow-module mcrs_minecraft_item_entity
 shallow-module mcrs_minecraft_menu_geometry
 shallow-module mcrs_minecraft_numeric
@@ -311,7 +310,6 @@ wide-directory crates/mcrs_minecraft_inventory_client/src/
 wide-directory crates/mcrs_minecraft_inventory_server/src/
 wide-directory crates/mcrs_minecraft_item/src/
 wide-directory crates/mcrs_minecraft_item/src/component/
-wide-directory crates/mcrs_minecraft_item/src/harness/
 wide-directory crates/mcrs_minecraft_item_component/src/
 wide-directory crates/mcrs_minecraft_item_stack/src/
 wide-directory crates/mcrs_minecraft_item_tooltip/src/

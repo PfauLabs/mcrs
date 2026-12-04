@@ -1,8 +1,8 @@
-use super::Sample;
 use crate::component::{
     BucketEntityData, ContainerLoot, CustomData, DebugStickState, MapDecoration, MapDecorations,
     Recipes,
 };
+use crate::harness::Sample;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_loot::loot::LootTable;
 use mcrs_minecraft_nbt::compound::NbtCompound;
