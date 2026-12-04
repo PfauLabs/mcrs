@@ -262,14 +262,15 @@ impl Baker<'_, '_> {
             .as_ref()
             .map(|condition| self.condition(condition, &format!("{path}.condition")));
         let kind = match &file.kind {
-            EntryKindFile::Item { name } => match self.lookup::<Item>(name.as_location()) {
-                Some(item) => EntryKind::Item(Kind(item.number())),
-                None => {
+            EntryKindFile::Item { name } => {
+                if let Some(item) = self.lookup::<Item>(name.as_location()) {
+                    EntryKind::Item(Kind(item.number()))
+                } else {
                     self.problems
                         .push((path.to_owned(), LootProblem::UnknownItem(name.to_string())));
                     EntryKind::Empty
                 }
-            },
+            }
             EntryKindFile::Tag { items, expand } => {
                 let members = self.items(items, path);
                 if *expand {

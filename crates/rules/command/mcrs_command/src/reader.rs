@@ -146,17 +146,16 @@ impl<'a> Reader<'a> {
         if token.is_empty() {
             return Err(SyntaxError::library(expected, self.cursor));
         }
-        match token
+        if let Some(value) = token
             .text(self.input)
             .parse()
             .ok()
             .filter(|&value| accept(value))
         {
-            Some(value) => Ok(value),
-            None => {
-                self.cursor = token.start;
-                Err(SyntaxError::library(invalid(token), token.start))
-            }
+            Ok(value)
+        } else {
+            self.cursor = token.start;
+            Err(SyntaxError::library(invalid(token), token.start))
         }
     }
 

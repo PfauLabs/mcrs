@@ -297,13 +297,12 @@ impl Generator<'_> {
         layout: &EntryInputs,
     ) -> Result<(), PoseProgramError> {
         let body = &mut String::new();
-        let weight = match layout.weight {
-            Some(value) => format!("input_value(ctx, {value}u)"),
-            None => {
-                let entry = self.scalar(weight, "0.0", "0.0", &clip.identifier)?;
-                let blend = self.scalar(&clip.blend_weight, "0.0", "0.0", &clip.identifier)?;
-                format!("({entry}) * ({blend})")
-            }
+        let weight = if let Some(value) = layout.weight {
+            format!("input_value(ctx, {value}u)")
+        } else {
+            let entry = self.scalar(weight, "0.0", "0.0", &clip.identifier)?;
+            let blend = self.scalar(&clip.blend_weight, "0.0", "0.0", &clip.identifier)?;
+            format!("({entry}) * ({blend})")
         };
         let _ = writeln!(body, "    // {}", clip.identifier);
         let _ = writeln!(body, "    {{\n    let w = {weight};");

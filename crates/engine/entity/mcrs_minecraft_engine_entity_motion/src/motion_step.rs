@@ -221,32 +221,29 @@ fn step<W: CollisionWorld>(
     let cache = (!held)
         .then(|| SectionCache::cover(pass.world, start.position))
         .filter(|cache| loaded(cache, start.position));
-    let changed = match cache {
-        Some(cache) => {
-            let changed = simulate(
-                &at,
-                &cache,
-                motion,
-                outcome.reborrow(),
-                pass,
-                scratch,
-                actions,
-            );
-            if let Some(expiry) = expire(&at, motion, vitals) {
-                pass.expired.scope(|queue| queue.push(expiry));
-            }
-            changed
+    let changed = if let Some(cache) = cache {
+        let changed = simulate(
+            &at,
+            &cache,
+            motion,
+            outcome.reborrow(),
+            pass,
+            scratch,
+            actions,
+        );
+        if let Some(expiry) = expire(&at, motion, vitals) {
+            pass.expired.scope(|queue| queue.push(expiry));
         }
-        None => {
-            if at.wake {
-                motion.rest = Rest::Awake;
-            }
-            let turned = turned(&at, motion);
-            if external || turned {
-                pass.moved(entity);
-            }
-            turned
+        changed
+    } else {
+        if at.wake {
+            motion.rest = Rest::Awake;
         }
+        let turned = turned(&at, motion);
+        if external || turned {
+            pass.moved(entity);
+        }
+        turned
     };
     let row = at.own.and_then(|own| {
         motion.last_path = MovePath {

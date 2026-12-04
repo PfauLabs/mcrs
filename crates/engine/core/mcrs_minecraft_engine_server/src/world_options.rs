@@ -184,13 +184,12 @@ fn open_world(
         }
         Err(error) => return Err(error.into()),
     };
-    let mut level = match level {
-        Some(level) => level,
-        None => {
-            let level = new_level(dir, new_world.game_mode);
-            write_level_dat(dir, &level)?;
-            level
-        }
+    let mut level = if let Some(level) = level {
+        level
+    } else {
+        let level = new_level(dir, new_world.game_mode);
+        write_level_dat(dir, &level)?;
+        level
     };
     let first_start = !level.initialized;
     if first_start {

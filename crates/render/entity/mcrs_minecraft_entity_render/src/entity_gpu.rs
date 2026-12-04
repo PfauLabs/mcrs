@@ -496,33 +496,30 @@ impl EntityGpu {
         sampler: &wgpu::Sampler,
     ) {
         let tables = self.draw_tables();
-        match &mut self.figure {
-            Some(figure) => {
-                if figure.targets != targets {
-                    figure.retarget(device, &self.layouts, tables, targets);
-                }
-                figure.bind_lightmap(device, lightmap, sampler);
+        if let Some(figure) = &mut self.figure {
+            if figure.targets != targets {
+                figure.retarget(device, &self.layouts, tables, targets);
             }
-            None => {
-                let frame = FrameBuffers::new(
-                    device,
-                    self.figure_capacities,
-                    1,
-                    self.pipelines.definitions.len(),
-                    self.arrays.len(),
-                );
-                let binds = self.binds_of(device, &frame);
-                self.figure = Some(FigureGpu::new(
-                    device,
-                    &self.layouts,
-                    frame,
-                    binds,
-                    tables,
-                    targets,
-                    lightmap,
-                    sampler,
-                ));
-            }
+            figure.bind_lightmap(device, lightmap, sampler);
+        } else {
+            let frame = FrameBuffers::new(
+                device,
+                self.figure_capacities,
+                1,
+                self.pipelines.definitions.len(),
+                self.arrays.len(),
+            );
+            let binds = self.binds_of(device, &frame);
+            self.figure = Some(FigureGpu::new(
+                device,
+                &self.layouts,
+                frame,
+                binds,
+                tables,
+                targets,
+                lightmap,
+                sampler,
+            ));
         }
     }
 

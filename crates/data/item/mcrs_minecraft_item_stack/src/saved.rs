@@ -1185,12 +1185,11 @@ impl<L: NameLookup> Reader<'_, L> {
         &self,
         tag: &NbtTag,
     ) -> Result<RegistryValue<InstrumentId, InlineInstrument>, SavedError> {
-        let map = match tag {
-            NbtTag::Compound(map) => map,
-            _ => {
-                let id = self.entry(NameTable::Instrument, self.identifier(tag)?)?;
-                return Ok(RegistryValue::Reference(InstrumentId(id)));
-            }
+        let map = if let NbtTag::Compound(map) = tag {
+            map
+        } else {
+            let id = self.entry(NameTable::Instrument, self.identifier(tag)?)?;
+            return Ok(RegistryValue::Reference(InstrumentId(id)));
         };
         let use_duration = self.float(self.necessary(map, "use_duration")?)?;
         let range = self.float(self.necessary(map, "range")?)?;

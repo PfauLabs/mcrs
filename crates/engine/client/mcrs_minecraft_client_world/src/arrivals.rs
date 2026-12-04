@@ -96,15 +96,14 @@ impl Arrivals {
 
     fn enter(&mut self, registries: &Registries, spawn: &PlayerSpawnInfo) {
         let current = CurrentDimension::of(spawn);
-        match dimension_of(registries, &current) {
-            Some(dimension) => {
-                self.extent = Some(dimension.extent);
-                self.queue.push_back(Arrival::Enter(dimension));
-            }
-            None => error!(
+        if let Some(dimension) = dimension_of(registries, &current) {
+            self.extent = Some(dimension.extent);
+            self.queue.push_back(Arrival::Enter(dimension));
+        } else {
+            error!(
                 "dimension type {} has no extent: columns have nowhere to sit",
                 spawn.dimension_type_id.number()
-            ),
+            );
         }
     }
 

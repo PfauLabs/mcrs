@@ -911,40 +911,37 @@ fn compile_elements(
                         legacy: *legacy,
                     };
                     let key = (processors, kind);
-                    let chain = match chains.iter().find(|(k, _)| *k == key) {
-                        Some((_, chain)) => Some(Arc::clone(chain)),
-                        None => {
-                            let list = match processors {
-                                Holder::Reference(id) => {
-                                    corpus.processor_lists.get(id).ok_or_else(|| {
-                                        within(FeatureCompileError::UnknownProcessorList(
-                                            id.clone(),
-                                        ))
-                                    })?
-                                }
-                                Holder::Inline(list) => list,
-                            };
-                            match compile_chain(
-                                processor_list(list),
-                                kind,
-                                resolver,
-                                resolver.world_seed,
-                            ) {
-                                Ok(chain) => {
-                                    let chain = Arc::new(chain);
-                                    chains.push((key, Arc::clone(&chain)));
-                                    Some(chain)
-                                }
-                                Err(error) if error.is_unsupported() => {
-                                    tracing::warn!(
-                                        element = index,
-                                        %error,
-                                        "the pool element places nothing"
-                                    );
-                                    None
-                                }
-                                Err(error) => return Err(within(error)),
+                    let chain = if let Some((_, chain)) = chains.iter().find(|(k, _)| *k == key) {
+                        Some(Arc::clone(chain))
+                    } else {
+                        let list = match processors {
+                            Holder::Reference(id) => {
+                                corpus.processor_lists.get(id).ok_or_else(|| {
+                                    within(FeatureCompileError::UnknownProcessorList(id.clone()))
+                                })?
                             }
+                            Holder::Inline(list) => list,
+                        };
+                        match compile_chain(
+                            processor_list(list),
+                            kind,
+                            resolver,
+                            resolver.world_seed,
+                        ) {
+                            Ok(chain) => {
+                                let chain = Arc::new(chain);
+                                chains.push((key, Arc::clone(&chain)));
+                                Some(chain)
+                            }
+                            Err(error) if error.is_unsupported() => {
+                                tracing::warn!(
+                                    element = index,
+                                    %error,
+                                    "the pool element places nothing"
+                                );
+                                None
+                            }
+                            Err(error) => return Err(within(error)),
                         }
                     };
                     CompiledElement::Single {

@@ -16,9 +16,10 @@ pub(crate) fn apply_next<E: Send + Sync + 'static>(worlds: &mut Worlds<'_>) {
         .world_mut()
         .get_resource_mut::<EffectQueue<E>>()
         .and_then(|mut queue| Some((queue.apply, queue.values.pop_front()?)));
-    match next {
-        Some((apply, effect)) => apply(worlds, effect),
-        None => tracing::error!("a command effect is not in the queue of its world"),
+    if let Some((apply, effect)) = next {
+        apply(worlds, effect);
+    } else {
+        tracing::error!("a command effect is not in the queue of its world");
     }
 }
 

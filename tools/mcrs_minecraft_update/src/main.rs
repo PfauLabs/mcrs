@@ -327,12 +327,11 @@ fn keys_files(
 ) -> Result<keys::Files, String> {
     let stored = root.join(REPORTS);
     let read;
-    let names = match names {
-        Some(names) => names,
-        None => {
-            read = names::read(&stored.join(NAMES_FILE))?;
-            &read
-        }
+    let names = if let Some(names) = names {
+        names
+    } else {
+        read = names::read(&stored.join(NAMES_FILE))?;
+        &read
     };
     let registries = registries::read(&stored.join("registries.json"))?;
     let above = keys::above_catalog(root, owners::OWNERS, dirs)?;

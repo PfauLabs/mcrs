@@ -166,12 +166,11 @@ impl Knobs {
         let Some(spec) = self.knob("ARENA") else {
             return default;
         };
-        match numbers::<usize>(spec)[..] {
-            [quads, models, faces] => (quads.max(1), models.max(1), faces.max(1)),
-            _ => {
-                eprintln!("MCRS_ARENA needs three sizes in megabytes: quads,models,faces");
-                default
-            }
+        if let [quads, models, faces] = numbers::<usize>(spec)[..] {
+            (quads.max(1), models.max(1), faces.max(1))
+        } else {
+            eprintln!("MCRS_ARENA needs three sizes in megabytes: quads,models,faces");
+            default
         }
     }
 

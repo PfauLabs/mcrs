@@ -175,8 +175,8 @@ impl RenderInputs<'_> {
         let position = motion.frame_position(partial_tick);
         let alive = !data.is_dying();
         let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
-        let (body_yaw, head_yaw, walk, death_ticks, hurt_time) = match self.living {
-            Some(living) => (
+        let (body_yaw, head_yaw, walk, death_ticks, hurt_time) = if let Some(living) = self.living {
+            (
                 numeric::wrap_degrees(angle::alerp(
                     partial_tick,
                     living.previous_body_yaw,
@@ -198,15 +198,14 @@ impl RenderInputs<'_> {
                     0.0
                 },
                 living.hurt_time,
-            ),
-            None => {
-                let yaw = numeric::wrap_degrees(angle::alerp(
-                    partial_tick,
-                    motion.previous.yaw,
-                    motion.current.yaw,
-                ));
-                (yaw, yaw, WalkFrame::default(), 0.0, 0)
-            }
+            )
+        } else {
+            let yaw = numeric::wrap_degrees(angle::alerp(
+                partial_tick,
+                motion.previous.yaw,
+                motion.current.yaw,
+            ));
+            (yaw, yaw, WalkFrame::default(), 0.0, 0)
         };
         let eye_height = eye_height(self.entity, data);
         let movement = motion.movement();

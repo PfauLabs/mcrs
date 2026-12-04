@@ -1,4 +1,4 @@
-use mcrs_minecraft_lang::{FormatError, Piece, primitive_text, template_pieces};
+use mcrs_minecraft_lang::{Piece, primitive_text, template_pieces};
 use mcrs_minecraft_text::{ResolvedStyle, Text, TextContent, TextTypes, TranslateArg};
 
 use crate::drops::BedrockDrops;
@@ -123,15 +123,12 @@ fn take_run(s: &str, budget: &mut usize, drops: &mut BedrockDrops) -> Option<Str
 }
 
 fn spend_node(budget: &mut usize, drops: &mut BedrockDrops) -> bool {
-    match budget.checked_sub(1) {
-        Some(rest) => {
-            *budget = rest;
-            true
-        }
-        None => {
-            drops.truncated = true;
-            false
-        }
+    if let Some(rest) = budget.checked_sub(1) {
+        *budget = rest;
+        true
+    } else {
+        drops.truncated = true;
+        false
     }
 }
 
@@ -151,12 +148,11 @@ impl<R: BedrockServerResolver> StringWalk<'_, R> {
         view: ResolvedStyle<'a, I>,
         style: BedrockStyle,
     ) {
-        let pieces = match template_pieces(template, with.len()) {
-            Ok(pieces) => pieces,
-            Err(FormatError) => {
-                self.emit_str(template, style);
-                return;
-            }
+        let pieces = if let Ok(pieces) = template_pieces(template, with.len()) {
+            pieces
+        } else {
+            self.emit_str(template, style);
+            return;
         };
         for piece in pieces {
             match piece {

@@ -119,20 +119,19 @@ impl SlotArena {
     }
 
     pub fn allocate(&mut self) -> u32 {
-        let slot = match self.free.pop() {
-            Some(slot) => slot,
-            None => {
-                let page = self.validity.len() as u32;
-                self.validity.push(0);
-                let end = (page + 1) * PAGE_SLOTS;
-                self.ticks.resize(end as usize, TickRecord::default());
-                self.culls.resize(end as usize, CullRecord::default());
-                self.states.resize(end as usize, StateRecord::default());
-                self.inputs.resize(end as usize, InputRecord::default());
-                self.pending_index.resize(end as usize, NOT_PENDING);
-                self.free.extend((page * PAGE_SLOTS + 1..end).rev());
-                page * PAGE_SLOTS
-            }
+        let slot = if let Some(slot) = self.free.pop() {
+            slot
+        } else {
+            let page = self.validity.len() as u32;
+            self.validity.push(0);
+            let end = (page + 1) * PAGE_SLOTS;
+            self.ticks.resize(end as usize, TickRecord::default());
+            self.culls.resize(end as usize, CullRecord::default());
+            self.states.resize(end as usize, StateRecord::default());
+            self.inputs.resize(end as usize, InputRecord::default());
+            self.pending_index.resize(end as usize, NOT_PENDING);
+            self.free.extend((page * PAGE_SLOTS + 1..end).rev());
+            page * PAGE_SLOTS
         };
         if let Some(bits) = self.validity.get_mut((slot / PAGE_SLOTS) as usize) {
             *bits |= 1 << (slot % PAGE_SLOTS);

@@ -265,12 +265,11 @@ fn build_mesh(
                 continue;
             }
             let sprite = &baked.sprites[quad.sprite];
-            let slot = match sprites.iter().position(|s| s == sprite) {
-                Some(slot) => slot,
-                None => {
-                    sprites.push(sprite.clone());
-                    sprites.len() - 1
-                }
+            let slot = if let Some(slot) = sprites.iter().position(|s| s == sprite) {
+                slot
+            } else {
+                sprites.push(sprite.clone());
+                sprites.len() - 1
             };
             let ao = if baked.ambient_occlusion {
                 smooth_light::smooth(&quad.face.positions, quad.face.direction, |offset| Sample {

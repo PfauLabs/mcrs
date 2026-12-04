@@ -502,12 +502,11 @@ fn terrain_limits(view_distance: u8) -> TerrainLimits {
 
 fn server_address(knobs: &Knobs) -> Option<SocketAddr> {
     let address = knobs.server()?;
-    match address.to_socket_addrs().map(|mut a| a.next()) {
-        Ok(Some(address)) => Some(address),
-        Ok(None) | Err(_) => {
-            eprintln!("MCRS_SERVER={address}: expected <host>:<port>");
-            std::process::exit(1);
-        }
+    if let Ok(Some(address)) = address.to_socket_addrs().map(|mut a| a.next()) {
+        Some(address)
+    } else {
+        eprintln!("MCRS_SERVER={address}: expected <host>:<port>");
+        std::process::exit(1);
     }
 }
 

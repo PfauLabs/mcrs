@@ -15,14 +15,11 @@ fn expand_struct(shape: &StructShape) -> TokenStream {
     let generics = shape.lifetime.as_ref().map(|lifetime| quote!(<#lifetime>));
     let fields = shape.fields.iter().map(|field| {
         let field_name = &field.name;
-        match &field.count {
-            Some(count) => quote! {
-                ::mcrs_minecraft_bedrock_wire::encode_counted_list::<#count, _>(&self.#field_name, w)?;
-            },
-            None => quote! {
-                self.#field_name.encode(w)?;
-            },
-        }
+        if let Some(count) = &field.count { quote! {
+            ::mcrs_minecraft_bedrock_wire::encode_counted_list::<#count, _>(&self.#field_name, w)?;
+        } } else { quote! {
+            self.#field_name.encode(w)?;
+        } }
     });
     let packet = shape.id.as_ref().map(|id| {
         quote! {

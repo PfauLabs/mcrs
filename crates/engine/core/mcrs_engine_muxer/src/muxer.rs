@@ -616,14 +616,11 @@ impl<C: ReplicationCodec> Muxer<C> {
                 _ => {}
             }
         }
-        match change.subscription {
-            Some(_) => {
-                stream.viewers.insert(viewer);
-            }
-            None => {
-                stream.viewers.remove(&viewer);
-                self.forget_if_empty(tile);
-            }
+        if change.subscription.is_some() {
+            stream.viewers.insert(viewer);
+        } else {
+            stream.viewers.remove(&viewer);
+            self.forget_if_empty(tile);
         }
     }
 

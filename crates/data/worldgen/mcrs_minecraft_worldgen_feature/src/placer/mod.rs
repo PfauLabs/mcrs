@@ -205,12 +205,11 @@ pub fn set_held(
     at: BlockPos,
     entity: GeneratedBlockEntity,
 ) -> Option<GeneratedBlockEntity> {
-    match held.iter_mut().find(|held| held.position() == at) {
-        Some(slot) => Some(std::mem::replace(slot, entity)),
-        None => {
-            held.push(entity);
-            None
-        }
+    if let Some(slot) = held.iter_mut().find(|held| held.position() == at) {
+        Some(std::mem::replace(slot, entity))
+    } else {
+        held.push(entity);
+        None
     }
 }
 

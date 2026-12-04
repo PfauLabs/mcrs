@@ -154,15 +154,14 @@ impl PresetBiomeTables {
         let mut tables = Vec::new();
         let mut refused = false;
         for (name, preset) in lists {
-            let slot = match built.iter().position(|(built, _)| *built == preset) {
-                Some(slot) => slot,
-                None => {
-                    built.push((
-                        preset,
-                        MultiNoiseBiomeTable::of_preset(preset, biomes).map(Arc::new),
-                    ));
-                    built.len() - 1
-                }
+            let slot = if let Some(slot) = built.iter().position(|(built, _)| *built == preset) {
+                slot
+            } else {
+                built.push((
+                    preset,
+                    MultiNoiseBiomeTable::of_preset(preset, biomes).map(Arc::new),
+                ));
+                built.len() - 1
             };
             match &built[slot].1 {
                 Ok(table) => tables.push(Arc::clone(table)),

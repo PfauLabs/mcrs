@@ -102,17 +102,14 @@ impl Plugin for EntityRenderPlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world();
-        let passes = match (
+        let passes = if let (Some(device), Some(adapter)) = (
             world.get_resource::<RenderDevice>(),
             world.get_resource::<RenderAdapter>(),
         ) {
-            (Some(device), Some(adapter)) => {
-                RenderPath::of(device, adapter).is_full() && passes_fit(&device.limits())
-            }
-            _ => {
-                warn!("the entity plugin finished before the renderer: entities are not drawn");
-                false
-            }
+            RenderPath::of(device, adapter).is_full() && passes_fit(&device.limits())
+        } else {
+            warn!("the entity plugin finished before the renderer: entities are not drawn");
+            false
         };
         if !passes {
             info!("this device draws no entity: it cannot bind the entity passes");

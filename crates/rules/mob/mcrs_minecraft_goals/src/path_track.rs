@@ -42,19 +42,16 @@ impl PathTrack {
         self.issued = self.issued.next();
         let ticket = self.issued;
         intents.path = Some(
-            match turn.world.route(turn.view.position, BlockPos::from(target)) {
-                Some(end) => {
-                    self.route = Route::Walking;
-                    PathIntent::Walk {
-                        ticket,
-                        target: end,
-                        speed_modifier,
-                    }
+            if let Some(end) = turn.world.route(turn.view.position, BlockPos::from(target)) {
+                self.route = Route::Walking;
+                PathIntent::Walk {
+                    ticket,
+                    target: end,
+                    speed_modifier,
                 }
-                None => {
-                    self.route = Route::None;
-                    PathIntent::Clear { ticket }
-                }
+            } else {
+                self.route = Route::None;
+                PathIntent::Clear { ticket }
             },
         );
     }

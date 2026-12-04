@@ -148,45 +148,42 @@ pub(crate) fn land_stored_columns(
         };
         let found = found_chunk(answer);
         store.check_interest(column);
-        let answer = match found {
-            Some(chunk) => {
-                if generated {
-                    store.keep_provisional(column, chunk.chunk.clone());
-                }
-                let (kept, landed) = match read.produced {
-                    Produced::Yes if read.sections.is_empty() => (Some(chunk), None),
-                    Produced::Yes => (Some(chunk.clone()), Some(chunk.chunk)),
-                    Produced::No => (None, Some(chunk.chunk)),
+        let answer = if let Some(chunk) = found {
+            if generated {
+                store.keep_provisional(column, chunk.chunk.clone());
+            }
+            let (kept, landed) = match read.produced {
+                Produced::Yes if read.sections.is_empty() => (Some(chunk), None),
+                Produced::Yes => (Some(chunk.clone()), Some(chunk.chunk)),
+                Produced::No => (None, Some(chunk.chunk)),
+            };
+            if let Some(stored) = landed {
+                let landing = Landing {
+                    dim,
+                    index: &mut *section_index,
+                    random_ticks: random_ticks.as_deref_mut(),
+                    facts: &mut pending_facts,
+                    column,
+                    sections: &read.sections,
+                    from,
                 };
-                if let Some(stored) = landed {
-                    let landing = Landing {
-                        dim,
-                        index: &mut *section_index,
-                        random_ticks: random_ticks.as_deref_mut(),
-                        facts: &mut pending_facts,
-                        column,
-                        sections: &read.sections,
-                        from,
-                    };
-                    land_column(
-                        landing,
-                        stored,
-                        &mut stages,
-                        &positions,
-                        commands.reborrow(),
-                        &mut pending_heightmaps,
-                        landed_ticks.as_deref_mut(),
-                    );
-                }
-                kept.map(|chunk| match from {
-                    ReadFrom::Store => FetchedAnswer::Stored(chunk),
-                    ReadFrom::Generation => FetchedAnswer::Generated(chunk.chunk),
-                })
+                land_column(
+                    landing,
+                    stored,
+                    &mut stages,
+                    &positions,
+                    commands.reborrow(),
+                    &mut pending_heightmaps,
+                    landed_ticks.as_deref_mut(),
+                );
             }
-            None => {
-                drop_sections(&read, &mut stages);
-                Some(FetchedAnswer::Unheld)
-            }
+            kept.map(|chunk| match from {
+                ReadFrom::Store => FetchedAnswer::Stored(chunk),
+                ReadFrom::Generation => FetchedAnswer::Generated(chunk.chunk),
+            })
+        } else {
+            drop_sections(&read, &mut stages);
+            Some(FetchedAnswer::Unheld)
         };
         if read.produced == Produced::Yes
             && let Some(answer) = answer

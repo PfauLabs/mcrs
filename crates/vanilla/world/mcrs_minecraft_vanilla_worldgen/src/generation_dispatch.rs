@@ -415,16 +415,15 @@ impl Dispatcher<'_, '_> {
     ) {
         let ctx = self.ctx;
         match owed {
-            Owed::Fill => match generation.plan_fill(ctx, v, &mut self.jobs) {
-                Some(plan) => {
+            Owed::Fill => {
+                if let Some(plan) = generation.plan_fill(ctx, v, &mut self.jobs) {
                     generation.store.set_stage(v, Stage::Filling);
                     self.fills.push((v, plan));
-                }
-                None => {
+                } else {
                     generation.store.set_stage(v, Stage::Planning);
                     generation.park(v);
                 }
-            },
+            }
             Owed::Run(rung) => {
                 let Some(region) = generation.store.region(v, rung) else {
                     error!(
@@ -436,15 +435,15 @@ impl Dispatcher<'_, '_> {
                 };
                 let starts = match (ctx.plan_inputs(), ctx.structure_steps(rung)) {
                     (Some(inputs), Some(steps)) => {
-                        match generation
-                            .planner
-                            .starts(&inputs, v, &steps, &mut self.jobs)
+                        if let Some(starts) =
+                            generation
+                                .planner
+                                .starts(&inputs, v, &steps, &mut self.jobs)
                         {
-                            Some(starts) => starts,
-                            None => {
-                                generation.park(v);
-                                return;
-                            }
+                            starts
+                        } else {
+                            generation.park(v);
+                            return;
                         }
                     }
                     _ => Vec::new(),

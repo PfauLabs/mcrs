@@ -199,13 +199,12 @@ impl Baker<'_, '_> {
                 .push((path.to_owned(), LootProblem::SetItemAir));
             return ModifierOp::Unresolved;
         }
-        match self.lookup::<Item>(item.as_location()) {
-            Some(item) => ModifierOp::SetItem(Kind(item.number())),
-            None => {
-                self.problems
-                    .push((path.to_owned(), LootProblem::UnknownItem(item.to_string())));
-                ModifierOp::Unresolved
-            }
+        if let Some(item) = self.lookup::<Item>(item.as_location()) {
+            ModifierOp::SetItem(Kind(item.number()))
+        } else {
+            self.problems
+                .push((path.to_owned(), LootProblem::UnknownItem(item.to_string())));
+            ModifierOp::Unresolved
         }
     }
 

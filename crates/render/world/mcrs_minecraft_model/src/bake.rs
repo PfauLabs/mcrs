@@ -31,12 +31,11 @@ pub struct BakedBlock {
 }
 
 pub fn intern(sprites: &mut Vec<String>, id: &str) -> usize {
-    match sprites.iter().position(|sprite| sprite == id) {
-        Some(index) => index,
-        None => {
-            sprites.push(id.to_owned());
-            sprites.len() - 1
-        }
+    if let Some(index) = sprites.iter().position(|sprite| sprite == id) {
+        index
+    } else {
+        sprites.push(id.to_owned());
+        sprites.len() - 1
     }
 }
 

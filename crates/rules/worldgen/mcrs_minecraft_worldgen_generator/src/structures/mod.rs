@@ -345,17 +345,16 @@ where
     if let Some(id) = frozen.template_ids.get(location) {
         return Ok(*id);
     }
-    match (inputs.template)(location) {
-        Some(template) => freeze_loaded_template(inputs, frozen, location, &template),
-        None => {
-            tracing::warn!(%pool, %location, "the template is not loaded; the element places nothing");
-            Ok(push_template(
-                frozen,
-                location,
-                FrozenTemplate::empty(),
-                TemplateManifest::empty(),
-            ))
-        }
+    if let Some(template) = (inputs.template)(location) {
+        freeze_loaded_template(inputs, frozen, location, &template)
+    } else {
+        tracing::warn!(%pool, %location, "the template is not loaded; the element places nothing");
+        Ok(push_template(
+            frozen,
+            location,
+            FrozenTemplate::empty(),
+            TemplateManifest::empty(),
+        ))
     }
 }
 
@@ -663,21 +662,20 @@ fn check_jigsaw_targets(
                 if aliases.contains(&jigsaw.pool) {
                     continue;
                 }
-                match frozen.pool_ids.get(&jigsaw.pool) {
-                    Some(target) => queue.push(*target),
-                    None => {
-                        let location = frozen
-                            .template_ids
-                            .iter()
-                            .find(|(_, id)| **id == template)
-                            .map(|(location, _)| location.to_string())
-                            .unwrap_or_default();
-                        return Err(format!(
-                            "{structure}: the jigsaw at {:?} in {location} names the template pool {}, which is neither loaded nor aliased",
-                            jigsaw.pos.map(i32::from),
-                            jigsaw.pool
-                        ));
-                    }
+                if let Some(target) = frozen.pool_ids.get(&jigsaw.pool) {
+                    queue.push(*target);
+                } else {
+                    let location = frozen
+                        .template_ids
+                        .iter()
+                        .find(|(_, id)| **id == template)
+                        .map(|(location, _)| location.to_string())
+                        .unwrap_or_default();
+                    return Err(format!(
+                        "{structure}: the jigsaw at {:?} in {location} names the template pool {}, which is neither loaded nor aliased",
+                        jigsaw.pos.map(i32::from),
+                        jigsaw.pool
+                    ));
                 }
             }
         }

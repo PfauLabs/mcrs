@@ -95,12 +95,11 @@ impl<B> AiDriver<B> {
     }
 
     pub fn take_due(&mut self) -> Vec<IssuedDecisions> {
-        match self.pipeline.take_due(self.tick) {
-            Ok(due) => due,
-            Err(_) => {
-                self.waits = self.waits.saturating_add(1);
-                Vec::new()
-            }
+        if let Ok(due) = self.pipeline.take_due(self.tick) {
+            due
+        } else {
+            self.waits = self.waits.saturating_add(1);
+            Vec::new()
         }
     }
 

@@ -60,25 +60,24 @@ fn fit_world_target(
         .as_uvec2()
         .max(UVec2::ONE);
     let (camera, mut target) = camera.into_inner();
-    let handle = match &*target {
-        RenderTarget::Image(image) => image.handle.clone(),
-        _ => {
-            commands.spawn((
-                Camera2d,
-                Camera {
-                    order: 1,
-                    ..default()
-                },
-                Msaa::Off,
-                ChildOf(camera),
-            ));
-            images.add(Image::new_target_texture(
-                size.x,
-                size.y,
-                TextureFormat::Rgba8UnormSrgb,
-                None,
-            ))
-        }
+    let handle = if let RenderTarget::Image(image) = &*target {
+        image.handle.clone()
+    } else {
+        commands.spawn((
+            Camera2d,
+            Camera {
+                order: 1,
+                ..default()
+            },
+            Msaa::Off,
+            ChildOf(camera),
+        ));
+        images.add(Image::new_target_texture(
+            size.x,
+            size.y,
+            TextureFormat::Rgba8UnormSrgb,
+            None,
+        ))
     };
     if images
         .get(&handle)

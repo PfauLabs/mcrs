@@ -297,16 +297,15 @@ impl<H: QueryHost> Lowering<'_, H> {
                     );
                     return;
                 }
-                let slot = match self.layout.declare(name, result.value_type) {
-                    Ok(slot) => slot,
-                    Err(_) => {
-                        self.error(
-                            ErrorKind::StaticType,
-                            span,
-                            format!("`variable.{name}` holds a value of another type"),
-                        );
-                        return;
-                    }
+                let slot = if let Ok(slot) = self.layout.declare(name, result.value_type) {
+                    slot
+                } else {
+                    self.error(
+                        ErrorKind::StaticType,
+                        span,
+                        format!("`variable.{name}` holds a value of another type"),
+                    );
+                    return;
                 };
                 let missing = match result.missing {
                     Some(missing) => missing,

@@ -95,20 +95,19 @@ pub(crate) fn request_creative_item_tooltip(
     let hovered = menu
         .filter(|_| occupant(cursor).is_none())
         .and_then(|menu| {
-            let (stack, slot) = match hit {
-                CreativeHit::GridSlot(slot) => (
+            let (stack, slot) = if let CreativeHit::GridSlot(slot) = hit {
+                (
                     HoveredStack::Value(creative.grid_stack(slot, &content)?),
                     TooltipSlot::Grid(slot),
-                ),
-                _ => {
-                    let entry = hit.menu_index()?;
-                    let (layout, parts) = menus.get(menu).ok()?;
-                    let held = layout.entry(entry).and_then(|slot| parts.slot(slot))?;
-                    (
-                        HoveredStack::Entity(occupant(held)?),
-                        TooltipSlot::Entry(entry),
-                    )
-                }
+                )
+            } else {
+                let entry = hit.menu_index()?;
+                let (layout, parts) = menus.get(menu).ok()?;
+                let held = layout.entry(entry).and_then(|slot| parts.slot(slot))?;
+                (
+                    HoveredStack::Entity(occupant(held)?),
+                    TooltipSlot::Entry(entry),
+                )
             };
             let corner = creative_screen_draw::slot_corner(hit)?;
             Some(HoveredItem {

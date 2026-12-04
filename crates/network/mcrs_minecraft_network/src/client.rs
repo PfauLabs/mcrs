@@ -196,9 +196,10 @@ struct PendingJoin {
 pub fn close_connection_later(mut commands: Commands, connection: Entity, reason: ConnectionEnd) {
     commands.queue(move |world: &mut World| {
         if world.despawn(connection) {
-            match reason {
-                ConnectionEnd::Left => info!("{reason}"),
-                _ => error!("{reason}"),
+            if let ConnectionEnd::Left = reason {
+                info!("{reason}");
+            } else {
+                error!("{reason}");
             }
             world.write_message(ConnectionEnded { reason });
         }

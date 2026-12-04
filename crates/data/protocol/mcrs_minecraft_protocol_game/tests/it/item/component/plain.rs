@@ -311,24 +311,23 @@ fn wire_values_the_vanilla_constructor_refuses_fail_to_decode() {
         let error = decode_component(kind, &lookup(), &mut &bytes[..])
             .err()
             .unwrap_or_else(|| panic!("{kind:?} decoded {}", row.wire));
-        match too_long(&row.error) {
-            Some(expected) => assert!(
+        if let Some(expected) = too_long(&row.error) {
+            assert!(
                 matches!(
                     wire_kind(&error),
                     ErrorKind::TooLong { len, max } if TooLong { len: *len, max: *max } == expected
                 ),
                 "{kind:?} on {}: {error:#} is not {expected:?}",
                 row.wire
-            ),
-            None => {
-                let expected = unknown_id(&row.error).unwrap_or_else(|| row.error.clone());
-                assert!(
-                    format!("{error:#}").contains(&expected),
-                    "{kind:?} on {}: {error:#} is not {}",
-                    row.wire,
-                    row.error
-                );
-            }
+            );
+        } else {
+            let expected = unknown_id(&row.error).unwrap_or_else(|| row.error.clone());
+            assert!(
+                format!("{error:#}").contains(&expected),
+                "{kind:?} on {}: {error:#} is not {}",
+                row.wire,
+                row.error
+            );
         }
         checked += 1;
     }

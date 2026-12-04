@@ -84,16 +84,15 @@ pub fn observed_velocity<W: CollisionWorld, B: BodyView>(
     let vy = if observation.flight {
         0.6 * vertical
     } else {
-        let y = match start.effects.levitation {
-            Some(level) => vertical + (0.05 * (f64::from(level) + 1.0) - vertical) * 0.2,
-            None => {
-                let gravity = travel::effective_gravity(
-                    start.attributes.gravity,
-                    start.effects.slow_falling,
-                    moved_vertical,
-                );
-                vertical - gravity
-            }
+        let y = if let Some(level) = start.effects.levitation {
+            vertical + (0.05 * (f64::from(level) + 1.0) - vertical) * 0.2
+        } else {
+            let gravity = travel::effective_gravity(
+                start.attributes.gravity,
+                start.effects.slow_falling,
+                moved_vertical,
+            );
+            vertical - gravity
         };
         y * vertical_drag
     };

@@ -559,8 +559,8 @@ impl GenerationStage {
         self.store.set_stage(col, Stage::Delivered);
         self.store.take_entities(col);
         let block_entities = self.store.block_entities(col);
-        let stored = match sections.zip(heightmaps) {
-            Some((sections, heightmaps)) => Some(StoredColumn {
+        let stored = if let Some((sections, heightmaps)) = sections.zip(heightmaps) {
+            Some(StoredColumn {
                 status: mcrs_minecraft_region_disk::stored_column::ChunkStatus::Full,
                 is_light_on: false,
                 inhabited_time: 0,
@@ -576,15 +576,14 @@ impl GenerationStage {
                 upgrade_data: UpgradeData::default(),
                 blending_data: None,
                 ticks,
-            }),
-            None => {
-                warn!(
-                    x = col.x,
-                    z = col.z,
-                    "a generated column lacks the blocks of a section or its heightmaps"
-                );
-                None
-            }
+            })
+        } else {
+            warn!(
+                x = col.x,
+                z = col.z,
+                "a generated column lacks the blocks of a section or its heightmaps"
+            );
+            None
         };
         Some(GenerationAnswer {
             column: col,

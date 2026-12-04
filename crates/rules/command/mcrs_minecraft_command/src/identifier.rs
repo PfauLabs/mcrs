@@ -19,15 +19,14 @@ pub fn read_identifier<'a, E: From<ResourceError>>(
 ) -> Result<SpannedIdentifier<'a>, SyntaxError<E>> {
     let start = reader.cursor();
     let span = reader.read_while(is_identifier_char);
-    match ResourceLocation::read(span.text(reader.input())) {
-        Ok(identifier) => Ok(SpannedIdentifier { identifier, span }),
-        Err(_) => {
-            reader.set_cursor(start);
-            Err(SyntaxError::argument(
-                ResourceError::IdInvalid.into(),
-                start,
-            ))
-        }
+    if let Ok(identifier) = ResourceLocation::read(span.text(reader.input())) {
+        Ok(SpannedIdentifier { identifier, span })
+    } else {
+        reader.set_cursor(start);
+        Err(SyntaxError::argument(
+            ResourceError::IdInvalid.into(),
+            start,
+        ))
     }
 }
 

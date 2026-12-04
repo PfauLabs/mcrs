@@ -50,15 +50,14 @@ pub fn bake<'file, L: NameLookup>(
                 cause,
             };
             let location = component.as_location();
-            match read_saved_component(location, value, &lookup).map_err(error)? {
-                Some(builtin) => components.push(builtin),
-                None => {
-                    if lookup.id(NameTable::ComponentType, location).is_none() {
-                        return Err(error(SavedError::UnknownComponentType));
-                    }
-                    let count = skipped.entry(component.clone()).or_default();
-                    *count = count.saturating_add(1);
+            if let Some(builtin) = read_saved_component(location, value, &lookup).map_err(error)? {
+                components.push(builtin);
+            } else {
+                if lookup.id(NameTable::ComponentType, location).is_none() {
+                    return Err(error(SavedError::UnknownComponentType));
                 }
+                let count = skipped.entry(component.clone()).or_default();
+                *count = count.saturating_add(1);
             }
         }
         prototypes.push(components);

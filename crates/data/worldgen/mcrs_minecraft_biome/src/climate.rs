@@ -909,16 +909,15 @@ impl<T> ParameterList<T> {
             let (point, _) = self.values.get(slot)?;
             Some((slot as u32, bound_distance(&point.space(), &coords)))
         });
-        let slot = match self.tree.children_count.first()? {
-            0 => *self.tree.value.first()?,
-            _ => {
-                let arithmetic = if is_exact_for(&self.tree, &coords) {
-                    Arithmetic::Exact
-                } else {
-                    Arithmetic::Checked
-                };
-                search(&self.tree, 0, &coords, seed, arithmetic)?.0
-            }
+        let slot = if self.tree.children_count.first()? == &0 {
+            *self.tree.value.first()?
+        } else {
+            let arithmetic = if is_exact_for(&self.tree, &coords) {
+                Arithmetic::Exact
+            } else {
+                Arithmetic::Checked
+            };
+            search(&self.tree, 0, &coords, seed, arithmetic)?.0
         } as usize;
         *last = Some(slot);
         Some(slot)

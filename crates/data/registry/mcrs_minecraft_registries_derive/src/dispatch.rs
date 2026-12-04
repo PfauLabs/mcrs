@@ -288,16 +288,17 @@ fn param_bounds(input: &DeriveInput, of: Tokens) -> Vec<WherePredicate> {
 
 fn body(codec_type: &Tokens, monomorphic: bool) -> Tokens {
     let krate = quote!(::mcrs_minecraft_registries);
-    match monomorphic {
-        true => quote! {{
+    if monomorphic {
+        quote! {{
             fn body(
                 chosen: #krate::dispatch::Chosen<'_>,
             ) -> ::core::result::Result<#codec_type, #krate::dispatch::Error> {
                 <#codec_type>::deserialize(chosen)
             }
             body
-        }},
-        false => quote!(|chosen| <#codec_type>::deserialize(chosen)),
+        }}
+    } else {
+        quote!(|chosen| <#codec_type>::deserialize(chosen))
     }
 }
 

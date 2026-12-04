@@ -221,17 +221,14 @@ fn derive_biome_tints(
         return;
     };
     *due = false;
-    match tint::derive_tints(pack, &registries) {
-        Some((tints, failures)) => {
-            for failure in &failures {
-                warn!("no tint for {failure}");
-            }
-            commands.insert_resource(tints);
+    if let Some((tints, failures)) = tint::derive_tints(pack, &registries) {
+        for failure in &failures {
+            warn!("no tint for {failure}");
         }
-        None => {
-            error!("the session registries hold no biomes to tint columns by");
-            commands.remove_resource::<BiomeTints>();
-        }
+        commands.insert_resource(tints);
+    } else {
+        error!("the session registries hold no biomes to tint columns by");
+        commands.remove_resource::<BiomeTints>();
     }
 }
 

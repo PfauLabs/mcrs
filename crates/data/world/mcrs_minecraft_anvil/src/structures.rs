@@ -121,12 +121,11 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for ById<T> {
             fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut entries = ById::default();
                 while let Some(id) = map.next_key::<String>()? {
-                    match ResourceLocationBuf::read(&id) {
-                        Ok(structure) => entries.kept.push((structure, map.next_value()?)),
-                        Err(_) => {
-                            map.next_value::<IgnoredAny>()?;
-                            entries.invalid.push(id);
-                        }
+                    if let Ok(structure) = ResourceLocationBuf::read(&id) {
+                        entries.kept.push((structure, map.next_value()?));
+                    } else {
+                        map.next_value::<IgnoredAny>()?;
+                        entries.invalid.push(id);
                     }
                 }
                 Ok(entries)

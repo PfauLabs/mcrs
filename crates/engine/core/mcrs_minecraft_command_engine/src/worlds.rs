@@ -51,13 +51,12 @@ impl Worlds<'_> {
         entry.dimension = destination;
         entry.transform = arrival.transform;
         let order = TeleportOrder { to, arrival };
-        match entry.entity {
-            Some(entity) => mcrs_minecraft_engine_player::teleport(self.world, entity, order)
-                .map_err(PlayerChangeError::Change),
-            None => {
-                send(self.world, player, PlayerOrder::Teleport(order));
-                Ok(())
-            }
+        if let Some(entity) = entry.entity {
+            mcrs_minecraft_engine_player::teleport(self.world, entity, order)
+                .map_err(PlayerChangeError::Change)
+        } else {
+            send(self.world, player, PlayerOrder::Teleport(order));
+            Ok(())
         }
     }
 
@@ -71,13 +70,12 @@ impl Worlds<'_> {
             .player_mut(player)
             .ok_or(PlayerChangeError::NotOnline)?;
         entry.mode = mode;
-        match entry.entity {
-            Some(entity) => mcrs_minecraft_engine_player::set_game_mode(self.world, entity, mode)
-                .map_err(PlayerChangeError::Change),
-            None => {
-                send(self.world, player, PlayerOrder::SetGameMode(mode));
-                Ok(())
-            }
+        if let Some(entity) = entry.entity {
+            mcrs_minecraft_engine_player::set_game_mode(self.world, entity, mode)
+                .map_err(PlayerChangeError::Change)
+        } else {
+            send(self.world, player, PlayerOrder::SetGameMode(mode));
+            Ok(())
         }
     }
 

@@ -194,13 +194,14 @@ fn build_cell_sub_app(
 
     sub_app.init_resource::<mcrs_minecraft_engine_world::session::DimPlayerIndex>();
     let mut entity_ids = CellEntityIds::default();
-    match app
+    if let Some(range) = app
         .world_mut()
         .get_resource_or_init::<EntityIdRanges>()
         .grant()
     {
-        Some(range) => entity_ids.add(range),
-        None => error!("no global entity ids remain for a new dimension"),
+        entity_ids.add(range);
+    } else {
+        error!("no global entity ids remain for a new dimension");
     }
     sub_app.insert_resource(entity_ids);
     sub_app.add_observer(assign_global_entity_id);

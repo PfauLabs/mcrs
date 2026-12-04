@@ -105,12 +105,11 @@ impl<F: FnMut(QuerySlot) -> Option<InputRange>> Converter<F> {
     }
 
     fn input(&mut self, dst: Reg, input: PureInput, range: InputRange) -> Result<(), StateReason> {
-        let index = match self.inputs.iter().position(|known| *known == input) {
-            Some(index) => index,
-            None => {
-                self.inputs.push(input);
-                self.inputs.len() - 1
-            }
+        let index = if let Some(index) = self.inputs.iter().position(|known| *known == input) {
+            index
+        } else {
+            self.inputs.push(input);
+            self.inputs.len() - 1
         };
         let input = u16::try_from(index).map_err(|_| StateReason::TooLarge)?;
         self.code.push(PureInstr::Input {

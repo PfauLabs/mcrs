@@ -66,12 +66,11 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for ClientArgument {
         reader: &mut Reader<'_>,
         source: &Source<'_, L>,
     ) -> Result<(), CommandSyntaxError> {
-        match &self.grammar {
-            Some(grammar) => grammar.check(reader, source),
-            None => {
-                reader.set_cursor(reader.input().len());
-                Ok(())
-            }
+        if let Some(grammar) = &self.grammar {
+            grammar.check(reader, source)
+        } else {
+            reader.set_cursor(reader.input().len());
+            Ok(())
         }
     }
 

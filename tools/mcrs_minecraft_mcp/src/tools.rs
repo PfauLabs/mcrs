@@ -168,32 +168,30 @@ pub fn call(supervisor: &mut Supervisor, name: &str, args: &Value) -> Result<Out
                     .unwrap_or_default(),
                 env: launch::env_of(&args["env"]),
             };
-            let started = match text("kind") {
-                Some("vanilla") => launch::vanilla(supervisor, &workdir, &options)?,
-                _ => {
-                    launch::build(&workdir, &["server"])?;
-                    launch::server(supervisor, &workdir, options)?
-                }
+            let started = if let Some("vanilla") = text("kind") {
+                launch::vanilla(supervisor, &workdir, &options)?
+            } else {
+                launch::build(&workdir, &["server"])?;
+                launch::server(supervisor, &workdir, options)?
             };
             Ok(started_text(&started))
         }
         "client_start" => start_client(supervisor, &workdir, args),
         "stop" => {
-            let handles = match text("id") {
-                Some("all") => Handle::all()
+            let handles = if let Some("all") = text("id") {
+                Handle::all()
                     .into_iter()
                     .filter(|handle| supervisor.owns(handle) && handle.alive())
-                    .collect(),
-                _ => {
-                    let handle = handle()?;
-                    if !supervisor.owns(&handle) && args["force"] != true {
-                        return Err(format!(
-                            "{} belongs to the session {:?}; pass \"force\": true to stop it",
-                            handle.id, handle.session
-                        ));
-                    }
-                    vec![handle]
+                    .collect()
+            } else {
+                let handle = handle()?;
+                if !supervisor.owns(&handle) && args["force"] != true {
+                    return Err(format!(
+                        "{} belongs to the session {:?}; pass \"force\": true to stop it",
+                        handle.id, handle.session
+                    ));
                 }
+                vec![handle]
             };
             let report: Vec<String> = handles
                 .iter()

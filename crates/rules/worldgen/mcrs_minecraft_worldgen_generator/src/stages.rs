@@ -233,18 +233,17 @@ impl FillContext {
     }
 
     pub fn height_context(&self) -> HeightContext {
-        match self.router.as_deref() {
-            Some(router) => extent(router),
-            None => {
-                let min_y = self
-                    .y_sections
-                    .first()
-                    .map_or(0, |&bottom| bottom << SectionPos::BITS);
-                HeightContext {
-                    min_y,
-                    depth: (self.y_sections.len() as i32) << SectionPos::BITS,
-                    sea_level: min_y,
-                }
+        if let Some(router) = self.router.as_deref() {
+            extent(router)
+        } else {
+            let min_y = self
+                .y_sections
+                .first()
+                .map_or(0, |&bottom| bottom << SectionPos::BITS);
+            HeightContext {
+                min_y,
+                depth: (self.y_sections.len() as i32) << SectionPos::BITS,
+                sea_level: min_y,
             }
         }
     }

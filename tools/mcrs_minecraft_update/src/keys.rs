@@ -369,13 +369,12 @@ fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String
             continue;
         };
         let lib = dirs.source(krate, "lib")?;
-        let text = match libs.get(&lib) {
-            Some(text) => text,
-            None => {
-                let full = root.join(&lib);
-                let text = fs::read_to_string(&full).map_err(|error| corpus::io(&full, error))?;
-                libs.entry(lib.clone()).or_insert(text)
-            }
+        let text = if let Some(text) = libs.get(&lib) {
+            text
+        } else {
+            let full = root.join(&lib);
+            let text = fs::read_to_string(&full).map_err(|error| corpus::io(&full, error))?;
+            libs.entry(lib.clone()).or_insert(text)
         };
         let declaration = format!("pub mod {module};");
         if !text.lines().any(|line| line.trim() == declaration) {

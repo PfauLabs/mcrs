@@ -76,12 +76,11 @@ fn player_name(
 }
 
 fn mob_name(mob: &Mob) -> Text {
-    match &mob.custom_name {
-        Some(name) => Text::text(name.clone()),
-        None => {
-            let location = mob.kind.entity_type.location();
-            let key = format!("entity.{}.{}", location.namespace(), location.path());
-            Text::translate(key, Vec::new())
-        }
+    if let Some(name) = &mob.custom_name {
+        Text::text(name.clone())
+    } else {
+        let location = mob.kind.entity_type.location();
+        let key = format!("entity.{}.{}", location.namespace(), location.path());
+        Text::translate(key, Vec::new())
     }
 }

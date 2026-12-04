@@ -318,20 +318,19 @@ fn read(
             let previous =
                 previous.and_then(|previous| previous.table(declaration.key.as_location()));
             let kept = previous.filter(|_| declaration.stage < Stage::Reloadable);
-            let (names, kept, sources) = match kept {
-                Some(table) => (Arc::clone(&table.names), table.registry.clone(), None),
-                None => {
-                    let mut entries: Vec<_> = files.entries.into_iter().collect();
-                    entries.sort_by(|a, b| entry_file_order(&a.0, &b.0));
-                    let (listed, files): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
-                    let mut names = std::mem::take(&mut declaration.names);
-                    names.extend(listed);
-                    let origins = files.iter().map(|file| file.pack).collect();
-                    let sources = matches!(declaration.kind, Kind::Data(_))
-                        .then(|| files.into_iter().map(source).collect());
-                    let names = report.names(&declaration.key, names, origins)?;
-                    (names, None, sources)
-                }
+            let (names, kept, sources) = if let Some(table) = kept {
+                (Arc::clone(&table.names), table.registry.clone(), None)
+            } else {
+                let mut entries: Vec<_> = files.entries.into_iter().collect();
+                entries.sort_by(|a, b| entry_file_order(&a.0, &b.0));
+                let (listed, files): (Vec<_>, Vec<_>) = entries.into_iter().unzip();
+                let mut names = std::mem::take(&mut declaration.names);
+                names.extend(listed);
+                let origins = files.iter().map(|file| file.pack).collect();
+                let sources = matches!(declaration.kind, Kind::Data(_))
+                    .then(|| files.into_iter().map(source).collect());
+                let names = report.names(&declaration.key, names, origins)?;
+                (names, None, sources)
             };
             let tags = resolve_tags(
                 &declaration.key,

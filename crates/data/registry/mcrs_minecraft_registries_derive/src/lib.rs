@@ -286,17 +286,14 @@ fn convert(fields: &Fields, mode: &Ident, resolved_mode: &Type, form: &Form) -> 
                 quote!(::core::clone::Clone::clone(#binding)),
             ),
         };
-        match &field.ident {
-            Some(ident) => {
-                patterns.push(quote!(#ident: #binding));
-                resolved.push(quote!(#ident: #to_resolved));
-                named.push(quote!(#ident: #to_named));
-            }
-            None => {
-                patterns.push(quote!(#binding));
-                resolved.push(to_resolved);
-                named.push(to_named);
-            }
+        if let Some(ident) = &field.ident {
+            patterns.push(quote!(#ident: #binding));
+            resolved.push(quote!(#ident: #to_resolved));
+            named.push(quote!(#ident: #to_named));
+        } else {
+            patterns.push(quote!(#binding));
+            resolved.push(to_resolved);
+            named.push(to_named);
         }
     }
     let wrap = |items: Vec<Tokens>| match fields {

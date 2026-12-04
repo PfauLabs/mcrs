@@ -84,19 +84,16 @@ fn host(table: &RandomTickTable) -> Host {
     for x in 0..12 {
         for z in 0..12 {
             let target = section(x, 0, z);
-            match marker_of(x, z) {
-                Some(marker) => {
-                    host.insert(target, C);
-                    for row in 0..16 {
-                        host.put(at(x * 16 + 13, 0, z * 16 + row), A);
-                        host.put(marker_at(x, z, row), marker);
-                    }
+            if let Some(marker) = marker_of(x, z) {
+                host.insert(target, C);
+                for row in 0..16 {
+                    host.put(at(x * 16 + 13, 0, z * 16 + row), A);
+                    host.put(marker_at(x, z, row), marker);
                 }
-                None => {
-                    host.insert(target, AIR);
-                    for y in 0..16 {
-                        host.put(at(x * 16 + 15, y, z * 16 + (y % 16)), A);
-                    }
+            } else {
+                host.insert(target, AIR);
+                for y in 0..16 {
+                    host.put(at(x * 16 + 15, y, z * 16 + (y % 16)), A);
                 }
             }
         }

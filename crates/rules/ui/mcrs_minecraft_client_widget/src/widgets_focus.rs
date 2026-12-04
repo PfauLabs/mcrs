@@ -270,12 +270,11 @@ impl Widgets {
                 .filter_map(|index| Some((index, self.widgets.get(index)?.rect)));
             navigation::arrow_target(candidates, Some(from_rect), self.screen, direction)
         });
-        match target {
-            Some(target) => self.focus(Some(target), events),
-            None => {
-                let bounds = self.widgets.get(list).map(|widget| widget.rect);
-                self.screen_arrow(bounds, Some(list), direction, events);
-            }
+        if let Some(target) = target {
+            self.focus(Some(target), events);
+        } else {
+            let bounds = self.widgets.get(list).map(|widget| widget.rect);
+            self.screen_arrow(bounds, Some(list), direction, events);
         }
     }
 

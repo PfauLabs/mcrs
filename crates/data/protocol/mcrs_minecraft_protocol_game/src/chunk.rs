@@ -338,37 +338,33 @@ pub fn decode_container<V: SectionValue + Hash + Eq + Default, const DIM: usize>
 
     let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
     let cells = cube.as_flattened_mut().as_flattened_mut();
-    match palette {
-        Some(entries) => {
-            if any_entry_past(storage_bits, &packed, entry_count, entries.len())
-                && let Some(index) =
-                    first_entry_past(storage_bits, &packed, entry_count, entries.len())
-            {
-                bail!("palette index {index} of {}", entries.len());
-            }
-            remap_into(storage_bits, &packed, &entries, cells).map_err(|error| match error {
-                RemapError::DataLength(length) => {
-                    mcrs_minecraft_protocol::wire::Error::invalid(format!(
-                        "{} packed longs where {} fit",
-                        length.found, length.expected
-                    ))
-                }
-                RemapError::PaletteIndex(index) => mcrs_minecraft_protocol::wire::Error::invalid(
-                    format!("palette index {index} of {}", entries.len()),
-                ),
-            })?;
+    if let Some(entries) = palette {
+        if any_entry_past(storage_bits, &packed, entry_count, entries.len())
+            && let Some(index) = first_entry_past(storage_bits, &packed, entry_count, entries.len())
+        {
+            bail!("palette index {index} of {}", entries.len());
         }
-        None => {
-            let mut ids = vec![0u16; entry_count];
-            unpack_into(storage_bits, &packed, &mut ids).map_err(|length| {
+        remap_into(storage_bits, &packed, &entries, cells).map_err(|error| match error {
+            RemapError::DataLength(length) => {
                 mcrs_minecraft_protocol::wire::Error::invalid(format!(
                     "{} packed longs where {} fit",
                     length.found, length.expected
                 ))
-            })?;
-            for (cell, id) in cells.iter_mut().zip(ids) {
-                *cell = V::from_registry_id(id)?;
             }
+            RemapError::PaletteIndex(index) => mcrs_minecraft_protocol::wire::Error::invalid(
+                format!("palette index {index} of {}", entries.len()),
+            ),
+        })?;
+    } else {
+        let mut ids = vec![0u16; entry_count];
+        unpack_into(storage_bits, &packed, &mut ids).map_err(|length| {
+            mcrs_minecraft_protocol::wire::Error::invalid(format!(
+                "{} packed longs where {} fit",
+                length.found, length.expected
+            ))
+        })?;
+        for (cell, id) in cells.iter_mut().zip(ids) {
+            *cell = V::from_registry_id(id)?;
         }
     }
     Ok(PalettedContainer::from_cube(cube))

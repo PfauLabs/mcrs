@@ -137,15 +137,13 @@ impl Column {
         let mut touched = Vec::new();
         let rows = update.sky.iter().zip(&update.block);
         for (index, (row, (sky, block))) in self.light.iter_mut().zip(rows).enumerate() {
-            let out = match row {
-                Some(out) => out,
-                None => {
-                    if !matches!(sky, RowLight::Filled(_)) && !matches!(block, RowLight::Filled(_))
-                    {
-                        continue;
-                    }
-                    row.insert(Box::new([0u8; SectionPos::VOLUME]))
+            let out = if let Some(out) = row {
+                out
+            } else {
+                if !matches!(sky, RowLight::Filled(_)) && !matches!(block, RowLight::Filled(_)) {
+                    continue;
                 }
+                row.insert(Box::new([0u8; SectionPos::VOLUME]))
             };
             if matches!(sky, RowLight::Unchanged) && matches!(block, RowLight::Unchanged) {
                 continue;

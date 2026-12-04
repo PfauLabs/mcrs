@@ -1,4 +1,4 @@
-use mcrs_minecraft_lang::{FormatError, Piece, template_pieces, write_primitive_text};
+use mcrs_minecraft_lang::{Piece, template_pieces, write_primitive_text};
 use mcrs_minecraft_text::color::NamedColor;
 use mcrs_minecraft_text::{
     Color, GlyphFont, ResolvedStyle, Style, Text, TextContent, TextTypes, TranslateArg,
@@ -75,16 +75,17 @@ impl<H: TextHost, F> Walk<'_, H, F> {
                     glyph.font = Some(GlyphFont::Object(object));
                     self.piece(OBJECT_GLYPH, glyph);
                 }
-                Projection::Plain => match fallback {
-                    Some(fallback) => self.text(fallback, style),
-                    None => {
+                Projection::Plain => {
+                    if let Some(fallback) = fallback {
+                        self.text(fallback, style);
+                    } else {
                         let mut name = std::mem::take(&mut self.scratch);
                         name.clear();
                         object.write_default_text(&mut name);
                         self.piece(&name, style);
                         self.scratch = name;
                     }
-                },
+                }
             },
         }
         for child in &text.extra {
@@ -103,12 +104,11 @@ impl<H: TextHost, F> Walk<'_, H, F> {
     {
         let host = self.host;
         let template = host.translation(key).or(fallback).unwrap_or(key);
-        let pieces = match template_pieces(template, with.len()) {
-            Ok(pieces) => pieces,
-            Err(FormatError) => {
-                self.piece(template, style);
-                return;
-            }
+        let pieces = if let Ok(pieces) = template_pieces(template, with.len()) {
+            pieces
+        } else {
+            self.piece(template, style);
+            return;
         };
         for piece in pieces {
             if self.pieces_left == 0 {

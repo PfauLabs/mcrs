@@ -290,12 +290,11 @@ pub(crate) fn written(writes: &[(BlockPos, VoxelId)]) -> Vec<(BlockPos, VoxelId)
     let mut slot: HashMap<BlockPos, usize> = HashMap::new();
     let mut out: Vec<(BlockPos, VoxelId)> = Vec::new();
     for &(pos, state) in writes {
-        match slot.get(&pos) {
-            Some(&at) => out[at].1 = state,
-            None => {
-                slot.insert(pos, out.len());
-                out.push((pos, state));
-            }
+        if let Some(&at) = slot.get(&pos) {
+            out[at].1 = state;
+        } else {
+            slot.insert(pos, out.len());
+            out.push((pos, state));
         }
     }
     out

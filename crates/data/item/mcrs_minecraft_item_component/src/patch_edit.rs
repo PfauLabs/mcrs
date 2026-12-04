@@ -8,13 +8,12 @@ pub(crate) fn set<T: ItemComponent>(patch: &mut Vec<PatchEntry>, value: T) {
 }
 
 pub(crate) fn unset<T: ItemComponent>(patch: &mut Vec<PatchEntry>) {
-    match T::builtin_key() {
-        Some(key) => put_entry(patch, PatchEntry::Removal(key)),
-        None => {
-            let key = T::patch_key();
-            if let Ok(index) = patch.binary_search_by(|present| present.key().cmp(&key)) {
-                patch.remove(index);
-            }
+    if let Some(key) = T::builtin_key() {
+        put_entry(patch, PatchEntry::Removal(key));
+    } else {
+        let key = T::patch_key();
+        if let Ok(index) = patch.binary_search_by(|present| present.key().cmp(&key)) {
+            patch.remove(index);
         }
     }
 }

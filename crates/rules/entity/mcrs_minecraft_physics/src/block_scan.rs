@@ -255,16 +255,15 @@ impl<S> SectionCache<S> {
             .entries
             .iter()
             .position(|entry| entry.as_ref().is_some_and(|(pos, _)| *pos == at));
-        let slot = match hit {
-            Some(slot) => slot,
-            None => {
-                let slot = self.next;
-                self.next = (self.next + 1) % self.entries.len();
-                if let Some(entry) = self.entries.get_mut(slot) {
-                    *entry = Some((at, world.section(at)));
-                }
-                slot
+        let slot = if let Some(slot) = hit {
+            slot
+        } else {
+            let slot = self.next;
+            self.next = (self.next + 1) % self.entries.len();
+            if let Some(entry) = self.entries.get_mut(slot) {
+                *entry = Some((at, world.section(at)));
             }
+            slot
         };
         match self.entries.get(slot) {
             Some(Some((_, SectionLookup::Loaded(section)))) => Some(section),

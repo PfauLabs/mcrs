@@ -143,12 +143,13 @@ pub fn drain_dim_despawn_queue(app: &mut App) {
             running.remove(entity);
         }
 
-        match world.get_entity_mut(entity) {
-            Ok(entity_mut) => entity_mut.despawn(),
-            Err(_) => debug!(
+        if let Ok(entity_mut) = world.get_entity_mut(entity) {
+            entity_mut.despawn();
+        } else {
+            debug!(
                 ?entity,
                 "DimDespawnQueue entity already absent from host world (expected on the OnRemove observer path)"
-            ),
+            );
         }
     }
 }

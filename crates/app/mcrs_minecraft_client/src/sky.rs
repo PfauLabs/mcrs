@@ -491,22 +491,22 @@ fn assemble_arrays(
     log_array("celestials", &celestials);
     log_array("clouds", &clouds);
 
-    match assembled.map(|existing| (existing.celestials.clone(), existing.clouds.clone())) {
-        Some(existing) => {
-            for (handle, rebuilt) in [(&existing.0, celestials), (&existing.1, clouds)] {
-                match images.get_mut(handle) {
-                    Some(mut slot) => *slot = rebuilt,
-                    None => error!("the assembled sky array vanished from Assets<Image>"),
-                }
+    if let Some(existing) =
+        assembled.map(|existing| (existing.celestials.clone(), existing.clouds.clone()))
+    {
+        for (handle, rebuilt) in [(&existing.0, celestials), (&existing.1, clouds)] {
+            if let Some(mut slot) = images.get_mut(handle) {
+                *slot = rebuilt;
+            } else {
+                error!("the assembled sky array vanished from Assets<Image>");
             }
         }
-        None => {
-            commands.insert_resource(SkyTextures {
-                celestials: images.add(celestials),
-                clouds: images.add(clouds),
-            });
-            *created = true;
-        }
+    } else {
+        commands.insert_resource(SkyTextures {
+            celestials: images.add(celestials),
+            clouds: images.add(clouds),
+        });
+        *created = true;
     }
 }
 

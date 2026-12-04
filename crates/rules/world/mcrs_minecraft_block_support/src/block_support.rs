@@ -118,20 +118,19 @@ impl BlockSupport {
                 let known = programs.iter().position(|(rule, tested, _)| {
                     *rule == &filter.rule && *tested == filter.tested_directions
                 });
-                let program = match known {
-                    Some(index) => index,
-                    None => {
-                        let node = baker.rule(&filter.rule);
-                        let tested = filter
-                            .tested_directions
-                            .unwrap_or_else(|| directions_of(&node));
-                        programs.push((
-                            &filter.rule,
-                            filter.tested_directions,
-                            Program { node, tested },
-                        ));
-                        programs.len() - 1
-                    }
+                let program = if let Some(index) = known {
+                    index
+                } else {
+                    let node = baker.rule(&filter.rule);
+                    let tested = filter
+                        .tested_directions
+                        .unwrap_or_else(|| directions_of(&node));
+                    programs.push((
+                        &filter.rule,
+                        filter.tested_directions,
+                        Program { node, tested },
+                    ));
+                    programs.len() - 1
                 };
                 if let (Ok(program), Some(slot)) =
                     (u16::try_from(program), subjects.get_mut(state.index()))

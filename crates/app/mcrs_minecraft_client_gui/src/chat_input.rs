@@ -491,18 +491,15 @@ fn mouse(
     let hovered = rows
         .and_then(|rows| chat_suggestions::row_at(rows.rect, cursor).map(|row| rows.first + row));
     let step = keys.scroll.delta.y.clamp(-1.0, 1.0);
-    match (over, screen.has_suggestions()) {
-        (Some(_), true) => {
-            if step as isize != 0 {
-                screen.scroll_suggestions(step as isize);
-            }
+    if let (Some(_), true) = (over, screen.has_suggestions()) {
+        if step as isize != 0 {
+            screen.scroll_suggestions(step as isize);
         }
-        _ => {
-            let lines = if shift { step } else { step * 7.0 } as isize;
-            if lines != 0 {
-                log.lines
-                    .scroll_by(lines, chat_view::per_page(ChatFocus::Focused));
-            }
+    } else {
+        let lines = if shift { step } else { step * 7.0 } as isize;
+        if lines != 0 {
+            log.lines
+                .scroll_by(lines, chat_view::per_page(ChatFocus::Focused));
         }
     }
     if let Some(index) = hovered

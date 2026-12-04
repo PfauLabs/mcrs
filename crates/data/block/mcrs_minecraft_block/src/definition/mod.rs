@@ -582,12 +582,11 @@ impl Builder {
     }
 
     fn intern_experience(&mut self, drop: IntProvider) -> ExperienceId {
-        match self.experience.iter().position(|v| *v == drop) {
-            Some(index) => ExperienceId(index as u16),
-            None => {
-                self.experience.push(drop);
-                ExperienceId(self.experience.len() as u16 - 1)
-            }
+        if let Some(index) = self.experience.iter().position(|v| *v == drop) {
+            ExperienceId(index as u16)
+        } else {
+            self.experience.push(drop);
+            ExperienceId(self.experience.len() as u16 - 1)
         }
     }
 
@@ -944,12 +943,11 @@ fn matching_states(
 }
 
 fn intern<T: Clone + PartialEq>(table: &mut Vec<T>, value: &T) -> u16 {
-    match table.iter().position(|v| v == value) {
-        Some(index) => index as u16,
-        None => {
-            table.push(value.clone());
-            table.len() as u16 - 1
-        }
+    if let Some(index) = table.iter().position(|v| v == value) {
+        index as u16
+    } else {
+        table.push(value.clone());
+        table.len() as u16 - 1
     }
 }
 

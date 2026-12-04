@@ -153,16 +153,13 @@ fn collect_root<T: TickKind>(
     };
     out.extend(queue.collect_head(section_at(root.order)));
     let mut len = run.len();
-    match due_slot(queue, now, root.order) {
-        Some(next) => {
-            if let Some(slot) = run.first_mut() {
-                *slot = next;
-            }
+    if let Some(next) = due_slot(queue, now, root.order) {
+        if let Some(slot) = run.first_mut() {
+            *slot = next;
         }
-        None => {
-            len = len.saturating_sub(1);
-            run.swap(0, len);
-        }
+    } else {
+        len = len.saturating_sub(1);
+        run.swap(0, len);
     }
     if let Some(heap) = run.get_mut(..len) {
         sift_down(heap, 0);

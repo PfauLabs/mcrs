@@ -129,16 +129,13 @@ fn post_order(adjacency: &[Vec<usize>]) -> Vec<usize> {
         let mut stack = vec![(start, targets(adjacency, start))];
         while let Some((node, pending)) = stack.last_mut() {
             let node = *node;
-            match pending.next() {
-                Some(&target) => {
-                    if mark(&mut seen, target) {
-                        stack.push((target, targets(adjacency, target)));
-                    }
+            if let Some(&target) = pending.next() {
+                if mark(&mut seen, target) {
+                    stack.push((target, targets(adjacency, target)));
                 }
-                None => {
-                    out.push(node);
-                    stack.pop();
-                }
+            } else {
+                out.push(node);
+                stack.pop();
             }
         }
     }

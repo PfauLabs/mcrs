@@ -135,12 +135,11 @@ impl PackLayers {
     }
 
     async fn packs(&self) -> &[String] {
-        match self.packs.get() {
-            Some(packs) => packs,
-            None => {
-                let found = pack_names(&*self.inner).await;
-                self.packs.get_or_init(|| found)
-            }
+        if let Some(packs) = self.packs.get() {
+            packs
+        } else {
+            let found = pack_names(&*self.inner).await;
+            self.packs.get_or_init(|| found)
         }
     }
 

@@ -127,39 +127,36 @@ impl ColumnTraces {
     }
 
     fn mark(&mut self, pos: ColumnPos, stage: ColumnStage, now: Instant) {
-        match self.0.get_mut(&pos) {
-            Some(trace) => {
-                if stage <= trace.stage {
-                    return;
-                }
-                trace.stage = stage;
-                trace.entered = now;
-                if let Some(reached) = trace.reached.get_mut(stage as usize) {
-                    *reached = Some(now - trace.first);
-                }
-                if stage == ColumnStage::Sent {
-                    trace.sent_after = Some(now - trace.first);
-                }
+        if let Some(trace) = self.0.get_mut(&pos) {
+            if stage <= trace.stage {
+                return;
             }
-            None => {
-                if self.0.len() >= CAPACITY {
-                    self.0.clear();
-                }
-                let mut reached = [None; STAGES];
-                if let Some(entered) = reached.get_mut(stage as usize) {
-                    *entered = Some(Duration::ZERO);
-                }
-                self.0.insert(
-                    pos,
-                    Trace {
-                        stage,
-                        entered: now,
-                        first: now,
-                        sent_after: None,
-                        reached,
-                    },
-                );
+            trace.stage = stage;
+            trace.entered = now;
+            if let Some(reached) = trace.reached.get_mut(stage as usize) {
+                *reached = Some(now - trace.first);
             }
+            if stage == ColumnStage::Sent {
+                trace.sent_after = Some(now - trace.first);
+            }
+        } else {
+            if self.0.len() >= CAPACITY {
+                self.0.clear();
+            }
+            let mut reached = [None; STAGES];
+            if let Some(entered) = reached.get_mut(stage as usize) {
+                *entered = Some(Duration::ZERO);
+            }
+            self.0.insert(
+                pos,
+                Trace {
+                    stage,
+                    entered: now,
+                    first: now,
+                    sent_after: None,
+                    reached,
+                },
+            );
         }
     }
 

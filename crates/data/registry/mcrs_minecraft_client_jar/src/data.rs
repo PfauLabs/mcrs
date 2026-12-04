@@ -93,9 +93,10 @@ fn jar_bytes(jar: &ClientJar, progress: &Progress) -> Result<Vec<u8>, VanillaDat
         ClientJar::Installed => {
             installed().ok_or(VanillaDataError::NotInstalled { id: RELEASE.id })
         }
-        ClientJar::InstalledOrDownloaded => match installed() {
-            Some(bytes) => Ok(bytes),
-            None => {
+        ClientJar::InstalledOrDownloaded => {
+            if let Some(bytes) = installed() {
+                Ok(bytes)
+            } else {
                 let dir = download_dir()?;
                 let (_, remainder) = download(
                     &RELEASE,
@@ -111,7 +112,7 @@ fn jar_bytes(jar: &ClientJar, progress: &Progress) -> Result<Vec<u8>, VanillaDat
                 }
                 verified(&dir.join(format!("{}.jar", RELEASE.id)), progress)
             }
-        },
+        }
     }
 }
 

@@ -224,12 +224,11 @@ fn entry<'t>(
     create: impl FnOnce() -> NbtTag,
 ) -> Option<&'t mut NbtTag> {
     let tags = &mut compound.child_tags;
-    match tags.iter().position(|(key, _)| key == name) {
-        Some(at) => tags.get_mut(at).map(|(_, value)| value),
-        None => {
-            tags.push((String::from(name), create()));
-            tags.last_mut().map(|(_, value)| value)
-        }
+    if let Some(at) = tags.iter().position(|(key, _)| key == name) {
+        tags.get_mut(at).map(|(_, value)| value)
+    } else {
+        tags.push((String::from(name), create()));
+        tags.last_mut().map(|(_, value)| value)
     }
 }
 

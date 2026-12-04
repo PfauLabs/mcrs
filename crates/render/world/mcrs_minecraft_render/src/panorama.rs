@@ -361,20 +361,21 @@ fn blur_view_target(
     };
     for pipeline in (0..BLUR_PAIRS).flat_map(|_| [horizontal, vertical]) {
         let write = target.post_process_write();
-        let bind_group = match sources.iter().find(|(id, _)| *id == write.source.id()) {
-            Some((_, bind_group)) => bind_group.clone(),
-            None => {
-                if sources.len() >= 2 {
-                    sources.clear();
-                }
-                let bind_group = device.create_bind_group(
-                    "panorama blur",
-                    &cache.get_bind_group_layout(&panorama.blur_layout),
-                    &BindGroupEntries::with_indices(((4, write.source),)),
-                );
-                sources.push((write.source.id(), bind_group.clone()));
-                bind_group
+        let bind_group = if let Some((_, bind_group)) =
+            sources.iter().find(|(id, _)| *id == write.source.id())
+        {
+            bind_group.clone()
+        } else {
+            if sources.len() >= 2 {
+                sources.clear();
             }
+            let bind_group = device.create_bind_group(
+                "panorama blur",
+                &cache.get_bind_group_layout(&panorama.blur_layout),
+                &BindGroupEntries::with_indices(((4, write.source),)),
+            );
+            sources.push((write.source.id(), bind_group.clone()));
+            bind_group
         };
         let color_attachments = [Some(RenderPassColorAttachment {
             view: write.destination,

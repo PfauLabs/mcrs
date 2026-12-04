@@ -780,16 +780,13 @@ impl Decode<'_> for DataComponentMatchers<Wire> {
         );
         let mut predicates = ComponentPredicates::default();
         for _ in 0..partial {
-            let entry = match bool::decode(r)? {
-                true => {
-                    let kind = DataComponentPredicateType::decode(r)?;
-                    ComponentPredicateEntry::Typed(decode_predicate_wire(kind, r)?)
-                }
-                false => {
-                    let kind = DataComponentType::decode(r)?;
-                    mcrs_minecraft_nbt::decode_wire::<UnitMap>(r)?;
-                    ComponentPredicateEntry::AnyValue(kind)
-                }
+            let entry = if bool::decode(r)? {
+                let kind = DataComponentPredicateType::decode(r)?;
+                ComponentPredicateEntry::Typed(decode_predicate_wire(kind, r)?)
+            } else {
+                let kind = DataComponentType::decode(r)?;
+                mcrs_minecraft_nbt::decode_wire::<UnitMap>(r)?;
+                ComponentPredicateEntry::AnyValue(kind)
             };
             ensure!(
                 !predicates.0.iter().any(|seen| seen.same_key(&entry)),

@@ -45,18 +45,15 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
     }
 
     fn acquire(&mut self, value: V) -> usize {
-        match self.palette_index(&value) {
-            Some(index) => {
-                self.acquire_at(index);
-                index
-            }
-            None => {
-                let index = self.palette.len();
-                self.palette.push(value);
-                self.counts.push(1);
-                self.index.insert(value, index);
-                index
-            }
+        if let Some(index) = self.palette_index(&value) {
+            self.acquire_at(index);
+            index
+        } else {
+            let index = self.palette.len();
+            self.palette.push(value);
+            self.counts.push(1);
+            self.index.insert(value, index);
+            index
         }
     }
 
@@ -189,20 +186,17 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
                     }
                     continue;
                 }
-                let idx = match index.get(val) {
-                    Some(&idx) => {
-                        if let Some(count) = counts.get_mut(idx) {
-                            *count += 1;
-                        }
-                        idx
+                let idx = if let Some(&idx) = index.get(val) {
+                    if let Some(count) = counts.get_mut(idx) {
+                        *count += 1;
                     }
-                    None => {
-                        let idx = palette.len();
-                        index.insert(*val, idx);
-                        palette.push(*val);
-                        counts.push(1);
-                        idx
-                    }
+                    idx
+                } else {
+                    let idx = palette.len();
+                    index.insert(*val, idx);
+                    palette.push(*val);
+                    counts.push(1);
+                    idx
                 };
                 last = Some((*val, idx));
             }

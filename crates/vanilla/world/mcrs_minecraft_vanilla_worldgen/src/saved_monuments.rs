@@ -27,14 +27,13 @@ pub(crate) fn rebuild_saved_monument_rooms(
         let section = sections
             .iter()
             .find_map(|(section, &pos)| (ColumnPos::from(pos) == column).then_some(section));
-        match section {
-            Some(section) => {
-                commands.entity(section).try_insert(SectionChanged);
-            }
-            None => warn!(
+        if let Some(section) = section {
+            commands.entity(section).try_insert(SectionChanged);
+        } else {
+            warn!(
                 ?column,
                 "a rebuilt monument column has no stored section to mark"
-            ),
+            );
         }
     }
 }

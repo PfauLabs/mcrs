@@ -285,20 +285,17 @@ fn carver_table(
         }
         _ => return Ok(None),
     };
-    match table {
-        Some(table) => {
-            if table.runs(|carver| matches!(carver, CarverConfig::BetaCave)) {
-                return Err(PlanError::BetaCaveOutsideBetaSource {
-                    dimension: dimension.clone(),
-                });
-            }
-            tracing::info!(%dimension, entries = table.entry_count(), "resolved the carver table");
-            Ok(Some(table))
+    if let Some(table) = table {
+        if table.runs(|carver| matches!(carver, CarverConfig::BetaCave)) {
+            return Err(PlanError::BetaCaveOutsideBetaSource {
+                dimension: dimension.clone(),
+            });
         }
-        None => {
-            tracing::info!(%dimension, "no carver table for this biome source");
-            Ok(None)
-        }
+        tracing::info!(%dimension, entries = table.entry_count(), "resolved the carver table");
+        Ok(Some(table))
+    } else {
+        tracing::info!(%dimension, "no carver table for this biome source");
+        Ok(None)
     }
 }
 

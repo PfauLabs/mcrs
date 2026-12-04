@@ -20,14 +20,11 @@ fn expand_struct(shape: &StructShape) -> TokenStream {
     let fields = shape.fields.iter().map(|field| {
         let field_name = &field.name;
         let ty = &field.ty;
-        match &field.count {
-            Some(count) => quote! {
-                #field_name: ::mcrs_minecraft_bedrock_wire::decode_counted_list::<#count, _>(r)?,
-            },
-            None => quote! {
-                #field_name: <#ty as ::mcrs_minecraft_bedrock_wire::BedrockDecode<#lifetime>>::decode(r)?,
-            },
-        }
+        if let Some(count) = &field.count { quote! {
+            #field_name: ::mcrs_minecraft_bedrock_wire::decode_counted_list::<#count, _>(r)?,
+        } } else { quote! {
+            #field_name: <#ty as ::mcrs_minecraft_bedrock_wire::BedrockDecode<#lifetime>>::decode(r)?,
+        } }
     });
     quote! {
         impl<#lifetime> ::mcrs_minecraft_bedrock_wire::BedrockDecode<#lifetime> for #name #ty_generics {

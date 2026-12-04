@@ -489,12 +489,13 @@ impl ColumnStoreLink {
     fn read(&mut self, column: ColumnPos) -> &mut ColumnRead {
         if let Entry::Vacant(vacant) = self.reads.entry(column) {
             vacant.insert(ColumnRead::new());
-            match (self.owned, self.origin(column)) {
-                (Some(owned), ColumnOrigin::Owner) => self.out_asks.push(ColumnAsk {
+            if let (Some(owned), ColumnOrigin::Owner) = (self.owned, self.origin(column)) {
+                self.out_asks.push(ColumnAsk {
                     from: owned.index(),
                     column,
-                }),
-                _ => self.get_from_store(column),
+                });
+            } else {
+                self.get_from_store(column);
             }
         }
         self.reads.entry(column).or_insert_with(ColumnRead::new)

@@ -115,15 +115,14 @@ impl Emitter<'_> {
 
     fn allocate(&mut self, id: ValueId) -> Reg {
         let bank = bank_index(self.bank_of(id));
-        let register = match self.free.get_mut(bank).and_then(Vec::pop) {
-            Some(register) => register,
-            None => {
-                let count = self.counts.get(bank).copied().unwrap_or(0);
-                if let Some(slot) = self.counts.get_mut(bank) {
-                    *slot += 1;
-                }
-                Reg::try_from(count).unwrap_or(Reg::MAX)
+        let register = if let Some(register) = self.free.get_mut(bank).and_then(Vec::pop) {
+            register
+        } else {
+            let count = self.counts.get(bank).copied().unwrap_or(0);
+            if let Some(slot) = self.counts.get_mut(bank) {
+                *slot += 1;
             }
+            Reg::try_from(count).unwrap_or(Reg::MAX)
         };
         if let Some(slot) = self.registers.get_mut(id.index()) {
             *slot = Some(register);

@@ -389,17 +389,14 @@ impl Plugin for TerrainPlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world();
-        let path = match (
+        let path = if let (Some(device), Some(adapter)) = (
             world.get_resource::<RenderDevice>(),
             world.get_resource::<RenderAdapter>(),
         ) {
-            (Some(device), Some(adapter)) => RenderPath::of(device, adapter),
-            _ => {
-                warn!(
-                    "the terrain plugin finished before the renderer: drawing on the minimal path"
-                );
-                RenderPath::Minimal
-            }
+            RenderPath::of(device, adapter)
+        } else {
+            warn!("the terrain plugin finished before the renderer: drawing on the minimal path");
+            RenderPath::Minimal
         };
         let occlusion = world.resource::<Occlusion>().0 && path.is_full();
         app.insert_resource(path);

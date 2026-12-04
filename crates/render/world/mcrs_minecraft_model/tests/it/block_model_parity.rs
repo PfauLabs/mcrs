@@ -92,15 +92,14 @@ fn properties(block: &BlockEntry) -> PropertyTable {
     let mut table = PropertyTable::default();
     for state in &block.states {
         for (name, value) in pairs(&state.state) {
-            let index = match table.index_of(name) {
-                Some(index) => index,
-                None => {
-                    table.properties.push(PropertyDomain {
-                        name: name.to_owned(),
-                        values: Vec::new(),
-                    });
-                    table.properties.len() - 1
-                }
+            let index = if let Some(index) = table.index_of(name) {
+                index
+            } else {
+                table.properties.push(PropertyDomain {
+                    name: name.to_owned(),
+                    values: Vec::new(),
+                });
+                table.properties.len() - 1
             };
             let domain = &mut table.properties[index];
             if !domain.values.iter().any(|known| known == value) {

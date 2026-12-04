@@ -356,15 +356,14 @@ impl<'a, B: Build> Reader<'a, B> {
         } else {
             None
         };
-        Ok(match truth {
-            Some(truth) => (
+        Ok(if let Some(truth) = truth {
+            (
                 self.build.scalar(Scalar::Byte(i8::from(truth))),
                 Shape::Number { nonzero: truth },
-            ),
-            None => {
-                let text = StrText::Word(word);
-                (self.build.string(text), Shape::Str(text))
-            }
+            )
+        } else {
+            let text = StrText::Word(word);
+            (self.build.string(text), Shape::Str(text))
         })
     }
 

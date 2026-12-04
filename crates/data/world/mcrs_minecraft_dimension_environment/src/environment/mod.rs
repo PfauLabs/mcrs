@@ -140,13 +140,13 @@ impl DimensionAttributes {
             if timeline.clock.index() >= clock_count {
                 return Err(EnvironmentError::UnknownClock);
             }
-            let clock = match clocks.iter().position(|known| *known == timeline.clock) {
-                Some(known) => known,
-                None => {
+            let clock =
+                if let Some(known) = clocks.iter().position(|known| *known == timeline.clock) {
+                    known
+                } else {
                     clocks.push(timeline.clock);
                     clocks.len() - 1
-                }
-            };
+                };
             for (attribute, track) in &timeline.tracks {
                 if let Some(stack) = stacks.get_mut(*attribute as usize) {
                     stack.tracks.push(TrackLayer {

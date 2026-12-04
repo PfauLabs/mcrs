@@ -85,19 +85,18 @@ impl<'a, S: CommandSet, B: Copy + PartialEq> CommandRegistrar<'a, S, B> {
     }
 
     fn handler(&mut self, branch: B, table: Table, world: HandlerWorld) -> Option<Handler> {
-        let index = match self
+        let index = if let Some(index) = self
             .branches
             .iter()
             .position(|known| known.branch == branch)
         {
-            Some(index) => index,
-            None => {
-                self.branches.push(BranchUse {
-                    branch,
-                    tables: table.into(),
-                });
-                self.branches.len() - 1
-            }
+            index
+        } else {
+            self.branches.push(BranchUse {
+                branch,
+                tables: table.into(),
+            });
+            self.branches.len() - 1
         };
         let Ok(slot) = u16::try_from(index) else {
             self.overflowed = true;

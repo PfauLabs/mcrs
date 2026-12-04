@@ -109,19 +109,16 @@ fn merge(pending: &mut SlotUpload, next: SlotUpload) {
         .map(|(index, entry)| (entry.slot, index))
         .collect();
     for entry in next.ticks {
-        match at
+        if let Some(held) = at
             .get(&entry.slot)
             .and_then(|index| pending.ticks.get_mut(*index))
         {
-            Some(held) => {
-                let fresh = held.tick & SCATTER_FRESH;
-                *held = entry;
-                held.tick |= fresh;
-            }
-            None => {
-                at.insert(entry.slot, pending.ticks.len());
-                pending.ticks.push(entry);
-            }
+            let fresh = held.tick & SCATTER_FRESH;
+            *held = entry;
+            held.tick |= fresh;
+        } else {
+            at.insert(entry.slot, pending.ticks.len());
+            pending.ticks.push(entry);
         }
     }
     pending.culls.extend(next.culls);

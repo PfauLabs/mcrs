@@ -96,15 +96,14 @@ pub(crate) fn commit(world: &mut World, actor: Entity, request: Request) {
     if kind == RequestKind::Action {
         world.trigger_ref(&mut check);
     }
-    let outcome = match check.denial() {
-        Some(denial) => Err(Refusal::Denied(denial)),
-        None => {
-            world.flush();
-            let Some(outcome) = plan_and_apply(world, actor, check.request()) else {
-                return;
-            };
-            outcome.map_err(Refusal::Rejected)
-        }
+    let outcome = if let Some(denial) = check.denial() {
+        Err(Refusal::Denied(denial))
+    } else {
+        world.flush();
+        let Some(outcome) = plan_and_apply(world, actor, check.request()) else {
+            return;
+        };
+        outcome.map_err(Refusal::Rejected)
     };
     let result = RequestResult {
         holder: actor,

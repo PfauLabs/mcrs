@@ -312,23 +312,20 @@ pub(crate) fn draw_gbuffer(
     };
     let (depth, view_offset, camera) = view.into_inner();
     let transparency = params.transparency();
-    let color_attachments = [Some(match &transparency {
-        Some(transparency) => {
-            let [red, green, blue] = fog.map_or([0.0; 3], |fog| fog.color);
-            let clear = Srgba::rgb(red, green, blue);
-            color_attachment(&transparency.targets.sky, LoadOp::Clear(clear.into()))
-        }
-        None => {
-            let clear = match camera.clear_color {
-                ClearColorConfig::Custom(color) => Some(color),
-                ClearColorConfig::None => None,
-                _ => Some(clear_color.0),
-            };
-            let load = clear.map_or(LoadOp::Load, |color| {
-                LoadOp::Clear(Srgba::from(color).into())
-            });
-            color_attachment(&frame.world, load)
-        }
+    let color_attachments = [Some(if let Some(transparency) = &transparency {
+        let [red, green, blue] = fog.map_or([0.0; 3], |fog| fog.color);
+        let clear = Srgba::rgb(red, green, blue);
+        color_attachment(&transparency.targets.sky, LoadOp::Clear(clear.into()))
+    } else {
+        let clear = match camera.clear_color {
+            ClearColorConfig::Custom(color) => Some(color),
+            ClearColorConfig::None => None,
+            _ => Some(clear_color.0),
+        };
+        let load = clear.map_or(LoadOp::Load, |color| {
+            LoadOp::Clear(Srgba::from(color).into())
+        });
+        color_attachment(&frame.world, load)
     })];
     let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
         label: Some("sky"),

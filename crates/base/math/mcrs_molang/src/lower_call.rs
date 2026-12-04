@@ -46,12 +46,11 @@ impl<H: QueryHost> Lowering<'_, H> {
         }
         let mut lowered_arguments = Vec::new();
         for argument in arguments.unwrap_or_default() {
-            lowered_arguments.push(match literal_of(argument) {
-                Some(literal) => Argument::Literal(literal),
-                None => {
-                    self.expr(argument);
-                    Argument::Dynamic
-                }
+            lowered_arguments.push(if let Some(literal) = literal_of(argument) {
+                Argument::Literal(literal)
+            } else {
+                self.expr(argument);
+                Argument::Dynamic
             });
         }
         let given = arguments.map(|_| lowered_arguments.as_slice());
