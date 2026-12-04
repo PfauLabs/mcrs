@@ -5,6 +5,7 @@ use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_engine_registries::LightColorPlugin;
 use mcrs_minecraft_light_color::colors::LightColors;
 use mcrs_minecraft_light_color::layout::{
     Emitter, PackedBrick, lanes, neighbours, pack, reaching_types,
@@ -14,7 +15,7 @@ use mcrs_minecraft_light_engine::block::LightRegistry;
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_render::{
-    LightColorPlugin, LightVolumeRenderPlugin, VolumeCommand, VolumeQueue, VolumeSettings,
+    LightVolumeRenderPlugin, VolumeCommand, VolumeQueue, VolumeSettings,
 };
 use mcrs_minecraft_render::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};

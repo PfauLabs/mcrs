@@ -42,6 +42,7 @@ mcrs_minecraft_light_engine.workspace = true
 mcrs_minecraft_light_color = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_jar.workspace = true
 mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_client_entity.workspace = true
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_profile.workspace = true
