@@ -3,7 +3,7 @@ use crate::holds;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_volume::{PendingTick, TickPriority};
+use mcrs_minecraft_volume::{PendingTick, TickUrgency};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -59,7 +59,7 @@ pub fn place_simple_block<W: WorldGenVolume>(
             pos: at,
             block,
             delay: 1,
-            priority: TickPriority::Normal,
+            priority: TickUrgency::Normal,
         });
     }
     true

@@ -4,7 +4,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
     Collected, GameTick, Queued, SavedTick, ScheduledTick, SubTick, TickKey, TickQueue,
 };
-use mcrs_minecraft_volume::TickPriority;
+use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, SectionPos};
 use std::collections::HashMap;
 
@@ -133,7 +133,7 @@ impl Run {
     ) {
         let key = TickKey {
             due: GameTick(due),
-            priority: TickPriority::from_saved(priority),
+            priority: TickUrgency::from_saved(priority),
             sequence: SubTick::runtime(GameTick(now), self.counter),
         };
         self.counter += 1;
@@ -186,7 +186,7 @@ impl Run {
                 pos = self.generator.fresh();
             }
             let tick = SavedTick {
-                priority: TickPriority::from_saved(self.generator.below(3) - 1),
+                priority: TickUrgency::from_saved(self.generator.below(3) - 1),
                 ..saved(pos, kind, self.generator.below(7) - 3, sequence)
             };
             self.queue.hold_saved(tick);

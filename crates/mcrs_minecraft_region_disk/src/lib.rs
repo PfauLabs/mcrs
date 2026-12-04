@@ -35,7 +35,7 @@ use mcrs_minecraft_heightmap::{
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_volume::TickPriority;
+use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -870,7 +870,7 @@ fn ticks_of(block: Vec<SavedBlockTick>, fluid: Vec<SavedFluidTick>) -> ColumnTic
             pos,
             kind,
             delay,
-            priority: TickPriority::from_saved(priority),
+            priority: TickUrgency::from_saved(priority),
         }
     }
     ColumnTicks {
@@ -1171,7 +1171,7 @@ mod tests {
         use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, SavedPiece, StructureStart};
         use mcrs_minecraft_nbt::compound::NbtCompound;
         use mcrs_minecraft_resource::ResourceLocationBuf;
-        use mcrs_minecraft_volume::TickPriority;
+        use mcrs_minecraft_volume::TickUrgency;
         use std::collections::BTreeSet;
 
         let dir = temp_dir("extras");
@@ -1215,13 +1215,13 @@ mod tests {
             pos: BlockPos::new(3, 5, 4),
             kind: Block::Stone.id(),
             delay: -2,
-            priority: TickPriority::High,
+            priority: TickUrgency::High,
         });
         chunk.ticks.fluid.push(StoredTick {
             pos: BlockPos::new(5, 6, 7),
             kind: Fluid::Water.id(),
             delay: 9,
-            priority: TickPriority::Low,
+            priority: TickUrgency::Low,
         });
 
         let blocks = test_corpus().0.clone();
@@ -1258,7 +1258,7 @@ mod tests {
                 pos: BlockPos::new(3, 5, 4),
                 kind: Block::Stone.id(),
                 delay: -2,
-                priority: TickPriority::High,
+                priority: TickUrgency::High,
             }]
         );
         assert_eq!(
@@ -1267,7 +1267,7 @@ mod tests {
                 pos: BlockPos::new(5, 6, 7),
                 kind: Fluid::Water.id(),
                 delay: 9,
-                priority: TickPriority::Low,
+                priority: TickUrgency::Low,
             }]
         );
         let _ = std::fs::remove_dir_all(&dir);

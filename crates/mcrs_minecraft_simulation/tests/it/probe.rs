@@ -8,7 +8,7 @@ use mcrs_minecraft_simulation::{
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PaletteBuffer, PalettedSection,
-    PalettedSectionMut, SparseVolume, TickPriority, Unavailable, Volume,
+    PalettedSectionMut, SparseVolume, TickUrgency, Unavailable, Volume,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 use std::collections::HashMap;
@@ -374,10 +374,10 @@ impl ProbeBehaviour {
         let now = cx.now().0;
         match action {
             Action::ScheduleBlock { pos, block, delay } => {
-                cx.schedule_block_tick(pos, block, delay, TickPriority::Normal);
+                cx.schedule_block_tick(pos, block, delay, TickUrgency::Normal);
             }
             Action::ScheduleFluid { pos, fluid, delay } => {
-                cx.schedule_fluid_tick(pos, fluid, delay, TickPriority::Normal);
+                cx.schedule_fluid_tick(pos, fluid, delay, TickUrgency::Normal);
             }
             Action::QueueEvent { pos, block, a, b } => cx.queue_block_event(pos, block, a, b),
             Action::Set {
@@ -848,7 +848,7 @@ pub fn block_tick_message(
             pos,
             block,
             due: GameTick(due),
-            priority: TickPriority::Normal,
+            priority: TickUrgency::Normal,
         },
     )
 }
@@ -865,7 +865,7 @@ pub fn fluid_tick_message(
             pos,
             fluid,
             due: GameTick(due),
-            priority: TickPriority::Normal,
+            priority: TickUrgency::Normal,
         },
     )
 }

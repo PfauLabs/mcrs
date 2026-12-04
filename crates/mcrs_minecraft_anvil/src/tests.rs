@@ -1419,7 +1419,7 @@ fn a_scheduled_tick_that_does_not_load_fails_the_column() {
 }
 
 #[test]
-fn a_tick_priority_outside_the_range_reads_as_the_nearest_end() {
+fn a_tick_urgency_outside_the_range_reads_as_the_nearest_end() {
     let tick = |priority| edited_tick(4, |tick| tick.put("p", NbtTag::Int(priority)));
     let chunk = read_ticks("fluid_ticks", vec![tick(9), tick(-9), tick(2)]).unwrap();
     let priorities: Vec<i32> = chunk.fluid_ticks.iter().map(|tick| tick.priority).collect();

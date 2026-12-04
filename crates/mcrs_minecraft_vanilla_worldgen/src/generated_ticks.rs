@@ -2,7 +2,7 @@ use std::hash::Hash;
 
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_region_disk::column_ticks::{ColumnTicks, StoredTick};
-use mcrs_minecraft_volume::{PendingTick, TickPriority};
+use mcrs_minecraft_volume::{PendingTick, TickUrgency};
 use mcrs_minecraft_worldgen_feature::placer::GenerationKinds;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashSet;
@@ -48,7 +48,7 @@ fn keep<T: Copy + Eq + Hash>(
     seen: &mut FxHashSet<(BlockPos, T)>,
     pos: BlockPos,
     kind: T,
-    priority: TickPriority,
+    priority: TickUrgency,
 ) {
     if seen.insert((pos, kind)) {
         ticks.push(StoredTick {

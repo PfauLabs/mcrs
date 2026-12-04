@@ -835,7 +835,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_block::block_keys::Block;
     use mcrs_minecraft_simulation::{ScheduledTick, SubTick, TickKey};
-    use mcrs_minecraft_volume::TickPriority;
+    use mcrs_minecraft_volume::TickUrgency;
     use mcrs_voxel::BlockPos;
 
     #[test]
@@ -845,7 +845,7 @@ mod tests {
         let pos = BlockPos::new(35, 70, 50);
         let key = TickKey {
             due: GameTick(10),
-            priority: TickPriority::Normal,
+            priority: TickUrgency::Normal,
             sequence: SubTick::runtime(GameTick(1), 1),
         };
         simulation.shard.block_ticks_mut().schedule(ScheduledTick {

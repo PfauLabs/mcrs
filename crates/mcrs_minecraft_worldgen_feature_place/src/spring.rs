@@ -3,7 +3,7 @@ use glam::IVec3;
 use mcrs_minecraft_block::fluid_keys::Fluid;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_volume::{PendingTick, TickPriority};
+use mcrs_minecraft_volume::{PendingTick, TickUrgency};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
@@ -66,7 +66,7 @@ pub fn place_spring<W: WorldGenVolume>(
             pos: at,
             fluid,
             delay: 0,
-            priority: TickPriority::Normal,
+            priority: TickUrgency::Normal,
         });
     }
     true
@@ -152,7 +152,7 @@ mod tests {
                 pos: ORIGIN,
                 fluid: Fluid::Lava,
                 delay: 0,
-                priority: TickPriority::Normal,
+                priority: TickUrgency::Normal,
             }]
         );
     }

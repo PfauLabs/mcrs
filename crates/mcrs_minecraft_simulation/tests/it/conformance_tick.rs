@@ -3,7 +3,7 @@ use mcrs_minecraft_simulation::{
     BlockEvent, BlockUpdateFlags, GameTick, Message, MessageBody, Phase, SectionProperties,
     StepOutput, StepReport,
 };
-use mcrs_minecraft_volume::{Access, TickPriority, Unavailable};
+use mcrs_minecraft_volume::{Access, TickUrgency, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 fn hook_times(log: &[Entry], hook: Hook, pos: BlockPos) -> Vec<i64> {
@@ -716,7 +716,7 @@ fn expected_bodies(pos: BlockPos) -> [MessageBody<ProbeKinds>; 3] {
             pos,
             block: BLOCK_A,
             due: GameTick(104),
-            priority: TickPriority::Normal,
+            priority: TickUrgency::Normal,
         },
         MessageBody::Event(BlockEvent {
             pos,
@@ -885,7 +885,7 @@ fn sim_model_007_effects_on_sections_the_shard_does_not_write_leave_as_messages(
                 pos,
                 block: BLOCK_A,
                 due: GameTick(103),
-                priority: TickPriority::Normal,
+                priority: TickUrgency::Normal,
             },
             MessageBody::Event(BlockEvent {
                 pos,

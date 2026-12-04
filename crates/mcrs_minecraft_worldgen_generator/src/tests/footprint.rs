@@ -142,7 +142,7 @@ fn a_rewrite_answers_the_earlier_write() {
 #[test]
 fn a_tick_goes_to_the_column_it_falls_in() {
     use mcrs_minecraft_block::fluid_keys::Fluid;
-    use mcrs_minecraft_volume::{PendingTick, ScheduleTicks, TickPriority};
+    use mcrs_minecraft_volume::{PendingTick, ScheduleTicks, TickUrgency};
 
     let snapshots = empty_region();
     let mut blocks = ColumnBlocks::new(&Y_SECTIONS);
@@ -153,7 +153,7 @@ fn a_tick_goes_to_the_column_it_falls_in() {
         pos,
         fluid: Fluid::Water,
         delay: 0,
-        priority: TickPriority::Normal,
+        priority: TickUrgency::Normal,
     };
     let east = BlockPos::new(20, 8, 3);
     assert_eq!(region.schedule_tick(tick(east)), Ok(()));

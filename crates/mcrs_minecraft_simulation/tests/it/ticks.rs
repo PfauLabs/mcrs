@@ -2,14 +2,14 @@ use mcrs_minecraft_simulation::{
     CollectScratch, Collected, GameTick, OrderingPolicy, Queued, SavedTick, ScheduledTick,
     SemanticOrder, SubTick, TickKey, TickQueue, VanillaOrder,
 };
-use mcrs_minecraft_volume::TickPriority;
+use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 pub(crate) const BUDGET: u32 = 65_536;
 pub(crate) const A: u16 = 10;
 pub(crate) const B: u16 = 11;
 
-fn tick(pos: BlockPos, due: i64, priority: TickPriority, sequence: SubTick) -> ScheduledTick<u16> {
+fn tick(pos: BlockPos, due: i64, priority: TickUrgency, sequence: SubTick) -> ScheduledTick<u16> {
     ScheduledTick {
         pos,
         kind: A,
@@ -22,7 +22,7 @@ fn tick(pos: BlockPos, due: i64, priority: TickPriority, sequence: SubTick) -> S
 }
 
 fn normal(pos: BlockPos, due: i64, sequence: u32) -> ScheduledTick<u16> {
-    tick(pos, due, TickPriority::Normal, rt(sequence))
+    tick(pos, due, TickUrgency::Normal, rt(sequence))
 }
 
 pub(crate) fn saved(pos: BlockPos, kind: u16, delay: i32, sequence: SubTick) -> SavedTick<u16> {
@@ -30,7 +30,7 @@ pub(crate) fn saved(pos: BlockPos, kind: u16, delay: i32, sequence: SubTick) -> 
         pos,
         kind,
         delay,
-        priority: TickPriority::Normal,
+        priority: TickUrgency::Normal,
         sequence,
     }
 }
@@ -104,11 +104,11 @@ fn sequences(ticks: &[Collected<u16>]) -> Vec<i64> {
 #[test]
 fn priority_decoding_clamps_to_the_seven_values() {
     for (saved, expected) in [
-        (-7, TickPriority::ExtremelyHigh),
-        (9, TickPriority::ExtremelyLow),
-        (2, TickPriority::VeryLow),
+        (-7, TickUrgency::ExtremelyHigh),
+        (9, TickUrgency::ExtremelyLow),
+        (2, TickUrgency::VeryLow),
     ] {
-        assert_eq!(TickPriority::from_saved(saved), expected, "saved {saved}");
+        assert_eq!(TickUrgency::from_saved(saved), expected, "saved {saved}");
     }
 }
 
@@ -118,7 +118,7 @@ fn a_pending_position_and_type_rejects_a_second_tick_until_collected() {
     let mut queue = TickQueue::new();
     assert_eq!(queue.schedule(normal(p, 110, 0)), Queued::Accepted);
     assert_eq!(
-        queue.schedule(tick(p, 102, TickPriority::ExtremelyHigh, rt(1))),
+        queue.schedule(tick(p, 102, TickUrgency::ExtremelyHigh, rt(1))),
         Queued::Duplicate
     );
     let other_type = ScheduledTick {
@@ -146,12 +146,12 @@ const HIGH_ABOVE: BlockPos = BlockPos::new(48, 96, 0);
 struct OrderCase {
     name: &'static str,
     now: i64,
-    ticks: &'static [(BlockPos, i64, TickPriority, SubTick)],
+    ticks: &'static [(BlockPos, i64, TickUrgency, SubTick)],
     vanilla: &'static [usize],
     semantic: &'static [usize],
 }
 
-const N: TickPriority = TickPriority::Normal;
+const N: TickUrgency = TickUrgency::Normal;
 
 const fn rt(counter: u32) -> SubTick {
     SubTick::runtime(GameTick(0), counter)
@@ -195,7 +195,7 @@ const ORDER_CASES: &[OrderCase] = &[
             (
                 BlockPos::new(2, 0, 2),
                 11,
-                TickPriority::ExtremelyHigh,
+                TickUrgency::ExtremelyHigh,
                 rt(10),
             ),
         ],
@@ -210,7 +210,7 @@ const ORDER_CASES: &[OrderCase] = &[
             (
                 BlockPos::new(2, 40, 2),
                 11,
-                TickPriority::ExtremelyHigh,
+                TickUrgency::ExtremelyHigh,
                 rt(10),
             ),
         ],
@@ -225,7 +225,7 @@ const ORDER_CASES: &[OrderCase] = &[
             (
                 BlockPos::new(18, 0, 2),
                 11,
-                TickPriority::ExtremelyHigh,
+                TickUrgency::ExtremelyHigh,
                 rt(10),
             ),
         ],
@@ -237,8 +237,8 @@ const ORDER_CASES: &[OrderCase] = &[
         now: 5,
         ticks: &[
             (BlockPos::new(0, 64, 0), 5, N, rt(1)),
-            (BlockPos::new(0, 80, 0), 5, TickPriority::High, rt(2)),
-            (BlockPos::new(20, 64, 0), 5, TickPriority::VeryHigh, rt(3)),
+            (BlockPos::new(0, 80, 0), 5, TickUrgency::High, rt(2)),
+            (BlockPos::new(20, 64, 0), 5, TickUrgency::VeryHigh, rt(3)),
         ],
         vanilla: &[2, 1, 0],
         semantic: &[2, 1, 0],
@@ -467,9 +467,9 @@ fn ticks_read_back_for_saving_keep_their_fields_exactly() {
     let held_pos = BlockPos::new(-31, -48, -16);
     let section = SectionPos::from(active_pos);
     assert_eq!(section, SectionPos::from(held_pos));
-    let active = tick(active_pos, -40, TickPriority::VeryHigh, rt(6));
+    let active = tick(active_pos, -40, TickUrgency::VeryHigh, rt(6));
     let held = SavedTick {
-        priority: TickPriority::Low,
+        priority: TickUrgency::Low,
         ..saved(held_pos, B, -7, rs(1, 3))
     };
     let mut queue = TickQueue::new();
@@ -579,7 +579,7 @@ fn an_overdue_restored_tick_runs_before_a_higher_priority_tick_of_its_column() {
     for policy in POLICIES {
         let mut queue = TickQueue::new();
         queue.hold_saved(saved(restored_pos, A, -5, rs(0, 1)));
-        queue.schedule(tick(high, 50, TickPriority::High, rt(0)));
+        queue.schedule(tick(high, 50, TickUrgency::High, rt(0)));
         queue.activate(SectionPos::from(restored_pos), GameTick(50));
         assert_eq!(
             policy.positions(&mut queue, 50),

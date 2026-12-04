@@ -17,7 +17,7 @@ mod schedule_ticks;
 mod snapshot;
 mod sparse;
 mod tick_kind;
-mod tick_priority;
+mod tick_urgency;
 mod visit;
 mod voxels;
 
@@ -40,6 +40,6 @@ pub use schedule_ticks::ScheduleTicks;
 pub use snapshot::{SharedSection, Snapshot};
 pub use sparse::SparseVolume;
 pub use tick_kind::TickKind;
-pub use tick_priority::TickPriority;
+pub use tick_urgency::TickUrgency;
 pub use visit::{Missing, SectionVolume, VisitOptions, VisitOrder};
 pub use voxels::{VoxelSection, VoxelSectionMut, VoxelStore, VoxelStoreMut};

@@ -50,7 +50,7 @@ use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, BlockUpdateFlags, Cx, RandomTicks, SimulationVolume,
 };
-use mcrs_minecraft_volume::TickPriority;
+use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, replicated, sent_to};
@@ -620,7 +620,7 @@ impl BlockBehaviour<WorldKinds> for Relay {
     ) {
         if new == self.slow {
             let delay = SLOW_DELAY as i32;
-            cx.schedule_block_tick(at, Block::NoteBlock.id(), delay, TickPriority::Normal);
+            cx.schedule_block_tick(at, Block::NoteBlock.id(), delay, TickUrgency::Normal);
         }
     }
 
@@ -650,7 +650,7 @@ impl BlockBehaviour<WorldKinds> for Relay {
         });
         if powered {
             let delay = RELAY_DELAY as i32;
-            cx.schedule_block_tick(at, lamp, delay, TickPriority::Normal);
+            cx.schedule_block_tick(at, lamp, delay, TickUrgency::Normal);
         }
     }
 }

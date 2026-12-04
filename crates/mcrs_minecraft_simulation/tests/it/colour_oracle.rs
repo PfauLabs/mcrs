@@ -9,7 +9,7 @@ use mcrs_minecraft_simulation::{
     RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, SimulationVolume, Spread, StepAt,
     StepOutput, StreamSeed, step,
 };
-use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickPriority};
+use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickUrgency};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use proptest::prelude::*;
 
@@ -189,11 +189,11 @@ impl<V: SimulationVolume, F: BlockFacts<ProbeKinds>> Effects for Kernel<'_, '_, 
         match item {
             Item::BlockTick(pos, block) => {
                 self.0
-                    .schedule_block_tick(pos, block, 1, TickPriority::Normal);
+                    .schedule_block_tick(pos, block, 1, TickUrgency::Normal);
             }
             Item::FluidTick(pos, fluid) => {
                 self.0
-                    .schedule_fluid_tick(pos, fluid, 1, TickPriority::Normal);
+                    .schedule_fluid_tick(pos, fluid, 1, TickUrgency::Normal);
             }
             Item::Event(event) => {
                 self.0

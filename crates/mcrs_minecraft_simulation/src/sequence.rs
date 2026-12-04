@@ -1,5 +1,5 @@
 use crate::scalar::GameTick;
-use mcrs_minecraft_volume::TickPriority;
+use mcrs_minecraft_volume::TickUrgency;
 
 const COUNTER_BITS: u32 = 23;
 const COUNTER_MAX: u32 = 0x7F_FFFF;
@@ -56,7 +56,7 @@ const fn clamp_tick(tick: GameTick) -> i64 {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TickKey {
     pub due: GameTick,
-    pub priority: TickPriority,
+    pub priority: TickUrgency,
     pub sequence: SubTick,
 }
 

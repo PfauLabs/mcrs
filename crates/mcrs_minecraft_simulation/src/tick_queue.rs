@@ -1,7 +1,7 @@
 use crate::scalar::GameTick;
 use crate::section::{SectionOrder, block_pos, bytes, section_at, section_order, table_bytes};
 use crate::sequence::{SubTick, TickKey};
-use mcrs_minecraft_volume::{TickKind, TickPriority};
+use mcrs_minecraft_volume::{TickKind, TickUrgency};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::cmp::{Ordering, Reverse};
@@ -38,7 +38,7 @@ pub struct SectionOccupied<T: TickKind> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct QueuedTick<T> {
     due: GameTick,
-    priority: TickPriority,
+    priority: TickUrgency,
     sequence: SubTick,
     local: LocalPos,
     kind: T,
@@ -83,7 +83,7 @@ pub struct SavedTick<T> {
     pub pos: BlockPos,
     pub kind: T,
     pub delay: i32,
-    pub priority: TickPriority,
+    pub priority: TickUrgency,
     pub sequence: SubTick,
 }
 
@@ -93,7 +93,7 @@ struct HeldTick<T> {
     kind: T,
     delay: i32,
     local: LocalPos,
-    priority: TickPriority,
+    priority: TickUrgency,
 }
 
 impl<T: TickKind> HeldTick<T> {

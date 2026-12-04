@@ -1,7 +1,7 @@
 use mcrs_voxel::BlockPos;
 
 use crate::kinds::Kinds;
-use crate::tick_priority::TickPriority;
+use crate::tick_urgency::TickUrgency;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PendingTick<K: Kinds> {
@@ -9,13 +9,13 @@ pub enum PendingTick<K: Kinds> {
         pos: BlockPos,
         block: K::Block,
         delay: i32,
-        priority: TickPriority,
+        priority: TickUrgency,
     },
     Fluid {
         pos: BlockPos,
         fluid: K::Fluid,
         delay: i32,
-        priority: TickPriority,
+        priority: TickUrgency,
     },
 }
 

@@ -3,7 +3,7 @@ use crate::event_queue::BlockEvent;
 use crate::scalar::{GameTick, ShardId};
 use crate::sequence::SubTick;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_volume::{Kinds, TickPriority};
+use mcrs_minecraft_volume::{Kinds, TickUrgency};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -68,13 +68,13 @@ pub enum MessageBody<K: Kinds> {
         pos: BlockPos,
         block: K::Block,
         due: GameTick,
-        priority: TickPriority,
+        priority: TickUrgency,
     },
     FluidTick {
         pos: BlockPos,
         fluid: K::Fluid,
         due: GameTick,
-        priority: TickPriority,
+        priority: TickUrgency,
     },
     Event(BlockEvent<K::Block>),
     Update(UpdateRequest<K>),

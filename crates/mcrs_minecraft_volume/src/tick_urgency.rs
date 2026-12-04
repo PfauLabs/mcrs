@@ -1,6 +1,6 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 #[repr(i8)]
-pub enum TickPriority {
+pub enum TickUrgency {
     ExtremelyHigh = -3,
     VeryHigh = -2,
     High = -1,
@@ -11,7 +11,7 @@ pub enum TickPriority {
     ExtremelyLow = 3,
 }
 
-impl TickPriority {
+impl TickUrgency {
     pub const fn from_saved(value: i32) -> Self {
         match value {
             i32::MIN..=-3 => Self::ExtremelyHigh,

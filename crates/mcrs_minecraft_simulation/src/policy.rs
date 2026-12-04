@@ -3,7 +3,7 @@ use crate::section::{SectionOrder, bytes, section_at, section_order};
 use crate::sequence::{SubTick, TickKey};
 use crate::tick_queue::{Collected, TickQueue};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_volume::{TickKind, TickPriority};
+use mcrs_minecraft_volume::{TickKind, TickUrgency};
 use mcrs_voxel::SectionPos;
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -80,7 +80,7 @@ struct Slot {
     order: SectionOrder,
 }
 
-type Candidate = Reverse<(TickPriority, SubTick, usize)>;
+type Candidate = Reverse<(TickUrgency, SubTick, usize)>;
 
 #[derive(Clone, Debug, Default)]
 pub struct CollectScratch {
@@ -170,7 +170,7 @@ fn collect_root<T: TickKind>(
     len
 }
 
-fn merge_key(slot: &Slot) -> (TickPriority, SubTick) {
+fn merge_key(slot: &Slot) -> (TickUrgency, SubTick) {
     (slot.key.priority, slot.key.sequence)
 }
 

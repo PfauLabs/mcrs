@@ -11,7 +11,7 @@ use crate::sequence::{SubTick, TickKey};
 use crate::shard::{BlockShard, Env, KernelConfig};
 use crate::tick_queue::{Collected, ScheduledTick};
 use crate::{BlockUpdateFlags, SimulationVolume};
-use mcrs_minecraft_volume::{Access, Kinds, SectionBlocks, TickPriority, Unavailable};
+use mcrs_minecraft_volume::{Access, Kinds, SectionBlocks, TickUrgency, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -177,7 +177,7 @@ where
         pos: BlockPos,
         block: K::Block,
         delay: i32,
-        priority: TickPriority,
+        priority: TickUrgency,
     ) {
         let stamp = self.shard.clock.stamp(self.now);
         let due = due_after(self.now, delay);
@@ -208,7 +208,7 @@ where
         pos: BlockPos,
         fluid: K::Fluid,
         delay: i32,
-        priority: TickPriority,
+        priority: TickUrgency,
     ) {
         let stamp = self.shard.clock.stamp(self.now);
         let due = due_after(self.now, delay);
