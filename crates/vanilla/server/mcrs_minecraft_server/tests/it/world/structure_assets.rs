@@ -1,4 +1,3 @@
-use bevy_app::App;
 use bevy_asset::{AssetServer, Assets};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -8,7 +7,11 @@ use mcrs_minecraft_worldgen_feature::proto::StructureProcessorList;
 use mcrs_minecraft_worldgen_generator::template_names::pool_templates;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
-pub fn the_structure_registries_land_before_playing(app: &App) {
+use crate::world::world_server::WorldServer;
+
+#[test]
+fn the_structure_registries_land_before_playing() {
+    let app = WorldServer::default().start();
     let world = app.world();
 
     assert_eq!(world.resource::<Assets<TemplateAsset>>().len(), 1511);

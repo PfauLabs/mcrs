@@ -90,6 +90,7 @@ mod world {
     mod light_engine_e2e;
     pub(crate) mod persistence;
     mod player_file;
+    mod structure_assets;
     mod view_distance;
     mod world_cells;
     pub(crate) mod world_server;
