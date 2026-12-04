@@ -1,5 +1,6 @@
-use crate::c_comments::{self, Syntax};
-use crate::{hash_comments, markup_comments};
+use super::c_comments::{self, Syntax};
+use super::hash_comments;
+use super::markup_comments;
 use ra_ap_rustc_lexer::{FrontmatterAllowed, TokenKind};
 use std::ops::Range;
 

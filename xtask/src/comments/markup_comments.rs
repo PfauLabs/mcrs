@@ -1,4 +1,4 @@
-use crate::c_comments::{self, Syntax};
+use super::c_comments::{self, Syntax};
 use std::ops::Range;
 
 fn find(text: &str, from: usize, needle: &str) -> Option<usize> {
