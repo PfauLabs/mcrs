@@ -31,7 +31,7 @@ use mcrs_minecraft_server::MinecraftServerPlugins;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-pub(crate) const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+pub(crate) const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 fn served(root: &Path, local_pack: &str) -> (Registries, NetworkSnapshot) {
     let mut app = App::new();

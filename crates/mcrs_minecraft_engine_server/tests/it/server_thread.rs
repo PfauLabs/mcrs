@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_server::{
 };
 use mcrs_minecraft_engine_shared::Weather;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 fn server_app(world: PathBuf) -> Result<App, &'static str> {
     let mut app = App::new();

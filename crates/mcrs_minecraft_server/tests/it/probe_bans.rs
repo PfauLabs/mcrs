@@ -17,10 +17,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-const PROBE: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../tools/mcrs_minecraft_probe"
-);
+const PROBE: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/tools/mcrs_minecraft_probe");
 
 const QUIET: Duration = Duration::from_millis(250);
 

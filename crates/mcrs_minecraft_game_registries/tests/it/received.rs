@@ -8,8 +8,8 @@ use mcrs_minecraft_game_registries::registry_load::{
 use mcrs_minecraft_registries::{NetworkSnapshot, Registries};
 
 const REPORT: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../assets/mcrs/reports/datapack.json"
+    env!("MCRS_WORKSPACE_ROOT"),
+    "/assets/mcrs/reports/datapack.json"
 ));
 
 type Contents = BTreeMap<String, (Vec<String>, Vec<(String, Vec<u16>)>)>;

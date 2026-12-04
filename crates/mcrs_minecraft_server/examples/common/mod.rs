@@ -28,7 +28,7 @@ use mcrs_minecraft_server::MinecraftServerPlugins;
 
 pub const TICK: Duration = Duration::from_millis(50);
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 /// A server on a loopback port that the OS picks, where every player joins in creative mode.
 pub fn plugins() -> MinecraftServerPlugins {

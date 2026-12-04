@@ -3,6 +3,7 @@ rustc-workspace-wrapper = "scripts/rustc-wrapper"
 
 [env]
 BEVY_ASSET_ROOT = { value = ".", relative = true }
+MCRS_WORKSPACE_ROOT = { value = ".", relative = true }
 MCRS_LINT_TICK_SCHEDULES = "TickDimensions,OutboundFlush"
 
 [target.wasm32-unknown-unknown]

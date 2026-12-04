@@ -1,5 +1,4 @@
 #![expect(
-    clippy::expect_used,
     clippy::unwrap_used,
     reason = "a build script has no caller to return an error to"
 )]
@@ -14,12 +13,7 @@ use std::path::PathBuf;
 const FOLDERS: [&str; 4] = ["entity", "animations", "geometry", "render_controllers"];
 
 fn main() {
-    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let root = manifest
-        .ancestors()
-        .nth(2)
-        .expect("the crate sits two levels below the workspace root")
-        .join("assets/mcrs/entity");
+    let root = PathBuf::from(env!("MCRS_WORKSPACE_ROOT")).join("assets/mcrs/entity");
     let mut files = Vec::new();
     for folder in FOLDERS {
         let directory = root.join(folder);

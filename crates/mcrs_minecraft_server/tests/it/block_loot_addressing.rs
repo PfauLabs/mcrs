@@ -52,7 +52,7 @@ mod exhaustive {
     #[test]
     fn every_interned_table_names_an_asset_that_exists() {
         let blocks = corpus();
-        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let assets = std::path::Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let mut missing = Vec::new();
         for index in 0..blocks.loot_table_count() {
             let table = blocks

@@ -11,7 +11,7 @@ use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_voxel::BlockStateId;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/");
 
 pub static DEFINITIONS: LazyLock<BlockDefinitions> = LazyLock::new(|| {
     let directory = format!("{ASSETS}mcrs/block_definition");

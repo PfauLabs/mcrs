@@ -73,7 +73,7 @@ fn new_world(name: &str, game_mode: NewWorldMode) -> NewWorld {
 
 fn server() -> LocalServerPlugin {
     LocalServerPlugin {
-        asset_path: concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").to_owned(),
+        asset_path: concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets").to_owned(),
         data_pack: mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
         ops_file: None,
         username: "Player".to_owned(),

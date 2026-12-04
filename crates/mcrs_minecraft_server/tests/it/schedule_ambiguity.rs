@@ -12,7 +12,7 @@ use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 fn is_bevy_state_system(graph: &ScheduleGraph, key: SystemKey) -> bool {
     graph.systems.get(key).is_some_and(|system| {

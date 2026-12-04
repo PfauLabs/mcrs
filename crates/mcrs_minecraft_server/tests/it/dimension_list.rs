@@ -18,7 +18,7 @@ use mcrs_minecraft_server::MinecraftServerPlugins;
 
 use crate::support::preset;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 fn key(name: &str) -> ResourceKeyBuf<Dimension> {
     ResourceKeyBuf::from_location(name.parse().unwrap())

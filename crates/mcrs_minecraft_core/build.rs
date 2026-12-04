@@ -16,7 +16,10 @@ use std::path::Path;
 
 use serde_json::Value;
 
-const VERSION_FILE: &str = "../../assets/minecraft/version.json";
+const VERSION_FILE: &str = concat!(
+    env!("MCRS_WORKSPACE_ROOT"),
+    "/assets/minecraft/version.json"
+);
 
 fn literal(name: &str, value: &Value) -> String {
     let Value::Object(fields) = value else {

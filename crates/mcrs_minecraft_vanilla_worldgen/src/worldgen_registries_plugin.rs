@@ -235,7 +235,7 @@ mod tests {
             element("example:missing")
         );
 
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let assets = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let metadata = std::fs::read(assets.join("mcrs/datapacks/beta/pack.mcmeta")).unwrap();
         let source = WithExtraPack {
             base: DirectoryPacks::new(assets, mcrs_minecraft_fixtures::vanilla_dir().to_owned()),

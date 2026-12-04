@@ -24,8 +24,8 @@ use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const CREATIVE_REPORT: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../assets/mcrs/reports/creative_tabs.json"
+    env!("MCRS_WORKSPACE_ROOT"),
+    "/assets/mcrs/reports/creative_tabs.json"
 );
 
 pub static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);

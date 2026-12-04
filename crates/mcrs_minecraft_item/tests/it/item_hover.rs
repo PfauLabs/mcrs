@@ -17,7 +17,7 @@ fn to_template(hover: &ItemHover) -> Result<Template<Named>, String> {
 
 #[test]
 fn every_item_with_its_default_components_survives_the_wire_form() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/").to_owned() + CORPUS_DIRECTORY;
+    let root = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/").to_owned() + CORPUS_DIRECTORY;
     let files = json_files(std::path::Path::new(&root));
     assert!(files.len() > 1000, "{} files", files.len());
     for path in &files {

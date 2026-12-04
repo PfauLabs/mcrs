@@ -30,7 +30,7 @@ use mcrs_minecraft_vanilla_light::LightLink;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 const OVERWORLD: &str = "minecraft:overworld";
 const MAX_SIDE: i32 = 128;
 const MARGIN_COLUMNS: i32 = 8;

@@ -212,9 +212,14 @@ fn registry() -> QueryRegistry {
 mod tests {
     use super::*;
 
-    const PIG_ENTITY: &str = include_str!("../../../assets/mcrs/entity/entity/pig.entity.json");
-    const PIG_CONTROLLERS: &str =
-        include_str!("../../../assets/mcrs/entity/render_controllers/pig.render_controllers.json");
+    const PIG_ENTITY: &str = include_str!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/entity/entity/pig.entity.json"
+    ));
+    const PIG_CONTROLLERS: &str = include_str!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/entity/render_controllers/pig.render_controllers.json"
+    ));
 
     fn pig() -> (ClientEntityFile, RenderControllers) {
         let entity = ClientEntityFile::parse(PIG_ENTITY).unwrap();

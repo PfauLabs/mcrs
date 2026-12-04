@@ -17,9 +17,8 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use crate::registry_load::load_registries;
 
 pub fn test_packs() -> mcrs_minecraft_datapack::DirectoryPacks {
-    let assets = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     mcrs_minecraft_datapack::DirectoryPacks::new(
-        assets,
+        assets(),
         mcrs_minecraft_fixtures::vanilla_dir().to_owned(),
     )
 }
@@ -116,10 +115,7 @@ pub fn registries_declaring(
 }
 
 pub fn workspace_root() -> PathBuf {
-    let mut path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    path.pop();
-    path.pop();
-    path
+    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }
 
 pub fn assets() -> PathBuf {

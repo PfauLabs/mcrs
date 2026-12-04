@@ -522,8 +522,8 @@ fn an_unreadable_registry_file_is_a_report_entry_naming_its_path() {
 #[test]
 fn an_extra_declaration_takes_the_stage_the_report_gives_its_key_or_keeps_its_own() {
     let report = include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/mcrs/reports/datapack.json"
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/reports/datapack.json"
     ));
     let declarations = mcrs_minecraft_game_registries::registries::declarations(
         report,

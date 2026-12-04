@@ -39,7 +39,7 @@ impl QuerySource for PigInputs {
 }
 
 fn read(path: &str) -> String {
-    let pack = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/mcrs/entity");
+    let pack = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets/mcrs/entity");
     std::fs::read_to_string(pack.join(path)).unwrap()
 }
 

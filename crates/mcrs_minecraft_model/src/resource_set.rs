@@ -143,7 +143,7 @@ impl ResourceSet {
             .iter()
             .map(|(path, bytes)| (path.clone(), bytes.clone()))
             .collect();
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
         let mut layer = HashMap::new();
         for directory in BLOCK_ENTITY_DIRECTORIES {
             let mut pending = vec![root.join(directory)];

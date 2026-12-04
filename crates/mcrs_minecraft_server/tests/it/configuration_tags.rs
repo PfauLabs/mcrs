@@ -178,8 +178,8 @@ fn the_tags_packet_follows_the_static_registry_order() {
 
     let report: serde_json::Value = serde_json::from_slice(
         &std::fs::read(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/mcrs/reports/registries.json"
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/registries.json"
         ))
         .unwrap(),
     )
@@ -231,8 +231,8 @@ fn every_static_and_synced_registry_with_tags_is_sent_and_no_other() {
     let report = |name: &str| -> serde_json::Value {
         serde_json::from_slice(
             &std::fs::read(
-                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                    .join("../../assets/mcrs/reports")
+                std::path::Path::new(env!("MCRS_WORKSPACE_ROOT"))
+                    .join("assets/mcrs/reports")
                     .join(name),
             )
             .unwrap(),

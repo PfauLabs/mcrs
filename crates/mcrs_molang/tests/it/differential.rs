@@ -302,8 +302,8 @@ struct Node {
 
 impl Node {
     fn start() -> Option<Self> {
-        let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR")).canonicalize().ok()?;
-        let runner = crate_dir.join("../../tools/molang-diff/runner.mjs");
+        let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).canonicalize().ok()?;
+        let runner = root.join("tools/molang-diff/runner.mjs");
         let mut child = Command::new("node")
             .arg(runner)
             .stdin(Stdio::piped())

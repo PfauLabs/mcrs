@@ -16,7 +16,7 @@ use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/mcrs");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs");
 
 #[derive(Deserialize)]
 struct Registry {

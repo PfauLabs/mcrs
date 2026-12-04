@@ -44,7 +44,7 @@ fn the_highest_extra_pack_decides_the_biomes_of_the_overworld() {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_worldgen_preview"));
         command
             .arg("--assets")
-            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"))
+            .arg(Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets"))
             .arg("--vanilla")
             .arg(vanilla_dir());
         for biome in biomes {
@@ -86,7 +86,7 @@ fn run_area(case: &str, extra: &[&str]) -> PathBuf {
     let _ = fs::remove_dir_all(&root);
     let output = Command::new(env!("CARGO_BIN_EXE_mcrs_minecraft_worldgen_preview"))
         .arg("--assets")
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets"))
+        .arg(Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets"))
         .arg("--vanilla")
         .arg(vanilla_dir())
         .args(["--seed", "2", "--from", "0,0", "--to", "0,0"])

@@ -188,8 +188,8 @@ impl BlockShapes {
 }
 
 pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../assets/mcrs/block_definition")
+    let file = Path::new(env!("MCRS_WORKSPACE_ROOT"))
+        .join("assets/mcrs/block_definition")
         .join(format!("{path}.json"));
     let bytes = std::fs::read(&file).unwrap_or_else(|error| panic!("{}: {error}", file.display()));
     let definition: BlockDefinitionFile = serde_json::from_slice(&bytes).unwrap();

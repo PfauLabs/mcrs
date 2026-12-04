@@ -23,7 +23,7 @@ use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub fn boot(extra: impl FnOnce(&mut App)) -> App {
-    let assets = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets").to_owned();
+    let assets = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets").to_owned();
 
     let mut app = App::new();
     app.add_plugins(TaskPoolPlugin {

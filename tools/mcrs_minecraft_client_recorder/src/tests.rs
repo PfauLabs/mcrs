@@ -167,7 +167,7 @@ fn join(client: &mut Peer, server: &mut Peer, connection: &mut Connection, names
 
 #[test]
 fn a_clientbound_change_applies_at_the_answer_to_the_probe_after_it() {
-    let names = Names::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let names = Names::load(Path::new(env!("MCRS_WORKSPACE_ROOT"))).unwrap();
     let (mut client, proxy_client) = pair();
     let (mut server, proxy_server) = pair();
     let mut connection = Connection::new(proxy_client, proxy_server, &[], None).unwrap();
@@ -284,7 +284,7 @@ fn a_delayed_item_waits_half_its_round_trip_and_never_passes_an_earlier_one() {
 
 #[test]
 fn each_entity_data_entry_is_one_event_until_a_value_without_a_known_length() {
-    let names = Names::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let names = Names::load(Path::new(env!("MCRS_WORKSPACE_ROOT"))).unwrap();
     let packed_position: i64 = (2 << 38) | 100;
     let mut body = vec![42, 0, 0, 0x82, 6, 20, 5, 14, 11, 1];
     body.extend_from_slice(&packed_position.to_be_bytes());

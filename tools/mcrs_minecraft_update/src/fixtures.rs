@@ -188,7 +188,7 @@ mod tests {
     const GENERATOR_FIXTURES: &str = "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures";
 
     fn repository() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+        PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
     }
 
     fn root_for(fixture: &Entry) -> PathBuf {

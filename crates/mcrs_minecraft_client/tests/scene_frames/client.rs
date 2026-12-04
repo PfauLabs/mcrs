@@ -94,5 +94,5 @@ fn client_binary() -> OsString {
 }
 
 pub fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }

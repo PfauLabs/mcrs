@@ -308,7 +308,7 @@ fn launcher_dir() -> Result<PathBuf, String> {
 }
 
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+    PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }
 
 fn datapack_report(stored: &Path) -> Result<names::Datapack, String> {

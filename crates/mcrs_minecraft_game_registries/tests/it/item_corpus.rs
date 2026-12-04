@@ -20,7 +20,7 @@ use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 
 fn files() -> Vec<(String, Vec<u8>)> {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/").to_owned() + CORPUS_DIRECTORY;
+    let root = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/").to_owned() + CORPUS_DIRECTORY;
     let mut files: Vec<_> = std::fs::read_dir(root)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -89,8 +89,8 @@ struct ReportedEntry {
 fn reported_items() -> Vec<String> {
     let mut report: BTreeMap<String, ReportedRegistry> =
         serde_json::from_slice(include_bytes!(concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/mcrs/reports/registries.json"
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/registries.json"
         )))
         .unwrap();
     let items = report

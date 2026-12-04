@@ -17,7 +17,7 @@ use mcrs_minecraft_network::join::{Join, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::uuid::Uuid;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 pub struct RunningServer {
     pub address: SocketAddr,

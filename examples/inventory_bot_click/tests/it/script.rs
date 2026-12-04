@@ -26,7 +26,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 const FIRST_HOTBAR_ENTRY: u16 = 36;
 const ENTRIES: std::ops::RangeInclusive<u16> = 9..=45;
 const STONE: &str = "minecraft:stone";

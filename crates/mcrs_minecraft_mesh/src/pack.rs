@@ -286,7 +286,8 @@ mod tests {
     fn the_generated_field_header_matches_the_field_table() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
         bless_or_check(
-            &root.join("../mcrs_minecraft_render/src/shaders/include/fields.wesl"),
+            &std::path::Path::new(env!("MCRS_WORKSPACE_ROOT"))
+                .join("crates/mcrs_minecraft_render/src/shaders/include/fields.wesl"),
             &wgsl_fields(),
         );
         bless_or_check(&root.join("src/group.rs"), &rust_group());

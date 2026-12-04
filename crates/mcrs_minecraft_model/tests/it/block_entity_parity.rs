@@ -43,7 +43,7 @@ fn read_tree(root: &Path, directory: &str, files: &mut HashMap<String, Vec<u8>>)
 }
 
 fn models(blocks: &[BlockShapes]) -> BlockEntityModels {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
     let mut files = HashMap::new();
     read_tree(&root, DATA_DIRECTORY, &mut files);
     read_tree(&root, GEOMETRY_DIRECTORY, &mut files);

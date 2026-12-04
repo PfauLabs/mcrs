@@ -12,8 +12,8 @@ use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_resource::ResourceLocation;
 
 const REPORT: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../assets/mcrs/reports/creative_tabs.json"
+    env!("MCRS_WORKSPACE_ROOT"),
+    "/assets/mcrs/reports/creative_tabs.json"
 );
 
 const ITEMS_TABS: [&str; 11] = [

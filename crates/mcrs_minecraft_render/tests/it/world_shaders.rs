@@ -55,9 +55,10 @@ impl Resolver for Sources {
                     _ => {}
                 },
                 "mcrs_minecraft_light_render" if path.components == ["shaders", "volume"] => {
-                    return Ok(Cow::Borrowed(include_str!(
-                        "../../../mcrs_minecraft_light_render/src/shaders/volume.wesl"
-                    )));
+                    return Ok(Cow::Borrowed(include_str!(concat!(
+                        env!("MCRS_WORKSPACE_ROOT"),
+                        "/crates/mcrs_minecraft_light_render/src/shaders/volume.wesl"
+                    ))));
                 }
                 _ => {}
             }

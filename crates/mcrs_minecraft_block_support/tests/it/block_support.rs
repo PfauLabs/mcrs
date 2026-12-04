@@ -94,10 +94,7 @@ static WORLD: LazyLock<(BlockDefinitions, BlockSupport, Vec<SupportIssue>)> = La
             "conditions": [{"allowed_faces": ["up"], "block_filter": ["#minecraft:supports_vegetation"]}]}}),
         ),
     ]);
-    let directory = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/mcrs/block_definition"
-    );
+    let directory = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/block_definition");
     let files = std::fs::read_dir(directory)
         .expect("the corpus")
         .map(|entry| entry.expect("a corpus file").path())

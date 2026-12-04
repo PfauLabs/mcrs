@@ -124,8 +124,8 @@ mod tests {
     #[test]
     fn reported_static_registries_are_declared_in_protocol_id_order() {
         let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/mcrs/reports/registries.json"
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/registries.json"
         );
         let text = std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
         let report: BTreeMap<String, RegistryReport> = serde_json::from_str(&text).unwrap();

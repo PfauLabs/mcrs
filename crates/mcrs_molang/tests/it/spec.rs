@@ -525,10 +525,7 @@ fn spec_rows(markdown: &str) -> Vec<SpecRow> {
 
 #[test]
 fn the_entity_query_table_equals_the_spec() {
-    let path = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/spec/molang-queries.md"
-    );
+    let path = concat!(env!("MCRS_WORKSPACE_ROOT"), "/docs/spec/molang-queries.md");
     let markdown = std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
     let rows = spec_rows(&markdown);
     for query in &ENTITY_QUERIES {

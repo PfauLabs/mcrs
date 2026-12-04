@@ -183,10 +183,7 @@ mod tests {
 
     use super::*;
 
-    const CORPUS: &str = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/mcrs/block_definition"
-    );
+    const CORPUS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/block_definition");
 
     fn definitions() -> BlockDefinitions {
         let names: Vec<&str> = Block::ALL

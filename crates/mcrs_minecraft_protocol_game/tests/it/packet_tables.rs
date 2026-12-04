@@ -13,7 +13,11 @@ struct Row {
 type Report = BTreeMap<String, BTreeMap<String, BTreeMap<String, Row>>>;
 
 fn report() -> Report {
-    serde_json::from_str(include_str!("../../../../assets/mcrs/reports/packets.json")).unwrap()
+    serde_json::from_str(include_str!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/reports/packets.json"
+    )))
+    .unwrap()
 }
 
 fn state_key(state: ConnectionState) -> &'static str {

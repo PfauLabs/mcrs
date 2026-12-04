@@ -249,8 +249,8 @@ pub fn registries_over(leading: &[&str]) -> Registries {
     use mcrs_minecraft_registries::Received;
 
     const REPORT: &[u8] = include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../assets/mcrs/reports/datapack.json"
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/reports/datapack.json"
     ));
     static SENT: OnceLock<Received> = OnceLock::new();
     static OVER: OnceLock<Mutex<HashMap<Vec<String>, Registries>>> = OnceLock::new();

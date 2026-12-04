@@ -19,7 +19,7 @@ use mcrs_minecraft_save::{
 };
 use std::path::Path;
 
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");
 
 fn started(worlds: DimensionWorldsPlugin) -> App {
     started_in(App::new(), worlds)

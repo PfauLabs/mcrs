@@ -7,10 +7,7 @@ use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::nbt_compress::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_nbt::tag::NbtTag;
 
-const ITEM_DEFINITIONS: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../assets/mcrs/item_definition"
-);
+const ITEM_DEFINITIONS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs/item_definition");
 
 fn saved(name: &str, count: i32) -> NbtCompound {
     let mut saved = NbtCompound::new();

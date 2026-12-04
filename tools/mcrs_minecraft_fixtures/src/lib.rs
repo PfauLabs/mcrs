@@ -154,7 +154,11 @@ impl TryFrom<RawEntry> for Entry {
 }
 
 static TABLE: LazyLock<Vec<Entry>> = LazyLock::new(|| {
-    parse_table(include_str!("../../../tools/fixtures.json")).unwrap_or_else(|e| panic!("{e}"))
+    parse_table(include_str!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/tools/fixtures.json"
+    )))
+    .unwrap_or_else(|e| panic!("{e}"))
 });
 
 fn parse_table(text: &str) -> Result<Vec<Entry>, FixtureError> {
@@ -194,7 +198,7 @@ impl<'a> Repository<'a> {
     }
 
     fn workspace() -> Repository<'static> {
-        Repository::at(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), table())
+        Repository::at(env!("MCRS_WORKSPACE_ROOT"), table())
     }
 
     pub(crate) fn manifest(&self) -> Result<Manifest, FixtureError> {

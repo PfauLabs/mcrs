@@ -20,7 +20,7 @@ use std::sync::LazyLock;
 pub use mcrs_minecraft_fixtures::vanilla_dir;
 
 pub fn assets_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
+    Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets")
 }
 
 pub fn corpus_path(relative: &str) -> PathBuf {

@@ -27,11 +27,7 @@ fn main() -> io::Result<()> {
         return std::fs::write(&out, []);
     }
 
-    let assets = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(io::Error::other)?)
-        .ancestors()
-        .nth(2)
-        .ok_or_else(|| io::Error::other("the crate sits two levels below the workspace root"))?
-        .join("assets");
+    let assets = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
 
     let mut blob = Vec::new();
     let mut files = 0usize;

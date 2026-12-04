@@ -34,7 +34,10 @@ use mcrs_voxel::BlockPos;
 
 const HONEST: [&str; 2] = [
     "tests/fixtures/conformance",
-    "../mcrs_minecraft_physics/tests/fixtures/player",
+    concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/crates/mcrs_minecraft_physics/tests/fixtures/player"
+    ),
 ];
 
 const PREDICTED_CHEATS: [&str; 5] = ["fly", "speed", "no_fall", "phase", "step"];

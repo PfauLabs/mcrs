@@ -51,7 +51,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 
 const ITEMS: u16 = 1686;
-const ASSETS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/mcrs");
+const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/mcrs");
 
 #[derive(Deserialize)]
 struct Registry {
