@@ -1,3 +1,4 @@
+use crate::MinecraftEntity;
 use crate::client_view_distance::clamp_view_distance;
 use crate::dimension_change::Arrival;
 use crate::enter_level_packets::enter_level_packets;
@@ -241,7 +242,7 @@ fn spawn_player_entity(
     commands
         .spawn((
             EntityBundle {
-                minecraft_entity: Default::default(),
+                minecraft_entity: MinecraftEntity,
                 dimension: InDimension(dim),
                 transform,
                 uuid: EntityUuid(profile.id),

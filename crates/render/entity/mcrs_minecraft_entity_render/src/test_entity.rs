@@ -9,7 +9,7 @@ pub(crate) fn living_entity(kind: EntityType) -> impl Bundle {
     (
         ClientEntity {
             network_id: i32::MIN,
-            uuid: Default::default(),
+            uuid: <_>::default(),
             kind,
         },
         Motion::new(placement, placement.position),

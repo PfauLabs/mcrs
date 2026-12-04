@@ -3,6 +3,7 @@ use mcrs_minecraft_entity_render::{
     CULL_VALID, Capacities, CullRecord, EntityFrameCounts, EntityLibrary, EntityViews,
     FrameUniform, SlotArena, StateRecord, TickRecord, f16_up,
 };
+use wgpu::CommandEncoderDescriptor;
 
 const TICK: u32 = 1000;
 
@@ -62,7 +63,9 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
     let capacities = Capacities::for_cap(&library, 64);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
     let upload = arena.take_upload();
-    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&CommandEncoderDescriptor::default());
     entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
     gpu.queue.submit([encoder.finish()]);
 
@@ -74,7 +77,9 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
             view: view.frame_bit(),
             ..FrameUniform::default()
         };
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         entity_gpu.write_frame(&gpu.queue, &frame, upload.slot_count);
         entity_gpu.encode_compute(&mut encoder, None);
         gpu.queue.submit([encoder.finish()]);

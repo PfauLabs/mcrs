@@ -1,4 +1,5 @@
 use crate::DecorationScratch;
+use crate::tests::LoadedFeatures;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::sync::Arc;
 
@@ -68,7 +69,7 @@ fn test_entry(feature: Feature, placement: Vec<PlacementModifier>) -> Arc<Compil
 }
 
 fn program_of(tables: &FeatureTables, registry: &Registries) -> FeatureProgram {
-    build_program(tables, &Default::default(), registry, 0)
+    build_program(tables, &LoadedFeatures::default(), registry, 0)
 }
 
 fn stone() -> VoxelId {
@@ -164,7 +165,7 @@ fn a_missing_name_fails_the_build_and_an_unsupported_shape_only_skips() {
              "default": "test:absent" }"#,
         "[]",
     );
-    let error = try_build_program(&selecting, &Default::default(), &registry, 0, None)
+    let error = try_build_program(&selecting, &LoadedFeatures::default(), &registry, 0, None)
         .err()
         .expect("a missing name fails the build")
         .to_string();

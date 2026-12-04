@@ -711,7 +711,9 @@ fn place_shelf_mushroom<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
+    use crate::tree::LeafDistances;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use std::collections::HashMap;
 
     #[test]
     fn the_decorator_lists_start_from_java_s_set_order() {
@@ -820,8 +822,8 @@ mod tests {
                 ..TreeStates::default()
             },
             palette: palette(),
-            leaf_distance: Default::default(),
-            survive: Default::default(),
+            leaf_distance: LeafDistances::default(),
+            survive: HashMap::default(),
         };
         let mut volume = FakeVolume::with(world);
         volume.world = WorldStates {

@@ -267,6 +267,7 @@ column_volume!(ColumnStore);
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_nbt::compound::NbtCompound;
     use std::borrow::Cow;
 
     use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
@@ -663,7 +664,7 @@ mod tests {
                 packed_xz: 0,
                 y: 0,
                 kind: BlockEntityType::Chest,
-                data: Cow::Owned(Default::default()),
+                data: Cow::Owned(NbtCompound::default()),
             },
         ];
         let column = Column::unlit(EXTENT.min_section_y, vec![None, None])

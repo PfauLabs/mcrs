@@ -1,3 +1,4 @@
+use mcrs_command::Limits;
 use std::path::PathBuf;
 
 use bevy_ecs::entity::Entity;
@@ -23,7 +24,7 @@ const GAMEMASTER: Uuid = Uuid::from_u128(2);
 
 fn start(bans: BanList) -> PlayServer {
     let mut app = host_app::make_host_app();
-    app.insert_resource(CommandLimits(Default::default()));
+    app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins(VanillaCommandsPlugin);

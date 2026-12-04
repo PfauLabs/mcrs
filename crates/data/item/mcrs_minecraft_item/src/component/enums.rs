@@ -111,8 +111,8 @@ impl Default for SwingAnimationKind {
 }
 
 null_as_default! {
-    kind_or_default: SwingAnimationKind = Default::default();
-    duration_or_default: Bounded<0, { i32::MAX }, 6> = Default::default();
+    kind_or_default: SwingAnimationKind = SwingAnimationKind::default();
+    duration_or_default: Bounded<0, { i32::MAX }, 6> = Bounded::default();
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

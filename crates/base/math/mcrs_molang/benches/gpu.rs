@@ -11,6 +11,8 @@ mod gpu;
 
 use std::fmt::Write as _;
 use std::time::Instant;
+use wgpu::CommandEncoderDescriptor;
+use wgpu::PipelineCompilationOptions;
 
 use mcrs_molang::{
     Arguments, ChannelClass, CompileOptions, InputRange, Milestone, PureInput, PureProgram,
@@ -232,9 +234,12 @@ impl Bench {
     }
 
     fn heat(&self) {
-        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .gpu
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         {
-            let mut pass = encoder.begin_compute_pass(&Default::default());
+            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
             pass.set_pipeline(&self.heat.0);
             pass.set_bind_group(0, &self.heat.1, &[]);
             pass.dispatch_workgroups(4096, 1, 1);
@@ -273,7 +278,10 @@ impl Bench {
         reps: u32,
     ) -> (f64, f64) {
         self.heat();
-        let mut encoder = self.gpu.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .gpu
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         Self::record(
             &mut encoder,
             self.timer.as_ref().map(|timer| &timer.set),
@@ -366,7 +374,7 @@ fn pose_pipeline(gpu: &Gpu, source: &str) -> ComputePipeline {
             layout: Some(&layout),
             module: &module,
             entry_point: Some("main"),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             cache: None,
         })
 }

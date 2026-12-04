@@ -3,6 +3,7 @@ pub mod column_ticks;
 mod quarantine;
 pub mod stored_column;
 
+use mcrs_minecraft_anvil::ChunkDecodeReport;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -659,7 +660,7 @@ fn chunk_of(
         post_processing: column.post_processing.clone(),
         upgrade_data: column.upgrade_data.clone(),
         blending_data: column.blending_data.clone(),
-        decode_report: Default::default(),
+        decode_report: ChunkDecodeReport::default(),
     })
 }
 
@@ -908,6 +909,8 @@ fn heightmaps_of(maps: &ColumnHeightmapSet) -> Heightmaps {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, DiskStore};
+    use mcrs_minecraft_anvil::ChunkStructures;
+    use mcrs_minecraft_anvil::UpgradeData;
     use mcrs_minecraft_anvil::{ChunkStatus, SECTOR_BYTES};
     use mcrs_minecraft_block::block_keys::Block;
     use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
@@ -976,11 +979,11 @@ mod tests {
             unknown_block_entities: Vec::new(),
             heightmaps: full_maps(),
             retrogen: None,
-            structures: Default::default(),
+            structures: ChunkStructures::default(),
             post_processing: Vec::new(),
-            upgrade_data: Default::default(),
+            upgrade_data: UpgradeData::default(),
             blending_data: None,
-            ticks: Default::default(),
+            ticks: ColumnTicks::default(),
         }
     }
 

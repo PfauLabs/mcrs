@@ -660,6 +660,7 @@ mod tests {
     use mcrs_minecraft_protocol::packets::login::clientbound::LoginCompression;
     use mcrs_minecraft_protocol::packets::ping::serverbound::PingRequest;
     use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
+    use std::borrow::Cow;
     use std::future::Future;
     use std::task::Context;
     use std::task::Poll;
@@ -872,7 +873,7 @@ mod tests {
                 GameProfile {
                     id: Uuid::nil(),
                     username: mcrs_minecraft_protocol::Bounded("Steve"),
-                    properties: Default::default(),
+                    properties: Cow::default(),
                 },
                 Uuid::nil(),
             );
@@ -905,7 +906,7 @@ mod tests {
                 GameProfile {
                     id: Uuid::nil(),
                     username: mcrs_minecraft_protocol::Bounded("Steve"),
-                    properties: Default::default(),
+                    properties: Cow::default(),
                 },
                 Uuid::nil(),
             );
@@ -960,7 +961,7 @@ mod tests {
                 GameProfile {
                     id: Uuid::nil(),
                     username: mcrs_minecraft_protocol::Bounded("Steve"),
-                    properties: Default::default(),
+                    properties: Cow::default(),
                 },
                 Uuid::nil(),
             );

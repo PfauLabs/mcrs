@@ -34,6 +34,9 @@
 mod support;
 
 use std::time::Instant;
+use wgpu::CommandEncoderDescriptor;
+use wgpu::PipelineCompilationOptions;
+use wgpu::TextureViewDescriptor;
 
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
@@ -178,7 +181,7 @@ fn gbuffer(device: &wgpu::Device) -> Vec<wgpu::TextureView> {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
             })
-            .create_view(&Default::default())
+            .create_view(&TextureViewDescriptor::default())
     })
     .collect()
 }
@@ -350,7 +353,7 @@ impl Heater {
             layout: None,
             module: &module,
             entry_point: Some("heat"),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             cache: None,
         });
         let bind = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -499,7 +502,9 @@ fn main() {
         let partial = (frame_index % FRAMES_PER_TICK) as f32 / FRAMES_PER_TICK as f32;
         let started = Instant::now();
         let upload = arena.take_upload();
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         heater.encode(&mut encoder);
         entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
         if measuring && !upload.ticks.is_empty() {

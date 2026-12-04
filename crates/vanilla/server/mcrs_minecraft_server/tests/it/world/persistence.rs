@@ -1,3 +1,4 @@
+use mcrs_engine_store::ChunkVersion;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -573,7 +574,7 @@ fn a_saved_monument_without_rooms_is_saved_again_with_its_rebuilt_room_graph() {
     let payload = disk.encoder().encode(column, &stored.chunk).unwrap();
     disk.write_batch([BatchRecord {
         key: column,
-        version: Default::default(),
+        version: ChunkVersion::default(),
         encoded: &payload,
     }])
     .unwrap();

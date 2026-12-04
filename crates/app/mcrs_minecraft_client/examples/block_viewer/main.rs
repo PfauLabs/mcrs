@@ -33,7 +33,7 @@ use bevy::tasks::block_on;
 use mcrs_minecraft_client::vanilla::{self, VanillaAssets};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh::face_shade::FaceShade;
-use mcrs_minecraft_mesh::smooth_light::{self, LightState, Sample};
+use mcrs_minecraft_mesh::smooth_light::{self, CellLight, LightState, Sample};
 use mcrs_minecraft_model::bake::BlockModels;
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
@@ -279,7 +279,7 @@ fn build_mesh(
                     } else {
                         LightState::AIR
                     },
-                    light: Default::default(),
+                    light: CellLight::default(),
                 })
                 .occlusion
             } else {

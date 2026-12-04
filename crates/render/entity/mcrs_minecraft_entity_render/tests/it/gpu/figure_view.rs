@@ -4,6 +4,9 @@ use mcrs_minecraft_entity_render::{
     CULL_VALID, Capacities, CullRecord, EntityGpu, EntityLibrary, EntityPack, EntityViews,
     FigureFrame, FigureTargets, SlotArena, StateRecord, TextureImage, TickRecord, f16_up,
 };
+use wgpu::CommandEncoderDescriptor;
+use wgpu::SamplerDescriptor;
+use wgpu::TextureViewDescriptor;
 
 const TICK: u32 = 1000;
 const SIDE: u32 = 64;
@@ -31,7 +34,9 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
     let capacities = Capacities::for_cap(&library, 64);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
     let upload = arena.take_upload();
-    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&CommandEncoderDescriptor::default());
     entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
     gpu.queue.submit([encoder.finish()]);
 
@@ -42,7 +47,7 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
         lights: [Vec3::new(0.2, 1.0, 1.0), Vec3::new(-0.2, 1.0, 0.0)],
     };
     let lightmap = white_lightmap(&gpu);
-    let sampler = gpu.device.create_sampler(&Default::default());
+    let sampler = gpu.device.create_sampler(&SamplerDescriptor::default());
     for color in [
         wgpu::TextureFormat::Rgba8Unorm,
         wgpu::TextureFormat::Rgba8UnormSrgb,
@@ -55,7 +60,9 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
         };
         entity_gpu.prepare_figure(&gpu.device, targets, &lightmap, &sampler);
         entity_gpu.write_figure_frame(&gpu.queue, &figure, TICK, 0.0);
-        let mut encoder = gpu.device.create_command_encoder(&Default::default());
+        let mut encoder = gpu
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         entity_gpu.encode_figure_compute(&mut encoder);
 
         let target = texture(&gpu, targets.color, wgpu::TextureUsages::COPY_SRC);
@@ -104,7 +111,7 @@ fn draw_figure(
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("figure test"),
         color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-            view: &target.create_view(&Default::default()),
+            view: &target.create_view(&TextureViewDescriptor::default()),
             depth_slice: None,
             resolve_target: None,
             ops: wgpu::Operations {
@@ -113,7 +120,7 @@ fn draw_figure(
             },
         })],
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-            view: &depth.create_view(&Default::default()),
+            view: &depth.create_view(&TextureViewDescriptor::default()),
             depth_ops: Some(wgpu::Operations {
                 load: wgpu::LoadOp::Clear(0.0),
                 store: wgpu::StoreOp::Store,
@@ -201,7 +208,7 @@ fn white_lightmap(gpu: &support::Gpu) -> wgpu::TextureView {
         },
         lightmap.size(),
     );
-    lightmap.create_view(&Default::default())
+    lightmap.create_view(&TextureViewDescriptor::default())
 }
 
 fn read_texture(

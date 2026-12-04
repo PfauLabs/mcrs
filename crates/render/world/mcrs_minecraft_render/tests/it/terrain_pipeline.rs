@@ -84,12 +84,12 @@ fn pipeline(device: &Device, model: bool, fragment: Fragment) -> RenderPipeline 
             } else {
                 "vertex_greedy"
             }),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             buffers: &[],
         },
-        primitive: Default::default(),
+        primitive: PrimitiveState::default(),
         depth_stencil: None,
-        multisample: Default::default(),
+        multisample: MultisampleState::default(),
         fragment: Some(FragmentState {
             module: &module,
             entry_point: Some(match (model, fragment) {
@@ -99,7 +99,7 @@ fn pipeline(device: &Device, model: bool, fragment: Fragment) -> RenderPipeline 
                 (false, Fragment::Solid) => "fragment_greedy_solid",
                 (false, Fragment::Cutout) => "fragment_greedy_cutout",
             }),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             targets: &TARGETS.map(|format| {
                 Some(ColorTargetState {
                     format,
@@ -295,14 +295,14 @@ fn render(device: &Device, queue: &Queue, model: bool, fragment: Fragment) -> Ve
     let images = TARGETS.map(|format| target(device, format));
     let views = images
         .each_ref()
-        .map(|image| image.create_view(&Default::default()));
+        .map(|image| image.create_view(&TextureViewDescriptor::default()));
     let read = device.create_buffer(&BufferDescriptor {
         label: None,
         size: u64::from(SIZE * SIZE * 4),
         usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    let mut encoder = device.create_command_encoder(&Default::default());
+    let mut encoder = device.create_command_encoder(&CommandEncoderDescriptor::default());
     {
         let attachments = views.each_ref().map(|view| {
             Some(RenderPassColorAttachment {

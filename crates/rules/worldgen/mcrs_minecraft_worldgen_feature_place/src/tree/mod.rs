@@ -443,7 +443,7 @@ mod tests {
                 states: states(),
                 palette: palette(),
                 leaf_distance: distances(),
-                survive: Default::default(),
+                survive: HashMap::default(),
             }),
         }
     }

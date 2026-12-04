@@ -136,6 +136,7 @@ mod tests {
     use mcrs_minecraft_client_world::column_store::ColumnStore;
     use mcrs_minecraft_client_world::player_at::player_at;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
+    use mcrs_minecraft_protocol::uuid::Uuid;
 
     fn app_with_body() -> (App, Entity, Entity) {
         let mut app = App::new();
@@ -154,7 +155,7 @@ mod tests {
         let body = app
             .world_mut()
             .spawn((
-                host_living_entity(EntityType::Player, Default::default(), Placement::default())
+                host_living_entity(EntityType::Player, Uuid::default(), Placement::default())
                     .unwrap(),
                 LocalPlayerBody,
                 EntityViews(0),

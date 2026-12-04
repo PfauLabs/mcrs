@@ -130,8 +130,10 @@ fn decorate<W: WorldGenVolume>(
 
 #[cfg(test)]
 mod tests {
+    use crate::tree::LeafDistances;
     use crate::tree::decorator::NoMoss;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;
+    use std::collections::HashMap;
     use std::sync::Arc;
 
     use mcrs_minecraft_chunk::VoxelId;
@@ -167,8 +169,8 @@ mod tests {
             tables: Arc::new(TreeTables {
                 states,
                 palette: palette(),
-                leaf_distance: Default::default(),
-                survive: Default::default(),
+                leaf_distance: LeafDistances::default(),
+                survive: HashMap::default(),
             }),
         };
 

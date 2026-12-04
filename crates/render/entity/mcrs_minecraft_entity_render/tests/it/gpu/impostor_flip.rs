@@ -4,6 +4,8 @@
 )]
 
 use crate::support;
+use wgpu::CommandEncoderDescriptor;
+use wgpu::TextureViewDescriptor;
 
 use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
@@ -322,7 +324,7 @@ impl Frame {
         let light = texture(wgpu::TextureFormat::Rgba16Float);
         let depth = texture(wgpu::TextureFormat::Depth32Float);
         let targets = [&albedo, &normal, &light, &depth]
-            .map(|texture| texture.create_view(&Default::default()))
+            .map(|texture| texture.create_view(&TextureViewDescriptor::default()))
             .into();
         let buffer = |bytes_per_pixel: u32| {
             device.create_buffer(&wgpu::BufferDescriptor {
@@ -382,7 +384,9 @@ fn render(
         },
     );
     let upload = frame.arena.take_upload();
-    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&CommandEncoderDescriptor::default());
     entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
     let uniform = FrameUniform {
         height_threshold: threshold,

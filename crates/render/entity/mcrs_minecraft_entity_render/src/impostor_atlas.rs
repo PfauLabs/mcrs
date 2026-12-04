@@ -1,5 +1,7 @@
 use std::collections::HashSet;
 use std::ops::Range;
+use wgpu::PipelineCompilationOptions;
+use wgpu::TextureViewDescriptor;
 
 use bytemuck::{Pod, Zeroable};
 use mcrs_minecraft_entity_model::{
@@ -114,7 +116,7 @@ impl ImpostorAtlas {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
             })
-            .create_view(&Default::default());
+            .create_view(&TextureViewDescriptor::default());
         let max_layers = device.limits().max_texture_array_layers.min(MAX_LAYERS);
         let layers = FIRST_LAYERS.min(max_layers);
         let colours = image_array(device, "entity impostor colours", layers);
@@ -159,7 +161,7 @@ impl ImpostorAtlas {
                     ),
                 }),
                 entry_point: Some("cover"),
-                compilation_options: Default::default(),
+                compilation_options: PipelineCompilationOptions::default(),
                 cache: None,
             }),
         }

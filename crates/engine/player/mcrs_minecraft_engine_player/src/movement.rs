@@ -262,8 +262,10 @@ mod tests {
     use bevy_ecs::message::Messages;
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
+    use mcrs_minecraft_core::Look;
     use mcrs_minecraft_engine_shared::PacketTarget;
     use mcrs_minecraft_engine_world::session::PlayerSession;
+    use mcrs_minecraft_protocol_game::Position;
 
     #[test]
     fn server_move_sends_one_position_with_the_next_teleport_id() {
@@ -437,7 +439,7 @@ mod tests {
         let mut body = Vec::new();
         ServerboundMoveVehicle {
             position: DVec3::new(9.0, 64.0, 0.0).into(),
-            look: Default::default(),
+            look: Look::default(),
             on_ground: false,
         }
         .encode(&mut body)
@@ -486,8 +488,8 @@ mod tests {
         }
         let flags = |on_ground| MoveFlags::new().with_on_ground(on_ground);
         let vehicle = |on_ground| ServerboundMoveVehicle {
-            position: Default::default(),
-            look: Default::default(),
+            position: Position::default(),
+            look: Look::default(),
             on_ground,
         };
 
@@ -517,7 +519,7 @@ mod tests {
                 &mut world,
                 player,
                 &ServerboundMovePlayerPos {
-                    position: Default::default(),
+                    position: Position::default(),
                     flags: flags(false),
                 },
             ),
@@ -525,8 +527,8 @@ mod tests {
                 &mut world,
                 player,
                 &ServerboundMovePlayerPosRot {
-                    position: Default::default(),
-                    look: Default::default(),
+                    position: Position::default(),
+                    look: Look::default(),
                     flags: flags(true),
                 },
             ),
@@ -534,7 +536,7 @@ mod tests {
                 &mut world,
                 player,
                 &ServerboundMovePlayerRot {
-                    look: Default::default(),
+                    look: Look::default(),
                     flags: flags(false),
                 },
             ),

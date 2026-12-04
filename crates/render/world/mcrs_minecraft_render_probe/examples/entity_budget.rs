@@ -151,7 +151,7 @@ impl Gpu {
             layout: None,
             module: &module,
             entry_point: Some("main"),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             cache: None,
         });
         let out = device.create_buffer(&BufferDescriptor {
@@ -186,9 +186,11 @@ impl Gpu {
     /// gaps around it reads its cost at a low clock. A burst of arithmetic queued ahead of each
     /// timed pass keeps the GPU at full clock.
     fn heat(&self) {
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         {
-            let mut pass = encoder.begin_compute_pass(&Default::default());
+            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
             pass.set_pipeline(&self.heat.0);
             pass.set_bind_group(0, &self.heat.1, &[]);
             pass.dispatch_workgroups(4096, 1, 1);
@@ -288,7 +290,9 @@ impl Gpu {
         record: &impl Fn(&mut CommandEncoder, Option<&QuerySet>, u32),
         reps: u32,
     ) -> (f64, f64) {
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         record(&mut encoder, self.timer.as_ref().map(|t| &t.set), reps);
         if let Some(t) = &self.timer {
             encoder.resolve_query_set(&t.set, 0..2, &t.resolve, 0);

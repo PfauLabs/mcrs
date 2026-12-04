@@ -256,6 +256,7 @@ mod tests {
     use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
     use mcrs_minecraft_protocol::profile::GameProfile;
     use mcrs_minecraft_protocol::{Decode, PacketEncoder};
+    use std::borrow::Cow;
     use std::time::Duration;
 
     #[test]
@@ -319,7 +320,7 @@ mod tests {
                     profile: GameProfile {
                         id: Uuid::nil(),
                         username: Bounded("Steve"),
-                        properties: Default::default(),
+                        properties: Cow::default(),
                     },
                     session_id: Uuid::nil(),
                     options: OptionFlags::new().with_compression(true),

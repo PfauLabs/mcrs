@@ -211,7 +211,7 @@ mod tests {
                                 properties: Vec::new(),
                                 pose: Pose {
                                     position: DVec3::new(0.5, 64.0, 0.5),
-                                    look: Default::default(),
+                                    look: <_>::default(),
                                 },
                                 game_mode: GameMode::Survival,
                                 attributes: Vec::new(),

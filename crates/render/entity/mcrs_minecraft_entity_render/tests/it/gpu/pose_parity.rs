@@ -1,4 +1,5 @@
 use crate::support;
+use wgpu::CommandEncoderDescriptor;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -522,7 +523,9 @@ fn the_gpu_pose_of_each_case_agrees_with_the_cpu_animation() {
     let capacities = Capacities::for_cap(&library, 1024);
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
     let upload = arena.take_upload();
-    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&CommandEncoderDescriptor::default());
     entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
     let frame = FrameUniform {
         frustum: [[0.0, 0.0, 0.0, 1.0]; 5],

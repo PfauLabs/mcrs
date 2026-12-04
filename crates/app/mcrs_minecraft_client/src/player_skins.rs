@@ -166,6 +166,7 @@ mod tests {
     use mcrs_minecraft_entity_visual::Placement;
 
     use super::*;
+    use mcrs_minecraft_protocol::uuid::Uuid;
 
     #[test]
     fn host_player_keeps_skin_and_server_player_takes_profile() {
@@ -175,7 +176,7 @@ mod tests {
         let model = PlayerModel::Slim;
         let mut spawn = || {
             let player =
-                host_living_entity(EntityType::Player, Default::default(), Placement::default());
+                host_living_entity(EntityType::Player, Uuid::default(), Placement::default());
             world.spawn((player.unwrap(), model, skin.clone())).id()
         };
         let host = spawn();

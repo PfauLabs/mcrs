@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::io::Read;
 use std::io::Write;
 use std::net::TcpListener;
@@ -61,7 +62,7 @@ impl Server {
             profile: GameProfile {
                 id: Uuid::nil(),
                 username: Bounded("Steve"),
-                properties: Default::default(),
+                properties: Cow::default(),
             },
             session_id: Uuid::nil(),
             options: OptionFlags::new(),

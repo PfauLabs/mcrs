@@ -1,5 +1,6 @@
 use bevy_tasks::{Task, TaskPool, TaskPoolBuilder};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
+use mcrs_minecraft_anvil::UpgradeData;
 use mcrs_minecraft_anvil::{ChunkStructures, StructureStart};
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
 use mcrs_minecraft_engine_world::aoi::min_column_distance;
@@ -572,7 +573,7 @@ impl GenerationStage {
                 retrogen: None,
                 structures,
                 post_processing: Vec::new(),
-                upgrade_data: Default::default(),
+                upgrade_data: UpgradeData::default(),
                 blending_data: None,
                 ticks,
             }),

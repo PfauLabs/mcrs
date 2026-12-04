@@ -20,6 +20,7 @@ use mcrs_minecraft_protocol_game::entity::{
     DyeColor, EquipmentSlot, MetaDataValue, Metadata, MetadataEntry, OptionalBlockState,
     OptionalUnsignedInt, VillagerData,
 };
+use mcrs_minecraft_protocol_game::item::ComponentPatch;
 use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3, ProtoStack};
 use mcrs_minecraft_resource::{Id, ResourceLocation};
 use uuid::Uuid;
@@ -72,7 +73,7 @@ fn entity_data_uses_the_registered_serializer_ids() {
             MetaDataValue::Slot(wire_form(&ProtoStack::new(
                 Item::PhantomMembrane.id(),
                 1,
-                Default::default(),
+                ComponentPatch::default(),
             ))),
             7,
         ),
@@ -182,13 +183,17 @@ fn equipment_chains_slots_with_the_continuation_bit() {
                 wire_form(&ProtoStack::new(
                     Item::MusicDiscPrecipice.id(),
                     1,
-                    Default::default(),
+                    ComponentPatch::default(),
                 )),
             ),
             (EquipmentSlot::OffHand, ProtoStack::default()),
             (
                 EquipmentSlot::Head,
-                wire_form(&ProtoStack::new(Item::Stone.id(), 3, Default::default())),
+                wire_form(&ProtoStack::new(
+                    Item::Stone.id(),
+                    3,
+                    ComponentPatch::default(),
+                )),
             ),
         ],
     };

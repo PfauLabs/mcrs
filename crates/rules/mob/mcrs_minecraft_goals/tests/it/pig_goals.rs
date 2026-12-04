@@ -1,5 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_brain::AiDelay;
+use mcrs_minecraft_brain::Applied;
 use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::ConfigError;
 use mcrs_minecraft_brain::ControlFlags;
@@ -295,7 +296,7 @@ fn panic_modifier<B: MobBrain<FlatGround> + Default>() -> Option<f32> {
                 cause: DamageCause::Panic,
             }),
             disabled: ControlFlags::NONE,
-            path: Default::default(),
+            path: Applied::default(),
         };
         let turn = Turn {
             tick: 20,

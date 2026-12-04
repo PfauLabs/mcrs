@@ -3,6 +3,12 @@ use mcrs_minecraft_render::shared_bindings::{
     cull as cull_bindings, present as present_bindings, terrain_view,
 };
 use mcrs_minecraft_render::{CameraUniform, SectionDesc};
+use wgpu::CommandEncoderDescriptor;
+use wgpu::ComputePassDescriptor;
+use wgpu::MultisampleState;
+use wgpu::PrimitiveState;
+use wgpu::SamplerDescriptor;
+use wgpu::TextureViewDescriptor;
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 use wgpu::{
     BindGroup, BindGroupDescriptor, BindGroupEntry, BindingResource, BlendState, Buffer,
@@ -334,9 +340,11 @@ impl Gpu {
                 (cull_bindings::SECTIONS, &sections),
             ],
         );
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         {
-            let mut pass = encoder.begin_compute_pass(&Default::default());
+            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, &view, &[]);
             pass.set_bind_group(1, &terrain, &[]);
@@ -438,9 +446,9 @@ impl Gpu {
                     compilation_options: PipelineCompilationOptions::default(),
                     buffers: &[],
                 },
-                primitive: Default::default(),
+                primitive: PrimitiveState::default(),
                 depth_stencil: None,
-                multisample: Default::default(),
+                multisample: MultisampleState::default(),
                 fragment: Some(FragmentState {
                     module: fragment,
                     entry_point: Some(entry),
@@ -493,9 +501,9 @@ impl Gpu {
             },
         );
         let world = self.pixel(WORLD_IMAGE, TextureUsages::TEXTURE_BINDING);
-        let world = world.create_view(&Default::default());
+        let world = world.create_view(&TextureViewDescriptor::default());
         let target = self.pixel(VIEW_TARGET, TextureUsages::COPY_SRC);
-        let target_view = target.create_view(&Default::default());
+        let target_view = target.create_view(&TextureViewDescriptor::default());
         let group = self.device.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &presented.get_bind_group_layout(0),
@@ -510,7 +518,9 @@ impl Gpu {
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         let draw = |encoder: &mut wgpu::CommandEncoder,
                     view: &TextureView,
                     pipeline: &RenderPipeline,
@@ -597,9 +607,11 @@ impl Gpu {
             mapped_at_creation: false,
         });
         let group = self.bind(&pipeline, 0, &[(0, &cases), (1, &values)]);
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         {
-            let mut pass = encoder.begin_compute_pass(&Default::default());
+            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
             pass.set_pipeline(&pipeline);
             pass.set_bind_group(0, &group, &[]);
             pass.dispatch_workgroups(invocations as u32, 1, 1);
@@ -761,8 +773,8 @@ impl Gpu {
             dimension: Some(wgpu::TextureViewDimension::Cube),
             ..Default::default()
         });
-        let overlay_view = overlay.create_view(&Default::default());
-        let nearest = self.device.create_sampler(&Default::default());
+        let overlay_view = overlay.create_view(&TextureViewDescriptor::default());
+        let nearest = self.device.create_sampler(&SamplerDescriptor::default());
         let group = self.device.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &pipeline.get_bind_group_layout(0),
@@ -791,8 +803,10 @@ impl Gpu {
             &[],
             TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
         );
-        let target_view = target.create_view(&Default::default());
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let target_view = target.create_view(&TextureViewDescriptor::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 color_attachments: &[Some(RenderPassColorAttachment {
@@ -858,7 +872,9 @@ impl Gpu {
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         encoder.copy_texture_to_buffer(
             target.as_image_copy(),
             TexelCopyBufferInfo {

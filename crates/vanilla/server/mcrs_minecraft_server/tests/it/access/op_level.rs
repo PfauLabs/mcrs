@@ -1,4 +1,5 @@
 use bevy_ecs::entity::Entity;
+use mcrs_command::Limits;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
 use mcrs_minecraft_engine_host::OpListHostPlugin;
 use mcrs_minecraft_engine_shared::{OPS_FILE, OpList, OpListEntry, PacketPayload, PlayerOpLevel};
@@ -95,7 +96,7 @@ fn an_unlisted_player_receives_the_default_level_and_every_change_to_it() {
 
 fn start_with_commands() -> PlayServer {
     let mut app = host_app::make_host_app();
-    app.insert_resource(CommandLimits(Default::default()));
+    app.insert_resource(CommandLimits(Limits::default()));
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(OpListHostPlugin);

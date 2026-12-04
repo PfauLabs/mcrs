@@ -1,5 +1,11 @@
 use std::borrow::Cow;
 use std::path::Path;
+use wgpu::CommandEncoderDescriptor;
+use wgpu::DepthBiasState;
+use wgpu::MultisampleState;
+use wgpu::PrimitiveState;
+use wgpu::StencilState;
+use wgpu::TextureViewDescriptor;
 
 use bevy::math::{DMat4, DVec3, DVec4, Mat4, Vec3, proj};
 use bevy::prelude::Transform;
@@ -259,15 +265,15 @@ impl Renderer {
                 compilation_options: PipelineCompilationOptions::default(),
                 buffers: &[],
             },
-            primitive: Default::default(),
+            primitive: PrimitiveState::default(),
             depth_stencil: Some(DepthStencilState {
                 format: TextureFormat::Depth32Float,
                 depth_write_enabled: Some(true),
                 depth_compare: Some(CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
+                stencil: StencilState::default(),
+                bias: DepthBiasState::default(),
             }),
-            multisample: Default::default(),
+            multisample: MultisampleState::default(),
             fragment: Some(FragmentState {
                 module: &module,
                 entry_point: Some("fragment"),
@@ -371,15 +377,17 @@ impl Renderer {
             TextureFormat::Depth32Float,
             TextureUsages::RENDER_ATTACHMENT,
         );
-        let color_view = color.create_view(&Default::default());
-        let depth_view = depth.create_view(&Default::default());
+        let color_view = color.create_view(&TextureViewDescriptor::default());
+        let depth_view = depth.create_view(&TextureViewDescriptor::default());
         let read = self.device.create_buffer(&BufferDescriptor {
             label: None,
             size: u64::from(WIDTH * HEIGHT * 4),
             usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 color_attachments: &[Some(RenderPassColorAttachment {

@@ -1896,6 +1896,7 @@ fn facing<E: serde::de::Error>(value: i32, what: &str) -> Result<Orientation, E>
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
+    use std::sync::Arc;
 
     use super::*;
     use crate::Structure;
@@ -1953,7 +1954,7 @@ mod tests {
             step: DecorationStep::SurfaceStructures,
             step_index: 0,
             adaptation: TerrainAdaptation::BeardThin,
-            biomes: Default::default(),
+            biomes: Arc::default(),
             kind: StructureKind::Jigsaw {
                 start_pool: PoolId(0),
                 config: jigsaw,
@@ -1964,10 +1965,10 @@ mod tests {
             step: DecorationStep::UndergroundStructures,
             step_index: 0,
             adaptation: TerrainAdaptation::None,
-            biomes: Default::default(),
+            biomes: Arc::default(),
             kind: StructureKind::Mineshaft {
                 mineshaft_type: MineshaftType::Mesa,
-                blocking: Default::default(),
+                blocking: Arc::default(),
             },
         });
         frozen

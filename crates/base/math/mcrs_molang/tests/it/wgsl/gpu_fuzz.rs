@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use wgpu::CommandEncoderDescriptor;
+use wgpu::ComputePassDescriptor;
 
 use mcrs_molang::wgsl::{LIBRARY, lower};
 use mcrs_molang::{
@@ -484,9 +486,11 @@ fn run(gpu: &Gpu, source: &str, cases: &[Case]) -> Vec<f32> {
         mapped_at_creation: false,
     });
     let group = gpu.bind(&pipeline, &[&params, &input, &output]);
-    let mut encoder = gpu.device.create_command_encoder(&Default::default());
+    let mut encoder = gpu
+        .device
+        .create_command_encoder(&CommandEncoderDescriptor::default());
     {
-        let mut pass = encoder.begin_compute_pass(&Default::default());
+        let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor::default());
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, &group, &[]);
         pass.dispatch_workgroups(cases.len() as u32, 1, 1);

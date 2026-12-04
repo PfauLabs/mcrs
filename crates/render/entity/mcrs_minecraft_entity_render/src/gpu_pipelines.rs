@@ -1,4 +1,7 @@
 use mcrs_minecraft_render::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
+use wgpu::DepthBiasState;
+use wgpu::PipelineCompilationOptions;
+use wgpu::StencilState;
 use wgpu::util::DeviceExt;
 use wgpu::{
     BindGroupEntry, BindGroupLayout, BindingResource, ComputePipeline, Device, RenderPipeline,
@@ -80,7 +83,7 @@ impl Pipelines {
                 layout: Some(layout),
                 module,
                 entry_point: Some(entry),
-                compilation_options: Default::default(),
+                compilation_options: PipelineCompilationOptions::default(),
                 cache: None,
             })
         };
@@ -405,8 +408,8 @@ fn depth_state(format: TextureFormat, compare: wgpu::CompareFunction) -> wgpu::D
         format,
         depth_write_enabled: Some(true),
         depth_compare: Some(compare),
-        stencil: Default::default(),
-        bias: Default::default(),
+        stencil: StencilState::default(),
+        bias: DepthBiasState::default(),
     }
 }
 
@@ -424,7 +427,7 @@ fn render_pipeline(
         vertex: wgpu::VertexState {
             module: stages.module,
             entry_point: Some(stages.vertex),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             buffers: &[],
         },
         primitive: wgpu::PrimitiveState {
@@ -440,7 +443,7 @@ fn render_pipeline(
         fragment: Some(wgpu::FragmentState {
             module: stages.module,
             entry_point: Some(stages.fragment),
-            compilation_options: Default::default(),
+            compilation_options: PipelineCompilationOptions::default(),
             targets,
         }),
         multiview_mask: None,

@@ -1,3 +1,6 @@
+use mcrs_minecraft_anvil::ChunkDecodeReport;
+use mcrs_minecraft_anvil::ChunkStructures;
+use mcrs_minecraft_anvil::UpgradeData;
 use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::Path;
@@ -183,13 +186,13 @@ fn chunk_of(
         block_entities,
         retrogen: None,
         post_processing: Vec::new(),
-        upgrade_data: Default::default(),
+        upgrade_data: UpgradeData::default(),
         blending_data: None,
         sections,
         fluid_ticks: Vec::new(),
         block_ticks: Vec::new(),
-        structures: Default::default(),
-        decode_report: Default::default(),
+        structures: ChunkStructures::default(),
+        decode_report: ChunkDecodeReport::default(),
     })
 }
 

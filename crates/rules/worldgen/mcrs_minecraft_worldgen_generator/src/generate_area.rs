@@ -1,3 +1,4 @@
+use crate::generation_planner::ColumnPlan;
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 use std::sync::Arc;
@@ -30,7 +31,7 @@ pub fn generate_area(
     for col in Bounds::around(min, max, halo(rungs)).columns() {
         let plan = match &inputs {
             Some(inputs) => planner.plan_now(inputs, col, &mut ws),
-            None => Some(Default::default()),
+            None => Some(ColumnPlan::default()),
         };
         let Some(plan) = plan else {
             continue;

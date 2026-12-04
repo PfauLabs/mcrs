@@ -37,6 +37,7 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::SectionPos;
+use std::borrow::Cow;
 #[cfg(not(target_family = "wasm"))]
 use std::io::{Read, Write};
 #[cfg(not(target_family = "wasm"))]
@@ -219,7 +220,7 @@ impl Server {
             profile: GameProfile {
                 id: Uuid::nil(),
                 username: Bounded("Steve"),
-                properties: Default::default(),
+                properties: Cow::default(),
             },
             session_id: Uuid::nil(),
             options: OptionFlags::new(),

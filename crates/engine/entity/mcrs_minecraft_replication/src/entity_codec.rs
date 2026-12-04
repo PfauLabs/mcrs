@@ -794,11 +794,14 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
 #[cfg(test)]
 mod tests {
     use mcrs_engine_muxer::TileKey;
+    use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity::EntityTypeData;
+    use mcrs_minecraft_protocol_game::ByteAngle;
     use mcrs_minecraft_protocol_game::ProtoStack;
     use mcrs_minecraft_protocol_game::clientbound::{
         ClientboundSetEntityData, ClientboundTakeItemEntity,
     };
+    use mcrs_minecraft_protocol_game::entity::MobLooks;
     use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_registries::Wire;
     use mcrs_minecraft_wire::Decode;
@@ -869,9 +872,9 @@ mod tests {
             kind: EntityType::Item,
             pos: state.position,
             movement: LpVec3(DVec3::ZERO),
-            pitch: Default::default(),
-            yaw: Default::default(),
-            head_yaw: Default::default(),
+            pitch: ByteAngle::default(),
+            yaw: ByteAngle::default(),
+            head_yaw: ByteAngle::default(),
             data: VarInt(0),
         })
         .unwrap();
@@ -935,7 +938,7 @@ mod tests {
             properties: Vec::new(),
             pose: Pose {
                 position: DVec3::new(0.5, 64.0, 0.5),
-                look: Default::default(),
+                look: Look::default(),
             },
             game_mode: GameMode::Survival,
             attributes: Vec::new(),
@@ -1144,7 +1147,7 @@ mod tests {
                             kind: &EntityTypeData::PIG,
                             uuid: Uuid::from_u128(44),
                             state,
-                            look: SpawnLook::Mob(Default::default()),
+                            look: SpawnLook::Mob(MobLooks::default()),
                         })
                         .into(),
                     ),

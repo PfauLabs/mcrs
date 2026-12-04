@@ -1,3 +1,4 @@
+use mcrs_minecraft_registries::IdSet;
 use serde::{Deserialize, Serialize, Serializer};
 
 use mcrs_minecraft_biome::{
@@ -108,7 +109,7 @@ impl From<NetworkBiome> for BiomeFile {
             temperature_modifier: biome.temperature_modifier,
             effects: biome.effects,
             attributes: biome.attributes,
-            carvers: Default::default(),
+            carvers: IdSet::default(),
             features: Vec::new(),
         }
     }
@@ -171,7 +172,7 @@ impl BiomeDraft {
                 has_precipitation,
                 temperature_modifier: None,
                 effects: BiomeEffects::default(),
-                attributes: Default::default(),
+                attributes: ModifierMap::default(),
                 carvers: KeySet::default(),
                 features: Vec::new(),
             },

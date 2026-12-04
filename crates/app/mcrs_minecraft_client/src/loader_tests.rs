@@ -50,7 +50,7 @@ fn adopt(loader: &mut Loader, store: &mut ColumnStore, drawn: &mut Messages<Sect
 }
 
 fn one_greedy_group(section: [i32; 3], slot: u32, quads: u32) -> SectionMesh {
-    let mut draws = [Default::default(); DrawKind::COUNT];
+    let mut draws = [SectionDraw::default(); DrawKind::COUNT];
     draws[0] = SectionDraw {
         group_count: 1,
         quad_count: quads,

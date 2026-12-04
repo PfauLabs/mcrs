@@ -368,6 +368,9 @@ fn land_column(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use mcrs_minecraft_anvil::ChunkStructures;
+    use mcrs_minecraft_anvil::UpgradeData;
+    use mcrs_minecraft_chunk::VoxelPalette;
 
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -391,9 +394,9 @@ pub(crate) mod tests {
             unknown_block_entities: Vec::new(),
             heightmaps: mcrs_minecraft_heightmap::ColumnHeightmapSet::new(0, 0),
             retrogen: None,
-            structures: Default::default(),
+            structures: ChunkStructures::default(),
             post_processing: Vec::new(),
-            upgrade_data: Default::default(),
+            upgrade_data: UpgradeData::default(),
             blending_data: None,
             ticks: ColumnTicks::default(),
         }
@@ -520,7 +523,7 @@ pub(crate) mod tests {
                         mcrs_voxel::BlockStateId::AIR,
                     ),
                 ),
-                biomes: Default::default(),
+                biomes: VoxelPalette::default(),
                 block_light: None,
                 sky_light: None,
             })

@@ -1,6 +1,8 @@
 use mcrs_minecraft_entity_render::{
     Capacities, DrawTargets, EntityGpu, EntityLibrary, EntityPack, TextureImage,
 };
+use wgpu::CommandEncoderDescriptor;
+use wgpu::TextureViewDescriptor;
 
 pub struct Gpu {
     pub device: wgpu::Device,
@@ -53,7 +55,7 @@ impl Gpu {
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             })
-            .create_view(&Default::default())
+            .create_view(&TextureViewDescriptor::default())
     }
 
     pub fn entity_gpu(
@@ -88,7 +90,9 @@ impl Gpu {
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self
+            .device
+            .create_command_encoder(&CommandEncoderDescriptor::default());
         encoder.copy_buffer_to_buffer(buffer, 0, &staging, 0, buffer.size());
         self.queue.submit([encoder.finish()]);
         let slice = staging.slice(..);
