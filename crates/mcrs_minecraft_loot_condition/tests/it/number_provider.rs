@@ -1,23 +1,24 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_game_registries::registry_load::{
-    load_registries, test_additions, test_packs, test_registries,
-};
+use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
 use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     ConditionBaker, ConditionProblem, ContextParam, FloatProvider, FloatProviderFile, IntProvider,
-    IntProviderFile, LootContext, LootInputs, MemberKind, NamedEntries, NamedIssue, bounded,
+    IntProviderFile, LootContext, LootInputs, MemberKind, NamedEntries, NamedIssue,
+    add_loot_conditions, bounded,
 };
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
 
+use crate::fixture::loot_registries;
+
 const SEED: u64 = 42;
 
 pub static VANILLA: LazyLock<NamedEntries> = LazyLock::new(|| {
-    NamedEntries::bake(&test_corpus().0.0, test_registries(), test_item_table()).0
+    NamedEntries::bake(&test_corpus().0.0, loot_registries(), test_item_table()).0
 });
 
 pub fn inputs<'i, 'c, W>(
@@ -53,7 +54,7 @@ fn bake<T>(
 }
 
 fn int(json: &str) -> IntProvider {
-    let (provider, problems) = bake(test_registries(), &VANILLA, json, |baker, json| {
+    let (provider, problems) = bake(loot_registries(), &VANILLA, json, |baker, json| {
         baker.int_provider(&serde_json::from_str(json).expect("an int provider"))
     });
     assert_eq!(problems, [], "{json}");
@@ -61,7 +62,7 @@ fn int(json: &str) -> IntProvider {
 }
 
 fn float(json: &str) -> FloatProvider {
-    let (provider, problems) = bake(test_registries(), &VANILLA, json, |baker, json| {
+    let (provider, problems) = bake(loot_registries(), &VANILLA, json, |baker, json| {
         baker.float_provider(&serde_json::from_str(json).expect("a float provider"))
     });
     assert_eq!(problems, [], "{json}");
@@ -429,11 +430,11 @@ fn nested(depth: usize) -> String {
 
 #[test]
 fn loot_ctx_017_a_chain_has_at_most_64_members() {
-    let (_, problems) = bake(test_registries(), &VANILLA, &nested(63), |baker, json| {
+    let (_, problems) = bake(loot_registries(), &VANILLA, &nested(63), |baker, json| {
         baker.int_provider(&serde_json::from_str(json).expect("an int provider"))
     });
     assert_eq!(problems, []);
-    let problems = int_problems(test_registries(), &VANILLA, &nested(64));
+    let problems = int_problems(loot_registries(), &VANILLA, &nested(64));
     let [ConditionProblem::ChainTooLong(path)] = problems.as_slice() else {
         panic!("{problems:?}");
     };
@@ -442,6 +443,7 @@ fn loot_ctx_017_a_chain_has_at_most_64_members() {
 
 static PACK: LazyLock<(Registries, NamedEntries, Vec<NamedIssue>)> = LazyLock::new(|| {
     let mut additions = test_additions();
+    add_loot_conditions(&mut additions);
     let mut files = vec![
         (
             "a".to_owned(),
@@ -611,7 +613,7 @@ fn loot_ctx_017_a_key_refers_to_one_baked_entry() {
 
 #[test]
 fn reg_fld_722_the_vanilla_named_entries_bake() {
-    let registries = test_registries();
+    let registries = loot_registries();
     assert!(
         registries
             .registry::<IntProviderFile>()

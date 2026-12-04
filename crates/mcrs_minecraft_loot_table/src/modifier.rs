@@ -484,8 +484,9 @@ fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::add_loot_tables::add_loot_tables;
     use crate::item_rules::ItemRules;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
     use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
     use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
@@ -503,8 +504,8 @@ mod tests {
             enchanted_book: None,
         };
         let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
-        let (named, _) =
-            NamedEntries::bake(&test_corpus().0.0, test_registries(), test_item_table());
+        let registries = test_registries_with(add_loot_tables);
+        let (named, _) = NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table());
         let evaluation = Evaluation {
             tables: &[],
             named: &named,

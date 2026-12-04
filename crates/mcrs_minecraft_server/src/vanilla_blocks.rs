@@ -15,9 +15,9 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, Tool};
-use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables};
+use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables, add_loot_tables};
 use mcrs_minecraft_predicate::BlockHost;
-use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registries::{CurrentRegistries, RegistryAdditions};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, ChainLimit, Cx, KernelConfig, SimulationVolume,
@@ -43,6 +43,7 @@ impl Plugin for VanillaBlocksPlugin {
             ..KernelConfig::default()
         }));
         app.insert_resource(DimensionBlockRules(add_loot_rules));
+        add_loot_tables(&mut app.world_mut().get_resource_or_init::<RegistryAdditions>());
     }
 }
 

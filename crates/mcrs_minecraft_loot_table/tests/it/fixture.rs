@@ -5,7 +5,7 @@ use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{AttributeValue, WorldClock};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::registry_load::test_registries_with;
 use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::enchantment::Enchantment;
@@ -18,15 +18,23 @@ use mcrs_minecraft_loot_condition::{
     ClockView, EnvironmentView, LootContext, NbtNumber, ScoreHolder, ScoreView, StorageView, Tool,
     WeatherView,
 };
-use mcrs_minecraft_loot_table::{KeyedSeed, LootIssue, LootTables};
+use mcrs_minecraft_loot_table::{KeyedSeed, LootIssue, LootTables, add_loot_tables};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{EntityView, ItemSubject, LocationView};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocation};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
+static LOOT_REGISTRIES: LazyLock<Registries> =
+    LazyLock::new(|| test_registries_with(add_loot_tables));
+
+pub fn loot_registries() -> &'static Registries {
+    &LOOT_REGISTRIES
+}
+
 pub static LOOT: LazyLock<(LootTables, Vec<LootIssue>)> =
-    LazyLock::new(|| LootTables::bake(blocks(), test_registries(), &test_item_table()));
+    LazyLock::new(|| LootTables::bake(blocks(), loot_registries(), &test_item_table()));
 
 const ORIGIN: DVec3 = DVec3::new(0.5, 64.5, 0.5);
 
@@ -46,7 +54,7 @@ pub fn state(block: &str, values: &[(&str, &str)]) -> BlockStateId {
 }
 
 pub fn item(name: &str) -> Kind {
-    let id = test_registries()
+    let id = loot_registries()
         .entries::<Item>()
         .and_then(|items| items.by_name(ResourceLocation::read(name).ok()?))
         .expect("a vanilla item");
@@ -54,7 +62,7 @@ pub fn item(name: &str) -> Kind {
 }
 
 fn enchantment(name: &str) -> EnchantmentId {
-    let id: Id<Enchantment> = test_registries()
+    let id: Id<Enchantment> = loot_registries()
         .entries::<Enchantment>()
         .and_then(|enchantments| enchantments.by_name(ResourceLocation::read(name).ok()?))
         .expect("a vanilla enchantment");
@@ -106,7 +114,7 @@ pub fn stream(loot: &LootTables, table: Id<LootTable>, tick: u64) -> XoroshiroRa
 }
 
 pub fn names(stacks: impl IntoIterator<Item = Option<ItemStack>>) -> Vec<(String, u8)> {
-    let items = test_registries().entries::<Item>().expect("items");
+    let items = loot_registries().entries::<Item>().expect("items");
     stacks
         .into_iter()
         .map(|stack| {

@@ -9,7 +9,7 @@ use mcrs_minecraft_block::definition::{self, BlockDefinitions, CORPUS_DIRECTORY}
 use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource};
 use mcrs_minecraft_game_registries::registry_load::load_registries;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot_table::{LootIssue, LootTables};
+use mcrs_minecraft_loot_table::{LootIssue, LootTables, add_loot_tables};
 use mcrs_minecraft_registries::{Diagnostic, RegistryAdditions};
 
 const USAGE: &str = "usage: mcrs_minecraft_loot_validate \
@@ -67,7 +67,9 @@ fn run() -> anyhow::Result<Findings> {
         .cloned()
         .context("the data pack has no name")?;
     let pack_id = format!("file/{name}");
-    let (registries, diagnostics) = load_registries(&packs, RegistryAdditions::default())?;
+    let mut additions = RegistryAdditions::default();
+    add_loot_tables(&mut additions);
+    let (registries, diagnostics) = load_registries(&packs, additions)?;
     let mut reported = Vec::new();
     for diagnostic in diagnostics {
         if let Diagnostic::Pack(

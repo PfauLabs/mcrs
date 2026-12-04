@@ -5,9 +5,7 @@ use std::sync::LazyLock;
 use glam::DVec3;
 use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-use mcrs_minecraft_game_registries::registry_load::{
-    load_registries, test_additions, test_packs, test_registries,
-};
+use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{
     AttributeId, AttributeModifier, AttributeModifiers, Count, Damage, SlotGroup,
@@ -20,14 +18,16 @@ use mcrs_minecraft_loot_condition::{
     ContextParam, LootContext, LootWorld, ParamNotAllowed, between, bounded,
 };
 use mcrs_minecraft_loot_table::{
-    IssueOwner, LootIssue, LootProblem, LootScratch, LootTableFile, LootTables,
+    IssueOwner, LootIssue, LootProblem, LootScratch, LootTableFile, LootTables, add_loot_tables,
 };
 use mcrs_minecraft_predicate::{BlockHost, DamageSource};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
 
-use crate::fixture::{Around, blocks, context, exact_stacks, item, state, stream, tool};
+use crate::fixture::{
+    Around, blocks, context, exact_stacks, item, loot_registries, state, stream, tool,
+};
 use crate::loot_tables::{ADDED, added_table};
 
 fn stack(name: &str, count: u8) -> ItemStack {
@@ -286,6 +286,7 @@ fn modifier_chain(chain: &str, modifiers: usize) -> Vec<(String, String)> {
 
 static NAMED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
     let mut additions = test_additions();
+    add_loot_tables(&mut additions);
     let tables = [
         ("filtered", FILTERED.to_owned()),
         ("looting", looting(CONSTANT_HALF, 0)),
@@ -502,7 +503,7 @@ fn loot_mod_026_set_attributes_draws_the_slot_of_each_element() {
     let armor_slot =
         [SlotGroup::Head, SlotGroup::Chest][usize::try_from(armor_slot).expect("an index")];
     let attribute = |name: &str| {
-        let id = test_registries()
+        let id = loot_registries()
             .entries::<Attribute>()
             .and_then(|attributes| attributes.by_name(ResourceLocation::read(name).ok()?))
             .expect("a vanilla attribute");

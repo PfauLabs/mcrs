@@ -4,9 +4,7 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_game_registries::registry_load::{
-    load_registries, test_additions, test_packs, test_registries,
-};
+use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -17,7 +15,9 @@ use mcrs_minecraft_loot_condition::{
     Condition, ConditionBaker, ConditionFile, FloatProvider, FloatProviderFile, IntProvider,
     IntProviderFile, LootContext, LootInputs, NamedEntries, Tool,
 };
-use mcrs_minecraft_loot_table::{LootIssue, LootScratch, LootTableFile, LootTables};
+use mcrs_minecraft_loot_table::{
+    LootIssue, LootScratch, LootTableFile, LootTables, add_loot_tables,
+};
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_registries::Registries;
@@ -27,7 +27,7 @@ use mcrs_voxel::BlockStateId;
 use serde::de::{MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
-use crate::fixture::{blocks, exact_stacks, state};
+use crate::fixture::{blocks, exact_stacks, loot_registries, state};
 
 const MAGIC: &[u8; 8] = b"MCLOOTR0";
 
@@ -259,6 +259,7 @@ impl CaseTool {
 
 static REPLAY: LazyLock<Replay> = LazyLock::new(|| {
     let mut additions = test_additions();
+    add_loot_tables(&mut additions);
     for (index, case) in CASES.iter().enumerate() {
         if let (CaseKind::Roll, Source::Inline(table), None) =
             (case.kind, &case.source, pending(case))
@@ -481,25 +482,25 @@ fn without_problems<T>(baker: &mut ConditionBaker, baked: T) -> Result<T, String
 }
 
 static ENTRIES: LazyLock<NamedEntries> =
-    LazyLock::new(|| NamedEntries::bake(blocks(), test_registries(), test_item_table()).0);
+    LazyLock::new(|| NamedEntries::bake(blocks(), loot_registries(), test_item_table()).0);
 
 fn condition(case: &Case) -> Result<Condition, String> {
     let file: ConditionFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), test_registries(), &ENTRIES);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES);
     let condition = baker.condition(&file);
     without_problems(&mut baker, condition)
 }
 
 fn int_provider(case: &Case) -> Result<IntProvider, String> {
     let file: IntProviderFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), test_registries(), &ENTRIES);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES);
     let provider = baker.int_provider(&file);
     without_problems(&mut baker, provider)
 }
 
 fn float_provider(case: &Case) -> Result<FloatProvider, String> {
     let file: FloatProviderFile = source_file(case);
-    let mut baker = ConditionBaker::new(blocks(), test_registries(), &ENTRIES);
+    let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES);
     let provider = baker.float_provider(&file);
     without_problems(&mut baker, provider)
 }

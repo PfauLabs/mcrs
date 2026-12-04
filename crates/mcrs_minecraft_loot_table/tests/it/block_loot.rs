@@ -4,7 +4,7 @@ use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additi
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::ConditionProblem;
-use mcrs_minecraft_loot_table::{LootProblem, LootScratch, LootTables};
+use mcrs_minecraft_loot_table::{LootProblem, LootScratch, LootTables, add_loot_tables};
 use mcrs_minecraft_predicate::BlockHost;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
@@ -254,6 +254,7 @@ fn reg_fld_701_the_terms_of_any_of_and_all_of_may_be_a_predicate_tag() {
         ("cobblestone", "any_of", r##""#t:loop""##, false),
     ];
     let mut additions = test_additions();
+    add_loot_tables(&mut additions);
     let files = &mut additions.files;
     for (name, chance) in [("pass", 1.0), ("fail", 0.0)] {
         files.insert(

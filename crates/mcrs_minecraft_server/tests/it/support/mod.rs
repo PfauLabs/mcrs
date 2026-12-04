@@ -1,3 +1,4 @@
+use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 
 use bevy_app::App;
@@ -11,10 +12,11 @@ use mcrs_minecraft_engine_registries::install_registries;
 use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::registry_load::{test_registries, test_registries_with};
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_item::{ItemHoverMap, Items};
+use mcrs_minecraft_loot_table::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_registries::{Registries, Resolver};
@@ -26,11 +28,18 @@ pub fn standalone_corpus() -> &'static (Blocks, Items) {
     test_corpus()
 }
 
+static LOOT_REGISTRIES: LazyLock<Registries> =
+    LazyLock::new(|| test_registries_with(add_loot_tables));
+
+pub fn loot_registries() -> &'static Registries {
+    &LOOT_REGISTRIES
+}
+
 pub fn insert_registries(app: &mut App) {
     let (blocks, items) = standalone_corpus();
     install_registries(
         app.world_mut(),
-        test_registries().clone(),
+        loot_registries().clone(),
         blocks.clone(),
         items.clone(),
     );

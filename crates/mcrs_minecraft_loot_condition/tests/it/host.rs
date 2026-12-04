@@ -2,7 +2,6 @@ use glam::DVec3;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{AttributeValue, WorldClock};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::{
@@ -12,6 +11,8 @@ use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{EntityView, ItemSubject, LocationView};
 use mcrs_minecraft_resource::{Id, ResourceLocation};
 use mcrs_voxel::{BlockPos, BlockStateId};
+
+use crate::fixture::loot_registries;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mob {
@@ -51,7 +52,7 @@ impl EntityView for Mobs<'_> {
 
     fn entity_type(&self, mob: Mob) -> Option<Id<EntityType>> {
         let name = ResourceLocation::read(mob.type_name()).ok()?;
-        test_registries().entries::<EntityType>()?.by_name(name)
+        loot_registries().entries::<EntityType>()?.by_name(name)
     }
 
     fn is_living(&self, mob: Mob) -> Option<bool> {

@@ -29,14 +29,23 @@ pub fn test_additions() -> RegistryAdditions {
     additions
 }
 
-static TEST_REGISTRIES: std::sync::LazyLock<Registries> = std::sync::LazyLock::new(|| {
-    load_registries(&test_packs(), test_additions())
-        .map(|(registries, _)| registries)
-        .unwrap_or_else(|error| panic!("the registries are unusable:\n{error}"))
-});
+static TEST_REGISTRIES: std::sync::LazyLock<Registries> =
+    std::sync::LazyLock::new(|| loaded(test_additions()));
 
 pub fn test_registries() -> &'static Registries {
     &TEST_REGISTRIES
+}
+
+pub fn test_registries_with(add: fn(&mut RegistryAdditions)) -> Registries {
+    let mut additions = test_additions();
+    add(&mut additions);
+    loaded(additions)
+}
+
+fn loaded(additions: RegistryAdditions) -> Registries {
+    load_registries(&test_packs(), additions)
+        .map(|(registries, _)| registries)
+        .unwrap_or_else(|error| panic!("the registries are unusable:\n{error}"))
 }
 
 static TEST_NETWORK: std::sync::LazyLock<mcrs_minecraft_registries::NetworkSnapshot> =

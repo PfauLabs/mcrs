@@ -1,6 +1,5 @@
 use glam::DVec3;
 use mcrs_minecraft_entity::damage_type::DamageType;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::Tool;
@@ -10,6 +9,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_test_alloc::allocations;
 
 use crate::condition::{condition, empty_context, item};
+use crate::fixture::loot_registries;
 use crate::number_provider::{VANILLA, inputs};
 
 #[test]
@@ -28,7 +28,7 @@ fn loot_cnd_a_test_without_saved_data_allocates_nothing_after_warm_up() {
         item("minecraft:diamond_pickaxe"),
         Count::new(1).expect("a count of 1"),
     );
-    let arrow = test_registries()
+    let arrow = loot_registries()
         .entries::<DamageType>()
         .and_then(|entries| entries.by_name(ResourceLocation::read("minecraft:arrow").ok()?))
         .expect("a vanilla damage type");

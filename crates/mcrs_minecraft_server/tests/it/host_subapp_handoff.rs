@@ -575,13 +575,10 @@ fn registry_resources_changed_since(world: &World, since: Tick) -> bool {
 }
 
 fn separate_load() -> mcrs_minecraft_registries::Registries {
-    use mcrs_minecraft_game_registries::registry_load::{
-        load_registries, test_additions, test_packs,
-    };
+    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
+    use mcrs_minecraft_loot_table::add_loot_tables;
 
-    load_registries(&test_packs(), test_additions())
-        .map(|(registries, _)| registries)
-        .unwrap_or_else(|error| panic!("the registries are unusable:\n{error}"))
+    test_registries_with(add_loot_tables)
 }
 
 fn assert_every_dimension_holds_the_hosts_registries(app: &mut App) {

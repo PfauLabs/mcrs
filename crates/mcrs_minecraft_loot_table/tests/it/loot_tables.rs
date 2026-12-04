@@ -5,7 +5,7 @@ use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table::{
-    LootIssue, LootProblem, LootScratch, LootTableFile, LootTables, RollError,
+    LootIssue, LootProblem, LootScratch, LootTableFile, LootTables, RollError, add_loot_tables,
 };
 use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_random::Random;
@@ -351,6 +351,7 @@ const CHAIN_FILES: &[(&str, &str)] = &[
 
 pub static ADDED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock::new(|| {
     let mut additions = test_additions();
+    add_loot_tables(&mut additions);
     additions.files.insert(
         "t",
         "data/t/tags/item/pair.json".to_owned(),

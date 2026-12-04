@@ -3,7 +3,6 @@ use std::num::NonZeroU8;
 use glam::DVec3;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_environment::{AttributeType, AttributeValue};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_component::{
@@ -24,12 +23,13 @@ use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource::{Id, ResourceLocation};
 use mcrs_voxel::BlockStateId;
 
+use crate::fixture::loot_registries;
 use crate::host::{Mob, Mobs};
 use crate::number_provider::{VANILLA, inputs};
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 
 pub fn condition(json: &str) -> Condition {
-    let mut baker = ConditionBaker::new(&test_corpus().0.0, test_registries(), &VANILLA);
+    let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA);
     let file: ConditionFile = serde_json::from_str(json).expect(json);
     let condition = baker.condition(&file);
     assert_eq!(baker.drain_problems().collect::<Vec<_>>(), [], "{json}");
@@ -49,7 +49,7 @@ fn passes(condition: &Condition, context: &LootContext<'_, ()>) -> bool {
 }
 
 pub fn item(name: &str) -> Kind {
-    let id = test_registries()
+    let id = loot_registries()
         .entries::<Item>()
         .and_then(|items| items.by_name(ResourceLocation::read(name).ok()?))
         .expect("a vanilla item");
@@ -345,7 +345,7 @@ fn after_floats(count: usize) -> XoroshiroRandom {
 }
 
 fn enchanted_sword(enchantment: &str, level: u8) -> ItemStack {
-    let id: Id<Enchantment> = test_registries()
+    let id: Id<Enchantment> = loot_registries()
         .entries::<Enchantment>()
         .and_then(|entries| entries.by_name(ResourceLocation::read(enchantment).ok()?))
         .expect("a vanilla enchantment");
@@ -549,7 +549,7 @@ fn loot_cnd_013_damage_source_properties_tests_the_source() {
 }
 
 fn damage_type(name: &str) -> Id<DamageType> {
-    test_registries()
+    loot_registries()
         .entries::<DamageType>()
         .and_then(|entries| entries.by_name(ResourceLocation::read(name).ok()?))
         .expect("a vanilla damage type")

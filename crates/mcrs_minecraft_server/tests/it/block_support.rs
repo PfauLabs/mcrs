@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_world::palette::air_section;
 use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -27,6 +26,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use serde_json::{Value, json};
 
 use crate::host_app::{self, PlayServer};
+use crate::support::loot_registries;
 
 const P: BlockPos = BlockPos::new(10, 64, 8);
 const BELOW: BlockPos = BlockPos::new(10, 63, 8);
@@ -47,7 +47,7 @@ impl World {
         let mut app = host_app::make_host_app();
         if let Some(blocks) = blocks {
             let items = test_corpus().1.clone();
-            install_registries(app.world_mut(), test_registries().clone(), blocks, items);
+            install_registries(app.world_mut(), loot_registries().clone(), blocks, items);
         }
         install_item_table(app.world_mut(), test_item_table()).unwrap();
         app.add_plugins((
