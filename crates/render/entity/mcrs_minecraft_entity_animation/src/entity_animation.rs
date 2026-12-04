@@ -274,9 +274,7 @@ impl EntityAnimation {
                 .as_number(),
         }
     }
-}
 
-impl EntityAnimation {
     pub fn pose(&mut self, rig: &Rig, vm: &mut ScalarVm, binding: &PoseBinding, pose: &mut Pose) {
         pose.bones.clear();
         pose.bones.resize(rig.bones.len(), PoseBone::REST);
