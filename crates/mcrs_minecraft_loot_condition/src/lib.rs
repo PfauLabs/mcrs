@@ -1,3 +1,4 @@
+mod add_loot_conditions;
 mod attribute_check;
 mod check_baker;
 mod clock_view;
@@ -51,6 +52,7 @@ mod value_check;
 mod weather_view;
 mod weighted_entry;
 
+pub use add_loot_conditions::add_loot_conditions;
 pub use clock_view::ClockView;
 pub use condition::Condition;
 pub use condition_baker::ConditionBaker;

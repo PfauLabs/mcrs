@@ -1,3 +1,6 @@
+#![recursion_limit = "256"]
+
+mod add_loot_tables;
 mod baker;
 mod issue_owner;
 mod item_rules;
@@ -17,6 +20,7 @@ mod table;
 mod table_links;
 mod work_stack;
 
+pub use add_loot_tables::add_loot_tables;
 pub use issue_owner::IssueOwner;
 pub use keyed_seed::KeyedSeed;
 pub use loot_issue::{LootIssue, LootProblem};
