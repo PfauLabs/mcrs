@@ -156,7 +156,7 @@ pub(super) fn biome_ids() -> HashMap<String, u16> {
 
 fn corpus_over(ids: &HashMap<String, u16>) -> Registries {
     let mut named: Vec<(u16, &str)> = ids.iter().map(|(name, id)| (*id, name.as_str())).collect();
-    named.sort();
+    named.sort_unstable();
     let names: Vec<&str> = named.into_iter().map(|(_, name)| name).collect();
     super::registries_over(&names)
 }

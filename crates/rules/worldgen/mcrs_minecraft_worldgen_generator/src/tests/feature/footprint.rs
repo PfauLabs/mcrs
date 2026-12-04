@@ -105,7 +105,7 @@ fn the_region_grants_its_corners_and_refuses_one_block_past_them() {
         .iter()
         .map(|(col, delta)| ((col.x, col.z), delta.writes.len()))
         .collect();
-    written.sort();
+    written.sort_unstable();
     assert_eq!(
         written,
         vec![((-1, -1), 2), ((-1, 1), 2), ((1, -1), 2), ((1, 1), 2)]

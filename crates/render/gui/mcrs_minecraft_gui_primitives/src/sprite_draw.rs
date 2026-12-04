@@ -133,7 +133,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        quads.sort();
+        quads.sort_unstable();
         quads
     }
 
@@ -163,7 +163,7 @@ mod tests {
             ),
         ];
         for (name, sprite, target, mut expected) in cases {
-            expected.sort();
+            expected.sort_unstable();
             assert_eq!(sorted_quads(sprite, target), expected, "{name}");
         }
     }
@@ -256,7 +256,7 @@ mod tests {
             ),
         ];
         for (name, sprite, target, mut expected) in cases {
-            expected.sort();
+            expected.sort_unstable();
             assert_eq!(sorted_quads(sprite, target), expected, "{name}");
         }
     }

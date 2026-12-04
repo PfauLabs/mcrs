@@ -286,7 +286,7 @@ mod tests {
             *heights.entry((*x, *z)).or_default() += 1;
         }
         let mut columns: Vec<((i32, i32), i32)> = heights.into_iter().collect();
-        columns.sort();
+        columns.sort_unstable();
         assert_eq!(
             columns,
             vec![

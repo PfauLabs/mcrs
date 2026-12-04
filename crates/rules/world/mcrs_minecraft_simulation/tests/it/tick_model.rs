@@ -220,7 +220,7 @@ impl Run {
 
     fn move_a_section_away_and_back(&mut self) {
         let mut sections: Vec<_> = self.queue.sections().map(|s| (s.x, s.y, s.z)).collect();
-        sections.sort();
+        sections.sort_unstable();
         if sections.is_empty() {
             return;
         }

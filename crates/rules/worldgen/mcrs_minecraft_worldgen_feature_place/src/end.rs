@@ -584,7 +584,7 @@ mod tests {
         );
 
         let mut sizes: Vec<i32> = spikes.iter().map(|s| (s.height - 76) / 3).collect();
-        sizes.sort();
+        sizes.sort_unstable();
         assert_eq!(sizes, (0..10).collect::<Vec<_>>(), "a permutation of 0..10");
         for spike in &spikes {
             let size = (spike.height - 76) / 3;

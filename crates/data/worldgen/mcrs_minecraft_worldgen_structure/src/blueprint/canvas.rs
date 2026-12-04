@@ -385,7 +385,7 @@ impl Canvas {
             .iter()
             .filter_map(|(pos, state)| rules::partner(state, *pos).map(|(order, ..)| (order, *pos)))
             .collect();
-        sources.sort();
+        sources.sort_unstable();
         for (_, pos) in sources {
             if let Some((_, to, state)) =
                 world.get(&pos).and_then(|state| rules::partner(state, pos))

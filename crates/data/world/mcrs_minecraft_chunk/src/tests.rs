@@ -194,7 +194,7 @@ fn mapping_two_values_onto_one_merges_their_palette_entries() {
         .copied()
         .zip(data.counts.iter().copied())
         .collect();
-    entries.sort();
+    entries.sort_unstable();
     assert_eq!(entries, [(0, 1366), (1, 2730)]);
 
     for index in 0..16 * 16 * 16 {

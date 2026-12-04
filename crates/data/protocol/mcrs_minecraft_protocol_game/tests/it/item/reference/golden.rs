@@ -119,7 +119,7 @@ fn sorted_entries(frame: &[u8]) -> (Vec<&[u8]>, Vec<i32>) {
     let mut removed: Vec<i32> = (0..removals)
         .map(|_| VarInt::decode(&mut input).unwrap().0)
         .collect();
-    removed.sort();
+    removed.sort_unstable();
     assert!(input.is_empty(), "the frame ends after its removals");
     (entries, removed)
 }

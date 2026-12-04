@@ -235,7 +235,7 @@ mod tests {
                 )
             })
             .collect();
-        runs.sort();
+        runs.sort_unstable();
         let mut at = 0u64;
         for (base, len) in runs {
             assert_eq!(

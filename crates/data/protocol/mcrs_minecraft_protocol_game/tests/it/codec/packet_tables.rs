@@ -52,7 +52,7 @@ fn the_tables_are_the_reports_tables_in_names_and_order() {
         .iter()
         .map(|table| (state_key(table.state), side_key(table.side)))
         .collect();
-    from_tables.sort();
+    from_tables.sort_unstable();
     assert_eq!(from_tables, from_report);
 
     for table in TABLES {
@@ -61,7 +61,7 @@ fn the_tables_are_the_reports_tables_in_names_and_order() {
             .iter()
             .map(|(name, row)| (row.protocol_id, name.strip_prefix("minecraft:").unwrap()))
             .collect();
-        by_id.sort();
+        by_id.sort_unstable();
         let ids: Vec<i32> = by_id.iter().map(|(id, _)| *id).collect();
         assert_eq!(
             ids,
