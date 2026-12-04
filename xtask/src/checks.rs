@@ -517,6 +517,7 @@ impl Context {
             Check::Test => self.test(),
             Check::NoBevy => self.no_bevy(),
             Check::Layers => self.layers(),
+            Check::LayerDependencies => crate::layer_dependencies::check(self.workspace()?),
             Check::ExampleDependencies => crate::example_dependencies::check(&self.root),
             Check::CrateMap => crate::crate_map::check(&self.root),
             Check::Debt => crate::debt::check(&self.root, &self.head, self.base()?),

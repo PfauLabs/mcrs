@@ -23,6 +23,7 @@ mod debt;
 mod example_dependencies;
 mod git;
 mod keys;
+mod layer_dependencies;
 mod metadata;
 mod parity;
 mod scope;

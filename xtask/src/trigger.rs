@@ -8,6 +8,7 @@ pub enum Check {
     Test,
     NoBevy,
     Layers,
+    LayerDependencies,
     ExampleDependencies,
     Wasm32,
     NoStd,
@@ -27,6 +28,7 @@ impl Check {
             Check::Test => "test",
             Check::NoBevy => "no-bevy",
             Check::Layers => "layers",
+            Check::LayerDependencies => "layer-dependencies",
             Check::ExampleDependencies => "example-dependencies",
             Check::Wasm32 => "wasm32",
             Check::NoStd => "no-std",
@@ -152,7 +154,14 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
         Trigger::Lint => &[Comments, Parity, Fmt, Keys, CrateMap, EcsLint, Debt],
         Trigger::Clippy => &[Clippy],
         Trigger::Test | Trigger::Full | Trigger::Gpu => &[Test],
-        Trigger::Portability => &[NoBevy, Layers, ExampleDependencies, Wasm32, NoStd],
+        Trigger::Portability => &[
+            NoBevy,
+            Layers,
+            LayerDependencies,
+            ExampleDependencies,
+            Wasm32,
+            NoStd,
+        ],
     }
 }
 
