@@ -529,7 +529,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         -0.5
     };
 
-    let mut settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_testing::read(
+    let mut settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
         "noise_settings",
         &ResourceLocationBuf::minecraft("overworld").unwrap(),
     );
@@ -539,8 +539,8 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     };
     let router = mcrs_minecraft_worldgen_density::compile::build_router(
         &settings,
-        &mcrs_minecraft_worldgen_testing::registry("density_function"),
-        &mcrs_minecraft_worldgen_testing::registry("noise"),
+        &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
+        &mcrs_minecraft_worldgen_fixtures::registry("noise"),
         0,
         RouterBuild::default(),
         super::router_blocks(super::corpus()),

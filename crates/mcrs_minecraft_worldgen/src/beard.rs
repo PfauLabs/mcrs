@@ -873,11 +873,11 @@ mod tests {
     #[test]
     fn every_shipped_noise_settings_adds_the_beardifier_at_its_root() {
         let functions: BTreeMap<ResourceLocationBuf, DensityFunctionHolder> =
-            mcrs_minecraft_worldgen_testing::registry("density_function");
+            mcrs_minecraft_worldgen_fixtures::registry("density_function");
         let settings: BTreeMap<
             ResourceLocationBuf,
             mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings,
-        > = mcrs_minecraft_worldgen_testing::registry("noise_settings");
+        > = mcrs_minecraft_worldgen_fixtures::registry("noise_settings");
         let placements: Vec<(String, BeardifierPlacement)> = settings
             .iter()
             .map(|(id, settings)| {

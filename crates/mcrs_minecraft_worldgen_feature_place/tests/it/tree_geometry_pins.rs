@@ -8,7 +8,7 @@ mod exhaustive {
     fn twenty_features_over_eighty_cases_are_covered() {
         let cases = read_dump();
         let blocks = Blocks::new();
-        let corpus: Vec<(String, Feature)> = mcrs_minecraft_worldgen_testing::registry("feature")
+        let corpus: Vec<(String, Feature)> = mcrs_minecraft_worldgen_fixtures::registry("feature")
             .into_iter()
             .map(|(id, feature)| (id.to_string(), feature))
             .collect();

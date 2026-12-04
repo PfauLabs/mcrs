@@ -9,8 +9,8 @@ use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
 use mcrs_minecraft_nbt::{Nbt, to_nbt_compound};
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::piece::PieceContext;
-use mcrs_minecraft_worldgen_testing::dump_string;
 use mcrs_voxel::ColumnPos;
 
 use super::structure_sites::{build_index, dimension};

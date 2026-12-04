@@ -12,11 +12,11 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::{
     FINAL_DENSITY, NoiseGeneratorSettings, NoiseRouter, RouterBlocks,
 };
+use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
 use mcrs_minecraft_worldgen_surface::{
     MaterialConditionHolder, MaterialInputs, MaterialRuleHolder,
 };
-use mcrs_minecraft_worldgen_testing as corpus;
 
 const SLACK: f32 = 1e-5;
 

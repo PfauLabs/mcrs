@@ -702,7 +702,7 @@ mod tests {
     use mcrs_minecraft_nbt::nbt_compress::{from_gzip_bytes, read_gzip_compound_tag};
     use mcrs_minecraft_nbt::to_nbt_compound;
     use mcrs_minecraft_resource::rl;
-    use mcrs_minecraft_worldgen_testing::templates;
+    use mcrs_minecraft_worldgen_fixtures::templates;
     use mcrs_voxel::BlockPos;
     use std::io::Cursor;
 

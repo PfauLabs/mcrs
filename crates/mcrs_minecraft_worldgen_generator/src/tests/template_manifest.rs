@@ -9,7 +9,7 @@ use mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes;
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, PaletteState, Template, TemplateManifest,
 };
-use mcrs_minecraft_worldgen_testing::{dump_placements, dump_string};
+use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 
 use super::corpus;
 use crate::structures::{DYNAMIC_SHAPE_BLOCKS, resolve_palette_state};
@@ -141,7 +141,7 @@ pub(super) fn resolve(state: &PaletteState) -> VoxelId {
 
 pub(super) fn freeze(id: &str) -> (Template, FrozenTemplate, TemplateManifest) {
     let id = ResourceLocationBuf::read(id).unwrap();
-    let bytes = mcrs_minecraft_worldgen_testing::template(&id)
+    let bytes = mcrs_minecraft_worldgen_fixtures::template(&id)
         .unwrap_or_else(|| panic!("{id}: no such template"));
     let template: Template =
         from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}"));
@@ -241,7 +241,7 @@ fn check_manifest(dump: &DumpManifest) {
 const CAT_BLACK: &str = "minecraft:village/common/animals/cat_black";
 
 fn is_built(id: &str) -> bool {
-    mcrs_minecraft_worldgen_testing::is_built_template(&ResourceLocationBuf::read(id).unwrap())
+    mcrs_minecraft_worldgen_fixtures::is_built_template(&ResourceLocationBuf::read(id).unwrap())
 }
 
 #[test]

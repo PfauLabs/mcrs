@@ -1822,7 +1822,7 @@ mod tests {
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_value_provider::VerticalAnchor;
     use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
-    use mcrs_minecraft_worldgen_testing::registry;
+    use mcrs_minecraft_worldgen_fixtures::registry;
 
     fn block(name: &str) -> MaterialRuleHolder {
         MaterialRuleHolder::Owned(Box::new(MaterialRule::Block {

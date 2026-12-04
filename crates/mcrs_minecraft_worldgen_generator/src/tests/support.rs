@@ -32,7 +32,7 @@ pub fn blocks() -> &'static Blocks {
     })
 }
 
-use mcrs_minecraft_worldgen_testing::registry;
+use mcrs_minecraft_worldgen_fixtures::registry;
 
 use mcrs_minecraft_worldgen_density::compile::build_router;
 use mcrs_minecraft_worldgen_density::router::{NoiseGeneratorSettings, NoiseRouter, RouterBlocks};
@@ -64,7 +64,7 @@ pub fn router_blocks(blocks: &BlockDefinitions) -> RouterBlocks {
 }
 
 pub fn build_settings_router(settings_name: &str, seed: u64) -> NoiseRouter {
-    let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_testing::read(
+    let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
         "noise_settings",
         &ResourceLocationBuf::minecraft(settings_name).unwrap(),
     );
@@ -94,7 +94,7 @@ pub fn material_router(
     use mcrs_minecraft_worldgen_surface::MaterialInputs;
     use mcrs_minecraft_worldgen_surface::compile::build_router_and_material;
 
-    let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_testing::read(
+    let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
         "noise_settings",
         &ResourceLocationBuf::minecraft(settings_name).unwrap(),
     );

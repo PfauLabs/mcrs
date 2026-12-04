@@ -71,7 +71,7 @@ impl CarverConfig {
 mod tests {
     use super::*;
     use mcrs_minecraft_resource::rl;
-    use mcrs_minecraft_worldgen_testing::{read, round_trips};
+    use mcrs_minecraft_worldgen_fixtures::{read, round_trips};
 
     #[test]
     fn every_shipped_carver_parses_and_round_trips() {

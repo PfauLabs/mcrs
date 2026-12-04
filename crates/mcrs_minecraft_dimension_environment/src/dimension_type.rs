@@ -217,7 +217,7 @@ impl From<&DimensionTypeFile> for NetworkDimensionType {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_testing::{packs, vanilla_dir};
+    use mcrs_minecraft_worldgen_fixtures::{packs, vanilla_dir};
     use serde_json::Value;
     use std::path::PathBuf;
 
@@ -285,7 +285,7 @@ mod tests {
             let parsed: DimensionTypeFile<Named> = serde_json::from_slice(&bytes)
                 .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
 
-            let written = mcrs_minecraft_worldgen_testing::reencode(&parsed);
+            let written = mcrs_minecraft_worldgen_fixtures::reencode(&parsed);
             assert_eq!(written, raw, "{} must round-trip unchanged", path.display());
             count += 1;
         }

@@ -8,7 +8,7 @@ use mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
-use mcrs_minecraft_worldgen_testing::{same_json, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::{same_json, vanilla_dir};
 
 #[derive(Default)]
 struct Differences(Vec<String>);

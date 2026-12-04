@@ -20,5 +20,5 @@ mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]
-mcrs_minecraft_worldgen_testing.workspace = true
+mcrs_minecraft_worldgen_fixtures.workspace = true
 serde_json.workspace = true

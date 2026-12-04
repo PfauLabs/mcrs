@@ -851,7 +851,7 @@ fn non_empty_set<'de, D: Deserializer<'de>>(deserializer: D) -> Result<PlacedFea
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_testing::round_trips;
+    use mcrs_minecraft_worldgen_fixtures::round_trips;
 
     #[test]
     fn every_shipped_feature_and_placed_feature_round_trips() {

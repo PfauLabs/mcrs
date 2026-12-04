@@ -189,7 +189,7 @@ const NO_BEVY_PACKAGES: [&str; 142] = [
     "mcrs_minecraft_worldgen_structure",
     "mcrs_minecraft_worldgen_structure_place",
     "mcrs_minecraft_worldgen_surface",
-    "mcrs_minecraft_worldgen_testing",
+    "mcrs_minecraft_worldgen_fixtures",
     "mcrs_molang",
     "mcrs_raknet",
     "mcrs_test_alloc",

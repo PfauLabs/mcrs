@@ -32,7 +32,7 @@ use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature_place::template::{
     ChainKind, Placement, SettingsRandom, compile_chain, mirror_state, place_template, rotate_state,
 };
-use mcrs_minecraft_worldgen_testing::dump_string;
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_voxel::BlockPos;
 
 use super::corpus_state_of;

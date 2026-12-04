@@ -1,7 +1,7 @@
 #[cfg(test)]
 use mcrs_minecraft_resource::ResourceLocationBuf;
 #[cfg(test)]
-use mcrs_minecraft_worldgen_testing::registry;
+use mcrs_minecraft_worldgen_fixtures::registry;
 #[cfg(test)]
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;

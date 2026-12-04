@@ -1592,8 +1592,8 @@ pub(crate) mod tests {
         BTreeMap<ResourceLocationBuf, NoiseParam>,
     ) {
         (
-            mcrs_minecraft_worldgen_testing::registry("density_function"),
-            mcrs_minecraft_worldgen_testing::registry("noise"),
+            mcrs_minecraft_worldgen_fixtures::registry("density_function"),
+            mcrs_minecraft_worldgen_fixtures::registry("noise"),
         )
     }
 
@@ -1623,7 +1623,7 @@ pub(crate) mod tests {
     #[test]
     fn the_overworld_router_compiles_to_far_fewer_nodes_than_its_tree_has() {
         let (functions, noises) = corpus();
-        let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_testing::read(
+        let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
             "noise_settings",
             &rl!("minecraft:overworld").to_buf(),
         );
@@ -1658,8 +1658,10 @@ pub(crate) mod tests {
     #[test]
     fn the_end_islands_slice_pins_y_to_zero_and_the_end_final_density_is_a_real_field() {
         let (functions, noises) = corpus();
-        let settings: NoiseGeneratorSettings =
-            mcrs_minecraft_worldgen_testing::read("noise_settings", &rl!("minecraft:end").to_buf());
+        let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
+            "noise_settings",
+            &rl!("minecraft:end").to_buf(),
+        );
         let router = build_router(
             &settings,
             &functions,

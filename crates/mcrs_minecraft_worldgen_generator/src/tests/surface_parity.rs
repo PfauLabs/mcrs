@@ -1,6 +1,6 @@
 use bytes::Buf;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_worldgen_testing::dump_string;
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_chunk::VoxelId;

@@ -407,7 +407,7 @@ pub enum PoolAlias {
 mod tests {
     use super::*;
     use mcrs_minecraft_worldgen_feature::pool::{PoolElement, PoolEntry, TemplatePool};
-    use mcrs_minecraft_worldgen_testing::round_trips;
+    use mcrs_minecraft_worldgen_fixtures::round_trips;
 
     #[test]
     fn every_shipped_set_structure_and_pool_round_trips() {

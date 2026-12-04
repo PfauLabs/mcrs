@@ -9,7 +9,7 @@ use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_worldgen_feature::template::Projection;
-use mcrs_minecraft_worldgen_testing::dump_string;
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structure_sites::{build_index, dimension};
 use super::structures::frozen_shared;

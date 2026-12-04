@@ -66,11 +66,11 @@ fn digest(entries: impl IntoIterator<Item = (ResourceLocationBuf, Vec<u8>)>) -> 
 #[test]
 fn the_biomes_template_pools_and_templates_are_the_ones_that_matched_the_game() {
     assert_eq!(
-        digest(mcrs_minecraft_worldgen_testing::built_biomes()),
+        digest(mcrs_minecraft_worldgen_fixtures::built_biomes()),
         "077fe3c5b2c84b99edba4568fee3cb46002a1019fb0e95285974dea42d4a2e6b"
     );
     assert_eq!(
-        digest(mcrs_minecraft_worldgen_testing::built_template_pools()),
+        digest(mcrs_minecraft_worldgen_fixtures::built_template_pools()),
         "f13af32a6f2766c69986cd799dcf0ee948023bf3592ca34c1a15d062a7620f2d"
     );
     let templates = builtin::templates()

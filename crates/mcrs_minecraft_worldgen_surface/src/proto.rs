@@ -111,7 +111,7 @@ pub enum CaveSurface {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_worldgen_testing::round_trips;
+    use mcrs_minecraft_worldgen_fixtures::round_trips;
 
     #[test]
     fn every_shipped_material_rule_and_condition_round_trips() {

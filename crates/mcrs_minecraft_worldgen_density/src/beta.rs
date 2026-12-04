@@ -125,7 +125,7 @@ mod tests {
 
         let mut out = Vec::new();
         walk(
-            &mcrs_minecraft_worldgen_testing::read(
+            &mcrs_minecraft_worldgen_fixtures::read(
                 "density_function",
                 &ResourceLocationBuf::minecraft(name).unwrap(),
             ),

@@ -100,8 +100,8 @@ use crate::task::ColumnSource;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_worldgen_feature::compile::{FeatureSteps, LoadedFeatures};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
+use mcrs_minecraft_worldgen_fixtures::registry;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
-use mcrs_minecraft_worldgen_testing::registry;
 
 pub fn for_each_feature(feature: &Feature, f: &mut dyn FnMut(&Feature)) {
     f(feature);

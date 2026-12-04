@@ -303,7 +303,7 @@ mod tests {
     use super::*;
     use crate::router::NoiseGeneratorSettings;
     use mcrs_minecraft_noise::proto::NoiseParam;
-    use mcrs_minecraft_worldgen_testing::round_trips;
+    use mcrs_minecraft_worldgen_fixtures::round_trips;
 
     #[test]
     fn every_noise_round_trips() {

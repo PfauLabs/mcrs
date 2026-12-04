@@ -9,7 +9,7 @@ use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_registries::{Named, Resolve, Resolver};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 use mcrs_minecraft_resource::{Registered, TagId, TagKeyBuf};
-use mcrs_minecraft_worldgen_testing::vanilla_dir;
+use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 
 use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_dimension::DimensionType;

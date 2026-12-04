@@ -618,9 +618,9 @@ mod tests {
     }
 
     fn tables() -> VariantTables {
-        let dir = mcrs_minecraft_worldgen_testing::vanilla_dir().join("cat_variant");
+        let dir = mcrs_minecraft_worldgen_fixtures::vanilla_dir().join("cat_variant");
         let cats: Vec<(ResourceLocationBuf, Vec<SpawnSelector<Named>>)> =
-            mcrs_minecraft_worldgen_testing::json_files(&dir)
+            mcrs_minecraft_worldgen_fixtures::json_files(&dir)
                 .into_iter()
                 .map(|path| {
                     let name = path.file_stem().unwrap().to_str().unwrap().to_owned();

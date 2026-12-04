@@ -5,7 +5,7 @@ use mcrs_minecraft_item::{ComponentPatch, ItemHoverMap, Template};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::{ItemHover, TextMap};
-use mcrs_minecraft_worldgen_testing::json_files;
+use mcrs_minecraft_worldgen_fixtures::json_files;
 
 fn to_hover(template: &Template<Named>) -> ItemHover {
     TextMap::<Template<Named>, ItemHover>::item(&ItemHoverMap, template).unwrap()

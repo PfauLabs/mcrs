@@ -1,5 +1,5 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_testing::registry;
+use mcrs_minecraft_worldgen_fixtures::registry;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 #[cfg(test)]
@@ -21,11 +21,11 @@ use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 #[cfg(test)]
 use mcrs_minecraft_worldgen_feature::template::{ResolvedState, TemplateBlock};
+use mcrs_minecraft_worldgen_fixtures::{json_files, vanilla_dir};
 use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnSelector;
 #[cfg(test)]
 use mcrs_minecraft_worldgen_structure::{MineshaftType, OceanTemperature};
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
-use mcrs_minecraft_worldgen_testing::{json_files, vanilla_dir};
 
 #[cfg(test)]
 use super::biome_id;
@@ -38,7 +38,7 @@ use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenElement, StructureKind};
 
 pub(super) fn template_file<'a>(id: &ResourceLocationBuf) -> Option<Cow<'a, Template>> {
-    let bytes = mcrs_minecraft_worldgen_testing::template(id)?;
+    let bytes = mcrs_minecraft_worldgen_fixtures::template(id)?;
     let template = from_gzip_bytes(bytes.as_slice()).unwrap_or_else(|e| panic!("{id}: {e}"));
     Some(Cow::Owned(template))
 }

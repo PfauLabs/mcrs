@@ -7,7 +7,7 @@ use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, Rule, WorldStates, sing
 use mcrs_minecraft_worldgen_feature_place::ore_modern::{
     CompiledOre, OreReplacement, OreScratch, place_modern_ore,
 };
-use mcrs_minecraft_worldgen_testing::{dump_placements, dump_string};
+use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 use mcrs_voxel::BlockPos;
 use std::collections::HashMap;
 

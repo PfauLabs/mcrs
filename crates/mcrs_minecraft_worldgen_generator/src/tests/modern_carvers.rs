@@ -1,5 +1,5 @@
 use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
-use mcrs_minecraft_worldgen_testing::worldgen_dir;
+use mcrs_minecraft_worldgen_fixtures::worldgen_dir;
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;

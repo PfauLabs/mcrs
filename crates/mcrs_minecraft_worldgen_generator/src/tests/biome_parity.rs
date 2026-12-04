@@ -2,7 +2,7 @@ use bytes::Buf;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_worldgen_testing::dump_string;
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::build_settings_router;
 use super::multi_noise_biomes::overworld_table;

@@ -240,7 +240,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_structure`: Structures, structure sets, template pools, jigsaw assembly and structure placement
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
 - `mcrs_minecraft_worldgen_surface`: Surface rules: the material rule compiler and evaluator
-- `mcrs_minecraft_worldgen_testing`: The shipped asset corpus and the oracle dumps, read for tests
+- `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
 
 ## Other
 

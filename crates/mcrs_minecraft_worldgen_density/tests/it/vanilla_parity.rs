@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_density::router::{
     FINAL_DENSITY, NoiseGeneratorSettings, NoiseRouter, ROOT_NAMES, RouterBlocks,
 };
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
-use mcrs_minecraft_worldgen_testing as corpus;
+use mcrs_minecraft_worldgen_fixtures as corpus;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 

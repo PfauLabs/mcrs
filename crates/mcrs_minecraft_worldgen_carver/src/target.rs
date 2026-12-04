@@ -271,7 +271,7 @@ mod tests {
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
     use mcrs_minecraft_value_provider::HeightContext;
-    use mcrs_minecraft_worldgen_testing::read;
+    use mcrs_minecraft_worldgen_fixtures::read;
 
     fn overworld() -> HeightContext {
         HeightContext {

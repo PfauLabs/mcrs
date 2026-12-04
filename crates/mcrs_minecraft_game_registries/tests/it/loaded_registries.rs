@@ -34,7 +34,7 @@ use mcrs_minecraft_resource::{
     Id, Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagId,
     TagKeyBuf, rl,
 };
-use mcrs_minecraft_worldgen_testing::{corpus_path, packs, vanilla_dir};
+use mcrs_minecraft_worldgen_fixtures::{corpus_path, packs, vanilla_dir};
 
 use crate::common::{
     WithFiles, assets, datapack_report, declared_registries, loaded_names, plugin_app, read_named,

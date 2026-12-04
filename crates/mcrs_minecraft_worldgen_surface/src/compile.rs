@@ -850,7 +850,7 @@ pub(crate) mod tests {
 
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_worldgen_density::program::Workspace;
-    use mcrs_minecraft_worldgen_testing::registry;
+    use mcrs_minecraft_worldgen_fixtures::registry;
     use std::collections::BTreeSet;
 
     pub(crate) fn material_corpus() -> (
@@ -878,7 +878,7 @@ pub(crate) mod tests {
     }
 
     pub(crate) fn settings(name: &str) -> NoiseGeneratorSettings {
-        mcrs_minecraft_worldgen_testing::read(
+        mcrs_minecraft_worldgen_fixtures::read(
             "noise_settings",
             &ResourceLocationBuf::minecraft(name).unwrap(),
         )

@@ -1,9 +1,9 @@
 use bytes::Buf;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_worldgen_fixtures::{self as corpus, dump_string};
 use mcrs_minecraft_worldgen_structure::StructureSet;
 use mcrs_minecraft_worldgen_structure::placement::{SpreadPlacement, frequency_gate};
-use mcrs_minecraft_worldgen_testing::{self as corpus, dump_string};
 use mcrs_voxel::ColumnPos;
 use std::collections::BTreeMap;
 

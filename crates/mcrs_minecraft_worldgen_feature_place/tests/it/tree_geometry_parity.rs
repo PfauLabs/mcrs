@@ -25,7 +25,7 @@ use mcrs_minecraft_worldgen_feature_place::tree::trunk::{TreeStates, Trunk};
 use mcrs_minecraft_worldgen_feature_place::tree::{
     CompiledTree, LeafDistances, TreeTables, place_tree,
 };
-use mcrs_minecraft_worldgen_testing::{dump_placements, dump_string};
+use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 use mcrs_voxel::BlockPos;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -338,7 +338,7 @@ mod exhaustive {
     fn every_covered_tree_matches_the_reference_block_for_block() {
         let cases = read_dump();
         let blocks = Blocks::new();
-        let corpus: Vec<(String, Feature)> = mcrs_minecraft_worldgen_testing::registry("feature")
+        let corpus: Vec<(String, Feature)> = mcrs_minecraft_worldgen_fixtures::registry("feature")
             .into_iter()
             .map(|(id, feature)| (id.to_string(), feature))
             .collect();

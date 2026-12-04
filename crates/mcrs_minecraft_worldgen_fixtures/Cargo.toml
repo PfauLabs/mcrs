@@ -1,5 +1,5 @@
 [package]
-name = "mcrs_minecraft_worldgen_testing"
+name = "mcrs_minecraft_worldgen_fixtures"
 description = "The shipped asset corpus and the oracle dumps, read for tests"
 version.workspace = true
 edition.workspace = true

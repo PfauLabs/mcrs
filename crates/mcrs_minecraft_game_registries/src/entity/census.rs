@@ -4,7 +4,7 @@ use mcrs_minecraft_entity::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_resource::Registered;
-use mcrs_minecraft_worldgen_testing::dump_string;
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 use std::collections::HashMap;
 
 const MAGIC: &[u8; 8] = b"MCREGCE0";

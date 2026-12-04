@@ -70,7 +70,7 @@ mod tests {
     use super::*;
     use bytes::Buf;
     use mcrs_minecraft_fixtures::fixture;
-    use mcrs_minecraft_worldgen_testing::dump_string;
+    use mcrs_minecraft_worldgen_fixtures::dump_string;
 
     fn dumped_biomes() -> BTreeMap<String, Vec<String>> {
         let mut r = bytes::Bytes::from(fixture("feature_steps").dump(b"MCFSTEP0"));

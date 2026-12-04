@@ -8,7 +8,7 @@ use glam::IVec3;
 use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_worldgen_feature::placer::WorldStates;
-use mcrs_minecraft_worldgen_testing::dump_string;
+use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::{frozen_shared, preset};
 use super::{biome_registry, block_tags, blocks, build_settings_router, corpus_climate};

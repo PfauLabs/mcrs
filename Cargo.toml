@@ -266,7 +266,7 @@ mcrs_minecraft_light_render = { path = "crates/mcrs_minecraft_light_render" }
 mcrs_minecraft_render_probe = { path = "crates/mcrs_minecraft_render_probe" }
 mcrs_minecraft_client_jar = { path = "crates/mcrs_minecraft_client_jar" }
 mcrs_minecraft_worldgen = { path = "crates/mcrs_minecraft_worldgen", default-features = false }
-mcrs_minecraft_worldgen_testing = { path = "crates/mcrs_minecraft_worldgen_testing" }
+mcrs_minecraft_worldgen_fixtures = { path = "crates/mcrs_minecraft_worldgen_fixtures" }
 mcrs_minecraft_noise = { path = "crates/mcrs_minecraft_noise", default-features = false }
 mcrs_minecraft_worldgen_density = { path = "crates/mcrs_minecraft_worldgen_density", default-features = false }
 mcrs_minecraft_worldgen_builtin = { path = "crates/mcrs_minecraft_worldgen_builtin" }

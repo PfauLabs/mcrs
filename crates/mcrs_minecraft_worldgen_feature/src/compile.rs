@@ -618,7 +618,7 @@ mod tests {
     #[test]
     fn every_shipped_placed_feature_compiles() {
         let placed: BTreeMap<ResourceLocationBuf, PlacedFeature> =
-            mcrs_minecraft_worldgen_testing::registry("placed_feature");
+            mcrs_minecraft_worldgen_fixtures::registry("placed_feature");
         assert_eq!(placed.len(), 300);
         for (id, feature) in &placed {
             compile_placement(&feature.placement, &Everything)
@@ -626,7 +626,7 @@ mod tests {
         }
 
         let features: BTreeMap<ResourceLocationBuf, Feature> =
-            mcrs_minecraft_worldgen_testing::registry("feature");
+            mcrs_minecraft_worldgen_fixtures::registry("feature");
         let mut inline = 0;
         for (id, feature) in &features {
             let mut nested = Vec::new();
