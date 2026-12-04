@@ -1,4 +1,5 @@
 mod channel;
+mod channel_kind;
 mod clip;
 mod clip_library;
 mod entity_animation;

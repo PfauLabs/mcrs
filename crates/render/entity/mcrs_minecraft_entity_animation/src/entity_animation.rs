@@ -1,9 +1,12 @@
 use glam::Vec3;
 use mcrs_molang::{Expression, QuerySlot, QueryValues, ScalarVm, Subject, Value, Variables};
 
+use crate::channel_kind::ChannelKind;
 use crate::clip::{Clip, TimeUpdate};
 use crate::entity_query::EntityQuery;
 use crate::instance::{Instance, Phase, Step};
+use crate::pose::{Pose, PoseBone};
+use crate::pose_binding::PoseBinding;
 use crate::query_source::QuerySource;
 use crate::rig::{AnimateTarget, Evaluation, Rig, Script};
 
@@ -269,6 +272,68 @@ impl EntityAnimation {
                     },
                 )
                 .as_number(),
+        }
+    }
+}
+
+impl EntityAnimation {
+    pub fn pose(&mut self, rig: &Rig, vm: &mut ScalarVm, binding: &PoseBinding, pose: &mut Pose) {
+        pose.bones.clear();
+        pose.bones.resize(rig.bones.len(), PoseBone::REST);
+        for (index, entry) in rig.animate.iter().enumerate() {
+            let AnimateTarget::Clip(clip) = entry.target;
+            let (Some(instance), Some(clip)) =
+                (self.instances.get(index).copied(), rig.clips.get(clip))
+            else {
+                continue;
+            };
+            if instance.weight == 0.0 {
+                continue;
+            }
+            let Some(time) = instance.sample_time(clip) else {
+                continue;
+            };
+            self.set_number(rig.queries.anim_time, instance.time);
+            self.apply_clip(rig, vm, clip, time, instance.weight, binding, pose);
+        }
+        self.set_number(rig.queries.anim_time, 0.0);
+        self.set_number(rig.queries.key_frame_lerp_time, 0.0);
+    }
+
+    #[cfg_attr(
+        mcrs_lint,
+        expect(mcrs::too_many_arguments, reason = "one clip of one frame")
+    )]
+    fn apply_clip(
+        &mut self,
+        rig: &Rig,
+        vm: &mut ScalarVm,
+        clip: &Clip,
+        time: f32,
+        weight: f32,
+        binding: &PoseBinding,
+        pose: &mut Pose,
+    ) {
+        for clip_bone in &clip.bones {
+            let Some(bone) = pose.bones.get_mut(clip_bone.bone) else {
+                continue;
+            };
+            let rest = binding.rest_rotation(clip_bone.bone);
+            bone.begin(clip, clip_bone);
+            for (kind, channel) in ChannelKind::of(clip_bone) {
+                let Some(channel) = channel else {
+                    continue;
+                };
+                let Some(segment) = channel.segment(time) else {
+                    continue;
+                };
+                self.set_number(rig.queries.key_frame_lerp_time, segment.alpha());
+                let before = *bone;
+                let sample = channel.sample(segment, |expression, axis| {
+                    self.number(vm, expression, kind.current(&before, rest, axis))
+                });
+                kind.apply(bone, sample, weight);
+            }
         }
     }
 }
