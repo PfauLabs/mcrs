@@ -204,7 +204,10 @@ pub struct Trunk {
 
 impl Trunk {
     pub fn base(&self) -> (i32, i32, i32) {
-        use TrunkPlacer::*;
+        use TrunkPlacer::{
+            Bending, Cherry, DarkOak, Fancy, Forking, Giant, MegaJungle, Poplar, Straight,
+            UpwardsBranching,
+        };
         match &self.placer {
             Straight {
                 base_height,

@@ -52,7 +52,10 @@ pub struct Special {
 
 impl Special {
     fn new() -> Self {
-        use PathType::*;
+        use PathType::{
+            Blocked, DamageCautious, Damaging, DoorIronClosed, DoorOpen, DoorWoodClosed, DropDown,
+            Fence, Fire, Lava, Leaves, Open, PowderSnow, Rail, Sticky, Water,
+        };
         let mut builder = CollisionTableBuilder::new();
         let states = [
             Open,

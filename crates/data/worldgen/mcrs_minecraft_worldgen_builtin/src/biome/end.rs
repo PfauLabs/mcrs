@@ -1,5 +1,7 @@
 use super::*;
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep::*;
+use mcrs_minecraft_worldgen_feature::placement::DecorationStep::{
+    RawGeneration, SurfaceStructures, TopLayerModification, VegetalDecoration,
+};
 
 pub fn end_base(generation: Generation) -> Draft {
     let mut m = Mobs::default();

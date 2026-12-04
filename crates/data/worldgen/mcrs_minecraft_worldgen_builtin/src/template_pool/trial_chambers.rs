@@ -1,4 +1,4 @@
-use super::Piece::*;
+use super::Piece::{Empty, Template};
 use super::{Pool, pool, single};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_feature::processor_list_keys;

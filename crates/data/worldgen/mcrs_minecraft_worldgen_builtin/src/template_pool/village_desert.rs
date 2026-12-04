@@ -1,4 +1,4 @@
-use super::Piece::*;
+use super::Piece::{Empty, Feature, Template};
 use super::{Piece, Pool, legacy, pool};
 use mcrs_minecraft_biome::placed_feature_keys;
 use mcrs_minecraft_resource::rl;

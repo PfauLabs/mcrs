@@ -32,7 +32,10 @@ impl core::error::Error for CoordinatesError {}
 
 impl ErrorText for CoordinatesError {
     fn text(&self, _: &str) -> Text {
-        use CoordinatesError::*;
+        use CoordinatesError::{
+            Pos2dIncomplete, Pos3dIncomplete, PosMissingDouble, PosMissingInt, PosMixed,
+            RotationIncomplete, SwizzleInvalid,
+        };
         match *self {
             PosMixed => Text::translate("argument.pos.mixed", vec![]),
             PosMissingDouble => Text::translate("argument.pos.missing.double", vec![]),

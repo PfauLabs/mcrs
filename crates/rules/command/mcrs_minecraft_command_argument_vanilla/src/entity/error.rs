@@ -71,7 +71,12 @@ impl From<ResourceError> for EntityError {
 
 impl ErrorText for EntityError {
     fn text(&self, input: &str) -> Text {
-        use EntityError::*;
+        use EntityError::{
+            DistanceNegative, EntityInvalid, EntityTooMany, LevelNegative, LimitTooSmall,
+            ModeInvalid, Nbt, OptionsInapplicable, OptionsUnknown, OptionsUnterminated,
+            OptionsValueless, PlayerEntities, PlayerTooMany, RangeEmpty, RangeSwapped, Resource,
+            SelectorMissing, SelectorNotAllowed, SelectorUnknown, SortIrreversible, TypeInvalid,
+        };
         match *self {
             SelectorNotAllowed => Text::translate("argument.entity.selector.not_allowed", vec![]),
             SelectorMissing => Text::translate("argument.entity.selector.missing", vec![]),

@@ -75,7 +75,10 @@ impl Operation {
     #[must_use]
     pub fn argument_kind(self, kind: AttributeType) -> Option<ArgumentKind> {
         use AttributeType as T;
-        use Operation::*;
+        use Operation::{
+            Add, AlphaBlend, And, Append, BlendToGray, Maximum, Minimum, Multiply, Nand, Nor, Or,
+            Overlay, Override, Subtract, Xnor, Xor,
+        };
         Some(match (kind, self) {
             (_, Override) => ArgumentKind::Value(kind),
             (T::Float | T::AngleDegrees, Add | Subtract | Multiply | Minimum | Maximum) => {
@@ -102,7 +105,7 @@ impl Operation {
     #[must_use]
     pub fn apply(self, subject: &AttributeValue, argument: &Argument) -> Option<AttributeValue> {
         use AttributeValue as V;
-        use Operation::*;
+        use Operation::{AlphaBlend, Append, BlendToGray, Multiply, Overlay, Override};
         Some(match (self, subject, argument) {
             (Override, _, Argument::Value(value)) => value.clone(),
             (_, V::Float(s), Argument::Value(V::Float(a))) => V::Float(float(self, *s, *a)?),

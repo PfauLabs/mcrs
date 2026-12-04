@@ -71,7 +71,10 @@ struct Layout {
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> {
-    use StrongholdKind::*;
+    use StrongholdKind::{
+        ChestCorridor, FiveCrossing, LeftTurn, Library, PortalRoom, PrisonHall, RightTurn,
+        RoomCrossing, StairsDown, Start, Straight, StraightStairsDown,
+    };
     let weights = [
         entry(
             Straight {
@@ -151,8 +154,11 @@ impl Layout {
     }
 
     fn add_children(&mut self, index: usize, rng: &mut LegacyRandom) {
-        use Side::*;
-        use StrongholdKind::*;
+        use Side::{Forward, Left, Right};
+        use StrongholdKind::{
+            ChestCorridor, FillerCorridor, FiveCrossing, LeftTurn, Library, PortalRoom, PrisonHall,
+            RightTurn, RoomCrossing, StairsDown, Start, Straight, StraightStairsDown,
+        };
         let Some(piece) = self.pieces.get(index) else {
             return;
         };
@@ -359,7 +365,10 @@ impl Layout {
         direction: Orientation,
         depth: i32,
     ) -> Option<StrongholdPiece> {
-        use StrongholdKind::*;
+        use StrongholdKind::{
+            ChestCorridor, FillerCorridor, FiveCrossing, LeftTurn, Library, PortalRoom, PrisonHall,
+            RightTurn, RoomCrossing, StairsDown, Start, Straight, StraightStairsDown,
+        };
         let (offset, size) = match kind {
             Straight { .. } | ChestCorridor => ([-1, -1], [5, 5, 7]),
             PrisonHall => ([-1, -1], [9, 5, 11]),

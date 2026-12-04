@@ -66,7 +66,13 @@ fn bound(key: &'static str, limit: NbtTag, value: NbtTag) -> Text {
 }
 
 fn library_text(input: &str, error: LibraryError) -> Text {
-    use LibraryError::*;
+    use LibraryError::{
+        DoubleTooHigh, DoubleTooLow, ExpectedBool, ExpectedDouble, ExpectedEndOfQuote,
+        ExpectedFloat, ExpectedInt, ExpectedLong, ExpectedSeparator, ExpectedSymbol, FloatTooHigh,
+        FloatTooLow, IntegerTooHigh, IntegerTooLow, InvalidBool, InvalidDouble, InvalidEscape,
+        InvalidFloat, InvalidInt, InvalidLong, LongTooHigh, LongTooLow, UnknownArgument,
+        UnknownCommand,
+    };
     match error {
         DoubleTooLow { value, min } => bound(
             "argument.double.low",

@@ -109,7 +109,12 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
 
 impl<P> PlacementModifier<P> {
     pub fn xz_domain(&self, domain: RangeInclusive<i32>) -> RangeInclusive<i32> {
-        use PlacementModifier::*;
+        use PlacementModifier::{
+            Biome, BlockPredicateFilter, Count, CountOnEveryLayer, Cuboid, EnvironmentScan,
+            FixedPlacement, HeightRange, Heightmap, InSquare, NoiseBasedCount, NoiseThresholdCount,
+            Offset, RandomChance, RandomlySelected, RarityFilter, SurfaceRelativeThresholdFilter,
+            SurfaceWaterDepthFilter,
+        };
         let (min, max) = domain.into_inner();
         match self {
             InSquare {} | CountOnEveryLayer { .. } => min..=max + 15,
@@ -151,7 +156,12 @@ impl<P> PlacementModifier<P> {
         &self,
         f: &mut impl FnMut(&P) -> Result<Q, E>,
     ) -> Result<PlacementModifier<Q>, E> {
-        use PlacementModifier::*;
+        use PlacementModifier::{
+            Biome, BlockPredicateFilter, Count, CountOnEveryLayer, Cuboid, EnvironmentScan,
+            FixedPlacement, HeightRange, Heightmap, InSquare, NoiseBasedCount, NoiseThresholdCount,
+            Offset, RandomChance, RandomlySelected, RarityFilter, SurfaceRelativeThresholdFilter,
+            SurfaceWaterDepthFilter,
+        };
         Ok(match self {
             BlockPredicateFilter { predicate } => BlockPredicateFilter {
                 predicate: f(predicate)?,

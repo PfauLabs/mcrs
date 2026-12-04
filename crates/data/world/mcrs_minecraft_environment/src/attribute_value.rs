@@ -54,7 +54,24 @@ fn bed_rule(can_set_spawn: BedRuleCondition, destroy_on_leave: bool) -> BedRule 
 #[must_use]
 pub fn default_value(attribute: EnvironmentAttribute) -> AttributeValue {
     use AttributeValue as V;
-    use EnvironmentAttribute::*;
+    use EnvironmentAttribute::{
+        AudioAmbientSounds, AudioBackgroundMusic, AudioFireflyBushSounds, AudioMusicVolume,
+        GameplayBabyVillagerActivity, GameplayBedRule, GameplayBeesStayInHive,
+        GameplayCanPillagerPatrolSpawn, GameplayCanStartRaid, GameplayCatWakingUpGiftChance,
+        GameplayCreakingActive, GameplayCreatureWorldGenSpawnProbability, GameplayEyeblossomOpen,
+        GameplayFastLava, GameplayIncreasedFireBurnout, GameplayMonstersBurn,
+        GameplayNaturalMobSpawns, GameplayNetherPortalSpawnsPiglin, GameplayPiglinsZombify,
+        GameplayRespawnAnchorWorks, GameplaySkyLightLevel, GameplaySnowGolemMelts,
+        GameplayStrawBedRule, GameplaySurfaceSlimeSpawnChance, GameplayTurtleEggHatchChance,
+        GameplayVillagerActivity, GameplayWaterEvaporates, VisualAmbientLightColor,
+        VisualAmbientParticles, VisualBlockLightTint, VisualCloudColor, VisualCloudFogEndDistance,
+        VisualCloudHeight, VisualDefaultDripstoneParticle, VisualFogColor, VisualFogEndDistance,
+        VisualFogStartDistance, VisualHasSkyOccluder, VisualMoonAngle, VisualMoonPhase,
+        VisualNightVisionColor, VisualSkyColor, VisualSkyFogEndDistance, VisualSkyLightColor,
+        VisualSkyLightFactor, VisualStarAngle, VisualStarBrightness, VisualSunAngle,
+        VisualSunriseSunsetColor, VisualWaterFogColor, VisualWaterFogEndDistance,
+        VisualWaterFogStartDistance,
+    };
     match attribute {
         VisualFogColor | VisualSkyColor | VisualAmbientLightColor => V::Rgb(color::rgb(0x000000)),
         VisualWaterFogColor => V::Rgb(color::rgb(0x050533)),

@@ -77,7 +77,24 @@ const fn row(
 #[must_use]
 pub const fn info(attribute: EnvironmentAttribute) -> AttributeInfo {
     use AttributeType as T;
-    use EnvironmentAttribute::*;
+    use EnvironmentAttribute::{
+        AudioAmbientSounds, AudioBackgroundMusic, AudioFireflyBushSounds, AudioMusicVolume,
+        GameplayBabyVillagerActivity, GameplayBedRule, GameplayBeesStayInHive,
+        GameplayCanPillagerPatrolSpawn, GameplayCanStartRaid, GameplayCatWakingUpGiftChance,
+        GameplayCreakingActive, GameplayCreatureWorldGenSpawnProbability, GameplayEyeblossomOpen,
+        GameplayFastLava, GameplayIncreasedFireBurnout, GameplayMonstersBurn,
+        GameplayNaturalMobSpawns, GameplayNetherPortalSpawnsPiglin, GameplayPiglinsZombify,
+        GameplayRespawnAnchorWorks, GameplaySkyLightLevel, GameplaySnowGolemMelts,
+        GameplayStrawBedRule, GameplaySurfaceSlimeSpawnChance, GameplayTurtleEggHatchChance,
+        GameplayVillagerActivity, GameplayWaterEvaporates, VisualAmbientLightColor,
+        VisualAmbientParticles, VisualBlockLightTint, VisualCloudColor, VisualCloudFogEndDistance,
+        VisualCloudHeight, VisualDefaultDripstoneParticle, VisualFogColor, VisualFogEndDistance,
+        VisualFogStartDistance, VisualHasSkyOccluder, VisualMoonAngle, VisualMoonPhase,
+        VisualNightVisionColor, VisualSkyColor, VisualSkyFogEndDistance, VisualSkyLightColor,
+        VisualSkyLightFactor, VisualStarAngle, VisualStarBrightness, VisualSunAngle,
+        VisualSunriseSunsetColor, VisualWaterFogColor, VisualWaterFogEndDistance,
+        VisualWaterFogStartDistance,
+    };
     const ANY: Option<Bounds> = None;
     const UNIT: Option<Bounds> = Some(Bounds::UNIT);
     const NON_NEGATIVE: Option<Bounds> = Some(Bounds::NON_NEGATIVE);

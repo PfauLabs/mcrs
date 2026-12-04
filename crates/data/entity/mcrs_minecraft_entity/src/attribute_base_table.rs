@@ -36,7 +36,7 @@ const fn base(attribute: Attribute, base: f64) -> TypeBase {
 
 #[rustfmt::skip]
 const ROWS: &[TypeRow] = {
-    use Attribute::*;
+    use Attribute::{AttackDamage, FlyingSpeed, FollowRange, MovementSpeed, TemptRange, MaxHealth, StepHeight, FallDamageMultiplier, SafeFallDistance, JumpStrength, SpawnReinforcements, Armor, CameraDistance, AttackKnockback, KnockbackResistance, AttackSpeed, BlockBreakSpeed, BlockInteractionRange, Luck, MiningEfficiency, SneakingSpeed, SubmergedMiningSpeed, SweepingDamageRatio, WaypointReceiveRange, WaypointTransmitRange};
     &[
         TypeRow { entity_type: EntityType::Allay, more: &[AttackDamage, FlyingSpeed, FollowRange], differing: &[base(FlyingSpeed, 0.1_f32 as f64), base(FollowRange, 16.0), base(MovementSpeed, 0.1_f32 as f64)] },
         TypeRow { entity_type: EntityType::Armadillo, more: &[FollowRange, TemptRange], differing: &[base(FollowRange, 16.0), base(MaxHealth, 12.0), base(MovementSpeed, 0.14)] },

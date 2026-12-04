@@ -15,7 +15,10 @@ pub struct Foliage(pub FoliagePlacer);
 
 impl Foliage {
     pub fn base(&self) -> (&IntProvider, &IntProvider) {
-        use FoliagePlacer::*;
+        use FoliagePlacer::{
+            Acacia, Blob, Bush, Cherry, DarkOak, Fancy, MegaJungle, MegaPine, Pine, Poplar,
+            RandomSpread, Spruce,
+        };
         match &self.0 {
             Blob { radius, offset, .. }
             | Bush { radius, offset, .. }

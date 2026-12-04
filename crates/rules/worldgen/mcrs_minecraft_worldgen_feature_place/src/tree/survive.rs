@@ -23,7 +23,10 @@ pub enum SurviveFamily {
 }
 
 pub fn family_of(block: &str) -> Option<SurviveFamily> {
-    use SurviveFamily::*;
+    use SurviveFamily::{
+        Cactus, LilyPad, Mushroom, OnAnythingBelow, OnFacingFace, OnSturdyFaceBelow, SeaPickle,
+        Seagrass, SmallDripleaf, SnowLayer, SporeBlossom, SugarCane, TallSeagrass,
+    };
     let name = block.strip_prefix("minecraft:").unwrap_or(block);
     Some(match name {
         "sugar_cane" => SugarCane,

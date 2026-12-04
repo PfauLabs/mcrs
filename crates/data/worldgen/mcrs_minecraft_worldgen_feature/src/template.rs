@@ -269,7 +269,7 @@ pub enum TemplateError {
 }
 
 fn orientation(name: &str) -> Option<(Direction, Direction)> {
-    use Direction::*;
+    use Direction::{Down, East, North, South, Up, West};
     Some(match name {
         "down_east" => (Down, East),
         "down_north" => (Down, North),

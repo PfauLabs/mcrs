@@ -496,7 +496,10 @@ fn compile_processor(
     blocks: &impl BlockResolver,
     world_seed: i64,
 ) -> Result<Option<CompiledProcessor>, FeatureCompileError> {
-    use StructureProcessor::*;
+    use StructureProcessor::{
+        BlackstoneReplace, BlockAge, BlockIgnore, BlockRot, Capped, Gravity, JigsawReplacement,
+        LavaSubmergedBlock, Nop, ProtectedBlocks, Rule,
+    };
     Ok(Some(match processor {
         Nop => return Ok(None),
         BlockIgnore { blocks: states } => CompiledProcessor::BlockIgnore(states_of(

@@ -65,7 +65,14 @@ pub enum SnbtErrorKind {
 
 impl SnbtErrorKind {
     pub const fn key(self) -> &'static str {
-        use SnbtErrorKind::*;
+        use SnbtErrorKind::{
+            EmptyKey, ExpectedBinaryNumeral, ExpectedCompound, ExpectedDecimalNumeral,
+            ExpectedHexEscape, ExpectedHexNumeral, ExpectedNonNegativeNumber,
+            ExpectedNumberOrBoolean, ExpectedStringUuid, ExpectedUnquotedString,
+            InfinityNotAllowed, InvalidArrayElementType, InvalidCharacterName, InvalidCodepoint,
+            InvalidStringContents, InvalidUnquotedStart, LeadingZeroNotAllowed, LiteralIncorrect,
+            NoSuchOperation, NumberParseFailure, TooDeep, Trailing, UnderscoreNotAllowed,
+        };
         match self {
             LiteralIncorrect(_) => "argument.literal.incorrect",
             ExpectedUnquotedString => "snbt.parser.expected_unquoted_string",
@@ -94,7 +101,10 @@ impl SnbtErrorKind {
     }
 
     pub fn write_argument(self, input: &str, out: &mut impl fmt::Write) -> fmt::Result {
-        use SnbtErrorKind::*;
+        use SnbtErrorKind::{
+            ExpectedHexEscape, InvalidCodepoint, LiteralIncorrect, NoSuchOperation,
+            NumberParseFailure,
+        };
         match self {
             LiteralIncorrect(set) => out.write_str(set),
             ExpectedHexEscape(length) => write!(out, "{length}"),

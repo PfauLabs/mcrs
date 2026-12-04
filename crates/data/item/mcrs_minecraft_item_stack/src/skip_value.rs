@@ -20,7 +20,30 @@ pub(crate) fn skip_value(
     input: &mut &[u8],
     depth: u32,
 ) -> Result<(), WireError> {
-    use DataComponentType::*;
+    use DataComponentType::{
+        AdditionalTradeCost, AttackAnimation, AttackRange, AttributeModifiers, AxolotlVariant,
+        BannerPatterns, BaseColor, Bees, BlockEntityData, BlockState, BlockTransformer,
+        BlocksAttacks, BreakSound, BrewingFuel, BucketEntityData, BundleContents, CanBreak,
+        CanPlaceOn, CatCollar, CatSoundVariant, CatVariant, ChargedProjectiles,
+        ChickenSoundVariant, ChickenVariant, Compostable, Consumable, Container, ContainerLoot,
+        CookingFuel, CowSoundVariant, CowVariant, CreativeSlotLock, CushionColor, CustomData,
+        CustomModelData, CustomName, Damage, DamageResistant, DamageType, DeathProtection,
+        DebugStickState, Dye, DyedColor, Enchantable, EnchantmentGlintOverride, Enchantments,
+        EntityData, Equippable, FireworkExplosion, Fireworks, Food, FoxVariant, FrogVariant,
+        Glider, HorseVariant, Instrument, IntangibleProjectile, InteractAnimation, ItemModel,
+        ItemName, JukeboxPlayable, KineticWeapon, LlamaVariant, Lock, LodestoneTracker, Lore,
+        MapDecorations, MapId, MapPostProcessing, MaxDamage, MaxStackSize, MinimumAttackCharge,
+        MobVisibility, MooshroomVariant, NoteBlockSound, OminousBottleAmplifier, PaintingVariant,
+        ParrotVariant, PiercingWeapon, PigSoundVariant, PigVariant, PotDecorations, PotionContents,
+        PotionDurationScale, Profile, ProvidesBannerPatterns, ProvidesPotteryPattern,
+        ProvidesTrimMaterial, RabbitVariant, Rarity, Recipes, RepairCost, Repairable, SalmonSize,
+        SheepColor, ShulkerColor, SignTextBack, SignTextFront, StoredEnchantments,
+        SulfurCubeContent, SuspiciousStewEffects, Tool, TooltipDisplay, TooltipStyle, Trim,
+        TropicalFishBaseColor, TropicalFishPattern, TropicalFishPatternColor, Unbreakable,
+        UseCooldown, UseEffects, UseRemainder, VillagerFood, VillagerVariant, Waxed, Weapon,
+        WolfCollar, WolfSoundVariant, WolfVariant, WritableBookContent, WrittenBookContent,
+        ZombieNautilusVariant,
+    };
     let skip = ShapeSkip {
         component: ComponentType(component.id().number()),
         depth,

@@ -1,7 +1,10 @@
 use super::mob::*;
 use super::{Generation, Mobs, carver_keys, placed_feature_keys};
 use mcrs_minecraft_biome_file::PlacedFeatureKey;
-use mcrs_minecraft_worldgen_feature::placement::DecorationStep::*;
+use mcrs_minecraft_worldgen_feature::placement::DecorationStep::{
+    FluidSprings, Lakes, LocalModifications, SurfaceStructures, TopLayerModification,
+    UndergroundDecoration, UndergroundOres, UndergroundStructures, VegetalDecoration,
+};
 
 macro_rules! feature_sets {
     ($($name:ident => $($step:ident [$($key:ident),+])+;)*) => {$(

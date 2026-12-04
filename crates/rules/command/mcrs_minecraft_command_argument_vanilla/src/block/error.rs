@@ -76,7 +76,10 @@ fn subject_text(input: &str, subject: BlockSubject) -> Text {
 
 impl ErrorText for BlockError {
     fn text(&self, input: &str) -> Text {
-        use BlockError::*;
+        use BlockError::{
+            BlockIdInvalid, BlockTagUnknown, Nbt, PropertyDuplicate, PropertyInvalid,
+            PropertyNoValue, PropertyUnclosed, PropertyUnknown, Resource, TagDisallowed,
+        };
         match *self {
             BlockIdInvalid(id) => Text::translate(
                 "argument.block.id.invalid",

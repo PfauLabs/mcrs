@@ -52,7 +52,7 @@ pub enum DispatchedHeightProvider {
 
 impl HeightProvider {
     pub fn sample<R: Random>(self, rng: &mut R, context: HeightContext) -> i32 {
-        use DispatchedHeightProvider::*;
+        use DispatchedHeightProvider::{Constant, Trapezoid, Uniform, VeryBiasedToBottom};
         match self {
             Self::Constant(anchor) | Self::Dispatched(Constant { value: anchor }) => {
                 anchor.resolve_y(context)

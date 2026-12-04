@@ -47,7 +47,10 @@ pub(crate) fn span_ordered<T: PartialOrd + std::ops::Sub<Output = T> + Copy + st
 
 impl DispatchedIntProvider {
     fn span(&self) -> Option<(i32, i32, Option<i32>)> {
-        use DispatchedIntProvider::*;
+        use DispatchedIntProvider::{
+            BiasedToBottom, Clamped, ClampedNormal, Constant, Trapezoid, Uniform,
+            VeryBiasedToBottom, WeightedList,
+        };
         match self {
             Uniform {
                 min_inclusive,
@@ -134,7 +137,10 @@ impl IntProvider {
     }
 
     pub fn bounds(&self) -> (i32, i32) {
-        use DispatchedIntProvider::*;
+        use DispatchedIntProvider::{
+            BiasedToBottom, Clamped, ClampedNormal, Constant, Trapezoid, Uniform,
+            VeryBiasedToBottom, WeightedList,
+        };
         match self {
             IntProvider::Constant(value) | IntProvider::Dispatched(Constant { value }) => {
                 (*value, *value)
@@ -179,7 +185,10 @@ impl IntProvider {
     }
 
     pub fn sample<R: Random>(&self, rng: &mut R) -> i32 {
-        use DispatchedIntProvider::*;
+        use DispatchedIntProvider::{
+            BiasedToBottom, Clamped, ClampedNormal, Constant, Trapezoid, Uniform,
+            VeryBiasedToBottom, WeightedList,
+        };
         match self {
             Self::Constant(value) | Self::Dispatched(Constant { value }) => *value,
             Self::Dispatched(Uniform {

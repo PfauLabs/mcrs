@@ -375,7 +375,7 @@ const fn vertex_sides(direction: Direction) -> [[Direction; 2]; 4] {
 }
 
 const fn edge_directions(direction: Direction) -> [Direction; 4] {
-    use Direction::*;
+    use Direction::{Down, East, North, South, Up, West};
     match direction {
         Down => [West, East, North, South],
         Up => [East, West, North, South],

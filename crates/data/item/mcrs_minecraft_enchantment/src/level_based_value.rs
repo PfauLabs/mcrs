@@ -14,7 +14,9 @@ pub enum LevelBasedValue {
 impl LevelBasedValue {
     #[must_use]
     pub fn calculate(&self, level: i32) -> f32 {
-        use DispatchedLevelBasedValue::*;
+        use DispatchedLevelBasedValue::{
+            Clamped, Exponent, Fraction, LevelsSquared, Linear, Lookup,
+        };
         let dispatched = match self {
             LevelBasedValue::Constant(value) => return *value,
             LevelBasedValue::Dispatched(dispatched) => dispatched,

@@ -31,18 +31,17 @@ impl PlacementModifier<Predicate> {
         carries: &impl Fn(u16) -> bool,
         out: &mut Vec<BlockPos>,
     ) {
-        use PlacementModifier::*;
         match self {
-            BlockPredicateFilter { predicate } => {
+            Self::BlockPredicateFilter { predicate } => {
                 out.extend(predicate.test(volume, origin).then_some(origin));
             }
-            RarityFilter { chance } => {
+            Self::RarityFilter { chance } => {
                 out.extend((rng.next_f32() < 1.0 / chance.0 as f32).then_some(origin));
             }
-            RandomChance { chance } => {
+            Self::RandomChance { chance } => {
                 out.extend((rng.next_f32() < chance.0 as f32).then_some(origin));
             }
-            SurfaceRelativeThresholdFilter {
+            Self::SurfaceRelativeThresholdFilter {
                 heightmap,
                 min_inclusive,
                 max_inclusive,
@@ -52,14 +51,14 @@ impl PlacementModifier<Predicate> {
                     surface + i64::from(min_inclusive.0)..=surface + i64::from(max_inclusive.0);
                 out.extend(range.contains(&i64::from(origin.y)).then_some(origin));
             }
-            SurfaceWaterDepthFilter { max_water_depth } => {
+            Self::SurfaceWaterDepthFilter { max_water_depth } => {
                 let floor = volume.height(HeightmapName::OceanFloor, origin.x, origin.z);
                 let surface = volume.height(HeightmapName::WorldSurface, origin.x, origin.z);
                 out.extend((surface - floor <= *max_water_depth).then_some(origin));
             }
-            Biome {} => out.extend(carries(volume.biome(origin)).then_some(origin)),
-            Count { count } => push_repeated(out, origin, count.sample(rng)),
-            NoiseBasedCount {
+            Self::Biome {} => out.extend(carries(volume.biome(origin)).then_some(origin)),
+            Self::Count { count } => push_repeated(out, origin, count.sample(rng)),
+            Self::NoiseBasedCount {
                 noise_to_count_ratio,
                 noise_factor,
                 noise_offset,
@@ -70,7 +69,7 @@ impl PlacementModifier<Predicate> {
                     ((noise + *noise_offset) * f64::from(*noise_to_count_ratio)).ceil() as i32;
                 push_repeated(out, origin, count);
             }
-            NoiseThresholdCount {
+            Self::NoiseThresholdCount {
                 noise_level,
                 below_noise,
                 above_noise,
@@ -84,8 +83,10 @@ impl PlacementModifier<Predicate> {
                 };
                 push_repeated(out, origin, *count);
             }
-            CountOnEveryLayer { count } => count_on_every_layer(volume, rng, origin, count, out),
-            Cuboid {
+            Self::CountOnEveryLayer { count } => {
+                count_on_every_layer(volume, rng, origin, count, out);
+            }
+            Self::Cuboid {
                 xz_size,
                 y_size,
                 include_edges,
@@ -95,7 +96,7 @@ impl PlacementModifier<Predicate> {
                 let size = [xz_size.sample(rng), height, xz_size.sample(rng)];
                 push_cuboid(origin, size, *include_edges, *include_interior, out);
             }
-            EnvironmentScan {
+            Self::EnvironmentScan {
                 direction_of_search,
                 target_condition,
                 allowed_search_condition,
@@ -109,26 +110,26 @@ impl PlacementModifier<Predicate> {
                 max_steps.0,
                 out,
             ),
-            Heightmap { heightmap } => out.extend(surface_top(volume, *heightmap, origin)),
-            HeightRange { height } => {
+            Self::Heightmap { heightmap } => out.extend(surface_top(volume, *heightmap, origin)),
+            Self::HeightRange { height } => {
                 let y = height.sample(rng, volume.extent());
                 out.push(BlockPos::new(origin.x, y, origin.z));
             }
-            InSquare {} => {
+            Self::InSquare {} => {
                 let x = rng.next_i32_bound(16) + origin.x;
                 let z = rng.next_i32_bound(16) + origin.z;
                 out.push(BlockPos::new(x, origin.y, z));
             }
-            Offset { x, y, z } => {
+            Self::Offset { x, y, z } => {
                 out.push(origin + IVec3::new(x.sample(rng), y.sample(rng), z.sample(rng)));
             }
-            RandomlySelected { placements } => {
+            Self::RandomlySelected { placements } => {
                 let chosen = rng.next_i32_bound(placements.len() as i32) as usize;
                 if let Some(placement) = placements.get(chosen) {
                     placement.apply(volume, rng, origin, carries, out);
                 }
             }
-            FixedPlacement { positions } => push_fixed_in_chunk(origin, positions, out),
+            Self::FixedPlacement { positions } => push_fixed_in_chunk(origin, positions, out),
         }
     }
 }

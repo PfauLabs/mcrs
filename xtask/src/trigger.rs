@@ -146,7 +146,10 @@ impl Trigger {
 }
 
 pub const fn checks(trigger: Trigger) -> &'static [Check] {
-    use Check::*;
+    use Check::{
+        Clippy, Comments, CrateMap, Debt, EcsLint, ExampleDependencies, Fmt, Keys,
+        LayerDependencies, Layers, NoBevy, NoStd, Parity, Test, Wasm32,
+    };
     match trigger {
         Trigger::Edit => &[Fmt],
         Trigger::Commit => &[Comments, Parity, Fmt],

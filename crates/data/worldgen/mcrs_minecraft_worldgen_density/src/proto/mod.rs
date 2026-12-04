@@ -223,7 +223,13 @@ fn is_zero_holder(shift: &DensityFunctionHolder) -> bool {
 
 impl ProtoDensityFunction {
     pub fn visit_children(&self, f: &mut impl FnMut(&DensityFunctionHolder)) {
-        use ProtoDensityFunction::*;
+        use ProtoDensityFunction::{
+            Abs, Add, Beardifier, BlendAlpha, BlendDensity, BlendOffset, Cache, Ceil, Clamp,
+            Constant, Cube, DistanceToPoint, Div, EndOuterIslands, FindTopSurface, Floor, Gradient,
+            HalfNegative, IntervalSelect, Lerp, Log, Max, Min, Mul, Negate, Noise, OldBlendedNoise,
+            Pow, QuarterNegative, RangeChoice, Reciprocal, Round, Shift, ShiftA, ShiftB, Sign,
+            Slice, Spline, Sqrt, Square, Squeeze, Sub, Truncate, Upscale,
+        };
         match self {
             Constant(_)
             | BlendAlpha

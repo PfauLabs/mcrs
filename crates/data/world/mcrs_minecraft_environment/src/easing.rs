@@ -79,7 +79,12 @@ impl NamedEasing {
 
     #[must_use]
     pub const fn name(self) -> &'static str {
-        use NamedEasing::*;
+        use NamedEasing::{
+            Constant, InBack, InBounce, InCirc, InCubic, InElastic, InExpo, InOutBack, InOutBounce,
+            InOutCirc, InOutCubic, InOutElastic, InOutExpo, InOutQuad, InOutQuart, InOutQuint,
+            InOutSine, InQuad, InQuart, InQuint, InSine, Linear, OutBack, OutBounce, OutCirc,
+            OutCubic, OutElastic, OutExpo, OutQuad, OutQuart, OutQuint, OutSine,
+        };
         match self {
             Constant => "constant",
             Linear => "linear",
@@ -118,7 +123,12 @@ impl NamedEasing {
 
     #[must_use]
     pub fn ease(self, x: f32) -> f32 {
-        use NamedEasing::*;
+        use NamedEasing::{
+            Constant, InBack, InBounce, InCirc, InCubic, InElastic, InExpo, InOutBack, InOutBounce,
+            InOutCirc, InOutCubic, InOutElastic, InOutExpo, InOutQuad, InOutQuart, InOutQuint,
+            InOutSine, InQuad, InQuart, InQuint, InSine, Linear, OutBack, OutBounce, OutCirc,
+            OutCubic, OutElastic, OutExpo, OutQuad, OutQuart, OutQuint, OutSine,
+        };
         const C1: f32 = 1.70158;
         const C2: f32 = 2.5949094;
         const C3: f32 = 2.70158;

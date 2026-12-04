@@ -1,4 +1,4 @@
-use super::Piece::*;
+use super::Piece::{Empty, Template};
 use super::{Pool, legacy, pool};
 use mcrs_minecraft_resource::rl;
 

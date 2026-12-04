@@ -284,7 +284,10 @@ impl<P> TreeDecorator<P> {
         &self,
         mut f: impl FnMut(&P) -> Result<Q, E>,
     ) -> Result<TreeDecorator<Q>, E> {
-        use TreeDecorator::*;
+        use TreeDecorator::{
+            AlterGround, AttachedToLeaves, AttachedToLogs, Beehive, Cocoa, CreakingHeart,
+            LeaveVine, PaleMoss, PlaceOnGround, ShelfMushroom, TrunkVine,
+        };
         Ok(match self {
             TrunkVine {} => TrunkVine {},
             LeaveVine { probability } => LeaveVine {

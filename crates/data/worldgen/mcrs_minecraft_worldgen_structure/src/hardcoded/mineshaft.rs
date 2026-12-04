@@ -147,7 +147,7 @@ struct Layout {
 
 impl Layout {
     fn room_children(&mut self, rng: &mut LegacyRandom) {
-        use Orientation::*;
+        use Orientation::{East, North, South, West};
         let bounds = self.room;
         let (min, max) = (*bounds.min, *bounds.max);
         let height_space = (bounds.y_span() - 3 - 1).max(1);
@@ -239,7 +239,7 @@ impl Layout {
         direction: Orientation,
         gen_depth: i32,
     ) -> Option<MineshaftPiece> {
-        use Orientation::*;
+        use Orientation::{East, North, South, West};
         let selection = rng.next_i32_bound(100);
         let local = |min: [i32; 3], max: [i32; 3]| BoundingBox {
             min: (IVec3::from(min) + foot).into(),
@@ -330,7 +330,7 @@ impl Layout {
         kind: MineshaftKind,
         rng: &mut LegacyRandom,
     ) {
-        use Orientation::*;
+        use Orientation::{East, North, South, West};
         let (min, max) = (*bounds.min, *bounds.max);
         match kind {
             MineshaftKind::Room { .. } => {}

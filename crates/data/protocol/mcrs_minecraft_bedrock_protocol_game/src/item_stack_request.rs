@@ -143,7 +143,12 @@ impl BedrockEncode for ItemStackAction<'_> {
         reason = "one flat match over the twenty action types, in the order of the specification"
     )]
     fn encode(&self, w: &mut Vec<u8>) -> Result<(), Error> {
-        use ItemStackAction::*;
+        use ItemStackAction::{
+            AutoCraftRecipe, BeaconPayment, Consume, CraftCreative, CraftGrindstone, CraftLoom,
+            CraftNonImplemented, CraftRecipe, CraftRecipeOptional, CraftResults, Create, Destroy,
+            Drop, LabTableCombine, MineBlock, Place, PlaceInItemContainer, Swap, Take,
+            TakeFromItemContainer,
+        };
         self.wire_type().encode(w)?;
         match self {
             Take {
@@ -270,7 +275,12 @@ impl BedrockEncode for ItemStackAction<'_> {
 
 impl<'a> BedrockDecode<'a> for ItemStackAction<'a> {
     fn decode(r: &mut &'a [u8]) -> Result<Self, Error> {
-        use ItemStackAction::*;
+        use ItemStackAction::{
+            AutoCraftRecipe, BeaconPayment, Consume, CraftCreative, CraftGrindstone, CraftLoom,
+            CraftNonImplemented, CraftRecipe, CraftRecipeOptional, CraftResults, Create, Destroy,
+            Drop, LabTableCombine, MineBlock, Place, PlaceInItemContainer, Swap, Take,
+            TakeFromItemContainer,
+        };
         Ok(match u8::decode(r)? {
             0 => Take {
                 count: u8::decode(r)?,

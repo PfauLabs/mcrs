@@ -40,7 +40,7 @@ impl<'de> Deserialize<'de> for FloatProvider {
 
 impl DispatchedFloatProvider {
     fn span(&self) -> Option<(f32, f32, Option<f32>)> {
-        use DispatchedFloatProvider::*;
+        use DispatchedFloatProvider::{ClampedNormal, Constant, Trapezoid, Uniform};
         match self {
             Constant { .. } | Uniform { .. } => None,
             ClampedNormal { min, max, .. } => Some((*min, *max, None)),
@@ -75,7 +75,7 @@ pub enum DispatchedFloatProvider {
 
 impl FloatProvider {
     pub fn sample<R: Random>(self, rng: &mut R) -> f32 {
-        use DispatchedFloatProvider::*;
+        use DispatchedFloatProvider::{ClampedNormal, Constant, Trapezoid, Uniform};
         match self {
             Self::Constant(value) | Self::Dispatched(Constant { value }) => value,
             Self::Dispatched(Uniform {

@@ -76,7 +76,11 @@ struct Layout {
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
-    use FortressKind::*;
+    use FortressKind::{
+        BridgeCrossing, BridgeStraight, CastleEntrance, CorridorBalcony, CorridorStairs,
+        MonsterThrone, RoomCrossing, SmallCorridor, SmallCorridorCrossing, SmallCorridorLeftTurn,
+        SmallCorridorRightTurn, StairsRoom, StalkRoom,
+    };
     let bridge_weights = [
         entry(BridgeStraight, 30, 0, true),
         entry(BridgeCrossing, 10, 4, false),
@@ -131,8 +135,12 @@ impl Layout {
     }
 
     fn add_children(&mut self, index: usize, rng: &mut LegacyRandom) {
-        use FortressKind::*;
-        use Side::*;
+        use FortressKind::{
+            BridgeCrossing, BridgeEndFiller, BridgeStraight, CastleEntrance, CorridorBalcony,
+            CorridorStairs, MonsterThrone, RoomCrossing, SmallCorridor, SmallCorridorCrossing,
+            SmallCorridorLeftTurn, SmallCorridorRightTurn, StairsRoom, StalkRoom,
+        };
+        use Side::{Forward, Left, Right};
         let Some(piece) = self.pieces.get(index) else {
             return;
         };
@@ -308,7 +316,11 @@ impl Layout {
         direction: Orientation,
         depth: i32,
     ) -> Option<FortressPiece> {
-        use FortressKind::*;
+        use FortressKind::{
+            BridgeCrossing, BridgeEndFiller, BridgeStraight, CastleEntrance, CorridorBalcony,
+            CorridorStairs, MonsterThrone, RoomCrossing, SmallCorridor, SmallCorridorCrossing,
+            SmallCorridorLeftTurn, SmallCorridorRightTurn, StairsRoom, StalkRoom,
+        };
         let (offset, size) = match kind {
             BridgeCrossing => ([-8, -3, 0], [19, 10, 19]),
             BridgeEndFiller { .. } => ([-1, -3, 0], [5, 10, 8]),

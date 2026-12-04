@@ -29,7 +29,9 @@ pub struct Mob {
 
 pub mod mob {
     use super::Mob;
-    use mcrs_minecraft_entity::spawn::MobCategory::*;
+    use mcrs_minecraft_entity::spawn::MobCategory::{
+        Ambient, Axolotls, Creature, Monster, UndergroundWaterCreature, WaterAmbient, WaterCreature,
+    };
     use mcrs_minecraft_resource::ResourceKey;
 
     macro_rules! mobs {

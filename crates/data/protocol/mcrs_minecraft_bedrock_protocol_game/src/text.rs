@@ -77,7 +77,10 @@ impl TextContent<'_> {
     }
 
     fn encode_fields(&self, w: &mut Vec<u8>) -> Result<(), Error> {
-        use TextContent::*;
+        use TextContent::{
+            Announcement, Chat, Json, JsonAnnouncement, JsonWhisper, JukeboxPopup, Popup, Raw,
+            System, Tip, Translation, Whisper,
+        };
         match self {
             Raw { message }
             | Tip { message }
@@ -121,7 +124,10 @@ impl TextContent<'_> {
 
 impl<'a> TextContent<'a> {
     fn decode_fields(wire_type: u8, r: &mut &'a [u8]) -> Result<Self, Error> {
-        use TextContent::*;
+        use TextContent::{
+            Announcement, Chat, Json, JsonAnnouncement, JsonWhisper, JukeboxPopup, Popup, Raw,
+            System, Tip, Translation, Whisper,
+        };
         Ok(match wire_type {
             0 => Raw {
                 message: BedrockDecode::decode(r)?,
