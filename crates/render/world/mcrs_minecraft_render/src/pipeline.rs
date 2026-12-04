@@ -6,7 +6,7 @@ use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::view::ExtractedView;
-use bevy::shader::ShaderCacheError;
+use bevy::shader::{ShaderCacheError, ShaderDefVal};
 
 use mcrs_minecraft_mesh::pass::Pass;
 use mcrs_minecraft_mesh::{DrawKind, Group, QuadFormat};
@@ -21,6 +21,7 @@ use super::shaders::Shaders;
 use super::shared_bindings::{gbuffer, present, transparency, transparent_gbuffer};
 use super::terrain::Terrain;
 use super::views::Variant;
+use super::words::Words;
 use super::world_image::WORLD_IMAGE_FORMAT;
 use super::{ImprovedTransparency, LightTint};
 
@@ -28,6 +29,14 @@ pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
 
 pub const fn terrain_slot(kind: DrawKind, wireframe: bool) -> usize {
     kind.index() * 2 + wireframe as usize
+}
+
+#[must_use]
+pub fn world_shader_defs(path: RenderPath) -> Vec<ShaderDefVal> {
+    path.shader_def()
+        .into_iter()
+        .chain(Words::shader_def(path))
+        .collect()
 }
 
 const GROUP_INSTANCE: [VertexAttribute; 1] = [VertexAttribute {
@@ -71,7 +80,7 @@ pub(crate) fn terrain_descriptor(
             blend(kind.layer),
         )
     };
-    descriptor.vertex.shader_defs = path.shader_defs();
+    descriptor.vertex.shader_defs = world_shader_defs(path);
     if kind.writes_depth() {
         descriptor.vertex.shader_defs.push("SOLID".into());
     }
@@ -83,7 +92,7 @@ pub(crate) fn terrain_descriptor(
         }];
     }
     if let Some(fragment) = descriptor.fragment.as_mut() {
-        fragment.shader_defs = path.shader_defs();
+        fragment.shader_defs = world_shader_defs(path);
         if kind.writes_depth() {
             fragment.shader_defs.push("SOLID".into());
         }
@@ -329,7 +338,7 @@ fn queue_lighting_and_views(
             )
         };
         if let Some(fragment) = descriptor.fragment.as_mut() {
-            fragment.shader_defs = terrain.path().shader_defs();
+            fragment.shader_defs = world_shader_defs(terrain.path());
             if !def.is_empty() {
                 fragment.shader_defs.push(def.into());
             }
@@ -449,7 +458,7 @@ fn queue_transparency(
         )
     };
     if let Some(fragment) = lighting.fragment.as_mut() {
-        fragment.shader_defs = terrain.path().shader_defs();
+        fragment.shader_defs = world_shader_defs(terrain.path());
         fragment.shader_defs.push("IMPROVED".into());
         if tint_layout.is_some() {
             fragment.shader_defs.push("LIGHT_TINT".into());

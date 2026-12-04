@@ -43,7 +43,6 @@ mod timestamps;
 mod transparency_targets;
 mod upload;
 mod views;
-mod word_row_bits;
 mod words;
 mod world_fog;
 mod world_image;
@@ -79,7 +78,7 @@ pub use panorama::{
     CUBE_FACES, PanoramaDraw, PanoramaImages, PanoramaPass, PanoramaPlugin, PanoramaView,
 };
 pub use pass::draw_layer_group;
-pub use pipeline::{TERRAIN_PIPELINES, terrain_slot};
+pub use pipeline::{TERRAIN_PIPELINES, terrain_slot, world_shader_defs};
 pub use render_path::RenderPath;
 pub use shared_types::{
     CameraUniform, DrawArgRow, DrawArgs, Params, SectionDesc, SkyUniform, SpriteEntry,

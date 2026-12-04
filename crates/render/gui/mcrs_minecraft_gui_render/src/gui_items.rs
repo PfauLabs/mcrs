@@ -22,7 +22,7 @@ use bevy::shader::Shader;
 use mcrs_minecraft_entity_render::{FigureDraw, FigureTargets, FigureViewSystems};
 use mcrs_minecraft_render::{
     DEPTH_COMPARE, PassSlot, PassTimestamps, RenderPath, Terrain, Words, WorldPass,
-    pipeline_descriptor, uniform_buffer,
+    pipeline_descriptor, uniform_buffer, world_shader_defs,
 };
 
 use crate::glyph_uploads::{GlyphCell, GlyphUploads, glyphs_pending, queue_glyphs};
@@ -289,9 +289,9 @@ pub(super) fn prepare_gui_pass(
                 view,
                 blend,
             );
-            descriptor.vertex.shader_defs = terrain.path().shader_defs();
+            descriptor.vertex.shader_defs = world_shader_defs(terrain.path());
             if let Some(fragment) = descriptor.fragment.as_mut() {
-                fragment.shader_defs = terrain.path().shader_defs();
+                fragment.shader_defs = world_shader_defs(terrain.path());
                 for target in fragment.targets.iter_mut().flatten() {
                     target.write_mask = write_mask;
                 }

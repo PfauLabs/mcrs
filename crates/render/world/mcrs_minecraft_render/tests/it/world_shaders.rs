@@ -3,8 +3,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use bevy::shader::ShaderDefVal;
-use mcrs_minecraft_render::RenderPath;
 use mcrs_minecraft_render::shared_bindings::{hiz, world_text_textures, world_text_view};
+use mcrs_minecraft_render::{RenderPath, world_shader_defs};
 use naga::back::glsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
 use wesl::error::ResolveError;
@@ -165,7 +165,7 @@ const WEBGL2_FRAGMENT_TEXTURES: usize = 16;
 fn the_world_shaders_compile_for_both_paths_and_the_minimal_one_for_webgl2() {
     for (shader, extra, paths) in PIPELINES {
         for &path in paths {
-            let mut defs = path.shader_defs();
+            let mut defs = world_shader_defs(path);
             defs.extend(extra.iter().map(|&name| ShaderDefVal::from(name)));
             let module = compile(shader, defs);
             let info = Validator::new(ValidationFlags::all(), Capabilities::default())
@@ -323,7 +323,7 @@ fn the_hiz_and_world_text_shaders_compile_and_gbuffer_views_drops_unread_groups(
         .into_iter()
         .flat_map(|shader| BOTH.iter().map(move |path| (shader, path)))
     {
-        let text_source = wgsl_at(&["shaders", shader], path.shader_defs());
+        let text_source = wgsl_at(&["shaders", shader], world_shader_defs(*path));
         let text_module = naga::front::wgsl::parse_str(&text_source)
             .unwrap_or_else(|error| panic!("{shader} parses: {error}"));
         let text_info = Validator::new(ValidationFlags::all(), Capabilities::default())

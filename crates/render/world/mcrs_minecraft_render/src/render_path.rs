@@ -3,8 +3,6 @@ use bevy::render::render_resource::{DownlevelFlags, WgpuLimits};
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::shader::ShaderDefVal;
 
-use super::word_row_bits::WORD_ROW_BITS;
-
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RenderPath {
     Full,
@@ -43,14 +41,10 @@ impl RenderPath {
         self == Self::Full
     }
 
-    #[must_use]
-    pub fn shader_defs(self) -> Vec<ShaderDefVal> {
+    pub(crate) fn shader_def(self) -> Option<ShaderDefVal> {
         match self {
-            Self::Full => Vec::new(),
-            Self::Minimal => vec![
-                "MINIMAL".into(),
-                ShaderDefVal::UInt("WORD_ROW_BITS".into(), WORD_ROW_BITS),
-            ],
+            Self::Full => None,
+            Self::Minimal => Some("MINIMAL".into()),
         }
     }
 }

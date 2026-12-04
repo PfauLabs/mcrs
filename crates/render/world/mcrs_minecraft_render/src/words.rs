@@ -3,11 +3,12 @@ use bevy::render::render_resource::binding_types::{
 };
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
+use bevy::shader::ShaderDefVal;
 use wgpu::util::StagingBelt;
 
 use super::render_path::RenderPath;
-use super::word_row_bits::WORD_ROW_BITS;
 
+const WORD_ROW_BITS: u32 = 11;
 const ROW: u64 = 1 << WORD_ROW_BITS;
 const LAYER_ROWS: u64 = ROW / 2;
 const FEWEST_LAYERS: u64 = 2;
@@ -164,6 +165,13 @@ impl Words {
         match path {
             RenderPath::Full => storage_buffer_read_only_sized(false, None),
             RenderPath::Minimal => texture_2d_array(TextureSampleType::Uint),
+        }
+    }
+
+    pub(crate) fn shader_def(path: RenderPath) -> Option<ShaderDefVal> {
+        match path {
+            RenderPath::Full => None,
+            RenderPath::Minimal => Some(ShaderDefVal::UInt("WORD_ROW_BITS".into(), WORD_ROW_BITS)),
         }
     }
 
