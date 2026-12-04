@@ -29,7 +29,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## chat
 
-- `mcrs_minecraft_chat`: The chat rules that the client and the server share: the characters a message may hold, its length limit and its normal form
 - `mcrs_minecraft_chat_client`: The client chat screen without rendering: the input box, the history, client-side command suggestions, hint lines and the chat log
 - `mcrs_minecraft_chat_server`: The chat handling of the server as a plugin that a user can replace
 

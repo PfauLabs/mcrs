@@ -7,7 +7,6 @@ use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_edge::{
     DimInputs, HostAnchorRef, bridge_inbound_to_channel, bridge_player_attach,
 };
@@ -16,6 +15,7 @@ use mcrs_minecraft_engine_host::{
 };
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::LoginState;
+use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::login::LoginPlugin;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerSpawn, PersistedSnapshot};
 use mcrs_minecraft_engine_world::session::PlayerSession;

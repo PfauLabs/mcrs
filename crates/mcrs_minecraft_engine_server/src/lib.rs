@@ -1,7 +1,7 @@
 #![recursion_limit = "2048"]
 
-pub mod configuration;
 mod between_ticks;
+pub mod configuration;
 mod data_pack;
 mod dimension_worlds_plugin;
 mod engine_plugin;

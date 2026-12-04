@@ -154,7 +154,6 @@ mcrs_minecraft_command_argument_vanilla = { path = "crates/mcrs_minecraft_comman
 mcrs_minecraft_command_engine = { path = "crates/mcrs_minecraft_command_engine" }
 mcrs_minecraft_command_registry = { path = "crates/mcrs_minecraft_command_registry" }
 mcrs_minecraft_command_tree = { path = "crates/mcrs_minecraft_command_tree" }
-mcrs_minecraft_chat = { path = "crates/mcrs_minecraft_chat" }
 mcrs_minecraft_chat_server = { path = "crates/mcrs_minecraft_chat_server" }
 mcrs_minecraft_chat_client = { path = "crates/mcrs_minecraft_chat_client" }
 mcrs_minecraft_keys = { path = "crates/mcrs_minecraft_keys", default-features = false }

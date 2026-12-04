@@ -11,7 +11,7 @@ use bevy_window::CursorOptions;
 use bevy_window::PrimaryWindow;
 use bevy_window::Window;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_chat::MAX_INPUT;
+use mcrs_minecraft_chat_client::MAX_INPUT;
 use mcrs_minecraft_chat_client::Outgoing;
 use mcrs_minecraft_chat_client::Signing;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
@@ -365,7 +365,7 @@ impl ControlledClient<'_, '_> {
     pub(crate) fn send(&mut self, text: &str, kind: Chat) -> Result<(), Missing> {
         let chat = self.chat.as_mut().ok_or(Missing::Chat)?;
         let mut line = String::new();
-        mcrs_minecraft_chat::normalize(text, &mut line);
+        mcrs_minecraft_chat_client::normalize(text, &mut line);
         if line.is_empty() {
             return Err(Missing::EmptyMessage);
         }

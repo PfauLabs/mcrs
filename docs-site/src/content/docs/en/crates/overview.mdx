@@ -54,7 +54,6 @@ sources:
   - crates/mcrs_minecraft_block_support/Cargo.toml
   - crates/mcrs_minecraft_block_transformer/Cargo.toml
   - crates/mcrs_minecraft_brain/Cargo.toml
-  - crates/mcrs_minecraft_chat/Cargo.toml
   - crates/mcrs_minecraft_chat_client/Cargo.toml
   - crates/mcrs_minecraft_chat_server/Cargo.toml
   - crates/mcrs_minecraft_chunk/Cargo.toml
@@ -328,7 +327,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_bedrock_protocol` | Bedrock Edition protocol crate: batch framing, compression and the handshake packets | yes | - | - |
 | `mcrs_minecraft_bedrock_wire` | Bedrock Edition wire encoding: varints, little-endian primitives, byte arrays and the packet header | yes | yes | - |
 | `mcrs_minecraft_bedrock_wire_macros` | Derive macros for the codec traits of mcrs_minecraft_bedrock_wire | yes | - | - |
-| `mcrs_minecraft_chat` | The chat rules that the client and the server share: the characters a message may hold, its length limit and its normal form | yes | yes | - |
 | `mcrs_minecraft_core` | Directions and axes, bounding boxes, voxel shapes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version | yes | - | - |
 | `mcrs_minecraft_game_mode` | The game modes of a player, their names and their wire forms, and the abilities that a game mode gives | yes | - | - |
 | `mcrs_minecraft_keys` | Names of the vanilla registries no crate keys by a type, with their entries and tags | yes | - | yes |

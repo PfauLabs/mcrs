@@ -4497,20 +4497,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_chat"
-version = "0.5.8"
-dependencies = [
- "mcrs_command",
-]
-
-[[package]]
 name = "mcrs_minecraft_chat_client"
 version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "mcrs_command",
  "mcrs_minecraft_block",
- "mcrs_minecraft_chat",
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
@@ -4663,7 +4655,6 @@ dependencies = [
  "bevy_math",
  "bevy_window",
  "mcrs_minecraft_block",
- "mcrs_minecraft_chat",
  "mcrs_minecraft_chat_client",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_damage",
@@ -4728,7 +4719,6 @@ dependencies = [
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
- "mcrs_minecraft_chat",
  "mcrs_minecraft_chat_client",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_options",

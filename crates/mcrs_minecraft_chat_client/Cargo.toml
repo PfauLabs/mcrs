@@ -15,7 +15,6 @@ workspace = true
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_protocol_game.workspace = true
-mcrs_minecraft_chat.workspace = true
 mcrs_minecraft_client_widget.workspace = true
 mcrs_command.workspace = true
 mcrs_minecraft_command.workspace = true

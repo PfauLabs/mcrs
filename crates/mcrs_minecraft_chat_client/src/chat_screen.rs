@@ -6,12 +6,13 @@ use crate::history::{History, Recall};
 use crate::history_change::HistoryChange;
 use crate::input_style::InputStyle;
 use crate::key::Key;
+use crate::max_input::MAX_INPUT;
+use crate::normalize::normalize;
 use crate::outcome::Outcome;
 use crate::outgoing::Outgoing;
 use crate::signing::Signing;
 use crate::style_click::StyleClick;
 use mcrs_command::Span;
-use mcrs_minecraft_chat::{MAX_INPUT, normalize};
 use mcrs_minecraft_client_widget::{
     Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, GuiRect, LengthUnit,
 };

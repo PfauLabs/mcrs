@@ -1,5 +1,5 @@
 use crate::{Tree, context, source};
-use mcrs_minecraft_chat::normalize;
+use mcrs_minecraft_chat_client::normalize;
 use mcrs_minecraft_chat_client::{
     ChatScreen, ClickMode, Closed, History, HistoryChange, InputStyle, Key, Outcome, Outgoing,
     RequestIds, Signing, StyleClick, UnsentDraft, keeps_draft,
