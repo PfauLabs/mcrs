@@ -141,7 +141,7 @@ fn emit_subset_entries(
     let count = subset.len();
     let _ = writeln!(
         out,
-        "    pub fn {entries_fn}<'a>(entries: {entries_struct}<'a>) -> [BindGroupEntry<'a>; {count}] {{"
+        "    pub fn {entries_fn}(entries: {entries_struct}<'_>) -> [BindGroupEntry<'_>; {count}] {{"
     );
     out.push_str(if count == 1 {
         "        ["
@@ -362,7 +362,7 @@ fn emit_terrain_draw_layout(out: &mut String) {
 }
 
 fn emit_terrain_draw_entries(out: &mut String) {
-    out.push_str("    pub fn entries<'a>(entries: Entries<'a>) -> Vec<BindGroupEntry<'a>> {\n");
+    out.push_str("    pub fn entries(entries: Entries<'_>) -> Vec<BindGroupEntry<'_>> {\n");
     out.push_str("        let mut out = vec![\n");
     for binding in TERRAIN_DRAW_BINDINGS {
         if binding.cond == BindingCond::Always {
