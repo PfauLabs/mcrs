@@ -9,12 +9,12 @@ use bevy::log::{error, info};
 use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
-use mcrs_minecraft_block::definition::{
-    BlockDefinitions, Blocks, LoadError, LoadReport, load_block_definitions,
-};
+use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks, LoadReport};
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_registries::{load_item_definitions, load_items};
+use mcrs_minecraft_engine_registries::{
+    BlockLoadError, load_block_definitions, load_item_definitions, load_items,
+};
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClockPlugin, WorldClocks};
 use mcrs_minecraft_game_registries::item_table_inputs::ItemTableInputs;
@@ -67,7 +67,7 @@ pub struct ClientRegistriesPlugin {
 }
 
 #[derive(Resource)]
-struct PendingBlocks(Task<Result<(BlockDefinitions, LoadReport), LoadError>>);
+struct PendingBlocks(Task<Result<(BlockDefinitions, LoadReport), BlockLoadError>>);
 
 impl Plugin for ClientRegistriesPlugin {
     fn build(&self, app: &mut App) {
@@ -144,7 +144,7 @@ impl Plugin for ClientRegistriesPlugin {
     }
 }
 
-fn adopt(loaded: Result<(BlockDefinitions, LoadReport), LoadError>) -> Blocks {
+fn adopt(loaded: Result<(BlockDefinitions, LoadReport), BlockLoadError>) -> Blocks {
     let (definitions, report) = loaded.unwrap_or_else(|error| refuse(&error));
     info!(
         blocks = definitions.blocks().len(),

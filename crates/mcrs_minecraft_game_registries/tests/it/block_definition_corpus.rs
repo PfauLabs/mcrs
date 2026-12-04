@@ -6,12 +6,12 @@ use glam::Vec3;
 use mcrs_minecraft_block::definition::schema::{NoteBlockInstrument, PropertyValue};
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockSoundSets, BlockStateData, BlockStateFlags, LoadReport,
-    load_block_definitions,
 };
 use mcrs_minecraft_block::fluid_keys::Fluid;
 use mcrs_minecraft_block::material::PushReaction;
 use mcrs_minecraft_block::material::map::MapColor;
 use mcrs_minecraft_core::voxel_shape::Aabb;
+use mcrs_minecraft_engine_registries::load_block_definitions;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_protocol_game::section::block_direct_bits;
 use mcrs_minecraft_resource::Id;

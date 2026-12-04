@@ -1,23 +1,7 @@
-use std::sync::LazyLock;
-
-use bevy_app::{App, TaskPoolPlugin};
-use bevy_asset::{AssetPlugin, AssetServer};
-use mcrs_minecraft_block::definition::{BlockDefinitions, load_block_definitions};
+use mcrs_minecraft_block::definition::BlockDefinitions;
 
 pub fn corpus() -> &'static BlockDefinitions {
-    static CORPUS: LazyLock<BlockDefinitions> = LazyLock::new(|| {
-        let mut app = App::new();
-        app.add_plugins(TaskPoolPlugin::default());
-        app.add_plugins(AssetPlugin {
-            watch_for_changes_override: Some(false),
-            ..Default::default()
-        });
-        let asset_server = app.world().resource::<AssetServer>().clone();
-        load_block_definitions(&asset_server)
-            .expect("the corpus loads")
-            .0
-    });
-    &CORPUS
+    &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
 }
 
 pub fn assert_no_mismatches(what: &str, mismatches: Vec<String>) {

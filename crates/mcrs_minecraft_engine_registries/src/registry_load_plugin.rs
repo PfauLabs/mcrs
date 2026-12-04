@@ -64,8 +64,7 @@ fn install(world: &mut World) -> Result<(), String> {
     let synced = NetworkSnapshot::new(&registries).map_err(|error| error.to_string())?;
 
     let (definitions, report) =
-        mcrs_minecraft_block::definition::load_block_definitions(&asset_server)
-            .map_err(|error| error.to_string())?;
+        crate::load_block_definitions(&asset_server).map_err(|error| error.to_string())?;
     tracing::info!(
         blocks = definitions.blocks().len(),
         states = report.states,

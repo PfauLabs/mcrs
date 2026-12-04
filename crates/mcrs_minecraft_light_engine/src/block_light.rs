@@ -67,25 +67,10 @@ fn build(blocks: &BlockDefinitions) -> LightRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy_app::App;
-    use bevy_app::TaskPoolPlugin;
-    use bevy_asset::{AssetPlugin, AssetServer};
-    use mcrs_minecraft_block::definition::{Blocks, load_block_definitions};
+    use mcrs_minecraft_block::definition::Blocks;
 
     fn corpus() -> &'static Blocks {
-        static CORPUS: OnceLock<Blocks> = OnceLock::new();
-        CORPUS.get_or_init(|| {
-            let mut app = App::new();
-            app.add_plugins(TaskPoolPlugin::default());
-            app.add_plugins(AssetPlugin {
-                watch_for_changes_override: Some(false),
-                ..Default::default()
-            });
-            let asset_server = app.world().resource::<AssetServer>().clone();
-            let (definitions, _) =
-                load_block_definitions(&asset_server).expect("the block definition corpus loads");
-            Blocks(Arc::new(definitions))
-        })
+        &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
     }
 
     fn state_of(blocks: &Blocks, voxel: VoxelId) -> BlockStateId {

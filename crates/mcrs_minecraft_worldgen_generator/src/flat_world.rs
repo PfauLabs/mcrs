@@ -75,9 +75,7 @@ fn compound_string<'a>(tag: &'a NbtTag, name: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use bevy_app::{App, TaskPoolPlugin};
-    use bevy_asset::{AssetPlugin, AssetServer};
-    use mcrs_minecraft_block::definition::load_block_definitions;
+    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
     use mcrs_minecraft_nbt::compound::NbtCompound;
 
     use super::*;
@@ -99,29 +97,20 @@ mod tests {
 
     #[test]
     fn a_layer_list_naming_an_unknown_block_gives_the_default_layers() {
-        let mut app = App::new();
-        app.add_plugins(TaskPoolPlugin::default());
-        app.add_plugins(AssetPlugin {
-            watch_for_changes_override: Some(false),
-            ..Default::default()
-        });
-        let asset_server = app.world().resource::<AssetServer>().clone();
-        let blocks = load_block_definitions(&asset_server)
-            .expect("the corpus loads")
-            .0;
+        let blocks: &BlockDefinitions = &test_corpus().0;
 
-        let read = flat_layers(&settings(vec![layer_tag("minecraft:stone", 3)]), &blocks);
+        let read = flat_layers(&settings(vec![layer_tag("minecraft:stone", 3)]), blocks);
         let refused = flat_layers(
             &settings(vec![
                 layer_tag("minecraft:stone", 3),
                 layer_tag("test:no_such_block", 1),
             ]),
-            &blocks,
+            blocks,
         );
         let default = FlatLayers::new(
             DEFAULT_LAYERS
                 .iter()
-                .filter_map(|&(block, height)| layer(&blocks, block, height))
+                .filter_map(|&(block, height)| layer(blocks, block, height))
                 .collect(),
         );
         assert_ne!(read, default);

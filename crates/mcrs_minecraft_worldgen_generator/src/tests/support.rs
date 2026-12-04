@@ -1,8 +1,6 @@
 use std::sync::OnceLock;
 
-use bevy_app::{App, TaskPoolPlugin};
-use bevy_asset::{AssetPlugin, AssetServer};
-use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks, load_block_definitions};
+use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_voxel::BlockStateId;
 
@@ -15,21 +13,7 @@ pub fn corpus_state_of(voxel: VoxelId) -> BlockStateId {
 }
 
 pub fn blocks() -> &'static Blocks {
-    static CORPUS: OnceLock<Blocks> = OnceLock::new();
-    CORPUS.get_or_init(|| {
-        let mut app = App::new();
-        app.add_plugins(TaskPoolPlugin::default());
-        app.add_plugins(AssetPlugin {
-            watch_for_changes_override: Some(false),
-            ..Default::default()
-        });
-        let asset_server = app.world().resource::<AssetServer>().clone();
-        Blocks(std::sync::Arc::new(
-            load_block_definitions(&asset_server)
-                .expect("the corpus loads")
-                .0,
-        ))
-    })
+    &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
 }
 
 use mcrs_minecraft_worldgen_fixtures::registry;

@@ -189,19 +189,14 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
 
 #[cfg(test)]
 mod tests {
-    use bevy_app::{App, TaskPoolPlugin};
-    use bevy_asset::{AssetPlugin, AssetServer};
-    use mcrs_minecraft_block::definition::load_block_definitions;
+    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 
     use super::*;
 
     #[test]
     fn wire_connects_reads_each_side_of_the_state() {
-        let mut app = App::new();
-        app.add_plugins((TaskPoolPlugin::default(), AssetPlugin::default()));
-        let asset_server = app.world().resource::<AssetServer>().clone();
-        let (definitions, _) = load_block_definitions(&asset_server).unwrap();
-        let facts = WorldFacts::new(&definitions);
+        let definitions: &BlockDefinitions = &test_corpus().0;
+        let facts = WorldFacts::new(definitions);
         let wire = definitions.entry(Block::RedstoneWire.id()).unwrap();
         let state = [
             ("north", "side"),

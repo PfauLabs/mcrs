@@ -6,13 +6,6 @@ pub mod state_condition;
 use core::time::Duration;
 use std::sync::Arc;
 
-#[cfg(feature = "bevy")]
-use bevy_platform::time::Instant;
-
-#[cfg(feature = "bevy")]
-use bevy_asset::AssetServer;
-#[cfg(feature = "bevy")]
-use bevy_asset::io::AssetSourceId;
 use glam::Vec3;
 use hashbrown::hash_map::EntryRef;
 use rustc_hash::{FxBuildHasher, FxHashMap};
@@ -27,8 +20,6 @@ use crate::block_keys::Block;
 use crate::fluid_keys::Fluid;
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
-#[cfg(feature = "bevy")]
-use mcrs_minecraft_assets::asset::{CorpusReadError, read_json_corpus};
 use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_sound::BlockSoundSet;
@@ -421,12 +412,6 @@ pub struct LoadReport {
 
 #[derive(Debug, thiserror::Error)]
 pub enum LoadError {
-    #[cfg(feature = "bevy")]
-    #[error("the default asset source is missing")]
-    NoAssetSource,
-    #[cfg(feature = "bevy")]
-    #[error(transparent)]
-    Corpus(#[from] CorpusReadError),
     #[error("`{path}` read as zero bytes")]
     Empty { path: String },
     #[error("failed to parse `{path}`: {source}")]
@@ -469,26 +454,6 @@ pub enum BlockError {
     DuplicateBlock,
     #[error("state {state} states no `{component}`")]
     MissingComponent { state: u16, component: &'static str },
-}
-
-#[cfg(feature = "bevy")]
-pub fn load_block_definitions(
-    asset_server: &AssetServer,
-) -> Result<(BlockDefinitions, LoadReport), LoadError> {
-    let started = Instant::now();
-    let source = asset_server
-        .get_source(AssetSourceId::Default)
-        .map_err(|_| LoadError::NoAssetSource)?;
-    let corpus = read_json_corpus(source.reader(), CORPUS_DIRECTORY)?;
-    let (definitions, mut report) = build_block_definitions(
-        &Block::ALL
-            .iter()
-            .map(|entry| entry.as_static_str())
-            .collect::<Vec<_>>(),
-        corpus,
-    )?;
-    report.elapsed = started.elapsed();
-    Ok((definitions, report))
 }
 
 pub fn build_block_definitions<S: AsRef<str>>(
