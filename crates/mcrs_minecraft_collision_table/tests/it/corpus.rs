@@ -1,8 +1,3 @@
-#![expect(
-    clippy::unwrap_used,
-    reason = "the corpus loaders fail the test by panicking"
-)]
-
 use std::time::Instant;
 
 use mcrs_minecraft_collision_table::collision_table;

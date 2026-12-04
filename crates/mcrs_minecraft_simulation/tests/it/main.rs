@@ -1,9 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 mod colour_oracle;
 mod colour_phases;
 mod conformance_chain;

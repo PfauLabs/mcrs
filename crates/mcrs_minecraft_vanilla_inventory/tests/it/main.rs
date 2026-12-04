@@ -1,8 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 
 mod capture;
 mod commands;

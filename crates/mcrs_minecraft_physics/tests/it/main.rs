@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 mod boundaries;
 mod entity;
 mod invariants;

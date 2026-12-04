@@ -1,5 +1,3 @@
-#![expect(clippy::unwrap_used, reason = "a malformed fixture fails the test")]
-
 use bevy_ecs::entity::Entity;
 use mcrs_engine_muxer::EntityId;
 use mcrs_minecraft_engine_physics::TestScene;

@@ -1,4 +1,4 @@
-#![expect(clippy::unwrap_used, reason = "a test reports a failure by panicking")]
+#![cfg(test)]
 
 mod fixture;
 mod lifecycle;

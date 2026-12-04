@@ -1,9 +1,4 @@
-#![expect(
-    clippy::indexing_slicing,
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 mod gpu;
 mod terrain_pipeline;
 mod terrain_seams;

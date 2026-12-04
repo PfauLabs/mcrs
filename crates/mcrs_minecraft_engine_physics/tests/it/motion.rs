@@ -1,5 +1,3 @@
-#![expect(clippy::expect_used, reason = "a test reports a failure by panicking")]
-
 use bevy_app::App;
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;

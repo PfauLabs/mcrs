@@ -1,9 +1,4 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 #![expect(
     clippy::disallowed_methods,
     reason = "the corpus and the proptest case count come from the environment"

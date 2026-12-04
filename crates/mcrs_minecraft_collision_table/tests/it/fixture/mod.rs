@@ -1,9 +1,3 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a malformed fixture fails the test"
-)]
-
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 

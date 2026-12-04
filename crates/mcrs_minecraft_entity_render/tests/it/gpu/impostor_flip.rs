@@ -1,10 +1,4 @@
 #![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a test reports a failure by panicking"
-)]
-#![expect(
     clippy::disallowed_methods,
     reason = "the test finds the client jar through the environment"
 )]

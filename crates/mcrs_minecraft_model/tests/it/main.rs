@@ -1,8 +1,4 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::indexing_slicing,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 
 mod block_entity_parity;
 mod block_face_parity;

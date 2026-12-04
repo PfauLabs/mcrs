@@ -1,7 +1,4 @@
-#![expect(
-    clippy::indexing_slicing,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 
 mod atomicity;
 mod holder;

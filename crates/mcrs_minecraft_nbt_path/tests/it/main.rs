@@ -1,4 +1,4 @@
-#![expect(clippy::panic, reason = "a test helper reports a failure by panicking")]
+#![cfg(test)]
 
 mod grammar;
 mod operation;

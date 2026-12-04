@@ -1,4 +1,4 @@
-#![expect(clippy::expect_used, reason = "a test reports a failure by panicking")]
+#![cfg(test)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -1,7 +1,3 @@
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 
 mod tool;

@@ -1,8 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 use mcrs_voxel::BlockStateId;
 
 mod access;

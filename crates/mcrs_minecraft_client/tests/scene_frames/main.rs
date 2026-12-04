@@ -1,9 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 #![expect(
     clippy::disallowed_methods,
     reason = "the test finds the server jar and the EULA acceptance through the environment"

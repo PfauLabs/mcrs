@@ -1,3 +1,5 @@
+#![cfg(test)]
+
 #[path = "../../../mcrs_minecraft_collision_table/tests/it/common/mod.rs"]
 mod common;
 mod crowd;

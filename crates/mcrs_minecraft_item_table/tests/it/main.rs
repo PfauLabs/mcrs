@@ -1,4 +1,4 @@
-#![expect(clippy::expect_used, reason = "a test reports a failure by panicking")]
+#![cfg(test)]
 
 mod bake;
 mod item_table;

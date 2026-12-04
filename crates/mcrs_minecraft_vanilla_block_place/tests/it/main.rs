@@ -1,4 +1,4 @@
-#![expect(clippy::unwrap_used, reason = "a test reports a failure by panicking")]
+#![cfg(test)]
 
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::Blocks;

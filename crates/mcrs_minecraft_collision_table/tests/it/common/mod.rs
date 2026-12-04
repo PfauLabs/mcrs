@@ -1,8 +1,3 @@
-#![expect(
-    clippy::unwrap_used,
-    reason = "the corpus loaders fail the test by panicking"
-)]
-
 use std::sync::OnceLock;
 
 use mcrs_minecraft_block::block_keys::Block;

@@ -1,8 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 mod attributes;
 mod entity_light;
 mod moving_entities;

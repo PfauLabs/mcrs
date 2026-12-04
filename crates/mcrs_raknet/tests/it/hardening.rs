@@ -1,5 +1,3 @@
-#![expect(clippy::unwrap_used, reason = "test helpers may panic")]
-
 use bytes::Bytes;
 use core::net::SocketAddr;
 use mcrs_raknet::{

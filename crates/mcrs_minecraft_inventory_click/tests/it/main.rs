@@ -1,9 +1,4 @@
-#![expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    clippy::panic,
-    reason = "a test reports a failure by panicking"
-)]
+#![cfg(test)]
 
 mod clone;
 mod drag;
