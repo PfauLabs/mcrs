@@ -450,5 +450,59 @@ macro_rules! predicate_newtype_samples {
 predicate_newtype_samples!(
     CanPlaceOn(AdventureModePredicate<M>),
     CanBreak(AdventureModePredicate<M>),
-    Lock(ItemPredicate<M::Nbt>),
 );
+
+impl Sample for Lock {
+    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
+        let mut tags = self.0.nbt_tags();
+        let container = self.0.matchers.predicates.0.iter().any(|entry| {
+            matches!(
+                entry,
+                ComponentPredicateEntry::Typed(ComponentPredicate::Container(_))
+            )
+        });
+        if container {
+            tags.extend(sample_container_tags());
+        }
+        tags
+    }
+
+    fn samples() -> Vec<Self> {
+        let inner = ItemPredicate {
+            items: Some(one_set("apple")),
+            count: MinMaxBounds {
+                min: Some(2),
+                max: None,
+            },
+            matchers: sample_matchers(),
+        };
+        let containers = [
+            ComponentPredicate::Container(ContainerPredicate {
+                items: Some(CollectionPredicate {
+                    contains: Some(vec![inner]),
+                    count: None,
+                    size: Some(MinMaxBounds {
+                        min: Some(1),
+                        max: Some(1),
+                    }),
+                }),
+            }),
+            ComponentPredicate::BundleContents(ContainerPredicate::default()),
+        ];
+        let mut matchers = sample_matchers();
+        matchers
+            .predicates
+            .0
+            .extend(containers.map(ComponentPredicateEntry::Typed));
+        let nested = ItemPredicate {
+            items: Some(one_set("bundle")),
+            count: MinMaxBounds::ANY,
+            matchers,
+        };
+        ItemPredicate::samples()
+            .into_iter()
+            .chain([nested])
+            .map(Lock)
+            .collect()
+    }
+}
