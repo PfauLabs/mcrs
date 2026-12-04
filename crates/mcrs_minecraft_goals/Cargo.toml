@@ -17,7 +17,6 @@ mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true
 mcrs_minecraft_brain.workspace = true
-mcrs_minecraft_goal_world.workspace = true
 mcrs_minecraft_entity = { workspace = true, optional = true }
 
 [dev-dependencies]

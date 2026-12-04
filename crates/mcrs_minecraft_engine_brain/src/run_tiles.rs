@@ -1,8 +1,8 @@
 use bevy_tasks::TaskPool;
+use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::MobBrain;
 use mcrs_minecraft_brain::TickContext;
 use mcrs_minecraft_brain::TileWork;
-use mcrs_minecraft_goal_world::GoalWorld;
 
 pub(crate) fn run_tiles<B, W>(
     pool: &TaskPool,

@@ -11,6 +11,7 @@ use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_brain::Decision;
 use mcrs_minecraft_brain::Fact;
 use mcrs_minecraft_brain::FactKind;
+use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::MobBrain;
 use mcrs_minecraft_brain::MobView;
 use mcrs_minecraft_brain::PanicCauses;
@@ -26,7 +27,6 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_goal_world::GoalWorld;
 use mcrs_minecraft_volume::BlockVolume;
 
 use crate::BlockGoalWorld;

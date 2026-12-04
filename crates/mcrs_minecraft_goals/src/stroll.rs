@@ -1,7 +1,7 @@
 use glam::DVec3;
+use mcrs_minecraft_brain::GoalWorld;
 use mcrs_minecraft_brain::MobFlags;
 use mcrs_minecraft_brain::Turn;
-use mcrs_minecraft_goal_world::GoalWorld;
 
 use crate::Gate;
 use crate::STROLL_SEARCH;

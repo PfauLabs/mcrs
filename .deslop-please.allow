@@ -147,6 +147,7 @@ long-file crates/mcrs_minecraft_worldgen_structure/src/piece.rs
 module-cycle mcrs_command::argument,mcrs_command::parse
 module-cycle mcrs_command::error,mcrs_command::reader
 module-cycle mcrs_minecraft_biome::multi_noise_biome_source_parameter_list_keys,mcrs_minecraft_biome::parameter_list
+module-cycle mcrs_minecraft_brain::goal_world,mcrs_minecraft_brain::straight_route
 module-cycle mcrs_minecraft_client_entity::receive,mcrs_minecraft_client_entity::receive_movement
 module-cycle mcrs_minecraft_client_gui::container_draw,mcrs_minecraft_client_gui::creative_search_index,mcrs_minecraft_client_gui::creative_tab_content,mcrs_minecraft_client_gui::menu_item_tooltip,mcrs_minecraft_client_gui::menu_screen_kind
 module-cycle mcrs_minecraft_client_jar::data,mcrs_minecraft_client_jar::native
@@ -165,7 +166,6 @@ module-cycle mcrs_minecraft_entity_model::geometry_file,mcrs_minecraft_entity_mo
 module-cycle mcrs_minecraft_entity_render::counts_readback,mcrs_minecraft_entity_render::entity_gpu,mcrs_minecraft_entity_render::figure_gpu,mcrs_minecraft_entity_render::gpu_buffers,mcrs_minecraft_entity_render::gpu_pipelines,mcrs_minecraft_entity_render::impostor_atlas
 module-cycle mcrs_minecraft_game_registries::dimension,mcrs_minecraft_game_registries::worldgen
 module-cycle mcrs_minecraft_game_rule::invalid_game_rule_value,mcrs_minecraft_game_rule::preset
-module-cycle mcrs_minecraft_goal_world::goal_world,mcrs_minecraft_goal_world::straight_route
 module-cycle mcrs_minecraft_inventory_click::drag_click,mcrs_minecraft_inventory_click::stays_in_drag
 module-cycle mcrs_minecraft_item::component,mcrs_minecraft_item::dialog,mcrs_minecraft_item::patch,mcrs_minecraft_item::stack
 module-cycle mcrs_minecraft_item_stack::array_serializer,mcrs_minecraft_item_stack::node_serializer

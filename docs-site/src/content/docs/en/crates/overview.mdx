@@ -108,7 +108,6 @@ sources:
   - crates/mcrs_minecraft_game_mode/Cargo.toml
   - crates/mcrs_minecraft_game_registries/Cargo.toml
   - crates/mcrs_minecraft_game_rule/Cargo.toml
-  - crates/mcrs_minecraft_goal_world/Cargo.toml
   - crates/mcrs_minecraft_goals/Cargo.toml
   - crates/mcrs_minecraft_heightmap/Cargo.toml
   - crates/mcrs_minecraft_instrument/Cargo.toml
@@ -392,7 +391,6 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_font` | The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app | - | - | - |
 | `mcrs_minecraft_game_registries` | The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys | yes | - | - |
 | `mcrs_minecraft_game_rule` | Game rules, their categories, value types, defaults and bounds | yes | - | yes |
-| `mcrs_minecraft_goal_world` | The read-only block world of the goals of mobs: the ground cell of a block position, the build height, the line of sight and the straight route on walkable ground | yes | yes | - |
 | `mcrs_minecraft_goals` | The goals of passive mobs for the AI stage: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals | yes | yes | - |
 | `mcrs_minecraft_heightmap` | The four column heightmaps, the block state predicates they test, and the descent that builds them | yes | - | - |
 | `mcrs_minecraft_instrument` | The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage. | yes | - | - |
