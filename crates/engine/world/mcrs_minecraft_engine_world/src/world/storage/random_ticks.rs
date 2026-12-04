@@ -87,11 +87,11 @@ impl RandomTickIndex {
             .map_or(&[], |tile| tile.ticking(pos))
     }
 
-    pub(crate) fn section_mut<'a, S: SectionBlocksMut>(
-        &'a mut self,
+    pub(crate) fn section_mut<S: SectionBlocksMut>(
+        &mut self,
         pos: SectionPos,
         blocks: S,
-    ) -> TickingSectionMut<'a, S> {
+    ) -> TickingSectionMut<'_, S> {
         match self.tiles.get_mut(&tile_of(pos)) {
             Some(tile) => tile.section_mut(pos, blocks, &self.table),
             None => TickingSectionMut::untracked(blocks),

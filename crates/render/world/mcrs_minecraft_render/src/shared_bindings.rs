@@ -47,7 +47,7 @@ pub mod terrain_view {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 2] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 2] {
         [
             BindGroupEntry {
                 binding: PARAMS,
@@ -141,7 +141,7 @@ pub mod terrain_draw {
         BindGroupLayoutDescriptor::new("terrain draw data", &entries)
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> Vec<BindGroupEntry<'a>> {
+    pub fn entries(entries: Entries<'_>) -> Vec<BindGroupEntry<'_>> {
         let mut out = vec![
             BindGroupEntry {
                 binding: QUADS,
@@ -260,7 +260,7 @@ pub mod cull {
         )
     }
 
-    pub fn ordered_entries<'a>(entries: OrderedEntries<'a>) -> [BindGroupEntry<'a>; 8] {
+    pub fn ordered_entries(entries: OrderedEntries<'_>) -> [BindGroupEntry<'_>; 8] {
         [
             BindGroupEntry {
                 binding: GROUPS,
@@ -329,7 +329,7 @@ pub mod cull {
         )
     }
 
-    pub fn quad_entries<'a>(entries: QuadEntries<'a>) -> [BindGroupEntry<'a>; 9] {
+    pub fn quad_entries(entries: QuadEntries<'_>) -> [BindGroupEntry<'_>; 9] {
         [
             BindGroupEntry {
                 binding: GROUPS,
@@ -413,7 +413,7 @@ pub mod gbuffer {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 6] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 6] {
         [
             BindGroupEntry {
                 binding: ALBEDO_AO,
@@ -477,7 +477,7 @@ pub(crate) mod transparency {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 4] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 4] {
         [
             BindGroupEntry {
                 binding: SKY_IMAGE,
@@ -557,7 +557,7 @@ pub(crate) mod transparent_gbuffer {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 10] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 10] {
         [
             BindGroupEntry {
                 binding: ALBEDO_AO,
@@ -629,7 +629,7 @@ pub(crate) mod sky_view {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 2] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 2] {
         [
             BindGroupEntry {
                 binding: VIEW,
@@ -677,7 +677,7 @@ pub(crate) mod sky_textures {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 3] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 3] {
         [
             BindGroupEntry {
                 binding: CELESTIALS,
@@ -722,7 +722,7 @@ pub mod hiz {
         )
     }
 
-    pub fn from_depth_entries<'a>(entries: FromDepthEntries<'a>) -> [BindGroupEntry<'a>; 2] {
+    pub fn from_depth_entries(entries: FromDepthEntries<'_>) -> [BindGroupEntry<'_>; 2] {
         [
             BindGroupEntry {
                 binding: DEPTH,
@@ -752,7 +752,7 @@ pub mod hiz {
         )
     }
 
-    pub fn down_entries<'a>(entries: DownEntries<'a>) -> [BindGroupEntry<'a>; 2] {
+    pub fn down_entries(entries: DownEntries<'_>) -> [BindGroupEntry<'_>; 2] {
         [
             BindGroupEntry {
                 binding: LEVEL_OUT,
@@ -786,7 +786,7 @@ pub mod present {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 1] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 1] {
         [BindGroupEntry {
             binding: WORLD,
             resource: BindingResource::TextureView(entries.world),
@@ -819,7 +819,7 @@ pub(crate) mod show {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 2] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 2] {
         [
             BindGroupEntry {
                 binding: SOURCE,
@@ -855,7 +855,7 @@ pub mod world_text_view {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 1] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 1] {
         [BindGroupEntry {
             binding: FRAME,
             resource: entries.frame.as_entire_binding(),
@@ -896,7 +896,7 @@ pub mod world_text_textures {
         )
     }
 
-    pub fn entries<'a>(entries: Entries<'a>) -> [BindGroupEntry<'a>; 4] {
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 4] {
         [
             BindGroupEntry {
                 binding: FONT_PAGE,

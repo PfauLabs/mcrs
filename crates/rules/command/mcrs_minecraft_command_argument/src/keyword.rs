@@ -18,11 +18,7 @@ impl<S> Argument<S> for GameModeArgument {
     type Value<'a> = GameMode;
     type Error = KeywordError;
 
-    fn parse<'a>(
-        &self,
-        reader: &mut Reader<'a>,
-        _: &S,
-    ) -> Result<GameMode, SyntaxError<KeywordError>> {
+    fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<GameMode, SyntaxError<KeywordError>> {
         let word = reader.read_unquoted();
         word.text(reader.input()).parse().map_err(|_| {
             SyntaxError::argument(KeywordError::GameModeInvalid(word), reader.cursor())
@@ -52,9 +48,9 @@ impl<S> Argument<S> for EntityAnchorArgument {
     type Value<'a> = LookAnchor;
     type Error = KeywordError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<LookAnchor, SyntaxError<KeywordError>> {
         let start = reader.cursor();
@@ -94,9 +90,9 @@ impl<S> Argument<S> for HeightmapArgument {
     type Value<'a> = HeightmapName;
     type Error = KeywordError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<HeightmapName, SyntaxError<KeywordError>> {
         let word = reader.read_unquoted();

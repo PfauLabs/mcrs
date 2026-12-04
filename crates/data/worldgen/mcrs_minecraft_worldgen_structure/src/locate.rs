@@ -164,7 +164,7 @@ mod tests {
         )
     }
 
-    fn spread_entry<'a>(set: SetId, placement: &'a StructurePlacement) -> LocatePlacement<'a> {
+    fn spread_entry(set: SetId, placement: &StructurePlacement) -> LocatePlacement<'_> {
         LocatePlacement {
             set,
             placement,

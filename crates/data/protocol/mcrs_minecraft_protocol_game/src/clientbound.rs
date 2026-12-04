@@ -833,7 +833,7 @@ pub struct ClientboundPlayerInfoRemove {
     pub players: Vec<Uuid>,
 }
 
-impl<'a> mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'a> {
+impl mcrs_minecraft_protocol::Encode for ClientboundPlayerInfoUpdate<'_> {
     fn encode(&self, mut w: impl Write) -> Result<()> {
         self.actions.into_bits().encode(&mut w)?;
 

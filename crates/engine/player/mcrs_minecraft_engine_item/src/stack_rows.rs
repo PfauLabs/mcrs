@@ -26,7 +26,7 @@ pub struct StackRows<'w, 's> {
     kinds: Query<'w, 's, &'static Kind>,
 }
 
-impl<'w, 's> StackRows<'w, 's> {
+impl<'w> StackRows<'w, '_> {
     #[must_use]
     pub fn kind(&self, stack: Entity) -> Option<Kind> {
         self.kinds.get(stack).ok().copied()

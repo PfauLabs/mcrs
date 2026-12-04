@@ -13,7 +13,7 @@ pub fn from_tag<'de, T: Deserialize<'de>>(tag: NbtTag) -> Result<T> {
     T::deserialize(tag)
 }
 
-impl<'de> IntoDeserializer<'de, Error> for NbtTag {
+impl IntoDeserializer<'_, Error> for NbtTag {
     type Deserializer = Self;
 
     fn into_deserializer(self) -> Self {

@@ -29,7 +29,7 @@ pub struct ChunkData<'a> {
 
 const BLOCKS_AND_BIOMES: [u8; 2000] = [0x80; 2000];
 
-impl<'a> Default for ChunkData<'a> {
+impl Default for ChunkData<'_> {
     fn default() -> Self {
         Self {
             heightmaps: vec![],
@@ -170,7 +170,7 @@ impl<'a> DecodeTrait<'a> for LightData<'a> {
     }
 }
 
-impl<'a> Default for LightData<'a> {
+impl Default for LightData<'_> {
     fn default() -> Self {
         Self {
             sky_light_mask: Cow::Borrowed(&[]),
@@ -412,7 +412,7 @@ impl ChunkSection {
     }
 }
 
-impl<'a> ChunkData<'a> {
+impl ChunkData<'_> {
     pub fn sections(
         &self,
         section_count: usize,

@@ -39,7 +39,7 @@ impl<S> Argument<S> for TimeArgument {
     type Value<'a> = i32;
     type Error = TimeError;
 
-    fn parse<'a>(&self, reader: &mut Reader<'a>, _: &S) -> Result<i32, SyntaxError<TimeError>> {
+    fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<i32, SyntaxError<TimeError>> {
         let value: f32 = reader.read_float()?;
         let unit = reader.read_unquoted();
         let per_unit = match unit.text(reader.input()) {

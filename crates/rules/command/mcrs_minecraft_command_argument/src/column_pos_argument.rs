@@ -27,9 +27,9 @@ impl<S> Argument<S> for ColumnPosArgument {
     type Value<'a> = ColumnCoordinates;
     type Error = CoordinatesError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<ColumnCoordinates, SyntaxError<CoordinatesError>> {
         let start = reader.cursor();

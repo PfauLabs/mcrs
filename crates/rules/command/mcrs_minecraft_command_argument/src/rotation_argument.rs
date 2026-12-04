@@ -10,9 +10,9 @@ impl<S> Argument<S> for RotationArgument {
     type Value<'a> = RotationValue;
     type Error = CoordinatesError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<RotationValue, SyntaxError<CoordinatesError>> {
         let start = reader.cursor();

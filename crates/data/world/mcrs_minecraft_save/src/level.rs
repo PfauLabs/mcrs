@@ -266,7 +266,7 @@ impl<'de> Deserialize<'de> for RuleValue {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         use serde::de::{Error, Visitor};
         struct Raw;
-        impl<'de> Visitor<'de> for Raw {
+        impl Visitor<'_> for Raw {
             type Value = RuleValue;
 
             fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

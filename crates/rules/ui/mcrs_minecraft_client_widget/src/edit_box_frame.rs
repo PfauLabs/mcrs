@@ -11,7 +11,7 @@ pub struct EditBoxFrame<'a, H = EditBoxHint<'a>> {
     pub highlight: EditBoxHighlight,
 }
 
-impl<'a, H> EditBoxFrame<'a, H> {
+impl<H> EditBoxFrame<'_, H> {
     #[must_use]
     pub const fn new(rect: GuiRect, now_ms: u64) -> Self {
         Self {

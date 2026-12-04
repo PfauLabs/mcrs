@@ -25,7 +25,7 @@ impl Vec3Argument {
         })
     }
 
-    pub fn suggest<'t, T>(&self, builder: &mut SuggestionBuilder<'t, '_, T>) {
+    pub fn suggest<T>(&self, builder: &mut SuggestionBuilder<'_, '_, T>) {
         suggest_coordinates(builder, |reader| {
             self.read(reader, Completeness::Partial).is_ok()
         });
@@ -36,9 +36,9 @@ impl<L> Argument<Source<'_, L>> for Vec3Argument {
     type Value<'a> = Coordinates;
     type Error = CoordinatesError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &Source<'_, L>,
     ) -> Result<Coordinates, SyntaxError<CoordinatesError>> {
         self.read(reader, Completeness::Full)

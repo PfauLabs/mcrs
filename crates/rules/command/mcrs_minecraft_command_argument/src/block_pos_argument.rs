@@ -14,7 +14,7 @@ impl BlockPosArgument {
         read_coordinates(reader, completeness, |reader, _| read_block(reader))
     }
 
-    pub fn suggest<'t, T>(builder: &mut SuggestionBuilder<'t, '_, T>) {
+    pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
         suggest_coordinates(builder, |reader| {
             Self::read(reader, Completeness::Partial).is_ok()
         });
@@ -25,9 +25,9 @@ impl<S> Argument<S> for BlockPosArgument {
     type Value<'a> = Coordinates;
     type Error = CoordinatesError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<Coordinates, SyntaxError<CoordinatesError>> {
         Self::read(reader, Completeness::Full)

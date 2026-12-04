@@ -172,7 +172,7 @@ impl<I: TextTypes, T: IntoText<I>> ops::AddAssign<T> for Text<I> {
     }
 }
 
-impl<'a, I: TextTypes> From<Text<I>> for Cow<'a, Text<I>> {
+impl<I: TextTypes> From<Text<I>> for Cow<'_, Text<I>> {
     fn from(value: Text<I>) -> Self {
         Cow::Owned(value)
     }

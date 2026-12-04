@@ -33,7 +33,7 @@ pub trait ArgumentSet<S> {
 pub struct BoolArgument;
 
 impl BoolArgument {
-    pub fn suggest<'t, T>(builder: &mut SuggestionBuilder<'t, '_, T>) {
+    pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
         builder.suggest_matching(["true", "false"], starts_with_ignore_case);
     }
 }
@@ -42,7 +42,7 @@ impl<S> Argument<S> for BoolArgument {
     type Value<'a> = bool;
     type Error = Infallible;
 
-    fn parse<'a>(&self, reader: &mut Reader<'a>, _: &S) -> Result<bool, SyntaxError<Infallible>> {
+    fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<bool, SyntaxError<Infallible>> {
         reader.read_bool()
     }
 }
@@ -155,7 +155,7 @@ impl<S, T: Number> Argument<S> for NumberArgument<T> {
     type Value<'a> = T;
     type Error = Infallible;
 
-    fn parse<'a>(&self, reader: &mut Reader<'a>, _: &S) -> Result<T, SyntaxError<Infallible>> {
+    fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<T, SyntaxError<Infallible>> {
         let start = reader.cursor();
         let value = T::read(reader)?;
         let error = if value < self.min {

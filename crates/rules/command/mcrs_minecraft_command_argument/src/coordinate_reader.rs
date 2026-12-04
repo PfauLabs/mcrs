@@ -151,8 +151,8 @@ pub(crate) fn read_coordinates(
     read_axes(reader, completeness, unread, axis).map(Coordinates::World)
 }
 
-pub(crate) fn suggest_coordinates<'t, T>(
-    builder: &mut SuggestionBuilder<'t, '_, T>,
+pub(crate) fn suggest_coordinates<T>(
+    builder: &mut SuggestionBuilder<'_, '_, T>,
     reads: impl Fn(&mut Reader<'_>) -> bool,
 ) {
     let remaining = builder.remaining();

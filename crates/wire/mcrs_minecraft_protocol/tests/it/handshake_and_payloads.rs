@@ -30,7 +30,7 @@ fn check<'a, P: Encode + Decode<'a> + PartialEq + std::fmt::Debug>(name: &str, e
     assert_eq!(encoded(&expected), bytes, "{name}");
 }
 
-fn handshake<'a>(host: &'a str, intent: Intent) -> ServerboundHandshake<'a> {
+fn handshake(host: &str, intent: Intent) -> ServerboundHandshake<'_> {
     ServerboundHandshake {
         protocol_version: VarInt(VERSION.protocol_version),
         server_address: Bounded(host),

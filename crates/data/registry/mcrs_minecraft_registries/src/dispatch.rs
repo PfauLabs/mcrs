@@ -56,7 +56,7 @@ impl<'de> DeserializeSeed<'de> for ArrayPayload {
     }
 }
 
-impl<'de> Visitor<'de> for ArrayPayload {
+impl Visitor<'_> for ArrayPayload {
     type Value = Vec<u8>;
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
@@ -174,7 +174,7 @@ impl Buffered {
     }
 }
 
-impl<'de, E: de::Error> IntoDeserializer<'de, E> for Buffered {
+impl<E: de::Error> IntoDeserializer<'_, E> for Buffered {
     type Deserializer = BufferedDeserializer<E>;
 
     fn into_deserializer(self) -> BufferedDeserializer<E> {

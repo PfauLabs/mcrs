@@ -9,9 +9,9 @@ impl<S> Argument<S> for SwizzleArgument {
     type Value<'a> = BVec3;
     type Error = CoordinatesError;
 
-    fn parse<'a>(
+    fn parse(
         &self,
-        reader: &mut Reader<'a>,
+        reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<BVec3, SyntaxError<CoordinatesError>> {
         let mut axes = BVec3::FALSE;

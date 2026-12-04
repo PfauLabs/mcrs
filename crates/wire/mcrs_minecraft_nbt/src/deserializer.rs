@@ -482,7 +482,7 @@ struct ArrayAccess<'a, R: Read + Seek, E: NbtEncoding> {
     variant: &'static str,
 }
 
-impl<'de, 'a, R: Read + Seek, E: NbtEncoding> de::EnumAccess<'de> for ArrayAccess<'a, R, E> {
+impl<'de, R: Read + Seek, E: NbtEncoding> de::EnumAccess<'de> for ArrayAccess<'_, R, E> {
     type Error = Error;
     type Variant = Self;
 

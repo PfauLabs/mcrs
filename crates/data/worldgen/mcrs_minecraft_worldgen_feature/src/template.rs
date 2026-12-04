@@ -182,14 +182,14 @@ impl TemplateManifest {
     }
 }
 
-pub fn data_markers<'a>(
-    markers: &'a [DataMarker],
+pub fn data_markers(
+    markers: &[DataMarker],
     position: IVec3,
     mirror: Mirror,
     rotation: Rotation,
     pivot: IVec3,
     clip: Option<BoundingBox>,
-) -> impl Iterator<Item = (IVec3, &'a str)> + 'a {
+) -> impl Iterator<Item = (IVec3, &str)> + '_ {
     markers
         .iter()
         .map(move |marker| {
