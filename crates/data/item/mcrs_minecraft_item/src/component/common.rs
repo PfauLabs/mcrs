@@ -13,7 +13,7 @@ use mcrs_minecraft_nbt::{from_tag, nbt_flag};
 use mcrs_minecraft_registries::{
     FromWire, Named, Namer, Ref, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
 };
-use serde::de::{DeserializeOwned, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor, value};
+use serde::de::{DeserializeOwned, Error as _, MapAccess, SeqAccess, Visitor, value};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -26,6 +26,8 @@ pub use mcrs_minecraft_core::codec::{
     unsigned_byte,
 };
 
+pub use crate::unit_map::deserialize_unit;
+pub use crate::unit_map::serialize_unit;
 use crate::wire::ordinal_enum_wire;
 use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
 pub use mcrs_minecraft_block_predicate::state_properties::ValueMatcher;
@@ -370,26 +372,6 @@ pub(crate) fn serialize_entries<K: Serialize, V: Serialize, S: Serializer>(
     s.collect_map(entries.iter().map(|(key, value)| (key, value)))
 }
 
-pub(crate) fn map_only<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
-    d: D,
-) -> Result<T, D::Error> {
-    struct MapOnly<T>(PhantomData<T>);
-
-    impl<'de, T: Deserialize<'de>> Visitor<'de> for MapOnly<T> {
-        type Value = T;
-
-        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("a map")
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<T, A::Error> {
-            T::deserialize(value::MapAccessDeserializer::new(map))
-        }
-    }
-
-    d.deserialize_map(MapOnly(PhantomData))
-}
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct TypedEntityData<R> {
     pub id: ResourceKeyBuf<R>,
@@ -475,29 +457,6 @@ impl<'de> Deserialize<'de> for NbtPredicate {
     }
 }
 
-pub fn serialize_unit<S: Serializer>(s: S) -> Result<S::Ok, S::Error> {
-    s.serialize_map(Some(0))?.end()
-}
-
-pub fn deserialize_unit<'de, D: Deserializer<'de>>(d: D) -> Result<(), D::Error> {
-    struct AnyMap;
-
-    impl<'de> Visitor<'de> for AnyMap {
-        type Value = ();
-
-        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-            f.write_str("a map")
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
-            while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
-            Ok(())
-        }
-    }
-
-    d.deserialize_map(AnyMap)
-}
-
 macro_rules! unit_component {
     ($($(#[$meta:meta])* $ty:ident),* $(,)?) => {$(
         $(#[$meta])*
@@ -507,13 +466,13 @@ macro_rules! unit_component {
 
         impl serde::Serialize for $ty {
             fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-                $crate::component::serialize_unit(s)
+                $crate::unit_map::serialize_unit(s)
             }
         }
 
         impl<'de> serde::Deserialize<'de> for $ty {
             fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                $crate::component::deserialize_unit(d).map(|()| $ty)
+                $crate::unit_map::deserialize_unit(d).map(|()| $ty)
             }
         }
     )*};

@@ -40,6 +40,7 @@ impl Sample for AdventureModePredicate {
                         ("components.minecraft:damage", INT_ID),
                     ]);
                     tags.extend(sample_matcher_tags());
+                    tags.extend(sample_container_tags());
                 }
                 tags
             }
@@ -81,7 +82,7 @@ impl Sample for AdventureModePredicate {
                     ),
                 ])),
                 nbt: Some(NbtPredicate(sample_compound())),
-                matchers: sample_matchers(),
+                matchers: sample_matchers_with_containers(),
             }])),
             AdventureModePredicate(CompactList(vec![
                 BlockPredicate {
@@ -190,11 +191,6 @@ fn sample_matcher_tags() -> Vec<(&'static str, u8)> {
             "predicates.minecraft:potion_contents.effects.size",
             COMPOUND_ID,
         ),
-        ("predicates.minecraft:container", COMPOUND_ID),
-        ("predicates.minecraft:container.items", COMPOUND_ID),
-        ("predicates.minecraft:container.items.contains", LIST_ID),
-        ("predicates.minecraft:container.items.size", INT_ID),
-        ("predicates.minecraft:bundle_contents", COMPOUND_ID),
         ("predicates.minecraft:firework_explosion", COMPOUND_ID),
         ("predicates.minecraft:firework_explosion.shape", STRING_ID),
         (
@@ -248,6 +244,17 @@ fn sample_matcher_tags() -> Vec<(&'static str, u8)> {
         ("predicates.minecraft:trim.pattern", LIST_ID),
         ("predicates.minecraft:jukebox_playable", COMPOUND_ID),
         ("predicates.minecraft:jukebox_playable.song", STRING_ID),
+    ]
+}
+
+fn sample_container_tags() -> Vec<(&'static str, u8)> {
+    use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, LIST_ID};
+    vec![
+        ("predicates.minecraft:container", COMPOUND_ID),
+        ("predicates.minecraft:container.items", COMPOUND_ID),
+        ("predicates.minecraft:container.items.contains", LIST_ID),
+        ("predicates.minecraft:container.items.size", INT_ID),
+        ("predicates.minecraft:bundle_contents", COMPOUND_ID),
     ]
 }
 
@@ -319,18 +326,6 @@ fn sample_matchers() -> DataComponentMatchers {
                         size: Some(MinMaxBounds::ANY),
                     }),
                 }),
-                ComponentPredicate::Container(ContainerPredicate {
-                    items: Some(CollectionPredicate {
-                        contains: Some(vec![ItemPredicate {
-                            items: Some(one_set("apple")),
-                            count: at_least(2),
-                            ..Default::default()
-                        }]),
-                        count: None,
-                        size: Some(exactly(3)),
-                    }),
-                }),
-                ComponentPredicate::BundleContents(ContainerPredicate::default()),
                 ComponentPredicate::FireworkExplosion(FireworkPredicate {
                     shape: Some(FireworkShape::Star),
                     has_twinkle: Some(true),
@@ -407,6 +402,35 @@ fn sample_matchers() -> DataComponentMatchers {
             .collect(),
         ),
     }
+}
+
+fn sample_matchers_with_containers() -> DataComponentMatchers {
+    let mut matchers = sample_matchers();
+    let containers = [
+        ComponentPredicate::Container(ContainerPredicate {
+            items: Some(CollectionPredicate {
+                contains: Some(vec![ItemPredicate {
+                    items: Some(one_set("apple")),
+                    count: MinMaxBounds {
+                        min: Some(2),
+                        max: None,
+                    },
+                    ..Default::default()
+                }]),
+                count: None,
+                size: Some(MinMaxBounds {
+                    min: Some(3),
+                    max: Some(3),
+                }),
+            }),
+        }),
+        ComponentPredicate::BundleContents(ContainerPredicate::default()),
+    ];
+    matchers
+        .predicates
+        .0
+        .extend(containers.map(ComponentPredicateEntry::Typed));
+    matchers
 }
 
 macro_rules! predicate_newtype_samples {

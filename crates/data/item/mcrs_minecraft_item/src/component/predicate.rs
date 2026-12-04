@@ -22,13 +22,15 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::common::{
-    CompactList, EquipmentSlotGroup, MinMaxBounds, NbtPredicate, deserialize_unit, map_only,
-    serialize_entries, serialize_unit,
+    CompactList, EquipmentSlotGroup, MinMaxBounds, NbtPredicate, serialize_entries,
 };
 use crate::component::fireworks::FireworkShape;
 use crate::component::scalar::{named_record_codec, record_codec};
 use crate::data_component_type_keys::DataComponentType;
+use crate::map_only::map_only;
 use crate::patch::ComponentMap;
+use crate::unit_map::deserialize_unit;
+use crate::unit_map::serialize_unit;
 use mcrs_minecraft_entity_attribute::ModifierOperation;
 
 use crate::Text;

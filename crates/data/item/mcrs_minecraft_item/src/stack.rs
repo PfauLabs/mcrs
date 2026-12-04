@@ -7,7 +7,7 @@ use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 use serde::de::{Error as _, MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::component::common::map_only;
+use crate::map_only::map_only;
 use crate::patch::ComponentPatch;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::Wire;
@@ -92,13 +92,6 @@ impl<'de> Deserialize<'de> for ItemStackValue<Named> {
 
 #[derive(Clone, Debug, PartialEq, Resolve, mcrs_minecraft_registries::FromWire)]
 pub struct Template<M: Refs = Resolved>(pub ItemStackValue<M>);
-
-impl<M: Refs> mcrs_minecraft_text::TextTypes for Template<M> {
-    type EntityKey = M::Id<mcrs_minecraft_entity::entity_type_keys::EntityType>;
-    type Dialog = crate::dialog::DialogRef<M>;
-}
-
-impl mcrs_minecraft_text::TextSerde for Template<Named> {}
 
 #[derive(Serialize, Deserialize)]
 struct TemplateRepr {

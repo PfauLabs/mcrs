@@ -51,9 +51,11 @@ pub mod hash_ops;
 pub mod inventory;
 mod item_hover_map;
 pub mod kind;
+mod map_only;
 pub mod patch;
 pub mod recipe;
 pub mod stack;
+mod unit_map;
 mod wire;
 
 pub use component::*;
