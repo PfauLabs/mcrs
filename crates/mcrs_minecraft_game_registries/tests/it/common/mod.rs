@@ -9,11 +9,11 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
 use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
 use mcrs_minecraft_engine_registries::RegistryLoadPlugin;
-use mcrs_minecraft_engine_registries::test_corpus;
 use mcrs_minecraft_fixtures::vanilla_dir;
 use mcrs_minecraft_game_registries::registry_load::{
     RegistryLoadError, load_registries, test_additions,
 };
+use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_registries::{Namer, Registries, RegistryAdditions, Resolve};

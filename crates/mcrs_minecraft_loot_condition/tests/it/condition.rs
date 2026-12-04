@@ -1,10 +1,10 @@
 use std::num::NonZeroU8;
 
 use glam::DVec3;
-use mcrs_minecraft_engine_registries::test_corpus;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_environment::{AttributeType, AttributeValue};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_component::{
     Count, Damage, EnchantmentId, EnchantmentLevel, Enchantments, Kind,
@@ -26,7 +26,7 @@ use mcrs_voxel::BlockStateId;
 
 use crate::host::{Mob, Mobs};
 use crate::number_provider::{VANILLA, inputs};
-use mcrs_minecraft_engine_registries::test_item_table;
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 
 pub fn condition(json: &str) -> Condition {
     let mut baker = ConditionBaker::new(&test_corpus().0.0, test_registries(), &VANILLA);

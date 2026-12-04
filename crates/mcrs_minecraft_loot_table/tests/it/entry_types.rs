@@ -10,7 +10,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::fixture::{context, exact_stacks, item, names, state, stream, tool};
 use crate::loot_tables::{ADDED, CHAIN, added_table, roll_with_stream};
-use mcrs_minecraft_engine_registries::test_item_table;
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 
 fn stick(count: u8) -> (String, u8) {
     ("minecraft:stick".to_owned(), count)

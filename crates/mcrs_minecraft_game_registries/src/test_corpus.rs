@@ -15,8 +15,8 @@ use mcrs_minecraft_block::definition::{
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS;
 
-use mcrs_minecraft_game_registries::loaded_items::items_from_files;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
+use crate::loaded_items::items_from_files;
+use crate::registry_load::test_registries;
 use mcrs_minecraft_item_table::ItemTable;
 
 pub fn test_corpus() -> &'static (Blocks, Items) {

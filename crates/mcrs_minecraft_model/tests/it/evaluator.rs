@@ -1,6 +1,6 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_engine_registries::test_item_table;
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::ArgbColor;

@@ -3,12 +3,12 @@ use std::iter;
 use std::sync::LazyLock;
 
 use glam::DVec3;
-use mcrs_minecraft_engine_registries::test_item_table;
 use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_game_registries::registry_load::{
     load_registries, test_additions, test_packs, test_registries,
 };
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{
     AttributeId, AttributeModifier, AttributeModifiers, Count, Damage, SlotGroup,
 };

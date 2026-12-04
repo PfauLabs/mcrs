@@ -13,7 +13,7 @@ use mcrs_minecraft_engine_edge::SessionConnection;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player::ClientOnGround;
 use mcrs_minecraft_engine_player::player_network_id;
-use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
 };
@@ -33,6 +33,7 @@ use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind, ModifierOperation,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_game_rule::GameRule;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;

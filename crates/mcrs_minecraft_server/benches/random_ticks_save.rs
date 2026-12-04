@@ -19,7 +19,6 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
-use mcrs_minecraft_engine_registries::test_corpus;
 use mcrs_minecraft_engine_world::palette::{ChunkBlocks, section_states};
 use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
@@ -27,6 +26,7 @@ use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_engine_world::world::storage::section::{SectionBundle, SectionIndex};
 use mcrs_minecraft_engine_world::world::storage::view::WorldViewMut;
+use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_region_disk::CorpusBlockStates;
 use mcrs_minecraft_simulation::{

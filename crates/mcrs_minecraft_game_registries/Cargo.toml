@@ -17,7 +17,11 @@ required-features = ["test-support"]
 
 [features]
 default = []
-test-support = ["dep:mcrs_minecraft_fixtures", "dep:mcrs_minecraft_worldgen"]
+test-support = [
+    "dep:mcrs_minecraft_fixtures",
+    "dep:mcrs_minecraft_worldgen",
+    "mcrs_minecraft_item/bevy",
+]
 
 [dependencies]
 mcrs_minecraft_resource.workspace = true

@@ -9,13 +9,14 @@ use mcrs_minecraft_engine_host::{BirthClockPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player::TeleportState;
 use mcrs_minecraft_engine_player::{Effect, PlayerFileState};
-use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{ColumnVersion, PacketPayload};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::world::storage::column::ColumnPos;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{
     AttackAnimation, Count, InteractAnimation, Kind, PiercingWeapon, SwingAnimation, SwingKind,
 };

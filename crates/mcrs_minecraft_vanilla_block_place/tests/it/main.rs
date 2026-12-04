@@ -8,7 +8,7 @@ use mcrs_minecraft_vanilla_block_place::{Click, Spot, placed_state, replaceable}
 use mcrs_voxel::BlockStateId;
 
 fn blocks() -> &'static Blocks {
-    &mcrs_minecraft_engine_registries::test_corpus().0
+    &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
 }
 
 fn block(name: &str) -> Id<Block> {

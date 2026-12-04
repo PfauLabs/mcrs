@@ -5,8 +5,6 @@ mod log_diagnostics;
 mod read_packet_stack;
 mod registry_load_plugin;
 mod registry_snapshot;
-#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-mod test_corpus;
 
 pub use item_definitions::{ItemLoadError, load_item_definitions, load_items};
 pub use read_packet_stack::read_packet_stack;
@@ -17,5 +15,3 @@ pub use registry_snapshot::{
     RegistriesNotInstalled, RegistrySnapshot, apply_registries, extract_registries,
     install_item_table, install_registries,
 };
-#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-pub use test_corpus::{test_corpus, test_item_table};

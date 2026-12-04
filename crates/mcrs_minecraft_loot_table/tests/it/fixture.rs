@@ -3,10 +3,10 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_engine_registries::{test_corpus, test_item_table};
 use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{AttributeValue, WorldClock};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_component::{Count, EnchantmentId, EnchantmentLevel, Enchantments, Kind};

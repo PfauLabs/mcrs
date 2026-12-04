@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_player::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player::load_player;
 use mcrs_minecraft_engine_player::write_player;
 use mcrs_minecraft_engine_registries::RegistriesNotInstalled;
-use mcrs_minecraft_engine_registries::test_item_table;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
@@ -23,6 +22,7 @@ use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;

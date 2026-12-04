@@ -8,15 +8,14 @@ use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{Blocks, build_block_definitions};
 use mcrs_minecraft_engine_columns::ColumnStreams;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_registries::{
-    install_item_table, install_registries, test_corpus, test_item_table,
-};
+use mcrs_minecraft_engine_registries::{install_item_table, install_registries};
 use mcrs_minecraft_engine_world::block_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::palette::air_section;
 use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::uuid::Uuid;

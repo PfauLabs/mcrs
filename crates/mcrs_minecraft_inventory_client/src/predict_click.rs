@@ -259,8 +259,8 @@ fn claim(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_engine_registries::test_item_table;
     use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_game_registries::test_corpus::test_item_table;
     use mcrs_minecraft_item_component::Count;
 
     use super::*;

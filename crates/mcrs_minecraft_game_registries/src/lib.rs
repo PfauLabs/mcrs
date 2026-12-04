@@ -39,6 +39,8 @@ mod registry_load_error;
 pub mod registry_names;
 pub mod sulfur_cube_archetype;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
+pub mod test_corpus;
+#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod test_registries;
 pub mod test_types;
 pub mod variant;

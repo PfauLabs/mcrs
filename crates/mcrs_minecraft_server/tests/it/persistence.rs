@@ -17,7 +17,7 @@ use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
 use mcrs_minecraft_chat_server::ChatPlugin;
 use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_item::{ItemPersistencePlugin, Slots};
-use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_server::{Placement, ShutdownRequest};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
@@ -35,6 +35,7 @@ use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_game_registries::dimension::Dimensions;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;

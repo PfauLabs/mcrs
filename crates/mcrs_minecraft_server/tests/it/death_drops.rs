@@ -11,11 +11,12 @@ use mcrs_minecraft_engine_entity_motion::MotionId;
 use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
 use mcrs_minecraft_engine_item::{Dropped, Slots};
-use mcrs_minecraft_engine_registries::{install_item_table, test_item_table};
+use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, PacketPayload, PersistedRegistry, PersistedSnapshot,
 };
 use mcrs_minecraft_engine_world::game_rules::GameRules;
+use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_game_rule::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_component::{Count, Kind};

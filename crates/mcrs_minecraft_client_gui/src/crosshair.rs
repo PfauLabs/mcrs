@@ -516,7 +516,7 @@ mod tests {
         use GameMode::*;
         use Indicator::*;
         use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemPlugin};
-        use mcrs_minecraft_engine_registries::test_item_table;
+        use mcrs_minecraft_game_registries::test_corpus::test_item_table;
         use mcrs_minecraft_item_component::{Count, Kind};
         use mcrs_minecraft_item_stack::ItemStack;
 

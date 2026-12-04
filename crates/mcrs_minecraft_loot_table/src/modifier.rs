@@ -485,8 +485,8 @@ fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
 mod tests {
     use super::*;
     use crate::item_rules::ItemRules;
-    use mcrs_minecraft_engine_registries::{test_corpus, test_item_table};
     use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
     use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;

@@ -792,7 +792,7 @@ mod tests {
     }
 
     fn glowstone() -> BlockStateId {
-        mcrs_minecraft_engine_registries::test_corpus()
+        mcrs_minecraft_game_registries::test_corpus::test_corpus()
             .0
             .0
             .default_state("minecraft:glowstone")
@@ -839,7 +839,11 @@ mod tests {
             .add_message::<ColumnChange>()
             .insert_resource(store)
             .insert_resource(queue)
-            .insert_resource(mcrs_minecraft_engine_registries::test_corpus().0.clone())
+            .insert_resource(
+                mcrs_minecraft_game_registries::test_corpus::test_corpus()
+                    .0
+                    .clone(),
+            )
             .insert_resource(light_colours([255, 64, 0]))
             .insert_resource(BricksPerFrame(
                 LightVolumePlugin::default().bricks_per_frame,
