@@ -1,28 +1,12 @@
 use mcrs_minecraft_core::codec::{Bounded, is_default};
-use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, STRING_ID};
 use serde::{Deserialize, Serialize};
 
 use crate::component::common::{ordinal_enum, transparent_newtype};
 use crate::component::registry_ref::null_as_default;
 use crate::component::scalar::record_codec;
-use crate::harness::Sample;
 use crate::wire::ordinal_enum_wire;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;
-
-macro_rules! enum_samples {
-    ($($ty:ident),* $(,)?) => {$(
-        impl Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                vec![("", STRING_ID)]
-            }
-
-            fn samples() -> Vec<Self> {
-                Self::ALL.to_vec()
-            }
-        }
-    )*};
-}
 
 macro_rules! sparse_enum {
     ($name:ident { $($variant:ident = $id:literal),* $(,)? }) => {
@@ -41,8 +25,6 @@ macro_rules! sparse_enum {
                 }
             }
         }
-
-        enum_samples!($name);
     };
 }
 
@@ -92,20 +74,6 @@ ordinal_enum! {
         LightGray, Cyan, Purple, Blue, Brown, Green, Red, Black,
     }
 }
-
-enum_samples!(
-    Rarity,
-    MapPostProcessing,
-    SwingAnimationKind,
-    FoxVariant,
-    AxolotlVariant,
-    SalmonSize,
-    ParrotVariant,
-    MooshroomVariant,
-    LlamaVariant,
-    HorseVariant,
-    DyeColor
-);
 
 sparse_enum!(RabbitVariant {
     Brown = 0,
@@ -166,33 +134,6 @@ pub struct SwingAnimation {
 }
 
 record_codec!(SwingAnimation);
-
-impl Sample for SwingAnimation {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID)];
-        if !is_default(&self.kind) {
-            tags.push(("type", STRING_ID));
-        }
-        if !is_default(&self.duration) {
-            tags.push(("duration", INT_ID));
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            SwingAnimation::default(),
-            SwingAnimation {
-                kind: SwingAnimationKind::Stab,
-                duration: Bounded(10),
-            },
-            SwingAnimation {
-                kind: SwingAnimationKind::None,
-                duration: Bounded(0),
-            },
-        ]
-    }
-}
 
 transparent_newtype! {
     AttackAnimation(SwingAnimation) => [Clone, Copy, Debug, PartialEq, Eq, Hash, Encode, Decode],

@@ -39,6 +39,7 @@ pub mod registry_keys;
 pub mod trim_material_keys;
 #[rustfmt::skip]
 pub mod trim_pattern_keys;
+#[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 #[expect(
     clippy::panic,

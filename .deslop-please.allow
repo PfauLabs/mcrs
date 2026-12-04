@@ -168,7 +168,7 @@ module-cycle mcrs_minecraft_game_registries::dimension,mcrs_minecraft_game_regis
 module-cycle mcrs_minecraft_game_rule::invalid_game_rule_value,mcrs_minecraft_game_rule::preset
 module-cycle mcrs_minecraft_goal_world::goal_world,mcrs_minecraft_goal_world::straight_route
 module-cycle mcrs_minecraft_inventory_click::drag_click,mcrs_minecraft_inventory_click::stays_in_drag
-module-cycle mcrs_minecraft_item::component,mcrs_minecraft_item::dialog,mcrs_minecraft_item::harness,mcrs_minecraft_item::patch,mcrs_minecraft_item::registry_keys,mcrs_minecraft_item::stack
+module-cycle mcrs_minecraft_item::component,mcrs_minecraft_item::dialog,mcrs_minecraft_item::patch,mcrs_minecraft_item::stack
 module-cycle mcrs_minecraft_item_stack::array_serializer,mcrs_minecraft_item_stack::node_serializer
 module-cycle mcrs_minecraft_item_stack::check_saved_form,mcrs_minecraft_item_stack::nbt_depth,mcrs_minecraft_item_stack::saved,mcrs_minecraft_item_stack::saved_form,mcrs_minecraft_item_stack::saved_sink,mcrs_minecraft_item_stack::tag_sink
 module-cycle mcrs_minecraft_item_stack::shape_skip,mcrs_minecraft_item_stack::skip_value,mcrs_minecraft_item_stack::wire,mcrs_minecraft_item_stack::wire_scan,mcrs_minecraft_item_stack::wire_value
@@ -223,6 +223,7 @@ shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
 shallow-module mcrs_minecraft_gui_primitives
 shallow-module mcrs_minecraft_gui_scene
+shallow-module mcrs_minecraft_item::harness
 shallow-module mcrs_minecraft_item_entity
 shallow-module mcrs_minecraft_menu_geometry
 shallow-module mcrs_minecraft_numeric
@@ -240,6 +241,7 @@ tangle mcrs_minecraft_entity_model::bake::check_chains,mcrs_minecraft_entity_mod
 tangle mcrs_minecraft_entity_render::entity_assets::EntityAssets,mcrs_minecraft_entity_render::entity_assets_build::add_equipment,mcrs_minecraft_entity_render::entity_assets_build::add_kinds,mcrs_minecraft_entity_render::variant_source::VARIANT_REGISTRIES,mcrs_minecraft_entity_render::variant_source::VariantRegistry,mcrs_minecraft_entity_render::variant_source::add_variants
 tangle mcrs_minecraft_environment::operation::Argument,mcrs_minecraft_environment::operation::Operation,mcrs_minecraft_environment::operation::argb_with_rgb,mcrs_minecraft_environment::operation::boolean,mcrs_minecraft_environment::operation::float,mcrs_minecraft_environment::operation::int,mcrs_minecraft_environment::operation::interpolate_value,mcrs_minecraft_environment::operation::rgb_channels
 tangle mcrs_minecraft_falling_block::fall::Fall,mcrs_minecraft_falling_block::landing_site::LandingSite,mcrs_minecraft_falling_block::target_cell::TargetCell
+tangle mcrs_minecraft_item::component::predicate::ContainerPredicate,mcrs_minecraft_item::component::predicate::ItemPredicate,mcrs_minecraft_item::harness::predicate::sample_matchers
 tangle mcrs_minecraft_item_stack::hashed_stack::HashedStack,mcrs_minecraft_item_stack::hashed_wire::read_hashed
 tangle mcrs_minecraft_item_stack::shape_skip::ShapeSkip,mcrs_minecraft_item_stack::skip_value::block_predicate,mcrs_minecraft_item_stack::skip_value::consume_effect,mcrs_minecraft_item_stack::skip_value::damage_reduction,mcrs_minecraft_item_stack::skip_value::effect_details,mcrs_minecraft_item_stack::skip_value::filterable,mcrs_minecraft_item_stack::skip_value::kinetic_condition,mcrs_minecraft_item_stack::skip_value::resolvable,mcrs_minecraft_item_stack::skip_value::sign_messages,mcrs_minecraft_item_stack::skip_value::skip_value,mcrs_minecraft_item_stack::skip_value::sound,mcrs_minecraft_item_stack::skip_value::state_property,mcrs_minecraft_item_stack::wire_scan::scan_patch,mcrs_minecraft_item_stack::wire_scan::scan_template,mcrs_minecraft_item_stack::wire_scan::skip_component_map,mcrs_minecraft_item_stack::wire_scan::skip_prefixed_value
 tangle mcrs_minecraft_item_stack::wire::read_bare_value,mcrs_minecraft_item_stack::wire::read_patch,mcrs_minecraft_item_stack::wire::read_prefixed_value,mcrs_minecraft_item_stack::wire_value::Reader,mcrs_minecraft_item_stack::wire_value::read_flat_value,mcrs_minecraft_item_stack::wire_value::read_value_at
@@ -311,6 +313,7 @@ wide-directory crates/mcrs_minecraft_inventory_client/src/
 wide-directory crates/mcrs_minecraft_inventory_server/src/
 wide-directory crates/mcrs_minecraft_item/src/
 wide-directory crates/mcrs_minecraft_item/src/component/
+wide-directory crates/mcrs_minecraft_item/src/harness/
 wide-directory crates/mcrs_minecraft_item_component/src/
 wide-directory crates/mcrs_minecraft_item_stack/src/
 wide-directory crates/mcrs_minecraft_item_tooltip/src/

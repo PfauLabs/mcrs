@@ -1,17 +1,12 @@
 use mcrs_minecraft_core::codec::default_true;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
-use std::sync::Arc;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, STRING_ID};
-use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
-use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
-use mcrs_minecraft_sound::{Sound, SoundEventValue};
+use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
+use mcrs_minecraft_sound::Sound;
 use serde::{Deserialize, Serialize};
 
 use crate::component::registry_ref::null_as_default;
-use crate::harness::Sample;
-use crate::harness::{list_set, one_set, tag_set};
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;
@@ -176,66 +171,6 @@ impl<M: Refs> Equippable<M> {
             can_be_sheared: false,
             shearing_sound: None,
         }
-    }
-}
-
-impl Sample for Equippable {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID), ("slot", STRING_ID)];
-        if self.asset_id.is_some() {
-            tags.push(("asset_id", STRING_ID));
-        }
-        if !self.dispensable {
-            tags.push(("dispensable", BYTE_ID));
-        }
-        if self.can_be_sheared {
-            tags.push(("can_be_sheared", BYTE_ID));
-        }
-        match &self.shearing_sound {
-            Some(Ref::Inline(event)) if event.range.is_some() => tags.extend([
-                ("shearing_sound", COMPOUND_ID),
-                ("shearing_sound.sound_id", STRING_ID),
-                ("shearing_sound.range", FLOAT_ID),
-            ]),
-            Some(Ref::Inline(_)) => tags.push(("shearing_sound", COMPOUND_ID)),
-            Some(Ref::Id(_)) => tags.push(("shearing_sound", STRING_ID)),
-            None => {}
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            Equippable::new(EquipmentSlot::Head),
-            Equippable {
-                slot: EquipmentSlot::OffHand,
-                equip_sound: Some(Ref::Id(SoundEvent::ItemArmorEquipIron.id())),
-                asset_id: Some(rl!("minecraft:iron").to_buf()),
-                camera_overlay: Some(rl!("minecraft:misc/pumpkinblur").to_buf()),
-                allowed_entities: Some(list_set(&["zombie", "pig"])),
-                dispensable: false,
-                swappable: false,
-                damage_on_hurt: false,
-                equip_on_interact: true,
-                can_be_sheared: true,
-                shearing_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
-                    sound_id: rl!("mcrs:snip").to_buf(),
-                    range: Some(3.5),
-                }))),
-            },
-            Equippable {
-                allowed_entities: Some(tag_set("skeletons")),
-                ..Equippable::new(EquipmentSlot::Saddle)
-            },
-            Equippable {
-                equip_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
-                    sound_id: rl!("mcrs:equip").to_buf(),
-                    range: None,
-                }))),
-                allowed_entities: Some(one_set("pig")),
-                ..Equippable::new(EquipmentSlot::Body)
-            },
-        ]
     }
 }
 

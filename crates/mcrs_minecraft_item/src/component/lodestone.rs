@@ -1,12 +1,10 @@
 use mcrs_minecraft_core::codec::default_true;
 use mcrs_minecraft_dimension::Dimension;
-use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, INT_ARRAY_ID, STRING_ID};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_voxel::BlockPos;
 use serde::{Deserialize, Serialize};
 
 use crate::component::common::IntArray;
-use crate::harness::Sample;
 use mcrs_minecraft_wire::{Decode, Encode};
 
 mod pos {
@@ -47,33 +45,5 @@ impl Default for LodestoneTracker {
             target: None,
             tracked: true,
         }
-    }
-}
-
-impl Sample for LodestoneTracker {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID)];
-        if self.target.is_some() {
-            tags.extend([
-                ("target", COMPOUND_ID),
-                ("target.dimension", STRING_ID),
-                ("target.pos", INT_ARRAY_ID),
-                ("tracked", BYTE_ID),
-            ]);
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            LodestoneTracker::default(),
-            LodestoneTracker {
-                target: Some(GlobalPos {
-                    dimension: mcrs_minecraft_dimension::dimension_keys::THE_NETHER.into(),
-                    pos: BlockPos::new(1, -2, 3),
-                }),
-                tracked: false,
-            },
-        ]
     }
 }

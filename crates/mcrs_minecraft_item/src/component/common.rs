@@ -516,16 +516,6 @@ macro_rules! unit_component {
                 $crate::component::deserialize_unit(d).map(|()| $ty)
             }
         }
-
-        impl $crate::harness::Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                vec![("", mcrs_minecraft_nbt::COMPOUND_ID)]
-            }
-
-            fn samples() -> Vec<Self> {
-                vec![$ty]
-            }
-        }
     )*};
 }
 pub(crate) use unit_component;
@@ -535,16 +525,6 @@ macro_rules! transparent_newtype {
         #[derive($($derive,)* Serialize, Deserialize)]
         #[serde(transparent)]
         pub struct $ty(pub $inner);
-
-        impl $crate::harness::Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                self.0.nbt_tags()
-            }
-
-            fn samples() -> Vec<Self> {
-                <$inner>::samples().into_iter().map($ty).collect()
-            }
-        }
     )*};
 }
 pub(crate) use transparent_newtype;

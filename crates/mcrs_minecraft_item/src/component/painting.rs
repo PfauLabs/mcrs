@@ -1,12 +1,10 @@
 use mcrs_minecraft_core::codec::Bounded;
-use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
+use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
 use crate::component::common::WireRef;
-use crate::harness::Sample;
-use crate::harness::entry;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;
@@ -39,16 +37,6 @@ pub struct PaintingVariantValue<M: Refs = Resolved> {
 pub struct PaintingVariant<M: Refs = Resolved>(
     pub WireRef<M, PaintingVariantValue, PaintingVariantValue<M>>,
 );
-
-impl Sample for PaintingVariant {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", mcrs_minecraft_nbt::STRING_ID)]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![PaintingVariant(WireRef(Ref::Id(entry("kebab"))))]
-    }
-}
 
 impl Encode for PaintingVariantValue<Wire> {
     fn encode(&self, mut w: impl Write) -> Result<()> {

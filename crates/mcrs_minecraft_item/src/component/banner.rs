@@ -1,13 +1,8 @@
-use std::sync::Arc;
-
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::rl;
 use serde::{Deserialize, Serialize};
 
 use crate::component::enums::DyeColor;
-use crate::harness::Sample;
-use crate::harness::entry;
 use mcrs_minecraft_wire::{Decode, Encode};
 
 #[registry_value]
@@ -41,28 +36,3 @@ pub struct BannerLayer<M: Refs = Resolved> {
 )]
 #[serde(transparent)]
 pub struct BannerPatterns<M: Refs = Resolved>(pub Vec<BannerLayer<M>>);
-
-impl Sample for BannerPatterns {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", mcrs_minecraft_nbt::LIST_ID)]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            BannerPatterns::default(),
-            BannerPatterns(vec![
-                BannerLayer {
-                    pattern: Ref::Id(entry("creeper")),
-                    color: DyeColor::Red,
-                },
-                BannerLayer {
-                    pattern: Ref::Inline(Arc::new(BannerPattern {
-                        asset_id: rl!("mcrs:x").to_buf(),
-                        translation_key: "block.mcrs.banner.x".into(),
-                    })),
-                    color: DyeColor::LightBlue,
-                },
-            ]),
-        ]
-    }
-}

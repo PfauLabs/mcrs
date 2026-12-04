@@ -1,45 +1,33 @@
 use mcrs_minecraft_core::codec::{self, NonNegativeInt, PositiveInt, float_value, int_value};
-use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, INT_ID};
 use serde::de::Error as _;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::common::RgbInt;
-use crate::harness::Sample;
 use crate::wire::var_int_wire;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt, ensure};
 use std::io::Write;
 
 macro_rules! var_int_newtype {
-    ($($(#[$meta:meta])* $ty:ident($(#[$field:meta])* $inner:ty) [$($sample:expr),+ $(,)?]),* $(,)?) => {$(
+    ($($(#[$meta:meta])* $ty:ident($(#[$field:meta])* $inner:ty)),* $(,)?) => {$(
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
         #[serde(transparent)]
         pub struct $ty($(#[$field])* pub $inner);
-
-        impl Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                vec![("", INT_ID)]
-            }
-
-            fn samples() -> Vec<Self> {
-                vec![$($ty($sample)),+]
-            }
-        }
     )*};
 }
 
 var_int_newtype! {
     #[derive(Default)]
-    MaxStackSize(codec::Bounded<1, 99, 64>) [codec::Bounded(64), codec::Bounded(1), codec::Bounded(99)],
-    MaxDamage(PositiveInt) [codec::Bounded(1), codec::Bounded(1561), codec::Bounded(i32::MAX)],
-    Damage(NonNegativeInt) [codec::Bounded(0), codec::Bounded(300)],
-    RepairCost(NonNegativeInt) [codec::Bounded(0), codec::Bounded(5), codec::Bounded(i32::MAX)],
-    OminousBottleAmplifier(codec::Bounded<0, 4, 0>) [codec::Bounded(0), codec::Bounded(4)],
+    MaxStackSize(codec::Bounded<1, 99, 64>),
+    MaxDamage(PositiveInt),
+    Damage(NonNegativeInt),
+    RepairCost(NonNegativeInt),
+    OminousBottleAmplifier(codec::Bounded<0, 4, 0>),
     #[derive(Default)]
-    MapId(#[serde(deserialize_with = "int_value")] i32) [0, 12345, -1],
+    MapId(#[serde(deserialize_with = "int_value")] i32),
     #[derive(Default, Encode, Decode)]
-    DyedColor(RgbInt) [RgbInt(0), RgbInt(0xFF0000), RgbInt(-6265536)],
+    DyedColor(RgbInt),
 }
 
 macro_rules! record_codec {
@@ -123,20 +111,6 @@ macro_rules! var_int_record {
         }
 
         record_codec!($ty);
-
-        impl Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                vec![("", COMPOUND_ID), (stringify!($field), INT_ID)]
-            }
-
-            fn samples() -> Vec<Self> {
-                vec![
-                    $ty { $field: codec::Bounded(1) },
-                    $ty { $field: codec::Bounded(15) },
-                    $ty { $field: codec::Bounded(i32::MAX) },
-                ]
-            }
-        }
     )*};
 }
 
@@ -189,45 +163,12 @@ macro_rules! float_newtype {
                     .map_err(D::Error::custom)
             }
         }
-
-        impl Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                vec![("", FLOAT_ID)]
-            }
-
-            fn samples() -> Vec<Self> {
-                vec![$ty(0.0), $ty(0.5), $ty(1.0)]
-            }
-        }
     )*};
 }
 
 float_newtype! {
     MinimumAttackCharge [0.0, 1.0] |n| format!("Value must be within range [0.0;1.0]: {n:?}"),
     PotionDurationScale [0.0, f32::MAX] |n| format!("Value must be non-negative: {n:?}"),
-}
-
-impl Sample for AdditionalTradeCost {
-    fn samples() -> Vec<Self> {
-        vec![
-            AdditionalTradeCost(0),
-            AdditionalTradeCost(300),
-            AdditionalTradeCost(-1),
-        ]
-    }
-}
-
-impl Sample for EnchantmentGlintOverride {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", BYTE_ID)]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            EnchantmentGlintOverride(true),
-            EnchantmentGlintOverride(false),
-        ]
-    }
 }
 
 var_int_wire!(

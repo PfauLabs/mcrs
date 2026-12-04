@@ -1,20 +1,14 @@
 use mcrs_minecraft_core::codec::{self, NonNegativeInt, default_true, is_default};
 use mcrs_minecraft_entity::damage_type::DamageType;
-use std::sync::Arc;
 
-use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_sound::Sound;
-use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
 use serde::{Deserialize, Serialize};
 
 use crate::component::consume::{
     float_default, is_one, is_zero, non_negative_float, one, positive_float, zero,
 };
-use crate::harness::Sample;
-use crate::harness::{list_set, one_set, tag_set};
 use mcrs_minecraft_registries::Wire;
-use mcrs_minecraft_sound::SoundEventValue;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;
 
@@ -84,7 +78,7 @@ fn default_reductions<M: Refs>() -> Vec<DamageReduction<M>> {
     vec![DamageReduction::default()]
 }
 
-fn is_default_reductions<M: Refs>(reductions: &[DamageReduction<M>]) -> bool {
+pub(crate) fn is_default_reductions<M: Refs>(reductions: &[DamageReduction<M>]) -> bool {
     matches!(
         reductions,
         [only] if is_ninety(&only.horizontal_blocking_angle)
@@ -150,7 +144,7 @@ impl Default for ItemDamageFunction {
 }
 
 impl ItemDamageFunction {
-    fn is_default(&self) -> bool {
+    pub(crate) fn is_default(&self) -> bool {
         is_one(&self.threshold) && is_zero(&self.base) && is_one(&self.factor)
     }
 }
@@ -220,7 +214,7 @@ fn ten() -> NonNegativeInt {
     codec::Bounded(10)
 }
 
-fn is_ten(ticks: &NonNegativeInt) -> bool {
+pub(crate) fn is_ten(ticks: &NonNegativeInt) -> bool {
     ticks.0 == 10
 }
 
@@ -248,144 +242,6 @@ pub struct KineticCondition {
     pub min_speed: f32,
     #[serde(default = "zero", skip_serializing_if = "is_zero")]
     pub min_relative_speed: f32,
-}
-
-fn item_break() -> Sound<Resolved> {
-    Ref::Id(SoundEvent::EntityItemBreak.id())
-}
-
-impl Sample for BlocksAttacks {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        use mcrs_minecraft_nbt::{COMPOUND_ID, FLOAT_ID, LIST_ID, STRING_ID};
-        let mut tags = vec![("", COMPOUND_ID)];
-        if !is_zero(&self.block_delay_seconds) {
-            tags.push(("block_delay_seconds", FLOAT_ID));
-        }
-        if !is_default_reductions(&self.damage_reductions) {
-            tags.push(("damage_reductions", LIST_ID));
-        }
-        if !self.item_damage.is_default() {
-            tags.extend([
-                ("item_damage", COMPOUND_ID),
-                ("item_damage.threshold", FLOAT_ID),
-            ]);
-        }
-        if self.bypassed_by.is_some() {
-            tags.push(("bypassed_by", STRING_ID));
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            BlocksAttacks::default(),
-            BlocksAttacks {
-                block_delay_seconds: 0.25,
-                disable_cooldown_scale: 2.0,
-                damage_reductions: vec![
-                    DamageReduction {
-                        horizontal_blocking_angle: 45.0,
-                        types: Some(tag_set("bypasses_shield")),
-                        base: 1.0,
-                        factor: 0.5,
-                    },
-                    DamageReduction {
-                        types: Some(list_set(&["in_fire", "lava"])),
-                        ..Default::default()
-                    },
-                    DamageReduction {
-                        types: Some(one_set("lava")),
-                        base: 2.0,
-                        factor: 0.0,
-                        ..Default::default()
-                    },
-                ],
-                item_damage: ItemDamageFunction {
-                    threshold: 3.0,
-                    base: 1.0,
-                    factor: 0.25,
-                },
-                bypassed_by: Some(one_set("in_fire")),
-                block_sound: Some(item_break()),
-                disable_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
-                    sound_id: rl!("mcrs:off").to_buf(),
-                    range: None,
-                }))),
-            },
-        ]
-    }
-}
-
-impl Sample for PiercingWeapon {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", mcrs_minecraft_nbt::COMPOUND_ID)];
-        if self.dismounts {
-            tags.push(("dismounts", mcrs_minecraft_nbt::BYTE_ID));
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            PiercingWeapon::default(),
-            PiercingWeapon {
-                deals_knockback: false,
-                dismounts: true,
-                sound: Some(item_break()),
-                hit_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
-                    sound_id: rl!("mcrs:hit").to_buf(),
-                    range: Some(4.0),
-                }))),
-            },
-        ]
-    }
-}
-
-impl Sample for KineticWeapon {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        use mcrs_minecraft_nbt::{COMPOUND_ID, FLOAT_ID, INT_ID};
-        let mut tags = vec![("", COMPOUND_ID)];
-        if !is_ten(&self.contact_cooldown_ticks) {
-            tags.push(("contact_cooldown_ticks", INT_ID));
-        }
-        if self.damage_conditions.is_some() {
-            tags.extend([
-                ("damage_conditions", COMPOUND_ID),
-                ("damage_conditions.max_duration_ticks", INT_ID),
-                ("damage_conditions.min_speed", FLOAT_ID),
-            ]);
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            KineticWeapon::default(),
-            KineticWeapon {
-                contact_cooldown_ticks: codec::Bounded(5),
-                delay_ticks: codec::Bounded(2),
-                dismount_conditions: Some(KineticCondition {
-                    max_duration_ticks: codec::Bounded(10),
-                    min_speed: 0.0,
-                    min_relative_speed: 0.0,
-                }),
-                knockback_conditions: Some(KineticCondition {
-                    max_duration_ticks: codec::Bounded(20),
-                    min_speed: 1.5,
-                    min_relative_speed: 0.0,
-                }),
-                damage_conditions: Some(KineticCondition {
-                    max_duration_ticks: codec::Bounded(30),
-                    min_speed: 0.5,
-                    min_relative_speed: 2.0,
-                }),
-                forward_movement: 0.5,
-                damage_multiplier: 2.0,
-                sound: Some(item_break()),
-                hit_sound: Some(Ref::Id(SoundEvent::ItemArmorEquipGeneric.id())),
-            },
-        ]
-    }
 }
 
 impl Encode for KineticWeapon<Wire> {

@@ -2,7 +2,7 @@ pub use crate::trade::{ItemCost, MerchantOffer};
 pub use crate::wire_lookup::WireLookup;
 pub use mcrs_minecraft_item::kind::decode_component_value;
 pub use mcrs_minecraft_item::*;
-pub use mcrs_minecraft_item::{component, harness, hash_ops, kind, patch, stack};
+pub use mcrs_minecraft_item::{component, hash_ops, kind, patch, stack};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]

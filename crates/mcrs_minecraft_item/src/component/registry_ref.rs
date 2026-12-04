@@ -11,10 +11,9 @@ use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_nbt::{COMPOUND_ID, FLOAT_ID, INT_ID, LIST_ID, STRING_ID};
 use mcrs_minecraft_registries::{
-    FromWire, IdSet, Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire,
-    WireNames, registry_value,
+    FromWire, Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
+    registry_value,
 };
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
 use serde::de::{Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor};
@@ -22,38 +21,26 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::common::{is_one, one, serialize_entries};
 use crate::component::consume::checked_float;
-use crate::harness::Sample;
-use crate::harness::{entry, list_set, one_set, tag_set};
 use mcrs_minecraft_registries::WireId;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt, ensure};
 use std::io::Write;
 
 macro_rules! registry_key_component {
-    ($($ty:ident($registry:ty) [$($sample:literal),+]),* $(,)?) => {$(
+    ($($ty:ident($registry:ty)),* $(,)?) => {$(
         #[registry_value]
 #[derive(mcrs_minecraft_registries::FromWire)]
         #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
         #[derive(mcrs_minecraft_wire::Encode, mcrs_minecraft_wire::Decode)]
         #[serde(transparent)]
         pub struct $ty<M: Refs = Resolved>(pub M::Id<$registry>);
-
-        impl $crate::harness::Sample for $ty {
-            fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-                vec![("", mcrs_minecraft_nbt::STRING_ID)]
-            }
-
-            fn samples() -> Vec<Self> {
-                vec![$($ty($crate::harness::entry($sample))),+]
-            }
-        }
     )*};
 }
 
 pub(crate) use registry_key_component;
 
 registry_key_component! {
-    DamageTypeRef(DamageType) ["in_fire", "lava"],
-    BlockTransformerRef(BlockTransformer) ["axe", "shovel"],
+    DamageTypeRef(DamageType),
+    BlockTransformerRef(BlockTransformer),
 }
 
 macro_rules! null_as_default {
@@ -212,24 +199,6 @@ impl<'de> Deserialize<'de> for Enchantments<Named> {
     }
 }
 
-impl Sample for Enchantments {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID)];
-        if !self.0.is_empty() {
-            tags.push(("minecraft:sharpness", INT_ID));
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            Enchantments::default(),
-            Enchantments(vec![(entry("sharpness"), 5)]),
-            Enchantments(vec![(entry("sharpness"), 1), (entry("unbreaking"), 255)]),
-        ]
-    }
-}
-
 #[registry_value]
 #[derive(
     mcrs_minecraft_registries::FromWire,
@@ -245,19 +214,6 @@ impl Sample for Enchantments {
 #[serde(transparent)]
 pub struct StoredEnchantments<M: Refs = Resolved>(pub Enchantments<M>);
 
-impl Sample for StoredEnchantments {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        self.0.nbt_tags()
-    }
-
-    fn samples() -> Vec<Self> {
-        Enchantments::samples()
-            .into_iter()
-            .map(StoredEnchantments)
-            .collect()
-    }
-}
-
 #[registry_value]
 #[derive(
     mcrs_minecraft_registries::FromWire,
@@ -272,26 +228,6 @@ impl Sample for StoredEnchantments {
 #[serde(deny_unknown_fields)]
 pub struct DamageResistant<M: Refs = Resolved> {
     pub types: M::Set<DamageType>,
-}
-
-impl Sample for DamageResistant {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", COMPOUND_ID), ("types", holder_set_tag(&self.types))]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            DamageResistant {
-                types: tag_set("is_fire"),
-            },
-            DamageResistant {
-                types: one_set("lava"),
-            },
-            DamageResistant {
-                types: list_set(&["in_fire", "lava"]),
-            },
-        ]
-    }
 }
 
 #[registry_value]
@@ -329,7 +265,7 @@ fn default_mining_speed() -> f32 {
     1.0
 }
 
-fn is_default_mining_speed(speed: &f32) -> bool {
+pub(crate) fn is_default_mining_speed(speed: &f32) -> bool {
     speed.to_bits() == 1.0f32.to_bits()
 }
 
@@ -377,53 +313,6 @@ impl<M: Refs> Validate for ToolRule<M> {
     }
 }
 
-impl Sample for Tool {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID), ("rules", LIST_ID)];
-        if !is_default_mining_speed(&self.default_mining_speed) {
-            tags.push(("default_mining_speed", FLOAT_ID));
-        }
-        if !is_one(&self.damage_per_block) {
-            tags.push(("damage_per_block", INT_ID));
-        }
-        if !self.can_destroy_blocks_in_creative {
-            tags.push((
-                "can_destroy_blocks_in_creative",
-                mcrs_minecraft_nbt::BYTE_ID,
-            ));
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            Tool::default(),
-            Tool {
-                rules: vec![
-                    ToolRule {
-                        blocks: tag_set("mineable/pickaxe"),
-                        speed: Some(8.0),
-                        correct_for_drops: Some(true),
-                    },
-                    ToolRule {
-                        blocks: list_set(&["stone", "dirt"]),
-                        speed: None,
-                        correct_for_drops: None,
-                    },
-                    ToolRule {
-                        blocks: one_set("stone"),
-                        speed: None,
-                        correct_for_drops: Some(false),
-                    },
-                ],
-                default_mining_speed: 4.0,
-                damage_per_block: Bounded(2),
-                can_destroy_blocks_in_creative: false,
-            },
-        ]
-    }
-}
-
 #[registry_value]
 #[derive(
     mcrs_minecraft_registries::FromWire,
@@ -438,26 +327,6 @@ impl Sample for Tool {
 #[serde(deny_unknown_fields)]
 pub struct Repairable<M: Refs = Resolved> {
     pub items: M::Set<Item>,
-}
-
-impl Sample for Repairable {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", COMPOUND_ID), ("items", holder_set_tag(&self.items))]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            Repairable {
-                items: tag_set("planks"),
-            },
-            Repairable {
-                items: one_set("diamond_sword"),
-            },
-            Repairable {
-                items: list_set(&["stone", "apple"]),
-            },
-        ]
-    }
 }
 
 pub const MAX_MOB_VISIBILITY: f32 = 10.0;
@@ -484,36 +353,6 @@ checked_float! {
     visibility: v in 0.0 is_ge MAX_MOB_VISIBILITY => "Value must be within range [0.0;10.0]: {v}",
 }
 
-impl Sample for MobVisibility {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![
-            ("", COMPOUND_ID),
-            (
-                "targeting_entity_types",
-                holder_set_tag(&self.targeting_entity_types),
-            ),
-            ("visibility", FLOAT_ID),
-        ]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            MobVisibility {
-                targeting_entity_types: tag_set("skeletons"),
-                visibility: 0.0,
-            },
-            MobVisibility {
-                targeting_entity_types: one_set("zombie"),
-                visibility: 0.5,
-            },
-            MobVisibility {
-                targeting_entity_types: list_set(&["zombie", "pig"]),
-                visibility: MAX_MOB_VISIBILITY,
-            },
-        ]
-    }
-}
-
 #[registry_value]
 #[derive(
     mcrs_minecraft_registries::FromWire,
@@ -527,20 +366,6 @@ impl Sample for MobVisibility {
 )]
 #[serde(transparent)]
 pub struct ProvidesBannerPatterns<M: Refs = Resolved>(pub M::Set<BannerPattern>);
-
-impl Sample for ProvidesBannerPatterns {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", holder_set_tag(&self.0))]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            ProvidesBannerPatterns(tag_set("pattern_item/globe")),
-            ProvidesBannerPatterns(one_set("globe")),
-            ProvidesBannerPatterns(list_set(&["globe", "creeper"])),
-        ]
-    }
-}
 
 #[registry_value]
 #[derive(
@@ -633,39 +458,6 @@ fn lenient_duration<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
 
     let human_readable = d.is_human_readable();
     d.deserialize_any(LenientDuration { human_readable })
-}
-
-impl Sample for SuspiciousStewEffects {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        vec![("", LIST_ID)]
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            SuspiciousStewEffects::default(),
-            SuspiciousStewEffects(vec![StewEntry {
-                id: entry("speed"),
-                duration: DEFAULT_STEW_DURATION,
-            }]),
-            SuspiciousStewEffects(vec![
-                StewEntry {
-                    id: entry("speed"),
-                    duration: 1,
-                },
-                StewEntry {
-                    id: entry("slowness"),
-                    duration: 200,
-                },
-            ]),
-        ]
-    }
-}
-
-pub(crate) fn holder_set_tag<T>(set: &IdSet<T>) -> u8 {
-    match set {
-        IdSet::List(entries) if entries.len() != 1 => LIST_ID,
-        _ => STRING_ID,
-    }
 }
 
 impl Encode for Enchantments<Wire> {

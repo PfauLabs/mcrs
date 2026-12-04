@@ -1,13 +1,11 @@
 use std::ops::Not;
 
 use mcrs_minecraft_core::codec::{self, is_default};
-use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, LIST_ID, STRING_ID};
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::book::size_limited;
 use crate::component::common::{ordinal_enum, unsigned_byte};
-use crate::harness::Sample;
 use crate::wire::ordinal_enum_wire;
 use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
@@ -60,34 +58,6 @@ impl Default for FireworkExplosion {
     }
 }
 
-impl Sample for FireworkExplosion {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID), ("shape", STRING_ID)];
-        if self.has_trail {
-            tags.extend([
-                ("colors", LIST_ID),
-                ("fade_colors", LIST_ID),
-                ("has_trail", BYTE_ID),
-                ("has_twinkle", BYTE_ID),
-            ]);
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            FireworkExplosion::default(),
-            FireworkExplosion {
-                shape: FireworkShape::Star,
-                colors: vec![0xFF0000, 0x00FF00],
-                fade_colors: vec![0x0000FF],
-                has_trail: true,
-                has_twinkle: true,
-            },
-        ]
-    }
-}
-
 pub const MAX_EXPLOSIONS: usize = 256;
 
 fn flight_duration<'de, D: Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
@@ -123,30 +93,6 @@ pub struct Fireworks {
         skip_serializing_if = "no_explosions"
     )]
     pub explosions: Bounded<Vec<FireworkExplosion>, MAX_EXPLOSIONS>,
-}
-
-impl Sample for Fireworks {
-    fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
-        let mut tags = vec![("", COMPOUND_ID)];
-        if self.flight_duration != 0 {
-            tags.extend([("flight_duration", BYTE_ID), ("explosions", LIST_ID)]);
-        }
-        tags
-    }
-
-    fn samples() -> Vec<Self> {
-        vec![
-            Fireworks::default(),
-            Fireworks {
-                flight_duration: 200,
-                explosions: Bounded(vec![FireworkExplosion {
-                    shape: FireworkShape::Burst,
-                    colors: vec![1],
-                    ..Default::default()
-                }]),
-            },
-        ]
-    }
 }
 
 ordinal_enum_wire!(FireworkShape);
