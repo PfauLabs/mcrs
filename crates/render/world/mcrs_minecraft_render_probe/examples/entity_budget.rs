@@ -348,7 +348,7 @@ impl Gpu {
     }
 }
 
-const COPY: &str = r#"
+const COPY: &str = r"
 @group(0) @binding(0) var<storage, read> src: array<vec4<u32>>;
 @group(0) @binding(1) var<storage, read_write> dst: array<vec4<u32>>;
 @compute @workgroup_size(256)
@@ -356,9 +356,9 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>, @builtin(num_workgroups) n:
     let stride = n.x * 256u;
     for (var i = g.x; i < arrayLength(&src); i += stride) { dst[i] = src[i]; }
 }
-"#;
+";
 
-const READ: &str = r#"
+const READ: &str = r"
 @group(0) @binding(0) var<storage, read> src: array<vec4<u32>>;
 @group(0) @binding(1) var<storage, read_write> dst: array<vec4<u32>>;
 @compute @workgroup_size(256)
@@ -368,7 +368,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>, @builtin(num_workgroups) n:
     for (var i = g.x; i < arrayLength(&src); i += stride) { acc ^= src[i]; }
     if (all(acc == vec4<u32>(1u, 2u, 3u, 4u))) { dst[g.x] = acc; }
 }
-"#;
+";
 
 fn bandwidth(gpu: &Gpu) {
     println!("\n# memory bandwidth (256 MiB buffers)");
@@ -388,7 +388,7 @@ fn bandwidth(gpu: &Gpu) {
     }
 }
 
-const FMA: &str = r#"
+const FMA: &str = r"
 @group(0) @binding(0) var<storage, read_write> out: array<vec4<f32>>;
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -398,9 +398,9 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
     for (var i = 0u; i < 1024u; i++) { a = fma(a, m, k); b = fma(b, m, k); c = fma(c, m, k); d = fma(d, m, k); }
     out[g.x] = a + b + c + d;
 }
-"#;
+";
 
-const MAD: &str = r#"
+const MAD: &str = r"
 @group(0) @binding(0) var<storage, read_write> out: array<vec4<f32>>;
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -413,9 +413,9 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
     }
     out[g.x] = vec4(a + b, c + d, e + f, h + j);
 }
-"#;
+";
 
-const SIN: &str = r#"
+const SIN: &str = r"
 @group(0) @binding(0) var<storage, read_write> out: array<vec4<f32>>;
 @compute @workgroup_size(256)
 fn main(@builtin(global_invocation_id) g: vec3<u32>) {
@@ -424,7 +424,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
     for (var i = 0u; i < 256u; i++) { a = sin(a) + 0.5; b = cos(b) + 0.25; }
     out[g.x] = a + b;
 }
-"#;
+";
 
 fn arithmetic(gpu: &Gpu) {
     println!("\n# arithmetic (1,048,576 lanes)");

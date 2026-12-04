@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn the_load_refuses_a_filter_outside_the_form() {
         let refused = [
-            r#"{}"#,
+            r"{}",
             r#"{"conditions": [], "predicate": {"type": "minecraft:true"}}"#,
             r#"{"conditions": []}"#,
             r#"{"conditions": [{"allowed_faces": [], "block_filter": ["minecraft:dirt"]}]}"#,

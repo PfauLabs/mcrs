@@ -414,9 +414,9 @@ fn the_saved_count_is_an_int_from_1_to_99_and_an_absent_count_is_1() {
 #[test]
 fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
     let frames: [(&str, SavedError); 6] = [
-        (r#"{count:1}"#, SavedError::BadItemId),
+        (r"{count:1}", SavedError::BadItemId),
         (r#"{id:"Not An Id"}"#, SavedError::BadItemId),
-        (r#"{id:7}"#, SavedError::BadItemId),
+        (r"{id:7}", SavedError::BadItemId),
         (r#"{id:"minecraft:emerald"}"#, SavedError::UnknownItem),
         (r#"{id:"air"}"#, SavedError::AirItem),
         (r#"{id:"stone",components:[]}"#, SavedError::BadPatch),

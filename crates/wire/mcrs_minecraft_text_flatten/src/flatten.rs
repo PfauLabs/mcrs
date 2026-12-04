@@ -455,7 +455,7 @@ mod tests {
     #[test]
     fn an_argument_style_does_not_reach_a_later_piece() {
         let text: Text<ItemHover> = Text::from_str(
-            r##"{"translate":"%s-%s-%s","color":"red","bold":false,"with":[{"text":"a","color":"blue"},{"text":"b","bold":true},"c"],"extra":["!"]}"##,
+            r#"{"translate":"%s-%s-%s","color":"red","bold":false,"with":[{"text":"a","color":"blue"},{"text":"b","bold":true},"c"],"extra":["!"]}"#,
         )
         .expect("valid JSON");
         let mut runs = Vec::new();

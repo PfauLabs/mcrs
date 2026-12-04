@@ -104,7 +104,7 @@ fn a_summoned_item_without_its_stack_or_with_an_unknown_key_fails() {
 
     for line in [
         "summon minecraft:item 4 70 4",
-        r#"summon minecraft:item 4 70 4 {Age:5s}"#,
+        r"summon minecraft:item 4 70 4 {Age:5s}",
         r#"summon minecraft:item 4 70 4 {Item:{id:"minecraft:stone",count:1},Glowing:1b}"#,
     ] {
         assert_eq!(

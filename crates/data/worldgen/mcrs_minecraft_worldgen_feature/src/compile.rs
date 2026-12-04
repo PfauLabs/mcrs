@@ -667,10 +667,9 @@ mod tests {
             "unknown block state: test:absent[stage=1]"
         );
 
-        let predicate: BlockPredicate<Named> = serde_json::from_str(
-            r##"{"type":"minecraft:matching_block_tag","tag":"test:absent"}"##,
-        )
-        .unwrap();
+        let predicate: BlockPredicate<Named> =
+            serde_json::from_str(r#"{"type":"minecraft:matching_block_tag","tag":"test:absent"}"#)
+                .unwrap();
         assert_eq!(
             compile_predicate(&predicate, &Nothing)
                 .unwrap_err()

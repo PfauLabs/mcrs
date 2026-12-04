@@ -30,7 +30,7 @@ const WIDTH: u32 = 384;
 const HEIGHT: u32 = 256;
 const BACKGROUND: [u8; 4] = [0, 0, 0, 255];
 
-const SHADER: &str = r#"
+const SHADER: &str = r"
 import mcrs_minecraft_render::shaders::include::quad::{GREEDY_EDGE_OVERLAP, model_quad_uv, expanded_quad_uv};
 import mcrs_minecraft_render::shaders::include::quad_coverage::{quad_projection, quad_uv_at, quad_contains};
 import mcrs_minecraft_render::shaders::core::greedy::{GreedyOut, greedy_coverage};
@@ -113,7 +113,7 @@ fn fragment(in: Vertex) -> @location(0) vec4<f32> {
     }
     return in.color;
 }
-"#;
+";
 
 struct Sources;
 
