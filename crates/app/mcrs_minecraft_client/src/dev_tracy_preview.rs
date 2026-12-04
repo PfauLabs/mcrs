@@ -43,9 +43,7 @@ fn send(captured: On<ScreenshotCaptured>, mut preview: ResMut<Preview>) {
             scaled.extend_from_slice(&[pixel[0], pixel[1], pixel[2], u8::MAX]);
         }
     }
-    let delay = captured_at
-        .map(|at| preview.frame.wrapping_sub(at))
-        .unwrap_or(0);
+    let delay = captured_at.map_or(0, |at| preview.frame.wrapping_sub(at));
     tracing_tracy::client::frame_image(
         &scaled,
         out_width as u16,

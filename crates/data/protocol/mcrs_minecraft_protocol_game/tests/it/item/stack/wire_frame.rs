@@ -92,8 +92,10 @@ fn record_kind(label: &str) -> DataComponentType {
         .iter()
         .filter(|(prefix, _)| label.starts_with(prefix))
         .max_by_key(|(prefix, _)| prefix.len())
-        .map(|(_, kind)| *kind)
-        .unwrap_or_else(|| panic!("the record {label} names no component type"))
+        .map_or_else(
+            || panic!("the record {label} names no component type"),
+            |(_, kind)| *kind,
+        )
 }
 
 fn json_cases(rows: Vec<KindWire>) -> impl Iterator<Item = Case> {

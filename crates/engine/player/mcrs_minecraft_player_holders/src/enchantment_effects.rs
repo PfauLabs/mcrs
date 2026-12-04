@@ -69,8 +69,7 @@ impl FromWorld for EnchantmentEffects {
     fn from_world(world: &mut World) -> Self {
         world
             .get_resource::<CurrentRegistries>()
-            .map(|registries| Self::of(registries))
-            .unwrap_or(Self::NONE)
+            .map_or(Self::NONE, |registries| Self::of(registries))
     }
 }
 

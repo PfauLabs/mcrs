@@ -185,8 +185,7 @@ pub fn tag_set<R: Registered>(path: &str) -> IdSet<R> {
         .tag(&TagKeyBuf::from_location(
             sample_key::<R>(path).location().clone(),
         ))
-        .map(IdSet::Tag)
-        .unwrap_or_else(|error| panic!("{error}"))
+        .map_or_else(|error| panic!("{error}"), IdSet::Tag)
 }
 
 pub fn one_set<R: Registered>(path: &str) -> IdSet<R> {

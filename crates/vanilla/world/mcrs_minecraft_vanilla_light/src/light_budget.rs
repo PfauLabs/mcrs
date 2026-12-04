@@ -25,8 +25,7 @@ impl Default for LightBudget {
         Self {
             cells_per_epoch: 8 << 20,
             epochs_in_flight: AsyncComputeTaskPool::try_get()
-                .map(|pool| pool.thread_num())
-                .unwrap_or_else(available_parallelism),
+                .map_or_else(available_parallelism, |pool| pool.thread_num()),
             threads: default_threads().get(),
         }
     }

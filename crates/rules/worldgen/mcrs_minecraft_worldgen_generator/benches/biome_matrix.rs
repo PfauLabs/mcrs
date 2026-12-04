@@ -101,10 +101,10 @@ fn main() {
     let mode = args.next().unwrap_or_else(|| "matrix".to_owned());
     let side: i32 = args.next().and_then(|s| s.parse().ok()).unwrap_or(6);
     let seed: u64 = args.next().and_then(|s| s.parse().ok()).unwrap_or(845);
-    let offsets: Vec<i32> = args
-        .next()
-        .map(|s| s.split(',').filter_map(|p| p.parse().ok()).collect())
-        .unwrap_or_else(|| vec![-128]);
+    let offsets: Vec<i32> = args.next().map_or_else(
+        || vec![-128],
+        |s| s.split(',').filter_map(|p| p.parse().ok()).collect(),
+    );
 
     let names = corpus_biome_ids();
     let registry = test_registries();

@@ -47,13 +47,10 @@ fn main() {
     let prefix = std::env::args().nth(1).expect("output prefix");
     let y_sections: Vec<i32> = (-4..20).collect();
 
-    let (ox, oz) = std::env::args()
-        .nth(2)
-        .map(|s| {
-            let (a, b) = s.split_once(',').expect("cx,cz");
-            (a.parse::<i32>().unwrap(), b.parse::<i32>().unwrap())
-        })
-        .unwrap_or((0, 0));
+    let (ox, oz) = std::env::args().nth(2).map_or((0, 0), |s| {
+        let (a, b) = s.split_once(',').expect("cx,cz");
+        (a.parse::<i32>().unwrap(), b.parse::<i32>().unwrap())
+    });
 
     for label in ["overworld", "beta"] {
         let router = build_settings_router(label, 845);

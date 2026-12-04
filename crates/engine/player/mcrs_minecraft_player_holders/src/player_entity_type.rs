@@ -64,8 +64,7 @@ impl FromWorld for PlayerEntityType {
     fn from_world(world: &mut World) -> Self {
         world
             .get_resource::<CurrentRegistries>()
-            .map(|registries| Self::of(registries))
-            .unwrap_or(Self::UNKNOWN)
+            .map_or(Self::UNKNOWN, |registries| Self::of(registries))
     }
 }
 

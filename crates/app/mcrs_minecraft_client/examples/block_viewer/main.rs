@@ -344,7 +344,7 @@ fn build_atlas(pack: &ResourceSet, sprites: &[String]) -> Result<Image, String> 
         cells.push((width, data[..frame].to_vec()));
     }
 
-    let size = cells.first().map(|(w, _)| *w).unwrap_or(16);
+    let size = cells.first().map_or(16, |(w, _)| *w);
     if let Some((other, _)) = cells.iter().find(|(w, _)| *w != size) {
         return Err(format!(
             "mixed sprite sizes ({size} and {other}); the atlas assumes one size"

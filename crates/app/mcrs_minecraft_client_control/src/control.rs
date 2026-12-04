@@ -173,8 +173,7 @@ fn step(
             match connection
                 .received
                 .get(..end)
-                .map(core::str::from_utf8)
-                .unwrap_or(Ok(""))
+                .map_or(Ok(""), core::str::from_utf8)
             {
                 Ok(line) => connection.pending = handle(line, client, script, &mut output)?,
                 Err(_) => output.fail("the request is not UTF-8")?,

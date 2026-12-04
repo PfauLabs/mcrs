@@ -131,8 +131,7 @@ pub fn run_profile_ticks(
         .map(|(_player, socket, _session)| {
             world
                 .get::<OutboundQueue>(*socket)
-                .map(|q| q.total_len() as u64)
-                .unwrap_or(0)
+                .map_or(0, |q| q.total_len() as u64)
         })
         .sum();
 

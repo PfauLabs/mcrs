@@ -146,7 +146,7 @@ impl NoiseParam {
 
     pub fn octave_amplitudes(&self) -> Vec<f64> {
         (0..self.octave_count)
-            .map(|i| self.amplitude_modifiers.get(i).map(|m| m.0).unwrap_or(1.0))
+            .map(|i| self.amplitude_modifiers.get(i).map_or(1.0, |m| m.0))
             .collect()
     }
 

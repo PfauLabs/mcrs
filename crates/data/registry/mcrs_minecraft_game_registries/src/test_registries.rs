@@ -49,9 +49,10 @@ pub fn test_registries_with(add: fn(&mut RegistryAdditions)) -> Registries {
 }
 
 fn loaded(additions: RegistryAdditions) -> Registries {
-    load_registries(&test_packs(), additions)
-        .map(|(registries, _)| registries)
-        .unwrap_or_else(|error| panic!("the registries are unusable:\n{error}"))
+    load_registries(&test_packs(), additions).map_or_else(
+        |error| panic!("the registries are unusable:\n{error}"),
+        |(registries, _)| registries,
+    )
 }
 
 static TEST_NETWORK: std::sync::LazyLock<mcrs_minecraft_registries::NetworkSnapshot> =
@@ -117,8 +118,10 @@ pub fn registries_declaring(
         Arc::new(stack),
         mcrs_minecraft_datapack::PackFiles::default(),
     )
-    .map(|(registries, _)| registries)
-    .unwrap_or_else(|diagnostics| panic!("the declarations do not load:\n{diagnostics}"))
+    .map_or_else(
+        |diagnostics| panic!("the declarations do not load:\n{diagnostics}"),
+        |(registries, _)| registries,
+    )
 }
 
 pub fn workspace_root() -> PathBuf {

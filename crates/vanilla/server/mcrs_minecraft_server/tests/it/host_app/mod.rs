@@ -157,8 +157,10 @@ pub fn label_of(app: &App, dimension: &str) -> Entity {
         .expect("a dimension was spawned")
         .iter(app.world())
         .find(|(_, _, key)| key.as_str() == dimension)
-        .map(|(entity, _, _)| entity)
-        .unwrap_or_else(|| panic!("{dimension} was spawned"))
+        .map_or_else(
+            || panic!("{dimension} was spawned"),
+            |(entity, _, _)| entity,
+        )
 }
 
 pub fn join(

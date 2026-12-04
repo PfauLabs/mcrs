@@ -175,8 +175,7 @@ fn label_of(app: &App) -> Entity {
         .expect("a dimension was spawned")
         .iter(app.world())
         .find(|(_, key)| key.as_str() == OVERWORLD)
-        .map(|(entity, _)| entity)
-        .unwrap_or_else(|| panic!("{OVERWORLD} was spawned"))
+        .map_or_else(|| panic!("{OVERWORLD} was spawned"), |(entity, _)| entity)
 }
 
 fn cell(app: &mut App, label: Entity) -> &mut World {
