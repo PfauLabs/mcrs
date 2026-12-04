@@ -51,7 +51,7 @@ const NO_STD_PACKAGES: [&str; 20] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 142] = [
+const NO_BEVY_PACKAGES: [&str; 140] = [
     "mcrs_command",
     "mcrs_engine_cell",
     "mcrs_engine_link",
@@ -124,7 +124,6 @@ const NO_BEVY_PACKAGES: [&str; 142] = [
     "mcrs_minecraft_item_stack",
     "mcrs_minecraft_item_table",
     "mcrs_minecraft_item_tooltip",
-    "mcrs_minecraft_jukebox_song",
     "mcrs_minecraft_keys",
     "mcrs_minecraft_lang",
     "mcrs_minecraft_light_color",
@@ -144,7 +143,6 @@ const NO_BEVY_PACKAGES: [&str; 142] = [
     "mcrs_minecraft_network",
     "mcrs_minecraft_noise",
     "mcrs_minecraft_pack_file",
-    "mcrs_minecraft_painting_variant",
     "mcrs_minecraft_numeric",
     "mcrs_minecraft_particle",
     "mcrs_minecraft_pathfind",
