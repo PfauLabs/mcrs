@@ -1,8 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
-use mcrs_minecraft_command_world::WorldCommandsPlugin;
+use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_host::{ServerStateHostPlugin, WorldClockHostPlugin};
 use mcrs_minecraft_engine_shared::{GameTime, PacketPayload};

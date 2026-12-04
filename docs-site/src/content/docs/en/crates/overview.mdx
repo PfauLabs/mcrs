@@ -73,7 +73,6 @@ sources:
   - crates/mcrs_minecraft_command_registry/Cargo.toml
   - crates/mcrs_minecraft_command_tree/Cargo.toml
   - crates/mcrs_minecraft_command_vanilla/Cargo.toml
-  - crates/mcrs_minecraft_command_world/Cargo.toml
   - crates/mcrs_minecraft_console/Cargo.toml
   - crates/mcrs_minecraft_container_click/Cargo.toml
   - crates/mcrs_minecraft_core/Cargo.toml
@@ -500,8 +499,7 @@ The original `mcrs_minecraft_engine` now assembles `EnginePlugin` and the code b
 
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
-| `mcrs_minecraft_command_vanilla` | Vanilla commands, including execute, gamemode, teleport, locate, summon and time, and the command effects they write | - | - | - |
-| `mcrs_minecraft_command_world` | The commands that change the world and the server: fill, forceload, gamerule, weather clear, and tick query and sprint | - | - | - |
+| `mcrs_minecraft_command_vanilla` | Vanilla commands, including execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write | - | - | - |
 | `mcrs_minecraft_inventory_client` | The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player, and the clicks of the local player predicted and sent | - | - | - |
 | `mcrs_minecraft_inventory_server` | The packet edge of the player inventory: packet decode, clicks to requests, and the sync of the inventory menu | - | - | - |
 | `mcrs_minecraft_player_holders` | The holders of a player, their vanilla slot policy and the restore of their stacks | - | - | - |

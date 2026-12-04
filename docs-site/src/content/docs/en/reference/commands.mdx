@@ -9,7 +9,7 @@ stability: changing
 tracking: [285, 667, 908, 912, 1072, 1101]
 sources:
   - crates/mcrs_minecraft_command_vanilla/src/plugin.rs
-  - crates/mcrs_minecraft_command_world/src/plugin.rs
+  - crates/mcrs_minecraft_command_vanilla/src/world/plugin.rs
   - crates/mcrs_minecraft_command/src/permission.rs
   - docs/spec/command-permissions.md
   - docs/spec/command-swing.md
@@ -29,11 +29,11 @@ sources:
   - crates/mcrs_minecraft_command_vanilla/src/summon.rs
   - crates/mcrs_minecraft_command_vanilla/src/data.rs
   - crates/mcrs_minecraft_command_vanilla/src/time.rs
-  - crates/mcrs_minecraft_command_world/src/fill.rs
-  - crates/mcrs_minecraft_command_world/src/forceload.rs
-  - crates/mcrs_minecraft_command_world/src/gamerule.rs
-  - crates/mcrs_minecraft_command_world/src/weather.rs
-  - crates/mcrs_minecraft_command_world/src/tick.rs
+  - crates/mcrs_minecraft_command_vanilla/src/world/fill.rs
+  - crates/mcrs_minecraft_command_vanilla/src/world/forceload.rs
+  - crates/mcrs_minecraft_command_vanilla/src/world/gamerule.rs
+  - crates/mcrs_minecraft_command_vanilla/src/world/weather.rs
+  - crates/mcrs_minecraft_command_vanilla/src/world/tick.rs
   - crates/mcrs_minecraft_console/src/console_plugin.rs
   - crates/mcrs_minecraft_command_engine/src/pass.rs
   - crates/mcrs_minecraft_command_engine/src/app_commands.rs
@@ -74,7 +74,7 @@ import Status from '~/components/Status.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-This page lists the commands that the server registers today, their permission levels and their specifications. With the default `locate` feature enabled, the server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/mcrs_minecraft_command_vanilla` registers most of them, and `WorldCommandsPlugin` in `crates/mcrs_minecraft_command_world` registers the rest. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
+This page lists the commands that the server registers today, their permission levels and their specifications. With the default `locate` feature enabled, the server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/mcrs_minecraft_command_vanilla` registers most of them, and `WorldCommandsPlugin` in the same crate registers the rest. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
 
 <Aside type="caution" title="WIP">
 This table is maintained by hand. The Java client already receives a command tree filtered by its permission level, and a change of operator level sends a new tree.[^285] A Bedrock command dialect is planned.[^667]

@@ -1,3 +1,4 @@
+use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_command::{ArgumentHandle, BuildError, NodeId};
@@ -8,7 +9,6 @@ use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::voxel_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
@@ -17,9 +17,9 @@ use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
-use crate::block_view::BlockView;
-use crate::forced_columns::ForcedColumns;
-use crate::landing::run_next_tick;
+use super::block_view::BlockView;
+use super::forced_columns::ForcedColumns;
+use super::landing::run_next_tick;
 
 const COMMAND_SET: BlockUpdateFlags =
     BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::SKIP_BLOCK_ENTITY_SIDEEFFECTS);

@@ -1,3 +1,4 @@
+use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command::{ArgumentHandle, BuildError, FloatArgument, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -5,12 +6,11 @@ use mcrs_minecraft_command_argument::TimeArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
 };
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_engine_world::tick_pace::{SprintReport, TICK_SAMPLES, TickPace};
 use mcrs_minecraft_text::{IntoText, Text};
 
-use crate::server_change::ServerChange;
+use super::server_change::ServerChange;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Branch {

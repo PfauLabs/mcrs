@@ -161,7 +161,6 @@ mcrs_minecraft_chat_client = { path = "crates/mcrs_minecraft_chat_client" }
 mcrs_minecraft_keys = { path = "crates/mcrs_minecraft_keys", default-features = false }
 mcrs_minecraft_game_mode = { path = "crates/mcrs_minecraft_game_mode" }
 mcrs_minecraft_command_vanilla = { path = "crates/mcrs_minecraft_command_vanilla" }
-mcrs_minecraft_command_world = { path = "crates/mcrs_minecraft_command_world" }
 mcrs_minecraft_console = { path = "crates/mcrs_minecraft_console" }
 mcrs_minecraft_loot = { path = "crates/mcrs_minecraft_loot" }
 mcrs_minecraft_loot_condition = { path = "crates/mcrs_minecraft_loot_condition" }

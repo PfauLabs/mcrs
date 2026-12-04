@@ -1,3 +1,4 @@
+use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -5,11 +6,10 @@ use mcrs_minecraft_command_argument::TimeArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
 };
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_text::Text;
 
-use crate::server_change::ServerChange;
+use super::server_change::ServerChange;
 
 const CLEAR_TICKS: core::ops::RangeInclusive<u32> = 12_000..=180_000;
 

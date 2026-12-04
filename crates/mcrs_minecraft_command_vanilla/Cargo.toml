@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_command_vanilla"
-description = "The vanilla commands execute, gamemode, teleport, locate, summon and time, and the command effects they write"
+description = "The vanilla commands execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -41,6 +41,7 @@ mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
@@ -56,12 +57,14 @@ mcrs_minecraft_vanilla_item_entity.workspace = true
 mcrs_minecraft_physics.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_simulation.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"], optional = true }

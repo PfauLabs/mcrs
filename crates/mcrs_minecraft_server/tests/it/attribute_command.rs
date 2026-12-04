@@ -1,7 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
-use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin};
-use mcrs_minecraft_command_world::WorldCommandsPlugin;
+use mcrs_minecraft_command_vanilla::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;

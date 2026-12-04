@@ -8,8 +8,8 @@ use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_engine_world::tick_pace::TickPace;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 
-use crate::forced_columns::ForcedColumns;
-use crate::{fill, forceload, gamerule, server_change, tick, weather};
+use super::forced_columns::ForcedColumns;
+use super::{fill, forceload, gamerule, server_change, tick, weather};
 
 pub struct WorldCommandsPlugin;
 

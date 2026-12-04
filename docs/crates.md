@@ -53,8 +53,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_command_engine`: The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world
 - `mcrs_minecraft_command_registry`: The registries and the block table that a host lends to the command arguments
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
-- `mcrs_minecraft_command_vanilla`: The vanilla commands execute, gamemode, teleport, locate, summon and time, and the command effects they write
-- `mcrs_minecraft_command_world`: The commands that change the world and the server: fill, forceload, gamerule, weather clear, and tick query and sprint
+- `mcrs_minecraft_command_vanilla`: The vanilla commands execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write
 
 ## container
 
