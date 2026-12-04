@@ -15,6 +15,7 @@ use bevy::render::view::{ExtractedView, ViewDepthStencilTexture, ViewTarget, Vie
 use mcrs_minecraft_mesh::{DrawKind, GROUP_QUADS, Group};
 use wgpu::RenderPassTimestampWrites;
 
+use super::color_attachment::{color_attachment, loaded};
 use super::draws::PARAMS_STRIDE;
 use super::gbuffer::DeferredFrame;
 use super::layer::LayerGroup;
@@ -273,25 +274,6 @@ fn gbuffer_pass<'a>(
         occlusion_query_set: None,
         multiview_mask: None,
     })
-}
-
-fn color_attachment(
-    view: &TextureView,
-    load: LoadOp<wgpu::Color>,
-) -> RenderPassColorAttachment<'_> {
-    RenderPassColorAttachment {
-        view,
-        depth_slice: None,
-        resolve_target: None,
-        ops: Operations {
-            load,
-            store: StoreOp::Store,
-        },
-    }
-}
-
-pub(crate) fn loaded(view: &TextureView) -> RenderPassColorAttachment<'_> {
-    color_attachment(view, LoadOp::Load)
 }
 
 type SkyView = (

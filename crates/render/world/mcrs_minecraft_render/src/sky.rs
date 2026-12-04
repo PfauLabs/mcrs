@@ -14,8 +14,8 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 use bitflags::bitflags;
 
-use crate::gbuffer::WORLD_IMAGE_FORMAT;
-use crate::pipeline::descriptor;
+use crate::attachment::WORLD_IMAGE_FORMAT;
+use crate::descriptor::descriptor;
 use crate::shared_bindings::{sky_textures, sky_view};
 use crate::shared_types::SKY_SIZE;
 use crate::transparency_targets::CLOUD_IMAGE_FORMAT;

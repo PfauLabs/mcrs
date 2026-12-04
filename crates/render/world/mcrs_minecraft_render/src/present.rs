@@ -1,24 +1,11 @@
 use bevy::prelude::Res;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderContext, RenderDevice, ViewQuery};
+use bevy::render::renderer::{RenderContext, ViewQuery};
 use bevy::render::view::ViewTarget;
 
 use crate::gbuffer::DeferredFrame;
 use crate::pipeline::DeferredPipelines;
-use crate::shared_bindings::present;
 use crate::{PassSlot, PassTimestamps};
-
-pub(crate) fn present_bind_group(
-    world: &TextureView,
-    device: &RenderDevice,
-    cache: &PipelineCache,
-) -> BindGroup {
-    device.create_bind_group(
-        "present",
-        &cache.get_bind_group_layout(&present::layout()),
-        &present::entries(present::Entries { world }),
-    )
-}
 
 pub(crate) fn present(
     view: ViewQuery<&ViewTarget>,

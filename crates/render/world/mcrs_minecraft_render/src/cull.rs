@@ -10,7 +10,7 @@ use super::binds::Bindings;
 use super::draws::{DrawList, PARAMS_STRIDE};
 use super::hiz::Hiz;
 use super::layer::LayerGroup;
-use super::pipeline::MODEL_DEPTH_BIAS;
+use super::model_depth_bias::MODEL_DEPTH_BIAS;
 use super::shared_bindings::cull as cull_bindings;
 use super::shared_types::DrawArgRow;
 use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};

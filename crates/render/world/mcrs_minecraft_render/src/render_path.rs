@@ -3,7 +3,7 @@ use bevy::render::render_resource::{DownlevelFlags, WgpuLimits};
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::shader::ShaderDefVal;
 
-use super::words::WORD_ROW_BITS;
+use super::word_row_bits::WORD_ROW_BITS;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RenderPath {

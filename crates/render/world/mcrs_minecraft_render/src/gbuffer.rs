@@ -3,22 +3,17 @@ use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 
-use crate::pipeline::DeferredPipelines;
-use crate::present::present_bind_group;
-use crate::shared_bindings::gbuffer;
+use crate::attachment::{WORLD_IMAGE_FORMAT, attachment, depth_view};
+use crate::shared_bindings::{gbuffer, present};
 use crate::shared_types::RECONSTRUCTION_SIZE;
-use crate::terrain::Terrain;
 use crate::transparency_targets::TransparencyTargets;
 use crate::uniform_buffer;
-use crate::{ImprovedTransparency, LightTint};
 
 pub const GBUFFER_FORMATS: [TextureFormat; 3] = [
     TextureFormat::Rgba8Unorm,
     TextureFormat::Rgba16Float,
     TextureFormat::Rgba16Float,
 ];
-
-pub(crate) const WORLD_IMAGE_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
 
 #[derive(Resource)]
 pub struct DeferredFrame {
@@ -34,7 +29,11 @@ pub struct DeferredFrame {
 }
 
 impl DeferredFrame {
-    fn new(depth: &ViewDepthStencilTexture, device: &RenderDevice, cache: &PipelineCache) -> Self {
+    pub(crate) fn new(
+        depth: &ViewDepthStencilTexture,
+        device: &RenderDevice,
+        cache: &PipelineCache,
+    ) -> Self {
         let size = size_of(depth);
         let targets = targets(size, device);
         let world = world_image(size, device);
@@ -55,7 +54,7 @@ impl DeferredFrame {
         }
     }
 
-    fn fit(
+    pub(crate) fn fit(
         &mut self,
         depth: &ViewDepthStencilTexture,
         improved: bool,
@@ -99,6 +98,18 @@ impl DeferredFrame {
     }
 }
 
+pub(crate) fn present_bind_group(
+    world: &TextureView,
+    device: &RenderDevice,
+    cache: &PipelineCache,
+) -> BindGroup {
+    device.create_bind_group(
+        "present",
+        &cache.get_bind_group_layout(&present::layout()),
+        &present::entries(present::Entries { world }),
+    )
+}
+
 fn size_of(depth: &ViewDepthStencilTexture) -> UVec2 {
     UVec2::new(depth.texture().width(), depth.texture().height())
 }
@@ -110,36 +121,6 @@ fn targets(size: UVec2, device: &RenderDevice) -> [TextureView; 3] {
 
 fn world_image(size: UVec2, device: &RenderDevice) -> TextureView {
     attachment("world image", size, WORLD_IMAGE_FORMAT, device).create_view(&default())
-}
-
-pub(crate) fn attachment(
-    label: &'static str,
-    size: UVec2,
-    format: TextureFormat,
-    device: &RenderDevice,
-) -> Texture {
-    device.create_texture(&TextureDescriptor {
-        label: Some(label),
-        size: Extent3d {
-            width: size.x,
-            height: size.y,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: TextureDimension::D2,
-        format,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
-}
-
-pub(crate) fn depth_view(depth: &Texture) -> TextureView {
-    depth.create_view(&TextureViewDescriptor {
-        label: Some("gbuffer depth"),
-        aspect: TextureAspect::DepthOnly,
-        ..default()
-    })
 }
 
 pub(crate) fn nearest_sampler(device: &RenderDevice) -> Sampler {
@@ -171,29 +152,6 @@ fn bind_group(
             nearest,
         }),
     )
-}
-
-pub(crate) fn fit_deferred_frame(
-    mut commands: Commands,
-    frame: Option<ResMut<DeferredFrame>>,
-    views: Populated<&ViewDepthStencilTexture, With<Camera3d>>,
-    improved: Option<Res<ImprovedTransparency>>,
-    pipelines: Res<DeferredPipelines>,
-    terrain: Option<Res<Terrain>>,
-    tint: Option<Res<LightTint>>,
-    device: Res<RenderDevice>,
-    cache: Res<PipelineCache>,
-) {
-    let Some(depth) = views.iter().next() else {
-        return;
-    };
-    let improved = improved.is_some_and(|improved| improved.0)
-        && terrain
-            .is_some_and(|terrain| pipelines.transparency_supported(&terrain, tint.as_deref()));
-    match frame {
-        Some(mut frame) => frame.fit(depth, improved, &device, &cache),
-        None => commands.insert_resource(DeferredFrame::new(depth, &device, &cache)),
-    }
 }
 
 #[cfg(test)]

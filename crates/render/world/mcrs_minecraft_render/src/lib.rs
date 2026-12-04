@@ -1,15 +1,20 @@
 #![recursion_limit = "256"]
 
 mod arenas;
+mod attachment;
 mod binds;
+mod color_attachment;
 mod cull;
+mod descriptor;
 mod draws;
+mod fit_deferred_frame;
 mod frame;
 mod frame_view;
 mod gbuffer;
 mod hiz;
 mod improved_transparency;
 mod layer;
+mod model_depth_bias;
 pub mod name_tag;
 mod panorama;
 mod pass;
@@ -29,6 +34,7 @@ mod shared_wgsl;
 mod show;
 pub mod sky;
 mod sprites;
+mod staging;
 mod stats;
 mod terrain;
 mod texture;
@@ -36,6 +42,7 @@ mod timestamps;
 mod transparency_targets;
 mod upload;
 mod views;
+mod word_row_bits;
 mod words;
 mod world_fog;
 pub mod world_text;
@@ -60,6 +67,7 @@ use render_path::full_path;
 
 use mcrs_minecraft_mesh::DrawKind;
 
+pub use arenas::Placement;
 pub use frame::{CameraOrigin, TerrainShade, clip_from_relative};
 pub use frame_view::{FrameView, SIDE_PLANES};
 pub use gbuffer::{DeferredFrame, GBUFFER_FORMATS};
@@ -79,13 +87,13 @@ pub use show::{DepthDisplay, DepthSource};
 pub use stats::{FrameCounts, VERTICES_PER_QUAD, args_reset};
 pub use terrain::Terrain;
 pub use timestamps::{PassSlot, PassTimestamps};
-pub use upload::{Placement, Upload, Uploads};
+pub use upload::{Upload, Uploads};
 pub use views::{DebugView, DebugViews, SelectedView};
 pub use words::Words;
 pub use world_fog::WorldFog;
 
+pub use descriptor::common as pipeline_descriptor;
 pub use frame::uniform as uniform_buffer;
-pub use pipeline::common as pipeline_descriptor;
 
 pub const DEPTH_COMPARE: CompareFunction = CompareFunction::GreaterEqual;
 const _: () = assert!(matches!(CORE_3D_DEPTH_FORMAT, TextureFormat::Depth32Float));
@@ -331,18 +339,18 @@ impl Plugin for TerrainPlugin {
                         .run_if(pass::has_unused_bins)
                         .in_set(RenderSystems::Prepare),
                     terrain::write_lightmap.in_set(RenderSystems::Prepare),
-                    sprites::write_animation_frames.in_set(RenderSystems::Prepare),
-                    (frame::write_frame_view, frame::write_camera)
+                    terrain::write_animation_frames.in_set(RenderSystems::Prepare),
+                    (frame_view::write_frame_view, terrain::write_camera)
                         .chain()
                         .in_set(RenderSystems::Prepare),
                     pipeline::prepare_deferred_pipelines.in_set(RenderSystems::Prepare),
                     (
-                        gbuffer::fit_deferred_frame,
+                        fit_deferred_frame::fit_deferred_frame,
                         reconstruct::write_lighting_uniform,
                     )
                         .chain()
                         .in_set(RenderSystems::PrepareBindGroups),
-                    upload::recall_staging.in_set(RenderSystems::Cleanup),
+                    staging::recall_staging.in_set(RenderSystems::Cleanup),
                 ),
             )
             .configure_sets(Core3d, WorldPass::order())

@@ -4,16 +4,13 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 
 use super::render_path::RenderPath;
 use super::shared_types::AnimationFrame;
-use super::terrain::Terrain;
 use super::texture::{
     AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_lightmap,
     create_tints,
 };
 use super::words::{Staged, Words};
-use super::{Animation, Budget, PinnedTick, SpriteEntry, SpriteUpload};
+use super::{Animation, Budget, SpriteEntry, SpriteUpload};
 use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
-
-const TICKS_PER_SECOND: f64 = 20.0;
 
 const UNWRITTEN: AnimationFrame = AnimationFrame {
     layer: u32::MAX,
@@ -131,17 +128,7 @@ impl Sprites {
 
 const FIRST_STAGING_BYTES: u64 = 1 << 20;
 
-pub(super) fn write_animation_frames(
-    If(mut terrain): If<ResMut<Terrain>>,
-    time: Res<Time>,
-    pinned: Option<Res<PinnedTick>>,
-    queue: Res<RenderQueue>,
-) {
-    let sprites = &mut terrain.sprites;
-    let ticks = match pinned {
-        Some(pinned) => pinned.0 as f64,
-        None => time.elapsed_secs_f64() * TICKS_PER_SECOND,
-    };
+pub(super) fn advance_animations(sprites: &mut Sprites, ticks: f64, queue: &RenderQueue) {
     let mut changed = false;
     for (animation, written) in sprites.animations.iter().zip(&mut sprites.written) {
         let frame = animation.at(ticks);
@@ -150,6 +137,6 @@ pub(super) fn write_animation_frames(
     }
     if changed {
         let frames = bytemuck::cast_slice(&sprites.written);
-        sprites.frames.write(0, frames, &queue);
+        sprites.frames.write(0, frames, queue);
     }
 }

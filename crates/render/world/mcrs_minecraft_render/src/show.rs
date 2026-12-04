@@ -5,9 +5,10 @@ use bevy::render::renderer::{RenderContext, RenderDevice};
 use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
-use crate::gbuffer::{WORLD_IMAGE_FORMAT, nearest_sampler};
-use crate::pass::loaded;
-use crate::pipeline::descriptor;
+use crate::attachment::WORLD_IMAGE_FORMAT;
+use crate::color_attachment::loaded;
+use crate::descriptor::descriptor;
+use crate::gbuffer::nearest_sampler;
 use crate::shared_bindings::show;
 use crate::terrain::Terrain;
 

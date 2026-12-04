@@ -4,7 +4,6 @@ use bevy::render::renderer::RenderDevice;
 use mcrs_minecraft_mesh::pack::MAX_SPRITE_ARRAYS;
 
 use super::arenas::Arenas;
-use super::cull::Cull;
 use super::frame::Frame;
 use super::render_path::RenderPath;
 use super::shared_bindings::{terrain_draw, terrain_view};
@@ -24,7 +23,7 @@ impl Bindings {
         path: RenderPath,
         frame: &Frame,
         arenas: &Arenas,
-        cull: Option<&Cull>,
+        visible: Option<&Buffer>,
         sprites: &Sprites,
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
@@ -39,7 +38,14 @@ impl Bindings {
                 camera: &frame.camera,
             }),
         );
-        let draw = draw_bind_group(&draw_layout, arenas, cull, sprites, device, pipeline_cache);
+        let draw = draw_bind_group(
+            &draw_layout,
+            arenas,
+            visible,
+            sprites,
+            device,
+            pipeline_cache,
+        );
         Self {
             view_layout,
             draw_layout,
@@ -51,7 +57,7 @@ impl Bindings {
     pub fn rebuild_draw(
         &mut self,
         arenas: &Arenas,
-        cull: Option<&Cull>,
+        visible: Option<&Buffer>,
         sprites: &Sprites,
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
@@ -59,7 +65,7 @@ impl Bindings {
         self.draw = draw_bind_group(
             &self.draw_layout,
             arenas,
-            cull,
+            visible,
             sprites,
             device,
             pipeline_cache,
@@ -70,7 +76,7 @@ impl Bindings {
 fn draw_bind_group(
     layout: &BindGroupLayoutDescriptor,
     arenas: &Arenas,
-    cull: Option<&Cull>,
+    visible: Option<&Buffer>,
     sprites: &Sprites,
     device: &RenderDevice,
     pipeline_cache: &PipelineCache,
@@ -79,7 +85,7 @@ fn draw_bind_group(
     let entries = terrain_draw::entries(terrain_draw::Entries {
         quads: &arenas.quads.words,
         vertices: &arenas.vertices.words,
-        visible: cull.map(Cull::visible),
+        visible,
         atlas0: &atlas0.view,
         atlas1: &atlas1.view,
         atlas2: &atlas2.view,

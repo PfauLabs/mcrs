@@ -11,9 +11,12 @@ use bevy::shader::ShaderCacheError;
 use mcrs_minecraft_mesh::block::Pass;
 use mcrs_minecraft_mesh::{DrawKind, Group, QuadFormat};
 
+use super::attachment::WORLD_IMAGE_FORMAT;
 use super::binds::Bindings;
-use super::gbuffer::{DeferredFrame, GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
+use super::descriptor::{common, descriptor};
+use super::gbuffer::{DeferredFrame, GBUFFER_FORMATS};
 use super::layer::blend;
+use super::model_depth_bias::model_depth_bias;
 use super::render_path::RenderPath;
 use super::shaders::Shaders;
 use super::shared_bindings::{gbuffer, present, transparency, transparent_gbuffer};
@@ -25,61 +28,6 @@ pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
 
 pub const fn terrain_slot(kind: DrawKind, wireframe: bool) -> usize {
     kind.index() * 2 + wireframe as usize
-}
-
-pub fn common(
-    label: String,
-    layout: Vec<BindGroupLayoutDescriptor>,
-    shader: &Handle<Shader>,
-    vertex: String,
-    fragment: String,
-    view: &ExtractedView,
-    blend: Option<BlendState>,
-) -> RenderPipelineDescriptor {
-    descriptor(
-        label,
-        layout,
-        shader,
-        vertex,
-        fragment,
-        view.target_format,
-        blend,
-    )
-}
-
-pub(crate) fn descriptor(
-    label: String,
-    layout: Vec<BindGroupLayoutDescriptor>,
-    shader: &Handle<Shader>,
-    vertex: String,
-    fragment: String,
-    format: TextureFormat,
-    blend: Option<BlendState>,
-) -> RenderPipelineDescriptor {
-    RenderPipelineDescriptor {
-        label: Some(label.into()),
-        layout,
-        vertex: VertexState {
-            shader: shader.clone(),
-            entry_point: Some(vertex.into()),
-            ..default()
-        },
-        fragment: Some(FragmentState {
-            shader: shader.clone(),
-            entry_point: Some(fragment.into()),
-            targets: vec![Some(ColorTargetState {
-                format,
-                blend,
-                write_mask: ColorWrites::ALL,
-            })],
-            ..default()
-        }),
-        multisample: MultisampleState {
-            count: 1,
-            ..default()
-        },
-        ..default()
-    }
 }
 
 const GROUP_INSTANCE: [VertexAttribute; 1] = [VertexAttribute {
@@ -157,20 +105,6 @@ pub(crate) fn terrain_descriptor(
     descriptor
 }
 
-pub(super) const MODEL_DEPTH_BIAS: DepthBiasState = DepthBiasState {
-    constant: 2,
-    slope_scale: 1.0,
-    clamp: 0.0,
-};
-
-fn model_depth_bias(kind: DrawKind) -> DepthBiasState {
-    if kind.format == QuadFormat::Model && kind.writes_depth() {
-        MODEL_DEPTH_BIAS
-    } else {
-        default()
-    }
-}
-
 #[derive(Resource, Default)]
 pub(crate) struct DeferredPipelines {
     pub lighting: Option<CachedRenderPipelineId>,
@@ -205,8 +139,8 @@ impl TransparencyPipelines {
 }
 
 impl DeferredPipelines {
-    pub fn transparency_supported(&self, terrain: &Terrain, tint: Option<&LightTint>) -> bool {
-        terrain.path() != RenderPath::Minimal || !self.tinted || tint.is_none()
+    pub fn transparency_supported(&self, path: RenderPath, tint: Option<&LightTint>) -> bool {
+        path != RenderPath::Minimal || !self.tinted || tint.is_none()
     }
 
     fn tint_ready(&self, tint: Option<&LightTint>) -> bool {
@@ -316,7 +250,7 @@ pub(crate) fn prepare_deferred_pipelines(
             .map(|tint| &tint.layout)
             .filter(|_| pipelines.tinted);
         if pipelines.transparency.is_none()
-            && pipelines.transparency_supported(terrain, tint.as_deref())
+            && pipelines.transparency_supported(terrain.path(), tint.as_deref())
             && improved.is_some_and(|improved| improved.0)
         {
             pipelines.transparency = Some(queue_transparency(

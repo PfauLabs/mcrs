@@ -1,14 +1,13 @@
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
-use mcrs_minecraft_mesh::Group;
-use mcrs_minecraft_mesh::pack::QUAD_WORDS;
+use mcrs_minecraft_mesh::pack::{FACE_WORDS, QUAD_WORDS};
+use mcrs_minecraft_mesh::{Draw, Group};
 
-use super::Budget;
 use super::render_path::RenderPath;
 use super::shared_types::SECTION_BYTES;
-use super::upload::{Pending, Placement};
 use super::words::Words;
+use super::{Budget, SectionDesc};
 
 pub(super) const HEADROOM: usize = 4;
 
@@ -126,5 +125,69 @@ impl Arenas {
             geometry: quads | vertices | faces,
             groups: self.groups.fit(groups_end, device, encoder),
         }
+    }
+}
+
+#[derive(Default)]
+pub struct Placement {
+    pub quads: (u64, Vec<[u32; QUAD_WORDS]>),
+    pub vertices: (u64, Vec<u32>),
+    pub faces: (u64, Vec<[u32; FACE_WORDS]>),
+    pub sections: (u64, Vec<SectionDesc>),
+    pub groups: Vec<(u64, Vec<Group>)>,
+    pub draws: Option<Vec<Draw>>,
+}
+
+pub(super) struct Pending {
+    pub placement: Placement,
+    pub part: usize,
+    pub done: usize,
+}
+
+impl Placement {
+    pub(super) fn bytes(&self) -> usize {
+        let groups: usize = self
+            .groups
+            .iter()
+            .map(|(_, records)| size_of_val(records.as_slice()))
+            .sum();
+        size_of_val(self.quads.1.as_slice())
+            + size_of_val(self.vertices.1.as_slice())
+            + size_of_val(self.faces.1.as_slice())
+            + size_of_val(self.sections.1.as_slice())
+            + groups
+    }
+
+    pub(super) fn parts<'a>(&'a self, arenas: &'a Arenas) -> Vec<(&'a Words, u64, &'a [u8])> {
+        let mut parts = vec![
+            (
+                &arenas.quads.words,
+                self.quads.0,
+                bytemuck::cast_slice(&self.quads.1),
+            ),
+            (
+                &arenas.vertices.words,
+                self.vertices.0,
+                bytemuck::cast_slice(&self.vertices.1),
+            ),
+            (
+                &arenas.faces.words,
+                self.faces.0,
+                bytemuck::cast_slice(&self.faces.1),
+            ),
+            (
+                &arenas.sections,
+                self.sections.0,
+                bytemuck::cast_slice(&self.sections.1),
+            ),
+        ];
+        parts.extend(self.groups.iter().map(|(offset, records)| {
+            (
+                &arenas.groups.words,
+                *offset,
+                bytemuck::cast_slice::<_, u8>(records),
+            )
+        }));
+        parts
     }
 }

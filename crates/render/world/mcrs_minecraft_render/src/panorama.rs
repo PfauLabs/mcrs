@@ -16,7 +16,7 @@ use bevy::render::view::{ExtractedView, Msaa, ViewTarget};
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 
 use crate::WorldPass;
-use crate::pipeline::descriptor;
+use crate::descriptor::descriptor;
 use crate::uniform_buffer;
 
 const FIELD_OF_VIEW_DEGREES: f32 = 85.0;

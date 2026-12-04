@@ -7,17 +7,14 @@ use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
-use wgpu::util::StagingBelt;
 
-use mcrs_minecraft_mesh::pack::{FACE_WORDS, QUAD_WORDS};
-use mcrs_minecraft_mesh::{Draw, Group};
-
-use super::arenas::Arenas;
+use super::arenas::{Pending, Placement};
+use super::staging::Staging;
 use super::stats::FrameCounts;
 use super::terrain::Terrain;
 use super::texture::stage_tint_square;
-use super::words::{Staged, TexelStaging, Words};
-use super::{SectionDesc, SpriteUpload, TerrainBudget};
+use super::words::Staged;
+use super::{SpriteUpload, TerrainBudget};
 
 pub enum Upload {
     Tints {
@@ -27,16 +24,6 @@ pub enum Upload {
     },
     Sprites(SpriteUpload),
     Geometry(Placement),
-}
-
-#[derive(Default)]
-pub struct Placement {
-    pub quads: (u64, Vec<[u32; QUAD_WORDS]>),
-    pub vertices: (u64, Vec<u32>),
-    pub faces: (u64, Vec<[u32; FACE_WORDS]>),
-    pub sections: (u64, Vec<SectionDesc>),
-    pub groups: Vec<(u64, Vec<Group>)>,
-    pub draws: Option<Vec<Draw>>,
 }
 
 impl Upload {
@@ -93,79 +80,6 @@ impl Uploads {
     #[must_use]
     pub fn waiting_bytes(&self) -> usize {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).bytes
-    }
-}
-
-#[derive(Resource)]
-pub(super) struct Staging {
-    belt: StagingBelt,
-    texels: TexelStaging,
-}
-
-impl Staging {
-    pub fn new(device: &RenderDevice, upload: usize) -> Self {
-        Self {
-            belt: StagingBelt::new(device.wgpu_device().clone(), upload as u64),
-            texels: TexelStaging::default(),
-        }
-    }
-}
-
-pub(super) fn recall_staging(If(mut staging): If<ResMut<Staging>>) {
-    staging.belt.recall();
-}
-
-pub(super) struct Pending {
-    placement: Placement,
-    part: usize,
-    done: usize,
-}
-
-impl Placement {
-    fn bytes(&self) -> usize {
-        let groups: usize = self
-            .groups
-            .iter()
-            .map(|(_, records)| size_of_val(records.as_slice()))
-            .sum();
-        size_of_val(self.quads.1.as_slice())
-            + size_of_val(self.vertices.1.as_slice())
-            + size_of_val(self.faces.1.as_slice())
-            + size_of_val(self.sections.1.as_slice())
-            + groups
-    }
-
-    fn parts<'a>(&'a self, arenas: &'a Arenas) -> Vec<(&'a Words, u64, &'a [u8])> {
-        let mut parts = vec![
-            (
-                &arenas.quads.words,
-                self.quads.0,
-                bytemuck::cast_slice(&self.quads.1),
-            ),
-            (
-                &arenas.vertices.words,
-                self.vertices.0,
-                bytemuck::cast_slice(&self.vertices.1),
-            ),
-            (
-                &arenas.faces.words,
-                self.faces.0,
-                bytemuck::cast_slice(&self.faces.1),
-            ),
-            (
-                &arenas.sections,
-                self.sections.0,
-                bytemuck::cast_slice(&self.sections.1),
-            ),
-        ];
-        parts.extend(self.groups.iter().map(|(offset, records)| {
-            (
-                &arenas.groups.words,
-                *offset,
-                bytemuck::cast_slice::<_, u8>(records),
-            )
-        }));
-        parts
     }
 }
 

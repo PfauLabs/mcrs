@@ -1,20 +1,13 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use bevy::render::RenderApp;
-use bevy::render::camera::ExtractedCamera;
 use bevy::render::extract_resource::ExtractResource;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderDevice, RenderQueue};
-use bevy::render::view::ExtractedView;
+use bevy::render::renderer::RenderDevice;
 
-use super::Occlusion;
-use super::WorldFog;
 use super::draws::PARAMS_STRIDE;
-use super::frame_view::FrameView;
-use super::shared_types::{CAMERA_SIZE, CameraUniform};
-use super::terrain::Terrain;
+use super::shared_types::CAMERA_SIZE;
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_mesh::face_shade;
 use mcrs_minecraft_mesh::{DrawKind, SECTION_SIZE};
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, ExtractResource)]
@@ -71,81 +64,6 @@ impl Frame {
 
 pub fn clip_from_relative(clip_from_view: Mat4, rotation: Quat, offset: Vec3) -> Mat4 {
     clip_from_view * Mat4::from_rotation_translation(rotation, offset).inverse()
-}
-
-pub(super) fn write_frame_view(
-    mut commands: Commands,
-    origin: Option<Res<CameraOrigin>>,
-    frame_view: Option<ResMut<FrameView>>,
-    views: Populated<(&ExtractedView, &ExtractedCamera), With<Camera3d>>,
-) {
-    let (Some(origin), Some((view, _))) = (origin, views.iter().next()) else {
-        return;
-    };
-    let next = FrameView::new(
-        view.clip_from_view,
-        Mat4::from_rotation_translation(view.world_from_view.rotation(), origin.offset).inverse(),
-        *origin,
-        view.viewport.zw().as_vec2(),
-    );
-    match frame_view {
-        Some(mut frame_view) => {
-            frame_view.set_if_neq(next);
-        }
-        None => commands.insert_resource(next),
-    }
-}
-
-pub(super) fn write_camera(
-    If(terrain): If<Res<Terrain>>,
-    frame_view: Option<Res<FrameView>>,
-    views: Query<(&ExtractedView, &ExtractedCamera), With<Camera3d>>,
-    occlusion: Res<Occlusion>,
-    quad_cull: Res<super::QuadCull>,
-    render_distance: Res<super::RenderDistance>,
-    shade: Res<TerrainShade>,
-    fog: Res<WorldFog>,
-    queue: Res<RenderQueue>,
-) {
-    let Some(frame_view) = frame_view else {
-        return;
-    };
-    let section = frame_view.camera_section;
-    let tint_origin = [
-        -(section.x * SECTION_SIZE as i32).rem_euclid(terrain.budget.tint_size[0] as i32) as f32,
-        -(section.z * SECTION_SIZE as i32).rem_euclid(terrain.budget.tint_size[1] as i32) as f32,
-    ];
-    queue.write_buffer(
-        &terrain.frame.camera,
-        0,
-        bytemuck::bytes_of(&CameraUniform {
-            clip_from_relative: frame_view.clip_from_relative.to_cols_array(),
-            frustum: frame_view.frustum.map(|plane| plane.to_array()),
-            section: section.to_array(),
-            offset: frame_view.camera_offset.to_array(),
-            tint_origin,
-            tint_scale: [
-                1.0 / terrain.budget.tint_size[0] as f32,
-                1.0 / terrain.budget.tint_size[1] as f32,
-            ],
-            hiz_levels: terrain.hiz_levels(&occlusion),
-            viewport: frame_view.viewport.to_array(),
-            raster_viewport: views
-                .iter()
-                .next()
-                .and_then(|(_, camera)| camera.physical_target_size)
-                .map_or(frame_view.viewport.to_array(), |size| {
-                    size.as_vec2().to_array()
-                }),
-            quad_cull: u32::from(quad_cull.0),
-            shade_table: face_shade::shader_index(shade.0),
-            render_distance: u32::from(render_distance.0),
-            fog_color: fog.color,
-            fog_environmental: [fog.environmental.start, fog.environmental.end],
-            fog_render_distance: [fog.render_distance.start, fog.render_distance.end],
-            ..default()
-        }),
-    );
 }
 
 #[cfg(test)]

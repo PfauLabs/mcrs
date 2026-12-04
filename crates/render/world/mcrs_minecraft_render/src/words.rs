@@ -6,8 +6,8 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 use wgpu::util::StagingBelt;
 
 use super::render_path::RenderPath;
+use super::word_row_bits::WORD_ROW_BITS;
 
-pub const WORD_ROW_BITS: u32 = 11;
 const ROW: u64 = 1 << WORD_ROW_BITS;
 const LAYER_ROWS: u64 = ROW / 2;
 const FEWEST_LAYERS: u64 = 2;
