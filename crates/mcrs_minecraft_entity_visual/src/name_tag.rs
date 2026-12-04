@@ -1,9 +1,9 @@
-use bevy_ecs::component::Component;
 use mcrs_minecraft_registries::Named;
 
 pub type NameText = mcrs_minecraft_item::Text<Named>;
 
-#[derive(Component, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Debug, PartialEq)]
 pub struct NameTag(pub NameText);
 
 #[must_use]

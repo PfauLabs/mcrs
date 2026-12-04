@@ -3,12 +3,12 @@ use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::previous_position::PreviousPosition;
 use mcrs_minecraft_client_world::session::InSession;
+use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_render::{EntitySlotSystems, EntityViews, FramePosed};
 use mcrs_minecraft_entity_visual::{
-    CameraEntity, CameraMode, ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation,
-    SyncedData, host_living_entity,
+    ClientEntityTick, Living, Motion, PacketPath, Placement, Rotation, SyncedData,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::event::Received;
@@ -135,7 +135,7 @@ mod tests {
     use bevy::math::DVec3;
     use mcrs_minecraft_client_world::column_store::ColumnStore;
     use mcrs_minecraft_client_world::player_at::player_at;
-    use mcrs_minecraft_entity_visual::EntityTickPlugin;
+    use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
 
     fn app_with_body() -> (App, Entity, Entity) {
         let mut app = App::new();

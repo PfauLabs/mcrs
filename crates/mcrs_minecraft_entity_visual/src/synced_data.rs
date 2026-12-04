@@ -1,5 +1,4 @@
 use crate::NameText;
-use bevy_ecs::component::Component;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity::variant::{FrogVariant, PigVariant};
 use mcrs_minecraft_pose::Pose;
@@ -37,7 +36,8 @@ impl VariantId {
     }
 }
 
-#[derive(Component, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SyncedData {
     pub shared_flags: u8,
     pub upside_down: bool,

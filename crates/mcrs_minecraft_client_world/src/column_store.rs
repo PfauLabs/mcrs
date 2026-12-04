@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use bevy::ecs::prelude::Resource;
 use mcrs_minecraft_block_entity::SignUpdate;
-use mcrs_minecraft_entity_visual::TickingArea;
+use mcrs_minecraft_engine_entity_visual::TickingArea;
 use mcrs_minecraft_protocol_game::light_codec::ColumnLight;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 

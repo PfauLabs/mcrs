@@ -1,8 +1,7 @@
-use bevy_ecs::resource::Resource;
-
 pub const NORMAL_TICK_RATE: f32 = 20.0;
 
-#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ServerTicking {
     pub tick_rate: f32,
     pub frozen: bool,

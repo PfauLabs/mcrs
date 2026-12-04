@@ -1,11 +1,11 @@
-use bevy_ecs::component::Component;
 use glam::DVec3;
 
 use crate::interpolation::{Interpolation, Start};
 use crate::path::PacketPath;
 use crate::placement::{Placement, Rotation};
 
-#[derive(Component, Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Motion {
     pub current: Placement,
     pub previous: Placement,
@@ -55,5 +55,6 @@ impl Motion {
     }
 }
 
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Age(pub u32);

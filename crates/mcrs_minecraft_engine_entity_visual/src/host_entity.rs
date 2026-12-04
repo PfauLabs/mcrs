@@ -1,14 +1,10 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::{
+    Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
+};
 use uuid::Uuid;
-
-use crate::client_entity::ClientEntity;
-use crate::equipment::Equipment;
-use crate::living::Living;
-use crate::motion::{Age, Motion};
-use crate::placement::Placement;
-use crate::synced_data::SyncedData;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HostEntity;

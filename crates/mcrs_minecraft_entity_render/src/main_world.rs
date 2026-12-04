@@ -492,8 +492,9 @@ pub(crate) fn write_inputs(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::{Placement, host_living_entity};
+    use mcrs_minecraft_entity_visual::Placement;
 
     use super::*;
     use crate::records::CULL_VIEWS_SHIFT;

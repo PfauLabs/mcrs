@@ -1,4 +1,3 @@
-use bevy_ecs::component::Component;
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
@@ -14,7 +13,8 @@ pub enum EquippableAsset<'a> {
     ItemDefault(WireId<Item>),
 }
 
-#[derive(Component, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Equipment {
     slots: [Option<ProtoStack<Wire>>; EquipmentSlot::ALL.len()],
 }

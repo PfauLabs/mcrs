@@ -1,30 +1,17 @@
-use bevy_ecs::prelude::*;
-use glam::{DVec2, DVec3};
+use glam::DVec2;
 use mcrs_minecraft_entity::Life;
-use mcrs_voxel::ColumnPos;
 
 use crate::angle;
 use crate::body_turn;
 use crate::client_entity::ClientEntity;
 use crate::living::Living;
 use crate::motion::{Age, Motion};
-use crate::player_pose_ticks::PlayerPoseTicks;
-use crate::server_ticking::ServerTicking;
 use crate::synced_data::SyncedData;
-use crate::ticking_area::TickingArea;
 use crate::walk::{self, BABY_WALK_SCALE};
 
-#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::schedule::SystemSet))]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ClientEntityTick;
-
-#[must_use]
-pub fn in_ticking_area<A: TickingArea>(area: Option<&A>, position: DVec3) -> bool {
-    let column = ColumnPos::new(
-        (position.x.floor() as i32) >> 4,
-        (position.z.floor() as i32) >> 4,
-    );
-    area.is_none_or(|area| area.holds(column))
-}
 
 pub fn tick_entity(
     entity: &ClientEntity,
@@ -91,46 +78,4 @@ fn tick_living(entity: &ClientEntity, motion: &Motion, living: &mut Living, data
 
     living.previous_head_yaw = angle::unwrap_towards(living.previous_head_yaw, living.head_yaw);
     living.previous_body_yaw = angle::unwrap_towards(living.previous_body_yaw, living.body_yaw);
-}
-
-pub(crate) fn tick_entities<A: TickingArea>(
-    area: Option<Res<A>>,
-    ticking: Res<ServerTicking>,
-    mut entities: Query<(
-        &ClientEntity,
-        &mut Motion,
-        &mut Age,
-        Option<&mut Living>,
-        &SyncedData,
-        Option<&mut PlayerPoseTicks>,
-    )>,
-) {
-    for (entity, mut motion, mut age, living, data, pose_ticks) in &mut entities {
-        if !in_ticking_area(area.as_deref(), motion.current.position) {
-            continue;
-        }
-        tick_entity(
-            entity,
-            &mut motion,
-            &mut age,
-            living.map(Mut::into_inner),
-            data,
-            ticking.tick_speed(),
-        );
-        if let Some(mut pose_ticks) = pose_ticks
-            && in_ticking_area(area.as_deref(), motion.current.position)
-        {
-            pose_ticks.advance(data);
-        }
-    }
-}
-
-pub(crate) fn run_world_ticks(ticking: Res<ServerTicking>) -> bool {
-    ticking.runs()
-}
-
-pub(crate) fn consume_step(mut ticking: ResMut<ServerTicking>) {
-    if ticking.frozen && ticking.steps > 0 {
-        ticking.steps -= 1;
-    }
 }

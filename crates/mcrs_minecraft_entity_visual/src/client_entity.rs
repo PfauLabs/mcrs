@@ -1,9 +1,9 @@
-use bevy_ecs::component::Component;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity::{ClientMotion, EntityTypeData};
 use uuid::Uuid;
 
-#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClientEntity {
     pub network_id: i32,
     pub uuid: Uuid,

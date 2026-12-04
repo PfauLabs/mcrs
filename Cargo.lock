@@ -4555,6 +4555,7 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_environment",
+ "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_registries",
@@ -4668,6 +4669,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_engine_entity_motion",
+ "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_key",
@@ -4714,6 +4716,7 @@ dependencies = [
  "mcrs_minecraft_creative_report",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_dimension",
+ "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_engine_inventory_click",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -4859,6 +4862,7 @@ dependencies = [
  "mcrs_minecraft_datapack",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_dimension_environment",
+ "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_registries",
  "mcrs_minecraft_engine_world",
@@ -5377,6 +5381,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_engine_entity_visual"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "glam",
+ "mcrs_minecraft_entity",
+ "mcrs_minecraft_entity_visual",
+ "mcrs_voxel",
+ "uuid",
+]
+
+[[package]]
 name = "mcrs_minecraft_engine_host"
 version = "0.5.8"
 dependencies = [
@@ -5837,6 +5854,7 @@ dependencies = [
  "image",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_core",
+ "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_animation",
  "mcrs_minecraft_entity_model",
@@ -5866,7 +5884,6 @@ dependencies = [
 name = "mcrs_minecraft_entity_visual"
 version = "0.5.8"
 dependencies = [
- "bevy_app",
  "bevy_ecs",
  "glam",
  "mcrs_minecraft_core",

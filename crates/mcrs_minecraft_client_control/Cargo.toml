@@ -26,7 +26,7 @@ mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_entity_visual.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }

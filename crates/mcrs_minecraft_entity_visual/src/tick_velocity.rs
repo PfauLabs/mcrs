@@ -1,7 +1,7 @@
-use bevy_ecs::component::Component;
 use glam::DVec3;
 
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TickVelocity {
     pub current: DVec3,
     pub previous: DVec3,

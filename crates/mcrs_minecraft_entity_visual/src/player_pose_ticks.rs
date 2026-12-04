@@ -1,4 +1,3 @@
-use bevy_ecs::prelude::*;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::Pose;
 
@@ -6,7 +5,8 @@ use crate::synced_data::SyncedData;
 
 const SWIM_AMOUNT_STEP: f32 = 0.09;
 
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PlayerPoseTicks {
     pub swim_amount: f32,
     pub previous_swim_amount: f32,

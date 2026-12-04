@@ -12,8 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_pose.workspace = true
-bevy_app.workspace = true
-bevy_ecs.workspace = true
+bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity.workspace = true
@@ -24,3 +23,7 @@ mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 uuid.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]

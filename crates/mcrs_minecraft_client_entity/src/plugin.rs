@@ -9,9 +9,8 @@ use mcrs_minecraft_client_world::session::session_boundary;
 use mcrs_minecraft_engine_entity_motion::{
     MotionPass, MotionPassPlugin, MotionRelease, MotionSteps,
 };
-use mcrs_minecraft_entity_visual::{
-    ClientEntityTick, EntityLightSystems, EntityTickPlugin, ServerTicking,
-};
+use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
+use mcrs_minecraft_entity_visual::{ClientEntityTick, EntityLightSystems, ServerTicking};
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_registries::CurrentRegistries;
 

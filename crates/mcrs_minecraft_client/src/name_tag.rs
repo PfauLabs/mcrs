@@ -5,10 +5,11 @@ use bevy::prelude::*;
 use bevy::transform::TransformSystems;
 use mcrs_minecraft_client_gui::hud_visibility::HudVisibility;
 use mcrs_minecraft_client_gui::sign_text::{SignQuad, span_quads};
+use mcrs_minecraft_engine_entity_visual::CameraEntity;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_render::{EntityClock, EntitySlotSystems, EntityViews};
 use mcrs_minecraft_entity_visual::{
-    CameraEntity, ClientEntity, EntityLight, Motion, NameTag, SyncedData, box_height, name_text,
+    ClientEntity, EntityLight, Motion, NameTag, SyncedData, box_height, name_text,
 };
 use mcrs_minecraft_font::text_spans;
 use mcrs_minecraft_render::name_tag::{NameTagVertex, NameTags, SOLID_UV};

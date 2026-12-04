@@ -2,10 +2,9 @@ use bevy_ecs::prelude::*;
 use glam::DVec3;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
+use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_visual::{
-    PacketPath, Placement, Rotation, SNAP_DISTANCE, in_ticking_area,
-};
+use mcrs_minecraft_entity_visual::{PacketPath, Placement, Rotation};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_physics::{Orientation, PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol_game::PositionFlag;

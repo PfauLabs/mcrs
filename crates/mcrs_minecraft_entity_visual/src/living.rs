@@ -1,12 +1,11 @@
-use bevy_ecs::component::Component;
-
 use crate::body_turn::BodyTurn;
 use crate::head_turn::HeadTurn;
 use crate::walk::Walk;
 
 pub const HURT_TICKS: u32 = 10;
 
-#[derive(Component, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Living {
     pub head_yaw: f32,
     pub previous_head_yaw: f32,

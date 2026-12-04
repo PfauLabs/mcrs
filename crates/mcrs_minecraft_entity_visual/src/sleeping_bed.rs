@@ -1,7 +1,7 @@
-use bevy_ecs::component::Component;
 use mcrs_minecraft_core::Direction;
 
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SleepingBed(pub Option<Direction>);
 
 pub(crate) const fn bed_y_rotation(facing: Direction) -> Option<f32> {

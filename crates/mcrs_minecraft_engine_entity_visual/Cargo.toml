@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_engine_entity_visual"
+description = "The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, the ticking area, the host entity and the camera mode"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_voxel.workspace = true
+uuid.workspace = true

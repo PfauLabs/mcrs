@@ -158,8 +158,9 @@ pub(crate) fn release_skin(
 
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_visual::{EntityLight, Placement, host_living_entity};
+    use mcrs_minecraft_entity_visual::{EntityLight, Placement};
 
     use super::*;
     use crate::{EntityPack, EntityPasses, EntityRenderPlugin, EntitySlot, SlotArena};
