@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use bevy::math::DVec3;
 use mcrs_minecraft_core::Direction;
 
-use crate::item_model_bake::{ItemQuad, element_quads, plain_element};
+use crate::item_quad::{ItemQuad, element_quads, plain_element};
 use crate::sprite_atlas::SpriteAtlas;
 use mcrs_minecraft_model_file::model_file::FaceEntry;
 

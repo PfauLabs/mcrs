@@ -1,8 +1,8 @@
 use crate::atlas::{Opacity, SpriteRegistry};
 use crate::bake::{BakedBlock, BakedFace, BlockModels};
 use crate::bake_error::BakeError;
-use crate::block_catalog::{BlockStateKey, cube_corners};
 use crate::block_entity_model::Surface;
+use crate::block_state_key::BlockStateKey;
 use crate::resource_set::ResourceSet;
 use bevy::math::Vec3;
 use mcrs_minecraft_block::block_keys::Block;
@@ -21,6 +21,10 @@ use mcrs_minecraft_mesh::uv_orientation::UvOrientation;
 use mcrs_minecraft_mesh::variant_pick::PartSource;
 use mcrs_minecraft_model_file::block_state_file::Variant;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
+
+fn cube_corners(dir: Direction) -> [Vec3; 4] {
+    mcrs_minecraft_mesh::smooth_light::corners(dir, Vec3::ZERO, Vec3::ONE)
+}
 
 fn fluid_of(
     pack: &ResourceSet,

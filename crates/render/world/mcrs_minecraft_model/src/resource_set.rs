@@ -13,18 +13,9 @@ use crate::vanilla_source::SOURCE;
 use mcrs_minecraft_block::definition::CORPUS_DIRECTORY;
 use mcrs_minecraft_resource_pack::{PackError, PackFiles};
 
-const BLOCK_ENTITY_DIRECTORIES: [&str; 3] = [DATA_DIRECTORY, GEOMETRY_DIRECTORY, CORPUS_DIRECTORY];
+pub use crate::is_resource::is_resource;
 
-const FOLDERS: [&str; 8] = [
-    "equipment",
-    "blockstates",
-    "models",
-    "textures",
-    "items",
-    "atlases",
-    "font",
-    "lang",
-];
+const BLOCK_ENTITY_DIRECTORIES: [&str; 3] = [DATA_DIRECTORY, GEOMETRY_DIRECTORY, CORPUS_DIRECTORY];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -226,17 +217,6 @@ async fn read_whole(reader: &dyn ErasedAssetReader, path: &Path) -> Result<Vec<u
             reason: error.to_string(),
         })?;
     Ok(bytes)
-}
-
-#[must_use]
-pub fn is_resource(path: &str) -> bool {
-    let mut segments = path.split('/');
-    let (Some(namespace), Some(folder), Some(_)) =
-        (segments.next(), segments.next(), segments.next())
-    else {
-        return false;
-    };
-    !namespace.is_empty() && FOLDERS.contains(&folder) && !path.ends_with('/')
 }
 
 #[cfg(test)]

@@ -31,7 +31,7 @@ pub fn resource_files() -> &'static Files {
     static FILES: std::sync::LazyLock<Files> = std::sync::LazyLock::new(|| {
         let progress = Progress::default();
         let mut files =
-            mcrs_minecraft_client_jar::resolve(&progress, crate::resource_set::is_resource, drop)
+            mcrs_minecraft_client_jar::resolve(&progress, crate::is_resource::is_resource, drop)
                 .unwrap()
                 .0;
         let layer = mcrs_minecraft_client_jar::index_assets(mcrs_minecraft_client_jar::OBJECTS);

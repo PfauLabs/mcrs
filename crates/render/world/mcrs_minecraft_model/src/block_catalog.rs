@@ -3,76 +3,19 @@ use crate::bake::BlockModels;
 use crate::block_build::build_one;
 use crate::catalog_failure::CatalogFailure;
 use crate::resource_set::ResourceSet;
-use bevy::math::Vec3;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
-use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh::block::BlockInfo;
 use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_voxel::BlockStateId;
 
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct BlockStateKey {
-    pub name: String,
-    pub props: Vec<(String, String)>,
-}
-
-impl BlockStateKey {
-    pub fn pairs(&self) -> Vec<(&str, &str)> {
-        self.props
-            .iter()
-            .map(|(key, value)| (key.as_str(), value.as_str()))
-            .collect()
-    }
-
-    pub fn label(&self) -> String {
-        if self.props.is_empty() {
-            return self.name.clone();
-        }
-        let props: Vec<String> = self
-            .props
-            .iter()
-            .map(|(key, value)| format!("{key}={value}"))
-            .collect();
-        format!("{}[{}]", self.name, props.join(","))
-    }
-}
-
-pub fn state_key(definitions: &BlockDefinitions, state: BlockStateId) -> Option<BlockStateKey> {
-    let block = definitions.owner(state)?;
-    let props = block
-        .properties
-        .0
-        .iter()
-        .filter_map(|property| {
-            let value = block.value_of(state, &property.name)?;
-            Some((property.name.to_string(), render(value)))
-        })
-        .collect();
-    Some(BlockStateKey {
-        name: block.identifier.as_str().to_owned(),
-        props,
-    })
-}
-
-fn render(value: &PropertyValue) -> String {
-    match value {
-        PropertyValue::Str(text) => text.to_string(),
-        PropertyValue::Int(number) => number.to_string(),
-        PropertyValue::Bool(flag) => flag.to_string(),
-    }
-}
+pub use crate::block_state_key::{BlockStateKey, state_key};
 
 pub struct Catalog {
     pub blocks: Vec<BlockInfo>,
     pub sprites: SpriteRegistry,
     pub failures: Vec<CatalogFailure>,
-}
-
-pub fn cube_corners(dir: Direction) -> [Vec3; 4] {
-    mcrs_minecraft_mesh::smooth_light::corners(dir, Vec3::ZERO, Vec3::ONE)
 }
 
 pub fn empty() -> Catalog {

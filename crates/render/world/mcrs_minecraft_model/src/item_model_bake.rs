@@ -15,23 +15,14 @@ use crate::item_model_generator;
 use crate::item_model_transform::compose;
 use crate::model_id::ModelId;
 use crate::resource_set::ResourceSet;
-use crate::sprite_atlas::SpriteAtlas;
 use mcrs_minecraft_model_file::face_bake::{self, VariantTransform};
 use mcrs_minecraft_model_file::model_file::{
-    DisplayContext, DisplayTransform, Element, FaceEntry, GuiLight,
+    DisplayContext, DisplayTransform, FaceEntry, GuiLight,
 };
 use mcrs_minecraft_model_file::model_resolver::{MergedModel, ModelResolver};
 
-#[derive(Debug, Clone)]
-pub struct ItemQuad {
-    pub positions: [Vec3; 4],
-    pub uvs: [[f32; 2]; 4],
-    pub dir: Direction,
-    pub normal: Vec3,
-    pub sprite: u16,
-    pub atlas: SpriteAtlas,
-    pub tint: Option<u32>,
-}
+pub use crate::item_quad::ItemQuad;
+use crate::item_quad::{element_quads, plain_element};
 
 #[derive(Debug, Clone)]
 pub struct BakedItemModel {
@@ -427,38 +418,6 @@ fn bake_model(
     })
 }
 
-pub(super) fn element_quads(
-    element: Element,
-    sprite: u16,
-    atlas: SpriteAtlas,
-) -> Result<Vec<ItemQuad>, String> {
-    let faces = face_bake::bake_elements(&[element], VariantTransform::default())
-        .map_err(|error| error.to_string())?;
-    Ok(faces
-        .into_iter()
-        .map(|face| ItemQuad {
-            positions: face.positions,
-            uvs: face.uvs,
-            dir: face.direction,
-            normal: face.direction.normal().as_vec3(),
-            sprite,
-            atlas,
-            tint: face.tint,
-        })
-        .collect())
-}
-
-pub(super) fn plain_element(from: DVec3, to: DVec3, faces: [Option<FaceEntry>; 6]) -> Element {
-    Element {
-        from,
-        to,
-        rotation: None,
-        faces,
-        shade_direction_override: None,
-        light_emission: 0,
-    }
-}
-
 fn missing_model(
     pack: &ResourceSet,
     sprites: &mut SpriteRegistry,
@@ -488,6 +447,7 @@ fn missing_model(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::sprite_atlas::SpriteAtlas;
 
     #[test]
     fn an_id_out_of_range_names_no_model() {

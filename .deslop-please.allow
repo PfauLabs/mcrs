@@ -168,9 +168,6 @@ module-cycle mcrs_minecraft_loot_table::loot_scratch,mcrs_minecraft_loot_table::
 module-cycle mcrs_minecraft_loot_table::loot_table_file,mcrs_minecraft_loot_table::modifier_file
 module-cycle mcrs_minecraft_mcp::screenshot,mcrs_minecraft_mcp::tools
 module-cycle mcrs_minecraft_menu_geometry::creative_background,mcrs_minecraft_menu_geometry::creative_geometry,mcrs_minecraft_menu_geometry::creative_hit,mcrs_minecraft_menu_geometry::creative_tab,mcrs_minecraft_menu_geometry::creative_tab_index,mcrs_minecraft_menu_geometry::creative_tab_kind,mcrs_minecraft_menu_geometry::creative_tabs,mcrs_minecraft_menu_geometry::visible_tabs
-module-cycle mcrs_minecraft_model::block_build,mcrs_minecraft_model::block_catalog
-module-cycle mcrs_minecraft_model::item_model_bake,mcrs_minecraft_model::item_model_generator
-module-cycle mcrs_minecraft_model::resource_set,mcrs_minecraft_model::vanilla_source
 module-cycle mcrs_minecraft_nbt::compound,mcrs_minecraft_nbt::deserializer,mcrs_minecraft_nbt::nbt,mcrs_minecraft_nbt::serializer,mcrs_minecraft_nbt::tag,mcrs_minecraft_nbt::tag_deserializer,mcrs_minecraft_nbt::tag_serializer
 module-cycle mcrs_minecraft_network::outbound,mcrs_minecraft_network::packet_io
 module-cycle mcrs_minecraft_pathfind::ground_evaluator,mcrs_minecraft_pathfind::probe,mcrs_minecraft_pathfind::region_world
