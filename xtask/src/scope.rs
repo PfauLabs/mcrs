@@ -117,10 +117,10 @@ pub fn staged_paths(repo: &Path, base: &str) -> Result<Vec<String>, String> {
         &[
             "diff",
             "--cached",
-            "--diff-filter=d",
+            "--diff-filter=AMT",
+            "--find-renames=100%",
             "--name-only",
             "-z",
-            "--no-renames",
             base,
         ],
     )
@@ -437,7 +437,7 @@ pub(crate) mod tests {
                 package("mcrs_minecraft_light", "crates/mcrs_minecraft_light", &[]),
                 package(
                     "mcrs_minecraft_light_color",
-                    "crates/mcrs_minecraft_light_color",
+                    "crates/rules/world/mcrs_minecraft_light_color",
                     &[("mcrs_minecraft_light", None)],
                 ),
                 package("xtask", "xtask", &[]),
@@ -497,7 +497,7 @@ pub(crate) mod tests {
             ),
             (
                 "a longer sibling name is a different crate",
-                vec!["crates/mcrs_minecraft_light_color/src/lib.rs"],
+                vec!["crates/rules/world/mcrs_minecraft_light_color/src/lib.rs"],
                 None,
                 Some(&["mcrs_minecraft_light_color"]),
             ),
