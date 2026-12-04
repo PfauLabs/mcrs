@@ -4826,6 +4826,8 @@ dependencies = [
 name = "mcrs_minecraft_client_ticks"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_resource",
  "thiserror 2.0.18",
 ]
 

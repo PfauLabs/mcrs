@@ -1,5 +1,9 @@
 use std::fmt;
 
+use mcrs_minecraft_entity_attribute::AttributeModifier;
+use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_resource::ResourceLocation;
+
 use crate::Click;
 use crate::Content;
 use crate::SlotChange;
@@ -62,6 +66,18 @@ pub struct Attribute {
     pub name: String,
     pub base: f64,
     pub modifiers: Vec<Modifier>,
+}
+
+impl Attribute {
+    pub fn parsed_modifiers(&self) -> impl Iterator<Item = AttributeModifier<'_>> + Clone {
+        self.modifiers.iter().filter_map(|modifier| {
+            Some(AttributeModifier {
+                id: ResourceLocation::read(&modifier.id).ok()?,
+                amount: modifier.amount,
+                operation: ModifierOperation::try_from(modifier.operation).ok()?,
+            })
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

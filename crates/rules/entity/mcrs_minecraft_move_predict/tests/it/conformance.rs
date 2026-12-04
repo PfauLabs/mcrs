@@ -283,7 +283,13 @@ impl Server {
                 flight_speed: abilities.flying_speed,
             },
             Event::Attribute(attribute) => {
-                set_attribute(&mut self.attributes, &mut self.sprint_speed, attribute);
+                set_attribute(
+                    &mut self.attributes,
+                    &mut self.sprint_speed,
+                    &attribute.name,
+                    attribute.base,
+                    attribute.parsed_modifiers(),
+                );
                 Change::Attributes {
                     attributes: self.attributes,
                     sprint_speed: self.sprint_speed,

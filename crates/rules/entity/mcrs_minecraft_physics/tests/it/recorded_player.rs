@@ -103,7 +103,13 @@ fn replay(name: &str, recording: &Recording) -> Result<(), String> {
                     state.flight_speed = abilities.flying_speed;
                 }
                 Event::Attribute(attribute) => {
-                    set_attribute(&mut state.attributes, &mut state.sprint_speed, attribute);
+                    set_attribute(
+                        &mut state.attributes,
+                        &mut state.sprint_speed,
+                        &attribute.name,
+                        attribute.base,
+                        attribute.parsed_modifiers(),
+                    );
                 }
                 Event::Effect(effect) => {
                     set_effect(&mut state.effects, &effect.name, Some(effect.amplifier));

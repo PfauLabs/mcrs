@@ -1,10 +1,7 @@
-use mcrs_minecraft_client_ticks::Attribute;
 use mcrs_minecraft_entity_attribute::AttributeModifier;
 use mcrs_minecraft_entity_attribute::Modifier;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_entity_attribute::ValueRange;
 use mcrs_minecraft_entity_attribute::fold;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_voxel::BlockStateId;
 
 use crate::MotionAttributes;
@@ -18,26 +15,24 @@ const MOVEMENT_SPEED_RANGE: ValueRange = ValueRange {
     max: 1024.0,
 };
 
-pub fn set_attribute(
+pub fn set_attribute<'a, I>(
     attributes: &mut MotionAttributes,
     sprint_speed: &mut SprintSpeed,
-    attribute: &Attribute,
-) {
-    let modifiers = attribute.modifiers.iter().filter_map(|modifier| {
-        Some(AttributeModifier {
-            id: ResourceLocation::read(&modifier.id).ok()?,
-            amount: modifier.amount,
-            operation: ModifierOperation::try_from(modifier.operation).ok()?,
-        })
-    });
-    if attribute.name == "minecraft:movement_speed" {
-        let speeds = movement_speeds(attribute.base, modifiers, MOVEMENT_SPEED_RANGE);
+    name: &str,
+    base: f64,
+    modifiers: I,
+) where
+    I: IntoIterator<Item = AttributeModifier<'a>>,
+    I::IntoIter: Clone,
+{
+    if name == "minecraft:movement_speed" {
+        let speeds = movement_speeds(base, modifiers, MOVEMENT_SPEED_RANGE);
         attributes.movement_speed = speeds.walking;
         *sprint_speed = SprintSpeed(speeds.sprinting);
         return;
     }
-    let value = fold(attribute.base, modifiers.map(Modifier::from));
-    let field = match attribute.name.as_str() {
+    let value = fold(base, modifiers.into_iter().map(Modifier::from));
+    let field = match name {
         "minecraft:gravity" => &mut attributes.gravity,
         "minecraft:step_height" => &mut attributes.step_height,
         "minecraft:jump_strength" => &mut attributes.jump_strength,
