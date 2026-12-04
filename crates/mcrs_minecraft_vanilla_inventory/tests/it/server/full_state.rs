@@ -29,14 +29,14 @@ use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCarriedItem;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 
-use crate::fixture::DIRT;
-use crate::fixture::STONE;
-use crate::fixture::TABLE;
-use crate::fixture::app;
-use crate::fixture::apply;
-use crate::fixture::first_menu_sync;
-use crate::fixture::restore;
-use crate::fixture::saved;
+use crate::server::fixture::DIRT;
+use crate::server::fixture::STONE;
+use crate::server::fixture::TABLE;
+use crate::server::fixture::app;
+use crate::server::fixture::apply;
+use crate::server::fixture::first_menu_sync;
+use crate::server::fixture::restore;
+use crate::server::fixture::saved;
 
 const SESSION: PlayerSession = PlayerSession(7);
 

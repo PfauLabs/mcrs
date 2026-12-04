@@ -17,15 +17,15 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::RequestPurpose;
-use crate::VanillaInventoryRequests;
 use crate::insert_stack::max_stack_size;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::RequestPurpose;
 
 pub(crate) fn apply_creative_set(
     In((player, slot, stack)): In<(Entity, SlotRef, Option<ItemStack>)>,
     players: Query<Option<&PlayerGameMode>, With<PlayerHolders>>,
     table: Res<ItemTable>,
-    requests: Option<Res<VanillaInventoryRequests>>,
+    requests: Option<Res<InventoryRequests>>,
     mut commands: Commands,
 ) {
     let Some(requests) = requests else {

@@ -14,12 +14,12 @@ use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 
-use crate::click::joined;
-use crate::click::sent;
-use crate::fixture::STONE;
-use crate::fixture::app;
-use crate::fixture::dropped;
-use crate::fixture::stacks;
+use crate::server::click::joined;
+use crate::server::click::sent;
+use crate::server::fixture::STONE;
+use crate::server::fixture::app;
+use crate::server::fixture::dropped;
+use crate::server::fixture::stacks;
 
 fn act(world: &mut World, player: Entity, action: PlayerAction) {
     let packet = ServerboundPlayerAction {

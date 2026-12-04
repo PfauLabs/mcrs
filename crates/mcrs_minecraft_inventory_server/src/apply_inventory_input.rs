@@ -16,7 +16,8 @@ use crate::close_origin::CloseOrigin;
 use crate::sent_selected::SentSelected;
 use crate::set_creative_mode_slot::apply_creative_packet;
 use mcrs_minecraft_inventory_player::HOTBAR;
-use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
+use mcrs_minecraft_player_holders::InventoryActionKind;
+use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
 pub(crate) fn apply_inventory_input(
     mut inputs: MessageReader<InventoryInput>,
@@ -49,12 +50,12 @@ fn apply_input(world: &mut World, id: usize) {
                 Ok(())
             }
             InventoryInput::Hand { player, action } => {
-                world.commands().entity(player).hand_action(action);
+                request_action(world, player, InventoryActionKind::Hand(action));
                 Ok(())
             }
             InventoryInput::SelectSlot { player, slot } => {
                 if let Ok(slot) = u8::try_from(slot) {
-                    world.commands().entity(player).select_slot(slot);
+                    request_action(world, player, InventoryActionKind::SelectSlot(slot));
                     if HOTBAR.contains(&u16::from(slot))
                         && let Some(mut sent) = world.get_mut::<SentSelected>(player)
                     {
@@ -69,6 +70,12 @@ fn apply_input(world: &mut World, id: usize) {
             tracing::warn!(%error, "an inventory input did not apply");
         }
     });
+}
+
+fn request_action(world: &mut World, player: Entity, kind: InventoryActionKind) {
+    let action = PlayerInventoryAction { player, kind };
+    world.write_message(action.clone());
+    world.trigger(action);
 }
 
 fn mark_closed_by_client(world: &mut World, player: Entity) {

@@ -6,9 +6,11 @@ use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
+use mcrs_minecraft_engine_item::InventorySet;
 use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::tick::TickSet;
+use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
 use crate::InventoryInput;
 use crate::InventoryServerSet;
@@ -30,7 +32,6 @@ use crate::set_carried_item::set_carried_item;
 use crate::set_creative_mode_slot::set_creative_mode_slot;
 use crate::sync_held_slot::sync_held_slot;
 use crate::sync_menus::sync_menus;
-use mcrs_minecraft_vanilla_inventory::InventorySet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InventoryServerPlugin;
@@ -45,6 +46,7 @@ impl Plugin for InventoryServerPlugin {
         }
         app.add_message::<OutboundPlayerPacket>()
             .add_message::<InventoryInput>()
+            .add_message::<PlayerInventoryAction>()
             .init_resource::<FullSends>()
             .init_resource::<MenuQueue>()
             .init_resource::<BirthClock>()

@@ -15,8 +15,10 @@ use mcrs_minecraft_engine_inventory_menu::EntryPressed;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::RequestId;
+use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -26,8 +28,6 @@ use mcrs_minecraft_inventory_client_view::ClickSync;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_vanilla_inventory::RequestPurpose;
-use mcrs_minecraft_vanilla_inventory::VanillaInventoryRequests;
 
 use crate::InventoryInput;
 use crate::MenuSync;
@@ -107,7 +107,7 @@ fn plan_click(
         With<Slots>,
     >,
     menus: Query<(&MenuLayout, &MenuButtons, &MenuSync)>,
-    requests: Option<Res<VanillaInventoryRequests>>,
+    requests: Option<Res<InventoryRequests>>,
     mut clicks: MenuClicks,
 ) -> Option<ClickPlan> {
     let &InventoryInput::Click {

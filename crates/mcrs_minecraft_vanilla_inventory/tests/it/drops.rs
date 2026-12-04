@@ -1,12 +1,12 @@
 use bevy_app::FixedUpdate;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::RequestId;
+use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_vanilla_inventory::RequestPurpose;
-use mcrs_minecraft_vanilla_inventory::VanillaInventoryRequests;
 
 use crate::fixture::STONE;
 use crate::fixture::dropped;
@@ -29,7 +29,7 @@ fn only_a_drop_of_the_vanilla_source_launches_the_stack() {
         world.flush();
         put(world, player, 0, STONE, 2);
         let source = if vanilla {
-            world.resource::<VanillaInventoryRequests>().source
+            world.resource::<InventoryRequests>().source
         } else {
             other
         };

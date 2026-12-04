@@ -4,6 +4,7 @@ use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
 use mcrs_minecraft_engine_item::Gate;
 use mcrs_minecraft_engine_item::ItemAppExt;
 
+use crate::PlayerInventoryAction;
 use crate::armour_gates::ArmourGates;
 use crate::armour_place::armour_place;
 use crate::armour_take::armour_take;
@@ -40,6 +41,7 @@ impl Plugin for PlayerHoldersPlugin {
         };
         app.insert_resource(ArmourGates { place, take })
             .init_resource::<PlayerEntityType>()
+            .add_message::<PlayerInventoryAction>()
             .add_observer(derive_player_entity_type)
             .add_observer(forget_player_entity_type)
             .add_observer(hold_new_player);

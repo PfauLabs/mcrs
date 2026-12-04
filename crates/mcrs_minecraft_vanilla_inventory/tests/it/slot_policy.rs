@@ -6,9 +6,11 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_item::Denial;
 use mcrs_minecraft_engine_item::Gate;
+use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::RequestCheck;
 use mcrs_minecraft_engine_item::RequestId;
+use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item::RequestResult;
 use mcrs_minecraft_engine_item::SlotAccess;
 use mcrs_minecraft_engine_item::SlotPolicy;
@@ -18,8 +20,6 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
-use mcrs_minecraft_vanilla_inventory::RequestPurpose;
-use mcrs_minecraft_vanilla_inventory::VanillaInventoryRequests;
 
 use crate::fixture::DIRT;
 use crate::fixture::STONE;
@@ -54,7 +54,7 @@ fn inv_slt_005_a_hand_swap_puts_any_item_in_the_off_hand() {
     let result = RequestResult {
         holder: player,
         id: RequestId {
-            source: world.resource::<VanillaInventoryRequests>().source,
+            source: world.resource::<InventoryRequests>().source,
             serial: RequestPurpose::HandSwap.serial(),
         },
         outcome: Ok(()),

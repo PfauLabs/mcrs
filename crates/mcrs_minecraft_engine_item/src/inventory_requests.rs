@@ -1,7 +1,8 @@
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_item::RequestSource;
+
+use crate::RequestSource;
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct VanillaInventoryRequests {
+pub struct InventoryRequests {
     pub source: RequestSource,
 }

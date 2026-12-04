@@ -6,6 +6,7 @@ use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::Denial;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Reason;
@@ -28,7 +29,6 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_vanilla_inventory::PlayerInventories;
 use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
-use mcrs_minecraft_vanilla_inventory::VanillaInventoryRequests;
 
 #[derive(Resource)]
 struct TestSource(RequestSource);
@@ -122,7 +122,7 @@ fn a_request_of_a_frozen_player_is_denied_with_the_source_of_the_plugin() {
     let source = world.resource::<ArenaRules>().source;
     assert_ne!(
         source,
-        world.resource::<VanillaInventoryRequests>().source,
+        world.resource::<InventoryRequests>().source,
         "each plugin gets a source of its own"
     );
     let frozen = spawn_player(world);

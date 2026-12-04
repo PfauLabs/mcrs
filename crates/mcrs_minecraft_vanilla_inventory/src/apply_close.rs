@@ -14,8 +14,6 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::RequestPurpose;
-use crate::VanillaInventoryRequests;
 use crate::carried_codec::has_carried;
 use crate::close_inventory_menu::Carried;
 use crate::close_inventory_menu::CloseMove;
@@ -24,6 +22,8 @@ use crate::close_inventory_menu::close_inventory_menu;
 use crate::close_place::close_place;
 use crate::close_scope::CloseScope;
 use crate::from_holders::from_holders;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::RequestPurpose;
 
 pub(crate) fn apply_close(
     In((player, scope)): In<(Entity, CloseScope)>,
@@ -34,7 +34,7 @@ pub(crate) fn apply_close(
     table: Res<ItemTable>,
     mut commands: Commands,
 ) {
-    let Some(requests) = world.get_resource::<VanillaInventoryRequests>() else {
+    let Some(requests) = world.get_resource::<InventoryRequests>() else {
         return;
     };
     let Ok((inventory, selected, holders)) = players.get(player) else {

@@ -12,14 +12,14 @@ use mcrs_minecraft_inventory_player::OFF_HAND;
 
 use crate::MenuSync;
 use crate::menu_slots::MenuSlots;
-use mcrs_minecraft_vanilla_inventory::RequestPurpose;
-use mcrs_minecraft_vanilla_inventory::VanillaInventoryRequests;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::RequestPurpose;
 
 pub(crate) fn forget_rejected_swap(
     result: On<RequestResult>,
     players: Query<(&Selected, &Menus)>,
     mut menus: Query<(&MenuLayout, &MenuParts, &mut MenuSync)>,
-    requests: Option<Res<VanillaInventoryRequests>>,
+    requests: Option<Res<InventoryRequests>>,
 ) {
     let Some(requests) = requests else {
         return;

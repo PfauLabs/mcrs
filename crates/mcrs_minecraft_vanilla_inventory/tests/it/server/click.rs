@@ -44,15 +44,15 @@ use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 
-use crate::fixture::STONE;
-use crate::fixture::TABLE;
-use crate::fixture::app;
-use crate::fixture::apply;
-use crate::fixture::dropped;
-use crate::fixture::first_menu_sync;
-use crate::fixture::holders;
-use crate::fixture::saved;
-use crate::fixture::stacks;
+use crate::server::fixture::STONE;
+use crate::server::fixture::TABLE;
+use crate::server::fixture::app;
+use crate::server::fixture::apply;
+use crate::server::fixture::dropped;
+use crate::server::fixture::first_menu_sync;
+use crate::server::fixture::holders;
+use crate::server::fixture::saved;
+use crate::server::fixture::stacks;
 
 pub(crate) const SESSION: PlayerSession = PlayerSession(3);
 pub(crate) const HOTBAR_0: u16 = 36;

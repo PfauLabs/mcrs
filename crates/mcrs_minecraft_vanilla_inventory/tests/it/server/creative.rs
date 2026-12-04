@@ -12,14 +12,14 @@ use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::click::joined;
-use crate::click::sent;
-use crate::fixture::STONE;
-use crate::fixture::app;
-use crate::fixture::dropped;
-use crate::fixture::patched_stone;
-use crate::fixture::slot_stack;
-use crate::fixture::stacks;
+use crate::server::click::joined;
+use crate::server::click::sent;
+use crate::server::fixture::STONE;
+use crate::server::fixture::app;
+use crate::server::fixture::dropped;
+use crate::server::fixture::patched_stone;
+use crate::server::fixture::slot_stack;
+use crate::server::fixture::stacks;
 
 fn send(world: &mut World, player: Entity, slot: i16, kind: Kind, count: u8) {
     let mut body = slot.to_be_bytes().to_vec();

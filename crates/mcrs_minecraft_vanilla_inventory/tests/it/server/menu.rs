@@ -19,22 +19,22 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 
-use crate::click::HOTBAR_0;
-use crate::click::Packet;
-use crate::click::SESSION;
-use crate::click::claim;
-use crate::click::click;
-use crate::click::joined;
-use crate::click::sent;
-use crate::click::summary;
-use crate::close::close;
-use crate::fixture::DIRT;
-use crate::fixture::STONE;
-use crate::fixture::app;
-use crate::fixture::apply;
-use crate::fixture::holders;
-use crate::fixture::put;
-use crate::fixture::stacks;
+use crate::server::click::HOTBAR_0;
+use crate::server::click::Packet;
+use crate::server::click::SESSION;
+use crate::server::click::claim;
+use crate::server::click::click;
+use crate::server::click::joined;
+use crate::server::click::sent;
+use crate::server::click::summary;
+use crate::server::close::close;
+use crate::server::fixture::DIRT;
+use crate::server::fixture::STONE;
+use crate::server::fixture::app;
+use crate::server::fixture::apply;
+use crate::server::fixture::holders;
+use crate::server::fixture::put;
+use crate::server::fixture::stacks;
 
 fn open_chest(world: &mut World, player: Entity, chest: Entity, buttons: MenuButtons) {
     let parts = MenuParts::new([chest, player]).expect("two parts");

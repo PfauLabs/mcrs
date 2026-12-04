@@ -1,3 +1,4 @@
+use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Commands;
@@ -26,7 +27,8 @@ use crate::MenuSync;
 use crate::creative_drops::CreativeDrops;
 use crate::menu_slots::MenuSlots;
 use crate::wire_names::WireNames;
-use mcrs_minecraft_vanilla_inventory::PlayerInventoryCommandsExt;
+use mcrs_minecraft_player_holders::InventoryActionKind;
+use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
 pub(crate) fn set_creative_mode_slot(
     received: On<Received<ServerboundSetCreativeModeSlot>>,
@@ -103,7 +105,11 @@ pub(crate) fn apply_creative_packet(
         if drops.try_drop(clock.0)
             && let Some(stack) = stack
         {
-            commands.entity(player).creative_drop(stack.clone());
+            request_action(
+                commands.reborrow(),
+                player,
+                InventoryActionKind::CreativeDrop(stack.clone()),
+            );
         }
         return;
     }
@@ -111,9 +117,22 @@ pub(crate) fn apply_creative_packet(
         && fits
         && let Some(target) = entry
     {
-        commands.entity(player).creative_set(target, stack.cloned());
+        request_action(
+            commands.reborrow(),
+            player,
+            InventoryActionKind::CreativeSet {
+                slot: target,
+                stack: stack.cloned(),
+            },
+        );
     }
     set_view(&mut sync, slot, stack);
+}
+
+fn request_action(mut commands: Commands, player: Entity, kind: InventoryActionKind) {
+    let action = PlayerInventoryAction { player, kind };
+    commands.write_message(action.clone());
+    commands.trigger(action);
 }
 
 fn set_view(sync: &mut MenuSync, slot: i16, stack: Option<&ItemStack>) {

@@ -13,11 +13,11 @@ use mcrs_minecraft_item_component::MaxStackSize;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_test_alloc::allocations;
 
-use crate::fixture::DIRT;
-use crate::fixture::STONE;
-use crate::fixture::TABLE;
-use crate::fixture::app;
-use crate::fixture::apply;
+use crate::server::fixture::DIRT;
+use crate::server::fixture::STONE;
+use crate::server::fixture::TABLE;
+use crate::server::fixture::app;
+use crate::server::fixture::apply;
 
 const PLAYERS: u64 = 8;
 

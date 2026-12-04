@@ -9,11 +9,12 @@ use mcrs_minecraft_engine_player::{SwingPlayer, SwingSimulateSet};
 use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 
-use crate::InventorySet;
-use crate::VanillaInventoryRequests;
+use crate::apply_inventory_action::apply_inventory_action;
 use crate::close_menu_moves::close_menu_moves;
 use crate::drop_swing::swing_on_hand_drop;
 use crate::launch_drops::launch_drops;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::InventorySet;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VanillaInventoryPlugin;
@@ -30,7 +31,7 @@ impl Plugin for VanillaInventoryPlugin {
                 return;
             }
         };
-        app.insert_resource(VanillaInventoryRequests { source });
+        app.insert_resource(InventoryRequests { source });
         app.add_message::<SwingPlayer>();
         app.configure_sets(
             FixedUpdate,
@@ -54,6 +55,7 @@ impl Plugin for VanillaInventoryPlugin {
                     .in_set(InventorySet::Drops),
             ),
         )
-        .add_observer(close_menu_moves);
+        .add_observer(close_menu_moves)
+        .add_observer(apply_inventory_action);
     }
 }

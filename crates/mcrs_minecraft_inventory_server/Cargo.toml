@@ -37,19 +37,5 @@ mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_vanilla_inventory.workspace = true
 mcrs_minecraft_wire.workspace = true
 tracing.workspace = true
-
-[dev-dependencies]
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_item_entity.workspace = true
-mcrs_minecraft_menu_key.workspace = true
-mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_text.workspace = true
-mcrs_test_alloc.workspace = true
-mcrs_voxel.workspace = true
-
-[[bench]]
-name = "sync_menus"
-harness = false

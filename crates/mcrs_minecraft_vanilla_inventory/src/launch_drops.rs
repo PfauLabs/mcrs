@@ -16,13 +16,13 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_entity::Thrower;
 
-use crate::RequestPurpose;
-use crate::VanillaInventoryRequests;
 use crate::hand_launch::hand_launch;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::RequestPurpose;
 
 pub(crate) fn launch_drops(
     mut drops: MessageReader<RequestDrop>,
-    requests: Option<Res<VanillaInventoryRequests>>,
+    requests: Option<Res<InventoryRequests>>,
     parents: Query<&ChildOf>,
     players: Query<
         (
@@ -46,6 +46,7 @@ pub(crate) fn launch_drops(
             Some(RequestPurpose::Close) => Cause::MenuRest,
             Some(RequestPurpose::Click | RequestPurpose::HandDrop) => Cause::Throw,
             Some(RequestPurpose::HandSwap | RequestPurpose::Creative) | None => continue,
+            Some(_) => continue,
         };
         let player = if players.contains(drop.holder) {
             drop.holder

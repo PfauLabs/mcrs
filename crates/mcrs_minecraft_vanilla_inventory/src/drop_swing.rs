@@ -3,12 +3,12 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_item::RequestDrop;
 use mcrs_minecraft_engine_player::SwingPlayer;
 
-use crate::RequestPurpose;
-use crate::VanillaInventoryRequests;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::RequestPurpose;
 
 pub(crate) fn swing_on_hand_drop(
     mut drops: MessageReader<RequestDrop>,
-    requests: Option<Res<VanillaInventoryRequests>>,
+    requests: Option<Res<InventoryRequests>>,
     mut swings: MessageWriter<SwingPlayer>,
 ) {
     let Some(requests) = requests else {

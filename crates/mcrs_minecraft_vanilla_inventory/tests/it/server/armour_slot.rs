@@ -19,10 +19,10 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::click::joined;
-use crate::fixture::STONE;
-use crate::fixture::TABLE;
-use crate::fixture::app;
+use crate::server::click::joined;
+use crate::server::fixture::STONE;
+use crate::server::fixture::TABLE;
+use crate::server::fixture::app;
 
 const HEAD: u16 = 39;
 

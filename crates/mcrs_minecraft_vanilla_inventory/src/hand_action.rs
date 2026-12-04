@@ -14,14 +14,14 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::RequestPurpose;
-use crate::VanillaInventoryRequests;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::RequestPurpose;
 
 pub(crate) fn apply_hand_action(
     In((player, action)): In<(Entity, HandAction)>,
     players: Query<(&Slots, &Selected, Option<&PlayerGameMode>), With<PlayerHolders>>,
     counts: Query<&Count>,
-    requests: Option<Res<VanillaInventoryRequests>>,
+    requests: Option<Res<InventoryRequests>>,
     mut commands: Commands,
 ) {
     let Some(requests) = requests else {
