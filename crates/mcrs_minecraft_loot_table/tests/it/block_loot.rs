@@ -67,7 +67,6 @@ fn one(item: &str, count: u8) -> Vec<(String, u8)> {
     vec![(item.to_owned(), count)]
 }
 
-#[expect(clippy::cast_precision_loss, reason = "the counts are small")]
 fn assert_share(
     spread: &BTreeMap<Vec<(String, u8)>, u64>,
     drops: &[(String, u8)],

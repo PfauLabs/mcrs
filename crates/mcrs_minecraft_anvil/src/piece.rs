@@ -220,7 +220,6 @@ fn deserialize_direction<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u
             Ok(u8::try_from(value % 4).unwrap_or(0))
         }
 
-        #[expect(clippy::cast_possible_truncation, reason = "the remainder is below 4")]
         fn visit_f64<E>(self, value: f64) -> Result<u8, E> {
             Ok(((value as i64) % 4).unsigned_abs() as u8)
         }

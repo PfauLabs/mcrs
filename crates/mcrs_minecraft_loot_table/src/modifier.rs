@@ -273,12 +273,7 @@ impl CountIncrease {
 }
 
 fn count_increase(count: i32, level: u32, per_level: f32, limit: i32) -> i32 {
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "the rule multiplies the level as a 32-bit float"
-    )]
     let product = level as f32 * per_level;
-    #[expect(clippy::cast_possible_truncation, reason = "the cast saturates")]
     let increased = count.saturating_add((product + 0.5).floor() as i32);
     match limit > 0 && increased > limit {
         true => limit,
@@ -342,7 +337,6 @@ fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
         return;
     };
     let value = damage.read(evaluation.inputs(), random, scratch);
-    #[expect(clippy::cast_precision_loss, reason = "the rule calculates in f32")]
     let (max_f32, current_f32) = (max as f32, current.clamp(0, max) as f32);
     let base = if add {
         1.0 - current_f32 / max_f32
@@ -350,7 +344,6 @@ fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
         0.0
     };
     let part = 1.0 - (value + base).clamp(0.0, 1.0);
-    #[expect(clippy::cast_possible_truncation, reason = "the cast saturates")]
     let written = (part * max_f32).floor() as i32;
     stack.set(Damage(written.clamp(0, max)), items);
 }

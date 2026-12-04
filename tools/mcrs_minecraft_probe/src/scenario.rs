@@ -348,10 +348,6 @@ pub enum ExpectedPacket {
     PlayerPosition { block_center: [i32; 3] },
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde passes the field by reference"
-)]
 fn is_false(value: &bool) -> bool {
     !*value
 }

@@ -19,10 +19,6 @@ use crate::apply_creative_set::fits;
 use crate::apply_creative_set::is_creative;
 use crate::launch_drops::{eye_height_of, launch_from_player};
 
-#[expect(
-    clippy::type_complexity,
-    reason = "one query reads each part of the player that a throw needs"
-)]
 pub(crate) fn apply_creative_drop(
     In((player, stack)): In<(Entity, ItemStack)>,
     players: Query<

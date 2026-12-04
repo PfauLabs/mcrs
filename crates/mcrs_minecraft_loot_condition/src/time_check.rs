@@ -31,10 +31,6 @@ impl TimeCheck {
         let ticks = self
             .period
             .map_or(ticks, |period| ticks.wrapping_rem(period.get()));
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "the low 32 bits of the total ticks"
-        )]
         let low = ticks as i32;
         self.value.contains(low, inputs, random, scratch)
     }

@@ -86,10 +86,6 @@ impl PredictedStack {
     }
 }
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde passes the field by reference"
-)]
 fn is_zero(value: &i32) -> bool {
     *value == 0
 }

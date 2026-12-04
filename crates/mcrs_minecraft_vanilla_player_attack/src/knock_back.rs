@@ -121,10 +121,6 @@ fn take(knockbacks: &mut AttackKnockbacks, hit: &Damaged) -> Option<AttackKnockb
     Some(knockbacks.0.remove(index))
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a system takes each resource that it reads"
-)]
 pub(crate) fn knock_back(
     mut knockbacks: ResMut<AttackKnockbacks>,
     mut hits: MessageReader<Damaged>,

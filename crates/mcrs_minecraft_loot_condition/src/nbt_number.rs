@@ -10,10 +10,6 @@ pub enum NbtNumber {
 
 impl NbtNumber {
     #[must_use]
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the low 32 bits of a long, and toI32 saturates"
-    )]
     pub fn to_i32(self) -> i32 {
         match self {
             NbtNumber::Byte(value) => i32::from(value),
@@ -26,11 +22,6 @@ impl NbtNumber {
     }
 
     #[must_use]
-    #[expect(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        reason = "the nearest f32 of the number"
-    )]
     pub fn to_f32(self) -> f32 {
         match self {
             NbtNumber::Byte(value) => f32::from(value),

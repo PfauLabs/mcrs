@@ -157,10 +157,6 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         let bonus_rolls = pool
             .bonus_rolls
             .read(self.inputs(), random, &mut scratch.predicates);
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "the cast saturates, and a count beyond the i32 range is no real roll count"
-        )]
         let bonus = (bonus_rolls * self.context.luck).floor() as i32;
         for _ in 0..rolls.saturating_add(bonus) {
             scratch.candidates.clear();
@@ -228,12 +224,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
     }
 
     fn weight(&self, entry: &Entry) -> i32 {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "the rule adds the weight and the quality as 32-bit floats"
-        )]
         let weight = entry.quality as f32 * self.context.luck + entry.weight as f32;
-        #[expect(clippy::cast_possible_truncation, reason = "the cast saturates")]
         let weight = weight.floor() as i32;
         weight.max(0)
     }

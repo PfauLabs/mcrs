@@ -85,10 +85,6 @@ pub(crate) struct Reports<'a, 'd, 'e> {
     work: &'a mut VitalsWork,
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a system takes each resource that it reads"
-)]
 pub(crate) fn apply_hits(
     InMut(apply_order): InMut<ApplyOrder>,
     mut pending: ResMut<PendingHits>,

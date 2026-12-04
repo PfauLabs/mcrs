@@ -44,10 +44,6 @@ const VIEW_DISTANCE_FALLBACK: u8 = 2;
 pub struct InboundPlayerSpawnSet;
 
 #[expect(
-    clippy::too_many_arguments,
-    reason = "a Bevy system: each resource and query is its own parameter so the scheduler sees the access"
-)]
-#[expect(
     clippy::too_many_lines,
     reason = "one join writes the entity, its snapshot and its packets in the order the client reads them"
 )]

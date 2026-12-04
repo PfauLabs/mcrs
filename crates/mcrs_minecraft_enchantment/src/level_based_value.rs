@@ -13,10 +13,6 @@ pub enum LevelBasedValue {
 
 impl LevelBasedValue {
     #[must_use]
-    #[expect(
-        clippy::cast_precision_loss,
-        reason = "toF32 of an i32 is the nearest f32"
-    )]
     pub fn calculate(&self, level: i32) -> f32 {
         use DispatchedLevelBasedValue::*;
         let dispatched = match self {

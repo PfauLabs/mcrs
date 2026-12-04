@@ -122,7 +122,6 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                 self.float(&named.floats.get(*index)?.node)
             }
             FloatNode::Unary(op, input) => self.float(input).map(|a| float_unary(*op, a)),
-            #[expect(clippy::cast_precision_loss, reason = "toF32 of an i32")]
             FloatNode::FromInt(input) => self.int(input).map(|a| a as f32),
             FloatNode::Mod(left, right) => {
                 let b = self.float(right)?;
@@ -234,10 +233,6 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
                 FloatAggregate::Length => value + v * v,
             };
         }
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "toF32 of the number of elements"
-        )]
         Some(match op {
             FloatAggregate::Avg => value / inputs.len() as f32,
             FloatAggregate::Length => value.sqrt(),
@@ -289,7 +284,6 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         }
     }
 
-    #[expect(clippy::cast_precision_loss, reason = "toF32 of an integer attribute")]
     fn environment_float(&self, read: &EnvironmentRead<EnvironmentNumber>) -> f32 {
         match (self.environment_value(read), read.default) {
             (Some(AttributeValue::Integer(value)), EnvironmentNumber::Int(_)) => value as f32,
@@ -325,10 +319,6 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
 
 fn from_float(a: f32) -> Option<i32> {
     let truncated = a.trunc();
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the value is in the i32 range"
-    )]
     (a.is_finite() && (-2_147_483_648.0..2_147_483_648.0).contains(&truncated))
         .then_some(truncated as i32)
 }
@@ -350,11 +340,6 @@ fn int_pow(a: i32, b: i32) -> Option<i32> {
     a.checked_pow(u32::try_from(b).ok()?)
 }
 
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_precision_loss,
-    reason = "toI32 saturates and toF32 is the nearest f32"
-)]
 fn float_unary(op: FloatUnary, a: f32) -> f32 {
     match op {
         FloatUnary::Abs => a.abs(),

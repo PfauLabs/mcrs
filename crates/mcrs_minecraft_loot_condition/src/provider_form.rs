@@ -33,10 +33,6 @@ impl Number for i32 {
         i32::try_from(value).ok()
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the value is integral and in the i32 range"
-    )]
     fn from_f64(value: f64) -> Option<Self> {
         let integral =
             value.fract() == 0.0 && value >= f64::from(i32::MIN) && value <= f64::from(i32::MAX);
@@ -47,17 +43,14 @@ impl Number for i32 {
 impl Number for f32 {
     const EXPECTING: &'static str = "a number";
 
-    #[expect(clippy::cast_precision_loss, reason = "the nearest f32 of the number")]
     fn from_i64(value: i64) -> Option<Self> {
         Some(value as f32)
     }
 
-    #[expect(clippy::cast_precision_loss, reason = "the nearest f32 of the number")]
     fn from_u64(value: u64) -> Option<Self> {
         Some(value as f32)
     }
 
-    #[expect(clippy::cast_possible_truncation, reason = "the narrow of the number")]
     fn from_f64(value: f64) -> Option<Self> {
         Some(value as f32)
     }

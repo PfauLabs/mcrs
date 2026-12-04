@@ -155,10 +155,6 @@ fn find_target(
     })
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a system takes each resource that it reads"
-)]
 pub(crate) fn on_attack(
     received: On<Received<ServerboundAttack>>,
     mut attackers: Attackers,

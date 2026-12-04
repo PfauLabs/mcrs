@@ -168,10 +168,6 @@ fn positive<T: core::str::FromStr + Default + PartialOrd>(raw: &str) -> Option<T
     raw.parse().ok().filter(|count| *count > T::default())
 }
 
-#[expect(
-    clippy::cast_sign_loss,
-    reason = "a negative seed keeps its bits, as the Java long does"
-)]
 fn seed(raw: &str) -> Option<u64> {
     raw.parse::<i64>()
         .map(|seed| seed as u64)
