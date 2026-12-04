@@ -46,7 +46,7 @@ import Example from '~/components/Example.astro';
 
 Движок восстанавливает умершего игрока только после `RespawnRequest`:
 
-<Example file="crates/mcrs_minecraft_engine_damage/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Игрок, целевое измерение и позиция с поворотом" />
+<Example file="crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Игрок, целевое измерение и позиция с поворотом" />
 
 `dimension` - идентификатор сущности целевого измерения на хосте. `VanillaRespawnPlugin` превращает команду возрождения от клиента в этот запрос с подобранной точкой у мирового спавна. Чтобы выбрать свои правила, отключите плагин и пишите запросы в мире игрока. Движок восстанавливает здоровье и еду, отправляет пакеты возрождения и позиции и снова показывает игрока наблюдателям. Запрос другого измерения запускает переход между измерениями.
 

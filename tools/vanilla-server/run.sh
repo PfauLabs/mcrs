@@ -3,7 +3,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-release="$root/crates/mcrs_minecraft_client_jar/src/release.json"
+release="$root/crates/data/registry/mcrs_minecraft_client_jar/src/release.json"
 port="${VANILLA_PORT:-25566}"
 compression="${VANILLA_COMPRESSION:--1}"
 

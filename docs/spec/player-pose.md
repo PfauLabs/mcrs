@@ -91,11 +91,11 @@ These subjects are out of scope:
 
 ### 0.5 Artefacts cited
 
-- `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`: the output of the
+- `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`: the output of the
   oracle task `dumpEntityTypes` of `tools/vanilla-oracle`, game version `26.4-snapshot-7`. For
   `minecraft:player`, it gives the width 0.6, the height 1.8 and the eye height 1.62 of the
   pose `standing`. It also gives the index and the serializer of each entity data entry.
-- `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json`: the output of
+- `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json`: the output of
   the oracle task `dumpPlayerDimensions` of `tools/vanilla-oracle`, game version
   `26.4-snapshot-7`. For `minecraft:player` and each pose id from 0 to 17, it gives the pose name,
   the width, the height, the eye height and the fixed flag, with the `scale` attribute at 1 and
@@ -551,7 +551,7 @@ E1, E2, E7 and E8 have run.
   the height, the eye height and the fixed flag of `minecraft:player` for each pose, at the scale
   1 and the scale 2. Run it with `cargo run -p mcrs_minecraft_update -- recapture
   player_dimensions`. The result is
-  `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json`. Each value agrees with PHY-BOX-004 and
+  `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json`. Each value agrees with PHY-BOX-004 and
   POSE-EYE-001. The pose ids and names agree with POSE-NET-001. The capture does not show the wire
   encoding of POSE-NET-001.
 - **E2** (recorder, done). The recorder writes the event `< data <entity> <index> <value>` for

@@ -17,10 +17,10 @@ the format of `entity-geometry.md`.
 - **Entity pack**, **file space**, **internal space**, **model unit**, **geometry**, **bone**,
   **cube**, **rest pose**, **content error**: as `entity-geometry.md`, section 0.1, defines
   them.
-- **Model artefact**: the file `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
+- **Model artefact**: the file `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
   The task `dumpEntityModels` of `tools/vanilla-oracle` writes it.
 - **Pose artefact**: the file
-  `crates/mcrs_minecraft_model/tests/fixtures/vanilla/block_entity_poses.json`. The task
+  `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_entity_poses.json`. The task
   `dumpBlockEntityPoses` writes it. It has two kinds of case: `pose` and `placement`.
 - **Layer entry**: an element of `layers` in the model artefact, found by its `model` and its
   `layer`.
@@ -417,7 +417,7 @@ the same place in each block.
      A sign has no file under `assets/mcrs/block_entity_model/`. A sign is not a static block
      entity (BEM-DATA-001, item 5).
   2. The board, the post and the chains of a sign are the faces of its block model. The block
-     model artefact `crates/mcrs_minecraft_model/tests/fixtures/vanilla/block_models.json` lists
+     model artefact `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/block_models.json` lists
      52 blocks, 4 for each wood, with the models of these states:
 
 | Block | Models and states |

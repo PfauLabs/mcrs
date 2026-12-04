@@ -76,15 +76,15 @@ report.
 block-entities writes the geometry files and the data files of the static block entities under
 assets/mcrs from the oracle artefacts and the shape table; --check fails when they differ.
 keys writes the registry key sources from the stored reports alone: the src/*_keys.rs modules
-of every crate that owns a registry type, crates/mcrs_minecraft_keys for the registries no crate
-owns, and crates/mcrs_minecraft_registry_catalog. A source file there the generator no longer
+of every crate that owns a registry type, crates/data/registry/mcrs_minecraft_keys for the registries no crate
+owns, and crates/data/registry/mcrs_minecraft_registry_catalog. A source file there the generator no longer
 produces is deleted. An owning crate declares each of its key modules in its own lib.rs; the
 generator stops and names a declaration that is missing.";
 
 const VERSION_FILE: &str = "assets/minecraft/version.json";
-const DESCRIPTOR: &str = "crates/mcrs_minecraft_client_jar/src/release.json";
-const FONT_HINT: &str = "crates/mcrs_minecraft_client_jar/src/font_hint.json";
-const INDEX_OBJECTS: &str = "crates/mcrs_minecraft_client_jar/src/index_objects.json";
+const DESCRIPTOR: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/release.json";
+const FONT_HINT: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/font_hint.json";
+const INDEX_OBJECTS: &str = "crates/data/registry/mcrs_minecraft_client_jar/src/index_objects.json";
 const REPORTS: &str = "assets/mcrs/reports";
 const REPORT_FILES: [&str; 3] = ["registries.json", "packets.json", "datapack.json"];
 const NAMES_FILE: &str = "names.json";
@@ -592,9 +592,9 @@ printf MC > "$out/beard.bin"
         recapture_in(&root, &Recapture::One("beard".to_owned())).unwrap();
         assert_eq!(calls(&root), ["dumpBeard"]);
         assert_eq!(
-            std::fs::read(
-                root.join("crates/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin")
-            )
+            std::fs::read(root.join(
+                "crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin"
+            ))
             .unwrap(),
             b"MC"
         );
@@ -653,8 +653,10 @@ printf MC > "$out/beard.bin"
             .collect();
         assert_eq!(error, format!("recapture failed for {}", failed.join(", ")));
         assert!(
-            root.join("crates/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin")
-                .is_file()
+            root.join(
+                "crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin"
+            )
+            .is_file()
         );
     }
 

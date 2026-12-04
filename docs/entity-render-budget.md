@@ -7,7 +7,7 @@ the numbers force. The behaviour of a mob is in `docs/spec/`. This note does not
 
 Each number has one of three marks:
 
-- **measured**: the probe `crates/mcrs_minecraft_render_probe/examples/entity_budget.rs` measured it on the reference machine;
+- **measured**: the probe `crates/render/world/mcrs_minecraft_render_probe/examples/entity_budget.rs` measured it on the reference machine;
 - **source**: a document of section 0.3 states it;
 - **estimate**: this note computes it from other numbers, and the arithmetic is next to it. An
   estimate for a tier that this note cannot measure also has the mark **not measured**.
@@ -103,7 +103,7 @@ shows the same effect on `M`: faces of 2 px fill at 3.7 Gpx/s, faces of 16 px at
 
 ### 2.1 Shapes
 
-The counts come from `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
+The counts come from `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
 
 | Model | Bones | Cuboids | Cuboids of zero thickness | Faces after the expand pass | Vertices after the expand pass | Vertices of an instanced cuboid mesh |
 |---|---|---|---|---|---|---|
@@ -383,7 +383,7 @@ pyramid, and the entity passes have no second phase.
 ### 4.7 Camera-relative coordinates
 
 **Decision.** Keep the integer block position of the tick record, and subtract the camera
-section of `CameraOrigin` (`crates/mcrs_minecraft_render/src/frame.rs`) in `i32` before a
+section of `CameraOrigin` (`crates/render/world/mcrs_minecraft_render/src/frame.rs`) in `i32` before a
 conversion to `f32`. The pose and the bone matrices stay in internal space of the entity. The
 vertex shader adds the entity transform relative to the camera. This agrees with the terrain.
 
@@ -395,7 +395,7 @@ which is inside the tolerance.
 ### 4.8 Previous bone palette for motion vectors: not now
 
 **Decision.** The renderer has no TAA, and the gbuffer writes zero motion
-(`crates/mcrs_minecraft_render/src/shaders/include/deferred.wesl`). No document of the
+(`crates/render/world/mcrs_minecraft_render/src/shaders/include/deferred.wesl`). No document of the
 repository plans TAA. The bone storage keeps the room for a second copy, as
 `docs/entity-render.md`, section 5.2, states. The pose pass writes only the current pose.
 

@@ -8,39 +8,39 @@ audience: [jvm, rust]
 stability: changing
 tracking: [281, 283, 287, 785]
 sources:
-  - crates/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - src/main.rs
-  - crates/mcrs_minecraft_server/tests/it/client_join.rs
-  - crates/mcrs_minecraft_server_settings/src/server_settings.rs
-  - crates/mcrs_minecraft_engine_server/src/require.rs
-  - crates/mcrs_minecraft_engine_server/src/server_thread.rs
-  - crates/mcrs_minecraft_engine_server/src/shutdown.rs
-  - crates/mcrs_minecraft_client/src/local_server.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/client_join.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/require.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_thread.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs
+  - crates/app/mcrs_minecraft_client/src/local_server.rs
   - pr:969
   - pr:1003
   - issue:278
   - issue:279
   - issue:281
   - issue:282
-  - crates/mcrs_minecraft_server/src/vanilla_death_drops.rs
-  - crates/mcrs_minecraft_server/src/vanilla_death_messages.rs
-  - crates/mcrs_minecraft_server/src/vanilla_swing.rs
-  - crates/mcrs_minecraft_engine_player/src/swing.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
-  - crates/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
-  - crates/mcrs_minecraft_vanilla_respawn/src/respawn_plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_death_drops.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_death_messages.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/respawn_plugin.rs
   - pr:1064
   - pr:1082
   - pr:1084
   - pr:1106
   - pr:1089
-  - crates/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
-  - crates/mcrs_minecraft_engine_shared/src/spawn_override.rs
-  - crates/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
-  - crates/mcrs_minecraft_datapack/src/root.rs
-  - crates/mcrs_minecraft_engine_server/src/configuration.rs
-  - crates/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/dimension_worlds_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/spawn_override.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/configuration.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -59,11 +59,11 @@ In Paper you start from a finished server and add plugins. In mcrs you start fro
 
 `MinecraftServerPlugins` is a Bevy `PluginGroup`, which is a set of plugins that you add to the app as one value. Its four fields are the parts that take settings:
 
-<Example file="crates/mcrs_minecraft_server/src/lib.rs" from="pub struct MinecraftServerPlugins {" title="The fields of the group" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/lib.rs" from="pub struct MinecraftServerPlugins {" title="The fields of the group" />
 
 `build()` adds the rest of the vanilla server. The members, in the order `build()` adds them, are the server core, world generation registries, the command engine, vanilla commands, world commands, dimension worlds, chat, entity physics, player pose, entity attributes and player vitals, respawn, death drops, death messages, the sprint attribute, creative reach, item entities, falling blocks, block drops and support, mob brains, item and inventory saving, block placement, arm swings, player attacks, world generation, lighting and the network.[^279]
 
-<Example file="crates/mcrs_minecraft_server/src/lib.rs" from="impl PluginGroup for MinecraftServerPlugins" title="The members of the group" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/lib.rs" from="impl PluginGroup for MinecraftServerPlugins" title="The members of the group" />
 
 You can disable or replace each member without editing the server crate. A member that needs another one panics when the group builds and names the missing plugin. You get the error at start, so you do not have to trace a missing resource at the first tick.
 
@@ -77,11 +77,11 @@ The binary switches mob AI off like this:
 
 `disable::<T>()` is a method of the Bevy plugin group builder, and `T` is the plugin you leave out. A repository test uses the same method to start a server without world generation and lighting:
 
-<Example file="crates/mcrs_minecraft_server/tests/it/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
 
 That test also calls `MinecraftServerPlugins::embedded()`. It gives a server that runs inside another process. Such a server listens on loopback only, takes a port that the OS assigns, and leaves the task pools to the host app.
 
-<Example file="crates/mcrs_minecraft_server/src/lib.rs" from="impl MinecraftServerPlugins {" title="embedded()" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/lib.rs" from="impl MinecraftServerPlugins {" title="embedded()" />
 
 To host such a server in your own program, pass a closure that builds the app to `ServerThread::start` from `mcrs_minecraft_engine_server`, and the server runs on a thread of its own. `address()` returns the address once the server listens, `request_shutdown()` asks the server to disconnect the players, save the world and exit, and `finish()` asks the same and waits for the thread to end. The client starts its singleplayer server this way, and the field `extend_server` of its `LocalServerPlugin` takes a function that adds your own plugins to that server.
 

@@ -13,7 +13,7 @@ test = false
 workspace = true
 
 [workspace]
-members = ["crates/*", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/mcrs_minecraft_fixtures", "tools/mcrs_minecraft_mcp", "tools/mcrs_minecraft_probe", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask"]
+members = ["crates/app/*", "crates/base/math/*", "crates/base/vocab/*", "crates/data/block/*", "crates/data/entity/*", "crates/data/item/*", "crates/data/protocol/*", "crates/data/registry/*", "crates/data/variant/*", "crates/data/world/*", "crates/data/worldgen/*", "crates/engine/client/*", "crates/engine/core/*", "crates/engine/entity/*", "crates/engine/player/*", "crates/engine/world/*", "crates/network/*", "crates/render/entity/*", "crates/render/gui/*", "crates/render/shader/*", "crates/render/world/*", "crates/rules/command/*", "crates/rules/entity/*", "crates/rules/inventory/*", "crates/rules/mob/*", "crates/rules/ui/*", "crates/rules/world/*", "crates/rules/worldgen/*", "crates/vanilla/command/*", "crates/vanilla/player/*", "crates/vanilla/server/*", "crates/vanilla/world/*", "crates/wire/mcrs_*", "crates/wire/bedrock/*", "examples/inventory_bot_click", "examples/inventory_minigame", "examples/inventory_save_viewer", "examples/loot_validate", "examples/player_attributes", "examples/status_ping", "examples/worldgen_preview", "tools/mcrs_minecraft_block_entity_oracle", "tools/mcrs_minecraft_client_recorder", "tools/mcrs_minecraft_client_ticks", "tools/mcrs_minecraft_fixtures", "tools/mcrs_minecraft_mcp", "tools/mcrs_minecraft_probe", "tools/mcrs_minecraft_worldgen_fixtures", "tools/mcrs_test_alloc", "tools/mcrs_minecraft_update", "tools/mob-bench", "tools/molang-corpus", "xtask"]
 
 [workspace.package]
 version = "0.5.8"
@@ -91,204 +91,204 @@ wgpu-types = "30"
 wesl = "0.6"
 wgsl-parse = "0.6"
 
-mcrs_minecraft_wire = { path = "crates/mcrs_minecraft_wire" }
-mcrs_minecraft_wire_macros = { path = "crates/mcrs_minecraft_wire_macros" }
-mcrs_minecraft_protocol = { path = "crates/mcrs_minecraft_protocol" }
-mcrs_minecraft_protocol_game = { path = "crates/mcrs_minecraft_protocol_game" }
-mcrs_minecraft_bedrock_wire = { path = "crates/mcrs_minecraft_bedrock_wire" }
-mcrs_minecraft_bedrock_wire_macros = { path = "crates/mcrs_minecraft_bedrock_wire_macros" }
-mcrs_minecraft_bedrock_protocol = { path = "crates/mcrs_minecraft_bedrock_protocol" }
-mcrs_minecraft_bedrock_protocol_game = { path = "crates/mcrs_minecraft_bedrock_protocol_game" }
-mcrs_minecraft_nbt = { path = "crates/mcrs_minecraft_nbt" }
-mcrs_minecraft_snbt = { path = "crates/mcrs_minecraft_snbt" }
-mcrs_minecraft_nbt_path = { path = "crates/mcrs_minecraft_nbt_path" }
-mcrs_minecraft_network = { path = "crates/mcrs_minecraft_network", default-features = false }
-mcrs_minecraft_engine_world = { path = "crates/mcrs_minecraft_engine_world" }
-mcrs_minecraft_engine_shared = { path = "crates/mcrs_minecraft_engine_shared" }
-mcrs_minecraft_engine_columns = { path = "crates/mcrs_minecraft_engine_columns" }
-mcrs_minecraft_engine_player = { path = "crates/mcrs_minecraft_engine_player" }
-mcrs_minecraft_engine_block = { path = "crates/mcrs_minecraft_engine_block" }
-mcrs_minecraft_engine_host = { path = "crates/mcrs_minecraft_engine_host" }
-mcrs_minecraft_engine_edge = { path = "crates/mcrs_minecraft_engine_edge" }
-mcrs_minecraft_engine_server = { path = "crates/mcrs_minecraft_engine_server", default-features = false }
-mcrs_voxel = { path = "crates/mcrs_voxel" }
-mcrs_minecraft_entity_key = { path = "crates/mcrs_minecraft_entity_key" }
-mcrs_minecraft_physics = { path = "crates/mcrs_minecraft_physics" }
-mcrs_minecraft_pathfind = { path = "crates/mcrs_minecraft_pathfind" }
-mcrs_minecraft_pose = { path = "crates/mcrs_minecraft_pose" }
-mcrs_minecraft_swing = { path = "crates/mcrs_minecraft_swing" }
-mcrs_minecraft_collision_table = { path = "crates/mcrs_minecraft_collision_table" }
-mcrs_minecraft_engine_physics = { path = "crates/mcrs_minecraft_engine_physics" }
-mcrs_minecraft_engine_damage = { path = "crates/mcrs_minecraft_engine_damage" }
-mcrs_minecraft_engine_entity_motion = { path = "crates/mcrs_minecraft_engine_entity_motion" }
-mcrs_minecraft_engine_entity_visual = { path = "crates/mcrs_minecraft_engine_entity_visual" }
-mcrs_minecraft_engine_entity_motion_replication = { path = "crates/mcrs_minecraft_engine_entity_motion_replication" }
-mcrs_minecraft_engine_mob_attributes = { path = "crates/mcrs_minecraft_engine_mob_attributes" }
-mcrs_minecraft_brain = { path = "crates/mcrs_minecraft_brain" }
-mcrs_minecraft_goals = { path = "crates/mcrs_minecraft_goals" }
-mcrs_minecraft_mob_control = { path = "crates/mcrs_minecraft_mob_control" }
-mcrs_minecraft_engine_brain = { path = "crates/mcrs_minecraft_engine_brain" }
-mcrs_minecraft_move_validate = { path = "crates/mcrs_minecraft_move_validate" }
-mcrs_minecraft_move_predict = { path = "crates/mcrs_minecraft_move_predict" }
-mcrs_engine_link = { path = "crates/mcrs_engine_link" }
-mcrs_minecraft_replication = { path = "crates/mcrs_minecraft_replication" }
-mcrs_engine_muxer = { path = "crates/mcrs_engine_muxer" }
-mcrs_engine_cell = { path = "crates/mcrs_engine_cell" }
-mcrs_engine_store = { path = "crates/mcrs_engine_store" }
-mcrs_minecraft_region_disk = { path = "crates/mcrs_minecraft_region_disk" }
-mcrs_minecraft_resource = { path = "crates/mcrs_minecraft_resource" }
-mcrs_minecraft_core = { path = "crates/mcrs_minecraft_core", default-features = false }
-mcrs_minecraft_attack_cooldown = { path = "crates/mcrs_minecraft_attack_cooldown" }
-mcrs_minecraft_damage = { path = "crates/mcrs_minecraft_damage" }
-mcrs_minecraft_numeric = { path = "crates/mcrs_minecraft_numeric" }
-mcrs_minecraft_datapack = { path = "crates/mcrs_minecraft_datapack" }
-mcrs_minecraft_registries = { path = "crates/mcrs_minecraft_registries" }
-mcrs_minecraft_registries_derive = { path = "crates/mcrs_minecraft_registries_derive" }
-mcrs_minecraft_static_registry = { path = "crates/mcrs_minecraft_static_registry" }
-mcrs_command = { path = "crates/mcrs_command" }
-mcrs_test_alloc = { path = "crates/mcrs_test_alloc" }
-mcrs_minecraft_command = { path = "crates/mcrs_minecraft_command" }
-mcrs_minecraft_command_argument = { path = "crates/mcrs_minecraft_command_argument" }
-mcrs_minecraft_command_argument_vanilla = { path = "crates/mcrs_minecraft_command_argument_vanilla" }
-mcrs_minecraft_command_engine = { path = "crates/mcrs_minecraft_command_engine" }
-mcrs_minecraft_command_registry = { path = "crates/mcrs_minecraft_command_registry" }
-mcrs_minecraft_command_tree = { path = "crates/mcrs_minecraft_command_tree" }
-mcrs_minecraft_chat_server = { path = "crates/mcrs_minecraft_chat_server" }
-mcrs_minecraft_chat_client = { path = "crates/mcrs_minecraft_chat_client" }
-mcrs_minecraft_keys = { path = "crates/mcrs_minecraft_keys", default-features = false }
-mcrs_minecraft_game_mode = { path = "crates/mcrs_minecraft_game_mode" }
-mcrs_minecraft_vanilla_command = { path = "crates/mcrs_minecraft_vanilla_command" }
-mcrs_minecraft_console = { path = "crates/mcrs_minecraft_console" }
-mcrs_minecraft_loot = { path = "crates/mcrs_minecraft_loot" }
-mcrs_minecraft_loot_condition = { path = "crates/mcrs_minecraft_loot_condition" }
-mcrs_minecraft_loot_table = { path = "crates/mcrs_minecraft_loot_table" }
-mcrs_minecraft_item_key = { path = "crates/mcrs_minecraft_item_key" }
-mcrs_minecraft_menu_key = { path = "crates/mcrs_minecraft_menu_key" }
-mcrs_minecraft_potion = { path = "crates/mcrs_minecraft_potion" }
-mcrs_minecraft_block_transformer = { path = "crates/mcrs_minecraft_block_transformer" }
-mcrs_minecraft_decorated_pot_pattern = { path = "crates/mcrs_minecraft_decorated_pot_pattern" }
-mcrs_minecraft_banner_pattern = { path = "crates/mcrs_minecraft_banner_pattern" }
-mcrs_minecraft_map_decoration = { path = "crates/mcrs_minecraft_map_decoration" }
-mcrs_minecraft_inventory_menu = { path = "crates/mcrs_minecraft_inventory_menu" }
-mcrs_minecraft_container_click = { path = "crates/mcrs_minecraft_container_click" }
-mcrs_minecraft_container_gesture = { path = "crates/mcrs_minecraft_container_gesture" }
-mcrs_minecraft_menu_geometry = { path = "crates/mcrs_minecraft_menu_geometry" }
-mcrs_minecraft_instrument = { path = "crates/mcrs_minecraft_instrument" }
-mcrs_minecraft_trim = { path = "crates/mcrs_minecraft_trim" }
-mcrs_minecraft_recipe = { path = "crates/mcrs_minecraft_recipe" }
-mcrs_minecraft_predicate = { path = "crates/mcrs_minecraft_predicate" }
-mcrs_minecraft_registry_catalog = { path = "crates/mcrs_minecraft_registry_catalog" }
-mcrs_minecraft_sound = { path = "crates/mcrs_minecraft_sound" }
-mcrs_minecraft_value_provider = { path = "crates/mcrs_minecraft_value_provider" }
-mcrs_minecraft_game_rule = { path = "crates/mcrs_minecraft_game_rule" }
-mcrs_minecraft_block_predicate = { path = "crates/mcrs_minecraft_block_predicate" }
-mcrs_minecraft_particle = { path = "crates/mcrs_minecraft_particle" }
-mcrs_minecraft_enchantment = { path = "crates/mcrs_minecraft_enchantment" }
-mcrs_minecraft_biome_file = { path = "crates/mcrs_minecraft_biome_file" }
-mcrs_minecraft_profile = { path = "crates/mcrs_minecraft_profile" }
-mcrs_minecraft_text = { path = "crates/mcrs_minecraft_text" }
-mcrs_minecraft_text_bedrock = { path = "crates/mcrs_minecraft_text_bedrock" }
-mcrs_minecraft_lang = { path = "crates/mcrs_minecraft_lang" }
-mcrs_minecraft_text_flatten = { path = "crates/mcrs_minecraft_text_flatten" }
-mcrs_minecraft_server_settings = { path = "crates/mcrs_minecraft_server_settings" }
-mcrs_minecraft_entity = { path = "crates/mcrs_minecraft_entity" }
-mcrs_minecraft_entity_attribute = { path = "crates/mcrs_minecraft_entity_attribute" }
-mcrs_minecraft_entity_model = { path = "crates/mcrs_minecraft_entity_model" }
-mcrs_minecraft_pack_file = { path = "crates/mcrs_minecraft_pack_file" }
-mcrs_minecraft_assets = { path = "crates/mcrs_minecraft_assets" }
-mcrs_minecraft_game_registries = { path = "crates/mcrs_minecraft_game_registries", default-features = false }
-mcrs_minecraft_save = { path = "crates/mcrs_minecraft_save" }
-mcrs_minecraft_engine_registries = { path = "crates/mcrs_minecraft_engine_registries" }
-mcrs_minecraft_environment = { path = "crates/mcrs_minecraft_environment" }
-mcrs_minecraft_block = { path = "crates/mcrs_minecraft_block" }
-mcrs_minecraft_block_break = { path = "crates/mcrs_minecraft_block_break" }
-mcrs_minecraft_block_support = { path = "crates/mcrs_minecraft_block_support" }
-mcrs_molang = { path = "crates/mcrs_molang" }
-mcrs_minecraft_entity_animation = { path = "crates/mcrs_minecraft_entity_animation" }
-mcrs_minecraft_render_controller = { path = "crates/mcrs_minecraft_render_controller" }
-mcrs_minecraft_entity_render = { path = "crates/mcrs_minecraft_entity_render" }
-mcrs_minecraft_entity_visual = { path = "crates/mcrs_minecraft_entity_visual" }
-mcrs_minecraft_biome = { path = "crates/mcrs_minecraft_biome" }
-mcrs_minecraft_dimension = { path = "crates/mcrs_minecraft_dimension" }
-mcrs_minecraft_dimension_environment = { path = "crates/mcrs_minecraft_dimension_environment" }
-mcrs_minecraft_item = { path = "crates/mcrs_minecraft_item" }
-mcrs_minecraft_item_entity = { path = "crates/mcrs_minecraft_item_entity" }
-mcrs_minecraft_falling_block = { path = "crates/mcrs_minecraft_falling_block" }
-mcrs_minecraft_vanilla_item_entity = { path = "crates/mcrs_minecraft_vanilla_item_entity" }
-mcrs_minecraft_vanilla_falling_block = { path = "crates/mcrs_minecraft_vanilla_falling_block" }
-mcrs_minecraft_vanilla_block_place = { path = "crates/mcrs_minecraft_vanilla_block_place" }
-mcrs_minecraft_vanilla_attributes = { path = "crates/mcrs_minecraft_vanilla_attributes" }
-mcrs_minecraft_vanilla_inventory = { path = "crates/mcrs_minecraft_vanilla_inventory" }
-mcrs_minecraft_vanilla_swing = { path = "crates/mcrs_minecraft_vanilla_swing" }
-mcrs_minecraft_vanilla_player_attack = { path = "crates/mcrs_minecraft_vanilla_player_attack" }
-mcrs_minecraft_vanilla_respawn = { path = "crates/mcrs_minecraft_vanilla_respawn" }
-mcrs_minecraft_vanilla_death = { path = "crates/mcrs_minecraft_vanilla_death" }
-mcrs_minecraft_player_holders = { path = "crates/mcrs_minecraft_player_holders" }
-mcrs_minecraft_inventory_server = { path = "crates/mcrs_minecraft_inventory_server" }
-mcrs_minecraft_inventory_transaction = { path = "crates/mcrs_minecraft_inventory_transaction" }
-mcrs_minecraft_inventory_file = { path = "crates/mcrs_minecraft_inventory_file" }
-mcrs_minecraft_inventory_player = { path = "crates/mcrs_minecraft_inventory_player" }
-mcrs_minecraft_inventory_client_view = { path = "crates/mcrs_minecraft_inventory_client_view" }
-mcrs_minecraft_inventory_client = { path = "crates/mcrs_minecraft_inventory_client" }
-mcrs_minecraft_inventory_click = { path = "crates/mcrs_minecraft_inventory_click" }
-mcrs_minecraft_creative_report = { path = "crates/mcrs_minecraft_creative_report" }
-mcrs_minecraft_creative_content = { path = "crates/mcrs_minecraft_creative_content" }
-mcrs_minecraft_item_component = { path = "crates/mcrs_minecraft_item_component" }
-mcrs_minecraft_item_stack = { path = "crates/mcrs_minecraft_item_stack" }
-mcrs_minecraft_item_table = { path = "crates/mcrs_minecraft_item_table" }
-mcrs_minecraft_item_tooltip = { path = "crates/mcrs_minecraft_item_tooltip" }
-mcrs_minecraft_engine_item = { path = "crates/mcrs_minecraft_engine_item" }
-mcrs_minecraft_engine_inventory_menu = { path = "crates/mcrs_minecraft_engine_inventory_menu" }
-mcrs_minecraft_engine_inventory_click = { path = "crates/mcrs_minecraft_engine_inventory_click" }
-mcrs_minecraft_engine_player_vitals = { path = "crates/mcrs_minecraft_engine_player_vitals" }
-mcrs_minecraft_server = { path = "crates/mcrs_minecraft_server" }
-mcrs_minecraft_client = { path = "crates/mcrs_minecraft_client", default-features = false }
-mcrs_minecraft_client_world = { path = "crates/mcrs_minecraft_client_world" }
-mcrs_minecraft_client_control = { path = "crates/mcrs_minecraft_client_control" }
-mcrs_minecraft_client_entity = { path = "crates/mcrs_minecraft_client_entity" }
-mcrs_minecraft_client_gui = { path = "crates/mcrs_minecraft_client_gui" }
-mcrs_minecraft_client_options = { path = "crates/mcrs_minecraft_client_options" }
-mcrs_minecraft_client_widget = { path = "crates/mcrs_minecraft_client_widget" }
-mcrs_minecraft_fog = { path = "crates/mcrs_minecraft_fog" }
-mcrs_minecraft_mesh = { path = "crates/mcrs_minecraft_mesh" }
-mcrs_minecraft_model = { path = "crates/mcrs_minecraft_model" }
-mcrs_minecraft_item_icon = { path = "crates/mcrs_minecraft_item_icon" }
-mcrs_minecraft_model_file = { path = "crates/mcrs_minecraft_model_file" }
-mcrs_minecraft_resource_pack = { path = "crates/mcrs_minecraft_resource_pack" }
-mcrs_minecraft_font = { path = "crates/mcrs_minecraft_font" }
-mcrs_minecraft_gui_atlas = { path = "crates/mcrs_minecraft_gui_atlas" }
-mcrs_minecraft_gui_scene = { path = "crates/mcrs_minecraft_gui_scene" }
-mcrs_minecraft_gui_primitives = { path = "crates/mcrs_minecraft_gui_primitives" }
-mcrs_minecraft_gui_render = { path = "crates/mcrs_minecraft_gui_render" }
-mcrs_minecraft_gui_screen = { path = "crates/mcrs_minecraft_gui_screen" }
+mcrs_minecraft_wire = { path = "crates/wire/mcrs_minecraft_wire" }
+mcrs_minecraft_wire_macros = { path = "crates/wire/mcrs_minecraft_wire_macros" }
+mcrs_minecraft_protocol = { path = "crates/wire/mcrs_minecraft_protocol" }
+mcrs_minecraft_protocol_game = { path = "crates/data/protocol/mcrs_minecraft_protocol_game" }
+mcrs_minecraft_bedrock_wire = { path = "crates/wire/bedrock/mcrs_minecraft_bedrock_wire" }
+mcrs_minecraft_bedrock_wire_macros = { path = "crates/wire/bedrock/mcrs_minecraft_bedrock_wire_macros" }
+mcrs_minecraft_bedrock_protocol = { path = "crates/wire/bedrock/mcrs_minecraft_bedrock_protocol" }
+mcrs_minecraft_bedrock_protocol_game = { path = "crates/data/protocol/mcrs_minecraft_bedrock_protocol_game" }
+mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
+mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
+mcrs_minecraft_nbt_path = { path = "crates/wire/mcrs_minecraft_nbt_path" }
+mcrs_minecraft_network = { path = "crates/network/mcrs_minecraft_network", default-features = false }
+mcrs_minecraft_engine_world = { path = "crates/engine/world/mcrs_minecraft_engine_world" }
+mcrs_minecraft_engine_shared = { path = "crates/engine/core/mcrs_minecraft_engine_shared" }
+mcrs_minecraft_engine_columns = { path = "crates/engine/world/mcrs_minecraft_engine_columns" }
+mcrs_minecraft_engine_player = { path = "crates/engine/player/mcrs_minecraft_engine_player" }
+mcrs_minecraft_engine_block = { path = "crates/engine/world/mcrs_minecraft_engine_block" }
+mcrs_minecraft_engine_host = { path = "crates/engine/core/mcrs_minecraft_engine_host" }
+mcrs_minecraft_engine_edge = { path = "crates/engine/core/mcrs_minecraft_engine_edge" }
+mcrs_minecraft_engine_server = { path = "crates/engine/core/mcrs_minecraft_engine_server", default-features = false }
+mcrs_voxel = { path = "crates/base/vocab/mcrs_voxel" }
+mcrs_minecraft_entity_key = { path = "crates/data/entity/mcrs_minecraft_entity_key" }
+mcrs_minecraft_physics = { path = "crates/rules/entity/mcrs_minecraft_physics" }
+mcrs_minecraft_pathfind = { path = "crates/rules/mob/mcrs_minecraft_pathfind" }
+mcrs_minecraft_pose = { path = "crates/data/entity/mcrs_minecraft_pose" }
+mcrs_minecraft_swing = { path = "crates/rules/entity/mcrs_minecraft_swing" }
+mcrs_minecraft_collision_table = { path = "crates/rules/entity/mcrs_minecraft_collision_table" }
+mcrs_minecraft_engine_physics = { path = "crates/engine/entity/mcrs_minecraft_engine_physics" }
+mcrs_minecraft_engine_damage = { path = "crates/engine/entity/mcrs_minecraft_engine_damage" }
+mcrs_minecraft_engine_entity_motion = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion" }
+mcrs_minecraft_engine_entity_visual = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_visual" }
+mcrs_minecraft_engine_entity_motion_replication = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication" }
+mcrs_minecraft_engine_mob_attributes = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_attributes" }
+mcrs_minecraft_brain = { path = "crates/rules/mob/mcrs_minecraft_brain" }
+mcrs_minecraft_goals = { path = "crates/rules/mob/mcrs_minecraft_goals" }
+mcrs_minecraft_mob_control = { path = "crates/rules/mob/mcrs_minecraft_mob_control" }
+mcrs_minecraft_engine_brain = { path = "crates/engine/entity/mcrs_minecraft_engine_brain" }
+mcrs_minecraft_move_validate = { path = "crates/network/mcrs_minecraft_move_validate" }
+mcrs_minecraft_move_predict = { path = "crates/rules/entity/mcrs_minecraft_move_predict" }
+mcrs_engine_link = { path = "crates/engine/core/mcrs_engine_link" }
+mcrs_minecraft_replication = { path = "crates/engine/entity/mcrs_minecraft_replication" }
+mcrs_engine_muxer = { path = "crates/engine/core/mcrs_engine_muxer" }
+mcrs_engine_cell = { path = "crates/engine/core/mcrs_engine_cell" }
+mcrs_engine_store = { path = "crates/engine/core/mcrs_engine_store" }
+mcrs_minecraft_region_disk = { path = "crates/engine/world/mcrs_minecraft_region_disk" }
+mcrs_minecraft_resource = { path = "crates/base/vocab/mcrs_minecraft_resource" }
+mcrs_minecraft_core = { path = "crates/wire/mcrs_minecraft_core", default-features = false }
+mcrs_minecraft_attack_cooldown = { path = "crates/rules/entity/mcrs_minecraft_attack_cooldown" }
+mcrs_minecraft_damage = { path = "crates/rules/entity/mcrs_minecraft_damage" }
+mcrs_minecraft_numeric = { path = "crates/base/math/mcrs_minecraft_numeric" }
+mcrs_minecraft_datapack = { path = "crates/data/registry/mcrs_minecraft_datapack" }
+mcrs_minecraft_registries = { path = "crates/data/registry/mcrs_minecraft_registries" }
+mcrs_minecraft_registries_derive = { path = "crates/data/registry/mcrs_minecraft_registries_derive" }
+mcrs_minecraft_static_registry = { path = "crates/data/registry/mcrs_minecraft_static_registry" }
+mcrs_command = { path = "crates/rules/command/mcrs_command" }
+mcrs_test_alloc = { path = "tools/mcrs_test_alloc" }
+mcrs_minecraft_command = { path = "crates/rules/command/mcrs_minecraft_command" }
+mcrs_minecraft_command_argument = { path = "crates/rules/command/mcrs_minecraft_command_argument" }
+mcrs_minecraft_command_argument_vanilla = { path = "crates/rules/command/mcrs_minecraft_command_argument_vanilla" }
+mcrs_minecraft_command_engine = { path = "crates/engine/core/mcrs_minecraft_command_engine" }
+mcrs_minecraft_command_registry = { path = "crates/rules/command/mcrs_minecraft_command_registry" }
+mcrs_minecraft_command_tree = { path = "crates/data/protocol/mcrs_minecraft_command_tree" }
+mcrs_minecraft_chat_server = { path = "crates/engine/core/mcrs_minecraft_chat_server" }
+mcrs_minecraft_chat_client = { path = "crates/rules/ui/mcrs_minecraft_chat_client" }
+mcrs_minecraft_keys = { path = "crates/data/registry/mcrs_minecraft_keys", default-features = false }
+mcrs_minecraft_game_mode = { path = "crates/data/entity/mcrs_minecraft_game_mode" }
+mcrs_minecraft_vanilla_command = { path = "crates/vanilla/command/mcrs_minecraft_vanilla_command" }
+mcrs_minecraft_console = { path = "crates/app/mcrs_minecraft_console" }
+mcrs_minecraft_loot = { path = "crates/data/variant/mcrs_minecraft_loot" }
+mcrs_minecraft_loot_condition = { path = "crates/rules/inventory/mcrs_minecraft_loot_condition" }
+mcrs_minecraft_loot_table = { path = "crates/rules/inventory/mcrs_minecraft_loot_table" }
+mcrs_minecraft_item_key = { path = "crates/data/item/mcrs_minecraft_item_key" }
+mcrs_minecraft_menu_key = { path = "crates/data/item/mcrs_minecraft_menu_key" }
+mcrs_minecraft_potion = { path = "crates/data/item/mcrs_minecraft_potion" }
+mcrs_minecraft_block_transformer = { path = "crates/data/block/mcrs_minecraft_block_transformer" }
+mcrs_minecraft_decorated_pot_pattern = { path = "crates/data/variant/mcrs_minecraft_decorated_pot_pattern" }
+mcrs_minecraft_banner_pattern = { path = "crates/data/variant/mcrs_minecraft_banner_pattern" }
+mcrs_minecraft_map_decoration = { path = "crates/data/variant/mcrs_minecraft_map_decoration" }
+mcrs_minecraft_inventory_menu = { path = "crates/rules/inventory/mcrs_minecraft_inventory_menu" }
+mcrs_minecraft_container_click = { path = "crates/data/item/mcrs_minecraft_container_click" }
+mcrs_minecraft_container_gesture = { path = "crates/rules/inventory/mcrs_minecraft_container_gesture" }
+mcrs_minecraft_menu_geometry = { path = "crates/rules/ui/mcrs_minecraft_menu_geometry" }
+mcrs_minecraft_instrument = { path = "crates/data/variant/mcrs_minecraft_instrument" }
+mcrs_minecraft_trim = { path = "crates/data/variant/mcrs_minecraft_trim" }
+mcrs_minecraft_recipe = { path = "crates/data/item/mcrs_minecraft_recipe" }
+mcrs_minecraft_predicate = { path = "crates/data/variant/mcrs_minecraft_predicate" }
+mcrs_minecraft_registry_catalog = { path = "crates/data/registry/mcrs_minecraft_registry_catalog" }
+mcrs_minecraft_sound = { path = "crates/data/variant/mcrs_minecraft_sound" }
+mcrs_minecraft_value_provider = { path = "crates/data/worldgen/mcrs_minecraft_value_provider" }
+mcrs_minecraft_game_rule = { path = "crates/data/world/mcrs_minecraft_game_rule" }
+mcrs_minecraft_block_predicate = { path = "crates/data/block/mcrs_minecraft_block_predicate" }
+mcrs_minecraft_particle = { path = "crates/data/variant/mcrs_minecraft_particle" }
+mcrs_minecraft_enchantment = { path = "crates/data/item/mcrs_minecraft_enchantment" }
+mcrs_minecraft_biome_file = { path = "crates/data/worldgen/mcrs_minecraft_biome_file" }
+mcrs_minecraft_profile = { path = "crates/wire/mcrs_minecraft_profile" }
+mcrs_minecraft_text = { path = "crates/wire/mcrs_minecraft_text" }
+mcrs_minecraft_text_bedrock = { path = "crates/wire/bedrock/mcrs_minecraft_text_bedrock" }
+mcrs_minecraft_lang = { path = "crates/wire/mcrs_minecraft_lang" }
+mcrs_minecraft_text_flatten = { path = "crates/wire/mcrs_minecraft_text_flatten" }
+mcrs_minecraft_server_settings = { path = "crates/app/mcrs_minecraft_server_settings" }
+mcrs_minecraft_entity = { path = "crates/data/entity/mcrs_minecraft_entity" }
+mcrs_minecraft_entity_attribute = { path = "crates/data/entity/mcrs_minecraft_entity_attribute" }
+mcrs_minecraft_entity_model = { path = "crates/render/entity/mcrs_minecraft_entity_model" }
+mcrs_minecraft_pack_file = { path = "crates/data/registry/mcrs_minecraft_pack_file" }
+mcrs_minecraft_assets = { path = "crates/engine/core/mcrs_minecraft_assets" }
+mcrs_minecraft_game_registries = { path = "crates/data/registry/mcrs_minecraft_game_registries", default-features = false }
+mcrs_minecraft_save = { path = "crates/data/world/mcrs_minecraft_save" }
+mcrs_minecraft_engine_registries = { path = "crates/engine/core/mcrs_minecraft_engine_registries" }
+mcrs_minecraft_environment = { path = "crates/data/world/mcrs_minecraft_environment" }
+mcrs_minecraft_block = { path = "crates/data/block/mcrs_minecraft_block" }
+mcrs_minecraft_block_break = { path = "crates/rules/world/mcrs_minecraft_block_break" }
+mcrs_minecraft_block_support = { path = "crates/rules/world/mcrs_minecraft_block_support" }
+mcrs_molang = { path = "crates/base/math/mcrs_molang" }
+mcrs_minecraft_entity_animation = { path = "crates/render/entity/mcrs_minecraft_entity_animation" }
+mcrs_minecraft_render_controller = { path = "crates/render/world/mcrs_minecraft_render_controller" }
+mcrs_minecraft_entity_render = { path = "crates/render/entity/mcrs_minecraft_entity_render" }
+mcrs_minecraft_entity_visual = { path = "crates/rules/entity/mcrs_minecraft_entity_visual" }
+mcrs_minecraft_biome = { path = "crates/data/worldgen/mcrs_minecraft_biome" }
+mcrs_minecraft_dimension = { path = "crates/data/world/mcrs_minecraft_dimension" }
+mcrs_minecraft_dimension_environment = { path = "crates/data/world/mcrs_minecraft_dimension_environment" }
+mcrs_minecraft_item = { path = "crates/data/item/mcrs_minecraft_item" }
+mcrs_minecraft_item_entity = { path = "crates/rules/entity/mcrs_minecraft_item_entity" }
+mcrs_minecraft_falling_block = { path = "crates/rules/world/mcrs_minecraft_falling_block" }
+mcrs_minecraft_vanilla_item_entity = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_item_entity" }
+mcrs_minecraft_vanilla_falling_block = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_falling_block" }
+mcrs_minecraft_vanilla_block_place = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_block_place" }
+mcrs_minecraft_vanilla_attributes = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_attributes" }
+mcrs_minecraft_vanilla_inventory = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_inventory" }
+mcrs_minecraft_vanilla_swing = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_swing" }
+mcrs_minecraft_vanilla_player_attack = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_player_attack" }
+mcrs_minecraft_vanilla_respawn = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_respawn" }
+mcrs_minecraft_vanilla_death = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_death" }
+mcrs_minecraft_player_holders = { path = "crates/engine/player/mcrs_minecraft_player_holders" }
+mcrs_minecraft_inventory_server = { path = "crates/engine/player/mcrs_minecraft_inventory_server" }
+mcrs_minecraft_inventory_transaction = { path = "crates/rules/inventory/mcrs_minecraft_inventory_transaction" }
+mcrs_minecraft_inventory_file = { path = "crates/rules/inventory/mcrs_minecraft_inventory_file" }
+mcrs_minecraft_inventory_player = { path = "crates/rules/inventory/mcrs_minecraft_inventory_player" }
+mcrs_minecraft_inventory_client_view = { path = "crates/rules/inventory/mcrs_minecraft_inventory_client_view" }
+mcrs_minecraft_inventory_client = { path = "crates/engine/client/mcrs_minecraft_inventory_client" }
+mcrs_minecraft_inventory_click = { path = "crates/rules/inventory/mcrs_minecraft_inventory_click" }
+mcrs_minecraft_creative_report = { path = "crates/rules/ui/mcrs_minecraft_creative_report" }
+mcrs_minecraft_creative_content = { path = "crates/rules/ui/mcrs_minecraft_creative_content" }
+mcrs_minecraft_item_component = { path = "crates/data/item/mcrs_minecraft_item_component" }
+mcrs_minecraft_item_stack = { path = "crates/data/item/mcrs_minecraft_item_stack" }
+mcrs_minecraft_item_table = { path = "crates/data/item/mcrs_minecraft_item_table" }
+mcrs_minecraft_item_tooltip = { path = "crates/rules/ui/mcrs_minecraft_item_tooltip" }
+mcrs_minecraft_engine_item = { path = "crates/engine/player/mcrs_minecraft_engine_item" }
+mcrs_minecraft_engine_inventory_menu = { path = "crates/engine/player/mcrs_minecraft_engine_inventory_menu" }
+mcrs_minecraft_engine_inventory_click = { path = "crates/engine/player/mcrs_minecraft_engine_inventory_click" }
+mcrs_minecraft_engine_player_vitals = { path = "crates/engine/player/mcrs_minecraft_engine_player_vitals" }
+mcrs_minecraft_server = { path = "crates/vanilla/server/mcrs_minecraft_server" }
+mcrs_minecraft_client = { path = "crates/app/mcrs_minecraft_client", default-features = false }
+mcrs_minecraft_client_world = { path = "crates/engine/client/mcrs_minecraft_client_world" }
+mcrs_minecraft_client_control = { path = "crates/app/mcrs_minecraft_client_control" }
+mcrs_minecraft_client_entity = { path = "crates/engine/client/mcrs_minecraft_client_entity" }
+mcrs_minecraft_client_gui = { path = "crates/app/mcrs_minecraft_client_gui" }
+mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_options" }
+mcrs_minecraft_client_widget = { path = "crates/rules/ui/mcrs_minecraft_client_widget" }
+mcrs_minecraft_fog = { path = "crates/render/shader/mcrs_minecraft_fog" }
+mcrs_minecraft_mesh = { path = "crates/render/world/mcrs_minecraft_mesh" }
+mcrs_minecraft_model = { path = "crates/render/world/mcrs_minecraft_model" }
+mcrs_minecraft_item_icon = { path = "crates/render/gui/mcrs_minecraft_item_icon" }
+mcrs_minecraft_model_file = { path = "crates/data/registry/mcrs_minecraft_model_file" }
+mcrs_minecraft_resource_pack = { path = "crates/data/registry/mcrs_minecraft_resource_pack" }
+mcrs_minecraft_font = { path = "crates/render/gui/mcrs_minecraft_font" }
+mcrs_minecraft_gui_atlas = { path = "crates/render/gui/mcrs_minecraft_gui_atlas" }
+mcrs_minecraft_gui_scene = { path = "crates/render/gui/mcrs_minecraft_gui_scene" }
+mcrs_minecraft_gui_primitives = { path = "crates/render/gui/mcrs_minecraft_gui_primitives" }
+mcrs_minecraft_gui_render = { path = "crates/render/gui/mcrs_minecraft_gui_render" }
+mcrs_minecraft_gui_screen = { path = "crates/render/gui/mcrs_minecraft_gui_screen" }
 mcrs_minecraft_block_entity_oracle = { path = "tools/mcrs_minecraft_block_entity_oracle" }
-mcrs_minecraft_render = { path = "crates/mcrs_minecraft_render" }
-mcrs_minecraft_light_render = { path = "crates/mcrs_minecraft_light_render" }
-mcrs_minecraft_render_probe = { path = "crates/mcrs_minecraft_render_probe" }
-mcrs_minecraft_client_jar = { path = "crates/mcrs_minecraft_client_jar" }
-mcrs_minecraft_worldgen = { path = "crates/mcrs_minecraft_worldgen", default-features = false }
-mcrs_minecraft_worldgen_fixtures = { path = "crates/mcrs_minecraft_worldgen_fixtures" }
-mcrs_minecraft_noise = { path = "crates/mcrs_minecraft_noise", default-features = false }
-mcrs_minecraft_worldgen_density = { path = "crates/mcrs_minecraft_worldgen_density", default-features = false }
-mcrs_minecraft_worldgen_builtin = { path = "crates/mcrs_minecraft_worldgen_builtin" }
-mcrs_minecraft_worldgen_surface = { path = "crates/mcrs_minecraft_worldgen_surface", default-features = false }
-mcrs_minecraft_block_entity = { path = "crates/mcrs_minecraft_block_entity" }
-mcrs_minecraft_worldgen_feature = { path = "crates/mcrs_minecraft_worldgen_feature", default-features = false }
-mcrs_minecraft_worldgen_feature_place = { path = "crates/mcrs_minecraft_worldgen_feature_place", default-features = false }
-mcrs_minecraft_worldgen_generator = { path = "crates/mcrs_minecraft_worldgen_generator", default-features = false }
-mcrs_minecraft_worldgen_carver = { path = "crates/mcrs_minecraft_worldgen_carver", default-features = false }
-mcrs_minecraft_worldgen_structure = { path = "crates/mcrs_minecraft_worldgen_structure" }
-mcrs_minecraft_worldgen_structure_place = { path = "crates/mcrs_minecraft_worldgen_structure_place" }
-mcrs_minecraft_random = { path = "crates/mcrs_minecraft_random" }
-mcrs_minecraft_light_engine = { path = "crates/mcrs_minecraft_light_engine", default-features = false }
-mcrs_minecraft_light_color = { path = "crates/mcrs_minecraft_light_color", default-features = false }
-mcrs_minecraft_vanilla_light = { path = "crates/mcrs_minecraft_vanilla_light" }
-mcrs_minecraft_vanilla_worldgen = { path = "crates/mcrs_minecraft_vanilla_worldgen" }
-mcrs_minecraft_anvil = { path = "crates/mcrs_minecraft_anvil" }
-mcrs_minecraft_chunk = { path = "crates/mcrs_minecraft_chunk", default-features = false }
-mcrs_minecraft_heightmap = { path = "crates/mcrs_minecraft_heightmap", default-features = false }
-mcrs_minecraft_volume = { path = "crates/mcrs_minecraft_volume" }
-mcrs_minecraft_simulation = { path = "crates/mcrs_minecraft_simulation" }
+mcrs_minecraft_render = { path = "crates/render/world/mcrs_minecraft_render" }
+mcrs_minecraft_light_render = { path = "crates/render/shader/mcrs_minecraft_light_render" }
+mcrs_minecraft_render_probe = { path = "crates/render/world/mcrs_minecraft_render_probe" }
+mcrs_minecraft_client_jar = { path = "crates/data/registry/mcrs_minecraft_client_jar" }
+mcrs_minecraft_worldgen = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen", default-features = false }
+mcrs_minecraft_worldgen_fixtures = { path = "tools/mcrs_minecraft_worldgen_fixtures" }
+mcrs_minecraft_noise = { path = "crates/data/worldgen/mcrs_minecraft_noise", default-features = false }
+mcrs_minecraft_worldgen_density = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_density", default-features = false }
+mcrs_minecraft_worldgen_builtin = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_builtin" }
+mcrs_minecraft_worldgen_surface = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_surface", default-features = false }
+mcrs_minecraft_block_entity = { path = "crates/data/block/mcrs_minecraft_block_entity" }
+mcrs_minecraft_worldgen_feature = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_feature", default-features = false }
+mcrs_minecraft_worldgen_feature_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place", default-features = false }
+mcrs_minecraft_worldgen_generator = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_generator", default-features = false }
+mcrs_minecraft_worldgen_carver = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_carver", default-features = false }
+mcrs_minecraft_worldgen_structure = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_structure" }
+mcrs_minecraft_worldgen_structure_place = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place" }
+mcrs_minecraft_random = { path = "crates/base/math/mcrs_minecraft_random" }
+mcrs_minecraft_light_engine = { path = "crates/rules/world/mcrs_minecraft_light_engine", default-features = false }
+mcrs_minecraft_light_color = { path = "crates/rules/world/mcrs_minecraft_light_color", default-features = false }
+mcrs_minecraft_vanilla_light = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_light" }
+mcrs_minecraft_vanilla_worldgen = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen" }
+mcrs_minecraft_anvil = { path = "crates/data/world/mcrs_minecraft_anvil" }
+mcrs_minecraft_chunk = { path = "crates/data/world/mcrs_minecraft_chunk", default-features = false }
+mcrs_minecraft_heightmap = { path = "crates/data/world/mcrs_minecraft_heightmap", default-features = false }
+mcrs_minecraft_volume = { path = "crates/data/world/mcrs_minecraft_volume" }
+mcrs_minecraft_simulation = { path = "crates/rules/world/mcrs_minecraft_simulation" }
 mcrs_minecraft_client_ticks = { path = "tools/mcrs_minecraft_client_ticks" }
 mcrs_minecraft_fixtures = { path = "tools/mcrs_minecraft_fixtures" }
 mcrs_minecraft_probe = { path = "tools/mcrs_minecraft_probe" }

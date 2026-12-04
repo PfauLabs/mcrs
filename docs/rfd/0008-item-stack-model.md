@@ -26,14 +26,14 @@ problems that follow are facts about `origin/main` at commit `c7bdbad0b`.
 
 1. **The value is not in normal form.** STK-PAT-005 requires that the patch of each stack is in
    normal form. `ItemStack::set` and `ItemStack::unset` in
-   `crates/mcrs_minecraft_item_stack/src/item_stack.rs` get no prototype, so they cannot drop an
+   `crates/data/item/mcrs_minecraft_item_stack/src/item_stack.rs` get no prototype, so they cannot drop an
    entry without effect (STK-PAT-004). Only the entity form and the loot work item
-   (`crates/mcrs_minecraft_loot_table/src/work_stack.rs`, `set` and `set_kind`) normalize, each in
+   (`crates/rules/inventory/mcrs_minecraft_loot_table/src/work_stack.rs`, `set` and `set_kind`) normalize, each in
    its own way.
 2. **The merge check is wrong for such a value.** `ItemStack::mergeable` and the derived `==`
    compare the kind and the raw patch. Two stacks with equal effective components and different
    patches compare as different. The entity form compares effective components
-   (`crates/mcrs_minecraft_engine_item/src/stack_rows.rs`).
+   (`crates/engine/player/mcrs_minecraft_engine_item/src/stack_rows.rs`).
 3. **A stack and a template are one type.** STK-TPL-007 states that an item template keeps each
    patch entry that its reader gets, and a stack does not. `BundleContents`, `ChargedProjectiles`
    and `Container` hold `ItemStack`, so no type says which rule applies.
@@ -41,18 +41,18 @@ problems that follow are facts about `origin/main` at commit `c7bdbad0b`.
    `ItemTable::effective` for a value, `Stacks` and `Effective` for an entity, and the private
    `ComponentHolder` of `mcrs_minecraft_predicate` for a predicate. A predicate on a stack entity
    needs `Stacks::to_value`, which allocates. The client click prediction does that today
-   (`crates/mcrs_minecraft_inventory_client/src/predict_click.rs`).
+   (`crates/engine/client/mcrs_minecraft_inventory_client/src/predict_click.rs`).
 5. **A read is a linear scan.** `ItemTable::effective` scans the patch, and `Prototype::get`
-   scans the prototype (`crates/mcrs_minecraft_item_table/src/prototype.rs`).
+   scans the prototype (`crates/data/item/mcrs_minecraft_item_table/src/prototype.rs`).
 6. **The item of a stack cannot change.** Consumers such as crafting, a bucket, smithing and a
    dispenser need an operation that changes the item and keeps the patch. The value has no such
    operation, and only the loot work item has a private one. The entity form sets `Kind` at spawn
-   (`crates/mcrs_minecraft_engine_item/src/spawn_stack.rs`), and no command changes it.
+   (`crates/engine/player/mcrs_minecraft_engine_item/src/spawn_stack.rs`), and no command changes it.
 7. **A count above 99 has no public type.** `Count` holds `1..=99` (STK-CNT-001). A loot chain
    counts in an `i32` inside the private `WorkStack`. U6 of the specification states a trade
    result with a larger count and asks what mcrs does with it.
 8. **The engine row mask has a hard cap.** The engine stores a mask of rows in a `u128`, and
-   `MAX_ROWS` is 128 (`crates/mcrs_minecraft_engine_item/src/item_components.rs:17`). See the
+   `MAX_ROWS` is 128 (`crates/engine/player/mcrs_minecraft_engine_item/src/item_components.rs:17`). See the
    section "What is known" for the numbers.
 9. **The value types and the codecs are one crate.** `mcrs_minecraft_item_stack` has 139 files in
    `src/`. The saved codec and the wire codec match on the private fields of some value types
@@ -70,10 +70,10 @@ Each number has the command that gives it, run at the root of the repository on 
 | Fact | Value | Command or source |
 |-|-|-|
 | component types of this game version | 122 | the length of `minecraft:data_component_type` in `assets/mcrs/reports/registries.json` |
-| component types with a model | 43; `docs/item-design.md` and #1114 say 44, which counts the undecoded row | `grep -c '=> "' crates/mcrs_minecraft_item_stack/src/for_each_builtin.rs` |
+| component types with a model | 43; `docs/item-design.md` and #1114 say 44, which counts the undecoded row | `grep -c '=> "' crates/data/item/mcrs_minecraft_item_stack/src/for_each_builtin.rs` |
 | engine rows in use | 44: 43 typed rows and one row for undecoded entries | `ItemComponents::from_world` |
 | engine rows in use when each type has a model | 123 of 128, so 5 rows stay for custom types | 122 + 1 |
-| removal bits of the entity form | 32, a `u32` in `Removed`, for the types with a neutral value | `crates/mcrs_minecraft_engine_item/src/removed.rs` |
+| removal bits of the entity form | 32, a `u32` in `Removed`, for the types with a neutral value | `crates/engine/player/mcrs_minecraft_engine_item/src/removed.rs` |
 | crates that depend on `mcrs_minecraft_item` | 28, all as a normal dependency | the `Cargo.toml` files under `crates/` |
 | crates that depend on `mcrs_minecraft_item_stack` | 34 | the `Cargo.toml` files under `crates/` |
 | crates that name `ProtoStack`, its own crate excluded | 9: `client`, `client_entity`, `engine_registries`, `entity_visual`, `inventory_client`, `inventory_server`, `protocol_game`, `replication`, `vanilla_item_entity` | `grep -rl ProtoStack crates` |
@@ -83,7 +83,7 @@ through the rules of `docs/spec/item-stack.md`. A need of a consumer that no rul
 marked as a need, not as a fact about the game.
 
 The bake makes the prototype table once for each data load and leaks it, so a prototype value is a
-`'static` borrow (`crates/mcrs_minecraft_item_table/src/item_table.rs`). A heavy component holds a
+`'static` borrow (`crates/data/item/mcrs_minecraft_item_table/src/item_table.rs`). A heavy component holds a
 `Cow<'static, _>`. A stack with an empty patch thus owns no heap data. This holds today and the
 proposal keeps it.
 

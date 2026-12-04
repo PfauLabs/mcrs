@@ -2,7 +2,7 @@
 
 mcrs is in early development and is not meant for the public internet.
 
-- The server has no authentication. Online mode and encryption are not implemented (issue #82), so anyone can join under any name. By default it listens on `0.0.0.0:25565` (`crates/mcrs_minecraft_engine_server/src/server_network_plugin.rs`) and new players start in creative mode.
+- The server has no authentication. Online mode and encryption are not implemented (issue #82), so anyone can join under any name. By default it listens on `0.0.0.0:25565` (`crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs`) and new players start in creative mode.
 - Do not open the port to the internet. Run the server on a local machine or behind a firewall that you control.
 
 ## Report a vulnerability

@@ -8,13 +8,13 @@ each step of an experiment up through the server console. A human plays the vani
 the input agent of `tools/vanilla-client` plays it (see "Record without a human"). The tool writes one recording for each step. These tests read the recordings:
 
 - `own_player_follows_the_recorded_client_ticks` in
-  `crates/mcrs_minecraft_physics/tests/it/recorded_player.rs` reads
-  `crates/mcrs_minecraft_physics/tests/fixtures/player`.
-- `a_vanilla_client_raises_no_flag` in `crates/mcrs_minecraft_move_predict/tests/it/conformance.rs`
-  reads the same directory and `crates/mcrs_minecraft_move_predict/tests/fixtures/conformance`,
+  `crates/rules/entity/mcrs_minecraft_physics/tests/it/recorded_player.rs` reads
+  `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player`.
+- `a_vanilla_client_raises_no_flag` in `crates/rules/entity/mcrs_minecraft_move_predict/tests/it/conformance.rs`
+  reads the same directory and `crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance`,
   subdirectories included.
 - `each_recording_of_a_predicted_cheat_module_is_flagged` in the same file reads
-  `crates/mcrs_minecraft_move_predict/tests/fixtures/cheats/<module>` and prints the detection
+  `crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/cheats/<module>` and prints the detection
   rate of each module. Each recording of `fly`, `speed`, `no_fall`, `phase` and `step` must have a
   flag. Layer 2 does not see `timer`, so its rate is only printed.
 
@@ -24,7 +24,7 @@ Run them with
 ## Record one experiment
 
 You need Java 21 or later, `jq`, and a vanilla client of the version in
-`crates/mcrs_minecraft_client_jar/src/release.json`.
+`crates/data/registry/mcrs_minecraft_client_jar/src/release.json`.
 
 1. Read https://aka.ms/MinecraftEULA.
 2. Run the script with the experiment name:
@@ -49,11 +49,11 @@ After the last step the tool stops the server. Make sure that each file
 experiment again.
 
 The second argument of `record.sh` is the output directory `<out>`. Without it, the recordings
-of `e9` to `e23` go to `crates/mcrs_minecraft_physics/tests/fixtures/player`, the recordings of
+of `e9` to `e23` go to `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player`, the recordings of
 the scenarios `pose_*` (the experiments of `docs/spec/player-pose.md`, section 9) go to
 `recordings/pose` in this directory, the recordings of the scenarios `inventory_*` go to
 `recordings/inventory` in this directory, and the others go to
-`crates/mcrs_minecraft_move_predict/tests/fixtures/conformance`.
+`crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance`.
 
 ## Record without a human
 
@@ -70,7 +70,7 @@ directory.
 ```sh
 MINECRAFT_EULA=true AUTOPLAY=true tools/mcrs_minecraft_client_recorder/record.sh e9
 MINECRAFT_EULA=true AUTOPLAY=true MAX_FPS=10 tools/mcrs_minecraft_client_recorder/record.sh c1 \
-    crates/mcrs_minecraft_move_predict/tests/fixtures/conformance/fps_10
+    crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance/fps_10
 ```
 
 ## Record with a delay
@@ -114,8 +114,8 @@ recordings of C2 are at 10, 20 and 144 frames each second.
 | Test | Command |
 |------|---------|
 | E9 to E14, E21 to E23 | `MINECRAFT_EULA=true tools/mcrs_minecraft_client_recorder/record.sh e9`, then the same with `e10` to `e14` and `e21` to `e23` |
-| The same with a delay | `MINECRAFT_EULA=true DELAY_TRACE=tools/mcrs_minecraft_client_recorder/traces/<trace>.rtt tools/mcrs_minecraft_client_recorder/record.sh e21 crates/mcrs_minecraft_move_predict/tests/fixtures/conformance/<trace>`, for each experiment |
-| C1 | `MINECRAFT_EULA=true DELAY_TRACE=tools/mcrs_minecraft_client_recorder/traces/<trace>.rtt tools/mcrs_minecraft_client_recorder/record.sh c1 crates/mcrs_minecraft_move_predict/tests/fixtures/conformance/<trace>`, for each trace, and once without `DELAY_TRACE` |
+| The same with a delay | `MINECRAFT_EULA=true DELAY_TRACE=tools/mcrs_minecraft_client_recorder/traces/<trace>.rtt tools/mcrs_minecraft_client_recorder/record.sh e21 crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance/<trace>`, for each experiment |
+| C1 | `MINECRAFT_EULA=true DELAY_TRACE=tools/mcrs_minecraft_client_recorder/traces/<trace>.rtt tools/mcrs_minecraft_client_recorder/record.sh c1 crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance/<trace>`, for each trace, and once without `DELAY_TRACE` |
 | C2 | The C1 command with the output directory `.../conformance/fps_<rate>`. Before it, set Video Settings, Max Framerate, to 5, then 20, then 144 |
 | C3 | `MINECRAFT_EULA=true tools/mcrs_minecraft_client_recorder/record.sh c3` |
 | C4 | The C1 command with `c4` and a trace with a median of about 500 ms |
@@ -131,7 +131,7 @@ moves.
 Use a client with one movement cheat module and connect it through the tool as a vanilla client.
 For each module of `fly`, `speed`, `timer`, `no_fall`, `phase` and `step`:
 
-1. Run `MINECRAFT_EULA=true tools/mcrs_minecraft_client_recorder/record.sh c1 crates/mcrs_minecraft_move_predict/tests/fixtures/cheats/<module>`.
+1. Run `MINECRAFT_EULA=true tools/mcrs_minecraft_client_recorder/record.sh c1 crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/cheats/<module>`.
 2. Turn the module on before the first step, and keep it on.
 3. Do the steps. Use the module in each step where it can change the movement.
 
@@ -180,7 +180,7 @@ C1 has no wall, so `step` changes nothing in it. E13 has a wall:
 
 ```sh
 MINECRAFT_EULA=true AUTOPLAY=true CHEAT=step tools/mcrs_minecraft_client_recorder/record.sh e13 \
-    crates/mcrs_minecraft_move_predict/tests/fixtures/cheats/step
+    crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/cheats/step
 ```
 
 ## How the tool finds the tick of a clientbound packet

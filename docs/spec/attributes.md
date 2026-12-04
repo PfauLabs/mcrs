@@ -68,22 +68,22 @@ Each rule has an ID with the prefix `ATR`. The second part names the section.
 
 ### 0.5 Artefacts cited
 
-- `crates/mcrs_minecraft_game_registries/src/entity/fixtures/registry_census.bin`: for each
+- `crates/data/registry/mcrs_minecraft_game_registries/src/entity/fixtures/registry_census.bin`: for each
   attribute, in numeric id order, the attribute default, the range and the syncable flag. The file
   `registry_census_capture_procedure.md` beside it states the layout.
-- `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`: the output of experiment
+- `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`: the output of experiment
   A1. `tools/vanilla-oracle/README.md`, section "Attributes", states its layout. Each f64 is a
   string of 16 hexadecimal digits, the bits of the value.
 - `assets/mcrs/reports/registries.json`, registry `minecraft:attribute`: the numeric ids.
 - `assets/mcrs/reports/packets.json`: `update_attributes` is play clientbound 134.
-- `crates/mcrs_minecraft_physics/tests/fixtures/player/e9_sprint_stone.txt`, `e12_fly.txt` and
+- `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player/e9_sprint_stone.txt`, `e12_fly.txt` and
   `e10_jump_boost.txt`: recordings of a vanilla client. A line `< attribute` is one entry of an
   `update_attributes` packet for the own player. `tools/mcrs_minecraft_client_recorder/README.md`
   states the format.
 - `tools/mcrs_minecraft_probe/traces/attributes.json`: the trace of experiment A3. Each step holds
   the replies of the game to one command. `tools/mcrs_minecraft_probe/README.md` states the
   format. A reply of `/data get entity` holds the save of the entity as text.
-- `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` and
+- `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` and
   `a5_slowness_sprint.txt`: the recordings of experiments A4 and A5, in the format of the client
   recorder. A line `> tick` ends one client tick.
 - The results TRK-E1 and TRK-E2 of `entity-tracking.md`.
@@ -154,7 +154,7 @@ the type `player`.
 ## 2. The attribute set and the base of an entity type
 
 **ATR-BASE-001** (`source_suggested_black_box_confirmed`, semantic, confidence: high). An entity
-type is a living entity type when the part `default_attributes` of the fixture `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json` has an entry for it. This game version has 94 such
+type is a living entity type when the part `default_attributes` of the fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json` has an entry for it. This game version has 94 such
 types. A living entity has one instance for each attribute of the attribute set of its type. It has
 no instance for another attribute. An entity of another type has no instance.
 
@@ -174,7 +174,7 @@ attribute set of each living entity type contains these 26 attributes, the commo
 `movement_speed`, `name_tag_distance`, `oxygen_bonus`, `safe_fall_distance`, `scale`,
 `step_height`, `water_movement_efficiency` and `waypoint_transmit_range`.
 
-The attribute set of each type is in the part `default_attributes` of the fixture `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`.
+The attribute set of each type is in the part `default_attributes` of the fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`.
 
 **ATR-BASE-003** (`source_suggested_black_box_confirmed`, client agreement, confidence: high). A
 new instance has the base of the type and no modifier. The base of the type is the fixture value, when the fixture names a base for the attribute. In each other

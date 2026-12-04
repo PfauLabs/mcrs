@@ -8,13 +8,13 @@ audience: [jvm, contributor]
 stability: changing
 tracking: [182, 265, 266, 267, 268, 269, 270, 271, 273, 274, 275, 277]
 sources:
-  - crates/mcrs_minecraft_server/tests/it/host_app/mod.rs
-  - crates/mcrs_minecraft_server/tests/it/chat.rs
-  - crates/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs
   - issue:266
   - issue:323
-  - crates/mcrs_minecraft_engine_host/src/dim_tick.rs
-  - crates/mcrs_engine_cell/src/sub_app_world.rs
+  - crates/engine/core/mcrs_minecraft_engine_host/src/dim_tick.rs
+  - crates/engine/core/mcrs_engine_cell/src/sub_app_world.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -39,13 +39,13 @@ cargo test -p mcrs_minecraft_server --test it chat::
 
 The harness is in `tests/it/host_app/mod.rs`. Its function `make_host_app()` builds a host app with the message sets and registries that a dimension tick needs.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn make_host_app()" title="make_host_app" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn make_host_app()" title="make_host_app" />
 
 ## A test joins a fake player and steps ticks
 
 Here is the first half of the chat test. It adds a plugin to the dimensions, joins a player, queues a chat line and runs two ticks.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from="for (case, mode, message, broadcast, reply) in cases {" to=".collect();" title="Test: join, send a chat line, collect the packets" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from="for (case, mode, message, broadcast, reply) in cases {" to=".collect();" title="Test: join, send a chat line, collect the packets" />
 
 The test works through `PlayServer`, which wraps the app. These are the calls it uses:
 
@@ -60,11 +60,11 @@ Ticks are counted exactly, and nothing waits for the wall clock. One host tick i
 
 The second half of the test compares what was heard with the text it expected:
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from="if broadcast {" title="Test: check the packets" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from="if broadcast {" title="Test: check the packets" />
 
 A test can also look inside a world. `server.world()` gives the world of the first dimension, and `server.world_in(dim)` gives the world of the dimension you name. The test of the chat observers adds an observer there and reads a resource back.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Test: an observer in the world, a resource read back" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Test: an observer in the world, a resource read back" />
 
 ## One test catches an unordered pair of systems
 
@@ -72,7 +72,7 @@ Two systems that write the same data with no order between them can run in eithe
 
 One repository test builds the main app and a dimension world with the full server plugin and turns every ambiguity in the simulation schedules into an error.[^323] When an ambiguity appears, the test fails and names both systems.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs" from={"#[test]\nfn no_simulation_schedule_has_an_unordered_conflicting_pair"} title="Test: no unordered conflicting pair" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs" from={"#[test]\nfn no_simulation_schedule_has_an_unordered_conflicting_pair"} title="Test: no unordered conflicting pair" />
 
 The test builds `MinecraftServerPlugins::embedded()`. If your plugin is not part of that app, add it to the test, because otherwise the test does not see your systems. The repository resolves an ambiguity by ordering the systems or by splitting the data, and it does not use a blanket ignore.
 

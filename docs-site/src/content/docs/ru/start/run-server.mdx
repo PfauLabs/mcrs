@@ -41,7 +41,7 @@ cargo run --release -- "<path to a world folder>"
 - Летать по сгенерированному миру и создавать мобов через `/summon`: свиней, коров, овец, куриц и зомби-свинолюдов.
 - Бить живые сущности. Базовые атаки учитывают силу удара, проверяют досягаемость и рассчитывают отбрасывание на сервере; оставшиеся ограничения боя перечислены на странице [Статус](/docs/ru/start/status/).[^1106]
 
-Настройки сервер читает из переменных окружения, например `MCRS_PORT`, `MCRS_WORLD_SEED`, `MCRS_WORLD_PRESET` (`normal` или `flat`) и `MCRS_DEFAULT_GAMEMODE`. Полный список есть в [`server_settings.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server_settings/src/server_settings.rs).
+Настройки сервер читает из переменных окружения, например `MCRS_PORT`, `MCRS_WORLD_SEED`, `MCRS_WORLD_PRESET` (`normal` или `flat`) и `MCRS_DEFAULT_GAMEMODE`. Полный список есть в [`server_settings.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/app/mcrs_minecraft_server_settings/src/server_settings.rs).
 
 ## Измененные блоки сохраняются
 

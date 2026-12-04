@@ -10,7 +10,7 @@ MINECRAFT_EULA=true tools/vanilla-client/run.sh SERVER INPUT_FILE [MAX_FPS]
 ```
 
 `run.sh` downloads the client jar, the libraries for macOS and the assets of the package in
-`crates/mcrs_minecraft_client_jar/src/release.json` to `target/vanilla-client`, and checks the
+`crates/data/registry/mcrs_minecraft_client_jar/src/release.json` to `target/vanilla-client`, and checks the
 SHA-1 of each file. It builds the input agent with `javac` (Java 25), writes `options.txt`, and
 starts the client with an offline name. The client joins `SERVER` at once.
 

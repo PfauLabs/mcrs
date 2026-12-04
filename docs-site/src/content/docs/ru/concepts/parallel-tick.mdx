@@ -47,7 +47,7 @@ mcrs построен на Bevy ECS (entity component system). В ECS повед
 
 Сейчас это подтверждают две проверки. Первая - тест `tick_determinism.rs`. Он прогоняет мир из двух ячеек 46 тиков, а в тестовом профиле `full` - 60 тиков: один раз со всеми мирами inline в одном потоке, другой раз с потоками. После каждого тика тест хеширует выбранное состояние секций, колонок, света, блок-сущностей и позиций игроков и падает на первом тике, где хеши различаются.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="Тест: потоки и один поток должны дать одинаковый мир" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="Тест: потоки и один поток должны дать одинаковый мир" />
 
 ## Запустите проверку хеша сами
 
@@ -59,7 +59,7 @@ cargo run --release -p mcrs_minecraft_engine_physics --example state_hash -- <th
 
 Запустите его с 1 потоком, потом с 8 потоками, и хеш в конце строки совпадет. Пример печатает и архитектуру, так что можно сравнить две машины. Код короткий:
 
-<Example file="crates/mcrs_minecraft_engine_physics/examples/state_hash.rs" from="fn main() {" to={"scene.step();\n    }"} title="state_hash: одна сцена, любое число потоков" />
+<Example file="crates/engine/entity/mcrs_minecraft_engine_physics/examples/state_hash.rs" from="fn main() {" to={"scene.step();\n    }"} title="state_hash: одна сцена, любое число потоков" />
 
 Пример проверяет дизайн и о скорости ничего не говорит. Ему нужен тулчейн nightly, и в руководство по установке он не входит, а само руководство пока WIP.
 

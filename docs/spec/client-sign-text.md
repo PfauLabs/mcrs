@@ -120,7 +120,7 @@ Capture at x 0.5, y -59.0, pitch 0. From z 0.624 with yaw 180 and from z 0.376 w
 0.077 blocks in front of a text plane, the first line of that side fills the frame. From z 0.53
 with yaw 180 and from z 0.47 with yaw 0, between the planes and 0.077 blocks behind the plane
 ahead, the frame shows no text. The frames and their camera records are in
-`crates/mcrs_minecraft_client_gui/tests/fixtures/vanilla/sign_sides/`. Kind: semantic.
+`crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla/sign_sides/`. Kind: semantic.
 Confidence: high.
 
 ---

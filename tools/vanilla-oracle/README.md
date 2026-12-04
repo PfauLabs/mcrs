@@ -131,7 +131,7 @@ needs the model gives the step `{"command": "gamemode creative Capture"}` first.
 A scene step `{"hud": true}` shows the interface of the game, and `{"hud": false}` hides it. The interface is hidden at the start of a scene. A scene step `{"press_key": "<binding>"}` presses the key binding with that name, for example `key.togglePerspective` or `key.chat`, and waits two ticks. A scene step `{"close_screen": true}` closes the open screen.
 
 The game window is created hidden and stays hidden: a mixin cancels the call that shows it, and the frames render to an offscreen target. The fixture `client_frames` copies the output to
-`crates/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`.
+`crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`.
 
 ## Client recordings
 
@@ -142,7 +142,7 @@ environment. The fixture `inventory_e17` copies the recordings to
 
 ## Fonts
 
-`dumpFont` writes `font.json` to `crates/mcrs_minecraft_client_gui/tests/fixtures/vanilla`. It loads
+`dumpFont` writes `font.json` to `crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla`. It loads
 the font definitions without a window, from the jar and from the asset index. It fetches the font
 objects into `build/font-assets` and checks each SHA-1 against the index. For each font
 configuration the file lists the providers in search order and, for a set of code points, the
@@ -151,7 +151,7 @@ holds the widths of sample strings.
 
 ## Attributes
 
-`dumpAttributes` writes `attributes.json` to `crates/mcrs_minecraft_entity/tests/fixtures/vanilla`.
+`dumpAttributes` writes `attributes.json` to `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla`.
 It is experiment A1 of `docs/spec/attributes.md`. Each f64 in the file is a string of 16
 hexadecimal digits: the bits of the value, the high bits first.
 

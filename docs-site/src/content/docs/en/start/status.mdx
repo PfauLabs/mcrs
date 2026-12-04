@@ -18,36 +18,36 @@ sources:
   - tools/vanilla-client/README.md
   - assets/minecraft/version.json
   - xtask/src/checks.rs
-  - crates/mcrs_minecraft_protocol/src/packets/table.rs
-  - crates/mcrs_minecraft_protocol_game/src/table.rs
-  - crates/mcrs_minecraft_protocol_game/tests/it/packet_tables.rs
-  - crates/mcrs_minecraft_command_engine/src/command_tree.rs
-  - crates/mcrs_minecraft_server/tests/it/op_level.rs
-  - crates/mcrs_minecraft_worldgen_generator/src/tests/biome_parity.rs
-  - crates/mcrs_minecraft_server/benches/worldgen_throughput.rs
-  - crates/mcrs_minecraft_server/tests/it/mob_ai.rs
-  - crates/mcrs_minecraft_server/tests/it/mob_replication.rs
-  - crates/mcrs_minecraft_server/tests/it/death_drops.rs
-  - crates/mcrs_minecraft_server/tests/it/death_messages.rs
-  - crates/mcrs_minecraft_engine_damage/tests/it/hit_order.rs
-  - crates/mcrs_minecraft_vanilla_swing/tests/it/main.rs
-  - crates/mcrs_minecraft_client/tests/it/screen_clicks.rs
-  - crates/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
-  - crates/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs
-  - crates/mcrs_minecraft_client_gui/src/health_hud.rs
-  - crates/mcrs_minecraft_client_gui/src/death_screen_plugin.rs
-  - crates/mcrs_minecraft_client_gui/src/sign_text.rs
-  - crates/mcrs_minecraft_client/src/name_tag.rs
-  - crates/mcrs_minecraft_client/src/web.rs
+  - crates/wire/mcrs_minecraft_protocol/src/packets/table.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_game/src/table.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/packet_tables.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/command_tree.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/op_level.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/biome_parity.rs
+  - crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob_ai.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob_replication.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_drops.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_messages.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/hit_order.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_swing/tests/it/main.rs
+  - crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs
+  - crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
+  - crates/app/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs
+  - crates/app/mcrs_minecraft_client_gui/src/health_hud.rs
+  - crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs
+  - crates/app/mcrs_minecraft_client_gui/src/sign_text.rs
+  - crates/app/mcrs_minecraft_client/src/name_tag.rs
+  - crates/app/mcrs_minecraft_client/src/web.rs
   - README.md
   - issue:180
   - issue:412
   - issue:388
   - issue:437
   - issue:566
-  - crates/mcrs_minecraft_server/tests/it/player_attack.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs
   - examples/worldgen_preview/tests/it/main.rs
-  - crates/mcrs_minecraft_client/src/offscreen.rs
+  - crates/app/mcrs_minecraft_client/src/offscreen.rs
   - tools/mcrs_minecraft_mcp/README.md
 verified:
   snapshot: 26.4-snapshot-7

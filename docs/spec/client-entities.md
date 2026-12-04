@@ -44,7 +44,7 @@ in each frame.
   interpolates from the previous value to the current value with `pt`.
 - **Update interval**: the number of ticks between two position updates that the server sends
   for an entity type. The value of each type is in
-  `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`. It is 3 for the pig and
+  `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`. It is 3 for the pig and
   the frog, and 2 for a player.
 - **Entity clock** (`C`): `C = age + pt`, in ticks, with the age of CENTS-TIME-002. The age counts
   only the ticks that the entity ran, so `C` stops when the entity does not tick.
@@ -77,7 +77,7 @@ label `source_suggested_black_box_confirmed` and cites the artefact. Each other 
 label `source_suggested` and an experiment.
 
 Two capture artefacts exist for each scene of `tools/scenes/`. They are in
-`crates/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`:
+`crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames/`:
 
 - `<scene>.packets.json`: each entity packet that the client applied during the scene, in the
   order of application. The key `packet` is the packet identifier. The key `updates_before` is

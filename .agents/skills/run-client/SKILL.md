@@ -73,7 +73,7 @@ BEVY_ASSET_ROOT=<worktree> MCRS_SERVER=127.0.0.1:25599 MCRS_OFFSCREEN=1280x720 \
 - Never start the client without `MCRS_SERVER`: it then hosts its own server and can open the
   saves of the owner.
 - Other knobs are `MCRS_*` variables: `MCRS_VIEW` (render distance), `MCRS_STATS=1` (debug
-  lines in the log). Read `crates/mcrs_minecraft_client/src/config.rs` for the list.
+  lines in the log). Read `crates/app/mcrs_minecraft_client/src/config.rs` for the list.
 
 ## 5. Web client
 

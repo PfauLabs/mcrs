@@ -8,28 +8,28 @@ audience: [jvm, rust]
 stability: changing
 tracking: [285, 667, 908, 912, 1072, 1101]
 sources:
-  - crates/mcrs_minecraft_command_engine/src/app_commands.rs
-  - crates/mcrs_minecraft_command_engine/src/registrar.rs
-  - crates/mcrs_minecraft_command/src/permission.rs
-  - crates/mcrs_minecraft_server/tests/it/commands.rs
-  - crates/mcrs_minecraft_vanilla_command/src/kill.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/app_commands.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/registrar.rs
+  - crates/rules/command/mcrs_minecraft_command/src/permission.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/kill.rs
   - docs/command-dimensions.md
   - pr:579
   - issue:285
-  - crates/mcrs_minecraft_command_engine/src/command_event.rs
-  - crates/mcrs_minecraft_vanilla_command/src/damage.rs
-  - crates/mcrs_minecraft_vanilla_command/src/mob_hit.rs
-  - crates/mcrs_minecraft_vanilla_command/src/entity_view.rs
-  - crates/mcrs_minecraft_vanilla_command/src/select.rs
-  - crates/mcrs_minecraft_vanilla_command/src/set.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/command_event.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/mob_hit.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/entity_view.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/select.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/set.rs
   - pr:1077
   - pr:1078
   - pr:1082
   - issue:283
-  - crates/mcrs_minecraft_command_engine/src/plugin.rs
-  - crates/mcrs_minecraft_command_engine/src/executor.rs
-  - crates/mcrs_minecraft_engine_damage/src/damage_plugin.rs
-  - crates/mcrs_minecraft_engine_damage/src/apply_hits.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/plugin.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/executor.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -48,13 +48,13 @@ Commands live in a typed command tree.[^pr579] Plugins register nodes into the t
 
 `add_command` is a method on the app. It takes a builder, which adds the nodes of the command, and the handler, which runs the command.
 
-<Example file="crates/mcrs_minecraft_command_engine/src/app_commands.rs" from="pub trait AppCommandsExt" to="M: 'static;" title="The signature of add_command" />
+<Example file="crates/engine/core/mcrs_minecraft_command_engine/src/app_commands.rs" from="pub trait AppCommandsExt" to="M: 'static;" title="The signature of add_command" />
 
 Call it after `CommandPlugin` is in the app and before the app finishes. `MinecraftServerPlugins` already adds that plugin for the vanilla command set.
 
 The test below builds an `echo` command with one integer argument:
 
-<Example file="crates/mcrs_minecraft_server/tests/it/commands.rs" from={"#[derive(Clone, Copy)]\nstruct Echo {"} to={"        Ok(Echo { times })\n    }\n}"} title="Test: the nodes of an echo command with one integer argument" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs" from={"#[derive(Clone, Copy)]\nstruct Echo {"} to={"        Ok(Echo { times })\n    }\n}"} title="Test: the nodes of an echo command with one integer argument" />
 
 The builder gets a `CommandRegistrar`. Starting from `NodeId::ROOT`, it adds a literal node with `literal` or an argument node with `arg` under a parent node. A node that ends a command line calls `runs(...)`. The builder returns the handles of the arguments, and the handler uses them later to read the values.
 
@@ -64,7 +64,7 @@ The same file registers the command with `app.add_command(echo_at("echo"), run_e
 
 A node asks for a level with `requires(PermissionCheck::Require(level))`. There are five ordered levels, and a source passes when it is at the required level or above.
 
-<Example file="crates/mcrs_minecraft_command/src/permission.rs" from={"#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]\npub enum CommandLevel"} title="CommandLevel" />
+<Example file="crates/rules/command/mcrs_minecraft_command/src/permission.rs" from={"#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]\npub enum CommandLevel"} title="CommandLevel" />
 
 A player below the level of a node does not see the node in the tree and cannot run it. The level of a player comes from the operator list or from the default level of the server.
 
@@ -74,7 +74,7 @@ mcrs has no string permission nodes like `myplugin.use`. A permission system wit
 
 The handler of the `echo` command looks like this:
 
-<Example file="crates/mcrs_minecraft_server/tests/it/commands.rs" from="fn run_echo(" to={"    Ok(times)\n}"} title="Test: the handler of the echo command" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs" from="fn run_echo(" to={"    Ok(times)\n}"} title="Test: the handler of the echo command" />
 
 The first parameter of a handler is `In<Call<...>>`, and every other parameter is a normal system parameter. The handler returns a `CommandResult`, which is either the number the command reports on success or a failure. It sends text through `CommandOutput`, and `Feedback` says who hears that text: only the source, or the source and all operators.
 

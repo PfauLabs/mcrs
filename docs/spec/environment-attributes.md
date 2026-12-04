@@ -42,7 +42,7 @@ document does not restate them.
   remainder in `[0, p)`.
 - **Sanitize**: the last step of a value (ENVA-TYPE-004).
 - **Environment artefact**: the file
-  `crates/mcrs_minecraft_environment/tests/fixtures/vanilla/environment.json`. The task
+  `crates/data/world/mcrs_minecraft_environment/tests/fixtures/vanilla/environment.json`. The task
   `dumpEnvironment` of `tools/vanilla-oracle` writes it. Floats in it are JSON numbers that are
   exactly the binary32 values.
 

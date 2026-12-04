@@ -268,7 +268,7 @@ A second process observes a save directory that another process holds:
 Provenance: `source_suggested`; `black_box_confirmed` for the English texts by
 `assets/minecraft/lang/en_us.json` of the client jar. `source_suggested_black_box_confirmed` for
 the content, the release that keeps the file, the conflict between two processes and the test of
-the lock by `crates/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `lock` (section Experiments, E1 to E4). Kind: file format for the file, its content
+the lock by `crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `lock` (section Experiments, E1 to E4). Kind: file format for the file, its content
 and the kind of lock; semantic for the rest. Confidence: medium.
 
 ## SAVE-LOCK-002: The lock of a save directory in mcrs
@@ -479,7 +479,7 @@ world (`client-world-screens.md`, WORLD-DIR-002, step 1).
 
 Provenance: `source_suggested_black_box_confirmed` for the read and the rename of steps 1 and 2
 and the postconditions by
-`crates/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `backup` (section Experiments, E5).
+`crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json`, `backup` (section Experiments, E5).
 `design` for the order of step 1 and for step 4: the game renames `level.dat_old` when the read
 succeeds, before it reads the version (SAVE-DEV-005). `source_suggested` for step 3. `design` for
 step 5. Kind: semantic.
@@ -1286,7 +1286,7 @@ holds in the list form is written in the compound form. The game reads both form
 
 Provenance: `source_suggested_black_box_confirmed` for the compound form of an empty inline list,
 which the pieces of `minecraft:abandoned_camp_forest` in
-`crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures/structure_pieces.bin` show.
+`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/structure_pieces.bin` show.
 `source_suggested` for the read of the list form, for a list with entries and for the write of a
 piece that the server read. Kind: file format. Confidence: high.
 
@@ -2039,7 +2039,7 @@ Provenance: `design`. Kind: scope. Confidence: high. Test: none; this is a state
 
 The task `dumpLocalWorlds` of `tools/vanilla-oracle` runs E1, E3, E4 and E5 and the game part of
 E2 with the game version of `assets/minecraft/version.json`. It writes
-`crates/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json` (fixture `local_worlds` of `tools/fixtures.json`). The
+`crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla/local_worlds.json` (fixture `local_worlds` of `tools/fixtures.json`). The
 second process of the task is a Java process of the game. The capture ran on macOS. The `fcntl`
 and `flock` attempts of E2 ran by hand with a script, and the fixture does not hold them.
 

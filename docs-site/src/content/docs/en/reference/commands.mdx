@@ -8,39 +8,39 @@ audience: [admin, jvm, contributor]
 stability: changing
 tracking: [285, 667, 908, 912, 1072, 1101]
 sources:
-  - crates/mcrs_minecraft_vanilla_command/src/plugin.rs
-  - crates/mcrs_minecraft_vanilla_command/src/world/plugin.rs
-  - crates/mcrs_minecraft_command/src/permission.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/plugin.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/plugin.rs
+  - crates/rules/command/mcrs_minecraft_command/src/permission.rs
   - docs/spec/command-permissions.md
   - docs/spec/command-swing.md
-  - crates/mcrs_minecraft_engine_server/src/loopback_ops.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/loopback_ops.rs
   - issue:285
   - issue:667
-  - crates/mcrs_minecraft_vanilla_command/Cargo.toml
-  - crates/mcrs_minecraft_vanilla_command/src/ban.rs
-  - crates/mcrs_minecraft_vanilla_command/src/op.rs
-  - crates/mcrs_minecraft_vanilla_command/src/whitelist.rs
-  - crates/mcrs_minecraft_vanilla_command/src/damage.rs
-  - crates/mcrs_minecraft_vanilla_command/src/kill.rs
-  - crates/mcrs_minecraft_vanilla_command/src/execute.rs
-  - crates/mcrs_minecraft_vanilla_command/src/gamemode.rs
-  - crates/mcrs_minecraft_vanilla_command/src/teleport.rs
-  - crates/mcrs_minecraft_vanilla_command/src/locate.rs
-  - crates/mcrs_minecraft_vanilla_command/src/summon.rs
-  - crates/mcrs_minecraft_vanilla_command/src/data.rs
-  - crates/mcrs_minecraft_vanilla_command/src/time.rs
-  - crates/mcrs_minecraft_vanilla_command/src/world/fill.rs
-  - crates/mcrs_minecraft_vanilla_command/src/world/forceload.rs
-  - crates/mcrs_minecraft_vanilla_command/src/world/gamerule.rs
-  - crates/mcrs_minecraft_vanilla_command/src/world/weather.rs
-  - crates/mcrs_minecraft_vanilla_command/src/world/tick.rs
-  - crates/mcrs_minecraft_console/src/console_plugin.rs
-  - crates/mcrs_minecraft_command_engine/src/pass.rs
-  - crates/mcrs_minecraft_command_engine/src/app_commands.rs
-  - crates/mcrs_minecraft_command_engine/src/command_tree.rs
-  - crates/mcrs_minecraft_command_engine/src/plugin.rs
-  - crates/mcrs_minecraft_server/tests/it/op_level.rs
-  - crates/mcrs_minecraft_engine_shared/src/ops.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/Cargo.toml
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/ban.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/op.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/whitelist.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/kill.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/execute.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/gamemode.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/teleport.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/locate.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/summon.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/time.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/fill.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/forceload.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/gamerule.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/weather.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/tick.rs
+  - crates/app/mcrs_minecraft_console/src/console_plugin.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/pass.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/app_commands.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/command_tree.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/op_level.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/ops.rs
   - docs/spec/command-execute.md
   - docs/spec/command-gamemode.md
   - docs/spec/command-teleport.md
@@ -58,8 +58,8 @@ sources:
   - docs/spec/command-parser.md
   - docs/spec/commands-packet.md
   - docs/command-dimensions.md
-  - crates/mcrs_minecraft_vanilla_command/src/attribute.rs
-  - crates/mcrs_minecraft_vanilla_command/src/list.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/attribute.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/list.rs
   - docs/spec/command-attribute.md
   - docs/spec/command-data.md
   - docs/spec/command-list.md
@@ -74,7 +74,7 @@ import Status from '~/components/Status.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-This page lists the commands that the server registers today, their permission levels and their specifications. With the default `locate` feature enabled, the server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/mcrs_minecraft_vanilla_command` registers most of them, and `WorldCommandsPlugin` in the same crate registers the rest. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
+This page lists the commands that the server registers today, their permission levels and their specifications. With the default `locate` feature enabled, the server registers {fact('root_commands')} root commands, or 23 names including the alias `tp`. `VanillaCommandsPlugin` in `crates/vanilla/command/mcrs_minecraft_vanilla_command` registers most of them, and `WorldCommandsPlugin` in the same crate registers the rest. The list was checked against both registration files and each command's permission calls on commit `1cf84286c`. Commands absent from the list, such as `setblock`, `give`, `say` and `stop`, are not registered.
 
 <Aside type="caution" title="WIP">
 This table is maintained by hand. The Java client already receives a command tree filtered by its permission level, and a change of operator level sends a new tree.[^285] A Bedrock command dialect is planned.[^667]
@@ -130,7 +130,7 @@ Three more groups of specs cover what all commands share. Parsing is in [command
 
 ## Typing commands
 
-A player types commands in chat. The server also reads its standard input, and each line runs in the overworld as a command whose source is the server itself. When many lines arrive at once, the server spreads them over several app updates and sends at most 2000 lines per update. The answers go to the server log. The code is `ConsolePlugin` in `crates/mcrs_minecraft_console`.
+A player types commands in chat. The server also reads its standard input, and each line runs in the overworld as a command whose source is the server itself. When many lines arrive at once, the server spreads them over several app updates and sends at most 2000 lines per update. The answers go to the server log. The code is `ConsolePlugin` in `crates/app/mcrs_minecraft_console`.
 
 ## For plugin authors
 

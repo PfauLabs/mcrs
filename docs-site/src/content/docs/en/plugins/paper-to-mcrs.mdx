@@ -9,44 +9,44 @@ stability: changing
 tracking: [82, 154, 162, 163, 266, 281, 283, 285, 296, 321, 537, 546, 912, 916, 917]
 sources:
   - src/main.rs
-  - crates/mcrs_minecraft_server/src/lib.rs
-  - crates/mcrs_minecraft_engine_world/src/world/sub_app.rs
-  - crates/mcrs_minecraft_engine_server/src/shutdown.rs
-  - crates/mcrs_minecraft_engine_server/src/server_thread.rs
-  - crates/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/mcrs_minecraft_engine_server/src/runner.rs
-  - crates/mcrs_minecraft_engine_shared/src/persisted_registry.rs
-  - crates/mcrs_minecraft_server/tests/it/persistence.rs
-  - crates/mcrs_minecraft_command_engine/src/command_event.rs
-  - crates/mcrs_minecraft_engine_shared/src/bus.rs
-  - crates/mcrs_minecraft_engine_shared/src/ability.rs
-  - crates/mcrs_minecraft_game_mode/src/player_game_mode.rs
-  - crates/mcrs_minecraft_command_engine/src/app_commands.rs
-  - crates/mcrs_minecraft_command/src/permission.rs
-  - crates/mcrs_minecraft_chat_server/src/chat_plugin.rs
-  - crates/mcrs_minecraft_server/tests/it/host_app/mod.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_thread.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/persistence.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/command_event.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/bus.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
+  - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/app_commands.rs
+  - crates/rules/command/mcrs_minecraft_command/src/permission.rs
+  - crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
   - issue:437
   - issue:159
   - pr:855
   - pr:927
-  - crates/mcrs_minecraft_client/tests/it/screen_clicks.rs
-  - crates/mcrs_minecraft_menu_geometry/src/menu_geometry.rs
-  - crates/mcrs_minecraft_engine_damage/src/damage_request.rs
-  - crates/mcrs_minecraft_engine_damage/src/pending_hits.rs
-  - crates/mcrs_minecraft_engine_damage/src/damage_plugin.rs
-  - crates/mcrs_minecraft_server/tests/it/player_attack.rs
+  - crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs
+  - crates/rules/ui/mcrs_minecraft_menu_geometry/src/menu_geometry.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs
   - pr:1106
-  - crates/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/death_message.rs
-  - crates/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
-  - crates/mcrs_minecraft_server/tests/it/death_drops.rs
-  - crates/mcrs_minecraft_server/tests/it/death_messages.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/death_message.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_drops.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_messages.rs
   - pr:1078
   - pr:1082
   - pr:1084
-  - crates/mcrs_minecraft_engine_item/src/request_check.rs
-  - crates/mcrs_minecraft_engine_inventory_menu/src/menu_commands_ext.rs
-  - crates/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/request_check.rs
+  - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/menu_commands_ext.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - issue:279
   - issue:282
   - issue:316
@@ -74,8 +74,8 @@ sources:
   - issue:82
   - issue:537
   - issue:266
-  - crates/mcrs_minecraft_engine_host/src/sub_app_builder.rs
-  - crates/mcrs_minecraft_engine_world/src/server_loop.rs
+  - crates/engine/core/mcrs_minecraft_engine_host/src/sub_app_builder.rs
+  - crates/engine/world/mcrs_minecraft_engine_world/src/server_loop.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -96,8 +96,8 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
 | `JavaPlugin`, `onEnable` | `impl Plugin for X` with `fn build(&self, app: &mut App)` | <Status issue={279} /> | As in Minestom, you write your own `main`, see [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). There is no `plugin.yml` and no separate jar |
-| `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/mcrs_minecraft_engine_server/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
-| `depend:` and `softdepend:` | A plugin group: a member that needs another fails in `build` and names the missing one | <Status issue={279} /> | See `MinecraftServerPlugins` in [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server/src/lib.rs) |
+| `onDisable` | No hook. Shutdown goes through a `ShutdownRequest` message | <Status state="partial" doc="crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs" /> | The embedder writes the request, or calls `request_shutdown` on a `ServerThread`. The plugin installs no signal handler |
+| `depend:` and `softdepend:` | A plugin group: a member that needs another fails in `build` and names the missing one | <Status issue={279} /> | See `MinecraftServerPlugins` in [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) |
 | Disabling a bundled feature | `server.disable::<SomePlugin>()` on the plugin group | <Status issue={282} /> | Used in [`main.rs`](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs) to switch the mob brain off |
 | `/reload`, PlugMan | None. Code is not reloaded | <Status issue={316} /> | Only data pack reload is planned |
 | NMS, CraftBukkit | Any public crate of the library layers | <Status issue={437} /> | There is no facade between you and the engine, so these crates are NMS and API at once |
@@ -126,7 +126,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
-| `runTaskTimer` | A system in `FixedUpdate`, 20 ticks per second by default (`DEFAULT_TPS`) | <Status state="works" doc="crates/mcrs_minecraft_engine_server/src/runner.rs" /> | Keep state in a resource or `Local<T>`. Bevy does the scheduling, and mcrs has no scheduler of its own |
+| `runTaskTimer` | A system in `FixedUpdate`, 20 ticks per second by default (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs" /> | Keep state in a resource or `Local<T>`. Bevy does the scheduling, and mcrs has no scheduler of its own |
 | `runTaskLater` | A tick counter or `GameTime` in a dimension; `Res<Time<Fixed>>` in the host app | <Status state="works" /> | You write it by hand, there are no helpers |
 | `runTask` to return to the main thread | Not needed. There is no main thread in the Bukkit sense | <Status issue={357} /> | See [From objects to data](/docs/en/plugins/mental-model/) |
 | `runTaskAsynchronously` | Bevy task pools exist, but there is no documented pattern for plugins | <Status state="partial" /> | There is no issue. Parallelism comes from the scheduler |
@@ -153,14 +153,14 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 | Brigadier, `registerCommand` | `add_command`, a typed command tree, literal and argument nodes | <Status pr={579} state="works" /> | The vanilla commands are the reference |
 | Tab completion and the commands packet with levels | The command tree with permission levels and the commands packet | <Status issue={285} /> | See [Add a command](/docs/en/plugins/commands/) |
 | `hasPermission("x.y")` | `PermissionCheck::Require(CommandLevel::..)`, operator level 0-4 in `PlayerOpLevel` | <Status issue={285} /> | No string permission nodes, no LuckPerms-like plugin |
-| Whitelist, ban list | A ban list resource and the `/ban` and `/whitelist` commands | <Status state="works" doc="crates/mcrs_minecraft_server/tests/it/ban.rs" /> | Covered by tests in `ban.rs` and `whitelist.rs` |
+| Whitelist, ban list | A ban list resource and the `/ban` and `/whitelist` commands | <Status state="works" doc="crates/vanilla/server/mcrs_minecraft_server/tests/it/ban.rs" /> | Covered by tests in `ban.rs` and `whitelist.rs` |
 | A custom argument type | Added only at compile time, as part of the command set | <Status issue={285} /> | |
 
 ## Data and config
 
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
-| `config.yml`, `saveDefaultConfig()` | Fields on the plugin struct. The binary reads `MCRS_*` environment variables | <Status state="partial" /> | Configuration comes only through the plugin (<Status issue={278} />). The settings of the binary are in [server_settings.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server_settings/src/server_settings.rs). There is no config file format for a plugin yet |
+| `config.yml`, `saveDefaultConfig()` | Fields on the plugin struct. The binary reads `MCRS_*` environment variables | <Status state="partial" /> | Configuration comes only through the plugin (<Status issue={278} />). The settings of the binary are in [server_settings.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/app/mcrs_minecraft_server_settings/src/server_settings.rs). There is no config file format for a plugin yet |
 | `PersistentDataContainer` | Your own component, registered with `register_persisted` | <Status issue={159} /> | Only components of players are saved. [Keep a player component across restarts and moves](/docs/en/plugins/persisted-components/) shows how to register one and choose whether the server writes it to the player file |
 
 ## Network and proxy
@@ -177,7 +177,7 @@ No row is a drop-in replacement, because mcrs has no Bukkit-like API, as [This i
 
 | JVM | mcrs | State | Notes |
 |---|---|---|---|
-| MockBukkit | Integration tests with `PlayServer` and `host_app` in `crates/mcrs_minecraft_server/tests/it/` | <Status issue={266} /> | The test harness is not a separate crate |
+| MockBukkit | Integration tests with `PlayServer` and `host_app` in `crates/vanilla/server/mcrs_minecraft_server/tests/it/` | <Status issue={266} /> | The test harness is not a separate crate |
 
 The page [Status](/docs/en/start/status/) shows the state of each area.
 

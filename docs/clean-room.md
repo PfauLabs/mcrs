@@ -79,7 +79,7 @@ start on it.
 ## Exception: world generation
 
 The world generation code stays as it is. The exception covers the crates
-`mcrs_minecraft_worldgen*`, `mcrs_minecraft_biome` and `crates/mcrs_minecraft_vanilla_worldgen/`, with their
+`mcrs_minecraft_worldgen*`, `mcrs_minecraft_biome` and `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/`, with their
 design notes `docs/worldgen.md`, `docs/aquifer.md`, `docs/surface.md`, `docs/structures.md`,
 `docs/scattering.md` and `docs/heightmap.md`. New work in these places follows the rules above.
 A change that touches a name of the game's code there removes the name.

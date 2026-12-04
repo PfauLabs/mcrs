@@ -20,13 +20,13 @@ of the entity models, the keyframe clips and the poses become files of the entit
   defines them.
 - **Client entity**, **render controller**, **layer**: as `client-entity-definition.md`,
   section 0.1, defines them.
-- **Model artefact**: the file `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
+- **Model artefact**: the file `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`.
   The task `dumpEntityModels` of `tools/vanilla-oracle` writes it.
-- **Clip artefact**: the file `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_animations.json`.
+- **Clip artefact**: the file `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_animations.json`.
   The task `dumpEntityAnimations` writes it.
-- **Pose artefact**: the file `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`.
+- **Pose artefact**: the file `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`.
   The task `dumpEntityPoses` writes it.
-- **Type artefact**: the file `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`.
+- **Type artefact**: the file `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`.
   The task `dumpEntityTypes` writes it. For each entity type, it gives the size, the eye
   height, the update interval, the fire immunity and the entity data indices with their wire
   types.
@@ -113,7 +113,7 @@ is out of scope, except where `client-entities.md` states it.
   has one of these conditions.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`: the cube `faces` of
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`: the cube `faces` of
 each layer entry give the vertices and the texture coordinates of the box UV). Kind: semantic.
 Confidence: high.
 
@@ -138,7 +138,7 @@ Confidence: high.
   that the reference adds with the weight `w`.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_animations.json`, with the units
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_animations.json`, with the units
 in its `units` object; `entity_poses.json`, the cases of `minecraft:frog`). Kind: semantic.
 Confidence: medium.
 
@@ -182,7 +182,7 @@ Confidence: medium.
 
 Provenance: `design` (the tolerance and item 7: the artefact gives the state of each clip, not
 the pose of the entity); `black_box_confirmed` for the content
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
 Confidence: high.
 
 ---
@@ -213,9 +213,9 @@ Confidence: high.
 - **Postconditions:** a pig with no value at index 19 is a temperate pig.
 
 Provenance: `black_box_confirmed` for the indices and the wire types
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`, the type
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`, the type
 `minecraft:pig`; the type ids are those of the entity data codec of
-`crates/mcrs_minecraft_protocol_game/src/entity.rs`); `source_suggested` for the defaults and
+`crates/data/protocol/mcrs_minecraft_protocol_game/src/entity.rs`); `source_suggested` for the defaults and
 item 3. Kind: wire for the indices and the types; semantic for the defaults. Confidence:
 medium.
 
@@ -248,7 +248,7 @@ medium.
      offset.
 
 Provenance: `black_box_confirmed`
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`). Kind: semantic.
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_models.json`). Kind: semantic.
 Confidence: high.
 
 ---
@@ -335,7 +335,7 @@ medium.
      swing three times faster for the same distance.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`: each case of
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`: each case of
 `minecraft:pig`, `minecraft:cold_pig`, `minecraft:pig_baby` and the layer `saddle` agrees with
 the table within `2.37e-5` radians, with the constants `38.1704` and `80.2141`). Kind:
 semantic. Confidence: high.
@@ -350,7 +350,7 @@ semantic. Confidence: high.
   the right side of the pig.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`). Kind: semantic.
 Confidence: high.
 
 ### MPIG-ANIM-003: The play list
@@ -364,7 +364,7 @@ Confidence: high.
 - **Postconditions:** a saddle moves with the body, the head and the legs.
 
 Provenance: `source_suggested_black_box_confirmed`
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`: the body rotation of
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_poses.json`: the body rotation of
 each case is the rest rotation of its layer entry, `(π/2, 0, 0)` for `minecraft:pig`,
 `minecraft:cold_pig` and the layer `saddle`, and `(0, 0, 0)` for `minecraft:pig_baby`). Kind:
 semantic. Confidence: high.
@@ -419,7 +419,7 @@ the asset). Kind: semantic. Confidence: medium.
 | render type of the body layer | cutout, no face culling | `client-entity-render.md` |
 
 Provenance: `black_box_confirmed` for the width, the height, the eye height, the update
-interval and the fire immunity (`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`,
+interval and the fire immunity (`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`,
 the type `minecraft:pig`); `source_suggested` for the other values. Kind: semantic.
 Confidence: medium.
 

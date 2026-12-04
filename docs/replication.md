@@ -414,7 +414,7 @@ Limits of time dilation:
 ## 7.10 Determinism and tests
 
 - Tile deltas are a pure output of the tick. The world hash of
-  `crates/mcrs_minecraft_server/tests/it/tick_determinism.rs` includes them.
+  `crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs` includes them.
 - For one cell against many cells, the tile deltas, sorted by tile key, must be equal.
 - The Muxer gives the tick only player input and tickets. Entity interest is not a ticket.
 - The planner of the Muxer is a pure function:

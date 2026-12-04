@@ -206,7 +206,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.minecraft/versions
-          key: client-jars-${{ hashFiles('crates/mcrs_minecraft_client_jar/src/release.json') }}
+          key: client-jars-${{ hashFiles('crates/data/registry/mcrs_minecraft_client_jar/src/release.json') }}
 
   portability:
     needs: changes

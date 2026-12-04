@@ -149,22 +149,34 @@ mod tests {
     #[test]
     fn a_change_reaches_the_generator_only_through_its_inputs_and_outputs() {
         let rows = [
-            ("crates/mcrs_minecraft_block/src/block_keys.rs", true),
-            ("crates/mcrs_minecraft_block/src/registry_keys.rs", true),
-            ("crates/mcrs_minecraft_keys/src/lib.rs", true),
-            ("crates/mcrs_minecraft_registry_catalog/src/lib.rs", true),
+            (
+                "crates/data/block/mcrs_minecraft_block/src/block_keys.rs",
+                true,
+            ),
+            (
+                "crates/data/block/mcrs_minecraft_block/src/registry_keys.rs",
+                true,
+            ),
+            ("crates/data/registry/mcrs_minecraft_keys/src/lib.rs", true),
+            (
+                "crates/data/registry/mcrs_minecraft_registry_catalog/src/lib.rs",
+                true,
+            ),
             ("assets/mcrs/reports/names.json", true),
             ("assets/mcrs/registry_definition/potion.json", true),
             ("tools/mcrs_minecraft_update/src/owners.rs", true),
             ("Cargo.lock", true),
             ("Cargo.toml", true),
-            ("crates/mcrs_minecraft_engine_world/Cargo.toml", true),
-            ("crates/mcrs_minecraft_block/src/lib.rs", false),
-            ("crates/mcrs_minecraft_block/src/keys.rs", false),
+            (
+                "crates/engine/world/mcrs_minecraft_engine_world/Cargo.toml",
+                true,
+            ),
+            ("crates/data/block/mcrs_minecraft_block/src/lib.rs", false),
+            ("crates/data/block/mcrs_minecraft_block/src/keys.rs", false),
             ("crates/a/b/src/x_keys.rs", true),
             ("crates/a/src/_keys.rs", false),
             ("crates/a/src/keys/x.rs", false),
-            ("crates/mcrs_minecraft_keys/README.md", false),
+            ("crates/data/registry/mcrs_minecraft_keys/README.md", false),
             ("assets/mcrs/reports_old/x.json", false),
             ("tools/mcrs_minecraft_update_extra/src/lib.rs", false),
             ("docs/Cargo.toml.md", false),
@@ -200,9 +212,12 @@ mod tests {
         let repo = Repo::new("keys-foreign");
         repo.init();
         repo.write("crates/a/src/registry_keys.rs", "pub const A: u8 = 1;\n");
-        repo.write("crates/mcrs_minecraft_keys/src/data.json", "{}\n");
         repo.write(
-            "crates/mcrs_minecraft_keys/src/lib.rs",
+            "crates/data/registry/mcrs_minecraft_keys/src/data.json",
+            "{}\n",
+        );
+        repo.write(
+            "crates/data/registry/mcrs_minecraft_keys/src/lib.rs",
             "pub const A: u8 = 1;\n",
         );
         repo.write("crates/a/src/notes.txt", "notes\n");
@@ -215,7 +230,10 @@ mod tests {
             .map(|line| line.split(": ").next().unwrap())
             .collect();
         assert_eq!(found.count, 3);
-        assert_eq!(paths, ["crates/mcrs_minecraft_keys/src/data.json"]);
+        assert_eq!(
+            paths,
+            ["crates/data/registry/mcrs_minecraft_keys/src/data.json"]
+        );
     }
 
     struct Row {

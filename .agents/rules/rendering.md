@@ -1,8 +1,15 @@
 ---
 paths:
-  - "crates/mcrs_minecraft_{render,render_controller,render_probe,entity_render,light_render,mesh,model}/**"
-  - "crates/mcrs_minecraft_{client,client_gui}/**"
-  - "crates/mcrs_molang/src/wgsl.rs"
+  - "crates/render/world/mcrs_minecraft_render/**"
+  - "crates/render/world/mcrs_minecraft_render_controller/**"
+  - "crates/render/world/mcrs_minecraft_render_probe/**"
+  - "crates/render/entity/mcrs_minecraft_entity_render/**"
+  - "crates/render/shader/mcrs_minecraft_light_render/**"
+  - "crates/render/world/mcrs_minecraft_mesh/**"
+  - "crates/render/world/mcrs_minecraft_model/**"
+  - "crates/app/mcrs_minecraft_client/**"
+  - "crates/app/mcrs_minecraft_client_gui/**"
+  - "crates/base/math/mcrs_molang/src/wgsl.rs"
 ---
 
 # Rendering: what the CPU does, what the GPU does

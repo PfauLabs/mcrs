@@ -11,15 +11,15 @@ sources:
   - docs/cells.md
   - docs/replication.md
   - docs/minecraft-bevy-sharding-architecture.md
-  - crates/mcrs_minecraft_engine_server/src/server_core_plugin.rs
-  - crates/mcrs_minecraft_region_disk/src/lib.rs
-  - crates/mcrs_engine_muxer/src/tier.rs
-  - crates/mcrs_engine_muxer/src/planner.rs
-  - crates/mcrs_engine_muxer/src/muxer.rs
-  - crates/mcrs_minecraft_replication/src/entity_codec.rs
-  - crates/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
-  - crates/mcrs_minecraft_engine_player/src/cell_crossing.rs
-  - crates/mcrs_minecraft_engine_entity_motion_replication/src/publish_motion.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_core_plugin.rs
+  - crates/engine/world/mcrs_minecraft_region_disk/src/lib.rs
+  - crates/engine/core/mcrs_engine_muxer/src/tier.rs
+  - crates/engine/core/mcrs_engine_muxer/src/planner.rs
+  - crates/engine/core/mcrs_engine_muxer/src/muxer.rs
+  - crates/engine/entity/mcrs_minecraft_replication/src/entity_codec.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/cell_crossing.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/publish_motion.rs
   - issue:181
   - issue:351
   - issue:160
@@ -62,7 +62,7 @@ Work inside a cell can already run in parallel, as [How a tick runs in parallel]
 
 ## What exists today
 
-- A world has one cell, or a static division into several. The cells of all worlds tick in lockstep, either inline or each on a thread. The fields `worlds`, `cells` and `muxer` of `ServerCorePlugin` choose this, in `crates/mcrs_minecraft_engine_server/src/server_core_plugin.rs`.
+- A world has one cell, or a static division into several. The cells of all worlds tick in lockstep, either inline or each on a thread. The fields `worlds`, `cells` and `muxer` of `ServerCorePlugin` choose this, in `crates/engine/core/mcrs_minecraft_engine_server/src/server_core_plugin.rs`.
 - A muxer stage runs on a link from the host. The host talks to each dimension over a link, with one input and one output per tick.
 - The data layer serves cold columns, with generation and light stages on a thread. A world with a save keeps its cold columns in the Anvil region files of each dimension, and a world without one keeps them in memory.
 - The muxer sends player moves in four tiers, from every 2 ticks for the nearest to every 20 ticks for the farthest. It picks a tier by distance and moves a viewer to slower tiers when the viewer goes over its player byte budget. It encodes a tile once for each tier, and every viewer of that tier gets the same bytes. Mobs use their type's tracking range and a separate update path; they count toward neither the player cap nor that budget.

@@ -424,9 +424,9 @@ block's rules, in rule order, `input → location → position` short-circuited;
 `block_rot` and `block_age` from the settings' positional random; `capped`
 from a positional fork of the world seed at the piece position. Ten rule tests and three position tests are
 `predicate_type`-dispatched enums, of which `RuleTest` already exists as a
-serde type (`crates/mcrs_minecraft_worldgen_feature/src/rule_test.rs`, `RuleTest`), as
+serde type (`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/rule_test.rs`, `RuleTest`), as
 does the processor list itself, reached today only through the fossil and
-template features (`crates/mcrs_minecraft_worldgen_feature/src/proto.rs`, `GeodeLayerSettings`, `StructureProcessor`). A `location_predicate`,
+template features (`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/proto.rs`, `GeodeLayerSettings`, `StructureProcessor`). A `location_predicate`,
 `protected_blocks` and `lava_submerged_block` read the *world* block at the
 target position: under Wn2 that is the filled window plus the column's own
 writes, and §7 says what that means for a piece placed from several columns.
@@ -499,7 +499,7 @@ corners puts the term inside the squeeze and trilerps it.
 
 **A4. The term is added after the graph, not bound inside it.** The compiler
 folds `minecraft:beardifier` to a declared constant zero with the infinite
-interval (`crates/mcrs_minecraft_worldgen_density/src/compile.rs`, `compile`), and the fold
+interval (`crates/data/worldgen/mcrs_minecraft_worldgen_density/src/compile.rs`, `compile`), and the fold
 stays. Because the beardifier is the outermost `add` of `final_density` in
 every shipped router (A3), a fill evaluates the graph over its volume and then
 adds A2 into the density of every block of the volume the affected box
@@ -615,7 +615,7 @@ after-place hook, which two structures define.
 
 **M6. Rungs.** The current ladder cuts the steps into rungs at
 `vegetal_decoration` and `top_layer_modification`
-(`crates/mcrs_minecraft_worldgen_generator/src/feature_program.rs`, `CompiledFossil`, `CompiledElement`).
+(`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/feature_program.rs`, `CompiledFossil`, `CompiledElement`).
 Every structure step — `underground_structures` 3, `surface_structures` 4,
 `strongholds` 5, `underground_decoration` 7 — lies in the first rung, so
 materialisation never straddles a cut and a structure's blocks are merged
@@ -644,7 +644,7 @@ frozen and counted but not placed.
 
 | Value | Category | Owner | Note |
 | --- | --- | --- | --- |
-| Structure sets, structures, pools, processor lists, templates, the frozen tables | truth | the freeze build | cloned into the sub-app once, like the routers (`crates/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`, `build_dimension_routers`) |
+| Structure sets, structures, pools, processor lists, templates, the frozen tables | truth | the freeze build | cloned into the sub-app once, like the routers (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`, `build_dimension_routers`) |
 | Ring positions per dimension | projection of the seed | the index, at construction | P4; a few hundred kilobytes of biome sampling, once |
 | `site(C, S)` for a chunk `C` and structure `S` | projection of the seed | the index, memoised per chunk | L2; cheap; what search asks (R6) |
 | `starts_at(C)` for a chunk `C` | projection of the seed | the generation stage's staging store, by tile of 16 by 16 chunks (I2) | P2–P6 then §3–§4; expensive (a village layout), reused by fill, run and gameplay |
@@ -653,7 +653,7 @@ frozen and counted but not placed.
 | A start's `references` counter | **truth** | gameplay, the map that claims it | L6 |
 | A structure's blocks in a column | projection of the seed, until edited | the column's run | §7; `worldgen.md` §16 |
 
-**I2. Shape and owner.** One index per dimension holds the frozen tables and the ring positions, and nothing in it changes after construction. It computes and does not keep: a start (§3, §4) is a pure function of the seed and the chunk, and so is a site (L2). Starts are a product of the ladder, like the snapshots and the deltas (`scattering.md` §3.2). The generation stage (`crates/mcrs_minecraft_vanilla_worldgen/src/generation_stage.rs`, `GenerationStage`) keeps them in its staging store, one entry per tile of 16 by 16 chunks. A pool task computes a tile's starts with one view of the terrain (`StructureIndex::tile_starts`) and sends them back as a message; only the stage inserts and evicts them, so the store has one writer and needs no lock. The chunks within eight of a column (L5) form a 17 by 17 square, which always meets exactly two by two tiles: a fill or a run is ready when those four tiles are in the store, and `StructureIndex::reaching` composes them into the starts of I3, in the order M5 gives. No two tasks compute one tile at once, and a tile computed again is bit-identical (St1). Search (§9) keeps nothing either: each site is computed when it is asked. Fill and run tasks, and the consumers of I4 in the sub-app, receive the index as an owning handle (X7).
+**I2. Shape and owner.** One index per dimension holds the frozen tables and the ring positions, and nothing in it changes after construction. It computes and does not keep: a start (§3, §4) is a pure function of the seed and the chunk, and so is a site (L2). Starts are a product of the ladder, like the snapshots and the deltas (`scattering.md` §3.2). The generation stage (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_stage.rs`, `GenerationStage`) keeps them in its staging store, one entry per tile of 16 by 16 chunks. A pool task computes a tile's starts with one view of the terrain (`StructureIndex::tile_starts`) and sends them back as a message; only the stage inserts and evicts them, so the store has one writer and needs no lock. The chunks within eight of a column (L5) form a 17 by 17 square, which always meets exactly two by two tiles: a fill or a run is ready when those four tiles are in the store, and `StructureIndex::reaching` composes them into the starts of I3, in the order M5 gives. No two tasks compute one tile at once, and a tile computed again is bit-identical (St1). Search (§9) keeps nothing either: each site is computed when it is asked. Fill and run tasks, and the consumers of I4 in the sub-app, receive the index as an owning handle (X7).
 
 **I3. The query.** *Starts reaching column `U`*: for each live set, for each
 chunk `C` within eight chunks of `U` (L5), the starts of `C` whose box

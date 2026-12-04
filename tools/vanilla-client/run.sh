@@ -13,7 +13,7 @@ fi
 [ $# -ge 2 ] || { echo "usage: $0 SERVER INPUT_FILE [MAX_FPS]" >&2; exit 2; }
 server=$1 input=$2 max_fps=${3:-260} minimize=$([ $# -ge 3 ] && echo false || echo true)
 
-release="$root/crates/mcrs_minecraft_client_jar/src/release.json"
+release="$root/crates/data/registry/mcrs_minecraft_client_jar/src/release.json"
 id=$(jq -r '.id' "$release")
 work="$root/target/vanilla-client/$id"
 libraries="$root/target/vanilla-client/libraries"

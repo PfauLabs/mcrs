@@ -8,35 +8,35 @@ audience: [jvm, rust]
 stability: changing
 tracking: [115, 521, 660, 895, 896, 981, 1007, 1041]
 sources:
-  - crates/mcrs_minecraft_inventory_server/src/inventory_input.rs
-  - crates/mcrs_minecraft_inventory_server/src/inventory_server_plugin.rs
-  - crates/mcrs_minecraft_inventory_server/src/apply_inventory_input.rs
-  - crates/mcrs_minecraft_inventory_server/src/apply_click.rs
-  - crates/mcrs_minecraft_inventory_server/src/open_menu_sync.rs
-  - crates/mcrs_minecraft_inventory_server/tests/it/menu.rs
-  - crates/mcrs_minecraft_vanilla_inventory/src/vanilla_inventory_plugin.rs
-  - crates/mcrs_minecraft_vanilla_inventory/src/apply_close.rs
-  - crates/mcrs_minecraft_vanilla_inventory/src/launch_drops.rs
-  - crates/mcrs_minecraft_engine_item/src/commit.rs
-  - crates/mcrs_minecraft_engine_item/src/give.rs
-  - crates/mcrs_minecraft_engine_item/src/slot_policy.rs
-  - crates/mcrs_minecraft_engine_item/src/slot_access.rs
-  - crates/mcrs_minecraft_engine_item/src/gate.rs
-  - crates/mcrs_minecraft_engine_item/src/item_app_ext.rs
-  - crates/mcrs_minecraft_engine_item/src/request_check.rs
-  - crates/mcrs_minecraft_engine_item/src/request_source.rs
-  - crates/mcrs_minecraft_engine_item/src/request_sources.rs
-  - crates/mcrs_minecraft_engine_item/src/request_result.rs
-  - crates/mcrs_minecraft_player_holders/src/player_holders_plugin.rs
-  - crates/mcrs_minecraft_player_holders/src/player_policy.rs
-  - crates/mcrs_minecraft_player_holders/src/restore_holders.rs
-  - crates/mcrs_minecraft_player_holders/src/armour_take.rs
-  - crates/mcrs_minecraft_inventory_menu/src/menu_layout.rs
-  - crates/mcrs_minecraft_engine_inventory_menu/src/menu_commands_ext.rs
-  - crates/mcrs_minecraft_engine_inventory_menu/src/entry_pressed.rs
-  - crates/mcrs_minecraft_engine_inventory_menu/src/close_on_holder_removal.rs
-  - crates/mcrs_minecraft_server/src/item_entities.rs
-  - crates/mcrs_minecraft_engine_host/src/sub_app_builder.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_server_plugin.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_inventory_input.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_click.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/open_menu_sync.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/tests/it/menu.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/vanilla_inventory_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/apply_close.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/launch_drops.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/commit.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/give.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/slot_policy.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/slot_access.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/gate.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/item_app_ext.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/request_check.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/request_source.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/request_sources.rs
+  - crates/engine/player/mcrs_minecraft_engine_item/src/request_result.rs
+  - crates/engine/player/mcrs_minecraft_player_holders/src/player_holders_plugin.rs
+  - crates/engine/player/mcrs_minecraft_player_holders/src/player_policy.rs
+  - crates/engine/player/mcrs_minecraft_player_holders/src/restore_holders.rs
+  - crates/engine/player/mcrs_minecraft_player_holders/src/armour_take.rs
+  - crates/rules/inventory/mcrs_minecraft_inventory_menu/src/menu_layout.rs
+  - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/menu_commands_ext.rs
+  - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/entry_pressed.rs
+  - crates/engine/player/mcrs_minecraft_engine_inventory_menu/src/close_on_holder_removal.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/item_entities.rs
+  - crates/engine/core/mcrs_minecraft_engine_host/src/sub_app_builder.rs
   - examples/inventory_minigame/README.md
   - examples/inventory_minigame/src/main.rs
   - examples/inventory_minigame/src/arena_rules_plugin.rs
@@ -52,50 +52,50 @@ sources:
   - issue:130
   - issue:131
   - issue:521
-  - crates/mcrs_minecraft_menu_key/src/menu_keys.rs
-  - crates/mcrs_minecraft_client/tests/it/screen_clicks.rs
-  - crates/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
+  - crates/data/item/mcrs_minecraft_menu_key/src/menu_keys.rs
+  - crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs
+  - crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
   - pr:1016
   - pr:1025
   - pr:1024
   - pr:1046
-  - crates/mcrs_minecraft_item_component/src/attack_animation.rs
-  - crates/mcrs_minecraft_item_component/src/interact_animation.rs
-  - crates/mcrs_minecraft_item_component/src/piercing_weapon.rs
-  - crates/mcrs_minecraft_vanilla_inventory/src/drop_swing.rs
-  - crates/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
-  - crates/mcrs_minecraft_vanilla_death/src/drop_held_stacks.rs
-  - crates/mcrs_minecraft_player_holders/src/enchantment_effects.rs
-  - crates/mcrs_minecraft_server/tests/it/death_drops.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/attack_animation.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/interact_animation.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/piercing_weapon.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/drop_swing.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_held_stacks.rs
+  - crates/engine/player/mcrs_minecraft_player_holders/src/enchantment_effects.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_drops.rs
   - pr:1063
   - pr:1064
   - pr:1084
-  - crates/mcrs_minecraft_swing/src/lib.rs
-  - crates/mcrs_minecraft_predicate/src/component_holder.rs
-  - crates/mcrs_minecraft_replication/src/entity_codec.rs
-  - crates/mcrs_minecraft_engine_player/src/swing.rs
-  - crates/mcrs_minecraft_item_stack/src/saved.rs
-  - crates/mcrs_minecraft_item_stack/src/wire_value.rs
-  - crates/mcrs_minecraft_item_component/src/count.rs
-  - crates/mcrs_minecraft_item_component/src/kind.rs
-  - crates/mcrs_minecraft_item_component/src/lib.rs
-  - crates/mcrs_minecraft_item/src/stack.rs
+  - crates/rules/entity/mcrs_minecraft_swing/src/lib.rs
+  - crates/data/variant/mcrs_minecraft_predicate/src/component_holder.rs
+  - crates/engine/entity/mcrs_minecraft_replication/src/entity_codec.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/saved.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/wire_value.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/count.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/kind.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/lib.rs
+  - crates/data/item/mcrs_minecraft_item/src/stack.rs
   - docs/rfd/0008-item-stack-model.md
-  - crates/mcrs_minecraft_item_component/src/item_template.rs
-  - crates/mcrs_minecraft_item_stack/src/item_stack.rs
-  - crates/mcrs_minecraft_item_stack/src/stack_with_table.rs
-  - crates/mcrs_minecraft_item_stack/src/wire_stack.rs
-  - crates/mcrs_minecraft_item_stack/src/wire_stack_with_length.rs
-  - crates/mcrs_minecraft_item_stack/src/hashed_stack.rs
-  - crates/mcrs_minecraft_inventory_server/src/set_creative_mode_slot.rs
-  - crates/mcrs_minecraft_protocol_game/src/serverbound.rs
-  - crates/mcrs_minecraft_protocol_game/tests/it/item/wire_frame.rs
-  - crates/mcrs_minecraft_gui_screen/src/screen_entry.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_state.rs
-  - crates/mcrs_minecraft_client_gui/src/menu_screen_kind.rs
-  - crates/mcrs_minecraft_client_gui/src/inventory_clicks.rs
-  - crates/mcrs_minecraft_client_gui/src/click_state.rs
-  - crates/mcrs_minecraft_inventory_client_view/src/slot_view.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/item_template.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/item_stack.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/stack_with_table.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack_with_length.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/hashed_stack.rs
+  - crates/engine/player/mcrs_minecraft_inventory_server/src/set_creative_mode_slot.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_game/src/serverbound.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/item/wire_frame.rs
+  - crates/render/gui/mcrs_minecraft_gui_screen/src/screen_entry.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_state.rs
+  - crates/app/mcrs_minecraft_client_gui/src/menu_screen_kind.rs
+  - crates/app/mcrs_minecraft_client_gui/src/inventory_clicks.rs
+  - crates/app/mcrs_minecraft_client_gui/src/click_state.rs
+  - crates/rules/inventory/mcrs_minecraft_inventory_client_view/src/slot_view.rs
   - pr:1135
   - pr:1137
   - pr:1186
@@ -115,7 +115,7 @@ This tutorial shows how a plugin locks a slot of the player inventory, denies an
 
 The packet edge of the inventory, `InventoryServerPlugin`, has one observer for each of the five inventory packets of a client: a click, a close, a hand action, a creative set and a change of the hotbar slot. Each observer writes one `InventoryInput` message.[^pr767]
 
-<Example file="crates/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
+<Example file="crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
 
 The system `apply_inventory_input` of the same crate applies these messages in the client input phase of the tick, in the set `InventorySet::Input` of `VanillaInventoryPlugin`. A click becomes a `Request`, a list of slot operations with an id, which carries the request source of the vanilla plugin. A hand action goes to a command of the vanilla plugin and becomes a request there. A pick-up click on a button entry of a menu moves no stack and writes `EntryPressed` instead.[^pr977]
 
@@ -177,7 +177,7 @@ A take from the locked slot fails with `Reason::TakeDenied`, and a take from slo
 
 A server has no such single world. Its plugin `VanillaItemEntityPlugin` adds a dimension builder that puts the item engine, `VanillaInventoryPlugin` and the packet edge into every dimension world.
 
-<Example file="crates/mcrs_minecraft_server/src/item_entities.rs" from="fn build_dimension_items(" to="    ));" title="The inventory plugins go into each dimension world" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/item_entities.rs" from="fn build_dimension_items(" to="    ));" title="The inventory plugins go into each dimension world" />
 
 So the players, their slot policies, `RequestCheck` and `EntryPressed` live in the dimension world of each player. Register your plugin with `app.add_dimension_plugin(ArenaRulesPlugin)`. Every dimension world builds a clone of it after the dimension builders, so its `build` allocates a source and adds the observers in that world. The plugin must be `Clone`, as both plugins of the example are. With `add_plugins` it lands in the main app, where its observers never see a player. Trigger your own events, such as `EnterGame`, in the world of the player too. [Dimensions are separate worlds](/docs/en/plugins/dimensions/) explains `add_dimension_plugin`. No test of the repository runs these plugins in a server yet.
 

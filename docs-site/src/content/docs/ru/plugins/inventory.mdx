@@ -15,7 +15,7 @@ import Example from '~/components/Example.astro';
 
 Пакетная граница инвентаря - это плагин `InventoryServerPlugin`. У него по одному наблюдателю (observer) на каждый из пяти пакетов инвентаря от клиента: клик, закрытие, действие рукой, установка слота в творческом режиме и смена слота хотбара. Каждый наблюдатель пишет одно сообщение `InventoryInput`.[^pr767]
 
-<Example file="crates/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
+<Example file="crates/engine/player/mcrs_minecraft_inventory_server/src/inventory_input.rs" from="pub enum InventoryInput" title="InventoryInput" />
 
 Система `apply_inventory_input` из того же крейта применяет эти сообщения в фазе ввода клиента, в наборе `InventorySet::Input` плагина `VanillaInventoryPlugin`. Клик превращается в `Request`, то есть список операций над слотами с id, и этот запрос несет источник запросов ванильного плагина. Действие рукой уходит в команду ванильного плагина и там тоже становится запросом. Клик взятия (pick-up) по записи-кнопке меню не двигает стек, а пишет `EntryPressed`.[^pr977]
 
@@ -77,7 +77,7 @@ import Example from '~/components/Example.astro';
 
 На сервере такого единого мира нет. Серверный плагин `VanillaItemEntityPlugin` регистрирует функцию сборки измерения, которая ставит движок предметов, `VanillaInventoryPlugin` и пакетную границу в каждый мир измерения.
 
-<Example file="crates/mcrs_minecraft_server/src/item_entities.rs" from="fn build_dimension_items(" to="    ));" title="Плагины инвентаря попадают в каждый мир измерения" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/item_entities.rs" from="fn build_dimension_items(" to="    ));" title="Плагины инвентаря попадают в каждый мир измерения" />
 
 Поэтому игроки, их политики слотов, `RequestCheck` и `EntryPressed` живут в мире измерения каждого игрока. Регистрируйте плагин через `app.add_dimension_plugin(ArenaRulesPlugin)`. Каждый мир измерения строит его клон после функций сборки измерения, так что `build` выделяет источник и добавляет наблюдателей в этом мире. Плагин должен реализовывать `Clone`, как оба плагина примера. Через `add_plugins` он попадет в главное приложение, где его наблюдатели никогда не увидят игрока. Свои события, например `EnterGame`, тоже вызывайте в мире игрока. Про `add_dimension_plugin` рассказывает страница [Измерения - отдельные миры](/docs/ru/plugins/dimensions/). Ни один тест репозитория пока не запускает эти плагины на сервере.
 

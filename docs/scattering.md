@@ -49,7 +49,7 @@ wrapper matters: over a Xoroshiro source a 32-bit draw is the top
 the long draw composes each long from two such draws, the first
 shifted up 32 and the second added sign-extended,
 so each of the two longs costs two Xoroshiro longs and is not either of them.
-`decoration_seed` in `crates/mcrs_minecraft_worldgen_generator/src/stages.rs`
+`decoration_seed` in `crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs`
 does exactly that, pinned against the per-chunk stream seeds the structure
 geometry fixture records. An object's seed is
 `decorationSeed + index + 10000·step`, and every
@@ -57,7 +57,7 @@ reseed is a fresh 128-bit upgrade of the long
 . The decoration source is always
 Xoroshiro, regardless of the `legacy_random_source` flag of the noise settings
 . `XoroshiroRandom::new` performs the same upgrade
-(`crates/mcrs_minecraft_random/src/xoroshiro.rs`).
+(`crates/base/math/mcrs_minecraft_random/src/xoroshiro.rs`).
 
 Consequences of S2 that the scheduler must not break: the RNG state does not
 carry across objects, so skipping an object that does not belong to the window's
@@ -160,7 +160,7 @@ Classifying every value before storing it, per the project's ECS rule:
 
 | Value | Category | Owner | Note |
 | --- | --- | --- | --- |
-| Seed, compiled feature tables (§4.3) | truth | the freeze build | cloned into the sub-app once, like `DimensionRouters` (`crates/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`) |
+| Seed, compiled feature tables (§4.3) | truth | the freeze build | cloned into the sub-app once, like `DimensionRouters` (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`) |
 | Which columns players want, at which target | derived from players | the generation actor, at each request | `worldgen.md` §16: never stored |
 | A column's stage | derived, but only recoverable by redoing the work | the staging store | an enum field, not a marker (X10); each section entity holds one `SectionStage` that moves `Loading → Generating → Loaded` |
 | A filled column, its palettes, its six maps | materialised projection of the seed | the staging store | read by up to nine `run`s; recomputing is a whole fill |
@@ -168,29 +168,29 @@ Classifying every value before storing it, per the project's ECS rule:
 | The rank of a unit | pure function | nobody | computed where compared |
 
 There is one owner for every materialised value: the generation actor of the
-dimension (`crates/mcrs_minecraft_vanilla_worldgen/src/generation_actor.rs`, `GenerationActor`). The
+dimension (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_actor.rs`, `GenerationActor`). The
 actor runs on a thread of its own, one thread for each dimension. It holds the
 wanted columns (`pending`), the stages on the pool (`in_flight`) and the
-staging store (`crates/mcrs_minecraft_worldgen_generator/src/staging.rs`,
+staging store (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/staging.rs`,
 `StagingStore`). Its completion handler (`GenerationActor::finish`) has a
 branch for each stage. The store is outside the ECS and outside the dimension
 sub-app (X1).
 
 The dimension and the actor share no data. They exchange messages only
-(`crates/mcrs_minecraft_vanilla_worldgen/src/generation_link.rs`, `GenerationRequest`,
+(`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_link.rs`, `GenerationRequest`,
 `GenerationReport`). The dimension sends the fill context, the wanted columns
 and the views of each tick. The actor sends back each delivered column, the
 sections of each abandoned column, and a report when it owes nothing more.
 The dimension takes the reports in at the start of each tick, in the order of
 the column positions
-(`crates/mcrs_minecraft_vanilla_worldgen/src/world_generation.rs`, `deliver_world_columns`).
+(`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/world_generation.rs`, `deliver_world_columns`).
 Nothing takes them in between ticks.
 
 ### 3.2 The stage ladder
 
 Every column passes through four stages. Each is a separate task on the
 generation pool. The actor dispatches each task
-(`crates/mcrs_minecraft_vanilla_worldgen/src/generation_dispatch.rs`, `GenerationActor::dispatch`).
+(`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_dispatch.rs`, `GenerationActor::dispatch`).
 
 ```
 Filled     fill, surface, carving, the six heightmaps, packed palettes
@@ -201,7 +201,7 @@ Merged     own buffer + the eight incoming deltas, applied in rank order;
 Delivered  the sections enter the ECS as SectionStage::Loaded
 ```
 
-`Filled` is the fill task (`crates/mcrs_minecraft_worldgen_generator/src/stages.rs`,
+`Filled` is the fill task (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs`,
 `fill_column`) plus the heightmap descent that follows it, run twice: once
 before carving for the pre-carve pair and once after for the final four (Wn3).
 `Delivered` is the delivery of the actor (`GenerationActor::deliver`). The
@@ -267,7 +267,7 @@ order on `(x mod 3, z mod 3)`: the `x` residue can fall twice, the `z` residue
 twice per `x` level, and a fall of a residue is a displacement of `+2` or `−1`;
 the reach of a chain is four columns in `x` and sixteen in `z`. A streaming
 dispatcher — one that pops the nearest wanted column
-(`crates/mcrs_minecraft_vanilla_worldgen/src/generation_dispatch.rs`, `walk_fresh`) rather than decorating a closed batch — must therefore
+(`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_dispatch.rs`, `walk_fresh`) rather than decorating a closed batch — must therefore
 fill and decorate columns up to sixteen away from the view before it can
 deliver a column at the edge, and those columns are wanted by nobody. The wave
 barrier the reference's batch model would use does not exist here: there is no
@@ -290,7 +290,7 @@ sit apart.
 task receives `Arc` handles to the nine `Filled` snapshots of its 3×3 (X7: an
 owning snapshot crosses the boundary, never a key) and a dense buffer for its
 own column, unpacked from the centre snapshot. The dense buffer is the existing
-per-worker `ColumnBlocks` (`crates/mcrs_minecraft_worldgen_generator/src/column_blocks.rs`, `ColumnBlocks`);
+per-worker `ColumnBlocks` (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/column_blocks.rs`, `ColumnBlocks`);
 F7 is honoured for the centre because it already is. For the ring, reads go
 through the snapshots' paletted sections with a last-section cache, the shape
 of the reference's `BulkSectionAccess`.
@@ -298,7 +298,7 @@ Whether the ring should be flat too is unmeasured; the ring is read by the
 tree's free-space scan and the vein's probe and adjacency tests, and the count
 of those reads per column is what decides it (measured in). Unpacking
 eight neighbours densely would be eight more buffers of 98,304 cells per
-worker (`crates/mcrs_minecraft_worldgen_generator/src/column_blocks.rs`, `new`), which T2 argues against without a measurement
+worker (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/column_blocks.rs`, `new`), which T2 argues against without a measurement
 for it.
 
 **Wn2. The read rule.** A read at position `p` answers, in this order: the
@@ -329,11 +329,11 @@ descent per column before carving, which by the fast path of
 here the batch is the unit, and the set is the union of the distinct entries of
 every section palette of the nine snapshots
 (`VoxelPalette::for_each_distinct`,
-`crates/mcrs_minecraft_chunk/src/voxel_palette.rs`, `set`), intersected with the
+`crates/data/world/mcrs_minecraft_chunk/src/voxel_palette.rs`, `set`), intersected with the
 biome source's possible biomes as the reference does. The
 block-resolution biome query the `biome` filter needs (F3, Cl4) reads the
 window's stored palettes through the zoom
-(`crates/mcrs_minecraft_biome/src/zoom.rs`, `obfuscate_seed`); unlike the surface stage,
+(`crates/data/worldgen/mcrs_minecraft_biome/src/zoom.rs`, `obfuscate_seed`); unlike the surface stage,
 whose read radius is zero and which must re-evaluate climate, this stage has
 the ring in hand.
 
@@ -350,12 +350,12 @@ itself (Q3), and the mask is what says which cells those are.
 ### 3.5 The dispatcher
 
 The queue has a key (`ColumnKey`, distance then position,
-`crates/mcrs_minecraft_vanilla_worldgen/src/generation_actor.rs`) and a shape (a `BTreeMap` popped from
+`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_actor.rs`) and a shape (a `BTreeMap` popped from
 the front, `GenerationActor::pending`). An entry asks for a target stage, and
 it is ready by Q6.
 
 **Q5. A request names a target stage, and requests propagate by Q1.** A view
-that wants column `U` (`crates/mcrs_minecraft_vanilla_worldgen/src/world_generation.rs`, `ask_world_columns`;
+that wants column `U` (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/world_generation.rs`, `ask_world_columns`;
 `GenerationActor::want`) asks for
 `Delivered(U)`; the actor derives `Run` over the 3×3 and `Filled` over the
 5×5, each at the priority of the column that needs it, never stored beyond the
@@ -374,14 +374,14 @@ is kept until its target is merged or its target stops being wanted. Evicting
 a `Filled` column and filling it again later is bit-identical by St1 and costs
 one fill. The store holds at most the halo of the views: at a view radius of
 ten, 625 paletted columns per player, tens of kilobytes each; unmeasured.
-Cancellation (`crates/mcrs_minecraft_vanilla_worldgen/src/generation_actor.rs`, `GenerationActor::screen`,
+Cancellation (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/generation_actor.rs`, `GenerationActor::screen`,
 `GenerationActor::evict_outside_halo`) uses "wanted or within two of a wanted
 column" for "wanted".
 
 **Q8. Delivery is the only point where a column becomes visible, and nothing
 writes into it afterwards.** By Q1, when `U` is delivered every unit that can
 write into `U` has run and its delta has been merged. This closes the hole of a delivered column that a later write changes: light reads its neighbours at radius one
-(`crates/mcrs_minecraft_light_engine/src/epoch.rs`, `of`), and every neighbour it can see is either delivered — and
+(`crates/rules/world/mcrs_minecraft_light_engine/src/epoch.rs`, `of`), and every neighbour it can see is either delivered — and
 so final — or absent, which the light code already treats as "not yet"
 (`light.rs` seeds on a section landing in `Loaded` and re-seeds seams as
 neighbours arrive). No radius-two dependency on light is declared, and the
@@ -413,7 +413,7 @@ Two registries, both type-dispatched, both ordinary serde.
 that type (`Feature`; the 58 registered types are listed in the registry; the corpus uses 47 of them, `tree` 45 times,
 `simple_block` 37, `ore` 30, `random_selector` 21). In Rust that is one enum
 with `#[serde(tag = "type")]`, the shape the noise chunk generator already uses
-(`crates/mcrs_minecraft_game_registries/src/worldgen/chunk_generator.rs`). An
+(`crates/data/registry/mcrs_minecraft_game_registries/src/worldgen/chunk_generator.rs`). An
 unknown type is a load error, as a mismatch with the targeted version always is.
 
 `worldgen/placed_feature/<id>.json` is a `PlacedFeature`: `feature` and
@@ -424,14 +424,14 @@ inline `Feature` — the reference's `Holder` codec — and so is every
 and references one). That is the either-form of `worldgen.md`'s serde section:
 a hand-written `Deserialize` with a symmetric `Serialize`, so the shape
 round-trips unchanged; `TimeMarker` is the in-repo model
-(`crates/mcrs_minecraft_environment/src/timeline/marker.rs`). `placement`
+(`crates/data/world/mcrs_minecraft_environment/src/timeline/marker.rs`). `placement`
 is a list of `PlacementModifier`, a tagged enum over the eighteen registered
 types (the corpus uses fifteen,
 `biome` 211 times, `count` 201, `in_square` 198, `block_predicate_filter` 155,
 `heightmap` 111).
 
 Nested shapes the two registries pull in, each a serde type under
-`crates/mcrs_minecraft_worldgen_feature/src/`:
+`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/`:
 
 | Shape |
 | --- |
@@ -448,8 +448,8 @@ key choosing the value's type) does not occur in these registries.
 
 **Fe1. Validate at freeze, never at run.** The proto keeps ids; resolution to
 indices, `VoxelId`s and tag masks happens once at `OnEnter(WorldgenFreeze)`,
-the way carvers are resolved (`crates/mcrs_minecraft_vanilla_worldgen/src/modern_carvers.rs`, `build_modern_carver_biomes`) and routers
-compiled (`crates/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`, `build_dimension_routers`), and the result is a resource cloned into each
+the way carvers are resolved (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/modern_carvers.rs`, `build_modern_carver_biomes`) and routers
+compiled (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`, `build_dimension_routers`), and the result is a resource cloned into each
 dimension's sub-app. Every range the reference's codecs enforce is enforced
 there: `count` 0..4096, ore `size` 0..64 and the
 air-exposure chance 0..1, foliage radius
@@ -457,7 +457,7 @@ air-exposure chance 0..1, foliage radius
 1..32. An id that resolves to nothing — a
 feature a biome names, a block a provider names, a tag a rule test names — is
 a freeze error naming the asset. The freeze build resolves the biomes' ids the
-way the carver build resolves carver ids (`crates/mcrs_minecraft_vanilla_worldgen/src/modern_carvers.rs`, `build_modern_carver_biomes`).
+way the carver build resolves carver ids (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/modern_carvers.rs`, `build_modern_carver_biomes`).
 
 A biome's step list is a `HolderSet`: either a `#tag` of placed features or a
 list whose entries are ids or inline placed features
@@ -466,7 +466,7 @@ the serialised form). The shipped corpus uses ids only and ships no
 `tags/worldgen/placed_feature/`, but the targeted version admits all three, so the proto is a
 `Vec<FeatureStepList>` where a step list is the either-form of a tag or a list
 of holders, and the current `Vec<Vec<ResourceLocation>>`
-(`crates/mcrs_minecraft_biome/src/lib.rs`, `Biome`) changes. At freeze a tag
+(`crates/data/worldgen/mcrs_minecraft_biome/src/lib.rs`, `Biome`) changes. At freeze a tag
 expands to its entries in the tag file's order, and an inline entry is a vertex
 of its own in the sort (§4.3). The biome asset declares no dependencies
 and keeps not doing so; the feature registries load
@@ -474,14 +474,14 @@ through Fe2 and are joined by id at freeze.
 
 **Fe2. Loading goes through the worldgen registries macro.** The four
 registries a worldgen asset can name are spelled once
-(`crates/mcrs_minecraft_worldgen/src/bevy.rs`) and grow the ids, the
+(`crates/rules/worldgen/mcrs_minecraft_worldgen/src/bevy.rs`) and grow the ids, the
 handles, the dependency walk and the loader for each. `feature` and
 `placed_feature` are two more rows: `placed_feature` is a nested registry
 (it names features and, through selectors, other placed features), `feature`
 is nested for the same reason. The protos live beside the existing ore port in
 `mcrs_minecraft_worldgen_feature::place`; the compiled forms live next to them, in
 the pattern of `material::proto` and `material::compile`
-(`crates/mcrs_minecraft_worldgen_surface/src/compile.rs`, `SURFACE_NOISE_NAMES`, `Op`, `SurfaceNoise`).
+(`crates/data/worldgen/mcrs_minecraft_worldgen_surface/src/compile.rs`, `SURFACE_NOISE_NAMES`, `Op`, `SurfaceNoise`).
 
 **Fe3. Beta's populate step is one feature.** Beta draws every object of a
 chunk's populate step from one `LegacyRandom` seeded per chunk
@@ -568,7 +568,7 @@ not recovery).
 
 **Fe6. The sort output is a per-dimension resource.** possible biomes differs
 per biome source, so the tables are keyed by dimension exactly as routers and
-carver tables are (`crates/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`; `crates/mcrs_minecraft_vanilla_worldgen/src/modern_carvers.rs`, `build_modern_carver_biomes`). Per step: the
+carver tables are (`crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/routers.rs`, `DimensionRouters`; `crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/modern_carvers.rs`, `build_modern_carver_biomes`). Per step: the
 sorted list of compiled placed features. Per biome: a bit set over each
 step's list saying which of the step's features the biome carries — the union
 across the window's biomes is `possibleFeaturesThisStep`
@@ -579,11 +579,11 @@ datapack that adds a feature to a biome is picked up without a code change.
 **Fe7. The order of possible biomes is part of the definition for every
 biome source.** The reference takes the distinct biomes in order of first
 appearance in the parameter list; the in-repo overworld and nether lists
-keep that order and say so (`crates/mcrs_minecraft_biome/src/overworld_preset.rs`). The other sources
-in the workspace (`crates/mcrs_minecraft_biome/src/source.rs`, `BiomeSource`): `Fixed` is one biome;
+keep that order and say so (`crates/data/worldgen/mcrs_minecraft_biome/src/overworld_preset.rs`). The other sources
+in the workspace (`crates/data/worldgen/mcrs_minecraft_biome/src/source.rs`, `BiomeSource`): `Fixed` is one biome;
 `Checkerboard` is its list in file order; `TheEnd` is the reference's five end
 biomes in the order `TheEndBiomeSource` lists them; `Beta` is the eleven land
-biomes in `BetaLandBiome` discriminant order (`crates/mcrs_minecraft_biome/src/source.rs`, `BetaLandBiome`); Beta has no
+biomes in `BetaLandBiome` discriminant order (`crates/data/worldgen/mcrs_minecraft_biome/src/source.rs`, `BetaLandBiome`); Beta has no
 ocean biome. The Beta order is ours to fix,
 since the reference has no such source; it is fixed here and covered by the
 configuration hash (Q3).
@@ -592,14 +592,14 @@ configuration hash (Q3).
 
 Objects see the window through one reader and one writer (Wn2, Wn5), with
 world-absolute coordinates, the same shape the ore port already takes
-(`crates/mcrs_minecraft_worldgen_feature/src/placer/mod.rs`, `WorldGenVolume`). Beyond blocks a
+(`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/placer/mod.rs`, `WorldGenVolume`). Beyond blocks a
 generator needs: the six maps of Wn3, the block-resolution biome (Wn4), the
 dimension extent, the block tag registry
-(`crates/mcrs_minecraft_worldgen_generator/src/ids.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
+(`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/ids.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
 the property-transition tables a tree needs to rewrite a leaf's `distance`
  — a state-to-state map per block, built at freeze
 from the block definitions, since `try_resolve_state` already moves a stated
-property (`crates/mcrs_minecraft_worldgen_generator/src/block_state.rs`, `try_resolve_state`).
+property (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/block_state.rs`, `try_resolve_state`).
 
 ---
 
@@ -631,7 +631,7 @@ across spheres. The bit set is not an optimisation: with a
 fractional air-exposure chance every visited candidate draws a float
 , so visiting a position twice draws twice.
 
-The existing Beta ore port (`crates/mcrs_minecraft_worldgen_feature_place/src/ore_beta.rs`, `OreConfig`) is the Beta algorithm —
+The existing Beta ore port (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/src/ore_beta.rs`, `OreConfig`) is the Beta algorithm —
 no cull, no bit set, no probe, `+2` on the vertical endpoints — and stays what
 it is. The modern vein is a second function beside it, not a flag on the
 first: the loop structure differs, and little more than the vertical offset convention is shared.
@@ -706,11 +706,11 @@ world — each fixture is a dump from `tools/vanilla-oracle` and carries
 `WORLD_VERSION` 5124:
 
 - the sort, per shipped biome source
-  (`crates/mcrs_minecraft_worldgen_feature/tests/it/feature_sort.rs`);
+  (`crates/data/worldgen/mcrs_minecraft_worldgen_feature/tests/it/feature_sort.rs`);
 - ore geometry over a flat all-stone array
-  (`crates/mcrs_minecraft_worldgen_feature_place/tests/it/ore_vein_parity.rs`);
+  (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/ore_vein_parity.rs`);
 - tree geometry, through the oracle's stub level
-  (`crates/mcrs_minecraft_worldgen_feature_place/tests/it/tree_geometry_parity.rs`).
+  (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/tree_geometry_parity.rs`).
 
 Decorated chunks of a real world are not attainable (§15 of `worldgen.md`,
 S3): a dump taken from a running server is a dump of one route.

@@ -20,8 +20,8 @@ import { Aside } from '@astrojs/starlight/components';
 | JVM | mcrs | Состояние | Заметки |
 |---|---|---|---|
 | `JavaPlugin`, `onEnable` | `impl Plugin for X` с `fn build(&self, app: &mut App)` | <Status issue={279} /> | Как и в Minestom, свой `main` пишете вы, см. [src/main.rs](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs). Ни `plugin.yml`, ни отдельного jar нет |
-| `onDisable` | Хука нет. Остановка идет через сообщение `ShutdownRequest` | <Status state="partial" doc="crates/mcrs_minecraft_engine_server/src/shutdown.rs" /> | Запрос отправляет код, который встраивает сервер, либо этот код вызывает `request_shutdown` у `ServerThread`. Плагин не ставит обработчик сигналов |
-| `depend:` и `softdepend:` | Группа плагинов: если плагину нужен другой, он падает в `build` и называет недостающий | <Status issue={279} /> | См. `MinecraftServerPlugins` в [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server/src/lib.rs) |
+| `onDisable` | Хука нет. Остановка идет через сообщение `ShutdownRequest` | <Status state="partial" doc="crates/engine/core/mcrs_minecraft_engine_server/src/shutdown.rs" /> | Запрос отправляет код, который встраивает сервер, либо этот код вызывает `request_shutdown` у `ServerThread`. Плагин не ставит обработчик сигналов |
+| `depend:` и `softdepend:` | Группа плагинов: если плагину нужен другой, он падает в `build` и называет недостающий | <Status issue={279} /> | См. `MinecraftServerPlugins` в [lib.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/src/lib.rs) |
 | Отключить встроенную часть | `server.disable::<SomePlugin>()` на группе плагинов | <Status issue={282} /> | Используется в [`main.rs`](https://github.com/PfauLabs/mcrs/blob/main/src/main.rs), чтобы выключить мозг мобов |
 | `/reload`, PlugMan | Нет. Код не перезагружается | <Status issue={316} /> | Планируется только перезагрузка датапаков |
 | NMS, CraftBukkit | Любой публичный крейт библиотечных слоев | <Status issue={437} /> | Фасада между вашим кодом и движком нет, поэтому эти крейты - одновременно NMS и API |
@@ -50,7 +50,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 | JVM | mcrs | Состояние | Заметки |
 |---|---|---|---|
-| `runTaskTimer` | Система в `FixedUpdate`, по умолчанию 20 тиков в секунду (`DEFAULT_TPS`) | <Status state="works" doc="crates/mcrs_minecraft_engine_server/src/runner.rs" /> | Состояние храните в ресурсе или `Local<T>`. Планированием занимается Bevy, собственного планировщика в mcrs нет |
+| `runTaskTimer` | Система в `FixedUpdate`, по умолчанию 20 тиков в секунду (`DEFAULT_TPS`) | <Status state="works" doc="crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs" /> | Состояние храните в ресурсе или `Local<T>`. Планированием занимается Bevy, собственного планировщика в mcrs нет |
 | `runTaskLater` | Счетчик тиков или `GameTime` в измерении; `Res<Time<Fixed>>` в главном приложении | <Status state="works" /> | Пишется вручную, готовых хелперов нет |
 | `runTask` для возврата в главный поток | Не нужен. Главного потока в смысле Bukkit нет | <Status issue={357} /> | См. [От объектов к данным](/docs/ru/plugins/mental-model/) |
 | `runTaskAsynchronously` | Пулы задач Bevy есть, но документированного паттерна для плагинов нет | <Status state="partial" /> | Issue нет. Параллельность обеспечивает планировщик |
@@ -77,14 +77,14 @@ import { Aside } from '@astrojs/starlight/components';
 | Brigadier, `registerCommand` | `add_command`, типизированное дерево команд, узлы литералов и аргументов | <Status pr={579} state="works" /> | Эталон - ванильные команды |
 | Tab-дополнение и пакет команд с уровнями | Дерево команд с уровнями прав и пакет команд | <Status issue={285} /> | См. [Добавить команду](/docs/ru/plugins/commands/) |
 | `hasPermission("x.y")` | `PermissionCheck::Require(CommandLevel::..)`, уровень оператора 0-4 в `PlayerOpLevel` | <Status issue={285} /> | Строковых узлов прав нет, плагина вроде LuckPerms тоже нет |
-| Whitelist, бан-лист | Ресурс бан-листа и команды `/ban` и `/whitelist` | <Status state="works" doc="crates/mcrs_minecraft_server/tests/it/ban.rs" /> | Покрыто тестами `ban.rs` и `whitelist.rs` |
+| Whitelist, бан-лист | Ресурс бан-листа и команды `/ban` и `/whitelist` | <Status state="works" doc="crates/vanilla/server/mcrs_minecraft_server/tests/it/ban.rs" /> | Покрыто тестами `ban.rs` и `whitelist.rs` |
 | Свой тип аргумента | Добавляется только при компиляции, как часть набора команд | <Status issue={285} /> | |
 
 ## Данные и конфиг
 
 | JVM | mcrs | Состояние | Заметки |
 |---|---|---|---|
-| `config.yml`, `saveDefaultConfig()` | Поля структуры плагина. Бинарник читает переменные окружения `MCRS_*` | <Status state="partial" /> | Настройка идет только через плагин (<Status issue={278} />). Настройки бинарника описаны в [server_settings.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server_settings/src/server_settings.rs). Формата конфигурационного файла для плагина пока нет |
+| `config.yml`, `saveDefaultConfig()` | Поля структуры плагина. Бинарник читает переменные окружения `MCRS_*` | <Status state="partial" /> | Настройка идет только через плагин (<Status issue={278} />). Настройки бинарника описаны в [server_settings.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/app/mcrs_minecraft_server_settings/src/server_settings.rs). Формата конфигурационного файла для плагина пока нет |
 | `PersistentDataContainer` | Собственный компонент, зарегистрированный через `register_persisted` | <Status issue={159} /> | Сохраняются только компоненты игроков. Как зарегистрировать компонент и выбрать, пишет ли сервер его в файл игрока, показано на странице [Компонент игрока между перезапусками и переходами](/docs/ru/plugins/persisted-components/) |
 
 ## Сеть и прокси
@@ -101,7 +101,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 | JVM | mcrs | Состояние | Заметки |
 |---|---|---|---|
-| MockBukkit | Интеграционные тесты с `PlayServer` и `host_app` в `crates/mcrs_minecraft_server/tests/it/` | <Status issue={266} /> | Тестовое окружение не вынесено в отдельный крейт |
+| MockBukkit | Интеграционные тесты с `PlayServer` и `host_app` в `crates/vanilla/server/mcrs_minecraft_server/tests/it/` | <Status issue={266} /> | Тестовое окружение не вынесено в отдельный крейт |
 
 Состояние каждой области показано на странице [Статус](/docs/ru/start/status/).
 

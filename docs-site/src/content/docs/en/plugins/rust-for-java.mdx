@@ -8,8 +8,8 @@ audience: [jvm]
 stability: changing
 tracking: [321]
 sources:
-  - crates/mcrs_minecraft_server/tests/it/dimension_plugins.rs
-  - crates/mcrs_minecraft_engine_world/src/world/sub_app.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs
+  - crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs
   - rust-toolchain.toml
   - Cargo.toml
   - issue:321
@@ -143,7 +143,7 @@ app.add_observer(|mut e: On<PlayerChatEvent>| {
 
 The next example is a real plugin from the repository. It has a resource and a system that runs in `FixedUpdate`.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[derive(Resource, Default)]\nstruct Ticks<const ALL: bool>(u32);"} to={"    }\n}"} title="CountTicks: a plugin with a resource and a system" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[derive(Resource, Default)]\nstruct Ticks<const ALL: bool>(u32);"} to={"    }\n}"} title="CountTicks: a plugin with a resource and a system" />
 
 ## A value has one owner
 

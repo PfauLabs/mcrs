@@ -69,7 +69,7 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
   table to a dispenser and to a decorated pot, and not only to a chest or a barrel.
 - `assets/mcrs/reports/registries.json`: the entries of `minecraft:block_entity_type`,
   `minecraft:entity_type` and `minecraft:trigger_type`.
-- The loot fixture `crates/mcrs_minecraft_loot_table/tests/fixtures/vanilla/loot.bin` of the loot
+- The loot fixture `crates/rules/inventory/mcrs_minecraft_loot_table/tests/fixtures/vanilla/loot.bin` of the loot
   dumper of `tools/vanilla-oracle`, with `loot_capture_procedure.md` beside it.
 
 ### 0.4 ID prefixes

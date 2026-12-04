@@ -268,7 +268,7 @@ in step 5. RCH-LOOK-001 states the other cases. The target of a frame does not d
 (CBK-TGT-001 of `client-block-breaking.md`).
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: R1. The
-recording `crates/mcrs_minecraft_move_predict/tests/fixtures/conformance/lan/e23_sprint_while_using.txt`
+recording `crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance/lan/e23_sprint_while_using.txt`
 agrees with the order of an action, the move packet and `client_tick_end`.
 
 ### RCH-TCK-002: The check waits for the end of the action tick

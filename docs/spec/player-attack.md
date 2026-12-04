@@ -85,7 +85,7 @@ Each rule has an ID with the prefix `ATK`. The second part names the section.
 - The data pack: the damage type `minecraft:player_attack`, the item tag `#minecraft:swords`, the
   entity type tag `#minecraft:redirectable_projectile` and the damage type tag
   `#minecraft:no_knockback`.
-- The fixture `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`: the base
+- The fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`: the base
   values of the player. They are `attack_damage` 1.0, `attack_speed` 4.0, `attack_knockback` 0.0,
   `sweeping_damage_ratio` 0.0 and `movement_speed` `0.10000000149011612`.
 - The game rules `pvp` and `mcrs:dying_entities_targetable` (ATK-TGT-006).

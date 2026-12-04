@@ -41,7 +41,7 @@ A fix inside the crate cannot remove the width. Only a split into crates removes
 | Module references | `crate::<module>` and `super::<module>` paths of each file, without `#[cfg(test)] mod tests` |
 | One strongly connected set of 34 modules, and one of 5 modules in `muxer/` | Tarjan's algorithm over those references |
 | 24 other crates import `mcrs_minecraft_engine::…` | `grep -rl 'mcrs_minecraft_engine::' crates` |
-| The client imports `ability::PlayerOpLevel` and `coordinator::ops::{OpList, OpListEntry}` | `crates/mcrs_minecraft_client/src/local_server.rs`, lines 16 and 17 |
+| The client imports `ability::PlayerOpLevel` and `coordinator::ops::{OpList, OpListEntry}` | `crates/app/mcrs_minecraft_client/src/local_server.rs`, lines 16 and 17 |
 | The feature `world-access` gates items in `column_streams`, `cell_volume`, `coordinator/dim_cells`, `muxer` and `lib.rs` | `grep -rn 'cfg(feature' crates/mcrs_minecraft_engine/src` |
 | The feature `telemetry-tracy` gates items in `drain_player_despawn`, `publish_player_tiles` and `muxer/bridge` | the same command |
 

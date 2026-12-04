@@ -186,10 +186,10 @@ last move packet before the teleport. An accept is not a move packet.
 
 These recordings of the vanilla client agree with this rule:
 
-- In `crates/mcrs_minecraft_physics/tests/fixtures/player/e21_teleport_while_falling.txt`, a
+- In `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player/e21_teleport_while_falling.txt`, a
   teleport adds 10 degrees to the yaw. The client sends no move packet between the teleport and
   the end of the next client tick. That tick sends `move_player_pos_rot` with the new yaw.
-- In `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt`, the player stands still
+- In `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt`, the player stands still
   at the destination of the first teleport. The next position packet comes in the third client
   tick after the teleport, and then each 20 client ticks.
 - In the same recording, the first player tick after the respawn sends a position packet at the
@@ -283,7 +283,7 @@ comes before the tick packets of MVC-PKT-010 that the player sends in that tick.
 first tick of the player. When condition 2 ends the load, the client sends no `player_loaded`.
 
 The game mode field of the `login` packet does not count for the spectator condition. The
-recording `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` agrees: after the
+recording `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` agrees: after the
 respawn, one client tick has no move packet, and the next client tick sends the first move packet.
 That recording does not show `player_loaded`. Experiment E33 decides the rest of this rule.
 

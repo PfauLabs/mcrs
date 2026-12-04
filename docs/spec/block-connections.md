@@ -50,7 +50,7 @@ The machinery that delivers a shape update to a block is in `block-simulation.md
 ### 0.2 Provenance
 
 - `black_box_confirmed`: shown by an experiment on a vanilla server. The experiments of section 8
-  wrote the fixture `crates/mcrs_minecraft_block_support/tests/fixtures/vanilla/connections.txt`. A
+  wrote the fixture `crates/rules/world/mcrs_minecraft_block_support/tests/fixtures/vanilla/connections.txt`. A
   line of the fixture that starts with `#INVALID` or `#UNSTABLE` is void; the text in brackets gives
   the reason and the valid repeat.
 - `derived`: a consequence of other rules of this document. No record shows it on its own.

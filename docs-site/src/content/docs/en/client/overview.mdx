@@ -9,16 +9,16 @@ stability: changing
 tracking: [29, 132, 133, 135, 136, 137, 337, 338, 341, 342, 344, 521, 966, 1196]
 sources:
   - README.md
-  - crates/mcrs_minecraft_client/src/config.rs
-  - crates/mcrs_minecraft_client_jar/src/native.rs
-  - crates/mcrs_minecraft_client/src/native.rs
-  - crates/mcrs_minecraft_client/src/game_directory.rs
-  - crates/mcrs_minecraft_client/src/hand_keys_plugin.rs
-  - crates/mcrs_minecraft_client_gui/src/inventory_clicks.rs
-  - crates/mcrs_minecraft_client_gui/src/menu_screens_plugin.rs
-  - crates/mcrs_minecraft_client_options/src/client_options.rs
-  - crates/mcrs_minecraft_entity_render/src/main_world.rs
-  - crates/mcrs_minecraft_render/src/render_path.rs
+  - crates/app/mcrs_minecraft_client/src/config.rs
+  - crates/data/registry/mcrs_minecraft_client_jar/src/native.rs
+  - crates/app/mcrs_minecraft_client/src/native.rs
+  - crates/app/mcrs_minecraft_client/src/game_directory.rs
+  - crates/app/mcrs_minecraft_client/src/hand_keys_plugin.rs
+  - crates/app/mcrs_minecraft_client_gui/src/inventory_clicks.rs
+  - crates/app/mcrs_minecraft_client_gui/src/menu_screens_plugin.rs
+  - crates/rules/ui/mcrs_minecraft_client_options/src/client_options.rs
+  - crates/render/entity/mcrs_minecraft_entity_render/src/main_world.rs
+  - crates/render/world/mcrs_minecraft_render/src/render_path.rs
   - issue:136
   - issue:341
   - issue:521
@@ -33,36 +33,36 @@ sources:
   - pr:974
   - pr:1003
   - pr:1004
-  - crates/mcrs_minecraft_client_gui/src/menu_screen.rs
-  - crates/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_draw.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_input.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_open.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_tab_content.rs
-  - crates/mcrs_minecraft_client_gui/src/slot_icon_plugin.rs
-  - crates/mcrs_minecraft_client_gui/src/game_mode_switcher.rs
-  - crates/mcrs_minecraft_client/tests/it/screen_clicks.rs
-  - crates/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_item_tooltip_tests.rs
+  - crates/app/mcrs_minecraft_client_gui/src/menu_screen.rs
+  - crates/app/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_draw.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_input.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_open.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_tab_content.rs
+  - crates/app/mcrs_minecraft_client_gui/src/slot_icon_plugin.rs
+  - crates/app/mcrs_minecraft_client_gui/src/game_mode_switcher.rs
+  - crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs
+  - crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_item_tooltip_tests.rs
   - pr:1024
   - pr:1046
   - pr:1030
-  - crates/mcrs_minecraft_client/src/name_tag.rs
-  - crates/mcrs_minecraft_client/src/web.rs
-  - crates/mcrs_minecraft_client_world/src/registries.rs
-  - crates/mcrs_minecraft_client_world/src/health_packets.rs
-  - crates/mcrs_minecraft_client_world/src/player_killed.rs
-  - crates/mcrs_minecraft_client_world/src/request_respawn.rs
-  - crates/mcrs_minecraft_client_world/src/respawn_screen.rs
-  - crates/mcrs_minecraft_client_gui/src/health_hud.rs
-  - crates/mcrs_minecraft_client_gui/src/death_screen_plugin.rs
-  - crates/mcrs_minecraft_client_gui/src/death_screen.rs
-  - crates/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/respawn_players.rs
+  - crates/app/mcrs_minecraft_client/src/name_tag.rs
+  - crates/app/mcrs_minecraft_client/src/web.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/registries.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/health_packets.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/player_killed.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/request_respawn.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/respawn_screen.rs
+  - crates/app/mcrs_minecraft_client_gui/src/health_hud.rs
+  - crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs
+  - crates/app/mcrs_minecraft_client_gui/src/death_screen.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/respawn_players.rs
   - docs/spec/client-menu.md
   - docs/entity-render-budget.md
-  - crates/mcrs_minecraft_client/src/world_list.rs
-  - crates/mcrs_minecraft_client/src/lib.rs
+  - crates/app/mcrs_minecraft_client/src/world_list.rs
+  - crates/app/mcrs_minecraft_client/src/lib.rs
   - assets/mcrs/entity/entity/pig.entity.json
   - assets/mcrs/entity/entity/frog.entity.json
   - assets/mcrs/entity/entity/player.entity.json
@@ -84,17 +84,17 @@ sources:
   - issue:1021
   - issue:1022
   - issue:1023
-  - crates/mcrs_minecraft_client_world/src/block_breaking.rs
-  - crates/mcrs_minecraft_client_entity/src/receive_movement.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_state.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_plugin.rs
-  - crates/mcrs_minecraft_client_gui/src/inventory_figure.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_screen_view_tests.rs
-  - crates/mcrs_minecraft_client_gui/src/follow_open_menu.rs
-  - crates/mcrs_minecraft_client_gui/src/chat_input.rs
-  - crates/mcrs_minecraft_chat_client/src/log.rs
-  - crates/mcrs_minecraft_client/src/camera.rs
-  - crates/mcrs_minecraft_server/tests/it/player_attack.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/block_breaking.rs
+  - crates/engine/client/mcrs_minecraft_client_entity/src/receive_movement.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_state.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_plugin.rs
+  - crates/app/mcrs_minecraft_client_gui/src/inventory_figure.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_screen_view_tests.rs
+  - crates/app/mcrs_minecraft_client_gui/src/follow_open_menu.rs
+  - crates/app/mcrs_minecraft_client_gui/src/chat_input.rs
+  - crates/rules/ui/mcrs_minecraft_chat_client/src/log.rs
+  - crates/app/mcrs_minecraft_client/src/camera.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs
   - pr:1106
   - pr:1159
   - pr:1187

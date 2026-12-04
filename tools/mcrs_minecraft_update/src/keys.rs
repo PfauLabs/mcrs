@@ -796,17 +796,23 @@ mod tests {
 
     fn dirs() -> CrateDirs {
         [
-            ("mcrs_minecraft_biome", "crates/mcrs_minecraft_biome"),
+            (
+                "mcrs_minecraft_biome",
+                "crates/data/worldgen/mcrs_minecraft_biome",
+            ),
             ("mcrs_minecraft_food", "crates/mcrs_minecraft_food"),
             (
                 "mcrs_minecraft_game_registries",
-                "crates/mcrs_minecraft_game_registries",
+                "crates/data/registry/mcrs_minecraft_game_registries",
             ),
             ("mcrs_minecraft_gone", "crates/mcrs_minecraft_gone"),
-            ("mcrs_minecraft_keys", "crates/mcrs_minecraft_keys"),
+            (
+                "mcrs_minecraft_keys",
+                "crates/data/registry/mcrs_minecraft_keys",
+            ),
             (
                 "mcrs_minecraft_registry_catalog",
-                "crates/mcrs_minecraft_registry_catalog",
+                "crates/data/registry/mcrs_minecraft_registry_catalog",
             ),
             (
                 "mcrs_minecraft_worldgen_block",
@@ -818,18 +824,19 @@ mod tests {
         .collect()
     }
 
-    const CATALOG_LIB: &str = "crates/mcrs_minecraft_registry_catalog/src/lib.rs";
-    const CATALOG_MANIFEST: &str = "crates/mcrs_minecraft_registry_catalog/Cargo.toml";
+    const CATALOG_LIB: &str = "crates/data/registry/mcrs_minecraft_registry_catalog/src/lib.rs";
+    const CATALOG_MANIFEST: &str =
+        "crates/data/registry/mcrs_minecraft_registry_catalog/Cargo.toml";
 
     fn in_keys_crate(files: Files) -> Files {
         files
             .into_iter()
-            .map(
-                |(path, text)| match path.strip_prefix("crates/mcrs_minecraft_keys/") {
+            .map(|(path, text)| {
+                match path.strip_prefix("crates/data/registry/mcrs_minecraft_keys/") {
                     Some(path) => (path.to_owned(), text),
                     None => (path, text),
-                },
-            )
+                }
+            })
             .collect()
     }
 
@@ -1454,7 +1461,7 @@ mod tests {
         assert!(!files["src/registry.rs"].contains("Biome"));
         assert!(!files.contains_key("src/biome.rs"));
         assert_eq!(
-            files["crates/mcrs_minecraft_biome/src/registry_keys.rs"],
+            files["crates/data/worldgen/mcrs_minecraft_biome/src/registry_keys.rs"],
             "use mcrs_minecraft_resource::{Registered, RegistryKey, rl};\n\
              \n\
              pub const BIOME: RegistryKey<crate::Biome> = <crate::Biome as Registered>::REGISTRY;\n\
@@ -1463,7 +1470,7 @@ mod tests {
              }\n"
         );
         assert!(
-            files["crates/mcrs_minecraft_biome/src/biome_keys.rs"].contains(
+            files["crates/data/worldgen/mcrs_minecraft_biome/src/biome_keys.rs"].contains(
                 "pub const PLAINS: ResourceKey<'static, crate::Biome> = ResourceKey::new(rl!(\"minecraft:plains\"));"
             )
         );
@@ -1570,7 +1577,9 @@ mod tests {
             &dirs(),
         )
         .unwrap();
-        assert!(files.contains_key("crates/mcrs_minecraft_game_registries/src/registry_keys.rs"));
+        assert!(files.contains_key(
+            "crates/data/registry/mcrs_minecraft_game_registries/src/registry_keys.rs"
+        ));
         assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_game_registries"));
         assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_game_registries"));
 
@@ -1645,16 +1654,16 @@ mod tests {
     #[test]
     fn an_owner_whose_lib_misses_a_key_module_is_named() {
         let root = scratch("keys-undeclared");
-        let src = root.join("crates/mcrs_minecraft_biome/src");
+        let src = root.join("crates/data/worldgen/mcrs_minecraft_biome/src");
         fs::create_dir_all(&src).unwrap();
         fs::write(src.join("lib.rs"), "pub mod registry_keys;\n").unwrap();
         let files = Files::from([
             (
-                "crates/mcrs_minecraft_biome/src/registry_keys.rs".to_owned(),
+                "crates/data/worldgen/mcrs_minecraft_biome/src/registry_keys.rs".to_owned(),
                 String::new(),
             ),
             (
-                "crates/mcrs_minecraft_biome/src/biome_keys.rs".to_owned(),
+                "crates/data/worldgen/mcrs_minecraft_biome/src/biome_keys.rs".to_owned(),
                 String::new(),
             ),
         ]);
@@ -1662,7 +1671,9 @@ mod tests {
         let error = write(&root, &files, &dirs()).unwrap_err();
 
         assert!(
-            error.contains("crates/mcrs_minecraft_biome/src/lib.rs: add `pub mod biome_keys;`"),
+            error.contains(
+                "crates/data/worldgen/mcrs_minecraft_biome/src/lib.rs: add `pub mod biome_keys;`"
+            ),
             "{error}"
         );
         assert!(!error.contains("registry_keys"), "{error}");
@@ -1671,7 +1682,7 @@ mod tests {
     #[test]
     fn writing_replaces_changed_files_and_deletes_stale_sources() {
         let root = scratch("keys-write");
-        let keys = root.join("crates/mcrs_minecraft_keys");
+        let keys = root.join("crates/data/registry/mcrs_minecraft_keys");
         let owner = root.join("crates/mcrs_minecraft_gone/src");
         fs::create_dir_all(keys.join("src")).unwrap();
         fs::create_dir_all(&owner).unwrap();
@@ -1692,7 +1703,7 @@ mod tests {
             &dirs(),
         )
         .unwrap();
-        let block = "crates/mcrs_minecraft_keys/src/block.rs";
+        let block = "crates/data/registry/mcrs_minecraft_keys/src/block.rs";
         let unformatted = files[block].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
         let unformatted = format!("#[rustfmt::skip]\n{unformatted}");
         fs::write(root.join(block), &unformatted).unwrap();

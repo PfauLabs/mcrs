@@ -100,7 +100,7 @@ Notes on rows that depart from the plain reading of the table:
 
 - **Enumerations that stand for a registry.** `data_component_type`, `recipe_book_category` and `chunk_status` have rows although the tree models each as an enumeration: a value holds an entry of each as data (the hidden components of a tooltip, the category of a recipe book entry, the status of a stored chunk), so the enumeration stands for the registry. The id that keys a component in a component map is the discriminator excluded above; the hidden components are not.
 - **Strings that stand for a registry.** The type of a test instance, the type of a test environment, the function and the environment of a test instance, and the type of a loot table are strings in the tree. They are references by untyped name and have rows.
-- **The dialog.** The dialog value is typed (`Dialog` in `crates/mcrs_minecraft_item/src/dialog.rs`), and the registries its entries name (`dialog_type`, `dialog_body_type`, `dialog_action_type`, `input_control_type`) are selected by a `type` discriminator rather than referenced by a field, so they have no row. The inline dialog of a click event is still an opaque compound.
+- **The dialog.** The dialog value is typed (`Dialog` in `crates/data/item/mcrs_minecraft_item/src/dialog.rs`), and the registries its entries name (`dialog_type`, `dialog_body_type`, `dialog_action_type`, `input_control_type`) are selected by a `type` discriminator rather than referenced by a field, so they have no row. The inline dialog of a click event is still an opaque compound.
 - **The parameter list.** The climate parameter list of the multi-noise biome source is a generic container in the biome crate, instantiated with names; it is not the value of one registry.
 
 ## Names

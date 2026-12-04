@@ -209,7 +209,7 @@ the prefix `MVC`.
   `suppresses_bounce` and `can_glide_through`, and the entity type tags
   `powder_snow_walkable_mobs` and `fall_damage_immune`.
 - `assets/minecraft/version.json`: the version of the corpus.
-- `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json`: the output of the
+- `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/player_dimensions.json`: the output of the
   oracle task `dumpPlayerDimensions` of `tools/vanilla-oracle`. For `minecraft:player` and each
   pose, it gives the width, the height, the eye height and the fixed flag, with the `scale`
   attribute at 1 and at 2.
@@ -1972,7 +1972,7 @@ packets:
 
 - `player_abilities` after the `login` or `respawn` packet and before event 13 of `game_event`.
   CMD-GM-008 and DIM-CHG-003 of `dimension-change.md` state this order. The recording
-  `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` shows it for a respawn
+  `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` shows it for a respawn
   after a death.
 - `player_position` with an empty relative set before event 13 (PLD-NET-001 of
   `player-death.md`). It replaces the velocity.
@@ -3456,7 +3456,7 @@ for client agreement. A server that computes another result gives false setbacks
 ## 14. Unresolved
 
 - **U1**: the physics fixtures of the vanilla server under
-  `crates/mcrs_minecraft_collision_table/tests/fixtures/physics/` predate the fall of PHY-ORD-001
+  `crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics/` predate the fall of PHY-ORD-001
   step 14 and PHY-FALL-004. A maintainer must record them again.
 - **U2**: no artefact gives the dimensions of each entity type and pose. The oracle task
   `dumpPlayerDimensions` writes them for `minecraft:player` only. A `dumpDefinitions` task for

@@ -50,11 +50,11 @@ Each fact has the way it was found. The values are the state of the working tree
 
 | Fact | Source |
 |---|---|
-| 156 entries in `src/`: 155 Rust files and one shader | `ls crates/mcrs_minecraft_client_gui/src \| wc -l` |
-| 25,369 lines of Rust | `cat crates/mcrs_minecraft_client_gui/src/*.rs \| wc -l` |
+| 156 entries in `src/`: 155 Rust files and one shader | `ls crates/app/mcrs_minecraft_client_gui/src \| wc -l` |
+| 25,369 lines of Rust | `cat crates/app/mcrs_minecraft_client_gui/src/*.rs \| wc -l` |
 | 0 module cycles, 32 field leaks, 2 `wide-directory` (`crates/` and `src/`) | `deslop-please mcrs_minecraft_client_gui` |
-| 60 normal dependencies | `crates/mcrs_minecraft_client_gui/Cargo.toml` |
-| 55 `pub mod`, 26 import paths in `mcrs_minecraft_client` | `src/lib.rs`, `grep -rho 'client_gui::[a-z_]*' crates/mcrs_minecraft_client/src` |
+| 60 normal dependencies | `crates/app/mcrs_minecraft_client_gui/Cargo.toml` |
+| 55 `pub mod`, 26 import paths in `mcrs_minecraft_client` | `src/lib.rs`, `grep -rho 'client_gui::[a-z_]*' crates/app/mcrs_minecraft_client/src` |
 | 16 expectations of the ECS lint, 7 of `clippy::too_many_lines` | `grep -n 'mcrs::\|too_many_lines' src/*.rs` |
 | `Screen` is matched in 28 GUI files and 2 files of `mcrs_minecraft_client` | `grep -l 'Screen::'` |
 | `ChatInput(pub ChatScreen)` is a resource of `client_world` | `mcrs_minecraft_client_world/src/chat.rs` |

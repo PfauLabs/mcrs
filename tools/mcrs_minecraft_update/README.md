@@ -27,7 +27,7 @@ one of the values in it:
 
 The game's data pack is not in the repository. Every consumer reads the
 `data/minecraft` tree and `version.json` of the client jar that
-`crates/mcrs_minecraft_client_jar/src/release.json` describes, unpacked once
+`crates/data/registry/mcrs_minecraft_client_jar/src/release.json` describes, unpacked once
 into the user's cache directory (`mcrs_minecraft_client_jar::vanilla_data`) and
 served as the `minecraft` directory of the pack root. The server takes it
 from `ServerCorePlugin::data_pack`: a directory, or by default the client
@@ -71,10 +71,10 @@ The steps, in order:
    verified copy is there.
 2. Read `version.json` from the jar and stop if its id is not the requested one.
 3. Write `version.json` of the jar to `assets/minecraft/version.json`.
-4. Write `crates/mcrs_minecraft_client_jar/src/release.json`, the descriptor of
+4. Write `crates/data/registry/mcrs_minecraft_client_jar/src/release.json`, the descriptor of
    the jar, its central directory and the package descriptor,
-   `crates/mcrs_minecraft_client_jar/src/font_hint.json` and
-   `crates/mcrs_minecraft_client_jar/src/index_objects.json`, the font and
+   `crates/data/registry/mcrs_minecraft_client_jar/src/font_hint.json` and
+   `crates/data/registry/mcrs_minecraft_client_jar/src/index_objects.json`, the font and
    title background folders of the asset index the package descriptor names.
 5. Run the game's data generator through the `dumpReports` task of
    `tools/vanilla-oracle` and the `dumpDefinitions` task, both into temporary
@@ -185,7 +185,7 @@ modules are:
 - a data registry with entries in `names.json` is a module of `ResourceKey`
   constants, except `minecraft:recipe` and `minecraft:advancement`.
 
-`crates/mcrs_minecraft_keys` keys only the registries no crate owns, with
+`crates/data/registry/mcrs_minecraft_keys` keys only the registries no crate owns, with
 locations in place of typed keys. A registry with tags in `names.json` also
 gets a tags module of `TagKey` constants, `<module>_tags` there and
 `<module>_tag_keys` in an owner, so `block_tag_keys::LOGS` and
@@ -195,7 +195,7 @@ and `13` become `FIVE`, `ELEVEN` and `THIRTEEN`, and a `brigadier:` entry takes
 the prefix `BRIGADIER_`. Any other digit-leading name, a namespace without a
 rule and two names that make one constant stop the generator with the name.
 
-`crates/mcrs_minecraft_registry_catalog`, manifest included, is generated as
+`crates/data/registry/mcrs_minecraft_registry_catalog`, manifest included, is generated as
 well: `STATIC_REGISTRIES` lists every static registry with its `ENTRIES`. The
 catalog depends only on the crates that own a static registry. An owner that
 depends on the catalog cannot own a static registry. The catalog stays below

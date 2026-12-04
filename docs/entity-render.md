@@ -95,7 +95,7 @@ Limits per model: 128 bones, a depth of 16 and 2048 cuboids (EGEO-LIM-001). The 
 model over a limit with a diagnostic.
 
 The entity textures go into `texture_2d_array` layers. The model crate already pads entity
-textures to square layers (`crates/mcrs_minecraft_model/src/atlas.rs`). The layer count of one
+textures to square layers (`crates/render/world/mcrs_minecraft_model/src/atlas.rs`). The layer count of one
 array comes from the adapter: `min(2048, max_texture_array_layers)`. WebGL2 guarantees only 256.
 Thus the constant `ARRAY_LAYERS = 2048` of `atlas.rs` becomes a value that the renderer gives
 at startup, and the entity textures split across several arrays when one array is full. A
@@ -145,7 +145,7 @@ When the client tick of the record is older than the previous tick of the client
 values equal the current values.
 
 An integer block position keeps full precision far from the origin. The shader subtracts the
-camera section of `CameraOrigin` (`crates/mcrs_minecraft_render/src/frame.rs`) in `i32` first,
+camera section of `CameraOrigin` (`crates/render/world/mcrs_minecraft_render/src/frame.rs`) in `i32` first,
 then converts to `f32` and adds the fraction. The pose and the bone matrices stay in internal
 space of the entity. The vertex shader adds the entity transform relative to the camera, the same
 as the terrain does. At 10⁵ blocks, the step of an `f32` world position is 0.125 model unit,

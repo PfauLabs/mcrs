@@ -8,16 +8,16 @@ audience: [rust, jvm]
 stability: wip
 tracking: [60, 287, 291, 293, 294, 321]
 sources:
-  - crates/mcrs_minecraft_network/src/server.rs
-  - crates/mcrs_minecraft_network/Cargo.toml
-  - crates/mcrs_minecraft_protocol/Cargo.toml
-  - crates/mcrs_minecraft_protocol/src/frame.rs
-  - crates/mcrs_minecraft_protocol/src/decode.rs
-  - crates/mcrs_minecraft_assets/Cargo.toml
+  - crates/network/mcrs_minecraft_network/src/server.rs
+  - crates/network/mcrs_minecraft_network/Cargo.toml
+  - crates/wire/mcrs_minecraft_protocol/Cargo.toml
+  - crates/wire/mcrs_minecraft_protocol/src/frame.rs
+  - crates/wire/mcrs_minecraft_protocol/src/decode.rs
+  - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
   - AGENTS.md
   - rust-toolchain.toml
   - xtask/src/checks.rs
-  - crates/mcrs_minecraft_core/src/version.rs
+  - crates/wire/mcrs_minecraft_core/src/version.rs
   - examples/README.md
   - examples/dependencies.json
   - issue:321
@@ -25,31 +25,31 @@ sources:
   - issue:288
   - issue:437
   - examples/worldgen_preview/README.md
-  - crates/mcrs_minecraft_worldgen_generator/src/world_tables.rs
-  - crates/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs
-  - crates/mcrs_minecraft_worldgen_generator/src/generate_area.rs
-  - crates/mcrs_minecraft_datapack/src/root.rs
-  - crates/mcrs_minecraft_item_component/src/lib.rs
-  - crates/mcrs_minecraft_item_component/src/count.rs
-  - crates/mcrs_minecraft_item_stack/src/item_stack.rs
-  - crates/mcrs_minecraft_item_stack/src/stack_view.rs
-  - crates/mcrs_minecraft_item_stack/src/wire_stack.rs
-  - crates/mcrs_minecraft_item_stack/src/wire_stack_with_length.rs
-  - crates/mcrs_minecraft_item_stack/src/hashed_stack.rs
-  - crates/mcrs_minecraft_item/src/lib.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs
+  - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/lib.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/count.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/item_stack.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/stack_view.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack_with_length.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/hashed_stack.rs
+  - crates/data/item/mcrs_minecraft_item/src/lib.rs
   - docs/rfd/0008-item-stack-model.md
-  - crates/mcrs_minecraft_text_flatten/src/lib.rs
-  - crates/mcrs_minecraft_text_flatten/src/flatten.rs
-  - crates/mcrs_minecraft_text_flatten/src/projection.rs
-  - crates/mcrs_minecraft_text_flatten/src/text_host.rs
-  - crates/mcrs_minecraft_lang/src/template.rs
-  - crates/mcrs_raknet/src/lib.rs
-  - crates/mcrs_minecraft_game_rule/src/preset.rs
-  - crates/mcrs_minecraft_game_rule/src/mcrs_game_rule.rs
-  - crates/mcrs_voxel/src/vertical_window.rs
-  - crates/mcrs_minecraft_pathfind/src/lib.rs
-  - crates/mcrs_minecraft_client_world/src/column.rs
-  - crates/mcrs_minecraft_client_world/src/column_decode_error.rs
+  - crates/wire/mcrs_minecraft_text_flatten/src/lib.rs
+  - crates/wire/mcrs_minecraft_text_flatten/src/flatten.rs
+  - crates/wire/mcrs_minecraft_text_flatten/src/projection.rs
+  - crates/wire/mcrs_minecraft_text_flatten/src/text_host.rs
+  - crates/wire/mcrs_minecraft_lang/src/template.rs
+  - crates/network/mcrs_raknet/src/lib.rs
+  - crates/data/world/mcrs_minecraft_game_rule/src/preset.rs
+  - crates/data/world/mcrs_minecraft_game_rule/src/mcrs_game_rule.rs
+  - crates/base/vocab/mcrs_voxel/src/vertical_window.rs
+  - crates/rules/mob/mcrs_minecraft_pathfind/src/lib.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/column.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/column_decode_error.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -115,7 +115,7 @@ Several lower-layer APIs are usable before their engine integration: `mcrs_rakne
 
 ## What does not work yet
 
-The crates are not all ready to publish or package. A crate that reads files outside its own folder at build time needs those files to be packaged too. Known cases are `crates/mcrs_minecraft_core/src/version.rs`, which reads `assets/minecraft/version.json`, and the Bevy integration in `crates/mcrs_minecraft_network/src/server.rs`, which embeds `assets/mcrs/server-icon.png`. A git dependency works because Cargo checks out the whole repository.[^321]
+The crates are not all ready to publish or package. A crate that reads files outside its own folder at build time needs those files to be packaged too. Known cases are `crates/wire/mcrs_minecraft_core/src/version.rs`, which reads `assets/minecraft/version.json`, and the Bevy integration in `crates/network/mcrs_minecraft_network/src/server.rs`, which embeds `assets/mcrs/server-icon.png`. A git dependency works because Cargo checks out the whole repository.[^321]
 
 Several public protocol and network APIs still return `anyhow` errors. Framing already has a typed `FrameError` with `is_incomplete()`, and `PacketDecoder::try_next_packet()` returns `Ok(None)` when it needs more bytes. A caller can distinguish an incomplete frame from a malformed one without matching error text.
 

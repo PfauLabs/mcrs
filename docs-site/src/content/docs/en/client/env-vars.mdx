@@ -8,31 +8,31 @@ audience: [player, contributor, rust]
 stability: changing
 tracking: [1033]
 sources:
-  - crates/mcrs_minecraft_client/src/config.rs
-  - crates/mcrs_minecraft_client/src/dev_knobs.rs
-  - crates/mcrs_minecraft_client/src/native.rs
-  - crates/mcrs_minecraft_client/src/game_directory.rs
-  - crates/mcrs_minecraft_client_options/src/client_options.rs
-  - crates/mcrs_minecraft_client/src/web.rs
-  - crates/mcrs_minecraft_client/src/lib.rs
-  - crates/mcrs_minecraft_client/src/options.rs
-  - crates/mcrs_minecraft_client/src/local_server.rs
-  - crates/mcrs_minecraft_render/src/arenas.rs
-  - crates/mcrs_minecraft_client_gui/src/debug_screen.rs
-  - crates/mcrs_minecraft_client/src/screenshot.rs
-  - crates/mcrs_minecraft_client/src/scene_capture.rs
-  - crates/mcrs_minecraft_client/src/dev.rs
-  - crates/mcrs_minecraft_client/src/dev_light_guard.rs
-  - crates/mcrs_minecraft_client/src/dev_chunk_guard.rs
-  - crates/mcrs_minecraft_client/Cargo.toml
-  - crates/mcrs_minecraft_client_world/src/registries.rs
+  - crates/app/mcrs_minecraft_client/src/config.rs
+  - crates/app/mcrs_minecraft_client/src/dev_knobs.rs
+  - crates/app/mcrs_minecraft_client/src/native.rs
+  - crates/app/mcrs_minecraft_client/src/game_directory.rs
+  - crates/rules/ui/mcrs_minecraft_client_options/src/client_options.rs
+  - crates/app/mcrs_minecraft_client/src/web.rs
+  - crates/app/mcrs_minecraft_client/src/lib.rs
+  - crates/app/mcrs_minecraft_client/src/options.rs
+  - crates/app/mcrs_minecraft_client/src/local_server.rs
+  - crates/render/world/mcrs_minecraft_render/src/arenas.rs
+  - crates/app/mcrs_minecraft_client_gui/src/debug_screen.rs
+  - crates/app/mcrs_minecraft_client/src/screenshot.rs
+  - crates/app/mcrs_minecraft_client/src/scene_capture.rs
+  - crates/app/mcrs_minecraft_client/src/dev.rs
+  - crates/app/mcrs_minecraft_client/src/dev_light_guard.rs
+  - crates/app/mcrs_minecraft_client/src/dev_chunk_guard.rs
+  - crates/app/mcrs_minecraft_client/Cargo.toml
+  - crates/engine/client/mcrs_minecraft_client_world/src/registries.rs
   - pr:1057
-  - crates/mcrs_minecraft_client/src/dev_join_menu.rs
-  - crates/mcrs_minecraft_client/src/dev_play_world.rs
-  - crates/mcrs_minecraft_client_gui/src/creative_tab_content.rs
+  - crates/app/mcrs_minecraft_client/src/dev_join_menu.rs
+  - crates/app/mcrs_minecraft_client/src/dev_play_world.rs
+  - crates/app/mcrs_minecraft_client_gui/src/creative_tab_content.rs
   - issue:1033
-  - crates/mcrs_minecraft_client/src/offscreen.rs
-  - crates/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/app/mcrs_minecraft_client/src/offscreen.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -46,7 +46,7 @@ For display modes, scripted input and bot APIs, see [Automate the client](/docs/
 
 ## Client
 
-The native binary collects `MCRS_*` variables and removes the prefix. If a name appears twice, the first value counts. The browser build reads supported settings from lower-case query parameters, for example `?time=6000`, and ignores empty values. Native file, window and integrated-server settings do not configure the browser. The entry points are `crates/mcrs_minecraft_client/src/native.rs` and `web.rs`.
+The native binary collects `MCRS_*` variables and removes the prefix. If a name appears twice, the first value counts. The browser build reads supported settings from lower-case query parameters, for example `?time=6000`, and ignores empty values. Native file, window and integrated-server settings do not configure the browser. The entry points are `crates/app/mcrs_minecraft_client/src/native.rs` and `web.rs`.
 
 Parsing depends on the setting. Invalid values for validated settings such as `VIEW`, `OPTIONS` or `RESOLUTION` stop the native client with a message on stderr. On/off settings accept lower-case `on`, `1`, `true`, `yes`, `off`, `0`, `false` and `no`; an invalid spelling logs a message and keeps the default. Numeric budgets such as `ASYNC`, `MESH`, `MESH_FLIGHT` and `UPLOAD` fall back to their defaults when parsing fails. A bad `STATS` or `CENSUS` interval becomes one second.
 
@@ -105,7 +105,7 @@ Do not set the variables in this section for normal play. They change on purpose
 | `MCRS_SCREENSHOT_DIR` | `screenshots` | Native screenshot directory, relative to the working directory unless the path is absolute. |
 | `MCRS_SCENE_DIR`, `MCRS_SCENE_RECORD` | none | Native, `scene` only. Windowless scene capture directory, and a record of the vanilla client to take entities from. |
 
-The client reads these in `crates/mcrs_minecraft_client/src/config.rs`, `dev_knobs.rs` and `scene_capture.rs`. The default native build enables `singleplayer`; `dev` and `control` are opt-in features. Build with `--features dev` for the `dev` variables.
+The client reads these in `crates/app/mcrs_minecraft_client/src/config.rs`, `dev_knobs.rs` and `scene_capture.rs`. The default native build enables `singleplayer`; `dev` and `control` are opt-in features. Build with `--features dev` for the `dev` variables.
 
 ## Library configuration
 

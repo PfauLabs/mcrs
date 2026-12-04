@@ -16,7 +16,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Сервер вызывает событие `PlayerChatEvent` для строки чата до того, как разошлет ее.
 
-<Example file="crates/mcrs_minecraft_chat_server/src/chat_plugin.rs" from={"#[derive(Event, Debug)]\npub struct PlayerChatEvent"} title="PlayerChatEvent" />
+<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from={"#[derive(Event, Debug)]\npub struct PlayerChatEvent"} title="PlayerChatEvent" />
 
 | Поле | Значение |
 |---|---|
@@ -36,7 +36,7 @@ import { Aside } from '@astrojs/starlight/components';
 | Пришла от игрока, который скрыл чат | Событие не вызывает и отправляет игроку сообщение "чат отключен" |
 | Любая другая | Вызывает событие в мире измерения отправителя. Когда наблюдатели (observer) отработают, читает `cancelled` и `text` и рассылает строку |
 
-<Example file="crates/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="let text = msg.to_string().into_text();" to="    })" title="Вызвать событие, затем разослать" />
+<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="let text = msg.to_string().into_text();" to="    })" title="Вызвать событие, затем разослать" />
 
 Триггер выполняется в отложенной команде. Из-за этого рассылка идет сразу после выхода из `handle_chat`, а не внутри нее.
 
@@ -44,19 +44,19 @@ import { Aside } from '@astrojs/starlight/components';
 
 В Paper для этого вызывают `setCancelled(true)` у `AsyncChatEvent`. Здесь вы пишете наблюдателя, то есть функцию с параметром `On<PlayerChatEvent>`, и выставляете поле в ней.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_cancels_a_chat_line_stops_its_broadcast"} title="Тест: наблюдатель отменяет строку" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_cancels_a_chat_line_stops_its_broadcast"} title="Тест: наблюдатель отменяет строку" />
 
 ## Замена текста
 
 Запишите в `event.text` новый `Text`, и рассылка возьмет его. Тест ниже еще читает `event.player`, чтобы показать, кто говорил.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Тест: наблюдатель переписывает строку в ***" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Тест: наблюдатель переписывает строку в ***" />
 
 ## Наблюдателя добавляет плагин измерения
 
 Чат работает внутри каждого мира измерения, поэтому и наблюдатель должен находиться в мире измерения. Тесты добавляют его прямо в мир вызовом `server.world().add_observer(...)`. На настоящем сервере поместите `app.add_observer(...)` в метод `build` плагина, который реализует `Clone`, и зарегистрируйте плагин через `add_dimension_plugin`. `ChatPlugin` точно так же добавляет собственного наблюдателя:
 
-<Example file="crates/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="impl Plugin for ChatPlugin" title="ChatPlugin добавляет своего наблюдателя в build" />
+<Example file="crates/engine/core/mcrs_minecraft_chat_server/src/chat_plugin.rs" from="impl Plugin for ChatPlugin" title="ChatPlugin добавляет своего наблюдателя в build" />
 
 Почему здесь не подходит `add_plugins`, объясняет страница [Первый плагин](/docs/ru/plugins/first-plugin/).
 

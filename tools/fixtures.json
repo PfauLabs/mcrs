@@ -5,7 +5,7 @@
     "outputs": [
       {
         "pattern": "overworld_s*_c*.bin",
-        "to": "crates/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla"
+        "to": "crates/data/worldgen/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla"
       }
     ]
   },
@@ -15,7 +15,7 @@
     "outputs": [
       {
         "pattern": "surface_s*_c*.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -25,7 +25,7 @@
     "outputs": [
       {
         "file": "biome_containers.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -35,7 +35,7 @@
     "outputs": [
       {
         "file": "feature_steps.bin",
-        "to": "crates/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla"
+        "to": "crates/data/worldgen/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla"
       }
     ]
   },
@@ -45,7 +45,7 @@
     "outputs": [
       {
         "file": "ore_vein.bin",
-        "to": "crates/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla"
       }
     ]
   },
@@ -55,7 +55,7 @@
     "outputs": [
       {
         "file": "tree_geometry.bin",
-        "to": "crates/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla"
       }
     ]
   },
@@ -65,7 +65,7 @@
     "outputs": [
       {
         "file": "templates.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -75,11 +75,11 @@
     "outputs": [
       {
         "file": "structure_cells.bin",
-        "to": "crates/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla"
+        "to": "crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla"
       },
       {
         "file": "structure_sites.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -89,7 +89,7 @@
     "outputs": [
       {
         "file": "structure_layouts.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -99,7 +99,7 @@
     "outputs": [
       {
         "file": "template_placement.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -109,7 +109,7 @@
     "outputs": [
       {
         "file": "beard.bin",
-        "to": "crates/mcrs_minecraft_worldgen/tests/fixtures/vanilla"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla"
       }
     ]
   },
@@ -119,7 +119,7 @@
     "outputs": [
       {
         "file": "registry_census.bin",
-        "to": "crates/mcrs_minecraft_game_registries/src/entity/fixtures"
+        "to": "crates/data/registry/mcrs_minecraft_game_registries/src/entity/fixtures"
       }
     ]
   },
@@ -129,7 +129,7 @@
     "outputs": [
       {
         "file": "structure_pieces.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -139,7 +139,7 @@
     "outputs": [
       {
         "file": "structure_geometry.bin",
-        "to": "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
       }
     ]
   },
@@ -149,19 +149,19 @@
     "outputs": [
       {
         "file": "chunk_full.nbt",
-        "to": "crates/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
       },
       {
         "file": "chunk_terrain.nbt",
-        "to": "crates/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
       },
       {
         "file": "chunk_retrogen.nbt",
-        "to": "crates/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
       },
       {
         "file": "chunk_retrogen_minimal.nbt",
-        "to": "crates/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
       }
     ]
   },
@@ -171,7 +171,7 @@
     "outputs": [
       {
         "file": "snbt.json",
-        "to": "crates/mcrs_minecraft_snbt/src/fixtures"
+        "to": "crates/wire/mcrs_minecraft_snbt/src/fixtures"
       }
     ]
   },
@@ -181,7 +181,7 @@
     "outputs": [
       {
         "file": "hash_ops.json",
-        "to": "crates/mcrs_minecraft_item/src/fixtures"
+        "to": "crates/data/item/mcrs_minecraft_item/src/fixtures"
       }
     ]
   },
@@ -191,7 +191,7 @@
     "outputs": [
       {
         "file": "vanilla.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/text"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/text"
       }
     ]
   },
@@ -201,7 +201,7 @@
     "outputs": [
       {
         "file": "probe.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/text"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/text"
       }
     ]
   },
@@ -211,7 +211,7 @@
     "outputs": [
       {
         "file": "nbt.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/text"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/text"
       }
     ]
   },
@@ -221,7 +221,7 @@
     "outputs": [
       {
         "file": "wire.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/text"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/text"
       }
     ]
   },
@@ -231,7 +231,7 @@
     "outputs": [
       {
         "file": "plain_golden.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -241,7 +241,7 @@
     "outputs": [
       {
         "file": "nested_golden.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -251,7 +251,7 @@
     "outputs": [
       {
         "file": "predicate_vanilla.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -261,7 +261,7 @@
     "outputs": [
       {
         "file": "kinds.json",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -271,7 +271,7 @@
     "outputs": [
       {
         "file": "holders_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -281,7 +281,7 @@
     "outputs": [
       {
         "file": "registry_refs_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -291,7 +291,7 @@
     "outputs": [
       {
         "file": "vanilla_records.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures/item"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item"
       }
     ]
   },
@@ -301,7 +301,7 @@
     "outputs": [
       {
         "file": "recipe_packets_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures"
       }
     ]
   },
@@ -311,7 +311,7 @@
     "outputs": [
       {
         "file": "particles_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures"
       }
     ]
   },
@@ -321,7 +321,7 @@
     "outputs": [
       {
         "file": "inventory_packets_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures"
       }
     ]
   },
@@ -331,7 +331,7 @@
     "outputs": [
       {
         "file": "join_packets_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures"
       }
     ]
   },
@@ -341,7 +341,7 @@
     "outputs": [
       {
         "file": "serverbound_game_packets_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol_game/tests/fixtures"
+        "to": "crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures"
       }
     ]
   },
@@ -351,7 +351,7 @@
     "outputs": [
       {
         "file": "frames_golden.txt",
-        "to": "crates/mcrs_minecraft_protocol/tests/fixtures"
+        "to": "crates/wire/mcrs_minecraft_protocol/tests/fixtures"
       }
     ]
   },
@@ -361,7 +361,7 @@
     "outputs": [
       {
         "file": "vanilla_player.dat",
-        "to": "crates/mcrs_minecraft_game_registries/tests/fixtures"
+        "to": "crates/data/registry/mcrs_minecraft_game_registries/tests/fixtures"
       }
     ]
   },
@@ -371,7 +371,7 @@
     "outputs": [
       {
         "pattern": "*.json",
-        "to": "crates/mcrs_minecraft_collision_table/tests/fixtures/physics"
+        "to": "crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics"
       }
     ]
   },
@@ -381,7 +381,7 @@
     "outputs": [
       {
         "file": "registry_values.txt",
-        "to": "crates/mcrs_minecraft_game_registries/tests/fixtures"
+        "to": "crates/data/registry/mcrs_minecraft_game_registries/tests/fixtures"
       }
     ]
   },
@@ -391,7 +391,7 @@
     "outputs": [
       {
         "file": "entity_models.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -401,7 +401,7 @@
     "outputs": [
       {
         "file": "entity_animations.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -411,7 +411,7 @@
     "outputs": [
       {
         "file": "entity_poses.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -421,7 +421,7 @@
     "outputs": [
       {
         "file": "entity_types.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -431,7 +431,7 @@
     "outputs": [
       {
         "file": "block_entity_poses.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -441,7 +441,7 @@
     "outputs": [
       {
         "file": "sign_text.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -451,7 +451,7 @@
     "outputs": [
       {
         "file": "numeric.json",
-        "to": "crates/mcrs_minecraft_numeric/tests/fixtures/vanilla"
+        "to": "crates/base/math/mcrs_minecraft_numeric/tests/fixtures/vanilla"
       }
     ]
   },
@@ -461,7 +461,7 @@
     "outputs": [
       {
         "file": "attributes.json",
-        "to": "crates/mcrs_minecraft_entity/tests/fixtures/vanilla"
+        "to": "crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla"
       }
     ]
   },
@@ -471,7 +471,7 @@
     "outputs": [
       {
         "file": "player_dimensions.json",
-        "to": "crates/mcrs_minecraft_entity/tests/fixtures/vanilla"
+        "to": "crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla"
       }
     ]
   },
@@ -481,7 +481,7 @@
     "outputs": [
       {
         "file": "block_models.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -491,7 +491,7 @@
     "outputs": [
       {
         "file": "potion_colors.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -501,7 +501,7 @@
     "outputs": [
       {
         "file": "block_faces.json",
-        "to": "crates/mcrs_minecraft_model/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla"
       }
     ]
   },
@@ -511,7 +511,7 @@
     "outputs": [
       {
         "file": "environment.json",
-        "to": "crates/mcrs_minecraft_environment/tests/fixtures/vanilla"
+        "to": "crates/data/world/mcrs_minecraft_environment/tests/fixtures/vanilla"
       }
     ]
   },
@@ -521,7 +521,7 @@
     "outputs": [
       {
         "file": "font.json",
-        "to": "crates/mcrs_minecraft_client_gui/tests/fixtures/vanilla"
+        "to": "crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla"
       }
     ]
   },
@@ -531,7 +531,7 @@
     "outputs": [
       {
         "file": "block_smooth_light.json",
-        "to": "crates/mcrs_minecraft_mesh/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla"
       }
     ]
   },
@@ -541,7 +541,7 @@
     "outputs": [
       {
         "file": "block_occlusion_shade.json",
-        "to": "crates/mcrs_minecraft_mesh/tests/fixtures/vanilla"
+        "to": "crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla"
       }
     ]
   },
@@ -551,7 +551,7 @@
     "outputs": [
       {
         "pattern": "*",
-        "to": "crates/mcrs_minecraft_client/tests/fixtures/vanilla/frames"
+        "to": "crates/app/mcrs_minecraft_client/tests/fixtures/vanilla/frames"
       }
     ]
   },
@@ -561,7 +561,7 @@
     "outputs": [
       {
         "file": "loot.bin",
-        "to": "crates/mcrs_minecraft_loot_table/tests/fixtures/vanilla"
+        "to": "crates/rules/inventory/mcrs_minecraft_loot_table/tests/fixtures/vanilla"
       }
     ]
   },
@@ -571,7 +571,7 @@
     "outputs": [
       {
         "file": "local_worlds.json",
-        "to": "crates/mcrs_minecraft_save/tests/fixtures/vanilla"
+        "to": "crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla"
       }
     ]
   },

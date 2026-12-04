@@ -11,7 +11,7 @@ if [ "${MINECRAFT_EULA:-}" != true ]; then
     exit 3
 fi
 
-release="$fixtures_root/crates/mcrs_minecraft_client_jar/src/release.json"
+release="$fixtures_root/crates/data/registry/mcrs_minecraft_client_jar/src/release.json"
 id=$(jq -r '.id' "$release")
 work="$fixtures_root/target/vanilla-server/$id-physics"
 mkdir -p "$work"
@@ -35,6 +35,6 @@ enable-rcon=false
 enable-query=false
 EOF
 
-out="${1:-$fixtures_root/crates/mcrs_minecraft_collision_table/tests/fixtures/physics}"
+out="${1:-$fixtures_root/crates/rules/entity/mcrs_minecraft_collision_table/tests/fixtures/physics}"
 mkdir -p "$out"
 python3 -I "$fixtures_here/record.py" --work "$work" --out "$out" --version "$id"

@@ -6,9 +6,10 @@ use serde::Deserialize;
 use crate::keys;
 
 pub const POTION_DEFINITIONS: &str = "assets/mcrs/registry_definition/potion.json";
-pub const POTION_ENUM_FILE: &str = "crates/mcrs_minecraft_potion/src/potion_keys.rs";
+pub const POTION_ENUM_FILE: &str = "crates/data/item/mcrs_minecraft_potion/src/potion_keys.rs";
 pub const EFFECT_DEFINITIONS: &str = "assets/mcrs/registry_definition/mob_effect.json";
-pub const EFFECT_ENUM_FILE: &str = "crates/mcrs_minecraft_entity/src/mob_effect_keys.rs";
+pub const EFFECT_ENUM_FILE: &str =
+    "crates/data/entity/mcrs_minecraft_entity/src/mob_effect_keys.rs";
 pub const POTION: &str = "minecraft:potion";
 pub const MOB_EFFECT: &str = "minecraft:mob_effect";
 

@@ -9,19 +9,19 @@ stability: wip
 tracking: [82, 740, 904, 905, 912, 916, 917, 918, 968]
 sources:
   - README.md
-  - crates/mcrs_minecraft_server_settings/src/server_settings.rs
-  - crates/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/mcrs_minecraft_engine_server/src/loopback_ops.rs
-  - crates/mcrs_minecraft_engine_block/src/dig_rate.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/loopback_ops.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/dig_rate.rs
   - src/main.rs
-  - crates/mcrs_minecraft_engine_server/src/world_options.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/world_options.rs
   - issue:82
   - pr:933
   - pr:735
   - pr:749
   - pr:768
   - pr:770
-  - crates/mcrs_minecraft_server/tests/it/player_attack.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs
   - pr:1106
 verified:
   snapshot: 26.4-snapshot-7
@@ -64,7 +64,7 @@ Use a vanilla client of the same snapshot, {fact('snapshot')}. The server announ
 - Fly around the generated world and spawn mobs with `/summon`: pigs, cows, sheep, chickens and zombified piglins.
 - Hit living entities. Basic attacks include attack strength, baseline reach checks and server knockback; [Status](/docs/en/start/status/) lists the remaining combat limits.[^1106]
 
-The server reads its settings from environment variables, for example `MCRS_PORT`, `MCRS_WORLD_SEED`, `MCRS_WORLD_PRESET` (`normal` or `flat`) and `MCRS_DEFAULT_GAMEMODE`. The full list is in [`server_settings.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server_settings/src/server_settings.rs).
+The server reads its settings from environment variables, for example `MCRS_PORT`, `MCRS_WORLD_SEED`, `MCRS_WORLD_PRESET` (`normal` or `flat`) and `MCRS_DEFAULT_GAMEMODE`. The full list is in [`server_settings.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/app/mcrs_minecraft_server_settings/src/server_settings.rs).
 
 ## Blocks you change are saved
 

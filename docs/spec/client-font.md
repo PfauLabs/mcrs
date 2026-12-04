@@ -39,7 +39,7 @@ and of the Unifont data. The document does not prescribe an architecture.
   switches that are on.
 - **Cell**: a rectangle of a texture file that holds one glyph of a `bitmap` provider.
 - **Ink**: a pixel of a cell whose alpha value is not 0.
-- **Dump**: the file `crates/mcrs_minecraft_client_gui/tests/fixtures/vanilla/font.json`. The
+- **Dump**: the file `crates/app/mcrs_minecraft_client_gui/tests/fixtures/vanilla/font.json`. The
   task `dumpFont` of `tools/vanilla-oracle` writes it from the game. The sections below name its
   parts. `configs[0]` is the font `minecraft:default` with no option. `configs[1]` is the same
   font with `uniform`. `configs[2]` is the same font with `jp`. `configs[3]` is the font

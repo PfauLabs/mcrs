@@ -1,10 +1,28 @@
 ---
 paths:
-  - "crates/mcrs_minecraft_*registr*/**"
-  - "crates/mcrs_minecraft_{nbt,snbt,datapack,pack_file,biome_file,model_file,text,loot}/**"
-  - "crates/mcrs_minecraft_{environment,dimension,dimension_environment,predicate,block_predicate,value_provider,enchantment,damage}/**"
-  - "crates/mcrs_minecraft_worldgen*/**"
-  - "crates/mcrs_minecraft_{protocol,protocol_game,wire,save,anvil}/**"
+  - "crates/**/mcrs_minecraft_*registr*/**"
+  - "crates/wire/mcrs_minecraft_nbt/**"
+  - "crates/wire/mcrs_minecraft_snbt/**"
+  - "crates/data/registry/mcrs_minecraft_datapack/**"
+  - "crates/data/registry/mcrs_minecraft_pack_file/**"
+  - "crates/data/worldgen/mcrs_minecraft_biome_file/**"
+  - "crates/data/registry/mcrs_minecraft_model_file/**"
+  - "crates/wire/mcrs_minecraft_text/**"
+  - "crates/data/variant/mcrs_minecraft_loot/**"
+  - "crates/data/world/mcrs_minecraft_environment/**"
+  - "crates/data/world/mcrs_minecraft_dimension/**"
+  - "crates/data/world/mcrs_minecraft_dimension_environment/**"
+  - "crates/data/variant/mcrs_minecraft_predicate/**"
+  - "crates/data/block/mcrs_minecraft_block_predicate/**"
+  - "crates/data/worldgen/mcrs_minecraft_value_provider/**"
+  - "crates/data/item/mcrs_minecraft_enchantment/**"
+  - "crates/rules/entity/mcrs_minecraft_damage/**"
+  - "crates/**/mcrs_minecraft_worldgen*/**"
+  - "crates/wire/mcrs_minecraft_protocol/**"
+  - "crates/data/protocol/mcrs_minecraft_protocol_game/**"
+  - "crates/wire/mcrs_minecraft_wire/**"
+  - "crates/data/world/mcrs_minecraft_save/**"
+  - "crates/data/world/mcrs_minecraft_anvil/**"
 ---
 
 # Serde is the codec
@@ -16,7 +34,7 @@ crosses the wire without a second parser.
 
 - **A value that is either a bare scalar or a full object** is a hand-written `Deserialize` plus
   a symmetric `Serialize`, so the two shapes round-trip unchanged. `TimeMarker` in
-  `crates/mcrs_minecraft_environment/src/time_marker.rs` is the model in this repository.
+  `crates/data/world/mcrs_minecraft_environment/src/time_marker.rs` is the model in this repository.
 - **Validate at load, not at use.** Parsing deferred to the moment a value is consumed means a
   malformed data pack surfaces late, with worse context, and only if something touches that
   entry. A malformed asset fails at load.

@@ -185,7 +185,8 @@ mod tests {
     use crate::testing::scratch;
     use mcrs_minecraft_fixtures::{entry, table};
 
-    const GENERATOR_FIXTURES: &str = "crates/mcrs_minecraft_worldgen_generator/src/tests/fixtures";
+    const GENERATOR_FIXTURES: &str =
+        "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures";
 
     fn repository() -> PathBuf {
         PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
@@ -236,7 +237,7 @@ mod tests {
                 ("golden", "snbt".to_owned()),
                 (
                     "goldenIn",
-                    "/repo/crates/mcrs_minecraft_snbt/src/fixtures/snbt.json".to_owned()
+                    "/repo/crates/wire/mcrs_minecraft_snbt/src/fixtures/snbt.json".to_owned()
                 ),
                 ("goldenOut", "/tmp/out".to_owned()),
             ]
@@ -248,7 +249,8 @@ mod tests {
         let root = root_for(fixture);
         let out = produce(&[("beard.bin", b"MC")]);
         let copied = store(&root, fixture, &out).unwrap();
-        let to = root.join("crates/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin");
+        let to = root
+            .join("crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla/beard.bin");
         assert_eq!(copied, std::slice::from_ref(&to));
         assert_eq!(fs::read(to).unwrap(), b"MC");
     }
@@ -262,7 +264,8 @@ mod tests {
         ]);
         let copied = store(&root, fixture, &out).unwrap();
         assert_eq!(copied.len(), 2);
-        let to = root.join("crates/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla");
+        let to = root
+            .join("crates/data/worldgen/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla");
         assert_eq!(fs::read(to.join("overworld_s1_c0_0.bin")).unwrap(), b"a");
         assert_eq!(
             fs::read(to.join("overworld_s1_c0_0_dense.bin")).unwrap(),
@@ -278,7 +281,7 @@ mod tests {
         assert_eq!(copied.len(), 2);
         assert_eq!(
             fs::read(root.join(
-                "crates/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin"
+                "crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin"
             ))
             .unwrap(),
             b"c"
@@ -293,7 +296,7 @@ mod tests {
         let fixture = fixture("structure_placement");
         let root = root_for(fixture);
         let cells = root.join(
-            "crates/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin",
+            "crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin",
         );
         let sites = root.join(format!("{GENERATOR_FIXTURES}/structure_sites.bin"));
         fs::write(&cells, b"old cells").unwrap();
@@ -320,7 +323,7 @@ mod tests {
         assert_eq!(fs::read(sites).unwrap(), b"old sites");
         assert!(
             !root
-                .join("crates/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin")
+                .join("crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin")
                 .exists()
         );
     }
@@ -339,7 +342,8 @@ mod tests {
         let error = store(&root, fixture, &out).unwrap_err();
         assert!(error.contains("notes.txt"), "{error}");
         assert!(error.contains("overworld_s*_c*.bin"), "{error}");
-        let to = root.join("crates/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla");
+        let to = root
+            .join("crates/data/worldgen/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla");
         assert_eq!(fs::read_dir(to).unwrap().count(), 0);
     }
 
@@ -351,7 +355,8 @@ mod tests {
             ("overworld_s1_c0_1.bin", b""),
         ]);
         assert!(store(&root, fixture, &out).is_err());
-        let to = root.join("crates/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla");
+        let to = root
+            .join("crates/data/worldgen/mcrs_minecraft_worldgen_density/tests/fixtures/vanilla");
         assert_eq!(fs::read_dir(to).unwrap().count(), 0);
     }
 
@@ -403,7 +408,8 @@ mod tests {
         });
         assert!(result.is_err());
         assert!(!root.join(MANIFEST).exists());
-        let destination = root.join("crates/mcrs_minecraft_worldgen/tests/fixtures/vanilla");
+        let destination =
+            root.join("crates/rules/worldgen/mcrs_minecraft_worldgen/tests/fixtures/vanilla");
         assert_eq!(fs::read_dir(destination).unwrap().count(), 0);
     }
 

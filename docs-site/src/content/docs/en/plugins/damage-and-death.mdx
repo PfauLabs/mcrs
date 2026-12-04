@@ -8,54 +8,54 @@ audience: [jvm, rust]
 stability: stable
 tracking: [105, 107, 1083, 1100]
 sources:
-  - crates/mcrs_minecraft_damage/src/vitals.rs
-  - crates/mcrs_minecraft_damage/src/defence.rs
-  - crates/mcrs_minecraft_damage/src/hurt.rs
-  - crates/mcrs_minecraft_engine_damage/src/damage_request.rs
-  - crates/mcrs_minecraft_engine_damage/src/pending_hits.rs
-  - crates/mcrs_minecraft_engine_damage/src/damage_plugin.rs
-  - crates/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/mcrs_minecraft_engine_damage/src/tick_vitals.rs
-  - crates/mcrs_minecraft_engine_damage/src/respawn_request.rs
-  - crates/mcrs_minecraft_engine_damage/tests/it/hit_order.rs
-  - crates/mcrs_minecraft_engine_damage/tests/it/vitals.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/player_invulnerability.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/send_health.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/signal_hits.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/send_kill.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/hide_dead_players.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/respawn_players.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/death_message.rs
-  - crates/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
-  - crates/mcrs_minecraft_engine_player_vitals/tests/it/saved_health.rs
-  - crates/mcrs_minecraft_engine_player/src/persistence.rs
-  - crates/mcrs_minecraft_engine_player/src/player_state.rs
-  - crates/mcrs_minecraft_engine_player/src/max_health.rs
-  - crates/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
-  - crates/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
-  - crates/mcrs_minecraft_engine_player/src/publish_pose.rs
-  - crates/mcrs_minecraft_engine_mob_attributes/src/mob_defence.rs
-  - crates/mcrs_minecraft_engine_entity_motion_replication/src/mob_news.rs
-  - crates/mcrs_minecraft_engine_entity_motion_replication/src/publish_motion.rs
-  - crates/mcrs_minecraft_vanilla_respawn/src/request_respawns.rs
-  - crates/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
-  - crates/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
-  - crates/mcrs_minecraft_vanilla_death/src/describe_player_deaths.rs
-  - crates/mcrs_minecraft_vanilla_death/src/announce_deaths.rs
-  - crates/mcrs_minecraft_vanilla_player_attack/src/player_attack_plugin.rs
-  - crates/mcrs_minecraft_vanilla_player_attack/src/attack_packet.rs
-  - crates/mcrs_minecraft_vanilla_player_attack/src/attack_amount.rs
-  - crates/mcrs_minecraft_vanilla_player_attack/src/knock_back.rs
-  - crates/mcrs_minecraft_command_engine/src/plugin.rs
-  - crates/mcrs_minecraft_command_engine/src/executor.rs
-  - crates/mcrs_minecraft_vanilla_command/src/mob_hit.rs
-  - crates/mcrs_minecraft_vanilla_command/src/damage.rs
-  - crates/mcrs_minecraft_vanilla_command/src/kill.rs
-  - crates/mcrs_minecraft_server/src/lib.rs
-  - crates/mcrs_minecraft_server/tests/it/player_attack.rs
-  - crates/mcrs_minecraft_server/tests/it/respawn.rs
-  - crates/mcrs_minecraft_server/tests/it/death_messages.rs
+  - crates/rules/entity/mcrs_minecraft_damage/src/vitals.rs
+  - crates/rules/entity/mcrs_minecraft_damage/src/defence.rs
+  - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_request.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/pending_hits.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/tick_vitals.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/hit_order.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/tests/it/vitals.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_vitals_plugin.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_invulnerability.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/send_health.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/signal_hits.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/send_kill.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/hide_dead_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/respawn_players.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/death_message.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_death_set.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_vitals/tests/it/saved_health.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/persistence.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/player_state.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/max_health.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/publish_player_tiles.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/publish_pose.rs
+  - crates/engine/entity/mcrs_minecraft_engine_mob_attributes/src/mob_defence.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/mob_news.rs
+  - crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication/src/publish_motion.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/request_respawns.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_respawn/src/spawn_site.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/death_messages_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/describe_player_deaths.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/announce_deaths.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/player_attack_plugin.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/attack_packet.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/attack_amount.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_player_attack/src/knock_back.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/plugin.rs
+  - crates/engine/core/mcrs_minecraft_command_engine/src/executor.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/mob_hit.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/damage.rs
+  - crates/vanilla/command/mcrs_minecraft_vanilla_command/src/kill.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/respawn.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_messages.rs
   - pr:1078
   - pr:1082
   - pr:1084
@@ -106,7 +106,7 @@ The player's client receives health and food updates. Viewers receive health cha
 
 The engine restores a dead player only after a `RespawnRequest`:
 
-<Example file="crates/mcrs_minecraft_engine_damage/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Choose the player, target dimension and transform" />
+<Example file="crates/engine/entity/mcrs_minecraft_engine_damage/src/respawn_request.rs" from="pub struct RespawnRequest {" title="Choose the player, target dimension and transform" />
 
 `dimension` is the host's entity id for the target dimension. `VanillaRespawnPlugin` turns the client's respawn command into this request at the adjusted world spawn. Disable that plugin and write requests in the player's world to choose another policy. The engine restores vitals and food, sends the respawn and position packets, and shows the player to viewers again. A request for another dimension starts a dimension change.
 

@@ -32,7 +32,7 @@ The version id is the only argument, for example <code dir="auto">{fact('snapsho
 | Path | What the command writes there |
 |---|---|
 | `assets/minecraft/version.json` | The only statement of the version, copied byte for byte from the client jar. A test fails when a Rust, TOML or Gradle source file repeats one of its values. |
-| `crates/mcrs_minecraft_client_jar/src/` | `release.json`, the descriptor of the client jar. `font_hint.json`, where the font files sit inside the jar. `index_objects.json`, the font and title background files of the game's asset index. |
+| `crates/data/registry/mcrs_minecraft_client_jar/src/` | `release.json`, the descriptor of the client jar. `font_hint.json`, where the font files sit inside the jar. `index_objects.json`, the font and title background files of the game's asset index. |
 | `assets/mcrs/reports/` | Reports from the game: `registries.json`, `packets.json`, `datapack.json`, `names.json` and `creative_tabs.json`, the stacks of each tab of the creative inventory. |
 | `assets/mcrs/block_definition`, `item_definition` and `registry_definition` | The block, item and registry definitions, replaced with what the dump from the game wrote. |
 | The generated registry key sources | Regenerated keys. Never edit them by hand. |

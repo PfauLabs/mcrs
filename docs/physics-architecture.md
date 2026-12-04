@@ -1243,7 +1243,7 @@ creaking whose home block is in another cell; block-break progress reaches every
 
 ### 10.6 Benchmarks
 
-- `crates/mcrs_minecraft_physics/benches/`: one benchmark for each kernel entry point.
+- `crates/rules/entity/mcrs_minecraft_physics/benches/`: one benchmark for each kernel entry point.
 - `tick_load` and `bot_load`: 10k players with 100k and 1M entities; they measure the AI lag and the host time between ticks.
 
 ## 15. Open questions

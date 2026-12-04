@@ -75,7 +75,7 @@ Each rule has an ID with the prefix `PLD`. The second part names the section.
 
 ### 0.4 Artefacts cited
 
-- The game rule table of `crates/mcrs_minecraft_game_rule`: `immediate_respawn` (default false),
+- The game rule table of `crates/data/world/mcrs_minecraft_game_rule`: `immediate_respawn` (default false),
   `show_death_messages` (default true), `keep_inventory` (default false), `respawn_radius`
   (default 10, minimum 0), `forgive_dead_players` (default true).
 - `assets/mcrs/reports/packets.json`: the packet ids.
@@ -832,7 +832,7 @@ that an item gave. The modifiers of the worn items apply again in the first tick
 server finds the worn items as changed slots (PLD-EQP-006). The health of
 the respawned player is its max health, which the base value of `max_health` gives.
 
-The recording `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` (experiment A4
+The recording `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt` (experiment A4
 of `attributes.md`) shows the attributes. After the respawn, `max_health` has the base value 30 of
 the dead player. `luck` has no modifier of `/attribute`, and `movement_speed` has no modifier of
 the effect `speed`. The recording shows no health and no item modifier. The statements of this rule

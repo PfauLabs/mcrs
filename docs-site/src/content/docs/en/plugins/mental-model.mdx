@@ -8,23 +8,23 @@ audience: [jvm, observer, rust]
 stability: changing
 tracking: [154, 160, 566]
 sources:
-  - crates/mcrs_minecraft_engine_host/src/sub_app_builder.rs
-  - crates/mcrs_minecraft_engine_world/src/world_cells.rs
-  - crates/mcrs_minecraft_engine_shared/src/ability.rs
-  - crates/mcrs_minecraft_game_mode/src/player_game_mode.rs
-  - crates/mcrs_minecraft_server/tests/it/tick_determinism.rs
-  - crates/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs
+  - crates/engine/core/mcrs_minecraft_engine_host/src/sub_app_builder.rs
+  - crates/engine/world/mcrs_minecraft_engine_world/src/world_cells.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
+  - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs
   - docs/physics-architecture.md
   - src/main.rs
   - issue:367
   - issue:357
   - issue:323
-  - crates/mcrs_minecraft_engine_shared/src/game_profile.rs
-  - crates/mcrs_minecraft_engine_world/src/entity/player/mod.rs
-  - crates/mcrs_minecraft_engine_server/src/runner.rs
-  - crates/mcrs_minecraft_engine_brain/src/brain_state.rs
-  - crates/mcrs_minecraft_engine_damage/src/apply_hits.rs
-  - crates/mcrs_minecraft_engine_damage/src/damage_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
+  - crates/engine/world/mcrs_minecraft_engine_world/src/entity/player/mod.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/runner.rs
+  - crates/engine/entity/mcrs_minecraft_engine_brain/src/brain_state.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
+  - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - docs/minecraft-bevy-sharding-architecture.md
 verified:
   snapshot: 26.4-snapshot-7
@@ -97,7 +97,7 @@ The table below maps what you would reach for in Java to its closest relative he
 | A `Listener` method | An observer function `fn(e: On<Event>)`, or a system |
 | `runTaskTimer` | A system in `FixedUpdate`, which runs 20 times per second by default |
 
-Your own plugin data follows the same rule. Put it in components and resources, and when you need to remember a player, keep the `Entity` id and look the player up again when you use it. The game mode component is in [player_game_mode.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_game_mode/src/player_game_mode.rs), and the components for flying and operator level are in [ability.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_engine_shared/src/ability.rs).
+Your own plugin data follows the same rule. Put it in components and resources, and when you need to remember a player, keep the `Entity` id and look the player up again when you use it. The game mode component is in [player_game_mode.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs), and the components for flying and operator level are in [ability.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs).
 
 ## There is no `Bukkit.getServer()`
 
@@ -135,7 +135,7 @@ How strict the guarantee is depends on the part of the game. The project defines
 
 Outside the exact tier, mcrs matches the distributions of the reference game's random numbers and does not reproduce its exact sequences.
 
-For your plugin this comes down to one rule. If one of your systems must run before another, say so with `.before()` or `.after()`, and never rely on the order you happen to observe. CI runs the simulation schedules with ambiguity detection set to error, so an unordered conflict fails a test.[^323] The tests are [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server/tests/it/tick_determinism.rs) and [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs).
+For your plugin this comes down to one rule. If one of your systems must run before another, say so with `.before()` or `.after()`, and never rely on the order you happen to observe. CI runs the simulation schedules with ambiguity detection set to error, so an unordered conflict fails a test.[^323] The tests are [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs) and [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs).
 
 ## An error does not stop the server
 

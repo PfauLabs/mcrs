@@ -8,24 +8,24 @@ audience: [jvm, rust]
 stability: changing
 tracking: [70, 72, 77, 183, 186, 187, 189, 283, 785, 787, 917, 925]
 sources:
-  - crates/mcrs_minecraft_engine_block/src/use_item_on_request.rs
-  - crates/mcrs_minecraft_engine_block/src/block_break.rs
-  - crates/mcrs_minecraft_engine_player/src/player_dimensions.rs
-  - crates/mcrs_minecraft_engine_block/src/block_simulation.rs
-  - crates/mcrs_minecraft_engine_world/src/block_drops.rs
-  - crates/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
-  - crates/mcrs_minecraft_server/src/lib.rs
-  - crates/mcrs_minecraft_server/src/vanilla_blocks.rs
-  - crates/mcrs_minecraft_server/src/falling_blocks.rs
-  - crates/mcrs_minecraft_vanilla_falling_block/src/falling_block_plugin.rs
-  - crates/mcrs_minecraft_vanilla_falling_block/src/fall_request.rs
-  - crates/mcrs_minecraft_falling_block/src/settings.rs
-  - crates/mcrs_minecraft_falling_block/src/after_move.rs
-  - crates/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs
-  - crates/mcrs_minecraft_vanilla_falling_block/tests/it/fall.rs
-  - crates/mcrs_minecraft_server/tests/it/block_place.rs
-  - crates/mcrs_minecraft_server/tests/it/block_break.rs
-  - crates/mcrs_minecraft_server/tests/it/block_support.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/block_break.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/player_dimensions.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/block_simulation.rs
+  - crates/engine/world/mcrs_minecraft_engine_world/src/block_drops.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/falling_blocks.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/falling_block_plugin.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/src/fall_request.rs
+  - crates/rules/world/mcrs_minecraft_falling_block/src/settings.rs
+  - crates/rules/world/mcrs_minecraft_falling_block/src/after_move.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/fall.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/block_place.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/block_break.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/block_support.rs
   - docs/physics-architecture.md
   - issue:283
   - issue:316
@@ -39,12 +39,12 @@ sources:
   - pr:862
   - pr:797
   - pr:798
-  - crates/mcrs_minecraft_engine_player/src/swing.rs
-  - crates/mcrs_minecraft_server/tests/it/swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/swing.rs
   - pr:1064
-  - crates/mcrs_minecraft_engine_block/src/lib.rs
-  - crates/mcrs_minecraft_engine_player/src/lib.rs
-  - crates/mcrs_minecraft_simulation/src/shard.rs
+  - crates/engine/world/mcrs_minecraft_engine_block/src/lib.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/lib.rs
+  - crates/rules/world/mcrs_minecraft_simulation/src/shard.rs
   - docs/spec/block-connections.md
   - pr:1080
   - pr:1081
@@ -65,7 +65,7 @@ All the systems on this page run in the dimension worlds. A plugin gets there th
 
 When a client right-clicks a block face, the engine turns the packet into the public message `UseItemOnRequest`. It names the player entity, the hand, the clicked block, the face, the point of the click on the face and the sequence number of the client.[^pr770]
 
-<Example file="crates/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="The placement request" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="The placement request" />
 
 The message is a request and changes nothing by itself. `VanillaBlockPlacePlugin` reads it and checks the reach, the click point, the height limits, an open teleport, the held item, the game mode, the target cell, operator blocks, support and the players in the way. Only a request that passes every check writes a block. For a request within reach and the height limits, the plugin then sends the player the states of the clicked and the adjacent cell, placed or not, so the client does not keep a block that the server does not have.
 
@@ -73,7 +73,7 @@ An accepted placement also emits `SwingPlayer`, using the held item's `InteractA
 
 The vanilla plugin only adds the placement plugin to every dimension world:
 
-<Example file="crates/mcrs_minecraft_server/src/lib.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/lib.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
 
 To place by your own rules, leave it out of the group with `disable::<VanillaBlockPlacePlugin>()`, as [Remove and replace vanilla parts](/docs/en/plugins/customize-server/) shows, and add your own system that reads `MessageReader<UseItemOnRequest>`. The engine acknowledges the sequence of every request, placed or not, so your system does not send the acknowledgement. A request with a negative sequence disconnects the player.
 
@@ -94,7 +94,7 @@ The vanilla placement also uses the box of the pose. A block cannot be placed wh
 
 The break systems of the engine form the public system set `BlockBreakSet`. The break request, the message that the engine builds from the player action packet, is internal, so a plugin cannot read or refuse it. A plugin can order its own system after the set, in the `FixedUpdate` schedule. The vanilla placement does that, so a break and a placement in the same tick run in that order:
 
-<Example file="crates/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="The placement runs after the breaks" />
+<Example file="crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="The placement runs after the breaks" />
 
 After the set, the breaks of the tick are decided. For each block that a survival player breaks, the engine writes the public message `BlockBroken` from `mcrs_minecraft_engine_world::block_drops`, with the position, the old and the new state and the player. A system after the set reads it in the same tick. A creative break writes no `BlockBroken`.[^pr770]
 
@@ -106,7 +106,7 @@ The drops are data. A data pack that changes the loot table of a block changes w
 
 The rules reach the dimension worlds through the resource `DimensionBlockRules`, which holds one function:
 
-<Example file="crates/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
 That function adds `BlockSimulationPlugin` with one rules value, a type that implements `BlockBehaviour` and `BlockDrops`. To drop something else, disable `VanillaBlocksPlugin` and insert your own `DimensionBlockRules`. Your rules then replace the vanilla rules whole, support included, because a dimension world runs one set of block rules. Without any rules, a dimension world runs inert blocks, which drop nothing and keep a block that loses its support. The dropped stacks travel as the public message `ItemDropped`, which the item entity plugin turns into item entities and your system can read as well.
 
@@ -127,7 +127,7 @@ Two public sets of the `FixedUpdate` schedule sit between these steps. A system 
 
 A test of the plugin cancels both:
 
-<Example file="crates/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Cancel a start and a landing" />
+<Example file="crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Cancel a start and a landing" />
 
 The maximum age is a field of the plugin. `FallingBlockPlugin` takes `Settings` from `mcrs_minecraft_falling_block` in its field `settings`, and `Settings::new(max_age)` takes the age in ticks. A falling block older than that stops and can drop its block as an item. The default is 600 ticks, and `None` turns the limit off. The server's `VanillaFallingBlockPlugin` has no field and uses the default, so a host that needs another age adds `FallingBlockPlugin` itself in place of it and fills its field `concrete_pairs` as well.
 

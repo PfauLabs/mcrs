@@ -24,13 +24,13 @@ cargo test -p mcrs_minecraft_server --test it chat::
 
 Окружение лежит в `tests/it/host_app/mod.rs`. Его функция `make_host_app()` собирает приложение хоста с наборами сообщений и реестрами, которые нужны тику измерения.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn make_host_app()" title="make_host_app" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs" from="pub fn make_host_app()" title="make_host_app" />
 
 ## Тест подключает фиктивного игрока и прогоняет тики
 
 Вот первая половина теста чата. Он добавляет плагин в измерения, подключает игрока, ставит в очередь строку чата и прогоняет два тика.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from="for (case, mode, message, broadcast, reply) in cases {" to=".collect();" title="Тест: подключиться, отправить строку чата, собрать пакеты" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from="for (case, mode, message, broadcast, reply) in cases {" to=".collect();" title="Тест: подключиться, отправить строку чата, собрать пакеты" />
 
 Тест работает через `PlayServer`, обертку над приложением. Он использует такие вызовы:
 
@@ -45,11 +45,11 @@ cargo test -p mcrs_minecraft_server --test it chat::
 
 Вторая половина теста сравнивает услышанное с ожидаемым текстом:
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from="if broadcast {" title="Тест: проверить пакеты" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from="if broadcast {" title="Тест: проверить пакеты" />
 
 Тест может заглянуть и внутрь мира. `server.world()` дает мир первого измерения, а `server.world_in(dim)` - мир того измерения, которое вы укажете. Тест наблюдателей чата добавляет туда наблюдателя и потом читает из мира ресурс.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Тест: наблюдатель в мире и чтение ресурса" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Тест: наблюдатель в мире и чтение ресурса" />
 
 ## Один тест ловит неупорядоченную пару систем
 
@@ -57,7 +57,7 @@ cargo test -p mcrs_minecraft_server --test it chat::
 
 Один тест из репозитория собирает главное приложение и мир измерения с полным плагином сервера и превращает любую неоднозначность в расписаниях симуляции в ошибку.[^323] Когда неоднозначность появляется, тест падает и называет обе системы.
 
-<Example file="crates/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs" from={"#[test]\nfn no_simulation_schedule_has_an_unordered_conflicting_pair"} title="Тест: нет неупорядоченной конфликтующей пары" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs" from={"#[test]\nfn no_simulation_schedule_has_an_unordered_conflicting_pair"} title="Тест: нет неупорядоченной конфликтующей пары" />
 
 Тест собирает `MinecraftServerPlugins::embedded()`. Если вашего плагина в этом приложении нет, добавьте его в тест, иначе тест не увидит ваши системы. В репозитории неоднозначность устраняют, упорядочивая системы или разделяя данные, и общим игнорированием не пользуются.
 

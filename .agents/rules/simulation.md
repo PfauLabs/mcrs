@@ -1,10 +1,18 @@
 ---
 paths:
-  - "crates/mcrs_engine_*/**"
-  - "crates/mcrs_minecraft_engine*/**"
-  - "crates/mcrs_minecraft_{simulation,physics,brain,goals,goal_world,mob_control,replication}/**"
-  - "crates/mcrs_minecraft_{light_engine,vanilla_light,move_predict,move_validate,entity_rows}/**"
-  - "crates/mcrs_minecraft_server/**"
+  - "crates/**/mcrs_engine_*/**"
+  - "crates/**/mcrs_minecraft_engine*/**"
+  - "crates/rules/world/mcrs_minecraft_simulation/**"
+  - "crates/rules/entity/mcrs_minecraft_physics/**"
+  - "crates/rules/mob/mcrs_minecraft_brain/**"
+  - "crates/rules/mob/mcrs_minecraft_goals/**"
+  - "crates/rules/mob/mcrs_minecraft_mob_control/**"
+  - "crates/engine/entity/mcrs_minecraft_replication/**"
+  - "crates/rules/world/mcrs_minecraft_light_engine/**"
+  - "crates/vanilla/world/mcrs_minecraft_vanilla_light/**"
+  - "crates/rules/entity/mcrs_minecraft_move_predict/**"
+  - "crates/network/mcrs_minecraft_move_validate/**"
+  - "crates/vanilla/server/mcrs_minecraft_server/**"
 ---
 
 # Simulation: determinism, shards, dimensions

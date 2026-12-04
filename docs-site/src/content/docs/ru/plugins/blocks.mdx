@@ -17,7 +17,7 @@ import Example from '~/components/Example.astro';
 
 Когда клиент кликает правой кнопкой по грани блока, движок превращает пакет в публичное сообщение `UseItemOnRequest`. В нем есть сущность игрока, рука, блок, по которому кликнули, грань, точка клика на грани и номер последовательности клиента.[^pr770]
 
-<Example file="crates/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="Запрос на установку" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_block/src/use_item_on_request.rs" from="pub struct UseItemOnRequest {" title="Запрос на установку" />
 
 Само сообщение - только запрос, оно ничего не меняет. `VanillaBlockPlacePlugin` читает его и проверяет дальность, точку клика, пределы высоты, незавершенную телепортацию, предмет в руке, режим игры, целевую клетку, операторские блоки, опору и игроков на пути. Блок появляется только после того, как запрос прошел все проверки. Если запрос укладывается в дальность и пределы высоты, плагин затем отправляет игроку состояния кликнутой и соседней клетки, поставлен блок или нет. Так у клиента не остается блока, которого нет на сервере.
 
@@ -25,7 +25,7 @@ import Example from '~/components/Example.astro';
 
 Ванильный плагин только добавляет плагин установки в каждый мир измерения:
 
-<Example file="crates/mcrs_minecraft_server/src/lib.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/lib.rs" from="impl Plugin for VanillaBlockPlacePlugin" title="VanillaBlockPlacePlugin" />
 
 Чтобы ставить блоки по своим правилам, уберите его из группы через `disable::<VanillaBlockPlacePlugin>()`, как на странице [Убрать и заменить ванильные части](/docs/ru/plugins/customize-server/), и добавьте свою систему, которая читает `MessageReader<UseItemOnRequest>`. Движок подтверждает номер последовательности каждого запроса, поставлен блок или нет, поэтому ваша система подтверждение не отправляет. Запрос с отрицательным номером отключает игрока.
 
@@ -46,7 +46,7 @@ import Example from '~/components/Example.astro';
 
 Системы ломания движка собраны в публичный набор систем `BlockBreakSet`. Сам запрос на ломание, то есть сообщение, которое движок строит из пакета действия игрока, внутренний, поэтому плагин не может ни прочитать его, ни отклонить. Зато плагин может поставить свою систему после этого набора в расписании `FixedUpdate`. Так делает ванильная установка, чтобы ломание и установка в одном тике шли именно в таком порядке:
 
-<Example file="crates/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="Установка идет после ломания" />
+<Example file="crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="Установка идет после ломания" />
 
 После набора ломание за тик уже решено. На каждый блок, который сломал игрок в режиме выживания, движок пишет публичное сообщение `BlockBroken` из `mcrs_minecraft_engine_world::block_drops` с позицией, старым и новым состоянием и игроком. Система после набора читает его в том же тике. Ломание в творческом режиме `BlockBroken` не пишет.[^pr770]
 
@@ -58,7 +58,7 @@ import Example from '~/components/Example.astro';
 
 В миры измерений правила попадают через ресурс `DimensionBlockRules`, в котором лежит одна функция:
 
-<Example file="crates/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs" from="impl Plugin for VanillaBlocksPlugin" title="VanillaBlocksPlugin" />
 
 Эта функция добавляет `BlockSimulationPlugin` с одним значением правил - типом, который реализует `BlockBehaviour` и `BlockDrops`. Чтобы дроп был другим, отключите `VanillaBlocksPlugin` и вставьте свой `DimensionBlockRules`. Тогда ваши правила целиком заменяют ванильные, вместе с опорой, потому что мир измерения работает с одним набором правил блоков. Без правил мир измерения работает с инертными блоками: ничего не выпадает, а блок без опоры остается на месте. Выпавшие стеки уходят публичным сообщением `ItemDropped`: по нему плагин сущностей предметов создает сами сущности, а ваша система может его прочитать.
 
@@ -79,7 +79,7 @@ import Example from '~/components/Example.astro';
 
 Тест плагина отменяет и то и другое:
 
-<Example file="crates/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Отмена начала падения и приземления" />
+<Example file="crates/vanilla/world/mcrs_minecraft_vanilla_falling_block/tests/it/cancel.rs" from="fn cancel_starts(" to="cancel_starts.in_set(FallingBlockSet::StartReview)," title="Отмена начала падения и приземления" />
 
 Максимальный возраст - поле плагина. `FallingBlockPlugin` принимает `Settings` из `mcrs_minecraft_falling_block` в поле `settings`, а `Settings::new(max_age)` принимает возраст в тиках. Падающий блок старше этого возраста останавливается и может выронить свой блок предметом. По умолчанию возраст 600 тиков, а `None` снимает ограничение. У серверного `VanillaFallingBlockPlugin` полей нет, он берет значение по умолчанию. Хосту, которому нужен другой возраст, придется добавить `FallingBlockPlugin` самому вместо него и заполнить еще и поле `concrete_pairs`.
 

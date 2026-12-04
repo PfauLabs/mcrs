@@ -9,29 +9,29 @@ stability: changing
 tracking: [299, 316, 317, 876, 956, 1161, 1175]
 sources:
   - src/main.rs
-  - crates/mcrs_minecraft_engine_server/src/server_core_plugin.rs
-  - crates/mcrs_minecraft_engine_server/src/data_pack.rs
-  - crates/mcrs_minecraft_server/src/lib.rs
-  - crates/mcrs_minecraft_server_settings/src/server_settings.rs
-  - crates/mcrs_minecraft_client/src/local_server.rs
-  - crates/mcrs_minecraft_datapack/src/root.rs
-  - crates/mcrs_minecraft_datapack/src/stack.rs
-  - crates/mcrs_minecraft_datapack/src/pack.rs
-  - crates/mcrs_minecraft_assets/src/packs.rs
-  - crates/mcrs_minecraft_engine_registries/src/registry_load_plugin.rs
-  - crates/mcrs_minecraft_game_registries/src/registry_load.rs
-  - crates/mcrs_minecraft_registries/src/load.rs
-  - crates/mcrs_minecraft_game_registries/examples/check_pack.rs
-  - crates/mcrs_minecraft_vanilla_worldgen/src/dimension_plans.rs
-  - crates/mcrs_minecraft_vanilla_worldgen/src/world_gen_plugin.rs
-  - crates/mcrs_minecraft_worldgen_generator/src/plan_error.rs
-  - crates/mcrs_minecraft_worldgen_generator/Cargo.toml
-  - crates/mcrs_minecraft_worldgen_generator/src/world_tables.rs
-  - crates/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs
-  - crates/mcrs_minecraft_worldgen_generator/src/generate_area.rs
-  - crates/mcrs_minecraft_server/src/vanilla_blocks.rs
-  - crates/mcrs_minecraft_loot_table/src/loot_tables.rs
-  - crates/mcrs_minecraft_loot_table/src/loot_issue.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_core_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/data_pack.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/app/mcrs_minecraft_client/src/local_server.rs
+  - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
+  - crates/data/registry/mcrs_minecraft_datapack/src/stack.rs
+  - crates/data/registry/mcrs_minecraft_datapack/src/pack.rs
+  - crates/engine/core/mcrs_minecraft_assets/src/packs.rs
+  - crates/engine/core/mcrs_minecraft_engine_registries/src/registry_load_plugin.rs
+  - crates/data/registry/mcrs_minecraft_game_registries/src/registry_load.rs
+  - crates/data/registry/mcrs_minecraft_registries/src/load.rs
+  - crates/data/registry/mcrs_minecraft_game_registries/examples/check_pack.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/dimension_plans.rs
+  - crates/vanilla/world/mcrs_minecraft_vanilla_worldgen/src/world_gen_plugin.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/plan_error.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/Cargo.toml
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs
+  - crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
+  - crates/rules/inventory/mcrs_minecraft_loot_table/src/loot_tables.rs
+  - crates/rules/inventory/mcrs_minecraft_loot_table/src/loot_issue.rs
   - examples/loot_validate/README.md
   - examples/loot_validate/src/main.rs
   - examples/worldgen_preview/README.md
@@ -67,7 +67,7 @@ Local packs are layered by folder name in ascending order, and a later name wins
 
 ## Validate a pack
 
-The [`check_pack` example](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_game_registries/examples/check_pack.rs) of `mcrs_minecraft_game_registries` accepts an arbitrary standard pack directory with `pack.mcmeta` and `data/`. It layers that pack above the test base of vanilla plus the repository's `mcrs` and `beta` packs, prints registry diagnostics without starting a server, and exits with an error if loading fails or any diagnostic is an error. A standard pack cannot have the same folder name as an enabled local pack.[^1097]
+The [`check_pack` example](https://github.com/PfauLabs/mcrs/blob/main/crates/data/registry/mcrs_minecraft_game_registries/examples/check_pack.rs) of `mcrs_minecraft_game_registries` accepts an arbitrary standard pack directory with `pack.mcmeta` and `data/`. It layers that pack above the test base of vanilla plus the repository's `mcrs` and `beta` packs, prints registry diagnostics without starting a server, and exits with an error if loading fails or any diagnostic is an error. A standard pack cannot have the same folder name as an enabled local pack.[^1097]
 
 A block drops what its loot table yields, and the server looks the table up by name among the tables of all loaded packs, so a table under the same name in a local pack changes the drop. When each dimension world starts, the server checks the tables and writes every problem to the log as an error, such as an unknown item, a missing table or a table that refers back to itself. The [`loot_validate` example](https://github.com/PfauLabs/mcrs/blob/main/examples/loot_validate/README.md) runs the same loot-table check without a server and prints each problem on its own line; it loads the supplied standard pack over vanilla, without the repository's local packs.
 

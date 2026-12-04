@@ -12,7 +12,7 @@ import Status from '~/components/Status.astro';
 В этом туториале вы подключите один крейт mcrs к своему Rust-проекту, прочитаете им строку SNBT, посмотрите на теги и запишете их обратно. SNBT - текстовая форма NBT, та самая, которую набирают в командах, например `{Health:20.0f}`. Программа занимает около пятнадцати строк, и меньшего примера работы с крейтом mcrs снаружи репозитория нет.
 
 <Aside type="caution" title="WIP">
-Код ниже пока никто не компилировал вне workspace. Крейты не опубликованы, а `cargo package` для них не работает, поэтому остается только git-зависимость.[^321] Внутри workspace те же функции проверяет [`tests.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/mcrs_minecraft_snbt/src/tests.rs) самого крейта. Если какой-то шаг у вас не сработает, заведите issue.
+Код ниже пока никто не компилировал вне workspace. Крейты не опубликованы, а `cargo package` для них не работает, поэтому остается только git-зависимость.[^321] Внутри workspace те же функции проверяет [`tests.rs`](https://github.com/PfauLabs/mcrs/blob/main/crates/wire/mcrs_minecraft_snbt/src/tests.rs) самого крейта. Если какой-то шаг у вас не сработает, заведите issue.
 </Aside>
 
 ## 1. Добавьте зависимость
@@ -70,7 +70,7 @@ fn main() {
 
 ## Бинарный формат лежит в mcrs_minecraft_nbt
 
-SNBT - только текстовая сторона. Бинарное чтение и запись, сжатие и поддержка serde находятся в [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/mcrs_minecraft_nbt), том самом крейте, от которого вы уже зависите ради типов тегов.
+SNBT - только текстовая сторона. Бинарное чтение и запись, сжатие и поддержка serde находятся в [`mcrs_minecraft_nbt`](https://github.com/PfauLabs/mcrs/tree/main/crates/wire/mcrs_minecraft_nbt), том самом крейте, от которого вы уже зависите ради типов тегов.
 
 У бинарного кодека три кодировки.[^661] `BigEndian` нужна для Java Edition, `LittleEndian` - для хранения мира Bedrock, `NetworkLittleEndian` - для пакетов Bedrock. У каждой точки входа вроде `from_bytes` есть форма `_with::<E>`, которая принимает кодировку, а функции без этого суффикса работают с `BigEndian`.
 

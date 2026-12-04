@@ -17,7 +17,7 @@ if [ ! -f "$scenario" ]; then
     exit 2
 fi
 
-release="$recorder_root/crates/mcrs_minecraft_client_jar/src/release.json"
+release="$recorder_root/crates/data/registry/mcrs_minecraft_client_jar/src/release.json"
 id=$(jq -r '.id' "$release")
 work="$recorder_root/target/vanilla-server/$id-recorder"
 mkdir -p "$work"
@@ -30,8 +30,8 @@ fetch_verified "$work/server.jar" \
 case "$1" in
     pose*) out="$recorder_here/recordings/pose" ;;
     inventory*) out="$recorder_here/recordings/inventory" ;;
-    e*) out="$recorder_root/crates/mcrs_minecraft_physics/tests/fixtures/player" ;;
-    *) out="$recorder_root/crates/mcrs_minecraft_move_predict/tests/fixtures/conformance" ;;
+    e*) out="$recorder_root/crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player" ;;
+    *) out="$recorder_root/crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance" ;;
 esac
 
 cd "$recorder_root"

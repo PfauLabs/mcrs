@@ -134,7 +134,7 @@ velocity true. These types do not track velocity: `player`, `bat`, `wither`, `ll
 `end_crystal`, `evoker_fangs`, `item_frame`, `glow_item_frame`, `leash_knot`, `painting` and
 `cushion`. The type data of the reference has more fields: "allowed in peaceful" and "fire
 immune". G1 reads neither of them. G2 adds the fields fire-immune,
-the base `armor` and the hit kind (`default_attributes` of the fixture `crates/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`); the
+the base `armor` and the hit kind (`default_attributes` of the fixture `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`); the
 zombified piglin is fire-immune, with the armor 2 and the normal hit kind.
 
 **TRK-TYPE-002** (`source_suggested_black_box_confirmed`, wire, confidence: high). The types of
@@ -158,7 +158,7 @@ eye height `0.78F`. G1 makes no baby (TRK-DEV-001).
 The four farm animals are summonable and are not fire immune. Their step height is the default
 0.6, and their base `armor` is 0. A baby animal has the dimensions of `mob-animals.md`,
 ANIM-TYPE-001, not the adult dimensions times an age scale. The type artefact
-(`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`) confirms the width, the
+(`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`) confirms the width, the
 height, the eye height, the range and the interval of the four types. The wire ids come from
 `assets/mcrs/reports/registries.json`.
 
@@ -241,7 +241,7 @@ The entity data of the four first types follows the base entries (indices 0 to 7
 
 The field "data" of `add_entity` is 0 for an item, a primed TNT and an orb. `falling-block.md`
 states it for a falling block and `projectiles.md`, PRJ-NET-001, for a projectile. The type
-artefact (`crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`) gives the size,
+artefact (`crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json`) gives the size,
 the range and the interval; `assets/mcrs/reports/registries.json` gives the wire ids.
 
 ## 2. The life cycle of a mob
@@ -537,7 +537,7 @@ The serializer ids are:
 | 9 | rotations | 20 | pose |
 | 10 | block position | 21 to 43 | the variants and states of `mcrs_minecraft_protocol_game::entity::MetaDataValue`, in its order |
 
-The order of `MetaDataValue` in `crates/mcrs_minecraft_protocol_game/src/entity.rs` agrees with
+The order of `MetaDataValue` in `crates/data/protocol/mcrs_minecraft_protocol_game/src/entity.rs` agrees with
 the vanilla registration order for ids 0 to 43.
 
 **TRK-DATA-002** (`source_suggested_black_box_confirmed`, wire, confidence: high). The entries

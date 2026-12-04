@@ -5,7 +5,7 @@ Version: see `assets/minecraft/version.json`.
 | Field | Value |
 |-------|-------|
 | Entity types | `minecraft:llama`; `minecraft:llama_spit` (the projectile) |
-| Data | the data pack of the server jar; `crates/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json` |
+| Data | the data pack of the server jar; `crates/render/world/mcrs_minecraft_model/tests/fixtures/vanilla/entity_types.json` |
 
 This document states the server behaviour of the llama. It covers these subjects:
 

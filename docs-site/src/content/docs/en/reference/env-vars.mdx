@@ -7,40 +7,40 @@ kind: reference
 audience: [admin, jvm, contributor, rust]
 stability: stable
 sources:
-  - crates/mcrs_minecraft_server_settings/src/server_settings.rs
+  - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - src/main.rs
   - docs/spec/proxy-forwarding.md
   - docs/spec/proxy-protocol.md
-  - crates/mcrs_minecraft_client/src/dev_knobs.rs
-  - crates/mcrs_minecraft_client/src/native.rs
-  - crates/mcrs_minecraft_client_jar/src/native.rs
-  - crates/mcrs_minecraft_client_world/src/registries.rs
-  - crates/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/mcrs_minecraft_engine_shared/src/whitelist.rs
-  - crates/mcrs_minecraft_engine_shared/src/banlist.rs
-  - crates/mcrs_minecraft_mesh/src/pack.rs
-  - crates/mcrs_minecraft_render/src/shader_layout_emit.rs
-  - crates/mcrs_minecraft_entity_model/tests/it/mob_assets.rs
-  - crates/mcrs_minecraft_entity_animation/tests/it/mob_assets.rs
-  - crates/mcrs_minecraft_entity_render/tests/it/gpu/impostor_flip.rs
-  - crates/mcrs_minecraft_client/tests/scene_frames/main.rs
-  - crates/mcrs_minecraft_client/tests/scene_frames/run.rs
-  - crates/mcrs_minecraft_client/tests/scene_frames/client.rs
-  - crates/mcrs_molang/tests/it/corpus.rs
-  - crates/mcrs_molang/tests/it/wgsl/corpus.rs
-  - crates/mcrs_molang/tests/it/wgsl/gpu_fuzz.rs
-  - crates/mcrs_minecraft_server/benches/random_ticks_save.rs
+  - crates/app/mcrs_minecraft_client/src/dev_knobs.rs
+  - crates/app/mcrs_minecraft_client/src/native.rs
+  - crates/data/registry/mcrs_minecraft_client_jar/src/native.rs
+  - crates/engine/client/mcrs_minecraft_client_world/src/registries.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/whitelist.rs
+  - crates/engine/core/mcrs_minecraft_engine_shared/src/banlist.rs
+  - crates/render/world/mcrs_minecraft_mesh/src/pack.rs
+  - crates/render/world/mcrs_minecraft_render/src/shader_layout_emit.rs
+  - crates/render/entity/mcrs_minecraft_entity_model/tests/it/mob_assets.rs
+  - crates/render/entity/mcrs_minecraft_entity_animation/tests/it/mob_assets.rs
+  - crates/render/entity/mcrs_minecraft_entity_render/tests/it/gpu/impostor_flip.rs
+  - crates/app/mcrs_minecraft_client/tests/scene_frames/main.rs
+  - crates/app/mcrs_minecraft_client/tests/scene_frames/run.rs
+  - crates/app/mcrs_minecraft_client/tests/scene_frames/client.rs
+  - crates/base/math/mcrs_molang/tests/it/corpus.rs
+  - crates/base/math/mcrs_molang/tests/it/wgsl/corpus.rs
+  - crates/base/math/mcrs_molang/tests/it/wgsl/gpu_fuzz.rs
+  - crates/vanilla/server/mcrs_minecraft_server/benches/random_ticks_save.rs
   - tools/mob-bench/run.sh
   - tools/vanilla-server/run.sh
-  - crates/mcrs_minecraft_entity_render/examples/stress_field.rs
-  - crates/mcrs_minecraft_network/src/identity.rs
+  - crates/render/entity/mcrs_minecraft_entity_render/examples/stress_field.rs
+  - crates/network/mcrs_minecraft_network/src/identity.rs
   - tests/it/vanilla_server.rs
   - issue:82
-  - crates/mcrs_minecraft_client/src/local_server.rs
-  - crates/mcrs_minecraft_server/src/lib.rs
-  - crates/mcrs_minecraft_datapack/src/root.rs
-  - crates/mcrs_minecraft_engine_server/src/configuration.rs
-  - crates/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/app/mcrs_minecraft_client/src/local_server.rs
+  - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
+  - crates/data/registry/mcrs_minecraft_datapack/src/root.rs
+  - crates/engine/core/mcrs_minecraft_engine_server/src/configuration.rs
+  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
   - tools/mcrs_minecraft_mcp/README.md
   - tools/mcrs_minecraft_mcp/src/main.rs
   - tools/mcrs_minecraft_mcp/src/handle.rs
@@ -59,7 +59,7 @@ Public client plugin fields, including `ClientRegistriesPlugin.defer_definitions
 
 ## Server
 
-The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does `MCRS_FORWARDING` turned on with an empty `MCRS_FORWARDING_SECRET`. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these three variables. The code is `ServerSettings::read` in `crates/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
+The `mcrs` server binary reads the variables in the table below. When a variable is not set, the server uses the default. When a value does not parse, the server writes a warning to the log and also uses the default. `MCRS_FORWARDING` and `MCRS_PROXY_UPSTREAMS` are stricter. A value that does not parse stops the server, and so does `MCRS_FORWARDING` turned on with an empty `MCRS_FORWARDING_SECRET`. [Connections, proxies and operators](/docs/en/server/connections/) shows how to put the server behind a proxy with these three variables. The code is `ServerSettings::read` in `crates/app/mcrs_minecraft_server_settings/src/server_settings.rs`, which `src/main.rs` calls.
 
 A variable that is on or off accepts `on`, `1`, `true` or `yes` for on, and `off`, `0`, `false` or `no` for off, in upper or lower case. Whitespace around a value is removed before it is read.
 
