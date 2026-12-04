@@ -168,8 +168,6 @@ module-cycle mcrs_minecraft_loot_table::loot_scratch,mcrs_minecraft_loot_table::
 module-cycle mcrs_minecraft_loot_table::loot_table_file,mcrs_minecraft_loot_table::modifier_file
 module-cycle mcrs_minecraft_mcp::screenshot,mcrs_minecraft_mcp::tools
 module-cycle mcrs_minecraft_menu_geometry::creative_background,mcrs_minecraft_menu_geometry::creative_geometry,mcrs_minecraft_menu_geometry::creative_hit,mcrs_minecraft_menu_geometry::creative_tab,mcrs_minecraft_menu_geometry::creative_tab_index,mcrs_minecraft_menu_geometry::creative_tab_kind,mcrs_minecraft_menu_geometry::creative_tabs,mcrs_minecraft_menu_geometry::visible_tabs
-module-cycle mcrs_minecraft_mesh::block,mcrs_minecraft_mesh::state_variants,mcrs_minecraft_mesh::uv_orientation
-module-cycle mcrs_minecraft_mesh::cube,mcrs_minecraft_mesh::fluid,mcrs_minecraft_mesh::model,mcrs_minecraft_mesh::scratch,mcrs_minecraft_mesh::sweep
 module-cycle mcrs_minecraft_model::block_build,mcrs_minecraft_model::block_catalog
 module-cycle mcrs_minecraft_model::item_model_bake,mcrs_minecraft_model::item_model_generator
 module-cycle mcrs_minecraft_model::resource_set,mcrs_minecraft_model::vanilla_source

@@ -1,10 +1,12 @@
-use glam::Vec3;
 use mcrs_minecraft_core::Direction;
 
-use crate::face_shade::FaceShade;
 use crate::smooth_light::LightState;
-use crate::state_variants::StateVariants;
-use crate::uv_orientation::UvOrientation;
+use crate::state_variants::{CellQuads, Shape, StateVariants, VariantShapes};
+
+pub use crate::corner_uv::CORNER_UV;
+pub use crate::cube_face::CubeFace;
+pub use crate::model_quad::ModelQuad;
+pub use crate::pass::Pass;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct Fluid {
@@ -13,83 +15,6 @@ pub struct Fluid {
     pub still: u16,
     pub flow: u16,
     pub overlay: Option<u16>,
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]
-pub enum Pass {
-    #[default]
-    Solid = 0,
-    Cutout = 1,
-    Translucent = 2,
-}
-
-impl Pass {
-    pub const COUNT: usize = 3;
-
-    pub const ALL: [Pass; Pass::COUNT] = [Pass::Solid, Pass::Cutout, Pass::Translucent];
-
-    #[must_use]
-    pub const fn label(self) -> &'static str {
-        match self {
-            Pass::Solid => "solid",
-            Pass::Cutout => "cutout",
-            Pass::Translucent => "translucent",
-        }
-    }
-
-    #[must_use]
-    pub const fn translucent(self) -> bool {
-        matches!(self, Pass::Translucent)
-    }
-
-    #[must_use]
-    pub const fn writes_depth(self) -> bool {
-        !self.translucent()
-    }
-
-    pub(crate) fn of_mut<T>(self, table: &mut [T; Pass::COUNT]) -> &mut T {
-        let [solid, cutout, translucent] = table;
-        match self {
-            Pass::Solid => solid,
-            Pass::Cutout => cutout,
-            Pass::Translucent => translucent,
-        }
-    }
-
-    #[must_use]
-    pub const fn from_index(index: usize) -> Option<Pass> {
-        match index {
-            0 => Some(Pass::Solid),
-            1 => Some(Pass::Cutout),
-            2 => Some(Pass::Translucent),
-            _ => None,
-        }
-    }
-}
-
-use crate::tint::Tint;
-
-#[derive(Copy, Clone, Default, Debug)]
-pub struct CubeFace {
-    pub sprite: u16,
-    pub pass: u8,
-    pub tint: Tint,
-    pub uv: UvOrientation,
-    pub emission: u8,
-}
-
-#[derive(Clone, Debug)]
-pub struct ModelQuad {
-    pub positions: [Vec3; 4],
-    pub uvs: [[f32; 2]; 4],
-    pub cull: Option<Direction>,
-    pub facing: Direction,
-    pub face: Option<u8>,
-    pub sprite: u16,
-    pub pass: Pass,
-    pub shade: FaceShade,
-    pub tint: Tint,
-    pub emission: u8,
 }
 
 pub type SideCells = [u16; 16];
@@ -142,6 +67,45 @@ pub(crate) static AIR: BlockInfo = BlockInfo {
     variants: None,
 };
 
+impl BlockInfo {
+    #[must_use]
+    pub fn choice_at(&self, position: [i32; 3]) -> u32 {
+        self.variants
+            .as_ref()
+            .map_or(0, |variants| variants.pick.choice(position))
+    }
+
+    #[must_use]
+    pub fn cube_of(&self, choice: u32) -> (Option<&[CubeFace; 6]>, u8) {
+        match self.chosen_shape(choice) {
+            Some(shape) => (shape.cube.as_ref(), shape.drop),
+            None => (self.cube.as_ref(), self.drop),
+        }
+    }
+
+    #[must_use]
+    pub fn quads_of(&self, choice: u32) -> CellQuads<'_> {
+        if let Some(shape) = self.chosen_shape(choice) {
+            return CellQuads::new(&shape.quads, &[], &[], 0);
+        }
+        let (parts, weights): (&[Vec<Vec<ModelQuad>>], &[Vec<u32>]) = match &self.variants {
+            Some(variants) => match &variants.shapes {
+                VariantShapes::Parts(parts) => (parts, &variants.pick.weights),
+                VariantShapes::Whole(_) => (&[], &[]),
+            },
+            None => (&[], &[]),
+        };
+        CellQuads::new(&self.quads, parts, weights, choice)
+    }
+
+    fn chosen_shape(&self, choice: u32) -> Option<&Shape> {
+        let VariantShapes::Whole(shapes) = &self.variants.as_ref()?.shapes else {
+            return None;
+        };
+        shapes.get(usize::try_from(choice.checked_sub(1)?).ok()?)
+    }
+}
+
 pub const FACE_AXES: [[u8; 6]; 6] = [
     [1, 0, 0, 1, 2, 0],
     [1, 1, 0, 1, 2, 1],
@@ -173,5 +137,3 @@ pub(crate) const fn face_direction(face: usize) -> Direction {
         _ => Direction::East,
     }
 }
-
-pub const CORNER_UV: [[f32; 2]; 4] = [[0.0, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]];

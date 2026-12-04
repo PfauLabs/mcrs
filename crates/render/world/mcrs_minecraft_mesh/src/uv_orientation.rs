@@ -1,4 +1,4 @@
-use crate::block::CORNER_UV;
+use crate::corner_uv::CORNER_UV;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct UvOrientation(u8);

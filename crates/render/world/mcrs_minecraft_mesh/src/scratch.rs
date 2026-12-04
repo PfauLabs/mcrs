@@ -7,7 +7,7 @@ use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_volume::{BlockVolume, LightVolume, SectionBlocks};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
-use super::fluid::{COVER_SEE_THROUGH, FLUID_LAVA, Sloped, fluid_kind};
+use crate::sloped::Sloped;
 
 pub(super) const BORDER: usize = SECTION_SIZE + 2;
 pub(super) const BORDER_VOLUME: usize = BORDER * BORDER * BORDER;
@@ -21,7 +21,17 @@ pub(super) const FLUID_KINDS: usize = 2;
 
 pub(super) const NOT_FLAT: u8 = 0xff;
 
+pub(super) const FLUID_AMOUNT: u8 = 0x0f;
+pub(super) const FLUID_LAVA: u8 = 0x10;
+
+pub(super) const COVER_SEE_THROUGH: u8 = 1 << 6;
+
 const GRID: usize = SECTION_SIZE * SECTION_SIZE;
+
+#[inline]
+pub(super) fn fluid_kind(cell: u8) -> usize {
+    usize::from(cell & FLUID_LAVA != 0)
+}
 
 pub struct Scratch {
     pub(super) states: Box<[u16; BORDER_VOLUME]>,

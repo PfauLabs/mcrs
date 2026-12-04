@@ -7,19 +7,16 @@ use crate::smooth_light::{CellLight, VertexLight};
 use crate::tint::Tint;
 
 use super::model::{self, SHADE_DOWN, SHADE_EAST_WEST, SHADE_NORTH_SOUTH, SHADE_UP, UNGROUPED};
+use crate::sloped::Sloped;
+
 use super::scratch::{
-    COLUMNS, Columns, FLUID_KINDS, NOT_FLAT, Scratch, block_info, border_index, cell, column_index,
-    put, section_cell, set_bit,
+    COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
+    block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS, sweep};
 use super::{Sink, cube, face_normal};
 
-pub(super) const FLUID_AMOUNT: u8 = 0x0f;
-pub(super) const FLUID_LAVA: u8 = 0x10;
-
 const FLUID_FULL: u8 = 9;
-
-pub(super) const COVER_SEE_THROUGH: u8 = 1 << 6;
 
 const IN_SECTION: u32 = ((1 << SECTION_SIZE) - 1) << 1;
 
@@ -35,17 +32,6 @@ fn side_corner_xz(face: usize, corner: usize) -> [f32; 2] {
         x - normal[0] as f32 * FLUID_INSET,
         z - normal[2] as f32 * FLUID_INSET,
     ]
-}
-
-pub(super) struct Sloped {
-    cell: [i32; 3],
-    corners: [f32; 4],
-    flow: Option<f32>,
-}
-
-#[inline]
-pub(super) fn fluid_kind(cell: u8) -> usize {
-    usize::from(cell & FLUID_LAVA != 0)
 }
 
 #[inline]

@@ -1,6 +1,7 @@
 use std::slice;
 
-use crate::block::{BlockInfo, CubeFace, ModelQuad};
+use crate::cube_face::CubeFace;
+use crate::model_quad::ModelQuad;
 use crate::variant_pick::VariantPick;
 
 #[derive(Clone, Debug)]
@@ -22,60 +23,27 @@ pub struct Shape {
     pub quads: Vec<ModelQuad>,
 }
 
-impl BlockInfo {
-    #[must_use]
-    pub fn choice_at(&self, position: [i32; 3]) -> u32 {
-        self.variants
-            .as_ref()
-            .map_or(0, |variants| variants.pick.choice(position))
-    }
-
-    #[must_use]
-    pub fn cube_of(&self, choice: u32) -> (Option<&[CubeFace; 6]>, u8) {
-        match self.chosen_shape(choice) {
-            Some(shape) => (shape.cube.as_ref(), shape.drop),
-            None => (self.cube.as_ref(), self.drop),
-        }
-    }
-
-    #[must_use]
-    pub fn quads_of(&self, choice: u32) -> CellQuads<'_> {
-        if let Some(shape) = self.chosen_shape(choice) {
-            return CellQuads {
-                current: shape.quads.iter(),
-                parts: &[],
-                weights: &[],
-                rest: 0,
-            };
-        }
-        let (parts, weights): (&[Vec<Vec<ModelQuad>>], &[Vec<u32>]) = match &self.variants {
-            Some(variants) => match &variants.shapes {
-                VariantShapes::Parts(parts) => (parts, &variants.pick.weights),
-                VariantShapes::Whole(_) => (&[], &[]),
-            },
-            None => (&[], &[]),
-        };
-        CellQuads {
-            current: self.quads.iter(),
-            parts,
-            weights,
-            rest: choice,
-        }
-    }
-
-    fn chosen_shape(&self, choice: u32) -> Option<&Shape> {
-        let VariantShapes::Whole(shapes) = &self.variants.as_ref()?.shapes else {
-            return None;
-        };
-        shapes.get(usize::try_from(choice.checked_sub(1)?).ok()?)
-    }
-}
-
 pub struct CellQuads<'a> {
     current: slice::Iter<'a, ModelQuad>,
     parts: &'a [Vec<Vec<ModelQuad>>],
     weights: &'a [Vec<u32>],
     rest: u32,
+}
+
+impl<'a> CellQuads<'a> {
+    pub(crate) fn new(
+        current: &'a [ModelQuad],
+        parts: &'a [Vec<Vec<ModelQuad>>],
+        weights: &'a [Vec<u32>],
+        rest: u32,
+    ) -> Self {
+        Self {
+            current: current.iter(),
+            parts,
+            weights,
+            rest,
+        }
+    }
 }
 
 impl<'a> Iterator for CellQuads<'a> {
@@ -108,7 +76,7 @@ mod tests {
     use mcrs_minecraft_core::Direction;
 
     use super::*;
-    use crate::block::Pass;
+    use crate::block::{BlockInfo, Pass};
     use crate::face_shade::FaceShade;
     use crate::tint::Tint;
     use crate::variant_pick::PartSource;
