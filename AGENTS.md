@@ -19,7 +19,7 @@ coding agent; `CLAUDE.md` is a link to it.
 
 | Rule | Crates |
 | - | - |
-| `.agents/rules/rendering.md` | `mcrs_minecraft_{render,render_controller,render_probe,entity_render,light_render,mesh,model,client,client_gui}` |
+| `.agents/rules/rendering.md` | `mcrs_minecraft_{render,render_controller,render_probe,entity_render,light_render,mesh,model,client,client_gui}`, the WGSL emitter of `mcrs_molang` |
 | `.agents/rules/codec.md` | registries, NBT/SNBT, data pack and pack files, text, loot, environment, dimension, predicates, worldgen, protocol, wire, save, Anvil |
 | `.agents/rules/simulation.md` | `mcrs_engine_*`, `*_engine*`, simulation, physics, brain, goals, replication, light engine, movement, server |
 | `.agents/rules/memory.md` | chunk, volume, voxel, block, entity motion, light engine, heightmap, Anvil, engine store and world |
@@ -42,39 +42,48 @@ Before you open a pull request, get the login of your user with
 
 ## Layers
 
-Each layer depends only on the layers below it. A user takes any prefix and pays
-for nothing above it.
+Each layer lives in `crates/<layer>/`. Each layer depends only on the layers
+below it, with one exception: Rendering and Engine are siblings. A user takes
+any prefix and pays for nothing above it.
 
-1. **Wire**: ids and positions, NBT, text, keys; codec traits and primitive
-   codecs; framing, compression, encryption; the packets whose fields are not
-   game data (handshake, status, login, configuration). No Bevy, no tokio, no
-   files on disk.
-2. **Network**: the connection state machine, login on both sides, Mojang
-   authentication, proxy forwarding, raw frame passthrough, and the edge core:
-   frames encoded once, subscriptions, per-connection encryption. tokio, no
-   Bevy.
-3. **Game data and rules**: registries baked from the data pack; blocks,
-   items, entities and the other value types with their dense tables and the
-   packets that carry them; section storage, volumes and Anvil I/O. Beside
-   them, rules crates: kernels and pure models without Bevy (block simulation,
-   light propagation, movement, collision, inventory transactions, world
-   generation). Rules depend on data, never the reverse. Usable without the
-   engine.
-4. **Engine**: Bevy plugins for worlds, dimensions, chunk sources, players,
-   events and commands, and the generic drivers of the kernels. No vanilla
-   behaviour by default.
-5. **Vanilla**: behaviour crates without Bevy (what a block, an item or a mob
-   does) and the removable plugins that wire that behaviour, gameplay, world
-   generation and lighting into the engine.
-6. **Rendering**: meshing and pipelines over layer 3 data. Depends on neither
-   the network, the client nor the server.
-7. **Applications**: the server binary, the client, the examples.
+1. **Base** (`base`): crates with no `mcrs` dependency. Math: numeric, random,
+   Molang. Vocabulary: voxel positions, resource locations. No Bevy, no tokio,
+   no files on disk.
+2. **Wire** (`wire`): ids and positions, NBT, text, keys; codec traits and
+   primitive codecs; framing, compression, encryption; the packets whose fields
+   are not game data (handshake, status, login, configuration). No Bevy, no
+   tokio, no files on disk.
+3. **Network** (`network`): the connection state machine, login on both sides,
+   Mojang authentication, proxy forwarding, raw frame passthrough, and the edge
+   core: frames encoded once, subscriptions, per-connection encryption. tokio,
+   no Bevy.
+4. **Game data and rules** (`data`, `rules`): registries baked from the data
+   pack; blocks, items, entities and the other value types with their dense
+   tables and the packets that carry them; section storage, volumes and Anvil
+   I/O. Beside them, rules crates: kernels and pure models without Bevy (block
+   simulation, light propagation, movement, collision, inventory transactions,
+   world generation). Rules depend on data, never the reverse. Usable without
+   the engine.
+5. **Engine** (`engine`): Bevy plugins for worlds, dimensions, chunk sources,
+   players, events and commands, and the generic drivers of the kernels. No
+   vanilla behaviour by default. Never depends on Rendering.
+6. **Vanilla** (`vanilla`): behaviour crates without Bevy (what a block, an
+   item or a mob does) and the removable plugins that wire that behaviour,
+   gameplay, world generation and lighting into the engine. The plugin group
+   `mcrs_minecraft_server` is here.
+7. **Rendering** (`render`): meshing and pipelines over the data and rules of
+   layers 1, 2 and 4. A sibling of Engine, above layer 4. Depends on none of
+   Network, Engine, Vanilla and Applications.
+8. **Applications** (`app`): the client, its GUI and control, the server
+   settings, the console, the server binary, the examples.
+
+Fixtures and developer tools live in `tools/`, outside the layers.
 
 - Logic lives in crates without Bevy; Bevy crates schedule it. A `bevy`
-  feature on a crate below layer 4 adds derives, at most one resource and one
+  feature on a crate below layer 5 adds derives, at most one resource and one
   message, is off by default and adds no system.
-- Bevy is a feature below layer 4, never a requirement; tokio likewise below
-  layer 2.
+- Bevy is a feature below layer 5, never a requirement; tokio likewise below
+  layer 3.
 - Headless is first-class. The client is network, world state and input;
   rendering is a plugin it adds. A bot is the client with rendering off.
 - What the server does with a player, a chunk, a command or a packet goes
@@ -85,7 +94,7 @@ for nothing above it.
   `unreachable!`, `todo!` or out-of-bounds indexing outside tests: input a
   caller can get wrong returns `Option` or `Result`, and an internal invariant
   is expressed so that no panicking operation is needed.
-- A `pub` item in layers 1–4 is a commitment to users. Keep the rest
+- A `pub` item in layers 1–5 is a commitment to users. Keep the rest
   `pub(crate)`, and give errors that cross a public boundary a type a caller can
   match on.
 - A crate that is specific to the game is named `mcrs_minecraft_*`. `mcrs_*`
@@ -201,7 +210,7 @@ Each boundary has one mechanism. Do not add another.
 
 ## Ownership, locks, dispatch and allocation
 
-The direction is #566. New library code in layers 1 to 4 follows it from the
+The direction is #566. New library code in layers 1 to 5 follows it from the
 first commit; existing code moves when it is touched for another reason. Never
 add a new use of what is listed here.
 

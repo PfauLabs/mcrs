@@ -59,7 +59,7 @@ The layer numbers are those of `AGENTS.md`.
 | `mcrs_minecraft_painting_variant` | 3, data | none | `PaintingVariant<I>`, its keys and its tag keys; no crate depends on it yet | text, resource |
 | `mcrs_minecraft_trim` | 3, data | none | `TrimMaterial<I>`, `TrimPattern<I>` and their keys; `mcrs_minecraft_item_stack` embeds both | text, resource |
 
-- Each layer 3 crate starts as `#![no_std]` with `alloc`. If a dependency forbids it, the crate
+- Each layer 4 crate starts as `#![no_std]` with `alloc`. If a dependency forbids it, the crate
   states which one.
 - `I` is the type parameter of the text (`TextTypes` of the text crate).
 - `mcrs_minecraft_item_stack` depends on `mcrs_minecraft_banner_pattern`, `mcrs_minecraft_sound`

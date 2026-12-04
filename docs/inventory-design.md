@@ -119,7 +119,7 @@ Section 5 names the crates that each user takes.
 Each item below is `pub`. All other items are `pub(crate)`. Each subsection gives the crate, the
 layer and one contract line for each name.
 
-## 4.1 `mcrs_minecraft_engine_item` (layer 4), additions
+## 4.1 `mcrs_minecraft_engine_item` (layer 5), additions
 
 ```rust
 #[derive(Message)]
@@ -196,7 +196,7 @@ request.
 for each slot that a request names and gives the answers to `plan()`. The `set` operation and the
 placement commands read no policy (INV-SLT-007).
 
-## 4.4 `mcrs_minecraft_inventory_file` (layer 3)
+## 4.4 `mcrs_minecraft_inventory_file` (layer 4)
 
 ```rust
 pub struct PlayerItems {
@@ -223,7 +223,7 @@ pub fn write<L: NameLookup>(file: &PlayerInventoryFile, names: &L, player: &mut 
 `PlayerItems` is also the snapshot type of section 4.5. The carry of a cell crossing keeps its
 codec in `vanilla_inventory`, because only the server reads it.
 
-## 4.5 `mcrs_minecraft_vanilla_inventory` (layer 5), gameplay
+## 4.5 `mcrs_minecraft_vanilla_inventory` (layer 6), gameplay
 
 ```rust
 pub struct VanillaInventoryPlugin;
@@ -268,7 +268,7 @@ the open menu and then for the first menu (INV-CLS-003).
 `RequestPurpose` names the purpose of each request of the plugin and converts it to and from
 the serial of `RequestId`.
 
-## 4.6 `mcrs_minecraft_inventory_server` (layer 5, edge)
+## 4.6 `mcrs_minecraft_inventory_server` (layer 6, edge)
 
 ```rust
 pub struct InventoryServerPlugin;
@@ -293,7 +293,7 @@ impl MenuSync {
 
 The edge owns `MenuSync` and the sent selected slot. No gameplay crate reads them.
 
-## 4.7 `mcrs_minecraft_player_holders` (layer 5)
+## 4.7 `mcrs_minecraft_player_holders` (layer 6)
 
 `docs/inventory-client-design.md` section 4.2 gives the public names of this crate. It owns
 `PlayerHolders` and the slot policy of the player holders. It links no server-only crate.

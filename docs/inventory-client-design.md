@@ -39,7 +39,7 @@ terms:
 Decisions of the owner **(decided)**:
 
 - The click value (`Click`, `ClickKind`, `Clicked`) is in its own crate `container_click`. The
-  crate is layer 3 data, `no_std` and has no Bevy. It is the content of the `container_click`
+  crate is layer 4 data, `no_std` and has no Bevy. It is the content of the `container_click`
   packet, and its codec is behind the feature `wire`.
 - The packet `ServerboundContainerClick` carries `Click`. `ContainerInput` does not exist.
 - No crate maps a click to a packet. No crate name has `java`, `packet` or `wire` for this purpose.
@@ -122,7 +122,7 @@ Dependency rules:
 Each item below is `pub`. All other items are `pub(crate)`. Each subsection gives the crate, the
 layer and one contract line for each name.
 
-## 4.1 `mcrs_minecraft_engine_item` (layer 4), changes
+## 4.1 `mcrs_minecraft_engine_item` (layer 5), changes
 
 The player item file leaves this crate. `ItemPersistencePlugin` stays. It initializes the item
 resources of a world that loads stacks without `ItemPlugin`. It registers no codec.
@@ -141,7 +141,7 @@ values, and the server sends the slots again.
 bake. It reads the same registry keys as `RegistryNames`, so
 a new name table is a new input of the bake.
 
-## 4.2 `mcrs_minecraft_player_holders` (layer 5), new
+## 4.2 `mcrs_minecraft_player_holders` (layer 6), new
 
 ```rust
 pub struct PlayerHoldersPlugin;
@@ -167,7 +167,7 @@ gate (INV-SLT-004) does not exist yet, because it needs the game mode of the pla
 the take filter of each armour slot is `Gate::Permits`. The policy is the same on the server and on
 the client.
 
-## 4.3 `mcrs_minecraft_vanilla_inventory` (layer 5), changes
+## 4.3 `mcrs_minecraft_vanilla_inventory` (layer 6), changes
 
 ```rust
 #[derive(Component)] pub struct EnderItems(pub Vec<SlotStack>);
@@ -192,7 +192,7 @@ the client.
 | `HandInput { viewer, action }` | `inventory_client` | The drop key and the swap key outside a screen. |
 | `InventoryClientSet::{Predict, Send}` | `inventory_client` | The sets of the prediction and of the send, in `Update` for `MenuInput` and in `FixedUpdate` for `HandInput`. A writer of an input runs before `Predict`. |
 | `RemoteMenu` | `inventory_client` | A menu that the server opened, with its container id and the last state id of the server, as raw packet values. |
-| `StackView<'a> { stack: &'a ItemStack, table: &'a ItemTable }` | `model` | The input of the item model evaluator: a layer 3 value, not an entity. |
+| `StackView<'a> { stack: &'a ItemStack, table: &'a ItemTable }` | `model` | The input of the item model evaluator: a layer 4 value, not an entity. |
 | `InventoryClientPlugin` | `inventory_client` | Applies the inbound packets to the holders, and predicts and sends each `MenuInput` and `HandInput`. |
 
 # 5. Usage

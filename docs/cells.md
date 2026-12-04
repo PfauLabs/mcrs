@@ -569,7 +569,7 @@ thread. This is a requirement on the layering, not an extra mode:
 - The game logic depends on kernels and on the world view trait (sharding document, section 13).
   It never depends on cells, links, the Muxer or the data layer.
 - A stage is a plain kernel. A simple server calls it directly, inside its tick.
-- The protocol, the network and the game data (layers 1 to 3) work without the engine crates.
+- The protocol, the network and the game data (layers 1 to 4) work without the engine crates.
 
 The simple server is then one world, one loop and the connections:
 

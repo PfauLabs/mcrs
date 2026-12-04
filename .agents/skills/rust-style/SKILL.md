@@ -105,7 +105,7 @@ enforce and what the model would not do by default.
   crate lists the known variants and ends with a wildcard.
 - **`#[must_use]`** goes on pure functions and on lazy types. It does not go
   on functions that return `Result`, which is already `#[must_use]`.
-- A layer-4 engine is generic over the set that the application supplies, with
+- A layer-5 engine is generic over the set that the application supplies, with
   no default that names vanilla.
 
 ## Naming

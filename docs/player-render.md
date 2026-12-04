@@ -6,7 +6,7 @@ are in `docs/entity-render.md`.
 
 ## 1. Crate map
 
-The entity renderer is a crate of layer 6. It must not link the network, a client crate or the
+The entity renderer is a crate of layer 7. It must not link the network, a client crate or the
 play-state packets. A skin viewer takes the renderer and the crates below it, and no connection.
 
 | Crate | Layer | Bevy | Workspace dependencies that matter here |
