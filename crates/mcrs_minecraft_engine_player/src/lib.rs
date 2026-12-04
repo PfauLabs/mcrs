@@ -20,6 +20,7 @@ mod op_level;
 mod persistence;
 #[cfg(any(test, feature = "test-support"))]
 mod persistence_fixture;
+mod player_attributes_plugin;
 mod player_bundle;
 mod player_dimension_change;
 mod player_dimensions;
@@ -57,6 +58,7 @@ pub use persistence::{
     PersistedSnapshotExt, PlayerPersistencePlugin, PlayerSaveQueue, UnreadablePlayerDat,
     apply_join_snapshot, flush_player_saves, load_player, save_player, write_player,
 };
+pub use player_attributes_plugin::PlayerAttributesPlugin;
 pub use player_dimension_change::{check_departure, depart_players, is_own_dimension};
 pub use player_dimensions::{PlayerBody, PlayerBodyItem, player_dimensions, player_scale};
 pub use player_order::{

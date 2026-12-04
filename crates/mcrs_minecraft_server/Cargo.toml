@@ -24,7 +24,6 @@ mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
-mcrs_minecraft_engine_attributes.workspace = true
 mcrs_minecraft_engine_brain.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
