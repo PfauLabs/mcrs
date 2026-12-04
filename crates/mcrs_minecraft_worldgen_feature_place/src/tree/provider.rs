@@ -375,7 +375,7 @@ pub(crate) mod fake {
         pub blocks: HashMap<(i32, i32, i32), VoxelId>,
         pub heights: HashMap<(i32, i32), i32>,
         pub writes: Vec<((i32, i32, i32), VoxelId)>,
-        pub ticks: Vec<mcrs_minecraft_simulation::PendingTick<GenerationKinds>>,
+        pub ticks: Vec<mcrs_minecraft_volume::PendingTick<GenerationKinds>>,
         pub block_entities: Vec<mcrs_minecraft_block_entity::GeneratedBlockEntity>,
         pub world: WorldStates,
     }
@@ -454,10 +454,10 @@ pub(crate) mod fake {
         }
     }
 
-    impl mcrs_minecraft_simulation::ScheduleTicks<GenerationKinds> for FakeVolume {
+    impl mcrs_minecraft_volume::ScheduleTicks<GenerationKinds> for FakeVolume {
         fn schedule_tick(
             &mut self,
-            tick: mcrs_minecraft_simulation::PendingTick<GenerationKinds>,
+            tick: mcrs_minecraft_volume::PendingTick<GenerationKinds>,
         ) -> Result<(), mcrs_minecraft_volume::Denied> {
             self.ticks.push(tick);
             Ok(())

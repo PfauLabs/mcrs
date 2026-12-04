@@ -6,12 +6,12 @@ use crate::message::{ChainOrigin, Message, MessageBody};
 use crate::output::{BlockWrite, Destroyed, StepOutput};
 use crate::policy::{ChainOrder, OrderingPolicy};
 use crate::region::Region;
-use crate::scalar::{GameTick, ShardId, TickPriority};
+use crate::scalar::{GameTick, ShardId};
 use crate::sequence::{SubTick, TickKey};
 use crate::shard::{BlockShard, Env, KernelConfig};
-use crate::tick_queue::{Collected, Kinds, ScheduledTick};
+use crate::tick_queue::{Collected, ScheduledTick};
 use crate::{BlockUpdateFlags, SimulationVolume};
-use mcrs_minecraft_volume::{Access, SectionBlocks, Unavailable};
+use mcrs_minecraft_volume::{Access, Kinds, SectionBlocks, TickPriority, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, PartialEq, Eq)]

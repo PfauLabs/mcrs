@@ -7,9 +7,9 @@ use crate::policy::CollectScratch;
 use crate::precipitation::PrecipitationHit;
 use crate::scalar::{GameTick, ShardId};
 use crate::sequence::SequenceClock;
-use crate::tick_queue::{Collected, Kinds, TickQueue};
+use crate::tick_queue::{Collected, TickQueue};
 use crate::tile_task::TileTask;
-use mcrs_minecraft_volume::PaletteBuffer;
+use mcrs_minecraft_volume::{Kinds, PaletteBuffer};
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashSet;
 

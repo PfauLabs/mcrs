@@ -8,12 +8,12 @@ use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig, Kinds,
+    BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig,
     PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SectionProperties, SemanticOrder,
     Serial, ShardId, SimulatedSections, SimulationVolume, StepOutput, StreamSeed, random_step,
 };
 use mcrs_minecraft_volume::{
-    Access, BlockVolume, BlockVolumeMut, Denied, PalettedSection, PalettedSectionMut,
+    Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PalettedSection, PalettedSectionMut,
     SectionBlocksMut, Unavailable, Volume,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};

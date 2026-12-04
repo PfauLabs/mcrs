@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
-use mcrs_minecraft_simulation::PendingTick;
+use mcrs_minecraft_volume::PendingTick;
 use mcrs_minecraft_worldgen_feature::placer::GenerationKinds;
 use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_voxel::ColumnPos;

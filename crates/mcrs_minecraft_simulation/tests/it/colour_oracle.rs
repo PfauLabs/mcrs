@@ -7,9 +7,9 @@ use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Cx, Env,
     Footprints, GameTick, KernelConfig, PartitionKind, Phase, PhaseInput, RandomPicks,
     RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, SimulationVolume, Spread, StepAt,
-    StepOutput, StreamSeed, TickPriority, step,
+    StepOutput, StreamSeed, step,
 };
-use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
+use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickPriority};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use proptest::prelude::*;
 

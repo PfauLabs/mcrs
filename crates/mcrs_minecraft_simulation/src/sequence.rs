@@ -1,4 +1,5 @@
-use crate::scalar::{GameTick, TickPriority};
+use crate::scalar::GameTick;
+use mcrs_minecraft_volume::TickPriority;
 
 const COUNTER_BITS: u32 = 23;
 const COUNTER_MAX: u32 = 0x7F_FFFF;

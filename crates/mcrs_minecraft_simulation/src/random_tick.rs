@@ -9,9 +9,9 @@ use crate::scalar::GameTick;
 use crate::section;
 use crate::shard::{BlockShard, Env};
 use crate::stream::{SectionStreams, StreamKey, StreamSeed};
-use crate::tick_queue::Kinds;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::footprints::Footprints;

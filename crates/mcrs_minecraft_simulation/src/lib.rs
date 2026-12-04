@@ -14,7 +14,6 @@ mod precipitation;
 mod random_tick;
 mod region;
 mod scalar;
-mod schedule;
 mod section;
 mod sequence;
 mod shard;
@@ -39,15 +38,14 @@ pub use random_tick::{
     RandomHit, RandomPick, RandomPicks, RandomTickTable, RandomTicks, block_tile,
     draw_random_picks, random_step,
 };
-pub use scalar::{GameTick, ShardId, TickPriority};
-pub use schedule::{PendingTick, ScheduleTicks};
+pub use scalar::{GameTick, ShardId};
 pub use sequence::{SequenceClock, SubTick, TickKey};
 pub use shard::{BlockShard, ChainLimit, Env, KernelConfig, Phase, PhaseInput, StepAt};
 pub use step::step;
 pub use stream::{SectionStreams, StreamKey, StreamSeed};
 pub use tick_queue::{
-    Collected, Kinds, Queued, SavedTick, ScheduledTick, SectionOccupied, SectionTicks,
-    SectionTicksRef, TickKind, TickQueue,
+    Collected, Queued, SavedTick, ScheduledTick, SectionOccupied, SectionTicks, SectionTicksRef,
+    TickQueue,
 };
 pub use ticking_positions::{TickingPositions, TickingSectionMut};
 pub use tile_task::{Serial, Spread};
@@ -74,7 +72,8 @@ bitflags::bitflags! {
 #[cfg(test)]
 mod tests {
     use crate::tick_queue::{QueuedTick, SectionQueue};
-    use crate::{BlockWrite, Collected, Kinds, Message, QueuedEvent, UpdateRequest};
+    use crate::{BlockWrite, Collected, Message, QueuedEvent, UpdateRequest};
+    use mcrs_minecraft_volume::Kinds;
 
     #[derive(Clone, Copy, PartialEq, Eq, Debug)]
     struct Narrow;

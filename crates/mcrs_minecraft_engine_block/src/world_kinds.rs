@@ -4,7 +4,8 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateF
 use mcrs_minecraft_block::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_resource::Id;
-use mcrs_minecraft_simulation::{BlockFacts, Kinds};
+use mcrs_minecraft_simulation::BlockFacts;
+use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,22 +1,13 @@
-use crate::scalar::{GameTick, TickPriority};
+use crate::scalar::GameTick;
 use crate::section::{SectionOrder, block_pos, bytes, section_at, section_order, table_bytes};
 use crate::sequence::{SubTick, TickKey};
+use mcrs_minecraft_volume::{TickKind, TickPriority};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
 use std::collections::hash_map::Entry;
 use std::fmt::Debug;
-use std::hash::Hash;
-
-pub trait TickKind: Copy + Eq + Ord + Hash + Debug + Send + Sync {}
-
-impl<T: Copy + Eq + Ord + Hash + Debug + Send + Sync> TickKind for T {}
-
-pub trait Kinds: Copy + Eq + Debug {
-    type Block: TickKind;
-    type Fluid: TickKind;
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ScheduledTick<T> {

@@ -1,6 +1,6 @@
 use crate::event_queue::BlockEvent;
-use crate::tick_queue::Kinds;
 use crate::{BlockUpdateFlags, ChainOrigin, Message};
+use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

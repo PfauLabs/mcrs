@@ -1,8 +1,7 @@
-use mcrs_minecraft_volume::{Denied, Volume};
 use mcrs_voxel::BlockPos;
 
-use crate::scalar::TickPriority;
-use crate::tick_queue::Kinds;
+use crate::kinds::Kinds;
+use crate::tick_priority::TickPriority;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PendingTick<K: Kinds> {
@@ -26,8 +25,4 @@ impl<K: Kinds> PendingTick<K> {
             Self::Block { pos, .. } | Self::Fluid { pos, .. } => *pos,
         }
     }
-}
-
-pub trait ScheduleTicks<K: Kinds>: Volume {
-    fn schedule_tick(&mut self, tick: PendingTick<K>) -> Result<(), Denied>;
 }

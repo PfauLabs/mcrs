@@ -35,7 +35,7 @@ use mcrs_minecraft_heightmap::{
 use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_simulation::TickPriority;
+use mcrs_minecraft_volume::TickPriority;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -1171,7 +1171,7 @@ mod tests {
         use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, SavedPiece, StructureStart};
         use mcrs_minecraft_nbt::compound::NbtCompound;
         use mcrs_minecraft_resource::ResourceLocationBuf;
-        use mcrs_minecraft_simulation::TickPriority;
+        use mcrs_minecraft_volume::TickPriority;
         use std::collections::BTreeSet;
 
         let dir = temp_dir("extras");

@@ -36,10 +36,10 @@ use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockShard, BlockUpdateFlags, BlockWrite, ChainLedger, ChainOrigin,
     Env, Footprints, GameTick, KernelConfig, Message, MessageBody, PartitionKind, Phase,
     PhaseInput, RandomPicks, RandomTickTable, SavedTick, SectionProperties, SectionTicksRef,
-    Serial, ShardId, SimulatedSections, Spread, StepAt, StepOutput, StreamSeed, SubTick, TickKind,
-    TickQueue, VanillaOrder,
+    Serial, ShardId, SimulatedSections, Spread, StepAt, StepOutput, StreamSeed, SubTick, TickQueue,
+    VanillaOrder,
 };
-use mcrs_minecraft_volume::{BlockVolume, PalettedSection};
+use mcrs_minecraft_volume::{BlockVolume, PalettedSection, TickKind};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 use rustc_hash::FxHashSet;
 
@@ -834,7 +834,8 @@ fn cell_write(request: &BlockSetRequest) -> CellBlockWrite {
 mod tests {
     use super::*;
     use mcrs_minecraft_block::block_keys::Block;
-    use mcrs_minecraft_simulation::{ScheduledTick, SubTick, TickKey, TickPriority};
+    use mcrs_minecraft_simulation::{ScheduledTick, SubTick, TickKey};
+    use mcrs_minecraft_volume::TickPriority;
     use mcrs_voxel::BlockPos;
 
     #[test]

@@ -30,10 +30,11 @@ use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_region_disk::CorpusBlockStates;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig, Kinds,
+    BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig,
     PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, ShardId,
     SimulationVolume, Spread, StepOutput, StreamSeed, random_step,
 };
+use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 const SPEED: u32 = 3;

@@ -11,7 +11,7 @@ use crate::random_tick::{RandomHit, RandomPicks, block_tile};
 use crate::region::{Region, colour};
 use crate::scalar::GameTick;
 use crate::shard::{BlockShard, Env};
-use crate::tick_queue::Kinds;
+use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 pub trait Spread {

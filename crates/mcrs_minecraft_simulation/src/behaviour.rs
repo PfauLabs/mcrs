@@ -2,9 +2,9 @@ use crate::SimulationVolume;
 use crate::cx::Cx;
 use crate::footprints::Footprints;
 use crate::random_tick::RandomTicks;
-use crate::tick_queue::Kinds;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub trait BlockFacts<K: Kinds> {
