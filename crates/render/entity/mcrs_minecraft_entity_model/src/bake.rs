@@ -6,14 +6,10 @@ use crate::baked_geometry::{
 use crate::cube::{Cube, CubeUv};
 use crate::diagnostic::Diagnostic;
 use crate::face::Face;
-use crate::geometry::{Bone, Geometry, Locator};
+use crate::geometry::{Bone, Geometry, Locator, MAX_BONES, MAX_CUBES, MAX_DEPTH};
 use crate::geometry_error::GeometryError;
 use crate::space;
 use crate::uv_rect::{self, UvRect};
-
-pub const MAX_BONES: usize = 128;
-pub const MAX_DEPTH: usize = 16;
-pub const MAX_CUBES: usize = 2048;
 
 const DEFAULT_TEXTURE_SIZE: f32 = 16.0;
 const MODEL_UNITS_PER_BLOCK: f32 = 16.0;
@@ -21,9 +17,9 @@ const COMPUTED_BOUNDS_GROWTH: f32 = 1.5;
 
 impl Geometry {
     pub fn bake(&self, diagnostics: &mut Vec<Diagnostic>) -> Result<BakedGeometry, GeometryError> {
-        check_limits(self)?;
-        let parents = file_parents(self, diagnostics)?;
-        check_chains(self, &parents)?;
+        check_limits(&self.bones)?;
+        let parents = file_parents(&self.bones, diagnostics)?;
+        check_chains(&self.bones, &parents)?;
         let order = parent_first_order(&parents);
         let mut baked_index = vec![0; order.len()];
         for (index, &file_index) in order.iter().enumerate() {
@@ -116,15 +112,15 @@ impl Geometry {
     }
 }
 
-fn check_limits(geometry: &Geometry) -> Result<(), GeometryError> {
-    let bone_count = geometry.bones.len();
+fn check_limits(bones: &[Bone]) -> Result<(), GeometryError> {
+    let bone_count = bones.len();
     if bone_count == 0 {
         return Err(GeometryError::NoBones);
     }
     if bone_count > MAX_BONES {
         return Err(GeometryError::TooManyBones { count: bone_count });
     }
-    let cube_count: usize = geometry.bones.iter().map(|bone| bone.cubes.len()).sum();
+    let cube_count: usize = bones.iter().map(|bone| bone.cubes.len()).sum();
     if cube_count > MAX_CUBES {
         return Err(GeometryError::TooManyCubes { count: cube_count });
     }
@@ -132,10 +128,9 @@ fn check_limits(geometry: &Geometry) -> Result<(), GeometryError> {
 }
 
 fn file_parents(
-    geometry: &Geometry,
+    bones: &[Bone],
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Result<Vec<Option<usize>>, GeometryError> {
-    let bones = &geometry.bones;
     let find = |name: &str| {
         bones
             .iter()
@@ -163,8 +158,8 @@ fn file_parents(
     Ok(parents)
 }
 
-fn check_chains(geometry: &Geometry, parents: &[Option<usize>]) -> Result<(), GeometryError> {
-    for (index, bone) in geometry.bones.iter().enumerate() {
+fn check_chains(bones: &[Bone], parents: &[Option<usize>]) -> Result<(), GeometryError> {
+    for (index, bone) in bones.iter().enumerate() {
         let mut length = 1;
         let mut at = index;
         while let Some(Some(parent)) = parents.get(at) {

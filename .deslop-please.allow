@@ -22,7 +22,7 @@ field-leak mcrs_minecraft_engine_edge::probes::Probes::pings
 field-leak mcrs_minecraft_engine_world::tick_pace::TickPace::announced_steps
 field-leak mcrs_minecraft_engine_world::tick_pace::TickPace::steps
 field-leak mcrs_minecraft_engine_world::world::dimension_list::DimensionList::keys
-field-leak mcrs_minecraft_entity_model::geometry_file::Reader::diagnostics
+field-leak mcrs_minecraft_entity_model::reader::Reader::diagnostics
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::equipment_textures
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::generation
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::pack
@@ -159,8 +159,6 @@ module-cycle mcrs_minecraft_engine_columns::advance_production,mcrs_minecraft_en
 module-cycle mcrs_minecraft_engine_item::dropped,mcrs_minecraft_engine_item::in_slot
 module-cycle mcrs_minecraft_engine_player::cell_crossing,mcrs_minecraft_engine_player::consume_inbound_player_spawn,mcrs_minecraft_engine_player::despawn_inbound_player,mcrs_minecraft_engine_player::dim_player_plugin,mcrs_minecraft_engine_player::minecraft_entity,mcrs_minecraft_engine_player::player_dimension_change,mcrs_minecraft_engine_player::publish_player_tiles
 module-cycle mcrs_minecraft_entity_key::birth_source,mcrs_minecraft_entity_key::entity_uuid
-module-cycle mcrs_minecraft_entity_model::bake,mcrs_minecraft_entity_model::diagnostic,mcrs_minecraft_entity_model::geometry_error
-module-cycle mcrs_minecraft_entity_model::geometry_file,mcrs_minecraft_entity_model::geometry_file_bone
 module-cycle mcrs_minecraft_entity_render::counts_readback,mcrs_minecraft_entity_render::entity_gpu,mcrs_minecraft_entity_render::figure_gpu,mcrs_minecraft_entity_render::gpu_buffers,mcrs_minecraft_entity_render::gpu_pipelines,mcrs_minecraft_entity_render::impostor_atlas
 module-cycle mcrs_minecraft_game_registries::dimension,mcrs_minecraft_game_registries::worldgen
 module-cycle mcrs_minecraft_game_rule::invalid_game_rule_value,mcrs_minecraft_game_rule::preset
@@ -227,7 +225,6 @@ tangle mcrs_command::graph::Graph,mcrs_command::parse::ParseResult
 tangle mcrs_minecraft_biome::multi_noise_biome_source_parameter_list_keys::NETHER,mcrs_minecraft_biome::multi_noise_biome_source_parameter_list_keys::OVERWORLD,mcrs_minecraft_biome::parameter_list::MultiNoiseBiomeSourceParameterList,mcrs_minecraft_biome::parameter_list::Preset,mcrs_minecraft_biome::parameter_list::PresetVisitor
 tangle mcrs_minecraft_command_argument_vanilla::entity::options::read_options,mcrs_minecraft_command_argument_vanilla::entity::options::read_value,mcrs_minecraft_command_argument_vanilla::entity::scalar_option::read_scalar,mcrs_minecraft_command_argument_vanilla::entity::selector::Selector,mcrs_minecraft_command_argument_vanilla::entity::selector::State,mcrs_minecraft_command_argument_vanilla::entity::type_option::read_type,mcrs_minecraft_command_argument_vanilla::entity::type_option::type_tag_seen
 tangle mcrs_minecraft_entity_key::birth_source::BirthSource,mcrs_minecraft_entity_key::entity_uuid::EntityUuid
-tangle mcrs_minecraft_entity_model::bake::check_chains,mcrs_minecraft_entity_model::bake::check_limits,mcrs_minecraft_entity_model::bake::file_parents,mcrs_minecraft_entity_model::geometry::Geometry
 tangle mcrs_minecraft_entity_render::entity_assets::EntityAssets,mcrs_minecraft_entity_render::entity_assets_build::add_equipment,mcrs_minecraft_entity_render::entity_assets_build::add_kinds,mcrs_minecraft_entity_render::variant_source::VARIANT_REGISTRIES,mcrs_minecraft_entity_render::variant_source::VariantRegistry,mcrs_minecraft_entity_render::variant_source::add_variants
 tangle mcrs_minecraft_environment::operation::Argument,mcrs_minecraft_environment::operation::Operation,mcrs_minecraft_environment::operation::argb_with_rgb,mcrs_minecraft_environment::operation::boolean,mcrs_minecraft_environment::operation::float,mcrs_minecraft_environment::operation::int,mcrs_minecraft_environment::operation::interpolate_value,mcrs_minecraft_environment::operation::rgb_channels
 tangle mcrs_minecraft_falling_block::fall::Fall,mcrs_minecraft_falling_block::landing_site::LandingSite,mcrs_minecraft_falling_block::target_cell::TargetCell

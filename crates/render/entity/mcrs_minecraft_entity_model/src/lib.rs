@@ -13,11 +13,11 @@ mod geometry_file;
 mod geometry_file_bone;
 mod gpu_record;
 mod load_error;
+mod reader;
 mod resolve_parents;
 pub mod space;
 mod uv_rect;
 
-pub use bake::{MAX_BONES, MAX_CUBES, MAX_DEPTH};
 pub use baked_geometry::{
     BakedBone, BakedCube, BakedFace, BakedGeometry, BakedLocator, BoxUv, CuboidShape, VisibleBounds,
 };
@@ -28,7 +28,7 @@ pub use diagnostic::Diagnostic;
 pub use explicit_face_record::{EXPLICIT_FACE_MIRROR, ExplicitFaceRecord};
 pub use face::{FACE_TRIANGLES, Face, UnknownFace};
 pub use format_version::{FormatVersion, InvalidFormatVersion, Shape};
-pub use geometry::{Bone, Geometry, Locator};
+pub use geometry::{Bone, Geometry, Locator, MAX_BONES, MAX_CUBES, MAX_DEPTH};
 pub use geometry_error::GeometryError;
 pub use geometry_file::GeometryFile;
 pub use gpu_record::{

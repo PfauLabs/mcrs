@@ -6,7 +6,7 @@ use crate::face::Face;
 use crate::format_version::{FormatVersion, Shape};
 use crate::geometry::{Bone, Geometry, Locator};
 use crate::geometry_error::GeometryError;
-use crate::geometry_file::{Reader, boolean, number, numbers, string, vec2, vec3};
+use crate::reader::{Reader, boolean, number, numbers, string, vec2, vec3};
 use mcrs_minecraft_pack_file::{Json, JsonObject};
 
 const CURRENT_BONE_FIELDS: [&str; 12] = [

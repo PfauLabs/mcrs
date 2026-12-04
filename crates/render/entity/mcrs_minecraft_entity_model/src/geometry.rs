@@ -3,6 +3,10 @@ use glam::Vec3;
 use crate::cube::Cube;
 use crate::format_version::FormatVersion;
 
+pub const MAX_BONES: usize = 128;
+pub const MAX_DEPTH: usize = 16;
+pub const MAX_CUBES: usize = 2048;
+
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub struct Geometry {
