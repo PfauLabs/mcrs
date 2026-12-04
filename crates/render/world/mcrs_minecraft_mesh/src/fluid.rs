@@ -3,12 +3,11 @@ use crate::block::{BlockInfo, Fluid, Pass};
 use crate::pack::{
     FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
 };
+use crate::sloped::Sloped;
 use crate::smooth_light::{CellLight, VertexLight};
 use crate::tint::Tint;
 
 use super::model::{self, SHADE_DOWN, SHADE_EAST_WEST, SHADE_NORTH_SOUTH, SHADE_UP, UNGROUPED};
-use crate::sloped::Sloped;
-
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
     block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
