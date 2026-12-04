@@ -4,9 +4,9 @@ use mcrs_minecraft_protocol_game::chunk::LightChunk;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLightUpdate;
 use std::borrow::Cow;
 
-const EMPTY_FIXTURE: &[u8] = include_bytes!("../fixtures/clientbound_light_update_empty.bin");
+const EMPTY_FIXTURE: &[u8] = include_bytes!("../../fixtures/clientbound_light_update_empty.bin");
 const ONE_SECTION_FIXTURE: &[u8] =
-    include_bytes!("../fixtures/clientbound_light_update_one_section.bin");
+    include_bytes!("../../fixtures/clientbound_light_update_one_section.bin");
 
 #[test]
 fn light_updates_encode_to_the_fixture_bytes_and_decode_back() {

@@ -1,17 +1,24 @@
-mod advancement;
-mod corpus;
-mod golden;
 pub(crate) mod harness;
-mod holders;
-mod nested;
-mod particle;
-mod plain;
-mod predicate;
-mod recipe_packets;
-mod records;
-mod registry_refs;
-mod scaffold;
-mod slotted;
-mod symmetry;
-mod table;
-mod wire_frame;
+
+mod component {
+    mod holders;
+    mod nested;
+    mod plain;
+    mod predicate;
+    mod records;
+    mod registry_refs;
+    mod slotted;
+}
+mod reference {
+    mod advancement;
+    mod corpus;
+    mod golden;
+    mod particle;
+    mod table;
+}
+mod stack {
+    mod recipe_packets;
+    mod scaffold;
+    mod symmetry;
+    mod wire_frame;
+}

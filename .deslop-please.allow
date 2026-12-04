@@ -278,8 +278,6 @@ wide-directory crates/data/item/mcrs_minecraft_item_component/src/
 wide-directory crates/data/item/mcrs_minecraft_item_stack/src/
 wide-directory crates/data/protocol/mcrs_minecraft_bedrock_protocol_game/src/
 wide-directory crates/data/protocol/mcrs_minecraft_protocol_game/src/
-wide-directory crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/
-wide-directory crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/item/
 wide-directory crates/data/registry/mcrs_minecraft_game_registries/src/
 wide-directory crates/data/registry/mcrs_minecraft_keys/src/
 wide-directory crates/data/registry/mcrs_minecraft_registries/src/

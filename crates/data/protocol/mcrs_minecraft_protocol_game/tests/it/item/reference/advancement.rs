@@ -14,7 +14,7 @@ use mcrs_minecraft_registries::FromWire;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::item::harness::{block_lookup, hex, json_of, read_json};
-use crate::item::particle::{golden, to_hex};
+use crate::item::reference::particle::{golden, to_hex};
 
 fn id(text: &str) -> ResourceLocationBuf {
     ResourceLocationBuf::read(text).unwrap()
