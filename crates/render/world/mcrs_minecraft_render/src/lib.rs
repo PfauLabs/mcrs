@@ -33,6 +33,7 @@ mod shared_types;
 mod shared_wgsl;
 mod show;
 pub mod sky;
+mod sprite_animations;
 mod sprites;
 mod staging;
 mod stats;

@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::{RenderDevice, RenderQueue};
+use bevy::render::renderer::RenderDevice;
 
 use super::render_path::RenderPath;
 use super::shared_types::AnimationFrame;
@@ -9,35 +9,8 @@ use super::texture::{
     create_tints,
 };
 use super::words::{Staged, Words};
-use super::{Animation, Budget, SpriteEntry, SpriteUpload};
+use super::{Budget, SpriteEntry, SpriteUpload};
 use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
-
-pub(crate) const TICKS_PER_SECOND: f64 = 20.0;
-
-const UNWRITTEN: AnimationFrame = AnimationFrame {
-    layer: u32::MAX,
-    next: u32::MAX,
-    blend: 0.0,
-    _pad_12: 0,
-};
-
-impl Animation {
-    fn at(&self, ticks: f64) -> AnimationFrame {
-        let count = self.count.max(1);
-        let elapsed = ticks / f64::from(self.frametime.max(1));
-        let step = (elapsed as u64 % u64::from(count)) as u32;
-        AnimationFrame {
-            layer: self.first_layer + step,
-            next: self.first_layer + (step + 1) % count,
-            blend: if self.interpolate != 0 {
-                elapsed.fract() as f32
-            } else {
-                0.0
-            },
-            _pad_12: 0,
-        }
-    }
-}
 
 pub struct Sprites {
     pub atlases: [AtlasSlot; MAX_SPRITE_ARRAYS],
@@ -50,8 +23,6 @@ pub struct Sprites {
     pub(crate) lightmap_sampler: Sampler,
     pub frames: Words,
     pub table: Words,
-    animations: Vec<Animation>,
-    written: Vec<AnimationFrame>,
 }
 
 impl Sprites {
@@ -80,8 +51,6 @@ impl Sprites {
             lightmap_sampler,
             frames: table("terrain animation frames", size_of::<AnimationFrame>()),
             table: table("terrain sprite table", size_of::<SpriteEntry>()),
-            animations: Vec::new(),
-            written: Vec::new(),
         }
     }
 
@@ -122,23 +91,8 @@ impl Sprites {
             rebound,
             "added sprites"
         );
-        self.animations = animations.to_vec();
-        self.written = vec![UNWRITTEN; animations.len()];
         (spent, rebound)
     }
 }
 
 const FIRST_STAGING_BYTES: u64 = 1 << 20;
-
-pub(super) fn advance_animations(sprites: &mut Sprites, ticks: f64, queue: &RenderQueue) {
-    let mut changed = false;
-    for (animation, written) in sprites.animations.iter().zip(&mut sprites.written) {
-        let frame = animation.at(ticks);
-        changed |= *written != frame;
-        *written = frame;
-    }
-    if changed {
-        let frames = bytemuck::cast_slice(&sprites.written);
-        sprites.frames.write(0, frames, queue);
-    }
-}

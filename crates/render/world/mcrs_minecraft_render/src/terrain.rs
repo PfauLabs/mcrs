@@ -20,7 +20,8 @@ use super::frame_view::FrameView;
 use super::render_path::RenderPath;
 use super::shaders::Shaders;
 use super::shared_types::CameraUniform;
-use super::sprites::{Sprites, TICKS_PER_SECOND, advance_animations};
+use super::sprite_animations::{SpriteAnimations, TICKS_PER_SECOND};
+use super::sprites::Sprites;
 use super::staging::Staging;
 use super::texture;
 use super::{
@@ -34,6 +35,7 @@ pub struct Terrain {
     pub(super) arenas: Arenas,
     pub(super) frame: Frame,
     pub sprites: Sprites,
+    pub(super) animations: SpriteAnimations,
     pub(super) binds: Bindings,
     pub(super) shaders: Shaders,
     pub(super) list: DrawList,
@@ -175,6 +177,7 @@ pub(super) fn init_terrain(
         arenas,
         frame,
         sprites,
+        animations: SpriteAnimations::default(),
         binds,
         cull,
     });
@@ -210,12 +213,16 @@ pub(super) fn write_animation_frames(
     pinned: Option<Res<PinnedTick>>,
     queue: Res<RenderQueue>,
 ) {
-    let sprites = &mut terrain.sprites;
     let ticks = match pinned {
         Some(pinned) => pinned.0 as f64,
         None => time.elapsed_secs_f64() * TICKS_PER_SECOND,
     };
-    advance_animations(sprites, ticks, &queue);
+    let Terrain {
+        sprites,
+        animations,
+        ..
+    } = &mut *terrain;
+    animations.advance(ticks, &sprites.frames, &queue);
 }
 
 pub(super) fn write_camera(
