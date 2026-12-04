@@ -1419,7 +1419,7 @@ mod tests {
             use crate::tests::beta_carver_table;
 
             let router = Arc::new(build_beta_router());
-            let (source, _) = crate::tests::beta_surface::build_beta_biome_source();
+            let (source, _) = crate::tests::beta::beta_surface::build_beta_biome_source();
             let source = Arc::new(source);
             let carved = FillContext {
                 y_sections: dimension_y_sections(&router, -64, 24),

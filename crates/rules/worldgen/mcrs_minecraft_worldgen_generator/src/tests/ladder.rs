@@ -1,5 +1,4 @@
 use super::corpus_ores::{one_biome_registry, ore_program, ore_tables};
-use super::structures::frozen_shared;
 use super::{
     biome_id, block_tags, blocks, build_beta_router, build_program_with, corpus_biomes,
     corpus_climate, corpus_features, one_step, test_registries,
@@ -9,6 +8,7 @@ use crate::stages::{ColumnGenerator, ColumnProgram, FillContext, dimension_y_sec
 use crate::staging::SectionData;
 use crate::structures::index::{BiomeLookup, StructureIndex};
 use crate::structures::live_sets;
+use crate::tests::structure::structures::frozen_shared;
 use crate::{BetaCaveBlockIds, ColumnBiomes, ColumnBlocks, SurfaceStates};
 use bevy_app::App;
 use fixedbitset::FixedBitSet;
@@ -64,7 +64,7 @@ impl Dimension {
 pub(super) fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
     let frozen = frozen_shared();
     let seed = STRUCTURE_SEED;
-    let (mut ctx, _) = super::trees::dimension_with(
+    let (mut ctx, _) = crate::tests::feature::trees::dimension_with(
         biome_id,
         |registry| {
             build_program_with(
@@ -119,16 +119,18 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
     let (source, registry, tables) = match consumer {
         Consumer::Structure { id, biome } => return structure_dimension(id, biome),
         Consumer::Tree => {
-            let (ctx, _) = super::trees::tree_dimension(TREE_BIOME, TREE_FEATURE, TREE_SEED);
+            let (ctx, _) =
+                crate::tests::feature::trees::tree_dimension(TREE_BIOME, TREE_FEATURE, TREE_SEED);
             return feature_dimension(ctx);
         }
         Consumer::Corpus => {
             let tables = Arc::new(super::corpus_generators::every_placed_feature());
-            let (ctx, _) = super::trees::dimension_over(CORPUS_BIOME, tables, CORPUS_SEED);
+            let (ctx, _) =
+                crate::tests::feature::trees::dimension_over(CORPUS_BIOME, tables, CORPUS_SEED);
             return feature_dimension(ctx);
         }
         Consumer::BetaOre => {
-            let (source, registry) = super::beta_surface::build_beta_biome_source();
+            let (source, registry) = crate::tests::beta::beta_surface::build_beta_biome_source();
             (Some(Arc::new(source)), registry, None)
         }
         Consumer::ModernOre => {

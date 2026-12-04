@@ -5,76 +5,87 @@
     clippy::unwrap_used,
     reason = "test support reports a failure by panicking"
 )]
-#[cfg(test)]
-mod base_height;
-#[cfg(test)]
-mod beta_biome_grid;
-#[cfg(test)]
-mod beta_cave_capture;
-#[cfg(test)]
-mod beta_ore_distribution;
-pub(crate) mod beta_surface;
-#[cfg(test)]
-mod beta_surface_capture;
-#[cfg(test)]
-mod biome_parity;
-#[cfg(test)]
-mod biome_upscale;
-#[cfg(test)]
-mod carving_pins;
-#[cfg(test)]
-mod carving_regions;
-#[cfg(test)]
-mod cell_census;
-#[cfg(test)]
-mod cell_fill;
+pub(crate) mod beta {
+    #[cfg(test)]
+    pub(crate) mod beta_biome_grid;
+    #[cfg(test)]
+    pub(crate) mod beta_cave_capture;
+    #[cfg(test)]
+    pub(crate) mod beta_ore_distribution;
+    pub(crate) mod beta_surface;
+    #[cfg(test)]
+    pub(crate) mod beta_surface_capture;
+    #[cfg(test)]
+    pub(crate) mod counting_rng;
+}
+pub(crate) mod carving {
+    #[cfg(test)]
+    pub(crate) mod carving_pins;
+    #[cfg(test)]
+    pub(crate) mod carving_regions;
+    #[cfg(test)]
+    pub(crate) mod cell_census;
+    #[cfg(test)]
+    pub(crate) mod cell_fill;
+    #[cfg(test)]
+    pub(crate) mod modern_carvers;
+}
+pub(crate) mod biome {
+    #[cfg(test)]
+    pub(crate) mod biome_parity;
+    #[cfg(test)]
+    pub(crate) mod biome_upscale;
+    #[cfg(test)]
+    pub(crate) mod end_columns;
+    #[cfg(test)]
+    pub(crate) mod ids;
+    #[cfg(test)]
+    pub(crate) mod multi_noise_biomes;
+    #[cfg(test)]
+    pub(crate) mod stored_biomes;
+}
+pub(crate) mod terrain {
+    #[cfg(test)]
+    pub(crate) mod base_height;
+    #[cfg(test)]
+    pub(crate) mod flat;
+    #[cfg(test)]
+    pub(crate) mod surface_parity;
+    #[cfg(test)]
+    pub(crate) mod surface_pins;
+}
+pub(crate) mod structure {
+    #[cfg(test)]
+    pub(crate) mod structure_geometry;
+    #[cfg(test)]
+    pub(crate) mod structure_index;
+    #[cfg(test)]
+    pub(crate) mod structure_layouts;
+    #[cfg(test)]
+    pub(crate) mod structure_pieces;
+    #[cfg(test)]
+    pub(crate) mod structure_sites;
+    pub(crate) mod structures;
+    #[cfg(test)]
+    pub(crate) mod template_manifest;
+    #[cfg(test)]
+    pub(crate) mod template_parity;
+    #[cfg(test)]
+    pub(crate) mod template_pins;
+}
+pub(crate) mod feature {
+    #[cfg(test)]
+    pub(crate) mod footprint;
+    #[cfg(test)]
+    pub(crate) mod modern_features;
+    #[cfg(test)]
+    pub(crate) mod rungs;
+    pub(crate) mod trees;
+}
 pub mod corpus_generators;
 pub mod corpus_ores;
-#[cfg(test)]
-mod counting_rng;
-#[cfg(test)]
-mod end_columns;
-#[cfg(test)]
-mod flat;
-#[cfg(test)]
-mod footprint;
-#[cfg(test)]
-mod ids;
 pub mod ladder;
-#[cfg(test)]
-mod modern_carvers;
-#[cfg(test)]
-mod modern_features;
-#[cfg(test)]
-mod multi_noise_biomes;
-#[cfg(test)]
-mod rungs;
-#[cfg(test)]
-#[cfg(test)]
-mod stored_biomes;
-#[cfg(test)]
-mod structure_geometry;
-#[cfg(test)]
-mod structure_index;
-#[cfg(test)]
-mod structure_layouts;
-#[cfg(test)]
-mod structure_pieces;
-#[cfg(test)]
-mod structure_sites;
-pub mod structures;
 pub mod surface;
-#[cfg(test)]
-mod surface_parity;
-#[cfg(test)]
-mod surface_pins;
-#[cfg(test)]
-mod template_manifest;
-#[cfg(test)]
-mod template_parity;
-#[cfg(test)]
-mod template_pins;
-pub mod trees;
 
 mod support;
 pub use support::*;
@@ -124,7 +135,7 @@ pub fn corpus_features() -> &'static LoadedFeatures {
             for_each_feature(feature, &mut |node| {
                 for id in node.templates() {
                     templates.entry(id.clone()).or_insert_with(|| {
-                        structures::template_file(id)
+                        structure::structures::template_file(id)
                             .unwrap_or_else(|| panic!("{id}: the template is not shipped"))
                             .into_owned()
                     });
