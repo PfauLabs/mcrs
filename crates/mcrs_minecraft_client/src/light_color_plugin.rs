@@ -1,7 +1,7 @@
-use bevy_app::{App, Plugin, PreUpdate};
-use bevy_asset::AssetServer;
-use bevy_asset::io::AssetSourceId;
-use bevy_ecs::prelude::*;
+use bevy::app::{App, Plugin, PreUpdate};
+use bevy::asset::AssetServer;
+use bevy::asset::io::AssetSourceId;
+use bevy::prelude::*;
 use mcrs_minecraft_assets::asset::read_json_corpus;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::Blocks;
@@ -28,13 +28,13 @@ impl Plugin for LightColorPlugin {
 
 fn read_corpus(asset_server: &AssetServer, directory: &str) -> Option<Vec<(String, Vec<u8>)>> {
     let Ok(source) = asset_server.get_source(AssetSourceId::Default) else {
-        tracing::error!(directory, "the default asset source is missing");
+        bevy::log::error!(directory, "the default asset source is missing");
         return None;
     };
     match read_json_corpus(source.reader(), directory) {
         Ok(files) => Some(files),
         Err(error) => {
-            tracing::error!(%error, directory, "the corpus does not read");
+            bevy::log::error!(%error, directory, "the corpus does not read");
             None
         }
     }
@@ -54,7 +54,7 @@ fn rebuild_light_colors(
     registries: Res<CurrentRegistries>,
 ) {
     let Some(tags) = registries.tags::<Block>() else {
-        tracing::error!(
+        bevy::log::error!(
             "the registries declare no block registry with its tags; light colours stay as they were"
         );
         return;
@@ -65,14 +65,14 @@ fn rebuild_light_colors(
     let colors = match LightColors::from_files(files, &blocks, &tags) {
         Ok(colors) => colors,
         Err(error) => {
-            tracing::error!(%error, "the light colours do not load; they stay as they were");
+            bevy::log::error!(%error, "the light colours do not load; they stay as they were");
             return;
         }
     };
     let coloured_states = (0..blocks.state_count())
         .filter(|&id| colors.light_type(VoxelId(id as u16)) != LightType::DEFAULT)
         .count();
-    tracing::info!(
+    bevy::log::info!(
         colours = colors.type_count() - 1,
         coloured_states,
         "loaded light colours"
@@ -100,10 +100,10 @@ fn rebuild_item_lights(
     let lights = match ItemLights::from_files(files, &blocks, &items, &registries) {
         Ok(lights) => lights,
         Err(error) => {
-            tracing::error!(%error, "the item lights do not load; they stay as they were");
+            bevy::log::error!(%error, "the item lights do not load; they stay as they were");
             return;
         }
     };
-    tracing::info!(items = lights.mapped_count(), "loaded item lights");
+    bevy::log::info!(items = lights.mapped_count(), "loaded item lights");
     commands.insert_resource(HeldItemLights(lights));
 }

@@ -22,7 +22,7 @@ use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
 
-use crate::container_menus;
+use super::container_menus;
 use crate::local_world::{self, InventoryScreen, LocalWorld};
 use crate::stacks::{self, AGREED, Entry, Item, Stack};
 

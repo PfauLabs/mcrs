@@ -57,6 +57,7 @@ pub mod hand_keys_plugin;
 #[cfg(not(target_family = "wasm"))]
 pub mod headless;
 pub mod input;
+pub mod light_color_plugin;
 pub mod light_volume;
 mod loader;
 pub mod local_player_body;
