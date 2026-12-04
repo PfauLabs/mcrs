@@ -11,7 +11,6 @@ use bevy::shader::ShaderCacheError;
 use mcrs_minecraft_mesh::block::Pass;
 use mcrs_minecraft_mesh::{DrawKind, Group, QuadFormat};
 
-use super::attachment::WORLD_IMAGE_FORMAT;
 use super::binds::Bindings;
 use super::descriptor::{common, descriptor};
 use super::gbuffer::{DeferredFrame, GBUFFER_FORMATS};
@@ -22,6 +21,7 @@ use super::shaders::Shaders;
 use super::shared_bindings::{gbuffer, present, transparency, transparent_gbuffer};
 use super::terrain::Terrain;
 use super::views::Variant;
+use super::world_image::WORLD_IMAGE_FORMAT;
 use super::{ImprovedTransparency, LightTint};
 
 pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;

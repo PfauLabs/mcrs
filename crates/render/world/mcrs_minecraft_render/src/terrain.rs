@@ -20,14 +20,12 @@ use super::frame_view::FrameView;
 use super::render_path::RenderPath;
 use super::shaders::Shaders;
 use super::shared_types::CameraUniform;
-use super::sprites::{Sprites, advance_animations};
+use super::sprites::{Sprites, TICKS_PER_SECOND, advance_animations};
 use super::staging::Staging;
 use super::texture;
 use super::{
     Brightness, Budget, Occlusion, PinnedTick, QuadCull, RenderDistance, TerrainBudget, WorldFog,
 };
-
-const TICKS_PER_SECOND: f64 = 20.0;
 
 #[derive(Resource)]
 pub struct Terrain {

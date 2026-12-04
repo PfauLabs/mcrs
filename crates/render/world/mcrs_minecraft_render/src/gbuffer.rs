@@ -3,11 +3,12 @@ use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 
-use crate::attachment::{WORLD_IMAGE_FORMAT, attachment, depth_view};
+use crate::attachment::{attachment, depth_view};
 use crate::shared_bindings::{gbuffer, present};
 use crate::shared_types::RECONSTRUCTION_SIZE;
 use crate::transparency_targets::TransparencyTargets;
 use crate::uniform_buffer;
+use crate::world_image::world_image;
 
 pub const GBUFFER_FORMATS: [TextureFormat; 3] = [
     TextureFormat::Rgba8Unorm,
@@ -117,10 +118,6 @@ fn size_of(depth: &ViewDepthStencilTexture) -> UVec2 {
 fn targets(size: UVec2, device: &RenderDevice) -> [TextureView; 3] {
     GBUFFER_FORMATS
         .map(|format| attachment("gbuffer", size, format, device).create_view(&default()))
-}
-
-fn world_image(size: UVec2, device: &RenderDevice) -> TextureView {
-    attachment("world image", size, WORLD_IMAGE_FORMAT, device).create_view(&default())
 }
 
 pub(crate) fn nearest_sampler(device: &RenderDevice) -> Sampler {

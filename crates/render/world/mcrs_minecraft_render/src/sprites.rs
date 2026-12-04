@@ -12,6 +12,8 @@ use super::words::{Staged, Words};
 use super::{Animation, Budget, SpriteEntry, SpriteUpload};
 use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 
+pub(crate) const TICKS_PER_SECOND: f64 = 20.0;
+
 const UNWRITTEN: AnimationFrame = AnimationFrame {
     layer: u32::MAX,
     next: u32::MAX,

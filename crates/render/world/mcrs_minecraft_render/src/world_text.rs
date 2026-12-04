@@ -12,7 +12,6 @@ use bevy::render::view::ViewDepthStencilTexture;
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
-use crate::attachment::WORLD_IMAGE_FORMAT;
 use crate::color_attachment::loaded;
 use crate::descriptor::descriptor;
 use crate::frame_view::FrameView;
@@ -21,6 +20,7 @@ use crate::gbuffer::DeferredFrame;
 use crate::shared_bindings::{world_text_textures, world_text_view};
 use crate::shared_types::{TEXT_FRAME_SIZE, TextFrame};
 use crate::terrain::Terrain;
+use crate::world_image::WORLD_IMAGE_FORMAT;
 use crate::{DEPTH_COMPARE, PassSlot, PassTimestamps, WorldPass};
 
 #[repr(C)]

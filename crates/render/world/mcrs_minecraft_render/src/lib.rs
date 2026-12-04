@@ -45,6 +45,7 @@ mod views;
 mod word_row_bits;
 mod words;
 mod world_fog;
+mod world_image;
 pub mod world_text;
 
 use std::sync::Arc;

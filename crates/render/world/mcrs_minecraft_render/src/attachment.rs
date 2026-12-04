@@ -2,8 +2,6 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
-pub(crate) const WORLD_IMAGE_FORMAT: TextureFormat = TextureFormat::Rgba8Unorm;
-
 pub(crate) fn attachment(
     label: &'static str,
     size: UVec2,

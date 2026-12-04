@@ -5,12 +5,12 @@ use bevy::render::renderer::{RenderContext, RenderDevice};
 use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
-use crate::attachment::WORLD_IMAGE_FORMAT;
 use crate::color_attachment::loaded;
 use crate::descriptor::descriptor;
 use crate::gbuffer::nearest_sampler;
 use crate::shared_bindings::show;
 use crate::terrain::Terrain;
+use crate::world_image::WORLD_IMAGE_FORMAT;
 
 #[derive(Resource)]
 pub struct DepthDisplay {
