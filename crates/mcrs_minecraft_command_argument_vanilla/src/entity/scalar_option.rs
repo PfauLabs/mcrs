@@ -1,7 +1,7 @@
-use crate::bounds::{is_negative, read_bounds};
-use crate::error::EntityError;
-use crate::option_key::Key;
-use crate::selector::{SORTS, SelectorResult, State, rewind};
+use super::bounds::{is_negative, read_bounds};
+use super::error::EntityError;
+use super::option_key::Key;
+use super::selector::{SORTS, SelectorResult, State, rewind};
 use mcrs_command::Reader;
 use mcrs_minecraft_command_argument::by_name;
 

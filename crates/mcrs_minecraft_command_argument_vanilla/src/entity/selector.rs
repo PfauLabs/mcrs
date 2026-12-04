@@ -1,7 +1,7 @@
-use crate::error::EntityError;
-use crate::invertible::Invertible;
-use crate::option_key::Key;
-use crate::options::read_options;
+use super::error::EntityError;
+use super::invertible::Invertible;
+use super::option_key::Key;
+use super::options::read_options;
 use mcrs_command::{Reader, StringValue, SyntaxError};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;

@@ -1,7 +1,7 @@
 use crate::mob_view::MobView;
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
-use mcrs_minecraft_command_argument_entity::{Candidate, EntityBounds};
+use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
 use mcrs_minecraft_command_engine::{CommandTargets, PlayerEntry, SourceState};
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;

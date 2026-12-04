@@ -1,8 +1,8 @@
-use crate::error::EntityError;
-use crate::invertible::{Invertible, read_negation};
-use crate::list_option::ListOption;
-use crate::options::read_options;
-use crate::selector::{SelectorResult, State, rewind};
+use super::error::EntityError;
+use super::invertible::{Invertible, read_negation};
+use super::list_option::ListOption;
+use super::options::read_options;
+use super::selector::{SelectorResult, State, rewind};
 use mcrs_command::{Reader, StringSpan};
 use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
 use mcrs_minecraft_entity::entity_type_keys::EntityType;

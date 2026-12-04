@@ -1,7 +1,7 @@
-use crate::error::EntityError;
-use crate::invertible::Invertible;
-use crate::option_key::KEYS;
-use crate::selector::{KINDS, Next, SORTS, Selector, SelectorResult, State, error, read_selector};
+use super::error::EntityError;
+use super::invertible::Invertible;
+use super::option_key::KEYS;
+use super::selector::{KINDS, Next, SORTS, Selector, SelectorResult, State, error, read_selector};
 use mcrs_command::{Argument, Reader, SuggestionBuilder, SuggestionText};
 use mcrs_minecraft_command::{
     Lookup, Source, prefixed_identifier_matches, suggest_prefixed, text_matches,

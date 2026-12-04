@@ -9,7 +9,7 @@ use mcrs_command::ArgumentHandle;
 use mcrs_minecraft_block::registry_keys::BLOCK;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_command_argument::{DimensionArgument, ResourceOrTag};
-use mcrs_minecraft_command_argument_entity::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, DimensionEntry, Modified, ModifyResult, SourceState,
 };

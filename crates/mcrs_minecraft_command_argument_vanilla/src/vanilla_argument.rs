@@ -1,3 +1,5 @@
+use crate::block::{BlockPredicateArgument, BlockStateArgument};
+use crate::entity::EntityArgument;
 use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
@@ -18,8 +20,6 @@ use mcrs_minecraft_command_argument::{
     ResourceLocationArgument, ResourceOrTagArgument,
 };
 use mcrs_minecraft_command_argument::{TimeArgument, TimeMarkerArgument, TimelineArgument};
-use mcrs_minecraft_command_argument_block::{BlockPredicateArgument, BlockStateArgument};
-use mcrs_minecraft_command_argument_entity::EntityArgument;
 use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, StringMode};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;

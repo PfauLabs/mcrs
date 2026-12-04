@@ -49,8 +49,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_command`: A command tree, a parser and suggestions that agree with Brigadier, without allocation on the parse
 - `mcrs_minecraft_command`: The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player
 - `mcrs_minecraft_command_argument`: The resource, keyword, coordinate, rotation, swizzle and time arguments
-- `mcrs_minecraft_command_argument_block`: The block predicate argument and its test of a block state
-- `mcrs_minecraft_command_argument_entity`: The entity selector argument and the search for the entities that a selector names
 - `mcrs_minecraft_command_argument_vanilla`: The vanilla argument set, its errors, its parsers on the wire and the client command tree
 - `mcrs_minecraft_command_engine`: The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world
 - `mcrs_minecraft_command_registry`: The registries and the block table that a host lends to the command arguments

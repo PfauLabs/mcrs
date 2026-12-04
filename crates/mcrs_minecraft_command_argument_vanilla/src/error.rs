@@ -1,11 +1,11 @@
+use crate::block::BlockError;
+use crate::entity::EntityError;
 use core::fmt;
 use mcrs_command::SyntaxError;
 use mcrs_minecraft_command::{ErrorText, ResourceError, snbt_text};
 use mcrs_minecraft_command_argument::CoordinatesError;
 use mcrs_minecraft_command_argument::KeywordError;
 use mcrs_minecraft_command_argument::TimeError;
-use mcrs_minecraft_command_argument_block::BlockError;
-use mcrs_minecraft_command_argument_entity::EntityError;
 use mcrs_minecraft_nbt_path::NbtPathError;
 use mcrs_minecraft_snbt::SnbtError;
 use mcrs_minecraft_text::{IntoText, Text};

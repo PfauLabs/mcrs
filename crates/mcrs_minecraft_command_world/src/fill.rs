@@ -4,7 +4,7 @@ use mcrs_command::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::{BlockPosArgument, Coordinates, block_floor};
-use mcrs_minecraft_command_argument_block::BlockStateArgument;
+use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };

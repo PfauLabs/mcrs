@@ -1,11 +1,20 @@
+mod block;
 mod client;
+mod entity;
 mod error;
 mod nbt_compound_argument;
 mod nbt_path_argument;
 mod vanilla_argument;
 mod vanilla_lookup;
 
+pub use block::{
+    BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument, BlockStateArgument,
+    BlockStateInput, BlockSubject,
+};
 pub use client::{ClientArgument, ClientGraph, SuggestionType, TreeError, client_tree};
+pub use entity::{
+    Candidate, EntityArgument, EntityBounds, EntityError, Selector, SelectorKind, Target,
+};
 pub use error::{ArgumentError, CommandSyntaxError};
 pub use nbt_compound_argument::{NbtCompoundArgument, NbtCompoundText};
 pub use nbt_path_argument::{NbtPathArgument, NbtPathValue};

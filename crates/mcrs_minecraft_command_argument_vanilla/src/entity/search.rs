@@ -1,7 +1,7 @@
-use crate::error::EntityError;
-use crate::list_option::ListOption;
-use crate::options::read_options;
-use crate::selector::{Order, Selector, SelectorKind, State, Target};
+use super::error::EntityError;
+use super::list_option::ListOption;
+use super::options::read_options;
+use super::selector::{Order, Selector, SelectorKind, State, Target};
 use glam::DVec3;
 use mcrs_command::Span;
 use mcrs_command::{Reader, eq_ignore_case};

@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperties, BlockProperty, PropertyValue};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source, error_message};
 use mcrs_minecraft_command_argument::ResourceOrTag;
-use mcrs_minecraft_command_argument_block::{
+use mcrs_minecraft_command_argument_vanilla::{
     BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument,
 };
 use mcrs_minecraft_resource::ResourceLocation;

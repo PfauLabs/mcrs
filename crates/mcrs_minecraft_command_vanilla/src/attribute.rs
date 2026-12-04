@@ -5,7 +5,7 @@ use bevy_ecs::prelude::*;
 use mcrs_command::{ArgumentHandle, BuildError, DoubleArgument, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
-use mcrs_minecraft_command_argument_entity::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
     Worlds,

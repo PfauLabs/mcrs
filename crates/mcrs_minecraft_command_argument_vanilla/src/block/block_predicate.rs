@@ -1,5 +1,5 @@
-use crate::block_lookup::BlockLookup;
-use crate::error::{BlockError, BlockSubject};
+use super::block_lookup::BlockLookup;
+use super::error::{BlockError, BlockSubject};
 use mcrs_command::{Argument, Reader, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};

@@ -1,6 +1,6 @@
-use crate::block_lookup::BlockLookup;
-use crate::block_predicate::{BlockPredicate, BlockPredicateArgument, Stage, read};
-use crate::error::BlockError;
+use super::block_lookup::BlockLookup;
+use super::block_predicate::{BlockPredicate, BlockPredicateArgument, Stage, read};
+use super::error::BlockError;
 use mcrs_command::{Argument, Reader, SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command::Source;

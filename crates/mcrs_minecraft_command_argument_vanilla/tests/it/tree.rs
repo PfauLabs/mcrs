@@ -4,8 +4,7 @@ use mcrs_minecraft_command::{
     CommandLevel, PermissionCheck, PlayerTree, player_tree, suggestion_reply,
 };
 use mcrs_minecraft_command_argument::GameModeArgument;
-use mcrs_minecraft_command_argument_entity::EntityArgument;
-use mcrs_minecraft_command_argument_vanilla::{VanillaArgument, VanillaGraph};
+use mcrs_minecraft_command_argument_vanilla::{EntityArgument, VanillaArgument, VanillaGraph};
 use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, ParserProperties};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundCommands;

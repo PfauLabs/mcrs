@@ -1,5 +1,5 @@
-use crate::block_lookup::BlockLookup;
-use crate::block_predicate::{BlockPredicateArgument, Stage, entries, read};
+use super::block_lookup::BlockLookup;
+use super::block_predicate::{BlockPredicateArgument, Stage, entries, read};
 use mcrs_command::{
     Reader, StringValue, SuggestionBuilder, SuggestionText, starts_with_ignore_case,
 };

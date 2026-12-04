@@ -1,11 +1,8 @@
 use crate::entity::{Mob, world};
 use crate::{OP, read};
 use mcrs_command::{Suggestion, SuggestionBuilder};
-use mcrs_minecraft_command_argument_entity::EntityArgument;
-use mcrs_test_alloc::{CountingAllocator, allocations};
-
-#[global_allocator]
-static GLOBAL: CountingAllocator = CountingAllocator;
+use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_test_alloc::allocations;
 
 #[test]
 fn a_warm_read_search_and_suggestion_of_a_selector_allocates_nothing() {

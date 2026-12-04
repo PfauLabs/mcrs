@@ -3,7 +3,7 @@ use glam::DVec3;
 use mcrs_command::Span;
 use mcrs_command::{LibraryError, StringSpan, SuggestionBuilder, SuggestionList, SyntaxError};
 use mcrs_minecraft_command::{ErrorText, Source};
-use mcrs_minecraft_command_argument_entity::{
+use mcrs_minecraft_command_argument_vanilla::{
     Candidate, EntityArgument, EntityBounds, EntityError, Target,
 };
 use mcrs_minecraft_entity::entity_type_keys::EntityType;

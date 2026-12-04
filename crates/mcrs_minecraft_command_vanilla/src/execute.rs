@@ -11,8 +11,7 @@ use mcrs_minecraft_command_argument::{
     BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
 };
 use mcrs_minecraft_command_argument::{DimensionArgument, EntityAnchorArgument, HeightmapArgument};
-use mcrs_minecraft_command_argument_block::BlockPredicateArgument;
-use mcrs_minecraft_command_argument_entity::EntityArgument;
+use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, CommandTargets, Feedback,
     Modified, ModifyResult, SourceState,

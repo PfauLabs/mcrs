@@ -4515,7 +4515,6 @@ dependencies = [
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
- "mcrs_minecraft_command_argument_block",
  "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_item",
@@ -4884,7 +4883,6 @@ dependencies = [
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
- "mcrs_minecraft_command_argument_block",
  "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_registry",
  "mcrs_minecraft_core",
@@ -4974,63 +4972,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_command_argument_block"
-version = "0.5.8"
-dependencies = [
- "mcrs_command",
- "mcrs_minecraft_block",
- "mcrs_minecraft_command",
- "mcrs_minecraft_command_argument",
- "mcrs_minecraft_nbt",
- "mcrs_minecraft_resource",
- "mcrs_minecraft_snbt",
- "mcrs_minecraft_text",
- "mcrs_test_alloc",
- "mcrs_voxel",
-]
-
-[[package]]
-name = "mcrs_minecraft_command_argument_entity"
+name = "mcrs_minecraft_command_argument_vanilla"
 version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_command",
- "mcrs_minecraft_command",
- "mcrs_minecraft_command_argument",
- "mcrs_minecraft_entity",
- "mcrs_minecraft_game_mode",
- "mcrs_minecraft_loot",
- "mcrs_minecraft_numeric",
- "mcrs_minecraft_resource",
- "mcrs_minecraft_snbt",
- "mcrs_minecraft_text",
- "mcrs_minecraft_value_provider",
- "mcrs_test_alloc",
- "uuid",
-]
-
-[[package]]
-name = "mcrs_minecraft_command_argument_vanilla"
-version = "0.5.8"
-dependencies = [
- "mcrs_command",
  "mcrs_minecraft_block",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
- "mcrs_minecraft_command_argument_block",
- "mcrs_minecraft_command_argument_entity",
  "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_entity",
+ "mcrs_minecraft_game_mode",
  "mcrs_minecraft_keys",
+ "mcrs_minecraft_loot",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
+ "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_value_provider",
  "mcrs_minecraft_wire",
+ "mcrs_test_alloc",
+ "mcrs_voxel",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -5099,8 +5068,6 @@ dependencies = [
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
- "mcrs_minecraft_command_argument_block",
- "mcrs_minecraft_command_argument_entity",
  "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_engine",
  "mcrs_minecraft_command_registry",
@@ -5157,7 +5124,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
- "mcrs_minecraft_command_argument_block",
+ "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_engine",
  "mcrs_minecraft_command_vanilla",
  "mcrs_minecraft_engine_edge",

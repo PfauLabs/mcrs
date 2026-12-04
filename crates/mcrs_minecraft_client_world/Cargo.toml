@@ -24,7 +24,6 @@ mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument.workspace = true
-mcrs_minecraft_command_argument_block.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_command_registry.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }

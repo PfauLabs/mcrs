@@ -1,9 +1,6 @@
 use crate::block::{read, suggest_block};
 use mcrs_command::Suggestion;
-use mcrs_test_alloc::{CountingAllocator, allocations};
-
-#[global_allocator]
-static GLOBAL: CountingAllocator = CountingAllocator;
+use mcrs_test_alloc::allocations;
 
 #[test]
 fn a_warm_read_and_suggestion_of_a_block_predicate_allocates_nothing() {

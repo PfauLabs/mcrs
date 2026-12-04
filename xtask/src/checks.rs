@@ -54,7 +54,7 @@ const NO_STD_PACKAGES: [&str; 23] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 148] = [
+const NO_BEVY_PACKAGES: [&str; 146] = [
     "mcrs_command",
     "mcrs_engine_cell",
     "mcrs_engine_link",
@@ -94,8 +94,6 @@ const NO_BEVY_PACKAGES: [&str; 148] = [
     "mcrs_minecraft_collision_table",
     "mcrs_minecraft_command",
     "mcrs_minecraft_command_argument",
-    "mcrs_minecraft_command_argument_block",
-    "mcrs_minecraft_command_argument_entity",
     "mcrs_minecraft_command_argument_vanilla",
     "mcrs_minecraft_command_registry",
     "mcrs_minecraft_command_tree",

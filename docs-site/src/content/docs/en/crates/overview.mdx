@@ -68,8 +68,6 @@ sources:
   - crates/mcrs_minecraft_collision_table/Cargo.toml
   - crates/mcrs_minecraft_command/Cargo.toml
   - crates/mcrs_minecraft_command_argument/Cargo.toml
-  - crates/mcrs_minecraft_command_argument_block/Cargo.toml
-  - crates/mcrs_minecraft_command_argument_entity/Cargo.toml
   - crates/mcrs_minecraft_command_argument_vanilla/Cargo.toml
   - crates/mcrs_minecraft_command_engine/Cargo.toml
   - crates/mcrs_minecraft_command_registry/Cargo.toml
@@ -379,8 +377,6 @@ The original `mcrs_minecraft_engine` now assembles `EnginePlugin` and the code b
 | `mcrs_minecraft_collision_table` | Builds the collision table of the physics kernel from the block definitions and the block tags | yes | - | - |
 | `mcrs_minecraft_command` | The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player | yes | - | - |
 | `mcrs_minecraft_command_argument` | The resource, keyword, coordinate, rotation, swizzle and time arguments | yes | - | - |
-| `mcrs_minecraft_command_argument_block` | The block predicate argument and its test of a block state | yes | - | - |
-| `mcrs_minecraft_command_argument_entity` | The entity selector argument and the search for the entities that a selector names | yes | - | - |
 | `mcrs_minecraft_command_argument_vanilla` | The vanilla argument set, its errors, its parsers on the wire and the client command tree | yes | - | - |
 | `mcrs_minecraft_command_registry` | The registries and the block table that a host lends to the command arguments | yes | - | - |
 | `mcrs_minecraft_command_tree` | The nodes of the command tree that the commands packet carries | yes | - | - |
