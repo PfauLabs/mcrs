@@ -6,7 +6,8 @@ use wgpu::{
     Sampler, ShaderStages, TextureView,
 };
 
-use crate::entity_gpu::Binds;
+use crate::binds::Binds;
+use crate::draw_tables::DrawTables;
 use crate::entity_views::EntityViews;
 use crate::figure_targets::FigureTargets;
 use crate::figure_view::FigureFrame;
@@ -147,12 +148,6 @@ fn lightmap_bind(
             ],
         }),
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct DrawTables {
-    pub(crate) models: usize,
-    pub(crate) variants: usize,
 }
 
 pub(crate) fn figure_uniform(

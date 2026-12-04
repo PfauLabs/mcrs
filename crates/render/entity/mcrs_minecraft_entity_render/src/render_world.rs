@@ -12,8 +12,10 @@ use mcrs_minecraft_render::{
     Terrain, TerrainShade,
 };
 
+use crate::capacities::Capacities;
+use crate::draw_targets::DrawTargets;
 use crate::entity_assets::EntityAssets;
-use crate::entity_gpu::{Capacities, DrawTargets, EntityGpu, PassQueries};
+use crate::entity_gpu::{EntityGpu, PassQueries};
 use crate::entity_library::EntityLibrary;
 use crate::figure_targets::FigureTargets;
 use crate::figure_view::{FigureFrame, FigureView};

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ops::Range;
 
 use bevy::log::warn;
@@ -26,9 +26,15 @@ impl EntityAssets {
         let mut assets = Self::default();
         let mut identifiers: BTreeSet<String> = BTreeSet::new();
         for registry in &VARIANT_REGISTRIES {
-            (registry.add)(registries, registry, &mut assets, &mut identifiers);
+            (registry.add)(
+                registries,
+                registry,
+                &mut assets.variants,
+                &mut assets.default_variants,
+                &mut identifiers,
+            );
         }
-        add_equipment(resources, &mut assets, &mut identifiers);
+        add_equipment(resources, &mut assets.equipment_textures, &mut identifiers);
         for entity in &pack.entities {
             identifiers.extend(
                 entity
@@ -50,7 +56,7 @@ impl EntityAssets {
         array_layers: u32,
     ) {
         textures.extend(skin_textures());
-        add_kinds(&pack, self);
+        add_kinds(&pack, &mut self.kinds, &mut self.radii);
         self.library = EntityLibrary::build(
             &pack.sources(),
             &textures,
@@ -88,7 +94,7 @@ struct EquipmentLayer {
 
 fn add_equipment(
     resources: &ResourceSet,
-    assets: &mut EntityAssets,
+    equipment_textures: &mut HashMap<(String, String), String>,
     identifiers: &mut BTreeSet<String>,
 ) {
     for (asset, bytes) in resources.entries("equipment", "json") {
@@ -113,9 +119,7 @@ fn add_equipment(
                 location.path()
             );
             identifiers.insert(identifier.clone());
-            assets
-                .equipment_textures
-                .insert((asset.clone(), layer), identifier);
+            equipment_textures.insert((asset.clone(), layer), identifier);
         }
     }
 }
@@ -152,15 +156,15 @@ fn textures(resources: &ResourceSet, identifiers: BTreeSet<String>) -> Vec<Textu
     textures
 }
 
-fn add_kinds(pack: &EntityPack, assets: &mut EntityAssets) {
-    assets.radii = pack
+fn add_kinds(pack: &EntityPack, kinds: &mut HashMap<EntityType, usize>, radii: &mut Vec<f32>) {
+    *radii = pack
         .entities
         .iter()
         .enumerate()
         .map(|(index, entity)| {
             let kind = EntityType::read(&entity.resources.identifier);
             if let Some(kind) = kind {
-                assets.kinds.insert(kind, index);
+                kinds.insert(kind, index);
             }
             let (width, height) = kind
                 .and_then(EntityTypeData::of)

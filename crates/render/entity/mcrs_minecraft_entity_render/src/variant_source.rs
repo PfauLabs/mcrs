@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity::variant::PigModel;
@@ -7,7 +7,7 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocation, ResourceLocationBuf};
 use mcrs_molang::string_hash;
 
-use crate::entity_assets::{EntityAssets, VariantInfo, VariantKey};
+use crate::entity_assets::{VariantInfo, VariantKey};
 use crate::frame_queries::VariantEntry;
 
 pub(crate) trait VariantSource: RegistryValue + 'static {
@@ -49,7 +49,13 @@ impl VariantSource for FrogVariantFile {
 pub(crate) struct VariantRegistry {
     pub(crate) kind: EntityType,
     pub(crate) default: &'static str,
-    pub(crate) add: fn(&Registries, &VariantRegistry, &mut EntityAssets, &mut BTreeSet<String>),
+    pub(crate) add: fn(
+        &Registries,
+        &VariantRegistry,
+        &mut HashMap<VariantKey, VariantInfo>,
+        &mut HashMap<EntityType, u16>,
+        &mut BTreeSet<String>,
+    ),
 }
 
 pub(crate) const VARIANT_REGISTRIES: [VariantRegistry; 2] = [
@@ -68,7 +74,8 @@ pub(crate) const VARIANT_REGISTRIES: [VariantRegistry; 2] = [
 fn add_variants<V: VariantSource>(
     registries: &Registries,
     registry: &VariantRegistry,
-    assets: &mut EntityAssets,
+    variants: &mut HashMap<VariantKey, VariantInfo>,
+    default_variants: &mut HashMap<EntityType, u16>,
     identifiers: &mut BTreeSet<String>,
 ) {
     let Some(entries) = registries.registry::<V>() else {
@@ -92,11 +99,11 @@ fn add_variants<V: VariantSource>(
             kind: registry.kind,
             number: id.number(),
         };
-        assets.variants.insert(key, info);
+        variants.insert(key, info);
     }
     let default = ResourceLocation::read(registry.default)
         .ok()
         .and_then(|name| entries.by_name(name))
         .map_or(0, mcrs_minecraft_resource::Id::number);
-    assets.default_variants.insert(registry.kind, default);
+    default_variants.insert(registry.kind, default);
 }

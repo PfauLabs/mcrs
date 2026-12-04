@@ -8,9 +8,9 @@ use wgpu::{
     TextureFormat,
 };
 
-use crate::entity_gpu::DrawTargets;
+use crate::draw_tables::DrawTables;
+use crate::draw_targets::DrawTargets;
 use crate::entity_library::{EntityLibrary, MAX_ARRAYS};
-use crate::figure_gpu::DrawTables;
 use crate::figure_targets::FigureTargets;
 use crate::gpu_layouts::Layouts;
 use crate::impostor_frame::{

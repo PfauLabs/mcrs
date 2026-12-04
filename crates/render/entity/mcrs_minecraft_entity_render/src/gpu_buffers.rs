@@ -1,7 +1,7 @@
 use wgpu::util::DeviceExt;
 use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoder, Device};
 
-use crate::entity_gpu::Capacities;
+use crate::capacities::Capacities;
 use crate::entity_library::{EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS};
 use crate::frame_uniform::FrameUniform;
 use crate::records::{CullRecord, InputRecord, ScatterEntry, StateRecord, TickRecord};

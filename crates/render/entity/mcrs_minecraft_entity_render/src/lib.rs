@@ -1,7 +1,11 @@
 #![recursion_limit = "256"]
 
+mod binds;
+mod capacities;
 mod counts_readback;
 mod cpu_inputs;
+mod draw_tables;
+mod draw_targets;
 mod entity_assets;
 mod entity_assets_build;
 mod entity_gpu;
@@ -34,10 +38,12 @@ mod slot_upload;
 mod test_entity;
 mod variant_source;
 
+pub use capacities::Capacities;
 pub use counts_readback::EntityFrameCounts;
 pub use cpu_inputs::input_record;
+pub use draw_targets::DrawTargets;
 pub use entity_assets::{EntityAssets, VariantInfo, VariantKey};
-pub use entity_gpu::{Capacities, ComputePass, DrawTargets, EntityGpu, PassQueries};
+pub use entity_gpu::{ComputePass, EntityGpu, PassQueries};
 pub use entity_library::{
     DefinitionSource, DefinitionTables, EntityLibrary, TextureArray, TextureImage, VariantRecord,
 };

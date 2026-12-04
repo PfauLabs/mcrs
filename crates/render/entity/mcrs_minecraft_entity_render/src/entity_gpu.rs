@@ -1,51 +1,24 @@
 use wgpu::{
-    BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferDescriptor,
-    BufferUsages, CommandEncoder, ComputePassDescriptor, ComputePassTimestampWrites, Device, Queue,
-    RenderPass, TextureFormat,
+    BindGroup, Buffer, BufferDescriptor, BufferUsages, CommandEncoder, ComputePassDescriptor,
+    ComputePassTimestampWrites, Device, Queue, RenderPass,
 };
 
+use crate::binds::Binds;
+use crate::capacities::Capacities;
 use crate::counts_readback::{CountsReadback, EntityFrameCounts};
+use crate::draw_tables::DrawTables;
+use crate::draw_targets::DrawTargets;
 use crate::entity_library::{EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS, VariantRecord};
-use crate::figure_gpu::{DrawTables, FIGURE_RIGS, FigureGpu, figure_uniform};
+use crate::figure_gpu::{FIGURE_RIGS, FigureGpu, figure_uniform};
 use crate::figure_targets::FigureTargets;
 use crate::figure_view::FigureFrame;
 use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers, impostor_draws, impostor_list};
-use crate::gpu_layouts::{ARGS, CULL, DRAW, EXPAND, Layouts, POSE, PREPARE, SCATTER, Slot};
+use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{Pipelines, texture_arrays};
 use crate::impostor_atlas::{BakeResources, ImpostorAtlas};
 use crate::records::{CullRecord, InputRecord, ScatterEntry, StateRecord};
 use crate::slot_upload::SlotUpload;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Capacities {
-    pub full_rigs: u32,
-    pub bones: u32,
-    pub faces: u32,
-}
-
-impl Capacities {
-    #[must_use]
-    pub fn for_cap(library: &EntityLibrary, full_rigs: u32) -> Self {
-        let bones = library
-            .definitions
-            .iter()
-            .map(|definition| definition.max_bones)
-            .max()
-            .unwrap_or(1);
-        let lanes = library
-            .definitions
-            .iter()
-            .map(|definition| definition.expand_lanes)
-            .max()
-            .unwrap_or(1);
-        Self {
-            full_rigs,
-            bones: full_rigs.saturating_mul(bones),
-            faces: full_rigs.saturating_mul(lanes).saturating_mul(3),
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct PassQueries<'a> {
@@ -95,13 +68,6 @@ pub struct EntityGpu {
     models: usize,
     figure_capacities: Capacities,
     figure: Option<FigureGpu>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DrawTargets {
-    pub colors: [TextureFormat; 3],
-    pub depth: TextureFormat,
-    pub depth_compare: wgpu::CompareFunction,
 }
 
 impl EntityGpu {
@@ -580,88 +546,5 @@ impl EntityGpu {
 
     fn draw_base(&self) -> u64 {
         self.pipelines.definitions.len().max(1) as u64 * 24
-    }
-}
-
-pub(crate) struct Binds {
-    scatter: BindGroup,
-    cull: BindGroup,
-    pose: BindGroup,
-    expand: BindGroup,
-    prepare: BindGroup,
-    args: BindGroup,
-    pub(crate) draw: BindGroup,
-    impostor: BindGroup,
-}
-
-impl Binds {
-    fn new(
-        device: &Device,
-        layouts: &Layouts,
-        s: &SlotBuffers,
-        st: &StaticBuffers,
-        f: &FrameBuffers,
-        atlas: &ImpostorAtlas,
-        hiz: &wgpu::TextureView,
-    ) -> Self {
-        let buffers: [(u32, &Buffer); 22] = [
-            (0, &f.uniform),
-            (1, &s.ticks),
-            (3, &s.tick_of_record),
-            (4, &s.culls),
-            (5, &s.states),
-            (6, &s.inputs),
-            (8, &st.models),
-            (9, &st.bones),
-            (10, &st.cuboids),
-            (11, &f.visible),
-            (12, &f.bone_matrices),
-            (13, &f.instances),
-            (14, &f.faces),
-            (15, &f.counters),
-            (16, &f.indirect),
-            (17, &f.scatter),
-            (19, &st.variants),
-            (20, &st.cutout),
-            (21, &f.impostors),
-            (22, &atlas.pairs),
-            (24, &f.impostor_draws),
-            (25, &atlas.covers),
-        ];
-        let bind = |label: &str, layout: &BindGroupLayout, bindings: &[(u32, Slot)]| {
-            let entries: Vec<BindGroupEntry<'_>> = bindings
-                .iter()
-                .filter_map(|&(binding, slot)| {
-                    let resource = match slot {
-                        Slot::Pyramid => BindingResource::TextureView(hiz),
-                        _ => buffers
-                            .iter()
-                            .find(|(at, _)| *at == binding)?
-                            .1
-                            .as_entire_binding(),
-                    };
-                    Some(BindGroupEntry { binding, resource })
-                })
-                .collect();
-            device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some(label),
-                layout,
-                entries: &entries,
-            })
-        };
-        Self {
-            scatter: bind("entity scatter", &layouts.scatter, &SCATTER),
-            cull: bind("entity cull", &layouts.cull, &CULL),
-            pose: bind("entity pose", &layouts.pose, &POSE),
-            expand: bind("entity expand", &layouts.expand, &EXPAND),
-            prepare: bind("entity impostor prepare", &layouts.prepare, &PREPARE),
-            args: bind("entity args", &layouts.args, &ARGS),
-            draw: bind("entity draw", &layouts.draw, &DRAW),
-            impostor: bind(
-                "entity impostor",
-                &layouts.impostor,
-                &[(0, Slot::Frame), (24, Slot::Storage { read_only: true })],
-            ),
-        }
     }
 }
