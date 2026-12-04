@@ -181,7 +181,11 @@ pub fn material_biomes(
     let tags = registries.tags::<Biome>();
     move |set: &KeySet<Biome>| {
         let set = IdSet::<Biome>::resolve(set.clone(), registries).ok()?;
-        Some(set.ids(tags.as_ref()?).map(|id| id.number()).collect())
+        Some(
+            set.ids(tags.as_ref()?)
+                .map(mcrs_minecraft_resource::Id::number)
+                .collect(),
+        )
     }
 }
 

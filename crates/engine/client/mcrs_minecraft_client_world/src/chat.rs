@@ -134,7 +134,9 @@ impl Lookup for ClientLookup<'_> {
     }
 
     fn dimensions(&self) -> impl Iterator<Item = &str> {
-        self.dimensions.iter().map(|key| key.as_str())
+        self.dimensions
+            .iter()
+            .map(mcrs_minecraft_resource::ResourceKeyBuf::as_str)
     }
 
     fn tag_entries(

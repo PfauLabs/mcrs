@@ -80,7 +80,7 @@ pub fn cell_worlds(app: &mut App, label: Entity) -> Vec<&mut World> {
         .resource_mut::<DimCells>()
         .into_inner()
         .cell_sub_apps_mut(label)
-        .map(|sub_app| sub_app.world_mut())
+        .map(bevy_app::SubApp::world_mut)
         .collect()
 }
 

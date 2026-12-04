@@ -153,7 +153,7 @@ impl SlotStack {
                     .components
                     .added
                     .iter()
-                    .map(|value| value.kind())
+                    .map(mcrs_minecraft_protocol_game::item::ItemComponentValue::kind)
                     .collect(),
                 removed: stack.components.removed.clone(),
             },

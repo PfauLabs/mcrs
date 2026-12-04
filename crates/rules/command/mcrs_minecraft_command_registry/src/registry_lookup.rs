@@ -173,7 +173,7 @@ impl<'a> RegistryLookup<'a> {
         self.registries
             .and_then(|registries| registries.registry::<Timeline>())
             .into_iter()
-            .flat_map(|timelines| timelines.iter())
+            .flat_map(mcrs_minecraft_registries::Registry::iter)
             .filter(move |(_, _, timeline)| Some(timeline.clock) == clock)
             .map(|(_, name, timeline)| (name, timeline))
     }

@@ -462,7 +462,10 @@ fn suggestions_follow_the_stage_the_read_reached() {
             suggestions(input),
             (
                 Span::new(start, input.len()),
-                expected.iter().map(|text| text.to_string()).collect()
+                expected
+                    .iter()
+                    .map(std::string::ToString::to_string)
+                    .collect()
             ),
             "{input}"
         );

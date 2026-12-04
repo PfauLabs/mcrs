@@ -1,7 +1,7 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{WidgetKind, Widgets};
+use mcrs_minecraft_client_widget::{Widget, WidgetKind, Widgets};
 use mcrs_minecraft_client_world::world_list::WorldList;
 use mcrs_minecraft_save::WorldSummary;
 
@@ -120,7 +120,7 @@ pub(crate) fn project_world_rows(
 }
 
 fn list_rows(widgets: &Widgets) -> Option<(usize, Option<usize>)> {
-    match widgets.get(LIST).map(|widget| widget.kind()) {
+    match widgets.get(LIST).map(Widget::kind) {
         Some(WidgetKind::SelectionList(list)) => Some((list.rows(), list.selected())),
         _ => None,
     }

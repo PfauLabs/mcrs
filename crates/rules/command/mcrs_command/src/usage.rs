@@ -18,7 +18,7 @@ pub enum UsageDepth {
 
 impl<A, R, H> Graph<A, R, H> {
     pub fn write_usage_text(&self, node: NodeId, out: &mut String) {
-        match self.node(node).map(|node| node.kind()) {
+        match self.node(node).map(super::node::Node::kind) {
             Some(NodeKind::Literal(name)) => out.push_str(name),
             Some(NodeKind::Argument { name, .. }) => {
                 out.push('<');

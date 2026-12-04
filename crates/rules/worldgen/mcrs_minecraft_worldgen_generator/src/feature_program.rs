@@ -332,10 +332,10 @@ fn compile_steps(
     for (step, features) in tables.features.steps.iter().enumerate() {
         let mut compiled = Vec::with_capacity(features.len());
         for (index, feature) in features.iter().enumerate() {
-            let name = feature
-                .id
-                .as_ref()
-                .map_or_else(|| format!("step {step} index {index}"), |id| id.to_string());
+            let name = feature.id.as_ref().map_or_else(
+                || format!("step {step} index {index}"),
+                std::string::ToString::to_string,
+            );
             match compile_placed(&feature.placed, trees, resolver, corpus) {
                 Ok(nested) => compiled.push(nested),
                 Err(error) if error.is_unsupported() => {

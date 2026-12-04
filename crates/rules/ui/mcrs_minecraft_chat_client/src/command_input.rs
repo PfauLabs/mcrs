@@ -414,7 +414,7 @@ impl CommandInput {
         let children = cx
             .tree
             .node(parent)
-            .map(|node| node.children())
+            .map(mcrs_command::Node::children)
             .unwrap_or_default();
         let mut local = mcrs_command::recycle(mem::take(&mut self.local));
         let mut needs_server = false;

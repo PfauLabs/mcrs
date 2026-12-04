@@ -41,7 +41,7 @@ impl<H: Copy> Chain<H> {
             let node = context.last().and_then(|(node, _)| graph.node(node));
             Stage {
                 modifier: node.and_then(|node| node.modifier().copied()),
-                forks: node.is_some_and(|node| node.forks()),
+                forks: node.is_some_and(super::node::Node::forks),
                 command: node.and_then(|node| node.command().copied()),
             }
         });

@@ -160,7 +160,10 @@ fn a_chain_runs_each_stage_over_the_whole_list_and_reports_only_outside_a_fork()
     for (line, source, end, log) in cases {
         assert_eq!(
             run(line, source, unlimited),
-            (end, log.iter().map(|s| s.to_string()).collect()),
+            (
+                end,
+                log.iter().map(std::string::ToString::to_string).collect()
+            ),
             "{line}"
         );
     }
@@ -206,7 +209,10 @@ fn the_fork_and_sequence_limits_stop_the_chain() {
     for (line, limits, end, log) in cases {
         assert_eq!(
             run(line, 1, limits),
-            (end, log.iter().map(|s| s.to_string()).collect()),
+            (
+                end,
+                log.iter().map(std::string::ToString::to_string).collect()
+            ),
             "{line} {limits:?}"
         );
     }

@@ -500,7 +500,7 @@ mod tests {
             (&["creative-tabs"], true),
             (&["creative-tabs", "--allow-dirty"], false),
         ] {
-            let parsed = command(args.iter().map(|arg| arg.to_string()).collect());
+            let parsed = command(args.iter().map(std::string::ToString::to_string).collect());
             assert_eq!(
                 matches!(
                     parsed,
@@ -524,7 +524,7 @@ mod tests {
             (&["beard", "surface"], None),
             (&["--all", "beard"], None),
         ] {
-            let args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+            let args: Vec<String> = args.iter().map(std::string::ToString::to_string).collect();
             let target = recapture_target(&args);
             assert_eq!(target, expected, "{args:?}");
             let invoked = command(

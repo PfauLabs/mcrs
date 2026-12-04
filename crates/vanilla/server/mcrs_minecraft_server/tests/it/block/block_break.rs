@@ -243,7 +243,7 @@ fn section_entry(update: &PacketPayload, pos: BlockPos) -> Option<u16> {
         .find(|entry| {
             (entry.off_x(), entry.off_y(), entry.off_z()) == (local.x(), local.y(), local.z())
         })
-        .map(|entry| entry.block_state())
+        .map(mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry::block_state)
 }
 
 fn describe(payload: &PacketPayload, pos: BlockPos) -> Option<String> {

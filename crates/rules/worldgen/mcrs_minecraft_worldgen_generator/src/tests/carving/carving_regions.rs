@@ -302,7 +302,10 @@ fn retain_drops_the_regions_no_wanted_column_reaches(router: &NoiseRouter) {
             )
             .is_none()
     );
-    let keys: Vec<_> = jobs.iter().map(|job| job.key()).collect();
+    let keys: Vec<_> = jobs
+        .iter()
+        .map(crate::generation_planner::PlanJob::key)
+        .collect();
     assert_eq!(
         keys,
         [PlanKey::Region(kept.region_of(ColumnPos::new(6, 0)).region)],

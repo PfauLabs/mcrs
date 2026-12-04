@@ -21,8 +21,14 @@ fn features(world: Option<&[&str]>) -> Features {
 
 fn selection(enabled: &[&str], disabled: &[&str]) -> PackSelection {
     PackSelection {
-        enabled: enabled.iter().map(|s| s.to_string()).collect(),
-        disabled: disabled.iter().map(|s| s.to_string()).collect(),
+        enabled: enabled
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
+        disabled: disabled
+            .iter()
+            .map(std::string::ToString::to_string)
+            .collect(),
     }
 }
 
@@ -46,7 +52,11 @@ fn assert_stacks(cases: Vec<Case>) {
             &features(case.world_features),
             case.safe_mode,
         );
-        let ids: Vec<&str> = stack.packs().iter().map(|p| p.id()).collect();
+        let ids: Vec<&str> = stack
+            .packs()
+            .iter()
+            .map(mcrs_minecraft_datapack::StackedPack::id)
+            .collect();
         assert_eq!(ids, case.stack, "{}", case.name);
         let found: Vec<(PackDiagnostic, Level)> =
             diagnostics.iter().map(|d| (d.clone(), d.level())).collect();

@@ -48,7 +48,7 @@ impl BakedBlockPredicate {
                         .filter(|&id| {
                             state.is_none_or(|state| property_order::passes(state, block, id))
                         });
-                    bits.extend(passing.map(|id| id.index()));
+                    bits.extend(passing.map(mcrs_voxel::BlockStateId::index));
                 }
                 Some(bits)
             }

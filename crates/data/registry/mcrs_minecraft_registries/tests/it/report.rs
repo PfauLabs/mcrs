@@ -59,7 +59,9 @@ fn a_failed_load_lists_errors_by_registry_then_entry_path_then_namespace() {
 fn validated() -> Declaration {
     Declaration::data::<Damage>()
         .validate(|registry, registries| {
-            let seen = registries.registry::<Damage>().map(|r| r.len());
+            let seen = registries
+                .registry::<Damage>()
+                .map(mcrs_minecraft_registries::Registry::len);
             if seen != Some(registry.len()) {
                 return vec![(0, format!("the context sees {seen:?} entries"))];
             }

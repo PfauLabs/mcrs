@@ -3,7 +3,6 @@ use std::mem;
 use std::pin::pin;
 
 use bevy_app::{App, Last, MainScheduleOrder, Plugin, SubApp};
-use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
@@ -1066,7 +1065,7 @@ impl Globals {
 
 fn changed<R: Resource + Clone>(host: &World) -> Option<R> {
     host.get_resource_ref::<R>()
-        .filter(|resource| resource.is_changed())
+        .filter(bevy_ecs::change_detection::DetectChanges::is_changed)
         .map(|resource| R::clone(&*resource))
 }
 

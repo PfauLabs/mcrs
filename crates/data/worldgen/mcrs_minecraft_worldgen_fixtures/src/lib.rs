@@ -41,7 +41,7 @@ pub fn packs() -> Vec<PathBuf> {
         return Vec::new();
     };
     let mut packs: Vec<PathBuf> = listing
-        .filter_map(|entry| entry.ok())
+        .filter_map(std::result::Result::ok)
         .map(|entry| entry.path())
         .filter(|path| path.is_dir())
         .collect();

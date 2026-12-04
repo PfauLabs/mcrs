@@ -119,7 +119,7 @@ fn the_census_of_what_still_places_nothing() {
     let missing: BTreeSet<&str> = features
         .keys()
         .filter(|id| !runnable.contains(*id))
-        .map(|id| id.as_str())
+        .map(mcrs_minecraft_resource::ResourceLocationBuf::as_str)
         .collect();
     let expected: BTreeSet<&str> = EXPECTED_MISSING.iter().copied().collect();
     assert_eq!(
@@ -330,7 +330,7 @@ fn every_feature_type_the_corpus_uses_compiles_to_a_generator() {
         .collect();
     let missing: BTreeSet<&str> = types
         .keys()
-        .map(|kind| kind.as_str())
+        .map(std::string::String::as_str)
         .filter(|kind| !covered.contains(kind))
         .collect();
     assert_eq!(

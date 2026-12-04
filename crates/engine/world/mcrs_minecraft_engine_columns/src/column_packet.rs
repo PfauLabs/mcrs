@@ -34,7 +34,7 @@ impl DirectBits {
             biome: biome_direct_bits(
                 registries
                     .registry::<BiomeFile>()
-                    .map_or(0, |biomes| biomes.len()),
+                    .map_or(0, mcrs_minecraft_registries::Registry::len),
             ),
         }
     }

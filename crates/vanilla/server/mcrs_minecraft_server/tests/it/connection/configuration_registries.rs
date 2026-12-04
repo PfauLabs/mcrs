@@ -142,7 +142,9 @@ fn a_pack_replacing_a_shipped_damage_type_is_what_the_server_uses_and_sends() {
         .unwrap();
     assert_eq!(damage_types.get(arrow).unwrap().exhaustion, 0.75);
     assert_eq!(
-        registries.origin(arrow).map(|pack| pack.id()),
+        registries
+            .origin(arrow)
+            .map(mcrs_minecraft_datapack::StackedPack::id),
         Some("file/zz_override")
     );
 

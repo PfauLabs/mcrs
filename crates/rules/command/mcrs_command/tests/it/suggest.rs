@@ -89,7 +89,7 @@ fn suggestions_after_a_redirect_come_from_the_children_of_its_target() {
     let words = |words: &[&str]| {
         words
             .iter()
-            .map(|word| word.to_string())
+            .map(std::string::ToString::to_string)
             .collect::<Vec<_>>()
     };
     let cases = [

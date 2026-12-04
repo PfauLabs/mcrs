@@ -1594,7 +1594,7 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
             .structures
             .starts
             .keys()
-            .map(|id| id.as_str())
+            .map(mcrs_minecraft_resource::ResourceLocationBuf::as_str)
             .collect();
         assert_eq!(starts, case.kept_starts, "{what}");
         for start in chunk.structures.starts.values() {

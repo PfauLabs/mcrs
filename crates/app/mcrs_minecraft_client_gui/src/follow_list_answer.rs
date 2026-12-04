@@ -35,6 +35,7 @@ mod tests {
         };
         use crate::screen_bridge::ScreenBridge;
         use crate::select_world_screen;
+        use mcrs_minecraft_client_widget::Widget;
         use mcrs_minecraft_gui_screen::Backdrop;
 
         #[test]
@@ -45,7 +46,7 @@ mod tests {
                 match menu
                     .widgets
                     .get(select_world_screen::LIST)
-                    .map(|widget| widget.kind())
+                    .map(Widget::kind)
                 {
                     Some(WidgetKind::SelectionList(list)) => (screen(app), list.rows()),
                     _ => (screen(app), 0),

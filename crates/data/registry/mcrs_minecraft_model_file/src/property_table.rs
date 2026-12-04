@@ -36,7 +36,7 @@ impl PropertyTable {
                     values: property
                         .values
                         .iter()
-                        .map(|value| value.to_text())
+                        .map(mcrs_minecraft_block::definition::schema::PropertyValue::to_text)
                         .collect(),
                 })
                 .collect(),

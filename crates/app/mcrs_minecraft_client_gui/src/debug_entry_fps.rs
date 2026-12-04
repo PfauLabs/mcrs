@@ -1,3 +1,4 @@
+use bevy::diagnostic::Diagnostic;
 use bevy::diagnostic::{DiagnosticsStore, FrameTimeDiagnosticsPlugin};
 use bevy::prelude::*;
 use bevy::window::{PresentMode, PrimaryWindow};
@@ -21,7 +22,7 @@ pub fn display(
     sorted.extend(
         frame_time
             .into_iter()
-            .flat_map(|d| d.measurements())
+            .flat_map(Diagnostic::measurements)
             .filter(|m| {
                 now.is_some_and(|now| {
                     now.saturating_duration_since(m.time).as_secs_f32() <= WINDOW_SECS

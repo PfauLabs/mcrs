@@ -153,7 +153,7 @@ impl CreativeSession<'_, '_> {
             || self
                 .language
                 .as_ref()
-                .is_some_and(|language| language.is_changed())
+                .is_some_and(DetectChanges::is_changed)
             || self.operator() != shown_operator
     }
 

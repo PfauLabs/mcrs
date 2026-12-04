@@ -212,7 +212,9 @@ impl Widget {
 
     #[must_use]
     pub fn scroll_offset(&self) -> Option<f64> {
-        self.kind.scroll_area(self.rect).map(|area| area.offset())
+        self.kind
+            .scroll_area(self.rect)
+            .map(super::scroll_area::ScrollArea::offset)
     }
 
     #[must_use]

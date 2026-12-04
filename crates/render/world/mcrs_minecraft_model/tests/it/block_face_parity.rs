@@ -1,4 +1,5 @@
 use bevy::math::DVec3;
+use bevy::math::Vec3;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_model_file::face_bake::{ElementFace, VariantTransform, bake_elements};
@@ -72,7 +73,7 @@ fn disagreement(ours: &ElementFace, expected: &ExpectedFace) -> Option<String> {
 }
 
 fn tied(face: &ElementFace, other: Direction) -> bool {
-    let [p0, p1, p2, _] = face.positions.map(|p| p.as_dvec3());
+    let [p0, p1, p2, _] = face.positions.map(Vec3::as_dvec3);
     let normal = (p1 - p0).cross(p2 - p0).normalize_or_zero();
     let dot = |direction: Direction| normal.dot(direction.normal().as_dvec3());
     (dot(face.direction) - dot(other)).abs() <= TOLERANCE

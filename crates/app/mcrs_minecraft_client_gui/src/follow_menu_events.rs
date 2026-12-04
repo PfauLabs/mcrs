@@ -143,7 +143,7 @@ mod tests {
         use bevy::input::ButtonState;
         use bevy::input::keyboard::{Key, KeyboardInput};
         use bevy::window::CursorGrabMode;
-        use mcrs_minecraft_client_widget::WidgetKind;
+        use mcrs_minecraft_client_widget::{Widget, WidgetKind};
 
         use super::super::*;
         use crate::menu_test_app::{
@@ -216,7 +216,7 @@ mod tests {
                 let Some(WidgetKind::SelectionList(list)) = menu
                     .widgets
                     .get(select_world_screen::LIST)
-                    .map(|widget| widget.kind())
+                    .map(Widget::kind)
                 else {
                     panic!("no world list");
                 };

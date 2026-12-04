@@ -131,7 +131,7 @@ impl ConnectionRequestAccepted {
         req_target.copy_from_slice(&self.request_time.to_be_bytes());
         let srv_target = r.get_mut(8..16)?;
         srv_target.copy_from_slice(&self.server_time.to_be_bytes());
-        let remaining_len = r.get(16..).map_or(0, |s| s.len());
+        let remaining_len = r.get(16..).map_or(0, <[u8]>::len);
         Some(total_len - remaining_len)
     }
 }
@@ -192,7 +192,7 @@ impl NewIncomingConnection {
         ping_target.copy_from_slice(&self.ping_time.to_be_bytes());
         let pong_target = r.get_mut(8..16)?;
         pong_target.copy_from_slice(&self.pong_time.to_be_bytes());
-        let remaining_len = r.get(16..).map_or(0, |s| s.len());
+        let remaining_len = r.get(16..).map_or(0, <[u8]>::len);
         Some(total_len - remaining_len)
     }
 }

@@ -164,7 +164,7 @@ pub(crate) fn selected_world<'a>(
 }
 
 pub(crate) fn selected_row(widgets: &Widgets) -> Option<usize> {
-    match widgets.get(LIST).map(|widget| widget.kind()) {
+    match widgets.get(LIST).map(Widget::kind) {
         Some(WidgetKind::SelectionList(rows)) => rows.selected(),
         _ => None,
     }

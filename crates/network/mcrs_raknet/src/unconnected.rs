@@ -334,7 +334,7 @@ impl OpenConnectionRequest2 {
         mtu_target.copy_from_slice(&self.mtu_size.to_be_bytes());
         let guid_target = remaining.get_mut(2..10)?;
         guid_target.copy_from_slice(&self.client_guid.to_be_bytes());
-        let rest_len = remaining.get(10..).map_or(0, |s| s.len());
+        let rest_len = remaining.get(10..).map_or(0, <[u8]>::len);
         Some(total_len - rest_len)
     }
 }
@@ -393,7 +393,7 @@ impl OpenConnectionReply2 {
         mtu_target.copy_from_slice(&self.mtu_size.to_be_bytes());
         let security_slot = remaining.get_mut(2)?;
         *security_slot = if self.security { 1 } else { 0 };
-        let rest_len = remaining.get(3..).map_or(0, |s| s.len());
+        let rest_len = remaining.get(3..).map_or(0, <[u8]>::len);
         Some(total_len - rest_len)
     }
 }

@@ -228,7 +228,7 @@ fn pace(app: &mut App, tick_started: Instant, period: Option<Duration>) {
 
 fn main() {
     let args = Args::read();
-    let threads = std::thread::available_parallelism().map_or(0, |p| p.get());
+    let threads = std::thread::available_parallelism().map_or(0, std::num::NonZero::get);
 
     let booted = Instant::now();
     let mut app = start(args.seed);

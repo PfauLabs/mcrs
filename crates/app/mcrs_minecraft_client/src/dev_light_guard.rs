@@ -216,7 +216,7 @@ impl Grid<'_> {
     fn block(&self, at: IVec3) -> u16 {
         self.world
             .block(BlockPos::new(at.x, at.y, at.z))
-            .map_or(0, |state| state.number())
+            .map_or(0, mcrs_voxel::BlockStateId::number)
     }
 
     fn sky(&self, at: IVec3) -> u8 {

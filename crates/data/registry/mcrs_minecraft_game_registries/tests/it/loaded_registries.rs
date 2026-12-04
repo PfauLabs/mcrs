@@ -171,7 +171,11 @@ fn every_shipped_and_builtin_biome_has_a_name_from_the_loader() {
         })
         .collect();
     assert!(!files.is_empty());
-    for expected in built.keys().map(|name| name.to_string()).chain(files) {
+    for expected in built
+        .keys()
+        .map(std::string::ToString::to_string)
+        .chain(files)
+    {
         assert!(
             names.contains(&expected),
             "{expected} is missing from the biome names"
@@ -434,7 +438,7 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
             let path = format!("data/minecraft/banner_pattern/{name}.json");
             additions.files.insert("extra", path, pattern("embedded"));
         }
-        additions.embedded_packs = ids.iter().map(|id| id.to_string()).collect();
+        additions.embedded_packs = ids.iter().map(std::string::ToString::to_string).collect();
         additions
     };
 
@@ -1675,7 +1679,7 @@ fn a_preset_reads_its_dimensions_as_a_map_by_key() {
     assert_eq!(
         beta.dimensions
             .keys()
-            .map(|key| key.as_str())
+            .map(mcrs_minecraft_resource::ResourceKeyBuf::as_str)
             .collect::<Vec<_>>(),
         ["minecraft:overworld"]
     );

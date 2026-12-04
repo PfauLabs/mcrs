@@ -546,7 +546,7 @@ mod tests {
             EntityLight::OPEN_SKY,
             0.25,
         );
-        let [a, b, c, d] = drawn.world[0].corners.map(|corner| corner.as_dvec3());
+        let [a, b, c, d] = drawn.world[0].corners.map(Vec3::as_dvec3);
         let (right, down) = (b - a, d - a);
         let back = (rotation * DVec3::Z).normalize();
         assert!(

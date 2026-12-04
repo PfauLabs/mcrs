@@ -35,9 +35,7 @@ fn debug_view_shown(
     map: Option<&ChunkMap>,
     levels: Option<&LightLevels>,
 ) -> bool {
-    **overlay
-        || map.is_some_and(|map| map.visible())
-        || levels.is_some_and(|levels| levels.visible())
+    **overlay || map.is_some_and(ChunkMap::visible) || levels.is_some_and(|levels| levels.visible())
 }
 
 fn ui_needed_stale(

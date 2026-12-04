@@ -202,7 +202,7 @@ fn bake_face(
     }
 
     Ok(ElementFace {
-        positions: corners.map(|corner| corner.as_vec3()),
+        positions: corners.map(glam::DVec3::as_vec3),
         uvs: uvs.map(|[u, v]| [u as f32, v as f32]),
         direction,
         cull: entry.cullface.map(|cull| nearest(turn.apply(normal(cull)))),

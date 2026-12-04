@@ -46,7 +46,7 @@ impl<'a> WorkStack<'a> {
     }
 
     pub(crate) fn kind(&self) -> Option<Kind> {
-        self.read().map(|stack| stack.kind())
+        self.read().map(mcrs_minecraft_item_stack::ItemStack::kind)
     }
 
     pub(crate) fn passes(&self, filter: &BakedItemPredicate, items: &ItemTable) -> bool {

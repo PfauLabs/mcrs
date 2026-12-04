@@ -128,7 +128,7 @@ impl Planner<'_, '_> {
                     .graph
                     .program()
                     .sampler(params.sampler())
-                    .map_or(0, |noise| noise.layer_count()),
+                    .map_or(0, mcrs_minecraft_noise::stack::NoiseStack::layer_count),
                 Node::OldBlendedNoise(_) => BLENDED_OCTAVES,
                 _ => 0,
             })

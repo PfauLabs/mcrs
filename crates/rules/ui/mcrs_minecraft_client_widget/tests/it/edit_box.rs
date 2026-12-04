@@ -21,7 +21,10 @@ fn editing(edit: EditBox) -> Widgets {
 }
 
 fn edit_of(screen: &Widgets) -> EditBox {
-    match screen.get(ID).map(|widget| widget.kind()) {
+    match screen
+        .get(ID)
+        .map(mcrs_minecraft_client_widget::Widget::kind)
+    {
         Some(WidgetKind::EditBox(edit)) => edit.clone(),
         _ => EditBox::default(),
     }

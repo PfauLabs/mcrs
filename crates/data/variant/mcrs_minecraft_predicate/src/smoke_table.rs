@@ -43,7 +43,7 @@ impl SmokeTable {
                         .and_then(|block| block.value_of(state, "lit"))
                         .is_some_and(|lit| *lit == PropertyValue::Bool(true))
             })
-            .map(|state| state.index())
+            .map(mcrs_voxel::BlockStateId::index)
             .collect();
         let centre_post = definitions
             .states()
@@ -51,7 +51,7 @@ impl SmokeTable {
                 let shape = definitions.shape(definitions.state(state).collision_shape);
                 shape.iter().any(intersects_centre_post)
             })
-            .map(|state| state.index())
+            .map(mcrs_voxel::BlockStateId::index)
             .collect();
         Ok(SmokeTable {
             lit_campfires,

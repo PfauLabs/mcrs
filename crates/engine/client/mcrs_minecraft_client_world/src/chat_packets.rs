@@ -290,7 +290,7 @@ pub(crate) fn on_custom_completions(
     match packet.action {
         CompletionAction::Set => {
             completions.clear();
-            completions.extend(packet.entries.iter().map(|entry| entry.to_string()));
+            completions.extend(packet.entries.iter().map(std::string::ToString::to_string));
         }
         CompletionAction::Add => {
             for entry in &packet.entries {

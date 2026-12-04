@@ -1,3 +1,5 @@
+use mcrs_minecraft_registries::Tags;
+use mcrs_minecraft_resource::ResourceLocation;
 use std::ops::Range;
 
 use mcrs_minecraft_creative_content::SearchQuery;
@@ -51,7 +53,7 @@ impl CreativeSearchIndex {
             .entries::<Item>()
             .map_or(0, |entries| entries.len());
         let mut tag_ids = Vec::new();
-        for (tag, name) in item_tags.iter().flat_map(|tags| tags.iter()) {
+        for (tag, name) in item_tags.iter().flat_map(Tags::iter) {
             tag_ids.push(tag);
             index.tag_names.push(name.clone());
         }
@@ -80,7 +82,7 @@ impl CreativeSearchIndex {
             index.entries.push(SearchEntry {
                 item: items
                     .name(NameTable::Item, stack.kind().0)
-                    .map(|name| name.to_buf()),
+                    .map(ResourceLocation::to_buf),
                 parts: parts_start..index.parts.len(),
                 tags: tags_start..index.tags.len(),
             });

@@ -80,7 +80,12 @@ pub fn sent_by(registries: &Registries, known: bool) -> Received {
             let entries = packet
                 .entries
                 .into_iter()
-                .map(|entry| (entry.id.into(), entry.data.map(|data| data.into_owned())))
+                .map(|entry| {
+                    (
+                        entry.id.into(),
+                        entry.data.map(std::borrow::Cow::into_owned),
+                    )
+                })
                 .collect();
             (packet.registry.into(), entries)
         })

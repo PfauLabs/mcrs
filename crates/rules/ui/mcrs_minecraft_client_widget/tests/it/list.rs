@@ -27,7 +27,10 @@ fn selection_screen() -> Widgets {
 }
 
 fn selected(screen: &Widgets) -> Option<usize> {
-    match screen.get(LIST).map(|list| list.kind()) {
+    match screen
+        .get(LIST)
+        .map(mcrs_minecraft_client_widget::Widget::kind)
+    {
         Some(WidgetKind::SelectionList(list)) => list.selected(),
         _ => None,
     }

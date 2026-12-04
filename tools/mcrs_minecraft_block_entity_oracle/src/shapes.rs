@@ -203,7 +203,7 @@ pub fn block_properties(path: &str) -> Vec<(String, Vec<String>)> {
             let values = property
                 .values
                 .iter()
-                .map(|value| value.to_text())
+                .map(mcrs_minecraft_block::definition::schema::PropertyValue::to_text)
                 .collect();
             (property.name.to_string(), values)
         })

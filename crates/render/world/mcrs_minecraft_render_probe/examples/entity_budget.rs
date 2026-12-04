@@ -516,7 +516,7 @@ fn cpu_records() {
             for _ in 0..RUNS {
                 let start = Instant::now();
                 for mob in &mobs {
-                    let block = mob.position.map(|v| v.floor());
+                    let block = mob.position.map(f64::floor);
                     let mut record = [0u8; 64];
                     for a in 0..3 {
                         record[a * 4..a * 4 + 4].copy_from_slice(&(block[a] as i32).to_le_bytes());
@@ -559,7 +559,7 @@ fn cpu_records() {
             for _ in 0..RUNS {
                 let start = Instant::now();
                 for mob in &mobs {
-                    let block = mob.position.map(|v| v.floor());
+                    let block = mob.position.map(f64::floor);
                     mirror[mob.slot as usize] = Tick {
                         block: block.map(|b| b as i32),
                         fraction: [0, 1, 2]

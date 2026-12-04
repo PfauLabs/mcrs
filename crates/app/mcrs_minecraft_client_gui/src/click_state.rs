@@ -149,7 +149,7 @@ impl ScreenPointer<'_, '_> {
     }
 
     fn notches(&self, wheel: &MouseWheel) -> f64 {
-        let scale = (self.window.single()).map_or(1.0, |window| window.scale_factor());
+        let scale = (self.window.single()).map_or(1.0, Window::scale_factor);
         f64::from(wheel.y) * wheel_notches::notches_per_unit(wheel.unit, scale)
     }
 

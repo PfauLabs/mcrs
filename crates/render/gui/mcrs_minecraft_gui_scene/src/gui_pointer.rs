@@ -65,10 +65,9 @@ fn write_gui_pointer(
     if !moved && !size.is_changed() && !config.is_changed() {
         return;
     }
-    let at = config.cursor.map_or_else(
-        || *physical / f64::from(size.scale.max(1)),
-        |cursor| cursor.as_dvec2(),
-    );
+    let at = config
+        .cursor
+        .map_or_else(|| *physical / f64::from(size.scale.max(1)), IVec2::as_dvec2);
     pointer.set_if_neq(GuiPointer::new(at));
 }
 

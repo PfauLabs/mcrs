@@ -127,7 +127,11 @@ fn tag_members_resolve_in_order_without_duplicates() {
     ];
     for (files, name, expected) in cases {
         let (registries, _) = block_tags(files).load(declarations()).unwrap();
-        let expected = expected.map(|e| e.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let expected = expected.map(|e| {
+            e.iter()
+                .map(std::string::ToString::to_string)
+                .collect::<Vec<_>>()
+        });
         assert_eq!(tag::<Block>(&registries, name), expected, "{files:?}");
     }
 }
@@ -166,7 +170,12 @@ fn files_merge_in_stack_order_from_the_last_valid_replace() {
         let (registries, _) = packs.load(declarations()).unwrap();
         assert_eq!(
             tag::<Block>(&registries, "t"),
-            Some(expected.iter().map(|s| s.to_string()).collect()),
+            Some(
+                expected
+                    .iter()
+                    .map(std::string::ToString::to_string)
+                    .collect()
+            ),
             "{bodies:?}"
         );
     }
@@ -306,7 +315,11 @@ fn cycles_fail_when_required_and_drop_one_optional_edge_otherwise() {
     for (files, expected) in cases {
         let (registries, _) = block_tags(files).load(declarations()).unwrap();
         for (name, members) in expected {
-            let members = members.map(|m| m.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+            let members = members.map(|m| {
+                m.iter()
+                    .map(std::string::ToString::to_string)
+                    .collect::<Vec<_>>()
+            });
             assert_eq!(tag::<Block>(&registries, name), members, "{files:?} {name}");
         }
     }

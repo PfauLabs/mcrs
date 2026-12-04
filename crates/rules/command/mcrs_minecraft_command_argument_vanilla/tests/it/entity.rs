@@ -386,7 +386,10 @@ fn suggestions_follow_the_place_where_the_read_stopped() {
             suggestions(input),
             (
                 Span::new(start, input.len()),
-                expected.iter().map(|text| text.to_string()).collect()
+                expected
+                    .iter()
+                    .map(std::string::ToString::to_string)
+                    .collect()
             ),
             "{input}"
         );

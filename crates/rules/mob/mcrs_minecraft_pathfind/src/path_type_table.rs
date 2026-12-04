@@ -42,7 +42,7 @@ impl PathTypeTable {
                 let state = collision.state(id);
                 let top = collision
                     .shape_without_context(state.class)
-                    .map_or(0.0, |shape| shape.top());
+                    .map_or(0.0, mcrs_minecraft_physics::Shape::top);
                 PathState {
                     kind: state.path,
                     top,

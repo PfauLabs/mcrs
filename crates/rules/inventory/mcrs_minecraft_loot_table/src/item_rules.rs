@@ -32,7 +32,7 @@ impl ItemRules {
         let enchantments = registries
             .registry::<EnchantmentFile>()
             .into_iter()
-            .flat_map(|files| files.iter())
+            .flat_map(mcrs_minecraft_registries::Registry::iter)
             .filter_map(|(id, _, file)| {
                 let mut supported: Vec<Kind> = match &item_tags {
                     Some(tags) => file

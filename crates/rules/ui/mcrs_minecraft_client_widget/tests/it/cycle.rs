@@ -12,7 +12,10 @@ enum Input {
 }
 
 fn index(screen: &Widgets) -> Option<usize> {
-    match screen.get(WidgetId(1)).map(|widget| widget.kind()) {
+    match screen
+        .get(WidgetId(1))
+        .map(mcrs_minecraft_client_widget::Widget::kind)
+    {
         Some(WidgetKind::CycleButton(cycle)) => Some(cycle.index()),
         _ => None,
     }

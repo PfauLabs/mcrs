@@ -255,7 +255,11 @@ fn batching_reaches_the_same_answer_as_one_pass(columns: i32) {
     let mut passes = 0;
     while !queue.is_empty() {
         let batch = drain_one(&mut queue, 1, &[]);
-        if let Some(update) = in_batches.world.prepare_batch(batch).map(|job| job.run()) {
+        if let Some(update) = in_batches
+            .world
+            .prepare_batch(batch)
+            .map(mcrs_minecraft_light_engine::epoch::LightJob::run)
+        {
             in_batches.world.apply(update);
         }
         passes += 1;
@@ -316,7 +320,7 @@ fn an_edit_takes_effect_before_its_lighting_does() {
     let update = world
         .world
         .prepare_batch(work.into_iter().map(|(_, influence)| influence))
-        .map(|job| job.run())
+        .map(mcrs_minecraft_light_engine::epoch::LightJob::run)
         .expect("there was work");
     world.world.apply(update);
     assert_eq!(world.block_light(pos), 15);

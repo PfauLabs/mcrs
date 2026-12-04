@@ -97,6 +97,6 @@ fn add_variants<V: VariantSource>(
     let default = ResourceLocation::read(registry.default)
         .ok()
         .and_then(|name| entries.by_name(name))
-        .map_or(0, |id| id.number());
+        .map_or(0, mcrs_minecraft_resource::Id::number);
     assets.default_variants.insert(registry.kind, default);
 }

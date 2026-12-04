@@ -181,7 +181,7 @@ fn matches(quad: &ShapeQuad<'_>, face: &ExpectedFace) -> Option<f64> {
                     && (f64::from(coordinate[1]) - uv[1]).abs() <= VERTEX_TOLERANCE
             })
     });
-    let [p0, p1, p2, p3] = quad.positions.map(|position| position.as_dvec3());
+    let [p0, p1, p2, p3] = quad.positions.map(Vec3::as_dvec3);
     all_found.then(|| (p2 - p0).cross(p3 - p1).dot(face.normal))
 }
 

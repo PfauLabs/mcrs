@@ -384,7 +384,9 @@ fn route<'f>(
         let Some(name) = name else {
             diagnostics.extend([Diagnostic::Pack(PackDiagnostic::InvalidFileName {
                 pack: pack_id(stack, file.pack),
-                zip: stack.get(file.pack).is_some_and(|pack| pack.is_zip()),
+                zip: stack
+                    .get(file.pack)
+                    .is_some_and(mcrs_minecraft_datapack::StackedPack::is_zip),
                 namespace: file.namespace.to_owned(),
                 path: file.relative.to_owned(),
             })]);

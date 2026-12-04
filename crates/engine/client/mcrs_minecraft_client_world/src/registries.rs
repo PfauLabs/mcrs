@@ -346,7 +346,7 @@ fn seed_session_clocks(mut clocks: ResMut<WorldClocks>, registries: Res<CurrentR
     clocks.reconcile(
         registries
             .registry::<WorldClock>()
-            .map_or(0, |registry| registry.len()),
+            .map_or(0, mcrs_minecraft_registries::Registry::len),
     );
 }
 

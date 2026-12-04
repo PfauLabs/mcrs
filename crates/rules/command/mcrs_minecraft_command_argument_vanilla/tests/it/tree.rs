@@ -152,7 +152,7 @@ fn a_reply_counts_utf16_code_units_from_the_slash() {
             (
                 VarInt(start),
                 VarInt(length),
-                texts.iter().map(|t| t.to_string()).collect()
+                texts.iter().map(std::string::ToString::to_string).collect()
             ),
             "{text}"
         );

@@ -192,7 +192,7 @@ fn each_call_changes_the_instance_as_the_rules_state() {
         let sequence: Vec<(String, f64)> = set
             .instances()
             .filter(|instance| instance.attribute() == case.attribute)
-            .flat_map(|instance| instance.modifiers())
+            .flat_map(mcrs_minecraft_entity_attribute::Instance::modifiers)
             .map(|modifier| (modifier.id().to_string(), modifier.amount()))
             .collect();
         let expected: Vec<(String, f64)> = case

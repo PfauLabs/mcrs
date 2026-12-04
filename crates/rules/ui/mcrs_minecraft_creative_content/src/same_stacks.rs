@@ -5,7 +5,11 @@ use mcrs_minecraft_item_stack::ItemStack;
 
 pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
     let mut order: Vec<usize> = (0..stacks.len()).collect();
-    order.sort_by_key(|&index| stacks.get(index).map(|stack| stack.kind()));
+    order.sort_by_key(|&index| {
+        stacks
+            .get(index)
+            .map(mcrs_minecraft_item_stack::ItemStack::kind)
+    });
     let mut keep = vec![true; stacks.len()];
     for item in order.chunk_by(|left, right| same_kind(stacks, *left, *right)) {
         for (at, &index) in item.iter().enumerate() {
@@ -29,5 +33,10 @@ pub(crate) fn remove_same_stacks(stacks: &mut Vec<ItemStack>) {
 }
 
 fn same_kind(stacks: &[ItemStack], left: usize, right: usize) -> bool {
-    stacks.get(left).map(|stack| stack.kind()) == stacks.get(right).map(|stack| stack.kind())
+    stacks
+        .get(left)
+        .map(mcrs_minecraft_item_stack::ItemStack::kind)
+        == stacks
+            .get(right)
+            .map(mcrs_minecraft_item_stack::ItemStack::kind)
 }

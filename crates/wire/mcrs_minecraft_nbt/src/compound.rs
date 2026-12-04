@@ -168,7 +168,7 @@ impl NbtCompound {
     }
 
     pub fn get_byte(&self, name: &str) -> Option<i8> {
-        self.get(name).and_then(|tag| tag.extract_byte())
+        self.get(name).and_then(super::tag::NbtTag::extract_byte)
     }
 
     #[inline]
@@ -180,11 +180,11 @@ impl NbtCompound {
     }
 
     pub fn get_int(&self, name: &str) -> Option<i32> {
-        self.get(name).and_then(|tag| tag.extract_int())
+        self.get(name).and_then(super::tag::NbtTag::extract_int)
     }
 
     pub fn get_long(&self, name: &str) -> Option<i64> {
-        self.get(name).and_then(|tag| tag.extract_long())
+        self.get(name).and_then(super::tag::NbtTag::extract_long)
     }
 
     pub fn get_string(&self, name: &str) -> Option<&str> {

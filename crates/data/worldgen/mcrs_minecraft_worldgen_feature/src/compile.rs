@@ -529,7 +529,7 @@ mod tests {
             .iter()
             .map(|step| {
                 step.iter()
-                    .map(|feature| feature.id.as_ref().map(|id| id.to_string()))
+                    .map(|feature| feature.id.as_ref().map(std::string::ToString::to_string))
                     .collect()
             })
             .collect()

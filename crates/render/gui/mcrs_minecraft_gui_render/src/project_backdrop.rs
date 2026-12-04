@@ -108,7 +108,7 @@ pub fn project_backdrop(
     let rect = IRect::new(0, top_edge, size.width, size.height);
     let child = children
         .into_iter()
-        .flat_map(|children| children.iter())
+        .flat_map(Children::iter)
         .find(|&child| layers.contains(child));
     if let Some((mut layer, _)) = child.and_then(|child| layers.get_mut(child).ok()) {
         draw_backdrop(quad, rect, &atlas, &mut layer.redraw());

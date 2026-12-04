@@ -22,7 +22,7 @@ fn named<T: RegistryValue + Clone + Send + Sync + 'static>(
     registries
         .registry::<T>()
         .into_iter()
-        .flat_map(|registry| registry.iter())
+        .flat_map(mcrs_minecraft_registries::Registry::iter)
         .map(|(_, name, value)| (name.clone(), value.clone()))
         .collect()
 }
@@ -58,7 +58,7 @@ pub fn build_dimension_router(
         let set = IdSet::<Biome>::resolve(set.clone(), registries).ok()?;
         Some(
             set.ids(biome_tags.as_ref()?)
-                .map(|id| id.number())
+                .map(mcrs_minecraft_resource::Id::number)
                 .collect(),
         )
     };

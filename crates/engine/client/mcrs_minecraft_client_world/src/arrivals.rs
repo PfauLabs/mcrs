@@ -192,7 +192,7 @@ pub(crate) fn on_level_chunk(
     let biome_count = registries
         .as_deref()
         .and_then(|registries| registries.registry::<BiomeFile>())
-        .map(|biomes| biomes.len());
+        .map(mcrs_minecraft_registries::Registry::len);
     let data = event.data().clone();
     let block_state_count = blocks.state_count();
     let task = AsyncComputeTaskPool::get().spawn(async move {

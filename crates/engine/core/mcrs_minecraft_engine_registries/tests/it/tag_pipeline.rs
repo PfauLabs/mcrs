@@ -81,7 +81,7 @@ pub fn entity_type_tags_are_numbered_by_the_report(app: &App) {
             tags.id(&TagKeyBuf::from_location(skeletons))
                 .expect("the pack ships the skeletons tag"),
         )
-        .map(|id| id.index())
+        .map(mcrs_minecraft_resource::Id::index)
         .collect();
     members.sort_unstable();
     let mut expected: Vec<usize> = [

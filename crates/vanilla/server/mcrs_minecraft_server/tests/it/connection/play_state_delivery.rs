@@ -145,7 +145,11 @@ fn the_login_lists_the_baked_dimensions_in_order() {
     let dim_label = spawn_subapp(&mut app);
 
     let login = crate::host_app::join(&mut app, dim_label, list.keys().clone());
-    let listed: Vec<&str> = login.dimensions.iter().map(|key| key.as_str()).collect();
+    let listed: Vec<&str> = login
+        .dimensions
+        .iter()
+        .map(mcrs_minecraft_resource::ResourceKeyBuf::as_str)
+        .collect();
     assert_eq!(
         listed,
         [
