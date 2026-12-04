@@ -1,5 +1,5 @@
 use mcrs_minecraft_simulation::{
-    CollectScratch, Collected, GameTick, OrderingPolicy, Queued, SavedTick, ScheduledTick,
+    CollectScratch, Collected, GameTick, OrderingPolicy, PositionedTick, Queued, SavedTick,
     SemanticOrder, SubTick, TickKey, TickQueue, VanillaOrder,
 };
 use mcrs_minecraft_volume::TickUrgency;
@@ -9,8 +9,8 @@ pub(crate) const BUDGET: u32 = 65_536;
 pub(crate) const A: u16 = 10;
 pub(crate) const B: u16 = 11;
 
-fn tick(pos: BlockPos, due: i64, priority: TickUrgency, sequence: SubTick) -> ScheduledTick<u16> {
-    ScheduledTick {
+fn tick(pos: BlockPos, due: i64, priority: TickUrgency, sequence: SubTick) -> PositionedTick<u16> {
+    PositionedTick {
         pos,
         kind: A,
         key: TickKey {
@@ -21,7 +21,7 @@ fn tick(pos: BlockPos, due: i64, priority: TickUrgency, sequence: SubTick) -> Sc
     }
 }
 
-fn normal(pos: BlockPos, due: i64, sequence: u32) -> ScheduledTick<u16> {
+fn normal(pos: BlockPos, due: i64, sequence: u32) -> PositionedTick<u16> {
     tick(pos, due, TickUrgency::Normal, rt(sequence))
 }
 
@@ -121,7 +121,7 @@ fn a_pending_position_and_type_rejects_a_second_tick_until_collected() {
         queue.schedule(tick(p, 102, TickUrgency::ExtremelyHigh, rt(1))),
         Queued::Duplicate
     );
-    let other_type = ScheduledTick {
+    let other_type = PositionedTick {
         kind: B,
         ..normal(p, 105, 2)
     };

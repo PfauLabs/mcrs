@@ -834,7 +834,7 @@ fn cell_write(request: &BlockSetRequest) -> CellBlockWrite {
 mod tests {
     use super::*;
     use mcrs_minecraft_block::block_keys::Block;
-    use mcrs_minecraft_simulation::{ScheduledTick, SubTick, TickKey};
+    use mcrs_minecraft_simulation::{PositionedTick, SubTick, TickKey};
     use mcrs_minecraft_volume::TickUrgency;
     use mcrs_voxel::BlockPos;
 
@@ -848,7 +848,7 @@ mod tests {
             priority: TickUrgency::Normal,
             sequence: SubTick::runtime(GameTick(1), 1),
         };
-        simulation.shard.block_ticks_mut().schedule(ScheduledTick {
+        simulation.shard.block_ticks_mut().schedule(PositionedTick {
             pos,
             kind: Block::Stone.id(),
             key,

@@ -10,7 +10,7 @@ use std::collections::hash_map::Entry;
 use std::fmt::Debug;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct ScheduledTick<T> {
+pub struct PositionedTick<T> {
     pub pos: BlockPos,
     pub kind: T,
     pub key: TickKey,
@@ -69,8 +69,8 @@ impl<T: TickKind> QueuedTick<T> {
         }
     }
 
-    fn scheduled(&self, section: SectionPos) -> ScheduledTick<T> {
-        ScheduledTick {
+    fn scheduled(&self, section: SectionPos) -> PositionedTick<T> {
+        PositionedTick {
             pos: block_pos(section, self.local),
             kind: self.kind,
             key: self.key(),
@@ -199,7 +199,7 @@ impl<'a, T: TickKind> SectionTicksRef<'a, T> {
         self.section
     }
 
-    pub fn active(&self) -> impl Iterator<Item = ScheduledTick<T>> + 'a {
+    pub fn active(&self) -> impl Iterator<Item = PositionedTick<T>> + 'a {
         let section = self.section;
         let mut ticks: Vec<QueuedTick<T>> =
             self.queue.heap.iter().map(|Reverse(tick)| *tick).collect();
@@ -273,7 +273,7 @@ impl<T: TickKind> TickQueue<T> {
         Self::default()
     }
 
-    pub fn schedule(&mut self, tick: ScheduledTick<T>) -> Queued {
+    pub fn schedule(&mut self, tick: PositionedTick<T>) -> Queued {
         let section = SectionPos::from(tick.pos);
         let local = LocalPos::from(tick.pos);
         let entry = self

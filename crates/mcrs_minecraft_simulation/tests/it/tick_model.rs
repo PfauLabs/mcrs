@@ -2,7 +2,7 @@ use crate::ticks::{A, B, BUDGET, POLICIES, Policy, rs, saved};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
-    Collected, GameTick, Queued, SavedTick, ScheduledTick, SubTick, TickKey, TickQueue,
+    Collected, GameTick, PositionedTick, Queued, SavedTick, SubTick, TickKey, TickQueue,
 };
 use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, SectionPos};
@@ -142,7 +142,7 @@ impl Run {
         } else {
             Queued::Accepted
         };
-        let queued = self.queue.schedule(ScheduledTick { pos, kind, key });
+        let queued = self.queue.schedule(PositionedTick { pos, kind, key });
         assert_eq!(queued, expected, "{context}: {pos}");
         if queued == Queued::Accepted {
             self.model.active.push(Pending { pos, kind, key });

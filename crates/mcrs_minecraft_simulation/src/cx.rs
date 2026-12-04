@@ -9,7 +9,7 @@ use crate::region::Region;
 use crate::scalar::{GameTick, ShardId};
 use crate::sequence::{SubTick, TickKey};
 use crate::shard::{BlockShard, Env, KernelConfig};
-use crate::tick_queue::{Collected, ScheduledTick};
+use crate::tick_queue::{Collected, PositionedTick};
 use crate::{BlockUpdateFlags, SimulationVolume};
 use mcrs_minecraft_volume::{Access, Kinds, SectionBlocks, TickUrgency, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
@@ -237,13 +237,13 @@ where
     fn push_block_tick(&mut self, pos: BlockPos, kind: K::Block, key: TickKey) {
         self.shard
             .block_ticks
-            .schedule(ScheduledTick { pos, kind, key });
+            .schedule(PositionedTick { pos, kind, key });
     }
 
     fn push_fluid_tick(&mut self, pos: BlockPos, kind: K::Fluid, key: TickKey) {
         self.shard
             .fluid_ticks
-            .schedule(ScheduledTick { pos, kind, key });
+            .schedule(PositionedTick { pos, kind, key });
     }
 
     pub fn queue_block_event(&mut self, pos: BlockPos, block: K::Block, a: i32, b: i32) {

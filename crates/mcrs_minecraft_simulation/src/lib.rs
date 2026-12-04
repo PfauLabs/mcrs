@@ -44,7 +44,7 @@ pub use shard::{BlockShard, ChainLimit, Env, KernelConfig, Phase, PhaseInput, St
 pub use step::step;
 pub use stream::{SectionStreams, StreamKey, StreamSeed};
 pub use tick_queue::{
-    Collected, Queued, SavedTick, ScheduledTick, SectionOccupied, SectionTicks, SectionTicksRef,
+    Collected, PositionedTick, Queued, SavedTick, SectionOccupied, SectionTicks, SectionTicksRef,
     TickQueue,
 };
 pub use ticking_positions::{TickingPositions, TickingSectionMut};
