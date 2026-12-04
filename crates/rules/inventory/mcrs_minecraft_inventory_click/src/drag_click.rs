@@ -92,17 +92,6 @@ fn admits<M: Menu<Slot = S::Slot>, S: Slots>(
     stays_in_drag::drag_entry(view, index, target, carried).is_some() && view.place(target, carried)
 }
 
-pub(crate) fn holds<M: Menu<Slot = S::Slot>, S: Slots>(
-    view: &View<'_, M, S>,
-    target: &Seat<S>,
-    carried: Planned<S::Stack>,
-) -> bool {
-    match target.stack {
-        None => true,
-        Some(held) => view.same(held, carried) && held.count <= carried.max,
-    }
-}
-
 fn end<M: Menu<Slot = S::Slot>, S: Slots>(
     view: &View<'_, M, S>,
     drag: &Drag,

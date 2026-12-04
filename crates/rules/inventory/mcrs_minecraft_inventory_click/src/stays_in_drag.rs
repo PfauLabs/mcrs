@@ -3,7 +3,6 @@ use mcrs_minecraft_inventory_transaction::Planned;
 use crate::DragEntry;
 use crate::Menu;
 use crate::Slots;
-use crate::drag_click;
 use crate::view::Seat;
 use crate::view::View;
 
@@ -29,11 +28,22 @@ where
     M: Menu<Slot = S::Slot>,
     S: Slots,
 {
-    if !drag_click::holds(view, target, carried) || !view.menu.permits_drag(index) {
+    if !holds(view, target, carried) || !view.menu.permits_drag(index) {
         return None;
     }
     Some(DragEntry {
         held: target.stack.map_or(0, |held| held.count),
         cap: target.cap(carried),
     })
+}
+
+fn holds<M: Menu<Slot = S::Slot>, S: Slots>(
+    view: &View<'_, M, S>,
+    target: &Seat<S>,
+    carried: Planned<S::Stack>,
+) -> bool {
+    match target.stack {
+        None => true,
+        Some(held) => view.same(held, carried) && held.count <= carried.max,
+    }
 }
