@@ -84,13 +84,13 @@ impl<'de, I: TextSerde> Deserialize<'de> for TextInner<I> {
                         "italic" => style!(style.italic, Flag, |v: Flag| v.0),
                         "underlined" => style!(style.underlined, Flag, |v: Flag| v.0),
                         "strikethrough" => {
-                            style!(style.strikethrough, Flag, |v: Flag| v.0)
+                            style!(style.strikethrough, Flag, |v: Flag| v.0);
                         }
                         "obfuscated" => style!(style.obfuscated, Flag, |v: Flag| v.0),
                         "click_event" => style!(style.click_event, ClickEvent<I>, Some),
                         "hover_event" => style!(style.hover_event, HoverEvent<I>, Some),
                         "insertion" => {
-                            style!(style.insertion, String, |v: String| Some(Cow::Owned(v)))
+                            style!(style.insertion, String, |v: String| Some(Cow::Owned(v)));
                         }
                         "font" => style!(style.font, ResourceLocationBuf, Some),
                         "with" => with = Some(map.next_value()?),

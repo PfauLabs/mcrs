@@ -141,7 +141,7 @@ impl Feature {
                 }
             }
             Self::VegetationPatch(config) | Self::WaterloggedVegetationPatch(config) => {
-                visit(&config.vegetation_feature)
+                visit(&config.vegetation_feature);
             }
             Self::WeightedRandomSelector { features } => {
                 for entry in features {

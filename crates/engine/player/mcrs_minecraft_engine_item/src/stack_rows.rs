@@ -104,7 +104,7 @@ impl<'w> StackRows<'w, '_> {
         for entry in value.patch() {
             match entry {
                 PatchEntry::Value(component) => {
-                    candidates = candidates.with(component.key().index())
+                    candidates = candidates.with(component.key().index());
                 }
                 PatchEntry::Removal(key) => candidates = candidates.with(key.index()),
                 _ => in_place = false,

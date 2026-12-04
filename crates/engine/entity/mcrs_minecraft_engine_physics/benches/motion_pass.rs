@@ -276,7 +276,7 @@ fn flight_case(group: &mut BenchmarkGroup<'_, WallTime>, name: &str, mut side: i
                 total += start.elapsed();
             }
             total
-        })
+        });
     });
 }
 
@@ -313,7 +313,7 @@ fn million_case<S: PassSide>(
                 total += start.elapsed();
             }
             total
-        })
+        });
     });
 }
 
@@ -338,7 +338,7 @@ fn spawns(criterion: &mut Criterion) {
                 world
             },
             BatchSize::LargeInput,
-        )
+        );
     });
     group.finish();
 }

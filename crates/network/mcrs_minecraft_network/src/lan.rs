@@ -88,7 +88,7 @@ async fn announce(
             (Some(SendLog::Failed), Err(error)) => {
                 warn!(
                     "LAN announcement to {destination} failed, retrying every {period:?}: {error}"
-                )
+                );
             }
             (Some(SendLog::Recovered), _) => info!("LAN announcement to {destination} sends again"),
             _ => {}

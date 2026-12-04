@@ -1296,7 +1296,7 @@ mod tests {
                         started.elapsed(),
                         progress.done.load(Ordering::Relaxed),
                         progress.total.load(Ordering::Relaxed)
-                    )
+                    );
                 },
             )
             .unwrap();

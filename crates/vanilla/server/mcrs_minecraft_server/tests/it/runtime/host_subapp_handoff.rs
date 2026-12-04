@@ -393,7 +393,7 @@ fn entering_the_game_spawns_the_player_once_and_shares_the_baked_dimension_list(
         mcrs_minecraft_dimension::dimension_keys::OVERWORLD.into(),
     );
     row(&mut failed, "the transition sends one spawn", || {
-        game_transition_emits_initial_spawn(&mut app, dim_label)
+        game_transition_emits_initial_spawn(&mut app, dim_label);
     });
     row(
         &mut failed,

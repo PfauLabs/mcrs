@@ -556,7 +556,7 @@ fn colour_runs_split_the_visible_text_and_clip_to_it() {
         edit.set(text);
         let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
         edit.draw(EditBoxFrame::new(BOX, 0), &mono, &runs, &mut |part| {
-            parts.push(part)
+            parts.push(part);
         });
         let drawn: Vec<_> = parts
             .iter()

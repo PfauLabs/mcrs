@@ -185,7 +185,7 @@ fn stacked(chosen: Vec<&Candidate<'_>>, diagnostics: &mut Vec<PackDiagnostic>) -
                     diagnostics.push(PackDiagnostic::FilterIgnored {
                         pack: pack.id.clone(),
                         reason,
-                    })
+                    });
                 })
                 .ok()
         });

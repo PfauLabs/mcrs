@@ -77,7 +77,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY,
                 )],
-            )
+            );
         },
     ),
     (
@@ -93,7 +93,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY_2,
                 )],
-            )
+            );
         },
     ),
     (
@@ -109,7 +109,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [1, 1, 1],
                     CAT_ENTITY_3,
                 )],
-            )
+            );
         },
     ),
     (
@@ -125,7 +125,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY_4,
                 )],
-            )
+            );
         },
     ),
     (
@@ -141,7 +141,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 1],
                     CAT_ENTITY_5,
                 )],
-            )
+            );
         },
     ),
     (
@@ -157,7 +157,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY_6,
                 )],
-            )
+            );
         },
     ),
     (
@@ -173,7 +173,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, -1],
                     CAT_ENTITY_7,
                 )],
-            )
+            );
         },
     ),
     (
@@ -189,7 +189,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY_8,
                 )],
-            )
+            );
         },
     ),
     (
@@ -205,7 +205,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY_9,
                 )],
-            )
+            );
         },
     ),
     (
@@ -221,7 +221,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     CAT_ENTITY_10,
                 )],
-            )
+            );
         },
     ),
     (
@@ -244,7 +244,7 @@ pub const TEMPLATES: &[Entry] = &[
                         COW_ENTITY_2,
                     ),
                 ],
-            )
+            );
         },
     ),
     (
@@ -256,7 +256,7 @@ pub const TEMPLATES: &[Entry] = &[
                 NOTHING,
                 HORSE_MOB,
                 &[([0.3232421875, 1.0, 0.6767578125], [0, 1, 0], HORSE_ENTITY)],
-            )
+            );
         },
     ),
     (
@@ -271,7 +271,7 @@ pub const TEMPLATES: &[Entry] = &[
                     ([0.3232421875, 1.0, 0.3232421875], [0, 1, 0], HORSE_ENTITY_2),
                     ([0.3232421875, 1.0, 0.6767578125], [0, 1, 0], HORSE_ENTITY_3),
                 ],
-            )
+            );
         },
     ),
     (
@@ -286,7 +286,7 @@ pub const TEMPLATES: &[Entry] = &[
                     ([0.3232421875, 1.0, 0.6767578125], [0, 1, 0], HORSE_ENTITY_4),
                     ([0.6767578125, 1.0, 0.3232421875], [0, 1, 0], HORSE_ENTITY_5),
                 ],
-            )
+            );
         },
     ),
     (
@@ -298,7 +298,7 @@ pub const TEMPLATES: &[Entry] = &[
                 mcrs_minecraft_block::block_keys::Block::HayBlock.as_static_str(),
                 HORSE_MOB,
                 &[([0.3232421875, 1.0, 0.6767578125], [0, 1, 0], HORSE_ENTITY_6)],
-            )
+            );
         },
     ),
     (
@@ -314,7 +314,7 @@ pub const TEMPLATES: &[Entry] = &[
                     [0, 1, 0],
                     HORSE_ENTITY_7,
                 )],
-            )
+            );
         },
     ),
     (
@@ -337,7 +337,7 @@ pub const TEMPLATES: &[Entry] = &[
                         PIG_ENTITY_2,
                     ),
                 ],
-            )
+            );
         },
     ),
     (
@@ -360,7 +360,7 @@ pub const TEMPLATES: &[Entry] = &[
                         SHEEP_ENTITY_2,
                     ),
                 ],
-            )
+            );
         },
     ),
     (
@@ -383,7 +383,7 @@ pub const TEMPLATES: &[Entry] = &[
                         SHEEP_ENTITY_4,
                     ),
                 ],
-            )
+            );
         },
     ),
     (rl!("minecraft:village/common/iron_golem"), [1, 3, 1], |c| {
@@ -396,7 +396,7 @@ pub const TEMPLATES: &[Entry] = &[
                 [0, 1, 0],
                 IRON_GOLEM_ENTITY,
             )],
-        )
+        );
     }),
     (
         rl!("minecraft:village/common/well_bottom"),

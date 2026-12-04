@@ -189,7 +189,7 @@ impl Modifier {
                 }
             }
             ModifierOp::SetDamage { damage, add } => {
-                set_damage(stack, damage, *add, evaluation, random, scratch)
+                set_damage(stack, damage, *add, evaluation, random, scratch);
             }
             ModifierOp::EnchantRandomly {
                 options,

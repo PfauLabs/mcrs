@@ -354,7 +354,7 @@ fn game_rules_all_keys() -> NbtCompound {
         match rule.definition().value {
             GameRuleValueType::Bool { default } => payload.put_bool(rule.as_static_str(), !default),
             GameRuleValueType::Int { default, .. } => {
-                payload.put_int(rule.as_static_str(), default)
+                payload.put_int(rule.as_static_str(), default);
             }
         }
     }

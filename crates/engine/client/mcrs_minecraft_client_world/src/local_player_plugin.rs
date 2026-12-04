@@ -217,7 +217,7 @@ fn send_movement(
                 flags,
             }),
             MovePacket::Pos => {
-                connection.write_packet(&ServerboundMovePlayerPos { position, flags })
+                connection.write_packet(&ServerboundMovePlayerPos { position, flags });
             }
             MovePacket::Rot => connection.write_packet(&ServerboundMovePlayerRot { look, flags }),
         }

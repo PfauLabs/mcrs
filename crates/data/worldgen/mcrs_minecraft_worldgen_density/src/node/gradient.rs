@@ -51,7 +51,7 @@ impl GradientParams {
                 let hi = from_coordinate.max(to_coordinate);
                 self.fill_with(out, coordinate, |c| {
                     mul_add((c.clamp(lo, hi) - from_coordinate) as f32, factor, base)
-                })
+                });
             }
             Tiling::Repeat => self.fill_with(out, coordinate, |c| {
                 mul_add(floor_mod(c - from_coordinate, range) as f32, factor, base)

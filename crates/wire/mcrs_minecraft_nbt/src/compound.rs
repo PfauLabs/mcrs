@@ -231,7 +231,7 @@ impl IntoIterator for NbtCompound {
 
 impl Extend<(String, NbtTag)> for NbtCompound {
     fn extend<T: IntoIterator<Item = (String, NbtTag)>>(&mut self, iter: T) {
-        self.child_tags.extend(iter)
+        self.child_tags.extend(iter);
     }
 }
 

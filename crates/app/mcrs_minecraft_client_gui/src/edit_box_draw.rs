@@ -49,7 +49,7 @@ pub(crate) fn draw_edit_box_in(
     out: &mut impl QuadSink,
 ) {
     edit.draw(frame, &|text| font.str_width(text), &[], &mut |part| {
-        draw_edit_box_part(atlas, font, part, out)
+        draw_edit_box_part(atlas, font, part, out);
     });
 }
 

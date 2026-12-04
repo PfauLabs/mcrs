@@ -117,7 +117,7 @@ pub fn wrap(spans: &[Span], width: i32, style: Wrap, font: &Font, rows: &mut Vec
                         && last.click == span.click
                         && last.insertion == span.insertion =>
                 {
-                    last.text.push(c)
+                    last.text.push(c);
                 }
                 _ => row.push(Span {
                     text: c.to_string(),

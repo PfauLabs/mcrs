@@ -304,7 +304,7 @@ fn read_item_keys(compound: NbtCompound, table: &ItemTable) -> Option<SummonedIt
     for (key, tag) in compound {
         match (key.as_str(), tag) {
             ("Item", NbtTag::Compound(saved)) => {
-                stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table))
+                stack = Some(ItemStack::normalize(read_saved(&saved, table).ok()?, table));
             }
             ("Age", NbtTag::Short(age)) => values.age = age,
             ("PickupDelay", NbtTag::Short(delay)) => values.pickup_delay = delay,

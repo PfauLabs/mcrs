@@ -589,10 +589,10 @@ mod tests {
                 .any(|output| output.files.matches(name));
             match (written, generated) {
                 (true, false) => {
-                    problems.push(format!("{path}: written by the update tool but not marked"))
+                    problems.push(format!("{path}: written by the update tool but not marked"));
                 }
                 (false, true) => {
-                    problems.push(format!("{path}: hand-written but marked generated"))
+                    problems.push(format!("{path}: hand-written but marked generated"));
                 }
                 _ => {}
             }

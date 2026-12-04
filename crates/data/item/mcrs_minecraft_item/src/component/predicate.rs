@@ -287,10 +287,10 @@ impl Serialize for ComponentPredicates<Named> {
         for entry in &self.0 {
             match entry {
                 ComponentPredicateEntry::Typed(predicate) => {
-                    map.serialize_entry(&entry.id(), predicate)?
+                    map.serialize_entry(&entry.id(), predicate)?;
                 }
                 ComponentPredicateEntry::AnyValue(_) => {
-                    map.serialize_entry(&entry.id(), &UnitMap)?
+                    map.serialize_entry(&entry.id(), &UnitMap)?;
                 }
             }
         }

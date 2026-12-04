@@ -91,5 +91,5 @@ fn handle_chat(
         };
 
         world.write_message(to_target(PacketTarget::AllPlayers, system_chat(text)));
-    })
+    });
 }

@@ -247,7 +247,7 @@ impl Serialize for GameRules {
                     map.serialize_entry(rule.as_static_str(), &(value != 0))?;
                 }
                 GameRuleValueType::Int { .. } => {
-                    map.serialize_entry(rule.as_static_str(), &value)?
+                    map.serialize_entry(rule.as_static_str(), &value)?;
                 }
             }
         }

@@ -141,7 +141,7 @@ fn a_typed_id_decodes_to_its_packet() {
         Decoded::Packet(game_serverbound::ServerboundGamePacket::Base(
             mcrs_minecraft_protocol::packets::table::game_serverbound::ServerboundGamePacket::ServerboundKeepAlive(alive),
         )) => {
-            assert_eq!(alive.0.payload, 7)
+            assert_eq!(alive.0.payload, 7);
         }
         other => panic!("not the keep alive packet: {other:?}"),
     }

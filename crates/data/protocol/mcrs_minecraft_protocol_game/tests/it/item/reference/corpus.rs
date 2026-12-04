@@ -198,7 +198,7 @@ mod exhaustive {
     #[test]
     fn loot_table_patches_and_predicates_round_trip() {
         run("loot_table", |family, file, root| {
-            walk(family, file, "", root)
+            walk(family, file, "", root);
         });
     }
 
@@ -218,14 +218,14 @@ mod exhaustive {
     #[test]
     fn predicate_files_hold_item_predicates() {
         run("predicate", |family, file, root| {
-            walk(family, file, "", root)
+            walk(family, file, "", root);
         });
     }
 
     #[test]
     fn advancement_icons_and_item_predicates_round_trip() {
         run("advancement", |family, file, root| {
-            walk(family, file, "", root)
+            walk(family, file, "", root);
         });
     }
 }

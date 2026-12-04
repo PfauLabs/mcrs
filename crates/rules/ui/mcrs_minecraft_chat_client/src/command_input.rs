@@ -423,7 +423,7 @@ impl CommandInput {
             match child.kind() {
                 NodeKind::Root => {}
                 NodeKind::Literal(name) => {
-                    builder.suggest_matching([&**name], starts_with_ignore_case)
+                    builder.suggest_matching([&**name], starts_with_ignore_case);
                 }
                 NodeKind::Argument { argument, .. } => {
                     if argument.needs_server(cx.source.lookup) {

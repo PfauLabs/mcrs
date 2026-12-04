@@ -334,7 +334,7 @@ impl RootPacks {
                     &needs,
                 )?,
                 Some(PackDirectory::Local(root)) => {
-                    local_into(source, files, pack, root, extension, &needs)?
+                    local_into(source, files, pack, root, extension, &needs)?;
                 }
                 Some(PackDirectory::Standard(root)) => {
                     standard_into(source, files, pack, root, extension, &needs)?;

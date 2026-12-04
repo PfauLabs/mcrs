@@ -404,10 +404,10 @@ impl<A, R, H> Graph<A, R, H> {
             match child.kind() {
                 NodeKind::Root => {}
                 NodeKind::Literal(name) => {
-                    builder.suggest_matching([&**name], starts_with_ignore_case)
+                    builder.suggest_matching([&**name], starts_with_ignore_case);
                 }
                 NodeKind::Argument { argument, .. } => {
-                    argument.suggest(source, &context, &mut builder)
+                    argument.suggest(source, &context, &mut builder);
                 }
             }
         }

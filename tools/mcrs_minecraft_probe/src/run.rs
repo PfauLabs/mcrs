@@ -540,7 +540,7 @@ impl Clients {
                         console_output.extend(host.console(lines)?);
                     }
                     Action::AwaitPacket { client, packet } => {
-                        self.await_packet(client, packet).await?
+                        self.await_packet(client, packet).await?;
                     }
                     Action::AdvanceTicks { ticks } => self.advance_ticks(host, *ticks).await?,
                     Action::AwaitPlayerTicks { client, ticks } => {

@@ -112,7 +112,7 @@ pub fn handle_keepalive(
                 };
                 match conn_state {
                     ConnectionState::Configuration => {
-                        con.write_packet(&ConfigurationRequest(request))
+                        con.write_packet(&ConfigurationRequest(request));
                     }
                     ConnectionState::Game => con.write_packet(&GameRequest(request)),
                     ConnectionState::Handshaking

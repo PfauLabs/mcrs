@@ -279,7 +279,7 @@ pub(crate) fn read(
     for entry in root.overlays.map(|o| o.entries).unwrap_or_default() {
         match overlay_range(&entry) {
             Ok((low, high)) if (low..=high).contains(&current()) => {
-                overlays.push(entry.directory.0)
+                overlays.push(entry.directory.0);
             }
             Ok(_) => {}
             Err(reason) => diagnostics.push(PackDiagnostic::OverlaySkipped {

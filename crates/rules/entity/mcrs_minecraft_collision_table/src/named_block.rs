@@ -46,7 +46,7 @@ impl NamedBlock {
             "piston" | "sticky_piston" | "piston_head" => named.flags |= BlockFlags::COARSE_PISTON,
             "nether_portal" | "end_portal" | "end_gateway" | "big_dripleaf" | "bamboo"
             | "pointed_dripstone" | "sulfur_spike" | "icicle" => {
-                named.flags |= BlockFlags::COARSE_NEAR
+                named.flags |= BlockFlags::COARSE_NEAR;
             }
             _ => {}
         }

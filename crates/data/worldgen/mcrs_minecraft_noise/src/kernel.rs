@@ -153,7 +153,7 @@ pub fn zip2_columns(
         return;
     }
     each_column(out, ext, |run, ix, iz| {
-        zip2(run, a.col(ix, iz), b.col(ix, iz), &f)
+        zip2(run, a.col(ix, iz), b.col(ix, iz), &f);
     });
 }
 
@@ -167,7 +167,7 @@ pub fn zip3_columns(
     f: impl Fn(f32, f32, f32) -> f32,
 ) {
     each_column(out, ext, |run, ix, iz| {
-        zip3(run, a.col(ix, iz), b.col(ix, iz), c.col(ix, iz), &f)
+        zip3(run, a.col(ix, iz), b.col(ix, iz), c.col(ix, iz), &f);
     });
 }
 

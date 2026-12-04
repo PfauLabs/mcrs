@@ -161,7 +161,7 @@ fn bench_resolve(c: &mut Criterion) {
     assert!(stepped.step.is_some(), "the slab case steps up");
     for (name, probe) in cases {
         c.bench_function(name, |b| {
-            b.iter(|| resolve(view, black_box(&probe), &mut scratch))
+            b.iter(|| resolve(view, black_box(&probe), &mut scratch));
         });
     }
 }
@@ -206,7 +206,7 @@ fn bench_entities(c: &mut Criterion) {
                 &mut actions,
                 &mut scratch,
             )
-        })
+        });
     });
     let item_row = MotionRow::item();
     let item = EntityState::new(
@@ -231,7 +231,7 @@ fn bench_entities(c: &mut Criterion) {
                 &mut actions,
                 &mut scratch,
             )
-        })
+        });
     });
 }
 
@@ -284,7 +284,7 @@ fn bench_player(c: &mut Criterion) {
                 &mut scratch,
             );
             out.body.velocity
-        })
+        });
     });
 }
 
@@ -322,7 +322,7 @@ fn bench_push(c: &mut Criterion) {
                     &mut scratch,
                 );
                 velocity
-            })
+            });
         });
     }
 }

@@ -516,7 +516,7 @@ impl<'a> Keep<'a> {
         match self {
             Keep::Always => runs_where(column, rows, emit, |_| true),
             Keep::InRange { lo, hi, want } => {
-                runs_where(column, rows, emit, |v| (v >= lo && v < hi) == want)
+                runs_where(column, rows, emit, |v| (v >= lo && v < hi) == want);
             }
             Keep::Arm {
                 thresholds,

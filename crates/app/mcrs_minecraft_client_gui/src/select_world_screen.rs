@@ -256,10 +256,10 @@ mod tests {
                     WidgetKind::TabBar(bar) => {
                         placed.extend(bar.tabs().iter().enumerate().map(|(index, tab)| {
                             (tab.label.clone(), bar.tab_rect(rect, index).unwrap())
-                        }))
+                        }));
                     }
                     WidgetKind::Text { .. } => {
-                        placed.push((widget.caption.clone(), GuiRect::new(rect.x, rect.y, 0, 0)))
+                        placed.push((widget.caption.clone(), GuiRect::new(rect.x, rect.y, 0, 0)));
                     }
                     _ => placed.push((widget.caption.clone(), rect)),
                 }

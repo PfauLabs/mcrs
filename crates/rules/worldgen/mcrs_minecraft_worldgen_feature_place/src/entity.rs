@@ -988,7 +988,7 @@ mod tests {
                     GeneratedKind::Drowned { equipment, .. }
                         if equipment.mainhand == Some(ItemStack::one(Item::Trident)) =>
                     {
-                        armed += 1
+                        armed += 1;
                     }
                     _ => {}
                 }

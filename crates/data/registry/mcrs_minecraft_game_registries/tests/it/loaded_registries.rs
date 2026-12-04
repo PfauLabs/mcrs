@@ -476,7 +476,7 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
         match load_registries(&source, embedding(ids)) {
             Err(error @ RegistryLoadError::Pack(_)) => {
                 let message = error.to_string();
-                assert!(message.contains(ids.last().unwrap()), "{ids:?}: {message}")
+                assert!(message.contains(ids.last().unwrap()), "{ids:?}: {message}");
             }
             Ok(_) => panic!("{ids:?}: the load succeeds"),
             Err(error) => panic!("{ids:?}: {error}"),

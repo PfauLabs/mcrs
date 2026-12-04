@@ -243,7 +243,7 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
         };
         match &entry.kind {
             EntryKind::Item(kind) => {
-                self.emit(place, WorkStack::one(*kind), random, scratch, stacks)
+                self.emit(place, WorkStack::one(*kind), random, scratch, stacks);
             }
             EntryKind::Tag(members) => {
                 for kind in members.indices().filter_map(|index| table.item(index)) {

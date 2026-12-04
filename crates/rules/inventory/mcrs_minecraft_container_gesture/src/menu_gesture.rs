@@ -215,7 +215,7 @@ impl<S: Clone> MenuGesture<S> {
         match rule {
             ReleaseRule::Drag(open) if open.button() != button => self.skip_release(),
             ReleaseRule::Drag(open) if open.len() > 0 => {
-                self.end_drag(&mut viewer.menu, sent, open)
+                self.end_drag(&mut viewer.menu, sent, open);
             }
             ReleaseRule::Drag(_) | ReleaseRule::Click => {
                 let gesture = Gesture::Release {

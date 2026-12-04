@@ -41,10 +41,10 @@ pub fn carve_source_into<T: CarveTarget>(
     }
     match config {
         CarverConfig::Cave { .. } => {
-            carve_caves_into(config, context, target, source_x, source_z, &mut rng)
+            carve_caves_into(config, context, target, source_x, source_z, &mut rng);
         }
         CarverConfig::Canyon { .. } => {
-            carve_canyon_into(config, context, target, source_x, source_z, &mut rng)
+            carve_canyon_into(config, context, target, source_x, source_z, &mut rng);
         }
         CarverConfig::BetaCave => return false,
     }

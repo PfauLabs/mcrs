@@ -62,7 +62,7 @@ impl<H: TextHost, F> Walk<'_, H, F> {
                 match host.keybind_label(keybind) {
                     Some(label) => self.piece(label, style),
                     None if host.translates_keybind_name() => {
-                        self.translate(keybind, None, &[], style)
+                        self.translate(keybind, None, &[], style);
                     }
                     None => self.piece(keybind, style),
                 }
@@ -286,7 +286,7 @@ mod tests {
             text.extra.push(Text::text("!"));
             let mut out = String::new();
             flatten(&language, &text, Projection::Plain, |run, _| {
-                out.push_str(run)
+                out.push_str(run);
             });
             assert_eq!(out, expected, "{levels} levels");
         }
@@ -303,7 +303,7 @@ mod tests {
             text.extra.push(Text::text("!"));
             let mut out = String::new();
             flatten(&language, &text, Projection::Plain, |run, _| {
-                out.push_str(run)
+                out.push_str(run);
             });
             assert_eq!(out, expected, "{leaf}");
         }

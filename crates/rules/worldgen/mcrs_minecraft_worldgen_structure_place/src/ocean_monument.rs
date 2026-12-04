@@ -211,7 +211,7 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
             MonumentRoomKind::DoubleYZ { room } => double_yz_room(&mut r, room),
             MonumentRoomKind::DoubleZ { room } => double_z_room(&mut r, room),
             MonumentRoomKind::Simple { room, main_design } => {
-                simple_room(&mut r, rng, room, main_design)
+                simple_room(&mut r, rng, room, main_design);
             }
             MonumentRoomKind::SimpleTop { room } => simple_top_room(&mut r, rng, room),
             MonumentRoomKind::Wing { main_design } => wing_room(&mut r, rng, main_design),

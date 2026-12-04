@@ -129,10 +129,10 @@ impl MovedEntityItem<'_, '_> {
     pub(crate) fn set_velocity(&mut self, value: DVec3) {
         match (self.simulated.as_mut(), self.velocity.as_mut()) {
             (Some(state), _) => {
-                set_field(state.reborrow(), |state| &mut state.0.body.velocity, value)
+                set_field(state.reborrow(), |state| &mut state.0.body.velocity, value);
             }
             (None, Some(velocity)) => {
-                set_field(velocity.reborrow(), |velocity| &mut velocity.value, value)
+                set_field(velocity.reborrow(), |velocity| &mut velocity.value, value);
             }
             (None, None) => {}
         }

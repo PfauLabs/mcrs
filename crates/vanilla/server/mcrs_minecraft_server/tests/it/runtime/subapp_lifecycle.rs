@@ -104,7 +104,7 @@ fn install_counters(sub_app: &mut bevy_app::SubApp) {
     sub_app.add_systems(PreStartup, |mut h: ResMut<ScheduleHits>| h.pre_startup += 1);
     sub_app.add_systems(Startup, |mut h: ResMut<ScheduleHits>| h.startup += 1);
     sub_app.add_systems(PostStartup, |mut h: ResMut<ScheduleHits>| {
-        h.post_startup += 1
+        h.post_startup += 1;
     });
     sub_app.add_systems(First, |mut h: ResMut<ScheduleHits>| h.first += 1);
     sub_app.add_systems(PreUpdate, |mut h: ResMut<ScheduleHits>| h.pre_update += 1);

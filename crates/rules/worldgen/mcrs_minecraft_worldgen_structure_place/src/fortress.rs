@@ -100,7 +100,7 @@ pub fn paint_fortress<W: WorldGenVolume, R: Random>(
         FortressKind::SmallCorridorLeftTurn { chest } => small_corridor_left_turn(b, c, rng, chest),
         FortressKind::SmallCorridor => small_corridor(b, c),
         FortressKind::SmallCorridorRightTurn { chest } => {
-            small_corridor_right_turn(b, c, rng, chest)
+            small_corridor_right_turn(b, c, rng, chest);
         }
         FortressKind::StalkRoom => stalk_room(b, c),
         FortressKind::MonsterThrone => monster_throne(b, c),

@@ -159,7 +159,7 @@ fn presets_spawn_their_dimensions_with_their_entry_types(include: impl Fn(&str) 
                     name,
                     &dimensions,
                     &mut app,
-                )
+                );
             },
         );
         if name == "minecraft:beta" {

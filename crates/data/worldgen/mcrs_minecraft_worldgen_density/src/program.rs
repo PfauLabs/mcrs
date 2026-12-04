@@ -1409,9 +1409,9 @@ impl Program {
             } => {
                 let (s, o) = (*scale, *o);
                 if drops_offset(o) {
-                    map_columns(out, &ext, read(*input), |v| v * s)
+                    map_columns(out, &ext, read(*input), |v| v * s);
                 } else {
-                    map_columns(out, &ext, read(*input), |v| jmath::mul_add(v, s, o))
+                    map_columns(out, &ext, read(*input), |v| jmath::mul_add(v, s, o));
                 }
             }
             Node::PiecewiseAffine {
@@ -1427,7 +1427,7 @@ impl Program {
                         &ext,
                         read(*input),
                         |v| if v < 0.0 { v * n } else { v * p },
-                    )
+                    );
                 } else {
                     map_columns(out, &ext, read(*input), |v| {
                         if v < 0.0 {
@@ -1435,16 +1435,16 @@ impl Program {
                         } else {
                             jmath::mul_add(v, p, o)
                         }
-                    })
+                    });
                 }
             }
             Node::Unary { op, input } => {
                 let op = *op;
-                map_columns(out, &ext, read(*input), |v| op.apply(v))
+                map_columns(out, &ext, read(*input), |v| op.apply(v));
             }
             Node::Clamp { input, min, max } => {
                 let (lo, hi) = (*min, *max);
-                map_columns(out, &ext, read(*input), |v| numeric::clamp_f32(v, lo, hi))
+                map_columns(out, &ext, read(*input), |v| numeric::clamp_f32(v, lo, hi));
             }
             Node::ConstBinary {
                 op,
@@ -1454,9 +1454,9 @@ impl Program {
             } => {
                 let (op, c) = (*op, *value);
                 if *swapped {
-                    map_columns(out, &ext, read(*input), |v| op.apply(c, v))
+                    map_columns(out, &ext, read(*input), |v| op.apply(c, v));
                 } else {
-                    map_columns(out, &ext, read(*input), |v| op.apply(v, c))
+                    map_columns(out, &ext, read(*input), |v| op.apply(v, c));
                 }
             }
             Node::IntegerMultipleRound {
@@ -1465,12 +1465,12 @@ impl Program {
                 kind,
             } => {
                 let (m, k) = (*multiple, *kind);
-                map_columns(out, &ext, read(*input), |v| k.apply(v / m) * m)
+                map_columns(out, &ext, read(*input), |v| k.apply(v / m) * m);
             }
 
             Node::Binary { op, a, b } => {
                 let op = *op;
-                zip2_columns(out, &ext, read(*a), read(*b), |x, y| op.apply(x, y))
+                zip2_columns(out, &ext, read(*a), read(*b), |x, y| op.apply(x, y));
             }
             Node::Round {
                 value,
@@ -1480,7 +1480,7 @@ impl Program {
                 let k = *kind;
                 zip2_columns(out, &ext, read(*value), read(*multiple), |v, m| {
                     k.apply(v / m) * m
-                })
+                });
             }
 
             Node::Lerp {
@@ -1521,7 +1521,7 @@ impl Program {
                             at(b, i)
                         };
                     }
-                })
+                });
             }
             Node::ConstRangeChoice {
                 input,
@@ -1533,7 +1533,7 @@ impl Program {
                 let (lo, hi, a, b) = (*min_inclusive, *max_exclusive, *when_in, *when_out);
                 map_columns(out, &ext, read(*input), |v| {
                     if v >= lo && v < hi { a } else { b }
-                })
+                });
             }
             Node::IntervalSelect {
                 input,
@@ -1551,7 +1551,7 @@ impl Program {
                             .unwrap_or(arms.len() - 1);
                         *o = arms.get(k).map_or(0.0, |&arm| at(read(arm).col(ix, iz), i));
                     }
-                })
+                });
             }
             Node::Spline { spline, coords } => spline.eval(
                 out,
@@ -1591,15 +1591,15 @@ impl Program {
                             Some(source) => run.copy_from_slice(source),
                             None => run.fill(0.0),
                         }
-                    })
+                    });
                 } else if ext.step_block() == IVec3::ONE {
-                    interpolate_cells(out, &ext, lattice, values, cell_xz, cell_y)
+                    interpolate_cells(out, &ext, lattice, values, cell_xz, cell_y);
                 } else {
                     each_column(out, &ext, |run, ix, iz| {
                         let bx = ext.block_x(ix as i32);
                         let bz = ext.block_z(iz as i32);
                         interpolate(run, bx, bz, &ext, lattice, values, cell_xz, cell_y);
-                    })
+                    });
                 }
             }
 

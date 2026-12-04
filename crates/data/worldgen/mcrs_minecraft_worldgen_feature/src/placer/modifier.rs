@@ -40,7 +40,7 @@ impl PlacementModifier<Predicate> {
                 out.extend((rng.next_f32() < 1.0 / chance.0 as f32).then_some(origin));
             }
             RandomChance { chance } => {
-                out.extend((rng.next_f32() < chance.0 as f32).then_some(origin))
+                out.extend((rng.next_f32() < chance.0 as f32).then_some(origin));
             }
             SurfaceRelativeThresholdFilter {
                 heightmap,
