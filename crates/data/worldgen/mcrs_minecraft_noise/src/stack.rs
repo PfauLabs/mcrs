@@ -1,9 +1,9 @@
 use crate::Noise;
 use crate::gradient::GradientNoise;
+#[cfg(feature = "fast")]
+use crate::gradient::ScaledPoints;
 use crate::interval::Interval;
 use crate::jmath::mul_add;
-#[cfg(feature = "fast")]
-use crate::perlin::ScaledPoints;
 use crate::perlin::{LegacyPerlin2dNoise, PerlinNoise};
 use crate::sample_grid::SampleGrid;
 use crate::simplex::SimplexNoise;
