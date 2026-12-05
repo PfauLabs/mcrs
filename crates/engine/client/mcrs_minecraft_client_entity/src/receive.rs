@@ -14,7 +14,6 @@ use mcrs_minecraft_entity_visual::{
     SleepingBed, SyncedData, TickVelocity,
 };
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::ByteAngle;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
@@ -54,10 +53,6 @@ pub(crate) fn add_observers(app: &mut bevy_app::App) {
     receive_movement::add_observers(app);
 }
 
-pub(crate) fn degrees(angle: ByteAngle) -> f32 {
-    angle.to_degrees()
-}
-
 fn on_add_entity(
     event: On<Received<ClientboundAddEntity>>,
     mut entities: ResMut<NetworkEntities>,
@@ -78,8 +73,8 @@ fn on_add_entity(
     );
     let placement = Placement::new(
         position,
-        degrees(packet.yaw),
-        degrees(packet.pitch).clamp(-90.0, 90.0),
+        packet.yaw.to_degrees(),
+        packet.pitch.to_degrees().clamp(-90.0, 90.0),
     );
     let mut spawned = commands.spawn((
         client,
@@ -121,7 +116,10 @@ fn on_add_entity(
     }
     match client.type_data() {
         Some(data) if data.is_living() => {
-            spawned.insert((Living::new(degrees(packet.head_yaw)), Equipment::default()));
+            spawned.insert((
+                Living::new(packet.head_yaw.to_degrees()),
+                Equipment::default(),
+            ));
             if let Some(bases) = data.attribute_bases() {
                 spawned.insert(AttributeInstances::new(bases));
             }
@@ -184,7 +182,7 @@ fn on_rotate_head(
         && let Some(entity) = entities.get(packet.entity_id.0)
         && let Ok(mut living) = living.get_mut(entity)
     {
-        living.head_turn.start(degrees(packet.y_head_rot));
+        living.head_turn.start(packet.y_head_rot.to_degrees());
     }
 }
 

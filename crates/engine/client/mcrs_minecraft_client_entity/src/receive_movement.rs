@@ -16,7 +16,6 @@ use mcrs_minecraft_protocol_game::clientbound::{
 use crate::delta;
 use crate::moved_entity::MovedEntity;
 use crate::network_entities::NetworkEntities;
-use crate::receive::degrees;
 
 pub(crate) fn add_observers(app: &mut bevy_app::App) {
     app.add_observer(on_move_entity_pos)
@@ -76,8 +75,8 @@ fn on_move_entity_pos_rot(
 ) {
     if let Some(packet) = event.packet() {
         let rotation = Rotation {
-            yaw: degrees(packet.y_rot),
-            pitch: degrees(packet.x_rot),
+            yaw: packet.y_rot.to_degrees(),
+            pitch: packet.x_rot.to_degrees(),
         };
         relative_move(
             packet.entity_id.0,
@@ -97,8 +96,8 @@ fn on_move_entity_rot(
 ) {
     if let Some(packet) = event.packet() {
         let rotation = Rotation {
-            yaw: degrees(packet.y_rot),
-            pitch: degrees(packet.x_rot),
+            yaw: packet.y_rot.to_degrees(),
+            pitch: packet.x_rot.to_degrees(),
         };
         relative_move(
             packet.entity_id.0,
