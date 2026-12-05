@@ -25,7 +25,6 @@ mod selector;
 mod stage;
 mod stage_config;
 mod stage_run;
-mod straight_route;
 mod tile_brains;
 
 pub use ai_delay::*;
@@ -51,5 +50,4 @@ pub use selector::*;
 pub use stage::*;
 pub use stage_config::*;
 pub use stage_run::*;
-pub use straight_route::*;
 pub use tile_brains::*;

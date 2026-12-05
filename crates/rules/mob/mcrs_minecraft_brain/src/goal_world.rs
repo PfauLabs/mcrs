@@ -3,7 +3,9 @@ use mcrs_voxel::BlockPos;
 
 use crate::BuildHeight;
 use crate::GroundCell;
-use crate::straight_route;
+
+const STEP: f64 = 0.5;
+const LONGEST: f64 = 64.0;
 
 pub trait GoalWorld {
     fn build_height(&self) -> BuildHeight;
@@ -13,6 +15,39 @@ pub trait GoalWorld {
     fn line_of_sight(&self, from: DVec3, to: DVec3) -> bool;
 
     fn route(&self, from: DVec3, target: BlockPos) -> Option<DVec3> {
-        straight_route::straight_route(self, from, target)
+        straight_route(self, from, target)
     }
+}
+
+pub fn straight_route<W: GoalWorld + ?Sized>(
+    world: &W,
+    from: DVec3,
+    target: BlockPos,
+) -> Option<DVec3> {
+    let end = target.bottom_centre();
+    let dx = end.x - from.x;
+    let dz = end.z - from.z;
+    let length = libm::sqrt(dx * dx + dz * dz);
+    if length > LONGEST {
+        return None;
+    }
+    let steps = libm::ceil(length / STEP) as u32;
+    let mut level = BlockPos::from(from).y;
+    for step in 1..=steps {
+        let share = f64::from(step) / f64::from(steps);
+        let sample = BlockPos::from(DVec3::new(from.x + dx * share, 0.0, from.z + dz * share));
+        level = [0, 1, -1].into_iter().map(|rise| level + rise).find(|y| {
+            world
+                .cell(BlockPos::new(sample.x, *y, sample.z))
+                .is_walkable()
+        })?;
+    }
+    if steps == 0
+        && !world
+            .cell(BlockPos::new(target.x, level, target.z))
+            .is_walkable()
+    {
+        return None;
+    }
+    Some(end.with_y(f64::from(level)))
 }
