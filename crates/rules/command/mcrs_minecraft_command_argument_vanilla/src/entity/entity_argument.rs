@@ -1,7 +1,9 @@
 use super::error::EntityError;
 use super::invertible::Invertible;
 use super::option_key::KEYS;
-use super::selector::{KINDS, Next, SORTS, Selector, SelectorResult, State, error, read_selector};
+use super::read_selector::read_selector;
+use super::selector::{KINDS, SORTS, Selector};
+use super::state::{Next, SelectorResult, State, error};
 use mcrs_command::{Argument, Reader, SuggestionBuilder, SuggestionText};
 use mcrs_minecraft_command::{
     Lookup, Source, prefixed_identifier_matches, suggest_prefixed, text_matches,

@@ -1,4 +1,4 @@
-use super::selector::SelectorResult;
+use super::state::SelectorResult;
 use mcrs_command::Reader;
 
 pub(crate) fn read_map(

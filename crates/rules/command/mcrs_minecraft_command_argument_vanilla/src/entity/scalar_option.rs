@@ -1,7 +1,8 @@
 use super::bounds::{is_negative, read_bounds};
 use super::error::EntityError;
 use super::option_key::Key;
-use super::selector::{SORTS, SelectorResult, State, rewind};
+use super::selector::SORTS;
+use super::state::{SelectorResult, State, rewind};
 use mcrs_command::Reader;
 use mcrs_minecraft_command_argument::by_name;
 

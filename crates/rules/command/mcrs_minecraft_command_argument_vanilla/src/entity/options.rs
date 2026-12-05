@@ -5,7 +5,7 @@ use super::list_option::ListOption;
 use super::option_key::{KEYS, Key};
 use super::option_map::{read_map, read_progress, read_unquoted_key};
 use super::scalar_option::read_scalar;
-use super::selector::{Next, SelectorResult, State, error, rewind};
+use super::state::{Next, SelectorResult, State, error, rewind};
 use super::type_option::read_type;
 use mcrs_command::{Reader, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
