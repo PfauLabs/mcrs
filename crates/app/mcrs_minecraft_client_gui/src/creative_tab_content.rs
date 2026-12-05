@@ -120,9 +120,8 @@ impl CreativeTabContent {
         self.lists.search_list()
     }
 
-    #[must_use]
-    pub fn search_matches(&self, stack: usize, query: &SearchQuery) -> bool {
-        self.search.matches(stack, query)
+    pub fn search_hits<'a>(&'a self, query: &'a SearchQuery) -> impl Iterator<Item = usize> + 'a {
+        self.search.hits(query)
     }
 
     pub fn search_tags<'a>(

@@ -224,8 +224,6 @@ impl CreativeScreenState {
         self.searched.push_str(self.search.text());
         let query = SearchQuery::new(&self.searched);
         self.result.clear();
-        self.result.extend(
-            (0..content.search_list().len()).filter(|stack| content.search_matches(*stack, &query)),
-        );
+        self.result.extend(content.search_hits(&query));
     }
 }

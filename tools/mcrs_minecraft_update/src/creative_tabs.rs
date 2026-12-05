@@ -29,13 +29,8 @@ pub fn write(root: &Path, reports: &Path) -> Result<(), String> {
 }
 
 fn summary(report: &CreativeReport) -> String {
-    let stacks = |list: ListKind| -> usize {
-        report
-            .tabs()
-            .iter()
-            .map(|tab| tab.list(list).stacks().len())
-            .sum()
-    };
+    let stacks =
+        |list: ListKind| -> usize { report.tabs().map(|tab| tab.list(list).stacks().len()).sum() };
     format!(
         "{} tabs, {} tab list stacks, {} search list stacks",
         report.tabs().len(),

@@ -53,9 +53,8 @@ impl CreativeReport {
         })
     }
 
-    #[must_use]
-    pub fn tabs(&self) -> &[ItemsTab] {
-        &self.tabs
+    pub fn tabs(&self) -> impl ExactSizeIterator<Item = &ItemsTab> {
+        self.tabs.iter()
     }
 
     #[must_use]

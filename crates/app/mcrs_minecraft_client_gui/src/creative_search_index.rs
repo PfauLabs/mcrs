@@ -109,6 +109,10 @@ impl CreativeSearchIndex {
         )
     }
 
+    pub fn hits<'a>(&'a self, query: &'a SearchQuery) -> impl Iterator<Item = usize> + 'a {
+        (0..self.entries.len()).filter(move |stack| self.matches(*stack, query))
+    }
+
     pub fn matching_tags<'a>(
         &'a self,
         stack: usize,
