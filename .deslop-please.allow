@@ -47,15 +47,7 @@ field-leak mcrs_minecraft_registries::registry::Names::names
 field-leak mcrs_minecraft_registries::tags::TagTable::index
 field-leak mcrs_minecraft_render::arenas::Geometry::words
 field-leak mcrs_minecraft_render::cull::Cull::hiz
-field-leak mcrs_minecraft_render::gbuffer::DeferredFrame::targets
 field-leak mcrs_minecraft_render::hiz::Hiz::view
-field-leak mcrs_minecraft_render::pass::DeferredParams::cache
-field-leak mcrs_minecraft_render::pass::DeferredParams::frame
-field-leak mcrs_minecraft_render::pass::DeferredParams::mask
-field-leak mcrs_minecraft_render::pass::DeferredParams::occlusion
-field-leak mcrs_minecraft_render::pass::DeferredParams::pipelines
-field-leak mcrs_minecraft_render::pass::DeferredParams::sky
-field-leak mcrs_minecraft_render::pass::DeferredParams::terrain
 field-leak mcrs_minecraft_render_controller::render_controllers::RenderControllers::layers
 field-leak mcrs_minecraft_render_probe::Gpu::device
 field-leak mcrs_minecraft_render_probe::Gpu::queue

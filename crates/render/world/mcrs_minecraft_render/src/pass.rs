@@ -234,46 +234,277 @@ impl DeferredParams<'_> {
             .terrain_draws
             .fetch_add(draws, Ordering::Relaxed);
     }
+
+    fn draw_gbuffer(
+        &self,
+        view: ViewQuery<SkyView>,
+        fog: Option<Res<WorldFog>>,
+        clear_color: Res<ClearColor>,
+        mut ctx: RenderContext,
+    ) {
+        let Some(frame) = self.frame.as_deref() else {
+            return;
+        };
+        let (depth, view_offset, camera) = view.into_inner();
+        let transparency = self.transparency();
+        let color_attachments = [Some(if let Some(transparency) = &transparency {
+            let [red, green, blue] = fog.map_or([0.0; 3], |fog| fog.color);
+            let clear = Srgba::rgb(red, green, blue);
+            color_attachment(&transparency.targets.sky, LoadOp::Clear(clear.into()))
+        } else {
+            let clear = match camera.clear_color {
+                ClearColorConfig::Custom(color) => Some(color),
+                ClearColorConfig::None => None,
+                ClearColorConfig::Default => Some(clear_color.0),
+            };
+            let load = clear.map_or(LoadOp::Load, |color| {
+                LoadOp::Clear(Srgba::from(color).into())
+            });
+            color_attachment(&frame.world, load)
+        })];
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some("sky"),
+            color_attachments: &color_attachments,
+            depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
+            timestamp_writes: self.render_timestamps(PassSlot::Sky),
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        self.sky
+            .draw_sky(&mut pass, view_offset.offset, &self.cache);
+        drop(pass);
+
+        if let Some(transparency) = &transparency {
+            let color_attachments = [Some(color_attachment(
+                &transparency.targets.clouds,
+                LoadOp::Clear(LinearRgba::NONE.into()),
+            ))];
+            let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+                label: Some("cloud image"),
+                color_attachments: &color_attachments,
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &transparency.targets.cloud_depth,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(0.0),
+                        store: StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: self.render_timestamps(PassSlot::CloudImage),
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.sky
+                .draw_cloud_image(&mut pass, view_offset.offset, &self.cache);
+        }
+
+        let mut pass = frame.gbuffer_pass(
+            &mut ctx,
+            "gbuffer",
+            depth,
+            true,
+            self.render_timestamps(PassSlot::Gbuffer),
+        );
+        if let Some(terrain) = self.terrain.as_deref() {
+            self.draw_opaque(&mut pass, terrain, DrawArgRow::FirstPassDraws);
+        }
+    }
+
+    fn draw_gbuffer_second(&self, view: ViewQuery<WorldView>, mut ctx: RenderContext) {
+        let (Some(frame), Some(terrain)) = (self.frame.as_deref(), self.terrain.as_deref()) else {
+            return;
+        };
+        if !terrain.second_pass(&self.occlusion, &self.cache) {
+            return;
+        }
+        let (_, depth, _, _) = view.into_inner();
+        let mut pass = frame.gbuffer_pass(
+            &mut ctx,
+            "gbuffer second",
+            depth,
+            false,
+            self.render_timestamps(PassSlot::GbufferSecond),
+        );
+        self.draw_opaque(&mut pass, terrain, DrawArgRow::SecondPassDraws);
+        drop(pass);
+        if let Some(cull) = &terrain.cull {
+            cull.hiz.build(&self.cache, None, ctx.command_encoder());
+        }
+    }
+
+    fn draw_lighting(
+        &self,
+        view: ViewQuery<WorldView>,
+        tint: Option<Res<LightTint>>,
+        display: Res<DepthDisplay>,
+        device: Res<RenderDevice>,
+        mut ctx: RenderContext,
+    ) {
+        let (Some(terrain), Some(frame)) = (self.terrain.as_deref(), self.frame.as_deref()) else {
+            return;
+        };
+        let tinted = self.pipelines.tinted;
+        let tint = tint
+            .as_deref()
+            .and_then(|tint| tint.bind_group.as_ref())
+            .filter(|_| tinted);
+        if tinted && tint.is_none() {
+            return;
+        }
+        let (_, depth, _, _) = view.into_inner();
+        let transparency = self.transparency();
+        let target = &frame.world;
+        let pipeline = match self.display().lighting {
+            Lighting::Depth => {
+                let source = DepthSource::Depth(depth);
+                return display.draw(&mut ctx, target, source, &self.cache, &device);
+            }
+            Lighting::Pyramid => {
+                let source = DepthSource::Pyramid(terrain);
+                return display.draw(&mut ctx, target, source, &self.cache, &device);
+            }
+            Lighting::Variant(variant) => self.pipelines.variant(variant, &self.cache),
+            Lighting::Lit => match &transparency {
+                Some(transparency) => self
+                    .cache
+                    .get_render_pipeline(transparency.pipelines.lighting),
+                None => self
+                    .pipelines
+                    .lighting
+                    .and_then(|id| self.cache.get_render_pipeline(id)),
+            },
+        };
+        let Some(pipeline) = pipeline else {
+            return;
+        };
+        let color_attachments = [Some(loaded(target))];
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some("lighting"),
+            color_attachments: &color_attachments,
+            depth_stencil_attachment: None,
+            timestamp_writes: self.render_timestamps(PassSlot::Lighting),
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let is_gbuffer_view = matches!(
+            self.display().lighting,
+            Lighting::Variant(variant) if variant.is_gbuffer_view()
+        );
+        pass.set_render_pipeline(pipeline);
+        pass.set_bind_group(0, terrain.view_bind_group(), &[0]);
+        if is_gbuffer_view {
+            pass.set_bind_group(1, &frame.bind_group, &[]);
+        } else {
+            pass.set_bind_group(1, terrain.draw_bind_group(), &[]);
+            let gbuffer = transparency
+                .as_ref()
+                .map_or(&frame.bind_group, |transparency| {
+                    &transparency.targets.lighting
+                });
+            pass.set_bind_group(2, gbuffer, &[]);
+            if let Some(tint) = tint {
+                pass.set_bind_group(3, tint, &[]);
+            }
+        }
+        pass.draw(0..3, 0..1);
+    }
+
+    fn draw_forward_deferred(&self, view: ViewQuery<WorldView>, mut ctx: RenderContext) {
+        let (Some(terrain), Some(frame)) = (self.terrain.as_deref(), self.frame.as_deref()) else {
+            return;
+        };
+        let rows: &[DrawArgRow] = if terrain.second_pass(&self.occlusion, &self.cache) {
+            &[DrawArgRow::FirstPassDraws, DrawArgRow::SecondPassDraws]
+        } else {
+            &[DrawArgRow::FirstPassDraws]
+        };
+        let (_, depth, _, view_offset) = view.into_inner();
+        let diagnostics = ctx.diagnostic_recorder();
+        let diagnostics = diagnostics.as_deref();
+        let color_attachments = [Some(loaded(&frame.world))];
+        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some("forward"),
+            color_attachments: &color_attachments,
+            depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Discard)),
+            timestamp_writes: self.render_timestamps(PassSlot::Forward),
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        let span = diagnostics.pass_span(&mut pass, "forward");
+        let transparency = self.transparency();
+        let mut draws = match &transparency {
+            Some(transparency) => {
+                pass.set_bind_group(2, &transparency.targets.forward, &[]);
+                0
+            }
+            None => self
+                .sky
+                .draw_clouds(&mut pass, view_offset.offset, &self.cache),
+        };
+        for &row in rows {
+            draws += draw_layer_group(
+                &mut pass,
+                terrain,
+                LayerGroup::Translucent,
+                row,
+                &self.mask,
+                |kind| match &transparency {
+                    Some(transparency) => {
+                        transparency.pipelines.translucent(kind.format, &self.cache)
+                    }
+                    None => self
+                        .pipelines
+                        .terrain(terrain_slot(kind, false), &self.cache),
+                },
+            );
+        }
+        self.counts
+            .terrain_draws
+            .fetch_add(draws, Ordering::Relaxed);
+        span.end(&mut pass);
+    }
 }
 
-fn gbuffer_pass<'a>(
-    ctx: &'a mut RenderContext,
-    label: &'static str,
-    frame: &DeferredFrame,
-    depth: &ViewDepthStencilTexture,
-    clear: bool,
-    timestamp_writes: Option<RenderPassTimestampWrites<'_>>,
-) -> TrackedRenderPass<'a> {
-    let color_attachments = frame.targets.each_ref().map(|view| {
-        Some(RenderPassColorAttachment {
-            view,
-            depth_slice: None,
-            resolve_target: None,
-            ops: Operations {
-                load: if clear {
-                    LoadOp::Clear(default())
-                } else {
-                    LoadOp::Load
+impl DeferredFrame {
+    fn gbuffer_pass<'a>(
+        &self,
+        ctx: &'a mut RenderContext,
+        label: &'static str,
+        depth: &ViewDepthStencilTexture,
+        clear: bool,
+        timestamp_writes: Option<RenderPassTimestampWrites<'_>>,
+    ) -> TrackedRenderPass<'a> {
+        let color_attachments = self.targets.each_ref().map(|view| {
+            Some(RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: Operations {
+                    load: if clear {
+                        LoadOp::Clear(default())
+                    } else {
+                        LoadOp::Load
+                    },
+                    store: StoreOp::Store,
                 },
-                store: StoreOp::Store,
-            },
-        })
-    });
-    ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some(label),
-        color_attachments: &color_attachments,
-        depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-            view: depth.attachment.depth_stencil_views().attachment_view(),
-            depth_ops: Some(Operations {
-                load: LoadOp::Load,
-                store: StoreOp::Store,
+            })
+        });
+        ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some(label),
+            color_attachments: &color_attachments,
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: depth.attachment.depth_stencil_views().attachment_view(),
+                depth_ops: Some(Operations {
+                    load: LoadOp::Load,
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
             }),
-            stencil_ops: None,
-        }),
-        timestamp_writes,
-        occlusion_query_set: None,
-        multiview_mask: None,
-    })
+            timestamp_writes,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+    }
 }
 
 type SkyView = (
@@ -287,104 +518,17 @@ pub(crate) fn draw_gbuffer(
     params: DeferredParams,
     fog: Option<Res<WorldFog>>,
     clear_color: Res<ClearColor>,
-    mut ctx: RenderContext,
+    ctx: RenderContext,
 ) {
-    let Some(frame) = params.frame.as_deref() else {
-        return;
-    };
-    let (depth, view_offset, camera) = view.into_inner();
-    let transparency = params.transparency();
-    let color_attachments = [Some(if let Some(transparency) = &transparency {
-        let [red, green, blue] = fog.map_or([0.0; 3], |fog| fog.color);
-        let clear = Srgba::rgb(red, green, blue);
-        color_attachment(&transparency.targets.sky, LoadOp::Clear(clear.into()))
-    } else {
-        let clear = match camera.clear_color {
-            ClearColorConfig::Custom(color) => Some(color),
-            ClearColorConfig::None => None,
-            ClearColorConfig::Default => Some(clear_color.0),
-        };
-        let load = clear.map_or(LoadOp::Load, |color| {
-            LoadOp::Clear(Srgba::from(color).into())
-        });
-        color_attachment(&frame.world, load)
-    })];
-    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("sky"),
-        color_attachments: &color_attachments,
-        depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Store)),
-        timestamp_writes: params.render_timestamps(PassSlot::Sky),
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
-    params
-        .sky
-        .draw_sky(&mut pass, view_offset.offset, &params.cache);
-    drop(pass);
-
-    if let Some(transparency) = &transparency {
-        let color_attachments = [Some(color_attachment(
-            &transparency.targets.clouds,
-            LoadOp::Clear(LinearRgba::NONE.into()),
-        ))];
-        let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-            label: Some("cloud image"),
-            color_attachments: &color_attachments,
-            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: &transparency.targets.cloud_depth,
-                depth_ops: Some(Operations {
-                    load: LoadOp::Clear(0.0),
-                    store: StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes: params.render_timestamps(PassSlot::CloudImage),
-            occlusion_query_set: None,
-            multiview_mask: None,
-        });
-        params
-            .sky
-            .draw_cloud_image(&mut pass, view_offset.offset, &params.cache);
-    }
-
-    let mut pass = gbuffer_pass(
-        &mut ctx,
-        "gbuffer",
-        frame,
-        depth,
-        true,
-        params.render_timestamps(PassSlot::Gbuffer),
-    );
-    if let Some(terrain) = params.terrain.as_deref() {
-        params.draw_opaque(&mut pass, terrain, DrawArgRow::FirstPassDraws);
-    }
+    params.draw_gbuffer(view, fog, clear_color, ctx);
 }
 
 pub(crate) fn draw_gbuffer_second(
     view: ViewQuery<WorldView>,
     params: DeferredParams,
-    mut ctx: RenderContext,
+    ctx: RenderContext,
 ) {
-    let (Some(frame), Some(terrain)) = (params.frame.as_deref(), params.terrain.as_deref()) else {
-        return;
-    };
-    if !terrain.second_pass(&params.occlusion, &params.cache) {
-        return;
-    }
-    let (_, depth, _, _) = view.into_inner();
-    let mut pass = gbuffer_pass(
-        &mut ctx,
-        "gbuffer second",
-        frame,
-        depth,
-        false,
-        params.render_timestamps(PassSlot::GbufferSecond),
-    );
-    params.draw_opaque(&mut pass, terrain, DrawArgRow::SecondPassDraws);
-    drop(pass);
-    if let Some(cull) = &terrain.cull {
-        cull.hiz.build(&params.cache, None, ctx.command_encoder());
-    }
+    params.draw_gbuffer_second(view, ctx);
 }
 
 pub(crate) fn draw_lighting(
@@ -393,75 +537,9 @@ pub(crate) fn draw_lighting(
     tint: Option<Res<LightTint>>,
     display: Res<DepthDisplay>,
     device: Res<RenderDevice>,
-    mut ctx: RenderContext,
+    ctx: RenderContext,
 ) {
-    let (Some(terrain), Some(frame)) = (params.terrain.as_deref(), params.frame.as_deref()) else {
-        return;
-    };
-    let tinted = params.pipelines.tinted;
-    let tint = tint
-        .as_deref()
-        .and_then(|tint| tint.bind_group.as_ref())
-        .filter(|_| tinted);
-    if tinted && tint.is_none() {
-        return;
-    }
-    let (_, depth, _, _) = view.into_inner();
-    let transparency = params.transparency();
-    let target = &frame.world;
-    let pipeline = match params.display().lighting {
-        Lighting::Depth => {
-            let source = DepthSource::Depth(depth);
-            return display.draw(&mut ctx, target, source, &params.cache, &device);
-        }
-        Lighting::Pyramid => {
-            let source = DepthSource::Pyramid(terrain);
-            return display.draw(&mut ctx, target, source, &params.cache, &device);
-        }
-        Lighting::Variant(variant) => params.pipelines.variant(variant, &params.cache),
-        Lighting::Lit => match &transparency {
-            Some(transparency) => params
-                .cache
-                .get_render_pipeline(transparency.pipelines.lighting),
-            None => params
-                .pipelines
-                .lighting
-                .and_then(|id| params.cache.get_render_pipeline(id)),
-        },
-    };
-    let Some(pipeline) = pipeline else {
-        return;
-    };
-    let color_attachments = [Some(loaded(target))];
-    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("lighting"),
-        color_attachments: &color_attachments,
-        depth_stencil_attachment: None,
-        timestamp_writes: params.render_timestamps(PassSlot::Lighting),
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
-    let is_gbuffer_view = matches!(
-        params.display().lighting,
-        Lighting::Variant(variant) if variant.is_gbuffer_view()
-    );
-    pass.set_render_pipeline(pipeline);
-    pass.set_bind_group(0, terrain.view_bind_group(), &[0]);
-    if is_gbuffer_view {
-        pass.set_bind_group(1, &frame.bind_group, &[]);
-    } else {
-        pass.set_bind_group(1, terrain.draw_bind_group(), &[]);
-        let gbuffer = transparency
-            .as_ref()
-            .map_or(&frame.bind_group, |transparency| {
-                &transparency.targets.lighting
-            });
-        pass.set_bind_group(2, gbuffer, &[]);
-        if let Some(tint) = tint {
-            pass.set_bind_group(3, tint, &[]);
-        }
-    }
-    pass.draw(0..3, 0..1);
+    params.draw_lighting(view, tint, display, device, ctx);
 }
 
 pub(crate) fn draws_forward(params: DeferredParams) -> bool {
@@ -471,59 +549,7 @@ pub(crate) fn draws_forward(params: DeferredParams) -> bool {
 pub(crate) fn draw_forward_deferred(
     view: ViewQuery<WorldView>,
     params: DeferredParams,
-    mut ctx: RenderContext,
+    ctx: RenderContext,
 ) {
-    let (Some(terrain), Some(frame)) = (params.terrain.as_deref(), params.frame.as_deref()) else {
-        return;
-    };
-    let rows: &[DrawArgRow] = if terrain.second_pass(&params.occlusion, &params.cache) {
-        &[DrawArgRow::FirstPassDraws, DrawArgRow::SecondPassDraws]
-    } else {
-        &[DrawArgRow::FirstPassDraws]
-    };
-    let (_, depth, _, view_offset) = view.into_inner();
-    let diagnostics = ctx.diagnostic_recorder();
-    let diagnostics = diagnostics.as_deref();
-    let color_attachments = [Some(loaded(&frame.world))];
-    let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
-        label: Some("forward"),
-        color_attachments: &color_attachments,
-        depth_stencil_attachment: Some(depth.get_attachment(StoreOp::Discard)),
-        timestamp_writes: params.render_timestamps(PassSlot::Forward),
-        occlusion_query_set: None,
-        multiview_mask: None,
-    });
-    let span = diagnostics.pass_span(&mut pass, "forward");
-    let transparency = params.transparency();
-    let mut draws = match &transparency {
-        Some(transparency) => {
-            pass.set_bind_group(2, &transparency.targets.forward, &[]);
-            0
-        }
-        None => params
-            .sky
-            .draw_clouds(&mut pass, view_offset.offset, &params.cache),
-    };
-    for &row in rows {
-        draws += draw_layer_group(
-            &mut pass,
-            terrain,
-            LayerGroup::Translucent,
-            row,
-            &params.mask,
-            |kind| match &transparency {
-                Some(transparency) => transparency
-                    .pipelines
-                    .translucent(kind.format, &params.cache),
-                None => params
-                    .pipelines
-                    .terrain(terrain_slot(kind, false), &params.cache),
-            },
-        );
-    }
-    params
-        .counts
-        .terrain_draws
-        .fetch_add(draws, Ordering::Relaxed);
-    span.end(&mut pass);
+    params.draw_forward_deferred(view, ctx);
 }
