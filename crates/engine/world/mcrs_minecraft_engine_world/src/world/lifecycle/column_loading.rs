@@ -77,7 +77,7 @@ impl ColumnLoading {
                             ?column,
                             ?ticket,
                             "lowered a covered column that was never raised"
-                        )
+                        );
                     },
                 );
             },

@@ -1144,6 +1144,8 @@ pub fn tick_dimensions(world: &mut World) {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
+    use mcrs_minecraft_anvil::ChunkStructures;
+    use mcrs_minecraft_anvil::UpgradeData;
     use mcrs_minecraft_command::CommandLevel;
     use mcrs_minecraft_core::LookAnchor;
     use mcrs_minecraft_engine_world::owned_columns::region_partition;
@@ -1434,9 +1436,9 @@ mod tests {
             unknown_block_entities: Vec::new(),
             heightmaps: ColumnHeightmapSet::new(0, 0),
             retrogen: None,
-            structures: Default::default(),
+            structures: ChunkStructures::default(),
             post_processing: Vec::new(),
-            upgrade_data: Default::default(),
+            upgrade_data: UpgradeData::default(),
             blending_data: None,
             ticks: ColumnTicks::default(),
         }

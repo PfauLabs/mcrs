@@ -191,7 +191,7 @@ fn shift_coverage(
                 tracing::error!(
                     ?section,
                     "lowered a simulated section that was never raised"
-                )
+                );
             },
         );
     }

@@ -702,7 +702,7 @@ pub(crate) mod tests {
                     mcrs_voxel::BlockStateId::AIR,
                 ),
             ),
-            biomes: Default::default(),
+            biomes: VoxelPalette::default(),
             block_light: None,
             sky_light: None,
         }];

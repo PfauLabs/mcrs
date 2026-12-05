@@ -5409,6 +5409,7 @@ dependencies = [
  "mcrs_engine_cell",
  "mcrs_engine_muxer",
  "mcrs_engine_store",
+ "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_block",
  "mcrs_minecraft_command",
