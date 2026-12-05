@@ -1,9 +1,9 @@
 use crate::terrain::{self, Coordinates};
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_worldgen_density::node::distance::DistanceMetric;
+use mcrs_minecraft_worldgen_density::noise_settings::NoiseSettings;
 use mcrs_minecraft_worldgen_density::proto::MAX_REASONABLE_NOISE_VALUE;
 use mcrs_minecraft_worldgen_density::proto::build::{Df, Functions};
-use mcrs_minecraft_worldgen_density::router::NoiseSettings;
 use std::num::NonZeroU32;
 use std::ops::RangeInclusive;
 

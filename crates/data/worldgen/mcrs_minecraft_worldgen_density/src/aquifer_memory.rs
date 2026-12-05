@@ -1,4 +1,4 @@
-use crate::aquifer::FluidStatus;
+use crate::fluid_status::FluidStatus;
 use crate::router::NoiseRouter;
 use crate::router_key::RouterKey;
 use glam::IVec3;

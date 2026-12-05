@@ -3,10 +3,9 @@ use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+use mcrs_minecraft_worldgen_density::noise_settings::NoiseSettings;
 use mcrs_minecraft_worldgen_density::proto::build::{Df, Functions};
-use mcrs_minecraft_worldgen_density::router::{
-    NoiseGeneratorSettings, NoiseSettings, RouterFunctions,
-};
+use mcrs_minecraft_worldgen_density::router::{NoiseGeneratorSettings, RouterFunctions};
 
 const TEMPERATURE: ResourceLocation<'static> = rl!("minecraft:beta/temperature");
 const VEGETATION: ResourceLocation<'static> = rl!("minecraft:beta/vegetation");

@@ -362,8 +362,8 @@ fn chain_link(program: &Program, node: NodeId) -> Option<ChainLink> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::node::gradient::{GradientParams, Tiling};
     use crate::density_node::{Node, UnaryOp};
+    use crate::node::gradient::{GradientParams, Tiling};
     use crate::program::{Program, Workspace};
     use mcrs_minecraft_noise::sample_grid::{Axis, SampleGrid};
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};

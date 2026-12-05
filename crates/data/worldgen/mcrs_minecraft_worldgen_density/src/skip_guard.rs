@@ -1,5 +1,5 @@
-use crate::lane_emitter::LaneEmitter;
 use crate::density_node::{BinaryOp, Node, NodeId};
+use crate::lane_emitter::LaneEmitter;
 use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::{InstBuilder, Value};
 

@@ -1,10 +1,10 @@
 use crate::cell_frame::CellFrame;
 use crate::cell_geometry::CellGeometry;
 use crate::cell_lowering::{CellLowering, InputLayout, LoweredCell};
+use crate::density_node::{Node, NodeId};
 use crate::jit_scratch::JitScratch;
 use crate::lane_emitter::{GRADIENTS, LANES};
 use crate::node_graph::{NodeGraph, Variation, resolve};
-use crate::density_node::{Node, NodeId};
 use crate::program::{Program, Workspace};
 use core::num::NonZeroUsize;
 use glam::IVec3;

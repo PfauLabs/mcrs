@@ -32,11 +32,12 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::NarrowError;
 use mcrs_minecraft_worldgen::beard::{Beard, BeardScratch};
-use mcrs_minecraft_worldgen_density::aquifer::{FluidField, FluidStatus};
+use mcrs_minecraft_worldgen_density::aquifer::FluidField;
 use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::cell::{CELL_BOUNDS_SLACK, corner_bounds, sampled_bounds};
 use mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch;
+use mcrs_minecraft_worldgen_density::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::{
     FINAL_DENSITY, NoiseRouter, TEMPERATURE, VEGETATION,

@@ -6,6 +6,7 @@ pub mod density_function_type_keys;
 pub mod registry_keys;
 pub mod aquifer;
 pub mod aquifer_cells;
+pub mod aquifer_config;
 pub mod aquifer_memory;
 pub mod beta;
 #[cfg(feature = "jit")]
@@ -34,6 +35,8 @@ pub mod compile;
 #[cfg(feature = "jit")]
 mod density_jit;
 pub mod density_node;
+pub mod fluid_status;
+pub mod global_fluid;
 #[cfg(feature = "jit")]
 mod jit_code;
 #[cfg(feature = "jit")]
@@ -45,6 +48,7 @@ pub mod node;
 mod node_graph;
 #[cfg(feature = "jit")]
 mod noise_plane;
+pub mod noise_settings;
 #[cfg(feature = "jit")]
 mod octave_kernel;
 #[cfg(feature = "jit")]

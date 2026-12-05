@@ -1,9 +1,16 @@
-use crate::aquifer::{FluidStatus, X_SPACING_SHIFT, Y_SPACING, anchor, flat};
 use crate::aquifer_memory::AquiferMemory;
+use crate::fluid_status::FluidStatus;
 use crate::router::NoiseRouter;
 use crate::router_key::RouterKey;
 use glam::IVec3;
+use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_random::{Random, RandomSource};
+
+pub(crate) const X_SPACING_SHIFT: i32 = 4;
+pub(crate) const Y_SPACING: i32 = 12;
+const SAMPLE_OFFSET_X: i32 = -5;
+const SAMPLE_OFFSET_Y: i32 = 1;
+const SAMPLE_OFFSET_Z: i32 = -5;
 
 #[derive(Default, Debug)]
 pub struct AquiferCells {
@@ -102,4 +109,22 @@ fn cells_between(min: IVec3, max: IVec3) -> impl Iterator<Item = IVec3> {
     (min.y..=max.y).flat_map(move |y| {
         (min.z..=max.z).flat_map(move |z| (min.x..=max.x).map(move |x| IVec3::new(x, y, z)))
     })
+}
+
+#[inline]
+pub(crate) fn anchor(x: i32, y: i32, z: i32) -> IVec3 {
+    IVec3::new(
+        (x + SAMPLE_OFFSET_X) >> X_SPACING_SHIFT,
+        floor_div(y + SAMPLE_OFFSET_Y, Y_SPACING),
+        (z + SAMPLE_OFFSET_Z) >> X_SPACING_SHIFT,
+    )
+}
+
+#[inline]
+pub(crate) fn flat(at: IVec3, size: IVec3) -> usize {
+    debug_assert!(
+        at.cmpge(IVec3::ZERO).all() && at.cmplt(size).all(),
+        "{at} lies outside the lattice region {size}"
+    );
+    ((at.y * size.z + at.z) * size.x + at.x) as usize
 }

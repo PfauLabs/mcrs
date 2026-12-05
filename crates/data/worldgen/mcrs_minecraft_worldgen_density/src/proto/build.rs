@@ -1,5 +1,6 @@
 use crate::node::distance::DistanceMetric;
 use crate::node::gradient::Tiling;
+use crate::noise_settings::NoiseSettings;
 use crate::proto::args::{MAX_SURFACE_LOWER_BOUND, MIN_SURFACE_LOWER_BOUND};
 use crate::proto::{
     BlendedNoiseArguments, ClampArguments, ConstantValue, DensityFunctionHolder,
@@ -8,7 +9,6 @@ use crate::proto::{
     SingleArgumentFunction, SmearScaleMultiplier, TwoArgumentFunction, UpscaleArguments,
     UpscaleAxis,
 };
-use crate::router::NoiseSettings;
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};

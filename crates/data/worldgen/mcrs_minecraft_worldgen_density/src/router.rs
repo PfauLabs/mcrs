@@ -1,4 +1,4 @@
-use crate::aquifer::{AquiferConfig, GlobalFluid};
+use crate::aquifer_config::AquiferConfig;
 use crate::beta::BetaTerrainNoises;
 use crate::cell::CellBounds;
 #[cfg(feature = "jit")]
@@ -8,11 +8,12 @@ use crate::column_bound::{ColumnBound, ColumnBoundScratch};
 #[cfg(feature = "jit")]
 use crate::density_jit::{DensityJit, JitKernels};
 use crate::density_node::{Node, NodeId};
+use crate::global_fluid::GlobalFluid;
+use crate::noise_settings::NoiseSettings;
 use crate::program::{Program, Workspace};
 use crate::proto::{DensityFunctionHolder, ValueRange};
 use crate::router_key::{RouterBuild, RouterKey};
 use crate::row_count_error::RowCountError;
-use core::num::NonZeroU32;
 #[cfg(feature = "jit")]
 use core::num::NonZeroUsize;
 use glam::IVec3;
@@ -87,19 +88,6 @@ impl RouterFunctions {
             &self.chunk_surface_level,
             &self.final_density,
         ]
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NoiseSettings {
-    pub min_y: i32,
-    pub height: NonZeroU32,
-}
-
-impl NoiseSettings {
-    pub const fn new(min_y: i32, height: NonZeroU32) -> Self {
-        NoiseSettings { min_y, height }
     }
 }
 

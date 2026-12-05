@@ -1,5 +1,8 @@
-use crate::aquifer_cells::AquiferCells;
+use crate::aquifer_cells::{AquiferCells, X_SPACING_SHIFT, anchor, flat};
+use crate::aquifer_config::AquiferConfig;
 use crate::aquifer_memory::AquiferMemory;
+use crate::fluid_status::{AIR, FluidStatus};
+use crate::global_fluid::GlobalFluid;
 use crate::program::{Program, Workspace};
 use crate::router::NoiseRouter;
 use glam::IVec3;
@@ -8,17 +11,8 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_numeric::remap_clamped;
-use mcrs_minecraft_random::RandomSource;
 
 pub const WAY_BELOW_MIN_Y: i32 = -2032 << 4;
-
-const AIR: VoxelId = VoxelId(0);
-
-pub(crate) const X_SPACING_SHIFT: i32 = 4;
-pub(crate) const Y_SPACING: i32 = 12;
-const SAMPLE_OFFSET_X: i32 = -5;
-const SAMPLE_OFFSET_Y: i32 = 1;
-const SAMPLE_OFFSET_Z: i32 = -5;
 
 const SURFACE_SAMPLING_OFFSETS_IN_CHUNKS: [[i32; 2]; 13] = [
     [0, 0],
@@ -35,75 +29,6 @@ const SURFACE_SAMPLING_OFFSETS_IN_CHUNKS: [[i32; 2]; 13] = [
     [0, 1],
     [1, 1],
 ];
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct FluidStatus {
-    pub level: i32,
-    pub fluid: VoxelId,
-}
-
-impl FluidStatus {
-    #[inline]
-    pub fn at(self, y: i32) -> VoxelId {
-        if y < self.level { self.fluid } else { AIR }
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct GlobalFluid {
-    pub sea: FluidStatus,
-    pub lava: FluidStatus,
-    pub floor: i32,
-    pub lava_below: i32,
-}
-
-impl GlobalFluid {
-    pub fn new(sea_level: i32, default_fluid: VoxelId, lava: VoxelId) -> Self {
-        let floor = sea_level.min(-54);
-        Self {
-            sea: FluidStatus {
-                level: sea_level,
-                fluid: default_fluid,
-            },
-            lava: FluidStatus {
-                level: -54,
-                fluid: lava,
-            },
-            floor,
-            lava_below: if default_fluid == lava {
-                sea_level
-            } else {
-                floor
-            },
-        }
-    }
-
-    #[inline]
-    pub fn at(&self, y: i32) -> FluidStatus {
-        if y < self.floor { self.lava } else { self.sea }
-    }
-}
-
-pub struct AquiferConfig {
-    pub barrier: usize,
-    pub floodedness: usize,
-    pub spread: usize,
-    pub lava: usize,
-    pub exclusion: usize,
-    pub surface_level: usize,
-    pub random: RandomSource,
-    pub margin_above: i32,
-    pub margin_below: i32,
-}
-
-impl AquiferConfig {
-    pub fn margins(barrier_max: f32) -> (i32, i32) {
-        let n = f64::from(barrier_max);
-        let above = (2.5 * n - 0.5).ceil().clamp(0.0, 5.0);
-        let below = (10.0 * n + 3.5).ceil().clamp(1.0, 24.0);
-        (above as i32, below as i32)
-    }
-}
 
 pub type Substance = Option<VoxelId>;
 
@@ -636,24 +561,6 @@ pub fn point_barrier<'a>(
         let [value] = out;
         f64::from(value)
     }
-}
-
-#[inline]
-pub(crate) fn anchor(x: i32, y: i32, z: i32) -> IVec3 {
-    IVec3::new(
-        (x + SAMPLE_OFFSET_X) >> X_SPACING_SHIFT,
-        floor_div(y + SAMPLE_OFFSET_Y, Y_SPACING),
-        (z + SAMPLE_OFFSET_Z) >> X_SPACING_SHIFT,
-    )
-}
-
-#[inline]
-pub(crate) fn flat(at: IVec3, size: IVec3) -> usize {
-    debug_assert!(
-        at.cmpge(IVec3::ZERO).all() && at.cmplt(size).all(),
-        "{at} lies outside the lattice region {size}"
-    );
-    ((at.y * size.z + at.z) * size.x + at.x) as usize
 }
 
 #[inline]
