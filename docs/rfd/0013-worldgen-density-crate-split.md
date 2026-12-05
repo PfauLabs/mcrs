@@ -374,6 +374,8 @@ to `lattice.rs` in C1. It loses its condition in C5 too and stays private, becau
 `CellLattice` owns the `JitScratch` from C4. `seed_of` (`column_bound.rs:227`) becomes
 `ColumnBound::copy_row` and `ColumnSeeds::copy_row` in C1 and keeps its condition. Both move to
 the router in C4, behind `density_router/jit`.
+Only the JIT path uses `Gather::position`, `Gather::iter` and the corner buffer of `Workspace`, so
+each of these items keeps `#[cfg(feature = "jit")]` until C5.
 
 ### Ownership changes
 
