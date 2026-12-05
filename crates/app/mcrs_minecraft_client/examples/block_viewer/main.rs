@@ -146,7 +146,9 @@ struct Orbit {
 }
 
 fn read_pack(mut commands: Commands, assets: Res<AssetServer>) {
-    let pack = block_on(ResourceSet::load(&assets)).expect("the resource pack is readable");
+    let pack = block_on(ResourceSet::load(&assets))
+        .expect("the resource pack is readable")
+        .set;
     commands.insert_resource(pack);
 }
 

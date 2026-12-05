@@ -4,7 +4,7 @@ use std::path::Path;
 use bevy::math::{DMat3, DMat4, DVec3, Vec3};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_model::block_entity_model::{
-    BlockEntityModels, DATA_DIRECTORY, GEOMETRY_DIRECTORY, ShapeQuad,
+    BlockEntityModels, DATA_DIRECTORY, GEOMETRY_DIRECTORY, LoadedBlockEntityModels, ShapeQuad,
 };
 
 use mcrs_minecraft_block_entity_oracle::artefact::{Artefacts, Part, PartTransform};
@@ -42,7 +42,7 @@ fn read_tree(root: &Path, directory: &str, files: &mut HashMap<String, Vec<u8>>)
     }
 }
 
-fn models(blocks: &[BlockShapes]) -> BlockEntityModels {
+fn models(blocks: &[BlockShapes]) -> LoadedBlockEntityModels {
     let root = Path::new(env!("MCRS_WORKSPACE_ROOT")).join("assets");
     let mut files = HashMap::new();
     read_tree(&root, DATA_DIRECTORY, &mut files);
@@ -226,8 +226,9 @@ fn baked_static_block_entities_agree_with_the_artefacts() {
         &fixture("block_entity_poses").text(),
     );
     let blocks = shapes::all();
-    let models = models(&blocks);
-    assert_eq!(models.errors(), []);
+    let loaded = models(&blocks);
+    assert_eq!(loaded.errors, []);
+    let models = loaded.models;
     let mut failures = Vec::new();
     for block in &blocks {
         for state in states(block.path()) {

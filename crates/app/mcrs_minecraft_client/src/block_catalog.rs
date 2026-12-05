@@ -10,7 +10,7 @@ use mcrs_minecraft_mesh::block::BlockInfo;
 use mcrs_minecraft_model::atlas::SpriteArray;
 use mcrs_minecraft_model::block_catalog::{self, Catalog};
 use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all as bake_items};
-use mcrs_minecraft_model::resource_set::{PackLoadError, ResourceSet};
+use mcrs_minecraft_model::resource_set::{LoadedResourceSet, PackLoadError, ResourceSet};
 use mcrs_minecraft_render::{
     Animation, AtlasUpdate, STILL, SpriteEntry, SpriteUpload, Upload, Uploads,
 };
@@ -32,7 +32,7 @@ pub struct BlockCatalog {
 
 enum PackLoad {
     Pending,
-    Loading(Task<Result<ResourceSet, PackLoadError>>),
+    Loading(Task<Result<LoadedResourceSet, PackLoadError>>),
     Ready(Arc<ResourceSet>),
 }
 
@@ -164,10 +164,11 @@ impl BlockCatalog {
                 None
             }
             PackLoad::Loading(task) => {
-                let pack = check_ready(task)?
+                let loaded = check_ready(task)?
                     .unwrap_or_else(|reason| panic!("cannot read the resource pack: {reason}"));
+                let pack = loaded.set;
                 info!(files = pack.len(), "read the resource pack");
-                for error in pack.block_entity_models().errors() {
+                for error in &loaded.block_entity_errors {
                     warn!("block entity content error: {error}");
                 }
                 let pack = Arc::new(pack);

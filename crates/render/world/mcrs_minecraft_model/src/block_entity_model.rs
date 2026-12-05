@@ -27,6 +27,17 @@ const SHAPE_ORIGIN_HEIGHT: f32 = 24.0;
 pub struct BlockEntityModels {
     blocks: HashMap<String, StaticBlockEntity>,
     geometries: Vec<RestGeometry>,
+}
+
+#[derive(Debug)]
+pub struct LoadedBlockEntityModels {
+    pub models: BlockEntityModels,
+    pub errors: Vec<BlockEntityError>,
+}
+
+struct ReadGeometries<'a> {
+    geometries: Vec<Geometry>,
+    paths: HashMap<String, &'a str>,
     errors: Vec<BlockEntityError>,
 }
 
@@ -81,10 +92,13 @@ pub enum Surface {
 }
 
 impl BlockEntityModels {
-    pub fn from_files(files: &HashMap<String, Vec<u8>>) -> Self {
+    pub fn from_files(files: &HashMap<String, Vec<u8>>) -> LoadedBlockEntityModels {
         let mut models = Self::default();
-        let mut paths: HashMap<String, &str> = HashMap::new();
-        let read = read_geometries(files, &mut paths, &mut models.errors);
+        let ReadGeometries {
+            geometries: read,
+            paths,
+            mut errors,
+        } = read_geometries(files);
         let path_of = |identifier: &str| {
             paths
                 .get(&identifier.to_ascii_lowercase())
@@ -99,7 +113,7 @@ impl BlockEntityModels {
                 ..
             } = diagnostic
             {
-                models.errors.push(BlockEntityError {
+                errors.push(BlockEntityError {
                     path: path_of(identifier).to_owned(),
                     kind: BlockEntityErrorKind::Geometry {
                         identifier: None,
@@ -124,7 +138,7 @@ impl BlockEntityModels {
                         bone_transforms,
                     });
                 }
-                Err(error) => models.errors.push(BlockEntityError {
+                Err(error) => errors.push(BlockEntityError {
                     path: path.to_owned(),
                     kind: BlockEntityErrorKind::Geometry {
                         identifier: Some(geometry.identifier.clone()),
@@ -132,7 +146,7 @@ impl BlockEntityModels {
                     },
                 }),
             }
-            models.errors.extend(
+            errors.extend(
                 diagnostics
                     .iter()
                     .filter(|diagnostic| is_content_error(diagnostic))
@@ -150,17 +164,13 @@ impl BlockEntityModels {
                 Ok((block, entity)) => {
                     models.blocks.insert(block, entity);
                 }
-                Err(kind) => models.errors.push(BlockEntityError {
+                Err(kind) => errors.push(BlockEntityError {
                     path: path.to_owned(),
                     kind,
                 }),
             }
         }
-        models
-    }
-
-    pub fn errors(&self) -> &[BlockEntityError] {
-        &self.errors
+        LoadedBlockEntityModels { models, errors }
     }
 
     pub fn bake(
@@ -211,12 +221,10 @@ pub struct ShapeQuad<'a> {
     pub surface: Surface,
 }
 
-fn read_geometries<'a>(
-    files: &'a HashMap<String, Vec<u8>>,
-    paths: &mut HashMap<String, &'a str>,
-    errors: &mut Vec<BlockEntityError>,
-) -> Vec<Geometry> {
+fn read_geometries(files: &HashMap<String, Vec<u8>>) -> ReadGeometries<'_> {
     let mut geometries = Vec::new();
+    let mut paths = HashMap::new();
+    let mut errors = Vec::new();
     for (path, bytes) in sorted_under(files, GEOMETRY_DIRECTORY) {
         let file = match core::str::from_utf8(bytes) {
             Ok(text) => {
@@ -265,7 +273,11 @@ fn read_geometries<'a>(
             geometries.push(geometry);
         }
     }
-    geometries
+    ReadGeometries {
+        geometries,
+        paths,
+        errors,
+    }
 }
 
 fn is_content_error(diagnostic: &Diagnostic) -> bool {
@@ -491,7 +503,7 @@ mod tests {
         )
     }
 
-    fn models(data: &str) -> BlockEntityModels {
+    fn models(data: &str) -> LoadedBlockEntityModels {
         let files: HashMap<String, Vec<u8>> = [
             (
                 format!("{CORPUS_DIRECTORY}/test_block.json"),
@@ -513,30 +525,38 @@ mod tests {
 
     #[test]
     fn a_layer_draws_only_in_the_states_where_its_condition_holds() {
-        let models = models(&layer("q.block_state('facing') == 'north'"));
-        assert_eq!(models.errors(), []);
-        let north = models
+        let loaded = models(&layer("q.block_state('facing') == 'north'"));
+        assert_eq!(loaded.errors.as_slice(), []);
+        let north = loaded
+            .models
             .bake("minecraft:test_block", &[("facing", "north")])
             .unwrap();
         assert_eq!(north.len(), 6);
         assert_eq!(
-            models.bake("minecraft:test_block", &[("facing", "south")]),
+            loaded
+                .models
+                .bake("minecraft:test_block", &[("facing", "south")]),
             Ok(Vec::new())
         );
     }
 
     #[test]
     fn a_condition_on_a_missing_property_is_a_content_error_that_draws_nothing() {
-        let models = models(&layer("q.block_state('open') == true"));
-        let [error] = models.errors() else {
-            panic!("one content error expected, got {:?}", models.errors());
+        let loaded = models(&layer("q.block_state('open') == true"));
+        let [error] = loaded.errors.as_slice() else {
+            panic!(
+                "one content error expected, got {:?}",
+                loaded.errors.as_slice()
+            );
         };
         assert_eq!(
             error.path,
             "mcrs/block_entity_model/minecraft/test_block.json"
         );
         assert_eq!(
-            models.bake("minecraft:test_block", &[("facing", "north")]),
+            loaded
+                .models
+                .bake("minecraft:test_block", &[("facing", "north")]),
             Ok(Vec::new())
         );
     }

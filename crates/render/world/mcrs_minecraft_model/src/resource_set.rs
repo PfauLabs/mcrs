@@ -8,6 +8,7 @@ use bevy::asset::io::{AssetSourceId, ErasedAssetReader};
 use bevy::prelude::Resource;
 use bevy::tasks::futures_lite::StreamExt;
 
+use crate::block_entity_error::BlockEntityError;
 use crate::block_entity_model::{BlockEntityModels, DATA_DIRECTORY, GEOMETRY_DIRECTORY};
 use crate::is_resource::is_resource;
 use crate::vanilla_source::SOURCE;
@@ -50,8 +51,14 @@ pub struct ResourceSet {
     block_entity_models: BlockEntityModels,
 }
 
+#[derive(Debug)]
+pub struct LoadedResourceSet {
+    pub set: ResourceSet,
+    pub block_entity_errors: Vec<BlockEntityError>,
+}
+
 impl ResourceSet {
-    pub async fn load(assets: &AssetServer) -> Result<Self, PackLoadError> {
+    pub async fn load(assets: &AssetServer) -> Result<LoadedResourceSet, PackLoadError> {
         let vanilla = assets
             .get_source(AssetSourceId::from(SOURCE))
             .map_err(|error| PackLoadError::NoSource {
@@ -75,8 +82,12 @@ impl ResourceSet {
         for directory in BLOCK_ENTITY_DIRECTORIES {
             layer.extend(read_tree(own.reader(), directory).await?);
         }
-        set.block_entity_models = BlockEntityModels::from_files(&layer);
-        Ok(set)
+        let loaded = BlockEntityModels::from_files(&layer);
+        set.block_entity_models = loaded.models;
+        Ok(LoadedResourceSet {
+            set,
+            block_entity_errors: loaded.errors,
+        })
     }
 
     #[must_use]
@@ -153,7 +164,7 @@ impl ResourceSet {
                 }
             }
         }
-        set.block_entity_models = BlockEntityModels::from_files(&layer);
+        set.block_entity_models = BlockEntityModels::from_files(&layer).models;
         set
     }
 
