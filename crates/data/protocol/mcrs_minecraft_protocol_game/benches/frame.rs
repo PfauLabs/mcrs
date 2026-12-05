@@ -1,11 +1,8 @@
-#![expect(
-    clippy::unwrap_used,
-    reason = "a benchmark has no caller to return an error to"
-)]
 use std::borrow::Cow;
 use std::hint::black_box;
 
-use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
+use anyhow::Context;
+use criterion::{BatchSize, Criterion};
 use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketDecoder, PacketEncoder, VarInt};
 use mcrs_minecraft_protocol_game::chunk::{LightChunk, encode_section};
@@ -42,7 +39,7 @@ fn biomes(distinct: u32) -> PalettedContainer<u8, { Biomes::SIZE }> {
     PalettedContainer::from_cube(cube)
 }
 
-fn column_blob() -> Vec<u8> {
+fn column_blob() -> anyhow::Result<Vec<u8>> {
     let mut data = Vec::new();
     for section in 0..SECTIONS {
         let (block_palette, biome_palette) = match MIXED_SECTION_PALETTES.get(section) {
@@ -57,10 +54,9 @@ fn column_blob() -> Vec<u8> {
             block_direct_bits(BLOCK_STATE_COUNT),
             biome_direct_bits(BIOME_REGISTRY_LEN),
             &mut data,
-        )
-        .unwrap();
+        )?;
     }
-    data
+    Ok(data)
 }
 
 fn light_array(section: usize, sky: bool) -> LightChunk {
@@ -112,19 +108,26 @@ macro_rules! frame_cells {
     ($group:expr, $name:literal, $packet:expr) => {{
         let packet = $packet;
         for (suffix, threshold) in [("off", -1), ("256", 256)] {
+            let wire = {
+                let mut encoder = encoder_at(threshold);
+                encoder.append_packet(&packet)?;
+                encoder.take()
+            };
+            let mut decoder = PacketDecoder::new();
+            decoder.set_compression(CompressionThreshold(threshold));
+            decoder.queue_bytes(wire.clone());
+            decoder
+                .try_next_packet()?
+                .context(concat!($name, " does not decode as a whole frame"))?;
+
             $group.bench_function(format!("{}_encode_{suffix}", $name), |b| {
                 b.iter(|| {
                     let mut encoder = encoder_at(threshold);
-                    encoder.append_packet(black_box(&packet)).unwrap();
-                    black_box(encoder.take())
+                    black_box(encoder.append_packet(black_box(&packet)))
+                        .map(|()| black_box(encoder.take()))
                 });
             });
 
-            let wire = {
-                let mut encoder = encoder_at(threshold);
-                encoder.append_packet(&packet).unwrap();
-                encoder.take()
-            };
             $group.bench_function(format!("{}_decode_{suffix}", $name), |b| {
                 b.iter_batched(
                     || wire.clone(),
@@ -132,7 +135,7 @@ macro_rules! frame_cells {
                         let mut decoder = PacketDecoder::new();
                         decoder.set_compression(CompressionThreshold(threshold));
                         decoder.queue_bytes(input);
-                        black_box(decoder.try_next_packet().unwrap().expect("a whole frame"))
+                        black_box(decoder.try_next_packet())
                     },
                     BatchSize::LargeInput,
                 );
@@ -141,8 +144,8 @@ macro_rules! frame_cells {
     }};
 }
 
-fn bench_frame(c: &mut Criterion) {
-    let blob = column_blob();
+fn bench_frame(c: &mut Criterion) -> anyhow::Result<()> {
+    let blob = column_blob()?;
     let mut group = c.benchmark_group("frame");
 
     frame_cells!(
@@ -171,7 +174,12 @@ fn bench_frame(c: &mut Criterion) {
     );
 
     group.finish();
+    Ok(())
 }
 
-criterion_group!(benches, bench_frame);
-criterion_main!(benches);
+fn main() -> anyhow::Result<()> {
+    let mut criterion = Criterion::default().configure_from_args();
+    bench_frame(&mut criterion)?;
+    criterion.final_summary();
+    Ok(())
+}
