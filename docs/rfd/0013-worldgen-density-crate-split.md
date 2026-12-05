@@ -191,17 +191,113 @@ no other item of it. `DistanceMetric::compute` runs for each element and keeps i
 
 `mcrs_minecraft_worldgen_density` keeps its name and holds the evaluator in exactly 15 files:
 `lib`, `density_node`, `noise_node`, `gradient`, `spline`, `distance`, `end_island`, `bounds`,
-`branch`, `cell_interpolation`, `window`, `program_shape_error`, `program`, `plan` and
-`top_surface`. `node/` becomes flat, and `node/noise.rs` becomes `noise_node.rs`.
+`branch`, `cell_interpolation`, `window`, `program_shape_error`, `program`, `lattice` and
+`top_surface_inputs`. `node/` becomes flat, and `node/noise.rs` becomes `noise_node.rs`.
 
-`program.rs` splits in three files:
+`program.rs` splits by owner in three files. A type is in the file of the code that works on
+its fields. The two new files are leaves: they name neither `Program` nor `Workspace`, and
+`program.rs` calls them.
 
-- `plan.rs` gets `Plan`, `SeededPlan`, `Seed`, `Gather`, `Program::{gather, seeded_plan,
-  fill_seeded, fill_gathered}` and `write_seed` (`program.rs:295–424`), and `impl Plan`
-  (`program.rs:1339–1442`).
-- `top_surface.rs` gets `Descent` and `Program::{fill_top_surface, find_top_surface,
-  apply_fallback}` (`program.rs:722–914`).
-- `program.rs` keeps the rest. The estimate is 1 650 lines, under the limit.
+- `lattice.rs` gets `Lattice`, `is_lattice_volume`, `lattice_volume` and `CELL_CORNERS`
+  (`program.rs:24–34`, `110–127`, `1297–1305`, `1318–1337`). The fields of `Lattice` become
+  private to this file. `Lattice` gets four methods, and each one is code that reads the
+  fields from `program.rs` today:
+  - `refill(volume, axes, cell_xz, cell_y, fill)` does nothing when a pinned lattice covers
+    the volume. In each other case it resets the lattice and gives its grid and its values to
+    the closure `fill`, as `CellLattice::fill_rows` does (`program.rs:669–685`). No caller
+    gets the values back.
+  - `pin(volume, values)` copies the values of a caller (`program.rs:1503–1507`).
+  - `fill(out, ext, cell_xz, cell_y)` is the arm `Interpolated` of `Program::eval`
+    (`program.rs:1166–1198`).
+  - `corners(min)` gives the eight corners of one cell, or `None` for a lattice without
+    interpolation, behind `jit` (`program.rs:627–644`).
+- `top_surface_inputs.rs` gets `hoist_top_surface_inputs` and `xz_frontier`
+  (`program.rs:1206–1252`). They read nodes and axes only. `Program::assemble` calls
+  `hoist_top_surface_inputs`.
+- `program.rs` keeps `Program`, `Plan`, `SeededPlan`, `Seed`, `Descent`, `Workspace` and
+  `EvalCount`, and `Gather` comes here. The work on the fields of `Plan` and of `Descent`
+  moves to these types:
+  - `Plan` gets `prepare` from `Workspace::prepare`, and `fill_lattices`, `write_seed` and
+    `run_steps` from `Program`. `Plan::run` sets the window of the whole volume and runs each
+    step. After the change, only `impl Plan` reads a field of `Plan`.
+  - `Descent` gets `fill` from `Program::fill_top_surface` and `find` from
+    `Program::find_top_surface`. `Program::eval` makes the `Descent` from the node and calls
+    `fill`. After the change, only `Descent::find` reads a field of `Descent`.
+  - `Program::descent_of` stays a method of `Program`, because it reads the table
+    `descent_of` of `Program`.
+  - `seed_origin` stays a private function beside `Program::fill_seeded`, its one caller. It
+    compares two grids and reads no field.
+  - `fill_gap` and `other_slot` stay private functions. `Program::apply_fallback` calls both,
+    and `Program::eval` calls `other_slot`. `apply_fallback` is the work of a guard, not of
+    the top surface, so it stays with `run_steps`.
+
+`plan.rs` and `top_surface.rs` of the earlier text do not come. The fill is one recursion:
+`fill_node` runs a plan, a plan step evaluates a node, and the nodes `Slice`, `FindTopSurface`
+and `Interpolated` call `fill_node` or `fill_seeded` for a nested volume. Each function of
+this recursion names `Program` and `Workspace`, and these two types know each other. The
+lint places a circle in the home of each member and in the module of each reference
+between the members. So one such function in a second file gives a `module-cycle` and a
+`tangle`. A trial of the earlier list gave both: a `module-cycle` of `plan`, `program` and
+`top_surface`, and a `tangle` of `Program` and `Workspace`.
+
+These shapes were examined and rejected:
+
+- `Plan` in a file of its own, below `Program`. The step loop, the lattice fill and the seed
+  write stay in `program.rs`, so `Plan` needs a getter for `steps`, `order`, `lattice` and
+  `given`, or fields that are `pub(crate)`. Each of the two hides a read of a field.
+- A type for the three slot fields of `Plan`. Its layout method needs `order` and `given` of
+  the `Plan` again, so the type only packs fields.
+- A callback or a host trait that gives the nested fill to a lower file. The dependency stays
+  and only its name goes.
+
+The trial of this split ran on the real crate at `217ea01fc`:
+
+| Command | Result |
+|-|-|
+| `wc -l src/program.rs src/lattice.rs src/top_surface_inputs.rs` | 1 929, 145 and 50 lines; `program.rs` had 2 080 |
+| `deslop-please --lang rust --target x86_64-unknown-linux-gnu --update-allow <file>` at the root, before and after | 174 lines before, 173 after; the one difference is that `long-file` `src/program.rs` goes |
+| the same with `--all-features` | 182 lines before, 181 after; the same one difference |
+| `cargo check -p mcrs_minecraft_worldgen_density --tests --all-features` | builds |
+| the same with `--config 'resolver.feature-unification="selected"'` in place of `--all-features` | builds without `jit` |
+| `RUSTC_WORKSPACE_WRAPPER=<driver> cargo check -p mcrs_minecraft_worldgen_density --all-targets --locked --config 'build.warnings="deny"'`, with and without `--all-features` | no diagnostic |
+| `cargo nextest run -p mcrs_minecraft_worldgen_density --all-features` | 112 tests, 112 passed |
+| `cargo nextest run -p mcrs_minecraft_worldgen_density --config 'resolver.feature-unification="selected"'` | 110 tests, 110 passed |
+| control: a method of `Lattice` that gives `&mut` of its values, called in `program.rs` | `field-leak` `Lattice::values`: 1 place in 1 module |
+| control: `refill` gives the values back in an `Option`, and the caller changes them | no finding |
+| control: the lint driver without the expectation on `Descent::find` | the error "8 parameters that are not system parameters (at most 7)" |
+
+The trial has these limits:
+
+- The lint can judge `Lattice`, and the first control shows it. The second control shows a
+  limit: the lint does not see a field that a method gives back inside an `Option`. So
+  `refill` gives the values to a closure and gives nothing back.
+- The lint cannot judge `Plan` and `Descent`. Each of them names `Program`, and `Program`
+  holds or makes each of them, so they are in one circle with `Program` and `Workspace`. By
+  the rule of the lint, the members of a circle can read the fields of each other. This
+  follows from the rule, not from a run. A search of `program.rs` found no read of a field of
+  `Plan` outside `impl Plan`, and none of a field of `Descent` outside `Descent::find`.
+  Review keeps this rule.
+- `Descent::find` keeps the expectation `mcrs::too_many_arguments` that
+  `Program::find_top_surface` has today. It has eight parameters with `self`, before and
+  after. The count in `.lint-expectations` does not change.
+- `program.rs` has 71 lines below the limit of 2 000. The trial has neither `Gather` nor
+  the corner buffer in `Workspace`. C1 counts the lines again after it adds them. If the
+  count passes the limit, `Gather` goes to a file of its own: the control of the fifth pass
+  gave no finding for that shape.
+
+The split does not depend on the two other changes of C1 in this crate, and they do not
+depend on it:
+
+- The node flattening changes three import lines of `program.rs`: line 5 and the two lines
+  of its test module that name `node::distance` and `node::gradient`. `lattice.rs` and
+  `top_surface_inputs.rs` import no node module.
+- `ColumnSeeds` reads `Seed`, `SeededPlan` and `Program::fill_seeded` through
+  `crate::program`. They keep their file, their names and their parameters. So
+  `column_bound.rs` does not change in the split. In the split, `block_jit.rs` changes one
+  import line, for `CELL_CORNERS`.
+
+The split and the node flattening change the import block of `program.rs`, so the second of
+the two changes resolves one conflict of one line there.
 
 `mcrs_minecraft_worldgen_density_jit_emit` holds the Cranelift lowering: `cell_emitter`,
 `cell_frame`, `cell_geometry`, `cell_group`, `cell_lowering`, `cell_plan`, `jit_code`,
@@ -271,8 +367,9 @@ has no `bevy` feature after C2.
 
 The generator changes `Cargo.toml:69` in C4. These evaluator items lose
 `#[cfg(feature = "jit")]` in C5 and become public without a condition: `Program::with_roots`
-(`program.rs:241`) and `Program::cell_corners` (`608`). `CELL_CORNERS` (`program.rs:24`) loses
-its condition in C5 too and stays private, because only `cell_corners` reads it.
+(`program.rs:241`) and `Program::cell_corners` (`608`). `CELL_CORNERS` (`program.rs:24`) moves
+to `lattice.rs` in C1. It loses its condition in C5 too and stays private, because only
+`Lattice::corners` reads it then.
 `Workspace::jit_scratch` (`1449`) is deleted in C4 with the field `Workspace::jit`, because
 `CellLattice` owns the `JitScratch` from C4. `seed_of` (`column_bound.rs:227`) becomes
 `ColumnBound::copy_row` and `ColumnSeeds::copy_row` in C1 and keeps its condition. Both move to
@@ -808,8 +905,8 @@ The six commits are on one branch. Each commit builds and passes `cargo nextest 
 crates that it touches. Each commit message names `mcrs_minecraft_noise` as the dependency that
 needs `std`.
 
-1. **C1, the evaluator files and `ColumnSeeds`.** Split `program.rs` into `program`, `plan`
-   and `top_surface`. Make `node/` flat. Replace `ColumnBoundScratch` with `ColumnSeeds`, which
+1. **C1, the evaluator files and `ColumnSeeds`.** Split `program.rs` into `program`, `lattice`
+   and `top_surface_inputs`, by owner. Make `node/` flat. Replace `ColumnBoundScratch` with `ColumnSeeds`, which
    owns an `IntervalMemo`, with the methods of the section "Ownership changes". `ColumnBound`
    holds its `RouterKey` and writes no field of either type. Move the corner buffer into
    `Workspace`. Add `Gather`. Merge `XzGather` into `CellJit`, delete `DensityJit`, add
@@ -857,9 +954,9 @@ finding `field-leak` `Workspace::jit` stays until C4. C4 removes `Workspace::jit
 finding goes with it.
 
 The target after C6 is zero lines of the density crates in the baseline. If the `tangle` line
-stays after C2, the work stops there, by determination 6. Nothing proves yet that the split adds
-no line. `plan.rs` and `top_surface.rs` read the fields of `Program`, and another crate fills the
-fields of `Seed`. So each commit runs `deslop-please` on each crate that it touches. The section
+stays after C2, the work stops there, by determination 6. Nothing proves yet that the split of
+the crates adds no line. The split of `program.rs` adds none: the section "Crate map" gives the
+trial. Another crate fills the fields of `Seed`. So each commit runs `deslop-please` on each crate that it touches. The section
 "How the recursion is expressed" gives the risk for the tangle.
 
 ## Measurement after the split
@@ -2068,7 +2165,7 @@ reports a `field-leak` only for a type that keeps one field or more. When code o
 can be in the same module. Three results follow:
 
 - The lint cannot judge the `Gather` of the real crate. `Program::gather` and
-  `Program::fill_gathered` are in `plan.rs` with `Gather`, and they read both of its fields.
+  `Program::fill_gathered` are in `program.rs` with `Gather`, and they read both of its fields.
   So the rule "`Gather` gives no slice of its nodes" has no guard from the lint, and C1 keeps
   it by review.
 - The first shape of `CellKernel` had three `pub(crate)` fields and no method. The lint gave
