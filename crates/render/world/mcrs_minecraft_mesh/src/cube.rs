@@ -9,75 +9,76 @@ use crate::pack::{
 use crate::smooth_light::{self, LightPath, VertexLight};
 
 use super::scratch::{Columns, Scratch, block_info, border_index, cell};
-use super::sweep::{PASS_KEY_BITS, sweep};
+use super::sweep::PASS_KEY_BITS;
 use super::{Sink, face_normal};
 
-pub(super) fn greedy(catalog: &[BlockInfo], scratch: &mut Scratch, sink: &mut Sink) {
-    for face in 0..6usize {
-        sweep(
-            catalog,
-            scratch,
-            sink,
-            Columns::Cubes,
-            face,
-            face as u64,
-            face_attr,
-        );
-    }
-}
-
-fn face_attr(
-    catalog: &[BlockInfo],
-    scratch: &Scratch,
-    local: [i32; 3],
-    face: usize,
-) -> Option<(u8, [u32; FACE_WORDS])> {
-    let here_index = border_index(local[0], local[1], local[2]);
-    let here = cell(&*scratch.states, here_index);
-    let info = block_info(catalog, here);
-    let (cube, drop) = info.cube_of(cell(&*scratch.choices, here_index));
-    let cube = cube?;
-    let lowered_top = drop != 0 && face == Direction::Up as usize;
-    if drop != 0 && face >= 2 {
-        return None;
-    }
-    let normal = face_normal(face);
-    let front = [
-        local[0] + normal[0],
-        local[1] + normal[1],
-        local[2] + normal[2],
-    ];
-    let front_index = border_index(front[0], front[1], front[2]);
-    let front_state = cell(&*scratch.states, front_index);
-    if !lowered_top && face_hidden(info, block_info(catalog, front_state), face) {
-        return None;
-    }
-    if info.self_culls && front_state == here {
-        return None;
+impl Scratch {
+    pub(super) fn greedy_cubes(&mut self, catalog: &[BlockInfo], sink: &mut Sink) {
+        for face in 0..6usize {
+            self.sweep(
+                catalog,
+                sink,
+                Columns::Cubes,
+                face,
+                face as u64,
+                Scratch::cube_face,
+            );
+        }
     }
 
-    let cube = *cube.get(face)?;
-    let height = 1.0 - f32::from(drop) / MODEL_STEPS;
-    let direction = face_direction(face);
-    let positions = smooth_light::corners(direction, Vec3::ZERO, Vec3::new(1.0, height, 1.0));
-    let path = LightPath::choose(scratch.smooth_light, &info.light, info.ambient_occlusion);
-    let cull = (!lowered_top).then_some(direction);
-    let values = smooth_light::light_quad(path, &positions, direction, cull, |offset| {
-        scratch.sample(
-            local[0] + offset.x,
-            local[1] + offset.y,
-            local[2] + offset.z,
-        )
-    });
-    let ao = values.occlusion.map(ao_code);
-    let light = values.light.map(|light| light.with_emission(cube.emission));
+    fn cube_face(
+        &self,
+        catalog: &[BlockInfo],
+        local: [i32; 3],
+        face: usize,
+    ) -> Option<(u8, [u32; FACE_WORDS])> {
+        let here_index = border_index(local[0], local[1], local[2]);
+        let here = cell(&*self.states, here_index);
+        let info = block_info(catalog, here);
+        let (cube, drop) = info.cube_of(cell(&*self.choices, here_index));
+        let cube = cube?;
+        let lowered_top = drop != 0 && face == Direction::Up as usize;
+        if drop != 0 && face >= 2 {
+            return None;
+        }
+        let normal = face_normal(face);
+        let front = [
+            local[0] + normal[0],
+            local[1] + normal[1],
+            local[2] + normal[2],
+        ];
+        let front_index = border_index(front[0], front[1], front[2]);
+        let front_state = cell(&*self.states, front_index);
+        if !lowered_top && face_hidden(info, block_info(catalog, front_state), face) {
+            return None;
+        }
+        if info.self_culls && front_state == here {
+            return None;
+        }
 
-    let mut words = [0u32; FACE_WORDS];
-    FACE_SPRITE.set(&mut words, u64::from(cube.sprite));
-    FACE_TINT.set(&mut words, u64::from(cube.tint.index()));
-    FACE_UV.set(&mut words, u64::from(cube.uv.bits()));
-    set_corners(&mut words, ao, light);
-    Some((cube.pass | drop << PASS_KEY_BITS, words))
+        let cube = *cube.get(face)?;
+        let height = 1.0 - f32::from(drop) / MODEL_STEPS;
+        let direction = face_direction(face);
+        let positions = smooth_light::corners(direction, Vec3::ZERO, Vec3::new(1.0, height, 1.0));
+        let path = LightPath::choose(self.smooth_light, &info.light, info.ambient_occlusion);
+        let cull = (!lowered_top).then_some(direction);
+        let values = smooth_light::light_quad(path, &positions, direction, cull, |offset| {
+            self.sample(
+                local[0] + offset.x,
+                local[1] + offset.y,
+                local[2] + offset.z,
+            )
+        });
+        let ao = values.occlusion.map(ao_code);
+        let light = values.light.map(|light| light.with_emission(cube.emission));
+
+        let mut words = [0u32; FACE_WORDS];
+        FACE_SPRITE.set(&mut words, u64::from(cube.sprite));
+        FACE_TINT.set(&mut words, u64::from(cube.tint.index()));
+        FACE_UV.set(&mut words, u64::from(cube.uv.bits()));
+        set_corners(&mut words, ao, light);
+        Some((cube.pass | drop << PASS_KEY_BITS, words))
+    }
 }
 
 fn ao_code(occlusion: f32) -> u32 {

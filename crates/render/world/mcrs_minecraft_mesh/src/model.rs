@@ -54,92 +54,94 @@ pub(super) fn push(out: &mut Vec<u32>, quad: &Quad) {
     }
 }
 
-#[expect(
-    clippy::excessive_nesting,
-    reason = "one pass keeps the face, ambient and fluid decisions inline"
-)]
-pub(super) fn blocks(catalog: &[BlockInfo], scratch: &mut Scratch) {
-    for group in scratch.models_by_pass.iter_mut().flatten() {
-        group.clear();
-    }
+impl Scratch {
+    #[expect(
+        clippy::excessive_nesting,
+        reason = "one pass keeps the face, ambient and fluid decisions inline"
+    )]
+    pub(super) fn block_models(&mut self, catalog: &[BlockInfo]) {
+        for group in self.models_by_pass.iter_mut().flatten() {
+            group.clear();
+        }
 
-    for y in 0..SECTION_SIZE {
-        for z in 0..SECTION_SIZE {
-            for x in 0..SECTION_SIZE {
-                let here = border_index(x as i32, y as i32, z as i32);
-                let info = block_info(catalog, cell(&*scratch.states, here));
-                let mut quads = info.quads_of(cell(&*scratch.choices, here)).peekable();
-                if quads.peek().is_none() {
-                    continue;
-                }
-
-                let path =
-                    LightPath::choose(scratch.smooth_light, &info.light, info.ambient_occlusion);
-                for quad in quads {
-                    if let Some(cull) = quad.cull {
-                        let normal = face_normal(cull as usize);
-                        let front = border_index(
-                            x as i32 + normal[0],
-                            y as i32 + normal[1],
-                            z as i32 + normal[2],
-                        );
-                        let across = block_info(catalog, cell(&*scratch.states, front));
-                        if face_hidden(info, across, cull as usize) {
-                            continue;
-                        }
-                    }
-                    let face_shade = quad.shade.factor(scratch.shade);
-                    let values = smooth_light::light_quad(
-                        path,
-                        &quad.positions,
-                        quad.facing,
-                        quad.cull,
-                        |offset| {
-                            scratch.sample(
-                                x as i32 + offset.x,
-                                y as i32 + offset.y,
-                                z as i32 + offset.z,
-                            )
-                        },
-                    );
-                    let shade = values
-                        .occlusion
-                        .map(|occlusion| smooth_light::shade_byte(occlusion, face_shade));
-                    let light = values.light.map(|light| light.with_emission(quad.emission));
-                    let group = quad.face.map_or(UNGROUPED, |group| group as usize);
-                    let Some(out) = quad.pass.of_mut(&mut scratch.models_by_pass).get_mut(group)
-                    else {
+        for y in 0..SECTION_SIZE {
+            for z in 0..SECTION_SIZE {
+                for x in 0..SECTION_SIZE {
+                    let here = border_index(x as i32, y as i32, z as i32);
+                    let info = block_info(catalog, cell(&*self.states, here));
+                    let mut quads = info.quads_of(cell(&*self.choices, here)).peekable();
+                    if quads.peek().is_none() {
                         continue;
-                    };
-                    let offset = [x as f32, y as f32, z as f32];
-                    push(
-                        out,
-                        &Quad {
-                            positions: quad
-                                .positions
-                                .map(|p| [p.x + offset[0], p.y + offset[1], p.z + offset[2]]),
-                            uvs: quad.uvs,
-                            shade,
-                            light,
-                            tint: quad.tint.index(),
-                            sprite: quad.sprite,
-                        },
-                    );
+                    }
+
+                    let path =
+                        LightPath::choose(self.smooth_light, &info.light, info.ambient_occlusion);
+                    for quad in quads {
+                        if let Some(cull) = quad.cull {
+                            let normal = face_normal(cull as usize);
+                            let front = border_index(
+                                x as i32 + normal[0],
+                                y as i32 + normal[1],
+                                z as i32 + normal[2],
+                            );
+                            let across = block_info(catalog, cell(&*self.states, front));
+                            if face_hidden(info, across, cull as usize) {
+                                continue;
+                            }
+                        }
+                        let face_shade = quad.shade.factor(self.shade);
+                        let values = smooth_light::light_quad(
+                            path,
+                            &quad.positions,
+                            quad.facing,
+                            quad.cull,
+                            |offset| {
+                                self.sample(
+                                    x as i32 + offset.x,
+                                    y as i32 + offset.y,
+                                    z as i32 + offset.z,
+                                )
+                            },
+                        );
+                        let shade = values
+                            .occlusion
+                            .map(|occlusion| smooth_light::shade_byte(occlusion, face_shade));
+                        let light = values.light.map(|light| light.with_emission(quad.emission));
+                        let group = quad.face.map_or(UNGROUPED, |group| group as usize);
+                        let Some(out) = quad.pass.of_mut(&mut self.models_by_pass).get_mut(group)
+                        else {
+                            continue;
+                        };
+                        let offset = [x as f32, y as f32, z as f32];
+                        push(
+                            out,
+                            &Quad {
+                                positions: quad
+                                    .positions
+                                    .map(|p| [p.x + offset[0], p.y + offset[1], p.z + offset[2]]),
+                                uvs: quad.uvs,
+                                shade,
+                                light,
+                                tint: quad.tint.index(),
+                                sprite: quad.sprite,
+                            },
+                        );
+                    }
                 }
             }
         }
     }
-}
 
-pub(super) fn emit(scratch: &mut Scratch, sink: &mut Sink) {
-    for (pass, groups) in Pass::ALL.into_iter().zip(&scratch.models_by_pass) {
-        for (group, verts) in groups.iter().enumerate() {
-            let face = if group == UNGROUPED {
-                u64::from(FACE_NONE)
-            } else {
-                group as u64
-            };
-            sink.model(pass, face, verts);
+    pub(super) fn emit_models(&self, sink: &mut Sink) {
+        for (pass, groups) in Pass::ALL.into_iter().zip(&self.models_by_pass) {
+            for (group, verts) in groups.iter().enumerate() {
+                let face = if group == UNGROUPED {
+                    u64::from(FACE_NONE)
+                } else {
+                    group as u64
+                };
+                sink.model(pass, face, verts);
+            }
         }
     }
 }

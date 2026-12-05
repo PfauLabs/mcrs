@@ -369,15 +369,7 @@ fn admit_meshing(
         let shade = shade.0;
         loader.start_meshing(at, slot, |mut scratch| {
             pool.spawn(async move {
-                let mesh = mcrs_minecraft_mesh::mesh_section(
-                    &world,
-                    &blocks,
-                    at,
-                    slot,
-                    smooth_light,
-                    shade,
-                    &mut scratch,
-                );
+                let mesh = scratch.mesh_section(&world, &blocks, at, slot, smooth_light, shade);
                 (mesh, scratch)
             })
         });

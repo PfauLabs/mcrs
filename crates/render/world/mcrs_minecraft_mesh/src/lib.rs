@@ -228,60 +228,62 @@ impl Bounds {
     }
 }
 
-pub fn mesh_section(
-    world: &(impl BlockVolume + LightVolume),
-    catalog: &[BlockInfo],
-    section: [i32; 3],
-    slot: u32,
-    smooth_light: SmoothLight,
-    shade: CardinalLight,
-    scratch: &mut Scratch,
-) -> SectionMesh {
-    scratch.smooth_light = smooth_light;
-    scratch.shade = shade;
-    scratch.load(world, catalog, section.map(|n| n * SECTION_SIZE as i32));
+impl Scratch {
+    pub fn mesh_section(
+        &mut self,
+        world: &(impl BlockVolume + LightVolume),
+        catalog: &[BlockInfo],
+        section: [i32; 3],
+        slot: u32,
+        smooth_light: SmoothLight,
+        shade: CardinalLight,
+    ) -> SectionMesh {
+        self.smooth_light = smooth_light;
+        self.shade = shade;
+        self.load(world, catalog, section.map(|n| n * SECTION_SIZE as i32));
 
-    let mut sink = Sink {
-        greedy: Vec::new(),
-        models: Vec::new(),
-        groups: Vec::new(),
-        slot,
-    };
-
-    scratch.section_faces.clear();
-    fluid::surfaces(scratch);
-    cube::greedy(catalog, scratch, &mut sink);
-    fluid::greedy(catalog, scratch, &mut sink);
-
-    model::blocks(catalog, scratch);
-    fluid::models(catalog, scratch);
-    model::emit(scratch, &mut sink);
-
-    let mut groups = Vec::with_capacity(sink.groups.len());
-    let mut draws = [SectionDraw::default(); DrawKind::COUNT];
-    for (&kind, draw) in DrawKind::ALL.iter().zip(&mut draws) {
-        let first = groups.len();
-        let mut quads = 0u32;
-        for &PendingGroup { kind: from, group } in &sink.groups {
-            if from == kind {
-                quads += group.quad_count;
-                groups.push(group);
-            }
-        }
-        *draw = SectionDraw {
-            group_count: (groups.len() - first) as u32,
-            quad_count: quads,
+        let mut sink = Sink {
+            greedy: Vec::new(),
+            models: Vec::new(),
+            groups: Vec::new(),
+            slot,
         };
-    }
 
-    SectionMesh {
-        section,
-        greedy: sink.greedy,
-        faces: std::mem::take(&mut scratch.section_faces),
-        models: sink.models,
-        groups,
-        draws,
-        connectivity: connectivity::connectivity(&scratch.occludes),
+        self.section_faces.clear();
+        self.fluid_surfaces();
+        self.greedy_cubes(catalog, &mut sink);
+        self.greedy_fluids(catalog, &mut sink);
+
+        self.block_models(catalog);
+        self.fluid_models(catalog);
+        self.emit_models(&mut sink);
+
+        let mut groups = Vec::with_capacity(sink.groups.len());
+        let mut draws = [SectionDraw::default(); DrawKind::COUNT];
+        for (&kind, draw) in DrawKind::ALL.iter().zip(&mut draws) {
+            let first = groups.len();
+            let mut quads = 0u32;
+            for &PendingGroup { kind: from, group } in &sink.groups {
+                if from == kind {
+                    quads += group.quad_count;
+                    groups.push(group);
+                }
+            }
+            *draw = SectionDraw {
+                group_count: (groups.len() - first) as u32,
+                quad_count: quads,
+            };
+        }
+
+        SectionMesh {
+            section,
+            greedy: sink.greedy,
+            faces: std::mem::take(&mut self.section_faces),
+            models: sink.models,
+            groups,
+            draws,
+            connectivity: connectivity::connectivity(&self.occludes),
+        }
     }
 }
 
@@ -375,14 +377,13 @@ pub fn mesh_world(
     };
     for &section in sections {
         let slot = batch.face_base.len() as u32;
-        let mesh = mesh_section(
+        let mesh = scratch.mesh_section(
             world,
             catalog,
             section,
             slot,
             SmoothLight::On,
             CardinalLight::Default,
-            scratch,
         );
         batch.greedy.extend_from_slice(&mesh.greedy);
         batch.quad_section.resize(batch.greedy.len(), slot);
@@ -435,34 +436,31 @@ mod tests {
         });
         let other = one_section_world(|x, _, z| if x > z { BUSH } else { STONE });
 
-        let fresh = mesh_section(
+        let fresh = (Scratch::new()).mesh_section(
             &subject,
             &catalog,
             [0, 0, 0],
             0,
             SmoothLight::On,
             CardinalLight::Default,
-            &mut Scratch::new(),
         );
 
         let mut carried = Scratch::new();
-        mesh_section(
+        carried.mesh_section(
             &other,
             &catalog,
             [0, 0, 0],
             0,
             SmoothLight::On,
             CardinalLight::Default,
-            &mut carried,
         );
-        let again = mesh_section(
+        let again = carried.mesh_section(
             &subject,
             &catalog,
             [0, 0, 0],
             0,
             SmoothLight::On,
             CardinalLight::Default,
-            &mut carried,
         );
 
         assert_eq!(fresh.faces, again.faces, "face attributes");
@@ -510,14 +508,13 @@ mod tests {
 
         for (at, state) in [([3, 4, 5], STONE), ([15, 0, 9], STONE), ([7, 12, 0], BUSH)] {
             let world = one_section_world(|x, y, z| if [x, y, z] == at { state } else { 0 });
-            let mesh = mesh_section(
+            let mesh = (Scratch::new()).mesh_section(
                 &world,
                 &catalog,
                 [0, 0, 0],
                 0,
                 SmoothLight::On,
                 CardinalLight::Default,
-                &mut Scratch::new(),
             );
             assert!(!mesh.groups.is_empty());
             let cell = at.map(|n| n as f32);
@@ -551,14 +548,13 @@ mod tests {
             emission: 0,
         }];
         let world = one_section_world(|_, y, _| if y == 0 { BUSH } else { 0 });
-        let mesh = mesh_section(
+        let mesh = (Scratch::new()).mesh_section(
             &world,
             &catalog,
             [0, 0, 0],
             0,
             SmoothLight::On,
             CardinalLight::Default,
-            &mut Scratch::new(),
         );
         assert_eq!(mesh.model_quads(), SECTION_SIZE * SECTION_SIZE);
         assert!(
@@ -613,14 +609,13 @@ mod tests {
             1 => SNOW,
             _ => 0,
         });
-        let mesh = mesh_section(
+        let mesh = (Scratch::new()).mesh_section(
             &world,
             &catalog,
             [0, 0, 0],
             0,
             SmoothLight::On,
             CardinalLight::Default,
-            &mut Scratch::new(),
         );
         let tops: Vec<_> = mesh
             .greedy
@@ -666,14 +661,13 @@ mod tests {
         }];
 
         let mut scratch = Scratch::new();
-        let mesh = mesh_section(
+        let mesh = scratch.mesh_section(
             &world,
             &catalog,
             [0, 0, 0],
             0,
             SmoothLight::On,
             CardinalLight::Default,
-            &mut scratch,
         );
 
         assert!(
