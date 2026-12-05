@@ -1,9 +1,10 @@
 use crate::bounds::{Bounds, node_bounds};
 use crate::branch::{self, Coverage, Fallback, GuardTest, Keep, Scope, Step};
-use crate::cell_interpolation::CellInterpolation;
 use crate::density_node::{BinaryOp, Node, NodeId};
+use crate::lattice::Lattice;
 use crate::node::noise::{SamplerId, ShiftedScratch};
 use crate::program_shape_error::ProgramShapeError;
+use crate::top_surface_inputs::hoist_top_surface_inputs;
 use crate::window::{Window, element};
 use core::num::NonZeroUsize;
 use core::ops::Range;
@@ -20,18 +21,6 @@ use mcrs_minecraft_noise::strata::{
     ALL_AXES, AXIS_X, AXIS_Y, AXIS_Z, Axes, NO_AXES, extent, run_len, stratum,
 };
 use mcrs_minecraft_numeric as numeric;
-
-#[cfg(feature = "jit")]
-pub(crate) const CELL_CORNERS: [IVec3; 8] = [
-    IVec3::new(0, 0, 0),
-    IVec3::new(0, 0, 1),
-    IVec3::new(1, 0, 0),
-    IVec3::new(1, 0, 1),
-    IVec3::new(0, 1, 0),
-    IVec3::new(0, 1, 1),
-    IVec3::new(1, 1, 0),
-    IVec3::new(1, 1, 1),
-];
 
 #[inline]
 pub(crate) fn drops_offset(offset: f32) -> bool {
@@ -105,25 +94,6 @@ pub struct Workspace {
 pub struct EvalCount {
     pub evaluated: u64,
     pub skipped: u64,
-}
-
-#[derive(Default)]
-struct Lattice {
-    volume: Option<SampleGrid>,
-    direct: bool,
-    pinned: bool,
-    values: Vec<f32>,
-}
-
-impl Lattice {
-    fn covers(&self, wanted: &SampleGrid) -> bool {
-        let Some(held) = self.volume.filter(|_| self.pinned) else {
-            return false;
-        };
-        held.step_block() == wanted.step_block()
-            && held.min_block().cmple(wanted.min_block()).all()
-            && held.max_block().cmpge(wanted.max_block()).all()
-    }
 }
 
 impl Program {
@@ -348,55 +318,18 @@ impl Program {
         out: &mut [f32],
     ) -> bool {
         debug_assert_eq!(out.len(), volume.len());
-        let Some(plan_ref) = self.plans.get(seeded.plan as usize) else {
+        let Some(plan) = self.plans.get(seeded.plan as usize) else {
             return false;
         };
         let Some(origin) = seed_origin(seed.plane, volume) else {
             return false;
         };
-        ws.prepare(self, plan_ref, volume);
-        self.fill_lattices(ws, volume, plan_ref);
-        self.write_seed(ws, volume, plan_ref, seed, origin);
-        ws.windows.clear();
-        ws.windows.push(Window::whole(volume));
-        self.run_steps(plan_ref, ws, volume, 0..plan_ref.steps.len(), 0, 0..1);
+        plan.prepare(self, ws, volume);
+        plan.fill_lattices(self, ws, volume);
+        plan.write_seed(self, ws, volume, seed, origin);
+        plan.run(self, ws, volume);
         self.copy_node(ws, volume, seeded.target, out);
         true
-    }
-
-    fn write_seed(
-        &self,
-        ws: &mut Workspace,
-        volume: &SampleGrid,
-        plan: &Plan,
-        seed: &Seed<'_>,
-        origin: IVec3,
-    ) {
-        let count = seed.plane.len();
-        for (k, &id) in plan.given.iter().enumerate() {
-            let axes = self.axes_of(id);
-            let strip = stratum(axes, volume);
-            let off = ws.offset_of(id);
-            let row = seed
-                .values
-                .get(k * count..(k + 1) * count)
-                .unwrap_or_default();
-            for iz in 0..strip.size().z {
-                for ix in 0..strip.size().x {
-                    let from = seed.plane.index_unchecked(
-                        if axes & AXIS_X != 0 { origin.x + ix } else { 0 },
-                        0,
-                        if axes & AXIS_Z != 0 { origin.z + iz } else { 0 },
-                    );
-                    if let (Some(slot), Some(&value)) = (
-                        ws.values.get_mut(off + strip.index_unchecked(ix, 0, iz)),
-                        row.get(from),
-                    ) {
-                        *slot = value;
-                    }
-                }
-            }
-        }
     }
 
     pub(crate) fn fill_gathered(
@@ -428,12 +361,9 @@ impl Program {
             debug_assert!(false, "node {target} has no fill plan");
             return false;
         };
-        ws.prepare(self, plan, volume);
-        self.fill_lattices(ws, volume, plan);
-
-        ws.windows.clear();
-        ws.windows.push(Window::whole(volume));
-        self.run_steps(plan, ws, volume, 0..plan.steps.len(), 0, 0..1);
+        plan.prepare(self, ws, volume);
+        plan.fill_lattices(self, ws, volume);
+        plan.run(self, ws, volume);
         true
     }
 
@@ -468,66 +398,6 @@ impl Program {
             "density values are guaranteed NaN-free; a NaN here means a division by zero, \
              a log of a negative or a sqrt of a negative reached the graph"
         );
-    }
-
-    fn run_steps(
-        &self,
-        plan: &Plan,
-        ws: &mut Workspace,
-        volume: &SampleGrid,
-        steps: Range<usize>,
-        mut k: usize,
-        active: Range<usize>,
-    ) {
-        let mut step = steps.start;
-        while step < steps.end {
-            let Some(next) = plan.steps.get(step) else {
-                return;
-            };
-            match *next {
-                Step::Eval { end } => {
-                    let end = end as usize;
-                    #[cfg(any(test, feature = "eval-count"))]
-                    {
-                        ws.count.evaluated += (end - k) as u64;
-                    }
-                    for &id in plan.order.get(k..end).unwrap_or_default() {
-                        self.eval_over(id, ws, volume, active.clone());
-                    }
-                    k = end;
-                    step += 1;
-                }
-                Step::Guard {
-                    test,
-                    fallback,
-                    scope,
-                    skip_to,
-                    next_step,
-                } => {
-                    let kept = ws.windows.len();
-                    let coverage = self.keep_windows(test, scope, ws, volume, active.clone());
-                    let needed = if coverage == Coverage::Everything {
-                        active.clone()
-                    } else {
-                        kept..ws.windows.len()
-                    };
-                    if coverage == Coverage::Nothing {
-                        #[cfg(any(test, feature = "eval-count"))]
-                        {
-                            ws.count.skipped += (skip_to as usize - k) as u64;
-                        }
-                    } else {
-                        self.run_steps(plan, ws, volume, step + 1..next_step as usize, k, needed);
-                    }
-                    if let Some(fallback) = fallback.filter(|_| coverage != Coverage::Everything) {
-                        self.apply_fallback(fallback, test, ws, volume, active.clone());
-                    }
-                    ws.windows.truncate(kept);
-                    k = skip_to as usize;
-                    step = next_step as usize;
-                }
-            }
-        }
     }
 
     fn eval_over(&self, id: NodeId, ws: &mut Workspace, volume: &SampleGrid, active: Range<usize>) {
@@ -620,28 +490,18 @@ impl Program {
         if ws.lattices.len() < self.cell_count {
             ws.lattices.resize_with(self.cell_count, Lattice::default);
         }
-        self.fill_lattices(ws, volume, plan);
+        plan.fill_lattices(self, ws, volume);
         let min = volume.min_block();
         let (corners, _) = corners.as_chunks_mut::<8>();
         for (&cell, out) in cells.iter().zip(corners) {
-            let Some(Lattice {
-                volume: Some(lattice),
-                direct: false,
-                values,
-                ..
-            }) = ws.lattices.get(cell)
+            let Some(found) = ws
+                .lattices
+                .get(cell)
+                .and_then(|lattice| lattice.corners(min))
             else {
                 return false;
             };
-            let step = lattice.step_block();
-            let offset = min - lattice.min_block();
-            let x = numeric::floor_div(offset.x, step.x);
-            let y = numeric::floor_div(offset.y, step.y);
-            let z = numeric::floor_div(offset.z, step.z);
-            for (slot, corner) in out.iter_mut().zip(CELL_CORNERS) {
-                let index = lattice.index_unchecked(x + corner.x, y + corner.y, z + corner.z);
-                *slot = values.get(index).copied().unwrap_or_default();
-            }
+            *out = found;
         }
         true
     }
@@ -649,45 +509,6 @@ impl Program {
     fn plan_of(&self, target: NodeId) -> Option<&Plan> {
         let index = *self.plan_of.get(target as usize)?;
         self.plans.get(index as usize)
-    }
-
-    fn fill_lattices(&self, ws: &mut Workspace, volume: &SampleGrid, plan: &Plan) {
-        if plan.lattice.is_empty() {
-            return;
-        }
-        let mut nested = ws.nested.take().unwrap_or_default();
-        for &id in &plan.lattice {
-            let &Node::Interpolated {
-                input,
-                cell_xz,
-                cell_y,
-                cell,
-            } = self.node(id)
-            else {
-                continue;
-            };
-            let direct = is_lattice_volume(volume, cell_xz, cell_y);
-            let lattice = if direct {
-                *volume
-            } else {
-                lattice_volume(volume, self.axes_of(id), cell_xz, cell_y)
-            };
-            let Some(slot) = ws.lattices.get_mut(cell) else {
-                continue;
-            };
-            if slot.covers(&lattice) {
-                continue;
-            }
-            slot.volume = Some(lattice);
-            slot.direct = direct;
-            slot.pinned = false;
-            slot.values.clear();
-            slot.values.resize(lattice.len(), 0.0);
-            self.fill_node(&mut nested, &lattice, input, &mut slot.values);
-        }
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
-        ws.nested = Some(nested);
     }
 
     fn fill_slice(
@@ -717,142 +538,6 @@ impl Program {
             out.copy_from_slice(&sliced);
         }
         ws.sliced = sliced;
-    }
-
-    fn fill_top_surface(
-        &self,
-        ws: &mut Workspace,
-        volume: &SampleGrid,
-        window: &Window,
-        id: NodeId,
-        descent: &Descent<'_>,
-    ) {
-        let axes = self.axes_of(id);
-        let ext = stratum(axes, &window.grid);
-        let size = ext.size();
-        debug_assert_eq!(size.y, 1, "a surface level does not vary along Y");
-        let mut slot = ws.offset_of(id) + window.start(axes, volume);
-        for iz in 0..size.z {
-            for ix in 0..size.x {
-                let value = self.find_top_surface(
-                    ws,
-                    volume,
-                    ext.block_x(ix),
-                    ext.block_z(iz),
-                    window.x + ix as usize,
-                    window.z + iz as usize,
-                    descent,
-                );
-                if let Some(out) = ws.values.get_mut(slot) {
-                    *out = value;
-                }
-                slot += 1;
-            }
-        }
-    }
-
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one surface descent"
-        )
-    )]
-    fn find_top_surface(
-        &self,
-        ws: &mut Workspace,
-        volume: &SampleGrid,
-        bx: i32,
-        bz: i32,
-        ix: usize,
-        iz: usize,
-        descent: &Descent<'_>,
-    ) -> f32 {
-        const BATCH: i64 = 64;
-        let &Descent {
-            density,
-            upper_bound,
-            lower_bound,
-            cell_height,
-            hoisted,
-            seeded,
-        } = descent;
-
-        let upper = if self.axes_of(upper_bound) & AXIS_Y == 0 {
-            let buf = ws.read(self, upper_bound, volume);
-            Runs::new(buf, self.axes_of(upper_bound), volume)
-                .col(ix, iz)
-                .first()
-                .copied()
-                .unwrap_or_default()
-        } else {
-            let mut nested = ws.nested.take().unwrap_or_default();
-            let mut pinned = [0.0f32];
-            let at_zero = SampleGrid::point(IVec3::new(bx, 0, bz));
-            self.fill_node(&mut nested, &at_zero, upper_bound, &mut pinned);
-            #[cfg(any(test, feature = "eval-count"))]
-            ws.absorb(&mut nested);
-            ws.nested = Some(nested);
-            let [upper] = pinned;
-            upper
-        };
-
-        let top_y = numeric::floor_to_i32(upper / cell_height as f32).wrapping_mul(cell_height);
-        if top_y <= lower_bound {
-            return lower_bound as f32;
-        }
-
-        let mut given = std::mem::take(&mut ws.given);
-        given.clear();
-        for &id in hoisted {
-            let buf = ws.read(self, id, volume);
-            let value = Runs::new(buf, self.axes_of(id), volume)
-                .col(ix, iz)
-                .first()
-                .copied()
-                .unwrap_or_default();
-            given.push(value);
-        }
-        let plane = SampleGrid::point(IVec3::new(bx, 0, bz));
-        let seed = Seed {
-            plane: &plane,
-            values: &given,
-        };
-
-        let mut nested = ws.nested.take().unwrap_or_default();
-        let mut probe = std::mem::take(&mut ws.probe);
-        let mut found = lower_bound;
-        let mut probe_y = top_y;
-        while probe_y >= lower_bound {
-            let remaining =
-                (i64::from(probe_y) - i64::from(lower_bound)) / i64::from(cell_height) + 1;
-            let count = remaining.min(BATCH) as usize;
-            let min_y = probe_y - (count as i32 - 1) * cell_height;
-            probe.clear();
-            probe.resize(count, 0.0);
-            let span = SampleGrid::new(
-                IVec3::new(1, count as i32, 1),
-                IVec3::new(bx, min_y, bz),
-                IVec3::new(1, cell_height, 1),
-            );
-            let filled = seeded.is_some_and(|seeded| {
-                self.fill_seeded(&mut nested, &span, seeded, &seed, &mut probe)
-            });
-            if !filled {
-                self.fill_node(&mut nested, &span, density, &mut probe);
-            }
-            if let Some(k) = probe.iter().rposition(|&v| v > 0.0) {
-                found = min_y + k as i32 * cell_height;
-                break;
-            }
-            probe_y = min_y - cell_height;
-        }
-        #[cfg(any(test, feature = "eval-count"))]
-        ws.absorb(&mut nested);
-        ws.nested = Some(nested);
-        ws.probe = probe;
-        ws.given = given;
-        found as f32
     }
 
     fn apply_fallback(
@@ -944,7 +629,7 @@ impl Program {
                 hoisted,
                 seeded: self.descent_of(id),
             };
-            self.fill_top_surface(ws, volume, window, id, &descent);
+            descent.fill(self, ws, volume, window, id);
             return;
         }
         let axes = self.axes_of(id);
@@ -1162,93 +847,14 @@ impl Program {
                 cell_y,
                 cell,
                 ..
-            } => {
-                let Some(Lattice {
-                    volume: Some(lattice),
-                    direct,
-                    values,
-                    ..
-                }) = lattices.get(*cell)
-                else {
-                    out.fill(0.0);
-                    return;
-                };
-                let (cell_xz, cell_y, direct) = (*cell_xz, *cell_y, *direct);
-                if direct {
-                    each_column(out, &ext, |run, ix, iz| {
-                        let bx = ext.block_x(ix as i32);
-                        let bz = ext.block_z(iz as i32);
-                        let source = lattice
-                            .index_of_block(bx, ext.min_block().y, bz)
-                            .and_then(|base| values.get(base..base + run.len()));
-                        match source {
-                            Some(source) => run.copy_from_slice(source),
-                            None => run.fill(0.0),
-                        }
-                    });
-                } else if ext.step_block() == IVec3::ONE {
-                    CellInterpolation::new(lattice, values, cell_xz, cell_y).fill_cells(out, &ext);
-                } else {
-                    each_column(out, &ext, |run, ix, iz| {
-                        let bx = ext.block_x(ix as i32);
-                        let bz = ext.block_z(iz as i32);
-                        CellInterpolation::new(lattice, values, cell_xz, cell_y)
-                            .fill_column(run, bx, bz, &ext);
-                    });
-                }
-            }
+            } => match lattices.get(*cell) {
+                Some(lattice) => lattice.fill(out, &ext, *cell_xz, *cell_y),
+                None => out.fill(0.0),
+            },
 
             Node::Slice { .. } | Node::FindTopSurface { .. } => {}
         }
     }
-}
-
-fn hoist_top_surface_inputs(nodes: &mut [Node], axes: &[Axes]) {
-    for id in 0..nodes.len() {
-        let Some(&Node::FindTopSurface { density, .. }) = nodes.get(id) else {
-            continue;
-        };
-        let frontier = xz_frontier(nodes, axes, density);
-        if let Some(Node::FindTopSurface { hoisted, .. }) = nodes.get_mut(id) {
-            *hoisted = frontier;
-        }
-    }
-}
-
-fn xz_frontier(nodes: &[Node], axes: &[Axes], root: NodeId) -> Box<[NodeId]> {
-    let axes_of = |id: NodeId| axes.get(id as usize).copied().unwrap_or(NO_AXES);
-    if axes_of(root) & AXIS_Y == 0 {
-        return Box::new([]);
-    }
-    let mut reached = vec![false; nodes.len()];
-    let mut frontier = vec![false; nodes.len()];
-    if let Some(reached) = reached.get_mut(root as usize) {
-        *reached = true;
-    }
-    let upstream = nodes.get(..=root as usize).unwrap_or_default();
-    for (i, node) in upstream.iter().enumerate().rev() {
-        if reached.get(i) != Some(&true) {
-            continue;
-        }
-        node.visit_local_inputs(&mut |j| {
-            let hoistable = !matches!(
-                nodes.get(j as usize),
-                Some(Node::Interpolated { .. } | Node::Slice { .. })
-            );
-            let slot = match axes_of(j) {
-                NO_AXES => None,
-                axes if axes & AXIS_Y != 0 => reached.get_mut(j as usize),
-                _ if hoistable => frontier.get_mut(j as usize),
-                _ => None,
-            };
-            if let Some(slot) = slot {
-                *slot = true;
-            }
-        });
-    }
-    (0..nodes.len() as NodeId)
-        .filter(|&id| frontier.get(id as usize) == Some(&true))
-        .collect()
 }
 
 #[inline]
@@ -1294,16 +900,6 @@ fn other_slot<'a>(
     }
 }
 
-fn is_lattice_volume(volume: &SampleGrid, cell_xz: i32, cell_y: i32) -> bool {
-    let (size, min, step) = (volume.size(), volume.min_block(), volume.step_block());
-    (step.x == cell_xz || size.x == 1)
-        && (step.y == cell_y || size.y == 1)
-        && (step.z == cell_xz || size.z == 1)
-        && numeric::floor_mod(min.x, cell_xz) == 0
-        && numeric::floor_mod(min.y, cell_y) == 0
-        && numeric::floor_mod(min.z, cell_xz) == 0
-}
-
 fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i32) -> SampleGrid {
     let ext = stratum(input_axes, volume);
     let (mut size, mut min) = (ext.size(), ext.min_block());
@@ -1313,27 +909,6 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
         Axis::Z => (size.z, min.z) = (1, coordinate),
     }
     SampleGrid::new(size, min, ext.step_block())
-}
-
-fn lattice_volume(volume: &SampleGrid, axes: Axes, cell_xz: i32, cell_y: i32) -> SampleGrid {
-    let (size, min, step) = (volume.size(), volume.min_block(), volume.step_block());
-    let last_y = if axes & AXIS_Y != 0 {
-        min.y + (size.y - 1) * step.y
-    } else {
-        min.y
-    };
-    let cell = IVec3::new(cell_xz, cell_y, cell_xz);
-    let first = IVec3::new(
-        numeric::floor_div(min.x, cell_xz),
-        numeric::floor_div(min.y, cell_y),
-        numeric::floor_div(min.z, cell_xz),
-    );
-    let last = IVec3::new(
-        numeric::floor_div(min.x + (size.x - 1) * step.x, cell_xz),
-        numeric::floor_div(last_y, cell_y),
-        numeric::floor_div(min.z + (size.z - 1) * step.z, cell_xz),
-    );
-    SampleGrid::new(last - first + IVec3::splat(2), first * cell, cell)
 }
 
 impl Plan {
@@ -1439,6 +1014,314 @@ impl Plan {
             slot_count,
         }
     }
+
+    fn prepare(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
+        if ws.offset.len() < program.len() {
+            ws.offset.resize(program.len(), 0);
+        }
+
+        let mut base = [0u32; 8];
+        let mut len = 0usize;
+        for ((base, &count), axes) in base.iter_mut().zip(&self.slot_count).zip(0..) {
+            *base = len as u32;
+            len += count as usize * extent(axes, volume);
+        }
+        let order = self.order.iter().chain(&self.given);
+        for (&id, &slot) in order.zip(self.slot.iter().chain(&self.given_slot)) {
+            let axes = program.axes_of(id);
+            if let (Some(offset), Some(&base)) =
+                (ws.offset.get_mut(id as usize), base.get(usize::from(axes)))
+            {
+                *offset = base + slot * extent(axes, volume) as u32;
+            }
+        }
+        if ws.values.len() < len {
+            ws.values.resize(len, 0.0);
+        }
+        if ws.lattices.len() < program.cell_count {
+            ws.lattices
+                .resize_with(program.cell_count, Lattice::default);
+        }
+    }
+
+    fn fill_lattices(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
+        if self.lattice.is_empty() {
+            return;
+        }
+        let mut nested = ws.nested.take().unwrap_or_default();
+        for &id in &self.lattice {
+            let &Node::Interpolated {
+                input,
+                cell_xz,
+                cell_y,
+                cell,
+            } = program.node(id)
+            else {
+                continue;
+            };
+            let Some(slot) = ws.lattices.get_mut(cell) else {
+                continue;
+            };
+            slot.refill(
+                volume,
+                program.axes_of(id),
+                cell_xz,
+                cell_y,
+                |lattice, values| {
+                    program.fill_node(&mut nested, lattice, input, values);
+                },
+            );
+        }
+        #[cfg(any(test, feature = "eval-count"))]
+        ws.absorb(&mut nested);
+        ws.nested = Some(nested);
+    }
+
+    fn write_seed(
+        &self,
+        program: &Program,
+        ws: &mut Workspace,
+        volume: &SampleGrid,
+        seed: &Seed<'_>,
+        origin: IVec3,
+    ) {
+        let count = seed.plane.len();
+        for (k, &id) in self.given.iter().enumerate() {
+            let axes = program.axes_of(id);
+            let strip = stratum(axes, volume);
+            let off = ws.offset_of(id);
+            let row = seed
+                .values
+                .get(k * count..(k + 1) * count)
+                .unwrap_or_default();
+            for iz in 0..strip.size().z {
+                for ix in 0..strip.size().x {
+                    let from = seed.plane.index_unchecked(
+                        if axes & AXIS_X != 0 { origin.x + ix } else { 0 },
+                        0,
+                        if axes & AXIS_Z != 0 { origin.z + iz } else { 0 },
+                    );
+                    if let (Some(slot), Some(&value)) = (
+                        ws.values.get_mut(off + strip.index_unchecked(ix, 0, iz)),
+                        row.get(from),
+                    ) {
+                        *slot = value;
+                    }
+                }
+            }
+        }
+    }
+
+    fn run(&self, program: &Program, ws: &mut Workspace, volume: &SampleGrid) {
+        ws.windows.clear();
+        ws.windows.push(Window::whole(volume));
+        self.run_steps(program, ws, volume, 0..self.steps.len(), 0, 0..1);
+    }
+
+    fn run_steps(
+        &self,
+        program: &Program,
+        ws: &mut Workspace,
+        volume: &SampleGrid,
+        steps: Range<usize>,
+        mut k: usize,
+        active: Range<usize>,
+    ) {
+        let mut step = steps.start;
+        while step < steps.end {
+            let Some(next) = self.steps.get(step) else {
+                return;
+            };
+            match *next {
+                Step::Eval { end } => {
+                    let end = end as usize;
+                    #[cfg(any(test, feature = "eval-count"))]
+                    {
+                        ws.count.evaluated += (end - k) as u64;
+                    }
+                    for &id in self.order.get(k..end).unwrap_or_default() {
+                        program.eval_over(id, ws, volume, active.clone());
+                    }
+                    k = end;
+                    step += 1;
+                }
+                Step::Guard {
+                    test,
+                    fallback,
+                    scope,
+                    skip_to,
+                    next_step,
+                } => {
+                    let kept = ws.windows.len();
+                    let coverage = program.keep_windows(test, scope, ws, volume, active.clone());
+                    let needed = if coverage == Coverage::Everything {
+                        active.clone()
+                    } else {
+                        kept..ws.windows.len()
+                    };
+                    if coverage == Coverage::Nothing {
+                        #[cfg(any(test, feature = "eval-count"))]
+                        {
+                            ws.count.skipped += (skip_to as usize - k) as u64;
+                        }
+                    } else {
+                        self.run_steps(
+                            program,
+                            ws,
+                            volume,
+                            step + 1..next_step as usize,
+                            k,
+                            needed,
+                        );
+                    }
+                    if let Some(fallback) = fallback.filter(|_| coverage != Coverage::Everything) {
+                        program.apply_fallback(fallback, test, ws, volume, active.clone());
+                    }
+                    ws.windows.truncate(kept);
+                    k = skip_to as usize;
+                    step = next_step as usize;
+                }
+            }
+        }
+    }
+}
+
+impl Descent<'_> {
+    fn fill(
+        &self,
+        program: &Program,
+        ws: &mut Workspace,
+        volume: &SampleGrid,
+        window: &Window,
+        id: NodeId,
+    ) {
+        let axes = program.axes_of(id);
+        let ext = stratum(axes, &window.grid);
+        let size = ext.size();
+        debug_assert_eq!(size.y, 1, "a surface level does not vary along Y");
+        let mut slot = ws.offset_of(id) + window.start(axes, volume);
+        for iz in 0..size.z {
+            for ix in 0..size.x {
+                let value = self.find(
+                    program,
+                    ws,
+                    volume,
+                    ext.block_x(ix),
+                    ext.block_z(iz),
+                    window.x + ix as usize,
+                    window.z + iz as usize,
+                );
+                if let Some(out) = ws.values.get_mut(slot) {
+                    *out = value;
+                }
+                slot += 1;
+            }
+        }
+    }
+
+    #[cfg_attr(
+        mcrs_lint,
+        expect(
+            mcrs::too_many_arguments,
+            reason = "independent inputs of one surface descent"
+        )
+    )]
+    fn find(
+        &self,
+        program: &Program,
+        ws: &mut Workspace,
+        volume: &SampleGrid,
+        bx: i32,
+        bz: i32,
+        ix: usize,
+        iz: usize,
+    ) -> f32 {
+        const BATCH: i64 = 64;
+        let &Descent {
+            density,
+            upper_bound,
+            lower_bound,
+            cell_height,
+            hoisted,
+            seeded,
+        } = self;
+
+        let upper = if program.axes_of(upper_bound) & AXIS_Y == 0 {
+            let buf = ws.read(program, upper_bound, volume);
+            Runs::new(buf, program.axes_of(upper_bound), volume)
+                .col(ix, iz)
+                .first()
+                .copied()
+                .unwrap_or_default()
+        } else {
+            let mut nested = ws.nested.take().unwrap_or_default();
+            let mut pinned = [0.0f32];
+            let at_zero = SampleGrid::point(IVec3::new(bx, 0, bz));
+            program.fill_node(&mut nested, &at_zero, upper_bound, &mut pinned);
+            #[cfg(any(test, feature = "eval-count"))]
+            ws.absorb(&mut nested);
+            ws.nested = Some(nested);
+            let [upper] = pinned;
+            upper
+        };
+
+        let top_y = numeric::floor_to_i32(upper / cell_height as f32).wrapping_mul(cell_height);
+        if top_y <= lower_bound {
+            return lower_bound as f32;
+        }
+
+        let mut given = std::mem::take(&mut ws.given);
+        given.clear();
+        for &id in hoisted {
+            let buf = ws.read(program, id, volume);
+            let value = Runs::new(buf, program.axes_of(id), volume)
+                .col(ix, iz)
+                .first()
+                .copied()
+                .unwrap_or_default();
+            given.push(value);
+        }
+        let plane = SampleGrid::point(IVec3::new(bx, 0, bz));
+        let seed = Seed {
+            plane: &plane,
+            values: &given,
+        };
+
+        let mut nested = ws.nested.take().unwrap_or_default();
+        let mut probe = std::mem::take(&mut ws.probe);
+        let mut found = lower_bound;
+        let mut probe_y = top_y;
+        while probe_y >= lower_bound {
+            let remaining =
+                (i64::from(probe_y) - i64::from(lower_bound)) / i64::from(cell_height) + 1;
+            let count = remaining.min(BATCH) as usize;
+            let min_y = probe_y - (count as i32 - 1) * cell_height;
+            probe.clear();
+            probe.resize(count, 0.0);
+            let span = SampleGrid::new(
+                IVec3::new(1, count as i32, 1),
+                IVec3::new(bx, min_y, bz),
+                IVec3::new(1, cell_height, 1),
+            );
+            let filled = seeded.is_some_and(|seeded| {
+                program.fill_seeded(&mut nested, &span, seeded, &seed, &mut probe)
+            });
+            if !filled {
+                program.fill_node(&mut nested, &span, density, &mut probe);
+            }
+            if let Some(k) = probe.iter().rposition(|&v| v > 0.0) {
+                found = min_y + k as i32 * cell_height;
+                break;
+            }
+            probe_y = min_y - cell_height;
+        }
+        #[cfg(any(test, feature = "eval-count"))]
+        ws.absorb(&mut nested);
+        ws.nested = Some(nested);
+        ws.probe = probe;
+        ws.given = given;
+        found as f32
+    }
 }
 
 impl Workspace {
@@ -1463,36 +1346,6 @@ impl Workspace {
         self.count.skipped += inner.skipped;
     }
 
-    fn prepare(&mut self, program: &Program, plan: &Plan, volume: &SampleGrid) {
-        if self.offset.len() < program.len() {
-            self.offset.resize(program.len(), 0);
-        }
-
-        let mut base = [0u32; 8];
-        let mut len = 0usize;
-        for ((base, &count), axes) in base.iter_mut().zip(&plan.slot_count).zip(0..) {
-            *base = len as u32;
-            len += count as usize * extent(axes, volume);
-        }
-        let order = plan.order.iter().chain(&plan.given);
-        for (&id, &slot) in order.zip(plan.slot.iter().chain(&plan.given_slot)) {
-            let axes = program.axes_of(id);
-            if let (Some(offset), Some(&base)) = (
-                self.offset.get_mut(id as usize),
-                base.get(usize::from(axes)),
-            ) {
-                *offset = base + slot * extent(axes, volume) as u32;
-            }
-        }
-        if self.values.len() < len {
-            self.values.resize(len, 0.0);
-        }
-        if self.lattices.len() < program.cell_count {
-            self.lattices
-                .resize_with(program.cell_count, Lattice::default);
-        }
-    }
-
     pub(crate) fn pin_lattice(&mut self, cell: usize, volume: &SampleGrid, values: &[f32]) {
         if self.lattices.len() <= cell {
             self.lattices.resize_with(cell + 1, Lattice::default);
@@ -1500,11 +1353,7 @@ impl Workspace {
         let Some(slot) = self.lattices.get_mut(cell) else {
             return;
         };
-        slot.volume = Some(*volume);
-        slot.direct = false;
-        slot.pinned = true;
-        slot.values.clear();
-        slot.values.extend_from_slice(values);
+        slot.pin(volume, values);
     }
 
     fn read<'a>(&'a self, program: &Program, id: NodeId, volume: &SampleGrid) -> &'a [f32] {

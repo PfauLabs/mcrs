@@ -43,6 +43,7 @@ mod jit_code;
 mod jit_scratch;
 #[cfg(feature = "jit")]
 mod lane_emitter;
+mod lattice;
 pub mod node;
 #[cfg(feature = "jit")]
 mod node_graph;
@@ -61,6 +62,7 @@ pub mod router_key;
 pub mod row_count_error;
 #[cfg(feature = "jit")]
 mod skip_guard;
+mod top_surface_inputs;
 mod window;
 #[cfg(feature = "jit")]
 mod y_octave_table;
