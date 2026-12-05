@@ -116,6 +116,7 @@ fn directory_reader(path: &Path) -> Box<dyn ErasedAssetReader> {
 pub struct PackLayers {
     inner: Box<dyn ErasedAssetReader>,
     packs: OnceLock<Vec<String>>,
+    builtin: Option<BuiltinAsset>,
 }
 
 impl PackLayers {
@@ -123,14 +124,7 @@ impl PackLayers {
         PackLayers {
             inner,
             packs: OnceLock::new(),
-        }
-    }
-
-    pub fn with_packs(inner: Box<dyn ErasedAssetReader>, mut packs: Vec<String>) -> Self {
-        packs.sort();
-        PackLayers {
-            inner,
-            packs: OnceLock::from(packs),
+            builtin: None,
         }
     }
 
@@ -168,9 +162,12 @@ pub fn layered_reader(
     inner: Box<dyn ErasedAssetReader>,
     layering: &PackLayering,
 ) -> Box<dyn ErasedAssetReader> {
-    Box::new(BuiltinLayer {
-        layers: PackLayers::with_packs(inner, layering.local_packs.clone()),
-        builtin: layering.builtin,
+    let mut packs = layering.local_packs.clone();
+    packs.sort();
+    Box::new(PackLayers {
+        inner,
+        packs: OnceLock::from(packs),
+        builtin: Some(layering.builtin),
     })
 }
 
@@ -197,44 +194,16 @@ pub fn register_pack_sources(app: &mut App, roots: &PackRoots, layering: PackLay
     app.insert_resource(layering);
 }
 
-struct BuiltinLayer {
-    layers: PackLayers,
-    builtin: BuiltinAsset,
-}
-
-impl AssetReader for BuiltinLayer {
-    async fn read<'a>(&'a self, path: &'a Path) -> Result<Box<dyn Reader + 'a>, AssetReaderError> {
-        if let Some(bytes) = self.layers.read_from_packs(path).await? {
-            return Ok(Box::new(VecReader::new(bytes)));
-        }
-        match path.to_str().and_then(self.builtin) {
-            Some(bytes) => Ok(Box::new(VecReader::new(bytes))),
-            None => self.layers.inner.read(path).await,
-        }
-    }
-
-    async fn read_meta<'a>(
-        &'a self,
-        path: &'a Path,
-    ) -> Result<Box<dyn Reader + 'a>, AssetReaderError> {
-        AssetReader::read_meta(&self.layers, path).await
-    }
-
-    async fn read_directory<'a>(
-        &'a self,
-        path: &'a Path,
-    ) -> Result<Box<PathStream>, AssetReaderError> {
-        AssetReader::read_directory(&self.layers, path).await
-    }
-
-    async fn is_directory<'a>(&'a self, path: &'a Path) -> Result<bool, AssetReaderError> {
-        AssetReader::is_directory(&self.layers, path).await
-    }
-}
-
 impl AssetReader for PackLayers {
     async fn read<'a>(&'a self, path: &'a Path) -> Result<Box<dyn Reader + 'a>, AssetReaderError> {
-        match self.read_from_packs(path).await? {
+        if let Some(bytes) = self.read_from_packs(path).await? {
+            return Ok(Box::new(VecReader::new(bytes)));
+        }
+        match self
+            .builtin
+            .zip(path.to_str())
+            .and_then(|(builtin, path)| builtin(path))
+        {
             Some(bytes) => Ok(Box::new(VecReader::new(bytes))),
             None => self.inner.read(path).await,
         }
