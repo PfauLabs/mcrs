@@ -1,13 +1,8 @@
 use std::io::Write;
 use std::slice;
 
-use crate::{Decode, Encode, ErrorKind, Result};
-
-pub(crate) fn take<const N: usize>(r: &mut &[u8]) -> Result<[u8; N]> {
-    let (bytes, rest) = r.split_first_chunk::<N>().ok_or(ErrorKind::UnexpectedEnd)?;
-    *r = rest;
-    Ok(*bytes)
-}
+use crate::take::take;
+use crate::{Decode, Encode, Result};
 
 impl Encode for bool {
     fn encode(&self, mut w: impl Write) -> Result<()> {

@@ -3,8 +3,7 @@ mod glam;
 mod map;
 mod option;
 mod pointer;
-pub(crate) mod primitive;
-pub(crate) use primitive::take;
+mod primitive;
 #[cfg(feature = "resource")]
 mod resource;
 mod sequence;
@@ -32,13 +31,6 @@ pub(crate) fn encode_len(len: usize, w: impl std::io::Write) -> crate::Result<()
     let max = i32::MAX as usize;
     let len = i32::try_from(len).map_err(|_| crate::ErrorKind::TooLong { len, max })?;
     crate::Encode::encode(&crate::VarInt(len), w)
-}
-
-pub(crate) fn check_len(len: usize, max: usize) -> crate::Result<()> {
-    if len > max {
-        return Err(crate::ErrorKind::TooLong { len, max }.into());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

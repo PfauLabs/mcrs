@@ -1,6 +1,7 @@
 use std::io::Write;
 
-use super::{check_len, decode_len, encode_len};
+use super::{decode_len, encode_len};
+use crate::check_len::check_len;
 use crate::{Bounded, Decode, Encode, ErrorKind, Result};
 
 const DEFAULT_MAX_STRING_CHARS: usize = 32767;

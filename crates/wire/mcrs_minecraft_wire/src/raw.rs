@@ -2,7 +2,7 @@ use std::io::Write;
 use std::mem;
 use std::ops::{Deref, DerefMut};
 
-use crate::impls::check_len;
+use crate::check_len::check_len;
 use crate::{Bounded, Decode, Encode, Result};
 
 #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Debug)]

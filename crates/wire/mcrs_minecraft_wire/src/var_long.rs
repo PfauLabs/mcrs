@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use crate::impls::take;
+use crate::take::take;
 use crate::{Decode, Encode, ErrorKind, Result};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]

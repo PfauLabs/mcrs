@@ -4,7 +4,8 @@ use mcrs_minecraft_resource::{
     Id, ResourceKey, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf,
 };
 
-use crate::impls::{check_len, encode_len};
+use crate::check_len::check_len;
+use crate::impls::encode_len;
 use crate::{Context, Decode, Encode, Error, Result, VarInt};
 
 const MAX_CHARS: usize = 32767;

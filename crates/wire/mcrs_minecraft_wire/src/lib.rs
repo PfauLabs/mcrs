@@ -16,10 +16,12 @@ pub mod __private {
 }
 
 mod bounded;
+mod check_len;
 mod error;
 mod impls;
 mod nested;
 mod raw;
+mod take;
 mod utf16;
 mod var_int;
 mod var_long;

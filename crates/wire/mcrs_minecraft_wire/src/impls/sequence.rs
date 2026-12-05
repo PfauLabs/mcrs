@@ -3,7 +3,8 @@ use std::io::Write;
 use std::mem::{self, MaybeUninit};
 use std::slice;
 
-use super::{cautious_capacity, check_len, decode_len, encode_len};
+use super::{cautious_capacity, decode_len, encode_len};
+use crate::check_len::check_len;
 use crate::{Bounded, Decode, Encode, ErrorKind, RawBytes, Result};
 
 impl<T: Encode, const N: usize> Encode for [T; N] {
