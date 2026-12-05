@@ -12,6 +12,7 @@ use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -78,54 +79,53 @@ pub(crate) fn sync_menus(
             packets.write(to(session, PacketPayload::ContainerSetContent(content)));
             continue;
         }
-        for index in 0..menu_slots.len() {
-            let stack = menu_slots
-                .slot(index)
-                .and_then(|slot| slot_stack(&holders, slot));
-            let Some(view) = sync.view.entry(usize::from(index)) else {
+        let entries = (0..usize::from(menu_slots.len()))
+            .map(ViewSlot::Menu)
+            .chain([ViewSlot::Cursor]);
+        for entry in entries {
+            let slot = match entry {
+                ViewSlot::Menu(index) => u16::try_from(index)
+                    .ok()
+                    .and_then(|index| menu_slots.slot(index)),
+                ViewSlot::Cursor => cursor,
+            };
+            let stack = slot.and_then(|slot| slot_stack(&holders, slot));
+            let Some(view) = sync.view.entry(entry) else {
                 continue;
             };
             let send = match check(view, stack, &mut stacks, &names, hashes) {
                 Check::Matches => continue,
                 Check::Confirmed(value) => {
-                    if let Some(view) = sync.view.entry_mut(usize::from(index)) {
+                    if let Some(view) = sync.view.entry_mut(entry) {
                         *view = SlotView::Stack(value);
                     }
                     continue;
                 }
                 Check::Differs(value) => value,
             };
-            let Ok(slot) = i16::try_from(index) else {
-                continue;
-            };
             let sent = SentStack::of(send, &names, bytes);
-            sync.state_id = sync.state_id.next();
-            if let Some(view) = sync.view.entry_mut(usize::from(index)) {
+            let payload = match entry {
+                ViewSlot::Menu(index) => {
+                    let Ok(slot) = i16::try_from(index) else {
+                        continue;
+                    };
+                    sync.state_id = sync.state_id.next();
+                    PacketPayload::ContainerSetSlot(ClientboundContainerSetSlot {
+                        container_id: VarInt(i32::from(sync.container_id)),
+                        state_seqno: VarInt(i32::from(sync.state_id.get())),
+                        slot,
+                        item: sent.wire,
+                    })
+                }
+                ViewSlot::Cursor => PacketPayload::SetCursorItem(ClientboundSetCursorItem {
+                    contents: sent.wire,
+                }),
+            };
+            if let Some(view) = sync.view.entry_mut(entry) {
                 *view = SlotView::Stack(sent.stack);
             }
-            let packet = ClientboundContainerSetSlot {
-                container_id: VarInt(i32::from(sync.container_id)),
-                state_seqno: VarInt(i32::from(sync.state_id.get())),
-                slot,
-                item: sent.wire,
-            };
-            packets.write(to(session, PacketPayload::ContainerSetSlot(packet)));
+            packets.write(to(session, payload));
         }
-        let cursor = cursor.and_then(|slot| slot_stack(&holders, slot));
-        let send = match check(sync.view.cursor(), cursor, &mut stacks, &names, hashes) {
-            Check::Matches => continue,
-            Check::Confirmed(value) => {
-                *sync.view.cursor_mut() = SlotView::Stack(value);
-                continue;
-            }
-            Check::Differs(value) => value,
-        };
-        let sent = SentStack::of(send, &names, bytes);
-        *sync.view.cursor_mut() = SlotView::Stack(sent.stack);
-        let packet = ClientboundSetCursorItem {
-            contents: sent.wire,
-        };
-        packets.write(to(session, PacketPayload::SetCursorItem(packet)));
     }
     queue.content.clear();
 }

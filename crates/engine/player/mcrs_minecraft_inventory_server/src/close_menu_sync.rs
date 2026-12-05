@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
 use mcrs_minecraft_wire::VarInt;
@@ -50,15 +51,21 @@ pub(crate) fn close_menu_sync(
         };
         let shared =
             (0..closing_slots.len()).find(|&other| closing_slots.slot(other) == Some(slot));
-        let Some(view) = shared.and_then(|other| closing_sync.view.entry(usize::from(other)))
+        let Some(view) =
+            shared.and_then(|other| closing_sync.view.entry(ViewSlot::Menu(usize::from(other))))
         else {
             continue;
         };
-        if let Some(target) = first_sync.view.entry_mut(usize::from(index)) {
+        if let Some(target) = first_sync
+            .view
+            .entry_mut(ViewSlot::Menu(usize::from(index)))
+        {
             target.clone_from(view);
         }
     }
-    *first_sync.view.cursor_mut() = SlotView::Stack(None);
+    if let Some(cursor) = first_sync.view.entry_mut(ViewSlot::Cursor) {
+        *cursor = SlotView::Stack(None);
+    }
     if closing_sync.close_origin == CloseOrigin::Server
         && let Some(&Owner(session)) = owner
     {

@@ -4,6 +4,7 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_wire::VarInt;
 
@@ -30,7 +31,7 @@ pub(crate) fn menu_content(
             .and_then(|stack| stacks.to_value(stack));
         let sent = SentStack::of(stack, names, bytes);
         slot_data.push(sent.wire);
-        if let Some(view) = sync.view.entry_mut(usize::from(index)) {
+        if let Some(view) = sync.view.entry_mut(ViewSlot::Menu(usize::from(index))) {
             *view = SlotView::Stack(sent.stack);
         }
     }
@@ -38,7 +39,9 @@ pub(crate) fn menu_content(
         .and_then(|slot| slot_stack(holders, slot))
         .and_then(|stack| stacks.to_value(stack));
     let carried = SentStack::of(cursor, names, bytes);
-    *sync.view.cursor_mut() = SlotView::Stack(carried.stack);
+    if let Some(view) = sync.view.entry_mut(ViewSlot::Cursor) {
+        *view = SlotView::Stack(carried.stack);
+    }
     ClientboundContainerSetContent {
         container_id: VarInt(i32::from(sync.container_id)),
         state_seqno: VarInt(i32::from(sync.state_id.get())),

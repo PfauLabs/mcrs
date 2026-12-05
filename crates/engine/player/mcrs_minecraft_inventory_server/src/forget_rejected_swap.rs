@@ -7,6 +7,7 @@ use mcrs_minecraft_engine_item::RequestResult;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::OFF_HAND;
 
@@ -50,7 +51,7 @@ pub(crate) fn forget_rejected_swap(
             if menu.slot(entry) != Some(slot) {
                 continue;
             }
-            if let Some(view) = sync.view.entry_mut(usize::from(entry)) {
+            if let Some(view) = sync.view.entry_mut(ViewSlot::Menu(usize::from(entry))) {
                 *view = SlotView::Unknown;
             }
         }

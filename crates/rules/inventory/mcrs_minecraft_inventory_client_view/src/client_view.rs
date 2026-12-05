@@ -2,6 +2,7 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::SlotView;
+use crate::ViewSlot;
 
 #[derive(Clone, Debug)]
 pub struct ClientView {
@@ -29,20 +30,17 @@ impl ClientView {
     }
 
     #[must_use]
-    pub fn entry(&self, index: usize) -> Option<&SlotView> {
-        self.entries.get(index)
+    pub fn entry(&self, slot: ViewSlot) -> Option<&SlotView> {
+        match slot {
+            ViewSlot::Menu(index) => self.entries.get(index),
+            ViewSlot::Cursor => Some(&self.cursor),
+        }
     }
 
-    pub fn entry_mut(&mut self, index: usize) -> Option<&mut SlotView> {
-        self.entries.get_mut(index)
-    }
-
-    #[must_use]
-    pub fn cursor(&self) -> &SlotView {
-        &self.cursor
-    }
-
-    pub fn cursor_mut(&mut self) -> &mut SlotView {
-        &mut self.cursor
+    pub fn entry_mut(&mut self, slot: ViewSlot) -> Option<&mut SlotView> {
+        match slot {
+            ViewSlot::Menu(index) => self.entries.get_mut(index),
+            ViewSlot::Cursor => Some(&mut self.cursor),
+        }
     }
 }

@@ -25,6 +25,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_click::ClickError;
 use mcrs_minecraft_inventory_click::ClickPlayer;
 use mcrs_minecraft_inventory_client_view::ClickSync;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -86,11 +87,16 @@ pub(crate) fn apply_click(
         return Ok(());
     }
     for claim in changed {
-        if let Some(view) = sync.view.entry_mut(usize::from(claim.index)) {
+        if let Some(view) = sync
+            .view
+            .entry_mut(ViewSlot::Menu(usize::from(claim.index)))
+        {
             view.clone_from(&claim.view);
         }
     }
-    sync.view.cursor_mut().clone_from(carried);
+    if let Some(cursor) = sync.view.entry_mut(ViewSlot::Cursor) {
+        cursor.clone_from(carried);
+    }
     Ok(())
 }
 

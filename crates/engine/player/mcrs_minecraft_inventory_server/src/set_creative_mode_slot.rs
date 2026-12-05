@@ -11,6 +11,7 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::MaxStackSize;
@@ -138,7 +139,7 @@ fn request_action(mut commands: Commands, player: Entity, kind: InventoryActionK
 fn set_view(sync: &mut MenuSync, slot: i16, stack: Option<&ItemStack>) {
     let view = usize::try_from(slot)
         .ok()
-        .and_then(|index| sync.view.entry_mut(index));
+        .and_then(|index| sync.view.entry_mut(ViewSlot::Menu(index)));
     if let Some(view) = view {
         *view = SlotView::Stack(stack.cloned());
     }

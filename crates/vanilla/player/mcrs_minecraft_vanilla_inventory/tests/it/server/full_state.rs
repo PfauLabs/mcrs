@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_inventory_client_view::SlotView;
+use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Count;
@@ -242,17 +243,17 @@ fn inv_syn_005_a_joined_player_gets_its_full_state_and_a_later_restore_sends_onl
 
     let sync = first_menu_sync(world, player);
     assert_eq!(sync.state_id().get(), 1);
-    let expected = [None, stack(STONE, 1), stack(DIRT, 2), stack(STONE, 5)];
-    for (index, expected) in [0, 5, 9, 36].into_iter().zip(&expected) {
-        let view = sync.view().entry(index);
+    let expected = [None, stack(STONE, 1), stack(DIRT, 2), stack(STONE, 5), None];
+    let entries = [0, 5, 9, 36].map(ViewSlot::Menu).into_iter();
+    for (entry, expected) in entries.chain([ViewSlot::Cursor]).zip(&expected) {
+        let view = sync.view().entry(entry);
         let sent = match (view, expected) {
             (Some(SlotView::Stack(Some(held))), Some(expected)) => held.exact(expected),
             (Some(SlotView::Stack(None)), None) => true,
             _ => false,
         };
-        assert!(sent, "entry {index} views the sent stack: {view:?}");
+        assert!(sent, "{entry:?} views the sent stack: {view:?}");
     }
-    assert!(matches!(sync.view().cursor(), SlotView::Stack(None)));
 
     let changed = vec![
         ItemStackWithSlot {
