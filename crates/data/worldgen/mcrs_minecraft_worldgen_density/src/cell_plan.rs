@@ -1,5 +1,5 @@
 use crate::node_graph::NodeGraph;
-use crate::program::{BinaryOp, Node, NodeId};
+use crate::density_node::{BinaryOp, Node, NodeId};
 use crate::skip_guard::{CheapSide, Choice, SkipGuard, SkipRule, choice_arms};
 use mcrs_minecraft_noise::interval::Interval;
 use std::collections::{HashMap, HashSet};

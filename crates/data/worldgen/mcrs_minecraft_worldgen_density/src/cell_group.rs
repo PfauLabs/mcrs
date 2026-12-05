@@ -1,5 +1,5 @@
 use crate::cell_emitter::CellEmitter;
-use crate::program::Node;
+use crate::density_node::Node;
 use crate::skip_guard::SkipGuard;
 use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::{InstBuilder, Value};

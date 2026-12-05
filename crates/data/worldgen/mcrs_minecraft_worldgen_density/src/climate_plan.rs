@@ -1,4 +1,5 @@
-use crate::program::{NodeId, Program, Workspace};
+use crate::density_node::NodeId;
+use crate::program::{Program, Workspace};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 
 #[derive(Debug, Clone, Copy)]

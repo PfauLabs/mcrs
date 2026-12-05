@@ -7,7 +7,8 @@ use crate::climate_plan::ClimatePlan;
 use crate::column_bound::{ColumnBound, ColumnBoundScratch};
 #[cfg(feature = "jit")]
 use crate::density_jit::{DensityJit, JitKernels};
-use crate::program::{Node, NodeId, Program, Workspace};
+use crate::density_node::{Node, NodeId};
+use crate::program::{Program, Workspace};
 use crate::proto::{DensityFunctionHolder, ValueRange};
 use crate::router_key::{RouterBuild, RouterKey};
 use crate::row_count_error::RowCountError;

@@ -1,7 +1,8 @@
 use crate::block_jit::BlockJit;
 use crate::cell_geometry::CellGeometry;
 use crate::cell_jit::CellJit;
-use crate::program::{NodeId, Program};
+use crate::density_node::NodeId;
+use crate::program::Program;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]

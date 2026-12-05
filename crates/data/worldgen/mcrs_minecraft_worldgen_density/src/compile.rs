@@ -6,9 +6,8 @@ use crate::node::end_island::EndIslandParams;
 use crate::node::gradient::{GradientParams, Tiling};
 use crate::node::noise::{NoiseFunctionParams, SamplerId};
 use crate::node::spline::{CompiledSpline, Multipoint, SplineValue};
-use crate::program::{
-    BinaryOp, Node, NodeId, Program, RoundKind, UnaryOp, drops_offset, node_axes,
-};
+use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp, node_axes};
+use crate::program::{Program, drops_offset};
 use crate::program_shape_error::ProgramShapeError;
 use crate::proto::{
     BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, FindTopSurfaceArguments,

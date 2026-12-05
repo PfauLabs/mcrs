@@ -1,5 +1,5 @@
 use crate::node::gradient::{GradientParams, Tiling};
-use crate::program::{BinaryOp, Node, NodeId, RoundKind, UnaryOp};
+use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp};
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath::mul_add;

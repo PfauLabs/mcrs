@@ -21,6 +21,7 @@ mod cell_frame;
 mod cell_geometry;
 #[cfg(feature = "jit")]
 mod cell_group;
+mod cell_interpolation;
 #[cfg(feature = "jit")]
 mod cell_jit;
 #[cfg(feature = "jit")]
@@ -32,6 +33,7 @@ pub mod column_bound;
 pub mod compile;
 #[cfg(feature = "jit")]
 mod density_jit;
+pub mod density_node;
 #[cfg(feature = "jit")]
 mod jit_code;
 #[cfg(feature = "jit")]

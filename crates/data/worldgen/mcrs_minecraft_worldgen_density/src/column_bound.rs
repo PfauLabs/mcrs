@@ -1,6 +1,7 @@
 use crate::bounds::{Bounds, node_bounds};
 use crate::cell::{CELL_BOUNDS_SLACK, CellBounds, interpolation_hull};
-use crate::program::{Node, NodeId, Program, Seed, SeededPlan, Workspace};
+use crate::density_node::{Node, NodeId};
+use crate::program::{Program, Seed, SeededPlan, Workspace};
 use crate::router_key::RouterKey;
 use core::num::NonZeroUsize;
 use glam::IVec3;
@@ -490,7 +491,7 @@ fn term_bound(
 mod tests {
     use super::*;
     use crate::node::gradient::{GradientParams, Tiling};
-    use crate::program::BinaryOp;
+    use crate::density_node::BinaryOp;
     use mcrs_minecraft_noise::sample_grid::Axis;
     use mcrs_minecraft_noise::strata::ALL_AXES;
 

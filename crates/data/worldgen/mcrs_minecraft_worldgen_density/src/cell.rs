@@ -1,5 +1,6 @@
 use crate::bounds::{Bounds, node_bounds};
-use crate::program::{BinaryOp, Node, NodeId, Program, UnaryOp};
+use crate::density_node::{BinaryOp, Node, NodeId, UnaryOp};
+use crate::program::Program;
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath::{lerp, mul_add};
@@ -362,7 +363,8 @@ fn chain_link(program: &Program, node: NodeId) -> Option<ChainLink> {
 mod tests {
     use super::*;
     use crate::node::gradient::{GradientParams, Tiling};
-    use crate::program::{Node, Program, UnaryOp, Workspace};
+    use crate::density_node::{Node, UnaryOp};
+    use crate::program::{Program, Workspace};
     use mcrs_minecraft_noise::sample_grid::{Axis, SampleGrid};
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};
 
@@ -381,7 +383,7 @@ mod tests {
             gradient(Axis::X, -3.0, 5.0),
             gradient(Axis::Y, -7.0, 7.0),
             Node::Binary {
-                op: crate::program::BinaryOp::Mul,
+                op: crate::density_node::BinaryOp::Mul,
                 a: 0,
                 b: 1,
             },

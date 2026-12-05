@@ -9,7 +9,7 @@ use crate::lane_emitter::LANES;
 use crate::node::noise::NoiseFunctionParams;
 use crate::node_graph::{NodeGraph, Variation};
 use crate::octave_kernel::{OctaveRecord, Y_ROW_WORDS};
-use crate::program::{Node, NodeId};
+use crate::density_node::{Node, NodeId};
 use crate::skip_guard::SkipGuard;
 use crate::y_octave_table::{YOctave, y_octave_table};
 use cranelift_codegen::ir::types::I64;

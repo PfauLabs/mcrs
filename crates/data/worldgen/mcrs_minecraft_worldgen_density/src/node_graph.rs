@@ -1,4 +1,5 @@
-use crate::program::{Node, NodeId, Program, node_axes};
+use crate::density_node::{Node, NodeId, node_axes};
+use crate::program::Program;
 use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, Axes, NO_AXES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
