@@ -14,7 +14,7 @@ use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_entity_animation::EntityQuery;
 use mcrs_minecraft_entity_render::{
     CULL_VALID, Capacities, CullRecord, EntityFrameCounts, EntityGpu, EntityLibrary, EntityPack,
-    EntityViews, FrameUniform, STATE_BABY, STATE_HIDDEN_SHIFT, SlotArena, StateRecord,
+    EntityViews, FrameUniform, RigBuffer, STATE_BABY, STATE_HIDDEN_SHIFT, SlotArena, StateRecord,
     TextureImage, TickRecord, f16_up,
 };
 use mcrs_minecraft_render::{CameraOrigin, FrameView};
@@ -568,7 +568,7 @@ fn an_impostor_looks_like_the_full_rig_below_twelve_pixels() {
                     let rig = draw(0.0);
                     let impostor = draw(f32::MAX);
                     let counts = EntityFrameCounts::of(bytemuck::cast_slice(
-                        &gpu.read(entity_gpu.counters()),
+                        &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
                     ));
                     assert_eq!(
                         counts.impostors, 1,

@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity_render::{
-    Capacities, DrawTargets, EntityGpu, EntityLibrary, EntityPack, TextureImage,
+    Capacities, DrawTargets, EntityGpu, EntityLibrary, EntityPack, RigBuffer, TextureImage,
 };
 use wgpu::CommandEncoderDescriptor;
 
@@ -63,16 +63,32 @@ impl Gpu {
     }
 
     pub fn read(&self, buffer: &wgpu::Buffer) -> Vec<u8> {
-        let staging = self.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("readback"),
-            size: buffer.size(),
-            usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+        self.read_copy(|device, encoder| {
+            let staging = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("readback"),
+                size: buffer.size(),
+                usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            encoder.copy_buffer_to_buffer(buffer, 0, &staging, 0, buffer.size());
+            staging
+        })
+    }
+
+    pub fn read_rig(&self, entity_gpu: &EntityGpu, buffer: RigBuffer) -> Vec<u8> {
+        self.read_copy(|device, encoder| {
+            entity_gpu.encode_copy_for_reading(buffer, device, encoder)
+        })
+    }
+
+    fn read_copy(
+        &self,
+        encode: impl FnOnce(&wgpu::Device, &mut wgpu::CommandEncoder) -> wgpu::Buffer,
+    ) -> Vec<u8> {
         let mut encoder = self
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
-        encoder.copy_buffer_to_buffer(buffer, 0, &staging, 0, buffer.size());
+        let staging = encode(&self.device, &mut encoder);
         self.queue.submit([encoder.finish()]);
         let slice = staging.slice(..);
         slice.map_async(wgpu::MapMode::Read, |result| result.unwrap());

@@ -9,7 +9,7 @@ use mcrs_minecraft_entity_animation::{
 };
 use mcrs_minecraft_entity_render::{
     CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityGpu, EntityLibrary, EntityViews,
-    FrameUniform, PackEntity, SlotArena, StateRecord, TickRecord, f16_up, input_record,
+    FrameUniform, PackEntity, RigBuffer, SlotArena, StateRecord, TickRecord, f16_up, input_record,
 };
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_molang::{ScalarVm, Value, string_hash};
@@ -413,9 +413,12 @@ fn compare_with_cpu<'a>(
     capacities: Capacities,
     slots: &HashMap<u32, Slot<'a>>,
 ) -> (usize, f32, BTreeMap<&'a str, Errors>) {
-    let counters: Vec<u32> = bytemuck::cast_slice(&gpu.read(entity_gpu.counters())).to_vec();
-    let visible: Vec<[u32; 2]> = bytemuck::cast_slice(&gpu.read(entity_gpu.visible())).to_vec();
-    let bones: Vec<[f32; 4]> = bytemuck::cast_slice(&gpu.read(entity_gpu.bone_matrices())).to_vec();
+    let counters: Vec<u32> =
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Counters)).to_vec();
+    let visible: Vec<[u32; 2]> =
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::Visible)).to_vec();
+    let bones: Vec<[f32; 4]> =
+        bytemuck::cast_slice(&gpu.read_rig(entity_gpu, RigBuffer::BoneMatrices)).to_vec();
     let mut seen = 0;
     let mut errors: BTreeMap<&str, Errors> = BTreeMap::new();
     let mut worst = 0.0f32;

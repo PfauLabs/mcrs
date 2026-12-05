@@ -44,8 +44,8 @@ use glam::{Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_entity_render::{
     CULL_VALID, Capacities, ComputePass, CullRecord, EntityFrameCounts, EntityGpu, EntityLibrary,
-    EntityPack, EntityViews, FULL_RIG_CAP, FrameUniform, HeightThreshold, PassQueries, SlotArena,
-    StateRecord, TextureImage, TickRecord, f16_up,
+    EntityPack, EntityViews, FULL_RIG_CAP, FrameUniform, HeightThreshold, PassQueries, RigBuffer,
+    SlotArena, StateRecord, TextureImage, TickRecord, f16_up,
 };
 use mcrs_minecraft_render::{CameraOrigin, FrameView};
 
@@ -333,8 +333,14 @@ struct Heater {
 }
 
 impl Heater {
-    /// A heater that writes the last word of `counters`.
-    fn new(device: &wgpu::Device, counters: &wgpu::Buffer) -> Self {
+    /// A heater that writes the last word of its own sink.
+    fn new(device: &wgpu::Device) -> Self {
+        let sink = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("heater sink"),
+            size: 64 * 4,
+            usage: wgpu::BufferUsages::STORAGE,
+            mapped_at_creation: false,
+        });
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("heater"),
             source: wgpu::ShaderSource::Wgsl(
@@ -361,7 +367,7 @@ impl Heater {
             layout: &pipeline.get_bind_group_layout(0),
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: counters.as_entire_binding(),
+                resource: sink.as_entire_binding(),
             }],
         });
         let workgroups = std::env::var("MCRS_GPU_HOT")
@@ -464,7 +470,7 @@ fn main() {
     let mut entity_gpu = gpu.entity_gpu(&library, capacities, arena.capacity());
     let targets = gbuffer(&gpu.device);
     let frame_view = camera();
-    let heater = Heater::new(&gpu.device, entity_gpu.counters());
+    let heater = Heater::new(&gpu.device);
     let split = std::env::var_os("MCRS_SPLIT_DRAW").is_some();
 
     let queries = gpu.device.create_query_set(&wgpu::QuerySetDescriptor {
@@ -557,7 +563,9 @@ fn main() {
             }
         }
     }
-    let counts = EntityFrameCounts::of(bytemuck::cast_slice(&gpu.read(entity_gpu.counters())));
+    let counts = EntityFrameCounts::of(bytemuck::cast_slice(
+        &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
+    ));
     println!(
         "slots {} full rigs {} impostors {} faces {} dropped {}; height threshold {:.1} px; {} impostor image sets",
         pigs.len(),

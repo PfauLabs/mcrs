@@ -69,7 +69,7 @@ pub use records::{
     StateRecord, TickRecord, f16_up,
 };
 pub use render_world::FULL_RIG_CAP;
-pub use rig_view::ComputePass;
+pub use rig_view::{ComputePass, RigBuffer};
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
 pub use slot_upload::{RecordRange, SlotArena, SlotUpload};
 pub use variants::{VariantInfo, VariantKey};

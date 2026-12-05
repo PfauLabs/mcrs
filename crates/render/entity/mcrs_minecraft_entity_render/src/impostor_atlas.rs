@@ -38,15 +38,20 @@ struct BakeInstance {
     light: [f32; 4],
 }
 
-pub(crate) struct BakeResources<'a> {
+#[derive(Clone, Copy)]
+pub(crate) struct SharedBakeResources<'a> {
     pub(crate) pipeline: &'a RenderPipeline,
     pub(crate) draw_layout: &'a BindGroupLayout,
     pub(crate) images_layout: &'a BindGroupLayout,
-    pub(crate) uniform: &'a Buffer,
     pub(crate) models: &'a Buffer,
     pub(crate) cuboids: &'a Buffer,
     pub(crate) variants: &'a Buffer,
     pub(crate) arrays: &'a [BindGroup],
+}
+
+pub(crate) struct BakeResources<'a> {
+    pub(crate) shared: SharedBakeResources<'a>,
+    pub(crate) uniform: &'a Buffer,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -254,13 +259,17 @@ impl ImpostorAtlas {
         ) else {
             return;
         };
-        let Some(textures) = resources.arrays.get((variant.array_layer >> 16) as usize) else {
+        let Some(textures) = resources
+            .shared
+            .arrays
+            .get((variant.array_layer >> 16) as usize)
+        else {
             return;
         };
         if self.frames.get(usize::from(pair.model)).is_none() {
             return;
         }
-        if self.used == self.layers && !self.grow(device, encoder, resources.images_layout) {
+        if self.used == self.layers && !self.grow(device, encoder, resources.shared.images_layout) {
             return;
         }
         let layer = self.used;
@@ -304,7 +313,7 @@ impl ImpostorAtlas {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_pipeline(resources.pipeline);
+        pass.set_pipeline(resources.shared.pipeline);
         pass.set_bind_group(0, &bind, &[]);
         pass.set_bind_group(1, textures, &[]);
         let per_view = faces.len() as u32 * 6;
@@ -385,17 +394,17 @@ impl ImpostorAtlas {
         let face_records = buffer("entity bake faces", bytemuck::cast_slice(&records));
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("entity bake"),
-            layout: resources.draw_layout,
+            layout: resources.shared.draw_layout,
             entries: &[
                 (0, resources.uniform),
                 (5, &states),
-                (8, resources.models),
-                (10, resources.cuboids),
+                (8, resources.shared.models),
+                (10, resources.shared.cuboids),
                 (11, &visible),
                 (12, &self.rest_bones),
                 (13, &instances),
                 (14, &face_records),
-                (19, resources.variants),
+                (19, resources.shared.variants),
             ]
             .map(|(binding, buffer)| BindGroupEntry {
                 binding,

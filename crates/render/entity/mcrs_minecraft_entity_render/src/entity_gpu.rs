@@ -14,9 +14,9 @@ use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers};
 use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{Pipelines, texture_arrays};
-use crate::impostor_atlas::{BakeResources, ImpostorAtlas};
+use crate::impostor_atlas::{ImpostorAtlas, SharedBakeResources};
 use crate::records::{CullRecord, InputRecord, StateRecord};
-use crate::rig_view::{ComputePass, RigView};
+use crate::rig_view::{ComputePass, RigBuffer, RigView};
 use crate::slot_upload::SlotUpload;
 use mcrs_minecraft_render::Terrain;
 
@@ -135,19 +135,13 @@ impl EntityGpu {
         &self.slots.states
     }
 
-    #[must_use]
-    pub fn counters(&self) -> &Buffer {
-        self.world.counters()
-    }
-
-    #[must_use]
-    pub fn bone_matrices(&self) -> &Buffer {
-        self.world.bone_matrices()
-    }
-
-    #[must_use]
-    pub fn visible(&self) -> &Buffer {
-        self.world.visible()
+    pub fn encode_copy_for_reading(
+        &self,
+        buffer: RigBuffer,
+        device: &Device,
+        encoder: &mut CommandEncoder,
+    ) -> Buffer {
+        self.world.encode_copy_for_reading(buffer, device, encoder)
     }
 
     pub fn upload(
@@ -199,19 +193,17 @@ impl EntityGpu {
         for record in upload.states.iter().flat_map(|range| &range.records) {
             self.atlas.note(record);
         }
+        let shared = SharedBakeResources {
+            pipeline: &self.pipelines.bake,
+            draw_layout: &self.layouts.draw,
+            images_layout: &self.layouts.impostor_textures,
+            models: &self.statics.models,
+            cuboids: &self.statics.cuboids,
+            variants: &self.statics.variants,
+            arrays: &self.arrays,
+        };
         self.world
-            .bake_impostors(&mut self.atlas, device, queue, encoder, |uniform| {
-                BakeResources {
-                    pipeline: &self.pipelines.bake,
-                    draw_layout: &self.layouts.draw,
-                    images_layout: &self.layouts.impostor_textures,
-                    uniform,
-                    models: &self.statics.models,
-                    cuboids: &self.statics.cuboids,
-                    variants: &self.statics.variants,
-                    arrays: &self.arrays,
-                }
-            });
+            .bake_impostors(&mut self.atlas, device, queue, encoder, shared);
     }
 
     pub fn write_texels(&self, queue: &Queue, variant: u16, rgba: &[u8]) {

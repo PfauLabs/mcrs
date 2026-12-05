@@ -1,8 +1,8 @@
 use mcrs_minecraft_render::Terrain;
 use wgpu::{
-    BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, BufferDescriptor, BufferUsages,
-    CommandEncoder, ComputePassDescriptor, ComputePassTimestampWrites, Device, Queue, RenderPass,
-    RenderPipeline,
+    BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferDescriptor,
+    BufferUsages, CommandEncoder, ComputePassDescriptor, ComputePassTimestampWrites, Device, Queue,
+    RenderPass, RenderPipeline,
 };
 
 use crate::counts_readback::CountsReadback;
@@ -11,7 +11,7 @@ use crate::frame_uniform::FrameUniform;
 use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers, impostor_draws, impostor_list};
 use crate::gpu_layouts::{ARGS, CULL, DRAW, EXPAND, Layouts, POSE, PREPARE, SCATTER, Slot};
 use crate::gpu_pipelines::Pipelines;
-use crate::impostor_atlas::{BakeResources, ImpostorAtlas};
+use crate::impostor_atlas::{BakeResources, ImpostorAtlas, SharedBakeResources};
 use crate::records::ScatterEntry;
 
 const PYRAMID_GROUP: u32 = 1;
@@ -36,6 +36,13 @@ impl ComputePass {
             Self::Expand => "entity expand",
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RigBuffer {
+    Counters,
+    Visible,
+    BoneMatrices,
 }
 
 struct Binds {
@@ -172,15 +179,19 @@ impl RigView {
         }
     }
 
-    pub(crate) fn bake_impostors<'a>(
-        &'a self,
+    pub(crate) fn bake_impostors(
+        &self,
         atlas: &mut ImpostorAtlas,
         device: &Device,
         queue: &Queue,
         encoder: &mut CommandEncoder,
-        resources: impl FnOnce(&'a wgpu::Buffer) -> BakeResources<'a>,
+        shared: SharedBakeResources<'_>,
     ) {
-        atlas.bake_noted(device, queue, encoder, &resources(&self.frame.uniform));
+        let resources = BakeResources {
+            shared,
+            uniform: &self.frame.uniform,
+        };
+        atlas.bake_noted(device, queue, encoder, &resources);
     }
 
     pub(crate) fn write_frame(&self, queue: &Queue, frame: &FrameUniform) {
@@ -327,16 +338,25 @@ impl RigView {
         pass.draw_indirect(&self.frame.indirect, self.frame.impostor_args + 32);
     }
 
-    pub(crate) fn counters(&self) -> &wgpu::Buffer {
-        &self.frame.counters
-    }
-
-    pub(crate) fn bone_matrices(&self) -> &wgpu::Buffer {
-        &self.frame.bone_matrices
-    }
-
-    pub(crate) fn visible(&self) -> &wgpu::Buffer {
-        &self.frame.visible
+    pub(crate) fn encode_copy_for_reading(
+        &self,
+        buffer: RigBuffer,
+        device: &Device,
+        encoder: &mut CommandEncoder,
+    ) -> Buffer {
+        let source = match buffer {
+            RigBuffer::Counters => &self.frame.counters,
+            RigBuffer::Visible => &self.frame.visible,
+            RigBuffer::BoneMatrices => &self.frame.bone_matrices,
+        };
+        let copy = device.create_buffer(&BufferDescriptor {
+            label: Some("entity rig readback"),
+            size: source.size(),
+            usage: BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        encoder.copy_buffer_to_buffer(source, 0, &copy, 0, source.size());
+        copy
     }
 }
 

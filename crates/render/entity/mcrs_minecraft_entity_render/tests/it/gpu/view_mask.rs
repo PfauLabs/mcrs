@@ -1,7 +1,7 @@
 use crate::support;
 use mcrs_minecraft_entity_render::{
     CULL_VALID, Capacities, CullRecord, EntityFrameCounts, EntityLibrary, EntityViews,
-    FrameUniform, SlotArena, StateRecord, TickRecord, f16_up,
+    FrameUniform, RigBuffer, SlotArena, StateRecord, TickRecord, f16_up,
 };
 use wgpu::CommandEncoderDescriptor;
 
@@ -84,12 +84,15 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
         entity_gpu.encode_compute(&mut encoder, None, None);
         gpu.queue.submit([encoder.finish()]);
 
-        let counts = EntityFrameCounts::of(bytemuck::cast_slice(&gpu.read(entity_gpu.counters())));
+        let counts = EntityFrameCounts::of(bytemuck::cast_slice(
+            &gpu.read_rig(&entity_gpu, RigBuffer::Counters),
+        ));
         assert_eq!(
             counts.full_rigs, 1,
             "{view:?}: one of the two slots is visible"
         );
-        let visible: Vec<[u32; 2]> = bytemuck::cast_slice(&gpu.read(entity_gpu.visible())).to_vec();
+        let visible: Vec<[u32; 2]> =
+            bytemuck::cast_slice(&gpu.read_rig(&entity_gpu, RigBuffer::Visible)).to_vec();
         let first = definition * capacities.full_rigs as usize;
         assert_eq!(
             visible.get(first).map(|entry| entry.first()),
