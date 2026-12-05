@@ -101,7 +101,7 @@ where
     }
 }
 
-impl<I> Resolve for Style<I>
+impl<I> Resolve for Style<I, Text<I>>
 where
     I: TextTypes + Resolve<Named: Clone>,
     I::Named: TextTypes<
@@ -111,14 +111,19 @@ where
     I::EntityKey: Resolve<Named: Clone>,
     I::Dialog: Resolve<Named: Clone>,
 {
-    type Named = Style<I::Named>;
+    type Named = Style<I::Named, Text<I::Named>>;
 
-    fn resolve<C: Resolver>(named: Style<I::Named>, ctx: &C) -> Result<Self, ResolveError> {
-        named.map(&Resolving(ctx))
+    fn resolve<C: Resolver>(
+        named: Style<I::Named, Text<I::Named>>,
+        ctx: &C,
+    ) -> Result<Self, ResolveError> {
+        let resolving = Resolving(ctx);
+        named.map(&resolving, |child| child.map(&resolving))
     }
 
-    fn name<C: Namer>(&self, names: &C) -> Result<Style<I::Named>, ResolveError> {
-        self.map(&Naming(names))
+    fn name<C: Namer>(&self, names: &C) -> Result<Style<I::Named, Text<I::Named>>, ResolveError> {
+        let naming = Naming(names);
+        self.map(&naming, |child| child.map(&naming))
     }
 }
 
@@ -144,5 +149,5 @@ where
 }
 
 crate::wire_as_named!(impl<I: TextTypes> Text<I>);
-crate::wire_as_named!(impl<I: TextTypes> Style<I>);
+crate::wire_as_named!(impl<I: TextTypes> Style<I, Text<I>>);
 crate::wire_as_named!(impl<I: TextTypes> ClickEvent<I>);

@@ -1,20 +1,23 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::borrow::Cow;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    ClickEvent, Color, DeclaredStyle, GlyphFont, HoverEvent, ItemHover, TextMap, TextSerde,
-    TextTypes,
+    ClickEvent, Color, DeclaredStyle, GlyphFont, HoverEvent, TextMap, TextSerde, TextTypes,
 };
 use mcrs_minecraft_core::codec::{ArgbInt, optional_flag};
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(
     deny_unknown_fields,
-    bound(serialize = "I: TextSerde", deserialize = "I: TextSerde")
+    bound(
+        serialize = "I: TextSerde, T: Serialize",
+        deserialize = "I: TextSerde, T: DeserializeOwned"
+    )
 )]
-pub struct Style<I: TextTypes = ItemHover> {
+pub struct Style<I: TextTypes, T> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
 
@@ -60,7 +63,7 @@ pub struct Style<I: TextTypes = ItemHover> {
     pub click_event: Option<ClickEvent<I>>,
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hover_event: Option<HoverEvent<I>>,
+    pub hover_event: Option<HoverEvent<I, T>>,
 
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub insertion: Option<Cow<'static, str>>,
@@ -69,7 +72,7 @@ pub struct Style<I: TextTypes = ItemHover> {
     pub font: Option<ResourceLocationBuf>,
 }
 
-impl<I: TextTypes> Default for Style<I> {
+impl<I: TextTypes, T> Default for Style<I, T> {
     fn default() -> Self {
         Style {
             color: None,
@@ -87,8 +90,11 @@ impl<I: TextTypes> Default for Style<I> {
     }
 }
 
-impl<I: TextTypes> Style<I> {
-    pub fn is_empty(&self) -> bool {
+impl<I: TextTypes, T> Style<I, T> {
+    pub fn is_empty(&self) -> bool
+    where
+        T: PartialEq,
+    {
         *self == Style::default()
     }
 
@@ -104,7 +110,7 @@ impl<I: TextTypes> Style<I> {
     }
 
     #[must_use]
-    pub fn formatting<B: TextTypes>(&self) -> Style<B> {
+    pub fn formatting<B: TextTypes, U>(&self) -> Style<B, U> {
         Style {
             color: self.color,
             bold: self.bold,
@@ -117,7 +123,7 @@ impl<I: TextTypes> Style<I> {
     }
 
     #[must_use]
-    pub fn resolve<'a>(&'a self, parent: ResolvedStyle<'a, I>) -> ResolvedStyle<'a, I> {
+    pub fn resolve<'a>(&'a self, parent: ResolvedStyle<'a, I, T>) -> ResolvedStyle<'a, I, T> {
         ResolvedStyle {
             color: self.color.or(parent.color),
             shadow_color: self.shadow_color.or(parent.shadow_color),
@@ -136,7 +142,7 @@ impl<I: TextTypes> Style<I> {
 
 #[derive(Debug, PartialEq)]
 #[non_exhaustive]
-pub struct ResolvedStyle<'a, I: TextTypes = ItemHover> {
+pub struct ResolvedStyle<'a, I: TextTypes, T> {
     pub color: Option<Color>,
     pub shadow_color: Option<ArgbInt>,
     pub obfuscated: bool,
@@ -145,20 +151,20 @@ pub struct ResolvedStyle<'a, I: TextTypes = ItemHover> {
     pub underlined: bool,
     pub italic: bool,
     pub click_event: Option<&'a ClickEvent<I>>,
-    pub hover_event: Option<&'a HoverEvent<I>>,
+    pub hover_event: Option<&'a HoverEvent<I, T>>,
     pub insertion: Option<&'a str>,
     pub font: Option<GlyphFont<'a>>,
 }
 
-impl<I: TextTypes> Clone for ResolvedStyle<'_, I> {
+impl<I: TextTypes, T> Clone for ResolvedStyle<'_, I, T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<I: TextTypes> Copy for ResolvedStyle<'_, I> {}
+impl<I: TextTypes, T> Copy for ResolvedStyle<'_, I, T> {}
 
-impl<I: TextTypes> Default for ResolvedStyle<'_, I> {
+impl<I: TextTypes, T> Default for ResolvedStyle<'_, I, T> {
     fn default() -> Self {
         Self {
             color: None,
@@ -176,17 +182,21 @@ impl<I: TextTypes> Default for ResolvedStyle<'_, I> {
     }
 }
 
-impl<A: TextTypes> Style<A> {
-    pub fn map<B: TextTypes, T: TextMap<A, B>>(&self, map: &T) -> Result<Style<B>, T::Error> {
+impl<A: TextTypes, T> Style<A, T> {
+    pub fn map<B: TextTypes, U, M: TextMap<A, B>>(
+        &self,
+        map: &M,
+        child: impl FnMut(&T) -> Result<U, M::Error>,
+    ) -> Result<Style<B, U>, M::Error> {
         let click_event = self
             .click_event
             .as_ref()
-            .map(|event| event.map(map).map_err(|e| T::at(e, "click_event")))
+            .map(|event| event.map(map).map_err(|e| M::at(e, "click_event")))
             .transpose()?;
         let hover_event = self
             .hover_event
             .as_ref()
-            .map(|event| event.map(map).map_err(|e| T::at(e, "hover_event")))
+            .map(|event| event.map(map, child).map_err(|e| M::at(e, "hover_event")))
             .transpose()?;
         Ok(Style {
             color: self.color,
@@ -207,9 +217,10 @@ impl<A: TextTypes> Style<A> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{ItemHover, Text};
     use serde_json::{Value, json};
 
-    fn style(value: &Value) -> Result<Style, serde_json::Error> {
+    fn style(value: &Value) -> Result<Style<ItemHover, Text>, serde_json::Error> {
         serde_json::from_value(value.clone())
     }
 

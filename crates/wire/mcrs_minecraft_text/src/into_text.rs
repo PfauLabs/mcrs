@@ -103,13 +103,13 @@ pub trait IntoText<I: TextTypes = ItemHover>: Sized {
 
     fn on_hover_show_entity(self, id: I::EntityKey, uuid: Uuid, name: Option<Text<I>>) -> Text<I> {
         let mut value = self.into_text();
-        value.style.hover_event = Some(HoverEvent::<I>::ShowEntity { id, uuid, name });
+        value.style.hover_event = Some(HoverEvent::ShowEntity { id, uuid, name });
         value
     }
 
     fn on_hover_show_text(self, text: impl IntoText<I>) -> Text<I> {
         let mut value = self.into_text();
-        value.style.hover_event = Some(HoverEvent::<I>::ShowText {
+        value.style.hover_event = Some(HoverEvent::ShowText {
             value: text.into_text(),
         });
         value
@@ -125,23 +125,5 @@ pub trait IntoText<I: TextTypes = ItemHover>: Sized {
 impl<I: TextTypes, T: Into<Text<I>>> IntoText<I> for T {
     fn into_text(self) -> Text<I> {
         self.into()
-    }
-}
-
-impl<I: TextTypes> From<String> for Text<I> {
-    fn from(value: String) -> Self {
-        Text::text(value)
-    }
-}
-
-impl<I: TextTypes> From<Cow<'static, str>> for Text<I> {
-    fn from(value: Cow<'static, str>) -> Self {
-        Text::text(value)
-    }
-}
-
-impl<I: TextTypes> From<&'static str> for Text<I> {
-    fn from(value: &'static str) -> Self {
-        Text::text(value)
     }
 }

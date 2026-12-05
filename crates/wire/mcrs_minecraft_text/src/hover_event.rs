@@ -1,23 +1,22 @@
 use std::fmt;
 
-use serde::de::Visitor;
+use serde::de::{DeserializeOwned, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, de};
 use uuid::Uuid;
 
 use crate::tagged_compound::{tagged_compound, variant};
-use crate::text::map_text;
-use crate::{Text, TextMap, TextSerde, TextTypes};
+use crate::{TextMap, TextSerde, TextTypes};
 use mcrs_minecraft_core::codec::IntArray;
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
 #[serde(
     tag = "action",
     rename_all = "snake_case",
-    bound(serialize = "I: TextSerde")
+    bound(serialize = "I: TextSerde, T: Serialize")
 )]
-pub enum HoverEvent<I: TextTypes> {
+pub enum HoverEvent<I: TextTypes, T> {
     ShowText {
-        value: Text<I>,
+        value: T,
     },
     ShowItem(Box<I>),
     ShowEntity {
@@ -25,36 +24,37 @@ pub enum HoverEvent<I: TextTypes> {
         #[serde(with = "uuid_form")]
         uuid: Uuid,
         #[serde(skip_serializing_if = "Option::is_none")]
-        name: Option<Text<I>>,
+        name: Option<T>,
     },
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for HoverEvent<I> {
+impl<'de, I: TextSerde, T: DeserializeOwned> Deserialize<'de> for HoverEvent<I, T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct ShowText<I: TextTypes> {
-            value: Text<I>,
+        #[serde(bound = "T: DeserializeOwned")]
+        struct ShowText<T> {
+            value: T,
         }
 
         #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct ShowEntity<I: TextTypes> {
+        #[serde(bound = "I: TextSerde, T: DeserializeOwned")]
+        struct ShowEntity<I: TextTypes, T> {
             id: I::EntityKey,
             #[serde(deserialize_with = "uuid_form::deserialize")]
             uuid: Uuid,
             #[serde(default)]
-            name: Option<Text<I>>,
+            name: Option<T>,
         }
 
         let (action, compound) = tagged_compound(d, "action")?;
         Ok(match action.as_str() {
             "show_text" => HoverEvent::ShowText {
-                value: variant::<D, ShowText<I>>(compound)?.value,
+                value: variant::<D, ShowText<T>>(compound)?.value,
             },
             "show_item" => HoverEvent::ShowItem(Box::new(variant::<D, I>(compound)?)),
             "show_entity" => {
-                let ShowEntity::<I> { id, uuid, name } = variant::<D, ShowEntity<I>>(compound)?;
+                let ShowEntity::<I, T> { id, uuid, name } =
+                    variant::<D, ShowEntity<I, T>>(compound)?;
                 HoverEvent::ShowEntity { id, uuid, name }
             }
             other => {
@@ -107,17 +107,24 @@ mod uuid_form {
     }
 }
 
-impl<A: TextTypes> HoverEvent<A> {
-    pub fn map<B: TextTypes, T: TextMap<A, B>>(&self, map: &T) -> Result<HoverEvent<B>, T::Error> {
+impl<A: TextTypes, T> HoverEvent<A, T> {
+    pub fn map<B: TextTypes, U, M: TextMap<A, B>>(
+        &self,
+        map: &M,
+        mut child: impl FnMut(&T) -> Result<U, M::Error>,
+    ) -> Result<HoverEvent<B, U>, M::Error> {
         Ok(match self {
             HoverEvent::ShowText { value } => HoverEvent::ShowText {
-                value: value.map(map).map_err(|e| T::at(e, "value"))?,
+                value: child(value).map_err(|e| M::at(e, "value"))?,
             },
             HoverEvent::ShowItem(item) => HoverEvent::ShowItem(Box::new(map.item(item)?)),
             HoverEvent::ShowEntity { id, uuid, name } => HoverEvent::ShowEntity {
-                id: map.entity(id).map_err(|e| T::at(e, "id"))?,
+                id: map.entity(id).map_err(|e| M::at(e, "id"))?,
                 uuid: *uuid,
-                name: map_text(name, map, "name")?,
+                name: name
+                    .as_ref()
+                    .map(|name| child(name).map_err(|e| M::at(e, "name")))
+                    .transpose()?,
             },
         })
     }

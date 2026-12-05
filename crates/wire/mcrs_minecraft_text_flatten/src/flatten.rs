@@ -15,7 +15,7 @@ pub fn flatten<'a, I: TextTypes>(
     host: &impl TextHost,
     text: &'a Text<I>,
     projection: Projection,
-    mut emit: impl FnMut(&str, ResolvedStyle<'a, I>),
+    mut emit: impl FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
 ) {
     let mut walk = Walk {
         host,
@@ -38,9 +38,12 @@ struct Walk<'h, H, F> {
 }
 
 impl<H: TextHost, F> Walk<'_, H, F> {
-    fn text<'a, I: TextTypes>(&mut self, text: &'a Text<I>, inherited: ResolvedStyle<'a, I>)
-    where
-        F: FnMut(&str, ResolvedStyle<'a, I>),
+    fn text<'a, I: TextTypes>(
+        &mut self,
+        text: &'a Text<I>,
+        inherited: ResolvedStyle<'a, I, Text<I>>,
+    ) where
+        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
     {
         if self.pieces_left == 0 {
             return;
@@ -98,9 +101,9 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         key: &'a str,
         fallback: Option<&'a str>,
         with: &'a [TranslateArg<Text<I>>],
-        style: ResolvedStyle<'a, I>,
+        style: ResolvedStyle<'a, I, Text<I>>,
     ) where
-        F: FnMut(&str, ResolvedStyle<'a, I>),
+        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
     {
         let host = self.host;
         let template = host.translation(key).or(fallback).unwrap_or(key);
@@ -125,9 +128,12 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn arg<'a, I: TextTypes>(&mut self, arg: &'a TranslateArg<Text<I>>, style: ResolvedStyle<'a, I>)
-    where
-        F: FnMut(&str, ResolvedStyle<'a, I>),
+    fn arg<'a, I: TextTypes>(
+        &mut self,
+        arg: &'a TranslateArg<Text<I>>,
+        style: ResolvedStyle<'a, I, Text<I>>,
+    ) where
+        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
     {
         match arg {
             TranslateArg::Bool(value) => self.piece(if *value { "true" } else { "false" }, style),
@@ -147,9 +153,9 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn piece<'a, I: TextTypes>(&mut self, piece: &str, style: ResolvedStyle<'a, I>)
+    fn piece<'a, I: TextTypes>(&mut self, piece: &str, style: ResolvedStyle<'a, I, Text<I>>)
     where
-        F: FnMut(&str, ResolvedStyle<'a, I>),
+        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
     {
         if piece.is_empty() || !self.spend_piece() {
             return;
@@ -170,9 +176,9 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn drawn<'a, I: TextTypes>(&mut self, piece: &str, base: ResolvedStyle<'a, I>)
+    fn drawn<'a, I: TextTypes>(&mut self, piece: &str, base: ResolvedStyle<'a, I, Text<I>>)
     where
-        F: FnMut(&str, ResolvedStyle<'a, I>),
+        F: FnMut(&str, ResolvedStyle<'a, I, Text<I>>),
     {
         let mut style = base;
         let mut rest = piece;
@@ -205,9 +211,9 @@ fn plain_string<I: TextTypes>(text: &Text<I>) -> Option<&str> {
 
 fn format_code<'a, I: TextTypes>(
     code: char,
-    mut style: ResolvedStyle<'a, I>,
-    base: ResolvedStyle<'a, I>,
-) -> ResolvedStyle<'a, I> {
+    mut style: ResolvedStyle<'a, I, Text<I>>,
+    base: ResolvedStyle<'a, I, Text<I>>,
+) -> ResolvedStyle<'a, I, Text<I>> {
     if let Some(color) = NamedColor::from_hex_digit(code) {
         style.color = Some(Color::Named(color));
         style.obfuscated = false;

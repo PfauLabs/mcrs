@@ -11,8 +11,8 @@ pub(crate) struct BedrockStyle {
     pub(crate) italic: bool,
 }
 
-impl<I: TextTypes> From<ResolvedStyle<'_, I>> for BedrockStyle {
-    fn from(style: ResolvedStyle<'_, I>) -> Self {
+impl<I: TextTypes, T> From<ResolvedStyle<'_, I, T>> for BedrockStyle {
+    fn from(style: ResolvedStyle<'_, I, T>) -> Self {
         Self {
             color: style.color.map(|color| match color {
                 Color::Named(named) => named,

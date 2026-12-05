@@ -145,7 +145,7 @@ impl<R: BedrockServerResolver> StringWalk<'_, R> {
         &mut self,
         template: &str,
         with: &'a [TranslateArg<Text<I>>],
-        view: ResolvedStyle<'a, I>,
+        view: ResolvedStyle<'a, I, Text<I>>,
         style: BedrockStyle,
     ) {
         let pieces = if let Ok(pieces) = template_pieces(template, with.len()) {
@@ -166,7 +166,11 @@ impl<R: BedrockServerResolver> StringWalk<'_, R> {
         }
     }
 
-    fn walk_text<'a, I: TextTypes>(&mut self, text: &'a Text<I>, inherited: ResolvedStyle<'a, I>) {
+    fn walk_text<'a, I: TextTypes>(
+        &mut self,
+        text: &'a Text<I>,
+        inherited: ResolvedStyle<'a, I, Text<I>>,
+    ) {
         if !spend_node(&mut self.budget, self.drops) {
             return;
         }
@@ -214,7 +218,7 @@ impl<R: BedrockServerResolver> StringWalk<'_, R> {
     fn arg<'a, I: TextTypes>(
         &mut self,
         arg: &'a TranslateArg<Text<I>>,
-        view: ResolvedStyle<'a, I>,
+        view: ResolvedStyle<'a, I, Text<I>>,
     ) {
         match arg {
             TranslateArg::Text(text) => self.walk_text(text, view),
@@ -245,7 +249,11 @@ struct RawtextWalk<'a, R> {
 }
 
 impl<R: BedrockServerResolver> RawtextWalk<'_, R> {
-    fn walk_text<'a, I: TextTypes>(&mut self, text: &'a Text<I>, inherited: ResolvedStyle<'a, I>) {
+    fn walk_text<'a, I: TextTypes>(
+        &mut self,
+        text: &'a Text<I>,
+        inherited: ResolvedStyle<'a, I, Text<I>>,
+    ) {
         if !spend_node(&mut self.budget, self.drops) {
             return;
         }
@@ -305,7 +313,7 @@ impl<R: BedrockServerResolver> RawtextWalk<'_, R> {
     fn translate_args<'a, I: TextTypes>(
         &mut self,
         with: &'a [TranslateArg<Text<I>>],
-        view: ResolvedStyle<'a, I>,
+        view: ResolvedStyle<'a, I, Text<I>>,
     ) -> Option<BedrockRawtextWith> {
         if with.is_empty() {
             return None;
@@ -342,7 +350,7 @@ impl<R: BedrockServerResolver> RawtextWalk<'_, R> {
     fn string_arg<'a, I: TextTypes>(
         &mut self,
         arg: &'a Text<I>,
-        view: ResolvedStyle<'a, I>,
+        view: ResolvedStyle<'a, I, Text<I>>,
     ) -> String {
         let style = BedrockStyle::from(view);
         let mut walk = StringWalk {
@@ -361,7 +369,7 @@ impl<R: BedrockServerResolver> RawtextWalk<'_, R> {
     fn rawtext_arg<'a, I: TextTypes>(
         &mut self,
         arg: &'a Text<I>,
-        view: ResolvedStyle<'a, I>,
+        view: ResolvedStyle<'a, I, Text<I>>,
     ) -> BedrockRawtextComponent {
         let style = BedrockStyle::from(view);
         let mut walk = RawtextWalk {

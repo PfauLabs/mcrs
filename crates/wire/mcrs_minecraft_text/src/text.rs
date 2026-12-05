@@ -8,12 +8,12 @@ use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
 use crate::{
-    ContentField, DataSource, IntoText, ItemHover, ScoreboardValueContent, TextContent, TextInner,
-    TextMap, TextSerde, TextTypes, TranslateArg,
+    ContentField, DataSource, ItemHover, ScoreboardValueContent, TextContent, TextMap, TextNode,
+    TextSerde, TextTypes, TranslateArg,
 };
 
 #[derive(Clone, PartialEq)]
-pub struct Text<I: TextTypes = ItemHover>(Box<TextInner<I>>);
+pub struct Text<I: TextTypes = ItemHover>(Box<TextNode<I, Text<I>>>);
 
 impl<I: TextTypes> Default for Text<I> {
     fn default() -> Self {
@@ -36,7 +36,7 @@ impl<I: TextSerde> Serialize for Text<I> {
 )]
 impl<I: TextTypes> Text<I> {
     pub fn text(plain: impl Into<Cow<'static, str>>) -> Self {
-        Self(Box::new(TextInner {
+        Self(Box::new(TextNode {
             content: TextContent::Text { text: plain.into() },
             ..Default::default()
         }))
@@ -51,7 +51,7 @@ impl<I: TextTypes> Text<I> {
         key: impl Into<Cow<'static, str>>,
         with: impl Into<Vec<TranslateArg<Text<I>>>>,
     ) -> Self {
-        Self(Box::new(TextInner {
+        Self(Box::new(TextNode {
             content: TextContent::Translate {
                 translate: key.into(),
                 fallback: None,
@@ -65,7 +65,7 @@ impl<I: TextTypes> Text<I> {
         name: impl Into<Cow<'static, str>>,
         objective: impl Into<Cow<'static, str>>,
     ) -> Self {
-        Self(Box::new(TextInner {
+        Self(Box::new(TextNode {
             content: TextContent::ScoreboardValue {
                 score: ScoreboardValueContent {
                     name: name.into(),
@@ -77,7 +77,7 @@ impl<I: TextTypes> Text<I> {
     }
 
     pub fn selector(selector: impl Into<Cow<'static, str>>, separator: Option<Text<I>>) -> Self {
-        Self(Box::new(TextInner {
+        Self(Box::new(TextNode {
             content: TextContent::EntityNames {
                 selector: selector.into(),
                 separator,
@@ -87,7 +87,7 @@ impl<I: TextTypes> Text<I> {
     }
 
     pub fn keybind(keybind: impl Into<Cow<'static, str>>) -> Self {
-        Self(Box::new(TextInner {
+        Self(Box::new(TextNode {
             content: TextContent::Keybind {
                 keybind: keybind.into(),
             },
@@ -101,7 +101,7 @@ impl<I: TextTypes> Text<I> {
         interpret: bool,
         separator: Option<Text<I>>,
     ) -> Self {
-        Self(Box::new(TextInner {
+        Self(Box::new(TextNode {
             content: TextContent::Nbt {
                 nbt: nbt.into(),
                 interpret,
@@ -126,14 +126,14 @@ impl<A: TextTypes> Text<A> {
                     .map_err(|e| T::at(T::at_index(e, at), "extra"))
             })
             .collect::<Result<_, _>>()?;
-        Ok(Text(Box::new(TextInner {
+        Ok(Text(Box::new(TextNode {
             content: self.0.content.map(|field, child| {
                 child
                     .map(map)
                     .map_err(|error| at_content_field::<A, B, T>(error, field))
             })?,
             extra,
-            style: self.0.style.map(map)?,
+            style: self.0.style.map(map, |child| child.map(map))?,
         })))
     }
 }
@@ -149,18 +149,8 @@ fn at_content_field<A: TextTypes, B: TextTypes, T: TextMap<A, B>>(
     }
 }
 
-pub(crate) fn map_text<A: TextTypes, B: TextTypes, T: TextMap<A, B>>(
-    text: &Option<Text<A>>,
-    map: &T,
-    field: &'static str,
-) -> Result<Option<Text<B>>, T::Error> {
-    text.as_ref()
-        .map(|text| text.map(map).map_err(|e| T::at(e, field)))
-        .transpose()
-}
-
 impl<I: TextTypes> Deref for Text<I> {
-    type Target = TextInner<I>;
+    type Target = TextNode<I, Text<I>>;
 
     fn deref(&self) -> &Self::Target {
         &self.0
@@ -173,17 +163,18 @@ impl<I: TextTypes> DerefMut for Text<I> {
     }
 }
 
-impl<I: TextTypes, T: IntoText<I>> ops::Add<T> for Text<I> {
+impl<I: TextTypes, T: Into<Text<I>>> ops::Add<T> for Text<I> {
     type Output = Self;
 
-    fn add(self, rhs: T) -> Self::Output {
-        self.add_child(rhs)
+    fn add(mut self, rhs: T) -> Self::Output {
+        self.extra.push(rhs.into());
+        self
     }
 }
 
-impl<I: TextTypes, T: IntoText<I>> ops::AddAssign<T> for Text<I> {
+impl<I: TextTypes, T: Into<Text<I>>> ops::AddAssign<T> for Text<I> {
     fn add_assign(&mut self, rhs: T) {
-        self.extra.push(rhs.into_text());
+        self.extra.push(rhs.into());
     }
 }
 
@@ -270,12 +261,30 @@ impl<'de, I: TextSerde> Deserialize<'de> for Text<I> {
             fn visit_map<A: de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
                 use de::value::MapAccessDeserializer;
 
-                Ok(Text(Box::new(TextInner::deserialize(
+                Ok(Text(Box::new(TextNode::deserialize(
                     MapAccessDeserializer::new(map),
                 )?)))
             }
         }
 
         deserializer.deserialize_any(TextVisitor(PhantomData))
+    }
+}
+
+impl<I: TextTypes> From<String> for Text<I> {
+    fn from(value: String) -> Self {
+        Text::text(value)
+    }
+}
+
+impl<I: TextTypes> From<Cow<'static, str>> for Text<I> {
+    fn from(value: Cow<'static, str>) -> Self {
+        Text::text(value)
+    }
+}
+
+impl<I: TextTypes> From<&'static str> for Text<I> {
+    fn from(value: &'static str) -> Self {
+        Text::text(value)
     }
 }
