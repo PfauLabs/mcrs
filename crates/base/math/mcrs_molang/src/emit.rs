@@ -253,10 +253,6 @@ impl Emitter<'_> {
         }
     }
 
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one flat match from operations to instructions, one short arm each"
-    )]
     fn instr(&self, op: &Op, dst: Reg, value_type: ValueType) -> Instr {
         let bits = value_type.is_bits();
         match *op {
@@ -266,45 +262,13 @@ impl Emitter<'_> {
             Op::Query(slot) if bits => Instr::QueryBits { dst, slot: slot.0 },
             Op::Query(slot) => Instr::Query { dst, slot: slot.0 },
             Op::QueryMissing(slot) => Instr::QueryMissing { dst, slot: slot.0 },
-            Op::LoadVar(slot) => match slot.bank {
-                Bank::Number => Instr::LoadVar {
-                    dst,
-                    slot: slot.index,
-                },
-                Bank::Bits => Instr::LoadVarBits {
-                    dst,
-                    slot: slot.index,
-                },
-            },
-            Op::VarMissing(slot) => match slot.bank {
-                Bank::Number => Instr::VarMissing {
-                    dst,
-                    slot: slot.index,
-                },
-                Bank::Bits => Instr::VarMissingBits {
-                    dst,
-                    slot: slot.index,
-                },
-            },
+            Op::LoadVar(slot) => Instr::load_var(dst, slot),
+            Op::VarMissing(slot) => Instr::var_missing(dst, slot),
             Op::StoreVar {
                 slot,
                 value,
                 missing,
-            } => {
-                let (src, missing) = (self.reg(value), self.reg(missing));
-                match slot.bank {
-                    Bank::Number => Instr::StoreVar {
-                        slot: slot.index,
-                        src,
-                        missing,
-                    },
-                    Bank::Bits => Instr::StoreVarBits {
-                        slot: slot.index,
-                        src,
-                        missing,
-                    },
-                }
-            }
+            } => Instr::store_var(slot, self.reg(value), self.reg(missing)),
             Op::MissTake => Instr::MissTake { dst },
             Op::MissOr(flag) => Instr::MissOr {
                 src: self.reg(flag),

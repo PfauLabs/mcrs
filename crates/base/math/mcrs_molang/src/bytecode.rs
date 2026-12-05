@@ -2,6 +2,7 @@ use alloc::vec::Vec;
 
 use crate::accesses::Accesses;
 use crate::diagnostic::Span;
+use crate::layout::{Bank, VariableSlot};
 use crate::math::{BinaryFn, TernaryFn, UnaryFn};
 use crate::value::{Rate, ValueType};
 
@@ -145,6 +146,32 @@ pub(crate) enum Instr {
     ReturnBits {
         src: Reg,
     },
+}
+
+impl Instr {
+    pub(crate) const fn load_var(dst: Reg, slot: VariableSlot) -> Self {
+        let VariableSlot { index: slot, bank } = slot;
+        match bank {
+            Bank::Number => Self::LoadVar { dst, slot },
+            Bank::Bits => Self::LoadVarBits { dst, slot },
+        }
+    }
+
+    pub(crate) const fn var_missing(dst: Reg, slot: VariableSlot) -> Self {
+        let VariableSlot { index: slot, bank } = slot;
+        match bank {
+            Bank::Number => Self::VarMissing { dst, slot },
+            Bank::Bits => Self::VarMissingBits { dst, slot },
+        }
+    }
+
+    pub(crate) const fn store_var(slot: VariableSlot, src: Reg, missing: Reg) -> Self {
+        let VariableSlot { index: slot, bank } = slot;
+        match bank {
+            Bank::Number => Self::StoreVar { slot, src, missing },
+            Bank::Bits => Self::StoreVarBits { slot, src, missing },
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
