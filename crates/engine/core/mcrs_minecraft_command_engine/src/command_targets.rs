@@ -2,8 +2,9 @@ use crate::dimension_entry::DimensionEntry;
 use crate::player_entry::PlayerEntry;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
+use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use rustc_hash::FxHashMap;
 
 #[derive(Resource, Debug, Default)]
@@ -28,6 +29,14 @@ impl CommandTargets {
 
     pub fn label_of(&self, index: usize) -> Option<Entity> {
         self.dimensions.get(index).map(|entry| entry.label)
+    }
+
+    pub(crate) fn key_of(&self, index: usize) -> Option<&ResourceKeyBuf<Dimension>> {
+        self.dimensions.get(index).map(|entry| &entry.key)
+    }
+
+    pub fn dimension_labelled(&self, label: Entity) -> Option<&DimensionEntry> {
+        self.dimensions.iter().find(|entry| entry.label == label)
     }
 
     pub fn dimension_named(&self, id: ResourceLocation<'_>) -> Option<&DimensionEntry> {

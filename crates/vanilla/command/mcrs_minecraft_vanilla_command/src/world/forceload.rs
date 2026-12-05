@@ -148,9 +148,7 @@ pub(crate) fn run(
     let source = context.source(&call.invocation)?;
     let dimension: TranslateArg<_> = context
         .targets()
-        .dimensions()
-        .iter()
-        .find(|entry| entry.label == call.invocation.source.dimension)
+        .dimension_labelled(call.invocation.source.dimension)
         .map(|entry| entry.key.location().to_string())
         .unwrap_or_default()
         .into_text()

@@ -39,10 +39,8 @@ impl Worlds<'_> {
     ) -> Result<(), PlayerChangeError> {
         let to = self
             .targets
-            .dimensions()
-            .get(destination)
+            .key_of(destination)
             .ok_or(PlayerChangeError::NoDimension)?
-            .key
             .clone();
         let entry = self
             .targets

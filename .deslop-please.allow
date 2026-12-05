@@ -6,7 +6,6 @@ field-leak mcrs_minecraft_client_widget::scroll_panel::ScrollPanel::offset
 field-leak mcrs_minecraft_client_widget::selection_list::SelectionList::rows
 field-leak mcrs_minecraft_client_widget::selection_list::SelectionList::selected
 field-leak mcrs_minecraft_client_widget::widget_list::WidgetList::offset
-field-leak mcrs_minecraft_command_engine::command_targets::CommandTargets::dimensions
 field-leak mcrs_minecraft_command_engine::command_targets::CommandTargets::players
 field-leak mcrs_minecraft_creative_content::creative_content::CreativeContent::search_list
 field-leak mcrs_minecraft_creative_report::creative_report::CreativeReport::tabs

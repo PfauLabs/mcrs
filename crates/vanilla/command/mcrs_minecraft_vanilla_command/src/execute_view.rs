@@ -131,8 +131,7 @@ impl ExecuteView<'_, '_> {
         let to = dimension(&self.context, call, call.command.dimension)?;
         let targets = self.context.targets();
         let from = targets
-            .dimension_of(state.dimension)
-            .and_then(|index| targets.dimensions().get(index))
+            .dimension_labelled(state.dimension)
             .ok_or_else(CommandFailure::failed)?;
         if to.label == from.label {
             return Ok(Modified::One(state));
