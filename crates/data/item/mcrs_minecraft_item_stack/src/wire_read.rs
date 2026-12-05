@@ -487,7 +487,9 @@ impl<L: NameLookup> Reader<'_, L> {
             modifier.display = match self.var_int(input)? {
                 WIRE_DISPLAY_DEFAULT => ModifierDisplay::Default,
                 WIRE_DISPLAY_HIDDEN => ModifierDisplay::Hidden,
-                WIRE_DISPLAY_OVERRIDE => ModifierDisplay::Override(read_text(input, self.component)?),
+                WIRE_DISPLAY_OVERRIDE => {
+                    ModifierDisplay::Override(read_text(input, self.component)?)
+                }
                 _ => return Err(self.bad()),
             };
             modifiers.push(modifier);
