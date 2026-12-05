@@ -165,10 +165,7 @@ impl RaknetServer {
                 .push_back((peer_addr, Bytes::copy_from_slice(slice)));
         }
 
-        if let Ok(mut session) =
-            RaknetSession::new(peer_addr, clamped_mtu, self.server_guid, now_ms)
-        {
-            session.set_client_guid(req.client_guid);
+        if let Ok(session) = RaknetSession::new(peer_addr, clamped_mtu, req.client_guid, now_ms) {
             self.remove_session(&peer_addr);
             self.sessions.insert(peer_addr, session);
         }

@@ -86,7 +86,7 @@ impl RaknetSession {
     pub fn new(
         peer_addr: SocketAddr,
         mtu: u16,
-        _server_guid: u64,
+        client_guid: u64,
         now_ms: u64,
     ) -> Result<Self, SessionError> {
         if !(MIN_MTU..=MAX_MTU).contains(&mtu) {
@@ -96,7 +96,7 @@ impl RaknetSession {
             peer_addr,
             mtu,
             state: SessionState::Handshake,
-            client_guid: 0,
+            client_guid,
             next_send_seq: Uint24::new(0),
             next_reliable_index: Uint24::new(0),
             next_split_id: 0,
@@ -136,10 +136,6 @@ impl RaknetSession {
     #[must_use]
     pub const fn client_guid(&self) -> u64 {
         self.client_guid
-    }
-
-    pub fn set_client_guid(&mut self, guid: u64) {
-        self.client_guid = guid;
     }
 
     #[must_use]

@@ -15,7 +15,6 @@ field-leak mcrs_minecraft_model::atlas::SpriteRegistry::arrays
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::table
 field-leak mcrs_minecraft_model::block_entity_model::BlockEntityModels::errors
 field-leak mcrs_minecraft_model_file::model_resolver::ModelResolver::errors
-field-leak mcrs_minecraft_nbt::deserializer::NbtReadHelper::reader
 field-leak mcrs_minecraft_protocol::decode::PacketDecoder::threshold
 field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
 field-leak mcrs_minecraft_registries::registries::Registries::tables
@@ -50,7 +49,6 @@ field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::conditions
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::noise_bands
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::tape
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::veins
-field-leak mcrs_raknet::session::RaknetSession::client_guid
 long-file crates/data/variant/mcrs_minecraft_loot/src/loot_table_keys.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_builtin/src/structure/village_savanna.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_density/src/program.rs
