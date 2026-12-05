@@ -1181,7 +1181,7 @@ The code differs from the approved map in four points.
    The field `NoiseRouter::beta` goes. The build makes the `BetaTerrainNoises` and gives them
    in the field `beta` of the `NoiseTerrain`.
 2. **The width of the router crate.** With `fluid_status`, `global_fluid` and `aquifer_config`
-   in it, the router crate has 16 files. Only the aquifer reads `GlobalFluid`. By determination
+   in it, the router crate has 17 files. Only the aquifer reads `GlobalFluid`. By determination
    5, `fluid_status` and `global_fluid` move to the aquifer crate. Proposed: `aquifer_config`
    stays beside the compiler that fills it.
 3. **The tangle.** The 17 items are one recursive type: a holder holds a function, and a function
@@ -2412,10 +2412,10 @@ The trial has these limits:
 ## The router build and the aquifer state of C3
 
 The implementer of C3 stopped on three gaps of the earlier text. This section closes them. It
-changes the sections "Public names of each crate", "Ownership changes", "Caller impact",
-"Migration", "Corrections to the approved map" and answer 1 of "Answers to the open
-questions". Where a review pass says something else about these items, this section is the
-rule.
+changes the sections "Public names of each crate", "Ownership changes" and "Caller impact".
+It also changes "Migration", "Corrections to the approved map" and answer 1 of "Answers to
+the open questions". Where a review pass says something else about these items, this section
+is the rule.
 
 ### The finding
 
@@ -2495,16 +2495,23 @@ such a caller.
 The private functions `eroded_badlands`, `frozen_ocean` and `noise_2d` of generator
 `surface.rs` take `&NoiseRouter` in place of `&Program`.
 
-These callers build a router today, and each changes to `RouterBuilder`:
+These callers call `build_router` or `build_router_with` today. Each changes to
+`RouterBuilder::new` and `build`:
 
 - `tests/it/aquifer.rs:31` and `tests/it/vanilla_parity.rs:123` of the density crate;
-- surface `compile.rs:342`, and through `build_router_and_material`: surface `compile.rs:903`,
-  `1133`, `1208`, `eval.rs:1865` and `tests/it/cell_bounds.rs:53`;
-- surface `tests/it/cell_bounds.rs:34`;
-- `mcrs_minecraft_worldgen` `router.rs:72` and `tests/it/dimension_router_set.rs:24`;
-- generator `routers.rs:23`, `dimension_plan.rs:220`, `tests/support.rs:56`, `97` and `136`,
-  and `tests/biome/multi_noise_biomes.rs:543`;
+- surface `compile.rs:342` and `tests/it/cell_bounds.rs:34`;
+- generator `tests/support.rs:56` and `tests/biome/multi_noise_biomes.rs:543`;
 - `tests/it/world/worldgen_y_range_clamp.rs:35` of `mcrs_minecraft_server`.
+
+These callers call a function that keeps its name and its parameters. Each keeps its call
+and takes the `NoiseTerrain` in place of the router:
+
+- `build_router_and_material`: surface `compile.rs:903`, `1133`, `1208`, `eval.rs:1865` and
+  `tests/it/cell_bounds.rs:53`; `mcrs_minecraft_worldgen` `router.rs:72`; generator
+  `tests/support.rs:97` and `136`;
+- `build_dimension_router`: generator `routers.rs:23` and `tests/it/dimension_router_set.rs:24`
+  of `mcrs_minecraft_worldgen`;
+- `routers::build_router` of the generator: `dimension_plan.rs:220`.
 
 A test helper that gives a router to a fluid path gives the `NoiseTerrain`. A test that needs
 only the router takes the field `router` from the result of `build`.
@@ -2587,13 +2594,18 @@ crate. The lint commands ran at the root of the workspace.
 
 The trial has these limits:
 
-- Only the library of the density crate was built. The surface crate, the generator and the
-  tests were not. In the generator, `volume_barrier` and `apply_beta_surface` got the
-  terrain, so that the lint saw a read of each public field from a second crate. Each call
-  of `NoiseRouter::program` outside the density crate was removed as text.
-- The aquifer files were in the density crate. Nobody ran the lint on the new crate with this
-  shape. The earlier experiment on that crate gave no finding, and this shape adds no file
-  and no type to it.
+- The trial built only the library of the density crate. Nobody built the surface crate, the
+  generator or the tests. In the generator, the trial gave the terrain to `volume_barrier`
+  and `apply_beta_surface`, so the lint saw a read of each public field from a second crate.
+  The trial removed each call of `NoiseRouter::program` outside the density crate as text.
+- The readers of the `AquiferConfig` and of the beta noises are the same before and after.
+  The lint gives no finding because the record has no private field. Only the absence of a
+  finding shows this, and the lint has no message for it.
+- The trial kept the aquifer files in the density crate. Nobody ran the lint on the new
+  crate with this shape. The earlier experiment on that crate gave no finding, and this
+  shape adds no file and no type to it.
+- The trial ran `deslop-please` with the flags of `cargo run -p xtask -- lint-baseline`, and
+  not that command. Nobody counted `.lint-expectations`. The shape adds no `expect`.
 - `deslop-please` does not count parameters. The driver does, and it ran on the density crate
   only. By count, the largest new function is `RouterBuilder::new` with six parameters, and
   no function of another crate gets a parameter.
