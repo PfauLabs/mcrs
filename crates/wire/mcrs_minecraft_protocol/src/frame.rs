@@ -77,6 +77,22 @@ impl Deflate {
         self.compress.reset();
         result
     }
+
+    fn frame_compressed(
+        &mut self,
+        buf: &mut BytesMut,
+        start: usize,
+        len: usize,
+    ) -> Result<(), FrameError> {
+        self.deflate(buf.get(start..).unwrap_or_default())?;
+        let body = VarInt(len as i32).written_size() + self.scratch.len();
+        check_body(body)?;
+        buf.truncate(start);
+        let (prefix, width) = body_prefix(body, Some(len));
+        buf.extend_from_slice(prefix.get(..width).unwrap_or_default());
+        buf.extend_from_slice(&self.scratch);
+        Ok(())
+    }
 }
 
 fn deflate_stream(
@@ -148,15 +164,9 @@ fn frame_in_place(
     if len > MAX_UNCOMPRESSED_PACKET {
         return Err(FrameError::PacketTooLarge { len });
     }
-    let deflate = deflate.get_or_insert_with(Deflate::new);
-    deflate.deflate(buf.get(start..).unwrap_or_default())?;
-    let body = VarInt(len as i32).written_size() + deflate.scratch.len();
-    check_body(body)?;
-    buf.truncate(start);
-    let (prefix, width) = body_prefix(body, Some(len));
-    buf.extend_from_slice(prefix.get(..width).unwrap_or_default());
-    buf.extend_from_slice(&deflate.scratch);
-    Ok(())
+    deflate
+        .get_or_insert_with(Deflate::new)
+        .frame_compressed(buf, start, len)
 }
 
 fn check_body(len: usize) -> Result<(), FrameError> {
