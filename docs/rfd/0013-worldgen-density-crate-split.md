@@ -1,7 +1,7 @@
 # RFD 13: Split the density crate along its hot and cold paths
 
 - Authors: andreypfau
-- State: prediscussion
+- State: published
 - Labels: worldgen, crate, performance
 
 This RFD proposes to split `mcrs_minecraft_worldgen_density` into five crates and to move the
@@ -109,8 +109,8 @@ The maintainer decided the following.
    router. This answers objection 3 of the third review pass.
 
 The fifth review pass moved each parameter list and each proposed detail out of determinations
-8 and 9. The section "Ownership changes" holds them. The maintainer confirms the two
-determinations again in this wording.
+8 and 9. The section "Ownership changes" holds them. The maintainer confirmed the two
+determinations in this wording.
 
 These decisions were taken by the coordinating agent under the standing rules of the
 maintainer. They are not determinations of the maintainer:
