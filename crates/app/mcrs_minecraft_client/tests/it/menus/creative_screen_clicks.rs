@@ -922,7 +922,7 @@ fn assert_scroll_and_search(world: &World, row: &Row) {
         }
     }
     assert_eq!(
-        screen.search_box().text(),
+        screen.search_text(),
         row.search,
         "{}: the search text",
         row.name
