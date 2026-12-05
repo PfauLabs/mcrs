@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use bevy_ecs::component::Component;
-use mcrs_minecraft_move_validate::MoveGuard;
+use mcrs_minecraft_move_validate::{Acknowledged, Action, Checked, MoveGuard, Report, Serverbound};
 use mcrs_minecraft_network::{Instant, PingLimits, PlayPings};
 
 #[derive(Component, Debug)]
@@ -30,5 +30,24 @@ impl Probes {
     #[must_use]
     pub fn since_origin(&self, at: Instant) -> Duration {
         at.saturating_duration_since(self.origin)
+    }
+
+    pub(crate) fn check(
+        &mut self,
+        checked: &Checked,
+        arrival: Instant,
+        reports: &mut Vec<Report>,
+    ) -> Action {
+        if let Serverbound::Pong(id) = checked.packet
+            && self.pings.answer(id)
+        {
+            return Action::Drop;
+        }
+        let now = self.since_origin(arrival);
+        let acknowledged = Acknowledged {
+            tick: self.pings.acknowledged_tick(),
+            sent_at: self.pings.acknowledged_sent_at(),
+        };
+        self.guard.serverbound(checked, now, acknowledged, reports)
     }
 }

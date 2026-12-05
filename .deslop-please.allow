@@ -12,8 +12,6 @@ field-leak mcrs_minecraft_command_engine::command_targets::CommandTargets::dimen
 field-leak mcrs_minecraft_command_engine::command_targets::CommandTargets::players
 field-leak mcrs_minecraft_creative_content::creative_content::CreativeContent::search_list
 field-leak mcrs_minecraft_creative_report::creative_report::CreativeReport::tabs
-field-leak mcrs_minecraft_engine_edge::probes::Probes::guard
-field-leak mcrs_minecraft_engine_edge::probes::Probes::pings
 field-leak mcrs_minecraft_entity_model::reader::Reader::diagnostics
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::equipment_textures
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::generation

@@ -73,7 +73,7 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_engine_world::session::{Place, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_world::world::channels::MAX_HELD_SERVERBOUND;
-use mcrs_minecraft_move_validate::{Acknowledged, Action, MoveGuard, Report, Serverbound, Verdict};
+use mcrs_minecraft_move_validate::{Action, MoveGuard, Report, Verdict};
 use std::time::Duration;
 
 pub fn attach_outbound_queue(
@@ -893,24 +893,11 @@ fn check_play(
     arrival: Instant,
     reports: &mut Vec<Report>,
 ) -> Action {
-    let (checked, probes) = match (verdict, probes) {
-        (Some(Verdict::Disconnect(refused)), _) => return Action::Disconnect(refused),
-        (Some(Verdict::Pass(checked)), Some(probes)) => (checked, probes),
-        _ => return Action::Forward,
-    };
-    if let Serverbound::Pong(id) = checked.packet
-        && probes.pings.answer(id)
-    {
-        return Action::Drop;
+    match (verdict, probes) {
+        (Some(Verdict::Disconnect(refused)), _) => Action::Disconnect(refused),
+        (Some(Verdict::Pass(checked)), Some(probes)) => probes.check(&checked, arrival, reports),
+        _ => Action::Forward,
     }
-    let now = probes.since_origin(arrival);
-    let acknowledged = Acknowledged {
-        tick: probes.pings.acknowledged_tick(),
-        sent_at: probes.pings.acknowledged_sent_at(),
-    };
-    probes
-        .guard
-        .serverbound(&checked, now, acknowledged, reports)
 }
 
 #[cfg(test)]
