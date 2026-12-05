@@ -1,15 +1,11 @@
 use crate::Weighted;
 use mcrs_minecraft_random::Random;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(
     try_from = "Vec<Weighted<T>>",
-    into = "Vec<Weighted<T>>",
-    bound(
-        serialize = "T: Clone + Serialize",
-        deserialize = "T: Deserialize<'de>"
-    )
+    bound(deserialize = "T: Deserialize<'de>")
 )]
 pub struct WeightedDistribution<T> {
     pub(crate) first: Box<Weighted<T>>,
@@ -45,11 +41,9 @@ impl<T> TryFrom<Vec<Weighted<T>>> for WeightedDistribution<T> {
     }
 }
 
-impl<T> From<WeightedDistribution<T>> for Vec<Weighted<T>> {
-    fn from(distribution: WeightedDistribution<T>) -> Self {
-        std::iter::once(*distribution.first)
-            .chain(distribution.rest)
-            .collect()
+impl<T: Serialize> Serialize for WeightedDistribution<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.iter())
     }
 }
 
