@@ -18,7 +18,7 @@ answers to the second pass on commit `71028b3fd`. The third review pass read the
 review pass read the code on commit `6398df09c`. The author wrote the new ownership of the router
 scratch on the same commit. The fifth review pass read the code on commit `834b6b782`, and the
 author wrote the answers on the same commit. The trial of the module cycle of C1 ran on commit
-`112527664`.
+`112527664`. The trials of C3 and of C4 ran on the commits that their sections name.
 
 ## Problem
 
@@ -316,7 +316,7 @@ the two changes resolves one conflict of one line there.
 | `density` | `Node`, `NodeId`, `Program`, `Workspace`, `EvalCount`, `ProgramShapeError`, `Bounds`, `node_bounds`, the parameter types of the nodes, `SamplerId`, and the 13 items of the section "Items that become public" |
 | `density_jit_emit` | the 14 items of the section "Items that become public" |
 | `density_jit` | `CellJit`, `BlockJit`, `JitScratch` |
-| `density_router` | `NoiseRouter`, `RouterBuilder`, `RouterBlocks`, `RouterKey`, `RouterBuild`, `RowCountError`, `CompileError`, `CellBounds`, `CellLattice`, `ColumnSeeds`, `JitKernels`, `NoiseTerrain`, `AquiferConfig`, `BetaTerrainNoises`, `BetaClimateNoises`, `CELL_BOUNDS_SLACK`, `sampled_range` |
+| `density_router` | `NoiseRouter`, `RouterBuilder`, `RouterBlocks`, `RouterKey`, `RouterBuild`, `CompileError`, `CellBounds`, `CellLattice`, `ColumnSeeds`, `JitKernels`, `NoiseTerrain`, `AquiferConfig`, `BetaTerrainNoises`, `BetaClimateNoises`, `CELL_BOUNDS_SLACK`, `sampled_range` |
 
 `mcrs_minecraft_worldgen_aquifer` has `AquiferCells`, `AquiferMemory`, `FluidStatus`,
 `FluidField`, `WAY_BELOW_MIN_Y` and `point_barrier`. `GlobalFluid` is `pub(crate)` there,
@@ -327,9 +327,10 @@ so each item has one public path. The key modules are the exception:
 `tools/mcrs_minecraft_update/src/keys.rs:378–381` requires `pub mod <name>_keys;` in `lib.rs`.
 
 `mcrs_minecraft_worldgen_density_router` holds `lib`, `router`, `router_builder`,
-`noise_terrain`, `compile`, `router_key`, `row_count_error`, `cell`, `cell_lattice`,
+`noise_terrain`, `compile`, `router_key`, `cell`, `cell_lattice`,
 `column_bound`, `column_seeds`, `interval_memo`, `jit_kernels`, `aquifer_config` and `beta`:
-15 files. `climate_plan.rs` does
+14 files. C4 deletes `row_count_error.rs`, because no fill gives a `RowCountError` when the
+lattice sizes its own values. `climate_plan.rs` does
 not come here, because C1 deletes it. `beta.rs` stays
 here, by the decision above. The section "Corrections to the approved map" gives the reason.
 `jit_kernels.rs` holds `JitKernels`, the result of `NoiseRouter::compile_jit`, behind `jit`.
@@ -550,10 +551,12 @@ standing rules. What each type holds is proposed from the code.
     `Gather` of the frontier. `ColumnBound::new` takes the `CellBounds` in place of the inputs
     and calls it. This replaces `router.rs:212`.
   - `reset_lattice(lattice, volume)` sets the volume and the width of a `CellLattice` and sizes
-    its values. It allocates only when the lattice grows.
-  - `fill_inputs(program, ws, volume, lattice)` resets a `CellLattice` and fills it with the
-    interpreter, one input for each row, through `CellLattice::fill_rows`. This replaces
-    `router.rs:329`.
+    its values. It allocates only when the lattice grows. It is the only method that sizes a
+    lattice.
+  - `fill_inputs(program, ws, lattice)` fills a `CellLattice` with the interpreter, one input
+    for each row, through `CellLattice::fill_rows`. It does not reset the lattice: the
+    `NoiseRouter` method that takes the volume resets it one time, before the first fill path.
+    This replaces `router.rs:329`.
   - `compile_jit(program, geometry)`, behind `jit`, gives its inputs to `CellJit::compile`.
     This replaces `router.rs:343`.
   - `pin(program, ws, lattice)` gives the cell of each wrapper to `CellLattice::pin`. This
@@ -595,7 +598,14 @@ standing rules. What each type holds is proposed from the code.
     input. They replace the free functions of the same names (`cell.rs:49–110`), which take the
     values and their grid. Their callers are generator `lib.rs:322`, `336` and `480`,
     `tests/carving/cell_census.rs:174`, and surface `eval.rs:1336`, `1354` and `1402`. The free
-    functions leave the public names of the router crate.
+    functions leave the public names of the router crate;
+  - `is_empty()` is true when the lattice holds no value. The probe reads it after the reset,
+    to stop on a router without cell inputs;
+  - `holds_cell_row(cell_y)` is true when the lattice holds the two node rows of a cell row.
+    The generator reads it to know that the lattice must grow.
+
+  The last two methods give a `bool` and no part of the layout. The section "The lattice of
+  the chunk and the resets of C4" gives their reason.
 
   These `pub(crate)` methods are the only path of the router to the values of a lattice. This is
   determination 8:
@@ -621,14 +631,17 @@ standing rules. What each type holds is proposed from the code.
   `cell_lattice.rs`. `cell.rs` and `column_bound.rs` name `CellLattice`, and `cell_lattice.rs`
   names no item of either. So each edge between the three modules goes one way.
 
-  Generator `lib.rs:229–240` sizes the lattice through `NoiseRouter::reset_cell_lattice`,
-  which calls `CellBounds::reset_lattice` on the bounds of the final density. So
-  `ChunkLattice` holds no width. The surface veins hold a `CellLattice` from C4 too. Each name
+  The generator sizes the lattice through `NoiseRouter::reset_cell_lattice` before it lends
+  the columns of a neighbour, and through `NoiseRouter::fill_cell_inputs` when it lends none.
+  Each calls `CellBounds::reset_lattice` on the bounds of the final density. So
+  `ChunkLattice` holds no width and no volume. The surface veins hold a `CellLattice` from C4 too. Each name
   above is proposed. Nobody has run the lint on these shapes, and C4 runs it.
 - **`ChunkLattice`** is the generator type that has the name `CellLattice` today (generator
-  `lib.rs:50–56`). It holds a router `CellLattice` and `cell_rows`. It keeps the beard rows and
-  the `LatticePlanes` cache. `cell` and `width` come from the router, so the generator does not
-  copy them.
+  `lib.rs:50–56`). It holds a router `CellLattice` and no other field. It keeps the beard rows
+  and the `LatticePlanes` cache. `cell`, `width` and the volume of the nodes come from the
+  router `CellLattice`, so the generator does not copy them. The cell grid of the chunk is a
+  value of `fill_column`, and `ChunkLattice` takes it as a parameter. The section "The lattice
+  of the chunk and the resets of C4" gives the shape.
 - **`CellJit`**, **`BlockJit`** and **`JitScratch`** are the public names of the JIT crate.
   Proposed: `DensityJit` and `XzGather` go. The router holds an `Option<CellJit>` and an
   `Option<BlockJit>` behind `jit`, as it holds its `Option<ColumnBound>`. So no getter gives a
@@ -799,7 +812,7 @@ replacement gives a count, by the decision under the standing rules.
 | `surface` `eval.rs:1426`: the inputs of a vein, to size the lattice and to fill it | `NoiseRouter::fill_inputs_of(bounds, ws, volume, out)`, which clears and sizes `out: &mut Vec<f32>` and fills it; in C4, `out` becomes a `CellLattice` | C3 |
 | `surface` `eval.rs:1432`: a check that a held vein has the same inputs | `CellBounds::same_inputs` | C3 |
 | `surface` `eval.rs:1786`: the count of wrappers, to size the corners | `CellBounds::unbounded_corners` | C3 |
-| generator `lib.rs:155`: the width of the lattice | `ChunkLattice` holds a router `CellLattice`, and its layout methods use the width | C4 |
+| generator `lib.rs:155`: the width of the lattice | `ChunkLattice` holds a router `CellLattice`, and the layout methods of that `CellLattice` use the width | C4 |
 | generator `probe_lattice.rs:25`: the inputs of the final density, to size and fill one column | `ProbeLattice` holds a `CellLattice` and fills it through `NoiseRouter::fill_cell_inputs`; see "The path of the probe" below | C4 |
 
 The five uses inside the crate (`router.rs:212`, `329`, `343`, `469` and `472`) move into the
@@ -822,6 +835,10 @@ Proposed, under the rule "one way to do one thing": the probe fills its column t
 no column bound, so it gives an empty `ColumnSeeds` to the fill. It makes that value for the
 call, and `Default` allocates nothing. An empty `ColumnSeeds` serves no router. So the probe
 takes the JIT kernel when the kernel serves the column, and else the interpreter.
+
+The probe stops on a router without cell inputs, as it does today. It resets its lattice and
+reads `CellLattice::is_empty` before it changes its owner key and its cached columns. So such a
+router keeps the cache of the router before it, and the probe caches no empty column.
 
 `CellJit::serves` (`cell_jit.rs:80–101`) checks the step, the bottom row and the count of rows,
 and not the width. The author read that code: a column of 1 by `rows` by 1 at the cell step,
@@ -1052,8 +1069,10 @@ needs `std`.
    `ChunkLattice`, and move the five layout sites of the generator and `ProbeLattice` to
    `CellLattice`. Replace the free functions `corner_bounds`, `region_bounds` and
    `sampled_bounds` with methods of `CellLattice`, and change their callers. Move the five uses of the accessors in `router.rs` into the `CellBounds`
-   methods. Delete `CellBounds::{inputs, wrappers}`, `NoiseRouter::cell_inputs` and
-   `NoiseRouter::fill_nodes`, and remove baseline lines 97–98. Change the dependency of the
+   methods. Delete `CellBounds::{inputs, wrappers}`, `NoiseRouter::cell_inputs`,
+   `NoiseRouter::fill_nodes` and `RowCountError`, and remove baseline lines 97–98. Remove the
+   fields `volume` and `cell_rows` of the generator type, by the section "The lattice of the
+   chunk and the resets of C4". Change the dependency of the
    aquifer crate to `density_router`. Add the column of the probe to
    `jit_cell_inputs_match_the_interpreter_bit_for_bit`. Move the beta fixtures.
 5. **C5, the JIT.** Move `block_jit`, `cell_jit`, `cell_kernel` and `jit_scratch` to
@@ -1922,6 +1941,10 @@ shapes give the whole buffer to the kernel.
    `ColumnSeeds` and `IntervalMemo` are `pub(crate)`. C4 deletes `fill_nodes`, or the RFD names
    its caller.
 
+   The fourth pass replaces the part of this answer on `ColumnSeeds`: it removed
+   `RouterScratch`, so the generator makes and holds the `ColumnSeeds`, and the type is public.
+   Its methods and `IntervalMemo` stay `pub(crate)`.
+
    Answer: accepted. `ColumnSeeds` and `IntervalMemo` are `pub(crate)` from C1 and leave the
    public names of the router crate. A user makes a `RouterScratch` through `Default`. C4 deletes
    `fill_nodes`. Its callers change as follows:
@@ -2677,6 +2700,150 @@ The trial has these limits:
   finding does not show that no such write exists. A search of the surface crate and of the
   density crate for an assignment to a field of the router or of the material finds none
   outside a constructor.
+
+## The lattice of the chunk and the resets of C4
+
+The lint of the finished C4 gave one new finding, and the implementer of C4 named four gaps
+of the earlier text. This section closes them. It changes the sections "Public names of each
+crate", "Ownership changes", "The path of the probe" and "Migration". Where a review pass
+says something else about these items, this section is the rule.
+
+### The finding
+
+The findings are from the work tree of C4 on commit `f4c1644ba`, after C3.
+
+1. The lint gave `field-leak` `ChunkLattice::volume`: 5 places in `fill_column`. The earlier
+   text gave `ChunkLattice` a router `CellLattice` and `cell_rows`, and the implementer kept
+   the field `volume` of the type of today. `fill_column` read the size and the block
+   positions of that volume to walk the cells. The finding is correct, and it shows a second
+   defect: after each reset, the field was a copy of the volume that the router `CellLattice`
+   holds.
+2. `RowCountError` has no producer. `CellLattice` sizes its own values, so no fill can get a
+   buffer of the wrong length. `fill_cell_inputs` gives no result.
+3. The answer to third-pass objection 5 says that `ColumnSeeds` is `pub(crate)`. The section
+   "Ownership changes" says that it is the only public scratch type. The generator makes and
+   holds one.
+4. The probe lost its stop on a router without cell inputs. With a lattice of width 0, the
+   fill and the pin do nothing, but the probe changed its owner key, cleared its cached
+   columns and cached one empty column for each node.
+5. `NoiseRouter::fill_cell_inputs` reset the lattice, and `CellBounds::fill_inputs` reset it
+   again on the interpreter path. The generator also reset the lattice before it called
+   `fill_cell_inputs`. So the path without a lent column cleared the values three times. At
+   `f4c1644ba` that path clears them one time.
+
+### The shape
+
+Finding 1 has one cause: one field held two different things.
+
+- **The cell grid of the chunk** is fixed for one `fill_column`. It has one sample for each
+  cell: the count of cells on each axis, the block position of the first cell, and the cell
+  size as its step. It depends only on the router settings and on the chunk position. Nothing
+  changes it during the fill.
+- **The node lattice** is the part of the nodes that the generator holds now. It starts with
+  the rows up to the first air row and grows to each row when a cell above needs it. The
+  router `CellLattice` owns its volume, its width and its values.
+
+So the cell grid is a local value of `fill_column`, and `ChunkLattice` holds only the router
+`CellLattice`. No type holds the grid as a field, so no field can leak. These are the
+generator items, each private to the crate:
+
+| Item | Signature |
+|-|-|
+| `chunk_cells` | `(noise_router: &NoiseRouter, block_x: i32, block_z: i32) -> Option<SampleGrid>` |
+| `cell_nodes` | `(cells: &SampleGrid, rows: i32) -> SampleGrid` |
+| `ChunkLattice` | `{ inputs: CellLattice }` |
+| `ChunkLattice::fill` | `(noise_router, cells: &SampleGrid, beard, fill, planes) -> ChunkLattice` |
+| `ChunkLattice::extend` | `(&mut self, noise_router, cells: &SampleGrid, fill, planes)` |
+| `ChunkLattice::compute` | `(&mut self, noise_router, volume: SampleGrid, fill, planes)` |
+| `ChunkLattice::holds` | `(&self, cell_y: i32) -> bool` |
+| `ChunkLattice::classify` | `(&self, noise_router, at: IVec3, cell: &SampleGrid, fluid, fill) -> CellFill` |
+
+- `chunk_cells` gives `None` for a router without one cell size, or with a cell size or a
+  height that does not divide a section. `fill_column` then takes the dense fill, as today.
+  `ChunkLattice::fill` gives no `Option`.
+- `cell_nodes` gives the node volume over the cell grid with a count of rows. `fill` and
+  `extend` make the volume with it and give it to `compute`.
+- `fill_column` walks the cell grid. For each cell it makes the dense block grid of the cell,
+  which it needs for the beard test and for the block fill. `classify` takes that grid and
+  reads the block box of the cell from it. So `classify` reads no volume of the lattice.
+- `holds` asks `CellLattice::holds_cell_row`. The owner of the node volume gives the answer.
+- `verdict` and `settle` read no lattice. They are private functions that take the block grid
+  of the cell and the fluid field.
+
+Finding 2: C4 deletes `RowCountError` and `row_count_error.rs`. A public type without a
+producer is a second way to say that a fill cannot fail.
+
+Finding 3: `ColumnSeeds` is a public type. Its methods and `IntervalMemo` are `pub(crate)`,
+and a user makes one only through `Default`. The fourth pass removed `RouterScratch`, which
+was the reason for `pub(crate)`. The answer to third-pass objection 5 now says so.
+
+Finding 4: `CellLattice::is_empty` is a public method. The probe makes its node volume,
+resets its lattice through `NoiseRouter::reset_cell_lattice`, and stops when the lattice is
+empty. This is before it reads or writes its owner key. The observable results are those of
+`f4c1644ba`: no pin, the same owner key and the same cached columns.
+
+Finding 5: one method sizes a lattice, and each fill path runs it one time.
+
+- `CellBounds::reset_lattice` is the only code that calls `CellLattice::reset`.
+- A `NoiseRouter` method that takes a volume resets the lattice: `reset_cell_lattice`,
+  `fill_cell_inputs` and `fill_inputs_of`. A `pub(crate)` fill takes a lattice that has its
+  size and does not reset it: `CellBounds::fill_inputs`, `ColumnBound::fill_inputs` and
+  `CellLattice::fill_jit`.
+- `LatticePlanes` gets the method `held(volume, borrowed)`, which gives the count of rows that
+  the cache holds for a set of columns and copies nothing. `ChunkLattice::compute` calls it
+  before the reset. With a held edge, `compute` resets the lattice, lends the columns through
+  `LatticePlanes::lend` and fills the other parts. Without one, it calls only
+  `fill_cell_inputs`.
+
+The table gives the count of clears of the values of the chunk lattice in one `compute`:
+
+| Path | `f4c1644ba` | first C4 work tree | this shape |
+|-|-|-|-|
+| no lent column, JIT or seeded fill | 1 | 2 | 1 |
+| no lent column, interpreter fill | 1 | 3 | 1 |
+| lent columns | 1 | 1 | 1 |
+| each smaller lattice of the lent path, interpreter fill | 1 | 2 | 1 |
+
+### Rejected shapes
+
+- **A method of `ChunkLattice` that gives the volume or the cell counts.** It is a getter. The
+  lint counts it as a use of the field, and the copy of the volume stays.
+- **A method of `ChunkLattice` that walks the cells and calls a closure.** `classify` and the
+  block fill both take the fluid field and the fill buffers by `&mut`. So the closure gets
+  each of them as a parameter, and the walk itself reads no value of the lattice.
+- **The cell grid as a field of `ChunkLattice`.** `fill_column` then reads it for the walk,
+  which is the finding again.
+- **`RowCountError` kept for a later use.** No code makes one.
+- **`reset_cell_lattice` with a `bool` result for the probe.** A reset then gives a result
+  that each other caller must ignore.
+- **A reset that keeps the old values.** Each path writes each value after the reset, so the
+  clear is work without a reader. But a path that fails then leaves old values in place of
+  zeros. That is a change of behaviour, and C4 changes none.
+
+### The trial
+
+The trial ran on the real crates, on the work tree of C4 with this shape. Its base is commit
+`f4c1644ba`. The lint commands ran at the root of the workspace.
+
+| Command | Result |
+|-|-|
+| `deslop-please --lang rust --target x86_64-unknown-linux-gnu --update-allow <file>`, at the base | 159 entries |
+| the same, on the first C4 work tree | 157 entries: the three lines below go, and `field-leak` `ChunkLattice::volume` comes |
+| the same, on C4 with this shape | 156 entries; the one difference from the base is that `field-leak` `CellBounds::inputs`, `field-leak` `CellBounds::wrappers` and `wide-directory` of `mcrs_minecraft_worldgen_density/src/` go |
+| the same with `--all-features`, at the base and on C4 with this shape | 167 and 164 entries; the two `CellBounds` lines and `field-leak` `Workspace::jit` go |
+| `cargo run -p xtask -- lint-baseline` on C4 with this shape | 439 lint expectations, as at the base, and 156 findings |
+
+The trial has these limits:
+
+- With `--all-features`, the `wide-directory` line of the density crate stays. The JIT files
+  are in that crate until C5.
+- Nobody ran a benchmark. The table of clears is a count from the code. The section
+  "Measurement after the split" measures the fill after C6.
+- The lint does not see a read through a name from a tuple pattern over a generic result.
+  This shape does not depend on that: the generator has no field for the cell grid, and
+  `chunk_cells` gives a plain `Option<SampleGrid>`.
+- The tests of the generator read the field `inputs` of `ChunkLattice` to compare values. The
+  lint does not read test code.
 
 ## References
 
