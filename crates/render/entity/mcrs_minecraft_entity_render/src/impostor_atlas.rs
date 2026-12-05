@@ -10,7 +10,7 @@ use mcrs_minecraft_entity_model::{
 use wgpu::util::DeviceExt;
 use wgpu::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferUsages,
-    CommandEncoder, Device, Queue, RenderPipeline, Texture, TextureView,
+    CommandEncoder, Device, Queue, RenderPass, RenderPipeline, Texture, TextureView,
 };
 
 use crate::entity_library::{EntityLibrary, VariantRecord};
@@ -73,7 +73,7 @@ pub(crate) struct ImpostorAtlas {
     seen: HashSet<(u16, u16)>,
     noted: Vec<Pair>,
     skin_variants: Range<u16>,
-    pub(crate) images: BindGroup,
+    images: BindGroup,
     pub(crate) covers: Buffer,
     cover: wgpu::ComputePipeline,
 }
@@ -475,6 +475,10 @@ impl ImpostorAtlas {
 
     pub(crate) fn image_sets(&self) -> u32 {
         self.used
+    }
+
+    pub(crate) fn bind_images(&self, pass: &mut RenderPass<'_>, index: u32) {
+        pass.set_bind_group(index, &self.images, &[]);
     }
 }
 

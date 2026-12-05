@@ -10,14 +10,10 @@ field-leak mcrs_minecraft_command_engine::command_targets::CommandTargets::playe
 field-leak mcrs_minecraft_creative_content::creative_content::CreativeContent::search_list
 field-leak mcrs_minecraft_creative_report::creative_report::CreativeReport::tabs
 field-leak mcrs_minecraft_entity_model::reader::Reader::diagnostics
-field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::equipment_textures
-field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::generation
-field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::pack
 field-leak mcrs_minecraft_entity_render::figure_gpu::FigureGpu::binds
 field-leak mcrs_minecraft_entity_render::figure_gpu::FigureGpu::frame
 field-leak mcrs_minecraft_entity_render::figure_gpu::FigureGpu::pipelines
 field-leak mcrs_minecraft_entity_render::impostor_atlas::ImpostorAtlas::covers
-field-leak mcrs_minecraft_entity_render::impostor_atlas::ImpostorAtlas::images
 field-leak mcrs_minecraft_entity_render::impostor_atlas::ImpostorAtlas::pairs
 field-leak mcrs_minecraft_inventory_client_view::client_view::ClientView::cursor
 field-leak mcrs_minecraft_item_stack::prototype::Prototype::components

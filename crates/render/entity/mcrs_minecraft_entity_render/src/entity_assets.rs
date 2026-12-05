@@ -46,6 +46,25 @@ impl EntityAssets {
     pub fn variant(&self, kind: EntityType, variant: Option<VariantId>) -> Option<&VariantInfo> {
         self.variants.get(kind, variant)
     }
+
+    #[must_use]
+    pub fn equipment_texture(&self, asset: String, layer: String) -> Option<&str> {
+        self.equipment_textures
+            .get(&(asset, layer))
+            .map(String::as_str)
+    }
+
+    pub fn log_built(&self) {
+        bevy::log::info!(
+            definitions = self.library.definitions.len(),
+            textures = self.library.textures.len(),
+            diagnostics = self.pack.diagnostics.len(),
+            "entity assets built"
+        );
+        for diagnostic in &self.pack.diagnostics {
+            bevy::log::warn!("{diagnostic}");
+        }
+    }
 }
 
 #[must_use]

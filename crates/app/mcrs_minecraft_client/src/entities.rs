@@ -68,17 +68,8 @@ fn build_entity_assets(
     let array_layers = device.map_or(WgpuLimits::default().max_texture_array_layers, |device| {
         device.limits().max_texture_array_layers
     });
-    let mut entity_assets = EntityAssets::build(resources, &registries, array_layers);
     built.generation = built.generation.wrapping_add(1);
-    entity_assets.generation = built.generation;
-    info!(
-        definitions = entity_assets.library.definitions.len(),
-        textures = entity_assets.library.textures.len(),
-        diagnostics = entity_assets.pack.diagnostics.len(),
-        "entity assets built"
-    );
-    for diagnostic in &entity_assets.pack.diagnostics {
-        warn!("{diagnostic}");
-    }
+    let entity_assets = EntityAssets::build(resources, &registries, array_layers, built.generation);
+    entity_assets.log_built();
     commands.insert_resource(entity_assets);
 }

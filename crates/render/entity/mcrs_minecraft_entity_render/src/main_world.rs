@@ -305,9 +305,8 @@ fn render_query(
                 .parse::<EquipmentSlot>()
                 .ok()
                 .and_then(|slot| equipment_asset(equipment, slot, items));
-            let texture =
-                asset.and_then(|asset| assets.equipment_textures.get(&(asset, layer.clone())));
-            text(texture.map_or("", String::as_str))
+            let texture = asset.and_then(|asset| assets.equipment_texture(asset, layer.clone()));
+            text(texture.unwrap_or(""))
         }
         RenderQuery::Entity(_) => Value::Number(0.0),
     })

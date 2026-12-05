@@ -21,9 +21,15 @@ const MAX_ARRAY_LAYERS: u32 = 2048;
 
 impl EntityAssets {
     #[must_use]
-    pub fn build(resources: &ResourceSet, registries: &Registries, array_layers: u32) -> Self {
+    pub fn build(
+        resources: &ResourceSet,
+        registries: &Registries,
+        array_layers: u32,
+        generation: u32,
+    ) -> Self {
         let pack = EntityPack::repository();
         let mut assets = Self::default();
+        assets.generation = generation;
         let mut identifiers: BTreeSet<String> = BTreeSet::new();
         for registry in &VARIANT_REGISTRIES {
             (registry.add)(registries, registry, &mut assets.variants, &mut identifiers);

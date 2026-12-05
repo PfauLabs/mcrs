@@ -534,7 +534,7 @@ impl EntityGpu {
     pub fn encode_draw_impostors(&self, pass: &mut RenderPass<'_>) {
         pass.set_pipeline(&self.pipelines.impostor);
         pass.set_bind_group(0, &self.binds.impostor, &[]);
-        pass.set_bind_group(1, &self.atlas.images, &[]);
+        self.atlas.bind_images(pass, 1);
         pass.draw_indirect(&self.frame.indirect, self.impostor_args());
         pass.set_pipeline(&self.pipelines.impostor_small);
         pass.draw_indirect(&self.frame.indirect, self.impostor_args() + 32);
