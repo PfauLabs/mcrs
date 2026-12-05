@@ -114,7 +114,7 @@ pub(crate) fn build_one(
     let varies = parts.parts.iter().any(|part| part.len() > 1) && pick.choices().is_some();
     let first: Vec<&Variant> = parts.parts.iter().filter_map(|part| part.first()).collect();
     let model_ambient_occlusion = match first.first() {
-        Some(variant) => models.resolver().resolve(&variant.model).ambient_occlusion,
+        Some(variant) => models.ambient_occlusion(&variant.model),
         None => false,
     };
 

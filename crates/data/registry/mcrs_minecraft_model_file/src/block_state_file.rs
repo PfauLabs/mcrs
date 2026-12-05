@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
 
 use crate::block_state_file_error::BlockStateFileError;
+use crate::content_error::{ContentError, ContentErrorKind};
 use crate::property_table::PropertyTable;
 
 pub const MISSING_MODEL: &str = "minecraft:builtin/missing";
@@ -143,9 +144,11 @@ impl BlockStateFile {
         Ok(file)
     }
 
-    #[must_use]
-    pub fn errors(&self) -> &[BlockStateFileError] {
-        &self.errors
+    pub fn content_errors<'a>(&'a self, path: &'a str) -> impl Iterator<Item = ContentError> + 'a {
+        self.errors.iter().map(move |error| ContentError {
+            path: path.to_owned(),
+            kind: ContentErrorKind::BlockState(error.clone()),
+        })
     }
 
     #[must_use]
@@ -462,7 +465,7 @@ mod tests {
             &fence(),
         )
         .unwrap();
-        assert_eq!(file.errors().len(), 1);
+        assert_eq!(file.content_errors("").count(), 1);
         assert_eq!(models(&file.select(&[0, 0])), ["minecraft:b"]);
 
         let broken = BlockStateFile::parse(

@@ -126,8 +126,8 @@ impl<'a> BlockModels<'a> {
         self.set
     }
 
-    pub fn resolver(&mut self) -> &mut ModelResolver<'a> {
-        &mut self.resolver
+    pub fn ambient_occlusion(&mut self, model: &str) -> bool {
+        self.resolver.resolve(model).ambient_occlusion
     }
 
     pub fn take_errors(&mut self) -> Vec<ContentError> {
@@ -167,11 +167,7 @@ impl<'a> BlockModels<'a> {
                 };
                 match BlockStateFile::parse(bytes, properties) {
                     Ok(file) => {
-                        self.errors
-                            .extend(file.errors().iter().map(|error| ContentError {
-                                path: path.clone(),
-                                kind: ContentErrorKind::BlockState(error.clone()),
-                            }));
+                        self.errors.extend(file.content_errors(&path));
                         Some(file)
                     }
                     Err(error) => {
