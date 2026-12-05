@@ -1,4 +1,4 @@
-use crate::node::gradient::Tiling;
+use crate::gradient::Tiling;
 use crate::proto::{ConstantValue, DensityFunctionHolder, NoiseValue};
 use mcrs_minecraft_core::{codec::Validate, validated};
 use mcrs_minecraft_noise::sample_grid::Axis;

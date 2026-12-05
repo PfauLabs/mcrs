@@ -2,11 +2,10 @@ use crate::aquifer_config::AquiferConfig;
 use crate::beta::{BetaClimateNoises, BetaTerrainNoises};
 use crate::bounds::{self, Bounds};
 use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp, node_axes};
-use crate::node::distance::{DistanceMetric, DistanceParams};
-use crate::node::end_island::EndIslandParams;
-use crate::node::gradient::{GradientParams, Tiling};
-use crate::node::noise::{NoiseFunctionParams, SamplerId};
-use crate::node::spline::{CompiledSpline, Multipoint, SplineValue};
+use crate::distance::{DistanceMetric, DistanceParams};
+use crate::end_island::EndIslandParams;
+use crate::gradient::{GradientParams, Tiling};
+use crate::noise_node::{NoiseFunctionParams, SamplerId};
 use crate::program::{Program, drops_offset};
 use crate::program_shape_error::ProgramShapeError;
 use crate::proto::{
@@ -16,6 +15,7 @@ use crate::proto::{
 };
 use crate::router::{Aquifers, NoiseGeneratorSettings, NoiseRouter, RouterBlocks};
 use crate::router_key::RouterBuild;
+use crate::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_noise::blended::BlendedNoise;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath;

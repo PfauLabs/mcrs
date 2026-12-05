@@ -12,7 +12,7 @@ pub use args::{
 pub use settings::{Either, ValueRange};
 pub use spline::{ProtoMultipoint, ProtoSpline, SplinePoints};
 
-use crate::node::distance::DistanceMetric;
+use crate::distance::DistanceMetric;
 use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder};
 use mcrs_minecraft_noise::sample_grid::Axis;
 use mcrs_minecraft_registries::dispatch;

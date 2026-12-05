@@ -491,7 +491,7 @@ fn term_bound(
 mod tests {
     use super::*;
     use crate::density_node::BinaryOp;
-    use crate::node::gradient::{GradientParams, Tiling};
+    use crate::gradient::{GradientParams, Tiling};
     use mcrs_minecraft_noise::sample_grid::Axis;
     use mcrs_minecraft_noise::strata::ALL_AXES;
 

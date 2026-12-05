@@ -1,5 +1,5 @@
-use crate::node::distance::DistanceMetric;
-use crate::node::gradient::Tiling;
+use crate::distance::DistanceMetric;
+use crate::gradient::Tiling;
 use crate::noise_settings::NoiseSettings;
 use crate::proto::args::{MAX_SURFACE_LOWER_BOUND, MIN_SURFACE_LOWER_BOUND};
 use crate::proto::{

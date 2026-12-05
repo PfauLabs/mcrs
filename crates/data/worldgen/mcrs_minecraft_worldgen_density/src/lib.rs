@@ -35,8 +35,11 @@ pub mod compile;
 #[cfg(feature = "jit")]
 mod density_jit;
 pub mod density_node;
+pub mod distance;
+pub mod end_island;
 pub mod fluid_status;
 pub mod global_fluid;
+pub mod gradient;
 #[cfg(feature = "jit")]
 mod jit_code;
 #[cfg(feature = "jit")]
@@ -44,9 +47,9 @@ mod jit_scratch;
 #[cfg(feature = "jit")]
 mod lane_emitter;
 mod lattice;
-pub mod node;
 #[cfg(feature = "jit")]
 mod node_graph;
+pub mod noise_node;
 #[cfg(feature = "jit")]
 mod noise_plane;
 pub mod noise_settings;
@@ -62,6 +65,7 @@ pub mod router_key;
 pub mod row_count_error;
 #[cfg(feature = "jit")]
 mod skip_guard;
+pub mod spline;
 mod top_surface_inputs;
 mod window;
 #[cfg(feature = "jit")]

@@ -1,5 +1,5 @@
 use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp};
-use crate::node::gradient::{GradientParams, Tiling};
+use crate::gradient::{GradientParams, Tiling};
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath::mul_add;
@@ -187,7 +187,7 @@ fn declared_leaf(node: &Node, at: impl Fn(NodeId) -> Interval) -> Option<Interva
         Node::Noise { params } | Node::ShiftedNoise { params, .. } => params.range(),
         Node::ShiftB { params } => params.range() * Interval::exact(4.0),
         Node::DistanceToPoint(_) => Interval::of(0.0, f32::INFINITY),
-        Node::EndOuterIslands(_) => crate::node::end_island::range(),
+        Node::EndOuterIslands(_) => crate::end_island::range(),
         Node::OldBlendedNoise(params) => params.range(),
         Node::Spline { spline, coords } => {
             let coord_ranges: Vec<Interval> = coords.iter().map(|&id| at(id)).collect();

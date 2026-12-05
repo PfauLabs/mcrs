@@ -2,7 +2,7 @@ use crate::bounds::{Bounds, node_bounds};
 use crate::branch::{self, Coverage, Fallback, GuardTest, Keep, Scope, Step};
 use crate::density_node::{BinaryOp, Node, NodeId};
 use crate::lattice::Lattice;
-use crate::node::noise::{SamplerId, ShiftedScratch};
+use crate::noise_node::{SamplerId, ShiftedScratch};
 use crate::program_shape_error::ProgramShapeError;
 use crate::top_surface_inputs::hoist_top_surface_inputs;
 use crate::window::{Window, element};
@@ -1373,8 +1373,8 @@ impl Workspace {
 mod tests {
     use super::*;
     use crate::density_node::UnaryOp;
-    use crate::node::distance::{DistanceMetric, DistanceParams};
-    use crate::node::gradient::{GradientParams, Tiling};
+    use crate::distance::{DistanceMetric, DistanceParams};
+    use crate::gradient::{GradientParams, Tiling};
     use glam::IVec3;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, NO_AXES};
 

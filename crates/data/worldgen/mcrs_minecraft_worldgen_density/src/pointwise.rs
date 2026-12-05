@@ -1,6 +1,6 @@
 use crate::density_node::{BinaryOp, Node, UnaryOp};
 use crate::lane_emitter::LaneEmitter;
-use crate::node::spline::{Multipoint, SplineValue};
+use crate::spline::{Multipoint, SplineValue};
 use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::{InstBuilder, Value};
 

@@ -1,8 +1,8 @@
-use crate::node::distance::DistanceParams;
-use crate::node::end_island::EndIslandParams;
-use crate::node::gradient::GradientParams;
-use crate::node::noise::NoiseFunctionParams;
-use crate::node::spline::CompiledSpline;
+use crate::distance::DistanceParams;
+use crate::end_island::EndIslandParams;
+use crate::gradient::GradientParams;
+use crate::noise_node::NoiseFunctionParams;
+use crate::spline::CompiledSpline;
 use mcrs_minecraft_noise::blended::BlendedNoise;
 use mcrs_minecraft_noise::jmath;
 use mcrs_minecraft_noise::sample_grid::Axis;
