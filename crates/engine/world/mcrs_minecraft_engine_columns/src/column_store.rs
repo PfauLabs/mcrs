@@ -521,6 +521,14 @@ impl ColumnStoreLink {
         self.answers.drain(..)
     }
 
+    pub(crate) fn view(&mut self, column: ColumnPos, stored: StoredColumn, delivery: Delivery) {
+        self.viewed.push(ViewedColumn {
+            column,
+            stored,
+            delivery,
+        });
+    }
+
     pub(crate) fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {
         self.viewed.drain(..)
     }

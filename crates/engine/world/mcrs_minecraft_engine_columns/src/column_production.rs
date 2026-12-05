@@ -15,7 +15,7 @@ use crate::cold_light_edit::ColdLightEdit;
 use crate::column_asks::ColumnOrigin;
 use crate::column_light::ColumnLight;
 use crate::column_snapshot::ColumnSnapshots;
-use crate::column_store::{ColumnStoreLink, Delivery, FetchedAnswer, ViewedColumn};
+use crate::column_store::{ColumnStoreLink, Delivery, FetchedAnswer};
 use crate::wanted_column::{Ask, Changed, Content, Source, Wanted};
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 
@@ -274,11 +274,7 @@ impl ColumnProduction {
             ),
             Source::DataLayer(_) | Source::Dimension => {}
         }
-        store.viewed.push(ViewedColumn {
-            column,
-            stored,
-            delivery: wanted.delivery,
-        });
+        store.view(column, stored, wanted.delivery);
     }
 
     pub(crate) fn note_block_changes(
