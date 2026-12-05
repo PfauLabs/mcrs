@@ -13,7 +13,7 @@ use crate::attribute_state::AttributeState;
 use crate::delivery::Delivery;
 use crate::encode::record;
 use crate::hold_set::HoldSet;
-use crate::mob_bundle::{Entries, LivingEntries, spawn_extras};
+use crate::mob_bundle::{Entries, LivingEntries};
 use crate::mob_signal::MobSignal;
 use crate::mob_spawn::MobSpawn;
 use crate::mob_state::MobState;
@@ -217,7 +217,7 @@ impl MobTrackers {
         }
         let id = wire_id(subject);
         let add = record(&mob.tracker.add_entity(id, mob.uuid, mob.spawn_data))?;
-        let extras = spawn_extras(id, &mob.looks, mob.tracker.sent_entries(), &mob.attributes)?;
+        let extras = mob.tracker.spawn_extras(id, &mob.looks, &mob.attributes)?;
         chunks.extend([delimiter.clone(), add, extras, delimiter.clone()]);
         holds.insert(viewer, subject);
         if let Some(missed) = self.missed.get_mut(&viewer) {

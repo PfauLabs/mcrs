@@ -1,4 +1,4 @@
-use bytes::BytesMut;
+use bytes::{Bytes, BytesMut};
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity::{ClientMotion, EntityTypeData, PreciseSync};
@@ -8,12 +8,12 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
     VecDelta,
 };
-use mcrs_minecraft_protocol_game::entity::{Metadata, MetadataEntry};
+use mcrs_minecraft_protocol_game::entity::{Metadata, MetadataEntry, MobLooks};
 use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3, position_delta};
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
-use crate::mob_bundle::{Entries, LivingEntries};
+use crate::mob_bundle::{self, Entries, LivingEntries};
 use crate::mob_state::MobState;
 use crate::move_choice::{Due, MOVED, MoveChoice, POSITION_REFRESH, Resync, UPDATES_PER_SYNC};
 use crate::subject_attributes::SubjectAttributes;
@@ -82,8 +82,13 @@ impl MobTracker {
         &self.latest
     }
 
-    pub(crate) fn sent_entries(&self) -> &Entries {
-        &self.sent_entries
+    pub(crate) fn spawn_extras(
+        &self,
+        id: VarInt,
+        looks: &MobLooks,
+        attributes: &SubjectAttributes,
+    ) -> Result<Bytes> {
+        mob_bundle::spawn_extras(id, looks, &self.sent_entries, attributes)
     }
 
     pub(crate) fn record(&mut self, state: MobState) {

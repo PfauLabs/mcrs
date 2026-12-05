@@ -1,7 +1,6 @@
 use crate::list_packets::{
     Profile, latency_packet, listed_packet, profile_entry, remove_packet, unlisted_packet,
 };
-use crate::nearest::nearest;
 use bytes::Bytes;
 use glam::DVec3;
 use mcrs_engine_muxer::EntityId;
@@ -426,6 +425,38 @@ fn send_latency(
     Ok(())
 }
 
+struct Ranked {
+    distance: f64,
+    player: EntityId,
+}
+
+fn nearest(
+    viewer: EntityId,
+    position: DVec3,
+    roster: &[Member<'_>],
+    limit: usize,
+) -> BTreeSet<EntityId> {
+    let mut ranked: Vec<Ranked> = roster
+        .iter()
+        .filter(|member| member.player != viewer)
+        .map(|member| Ranked {
+            distance: member.position.distance_squared(position),
+            player: member.player,
+        })
+        .collect();
+    let order = |first: &Ranked, second: &Ranked| {
+        first
+            .distance
+            .total_cmp(&second.distance)
+            .then(first.player.cmp(&second.player))
+    };
+    if ranked.len() > limit {
+        ranked.select_nth_unstable_by(limit, order);
+        ranked.truncate(limit);
+    }
+    ranked.iter().map(|ranked| ranked.player).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -484,5 +515,19 @@ mod tests {
         };
         assert_eq!(out, [expected]);
         Ok(())
+    }
+
+    #[test]
+    fn nearest_lists_the_closest_players_other_than_the_viewer() {
+        let roster = [
+            member_at(EntityId(1), 0.0),
+            member_at(EntityId(2), 50.0),
+            member_at(EntityId(3), -2.0),
+            member_at(EntityId(4), 5.0),
+        ];
+
+        let listed = nearest(EntityId(1), DVec3::new(0.0, 64.0, 0.0), &roster, 2);
+
+        assert_eq!(listed, BTreeSet::from([EntityId(3), EntityId(4)]));
     }
 }

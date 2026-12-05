@@ -14,7 +14,6 @@ mod mob_tracker;
 mod mob_trackers;
 mod motion;
 mod move_choice;
-mod nearest;
 mod player_data;
 mod player_entries;
 mod player_input;
