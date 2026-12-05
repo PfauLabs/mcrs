@@ -316,18 +316,20 @@ the two changes resolves one conflict of one line there.
 | `density` | `Node`, `NodeId`, `Program`, `Workspace`, `EvalCount`, `ProgramShapeError`, `Bounds`, `node_bounds`, the parameter types of the nodes, `SamplerId`, and the 13 items of the section "Items that become public" |
 | `density_jit_emit` | the 14 items of the section "Items that become public" |
 | `density_jit` | `CellJit`, `BlockJit`, `JitScratch` |
-| `density_router` | `NoiseRouter`, `RouterBuilder`, `RouterBlocks`, `RouterKey`, `RouterBuild`, `RowCountError`, `CompileError`, `CellBounds`, `CellLattice`, `ColumnSeeds`, `JitKernels`, `AquiferConfig`, `BetaTerrainNoises`, `BetaClimateNoises`, `CELL_BOUNDS_SLACK`, `sampled_range` |
+| `density_router` | `NoiseRouter`, `RouterBuilder`, `RouterBlocks`, `RouterKey`, `RouterBuild`, `RowCountError`, `CompileError`, `CellBounds`, `CellLattice`, `ColumnSeeds`, `JitKernels`, `NoiseTerrain`, `AquiferConfig`, `BetaTerrainNoises`, `BetaClimateNoises`, `CELL_BOUNDS_SLACK`, `sampled_range` |
 
 `mcrs_minecraft_worldgen_aquifer` has `AquiferCells`, `AquiferMemory`, `FluidStatus`,
-`GlobalFluid`, `FluidField`, `WAY_BELOW_MIN_Y` and `point_barrier`.
+`FluidField`, `WAY_BELOW_MIN_Y` and `point_barrier`. `GlobalFluid` is `pub(crate)` there,
+because only `FluidField` makes one.
 
 Proposed: each new crate keeps its modules private and re-exports its public names at the root,
 so each item has one public path. The key modules are the exception:
 `tools/mcrs_minecraft_update/src/keys.rs:378–381` requires `pub mod <name>_keys;` in `lib.rs`.
 
-`mcrs_minecraft_worldgen_density_router` holds `lib`, `router`, `router_builder`, `compile`,
-`router_key`, `row_count_error`, `cell`, `cell_lattice`, `column_bound`, `column_seeds`,
-`interval_memo`, `jit_kernels`, `aquifer_config` and `beta`: 14 files. `climate_plan.rs` does
+`mcrs_minecraft_worldgen_density_router` holds `lib`, `router`, `router_builder`,
+`noise_terrain`, `compile`, `router_key`, `row_count_error`, `cell`, `cell_lattice`,
+`column_bound`, `column_seeds`, `interval_memo`, `jit_kernels`, `aquifer_config` and `beta`:
+15 files. `climate_plan.rs` does
 not come here, because C1 deletes it. `beta.rs` stays
 here, by the decision above. The section "Corrections to the approved map" gives the reason.
 `jit_kernels.rs` holds `JitKernels`, the result of `NoiseRouter::compile_jit`, behind `jit`.
@@ -383,18 +385,49 @@ each of these items keeps `#[cfg(feature = "jit")]` until C5.
 
 `NoiseRouter` becomes the sole owner of its `Program`. `NoiseRouter::program`,
 `NoiseRouter::aquifer` and `NoiseRouter::beta_noises` go, and so do the fields `aquifer`, `beta`
-and `global_fluid`. `lava_state` keeps its accessor.
+and `global_fluid`. `lava_state` keeps its accessor. The `AquiferConfig` and the
+`BetaTerrainNoises` go to the `NoiseTerrain` that the build gives. No type holds a
+`GlobalFluid` between two fills. The section "The router build and the aquifer state of C3"
+gives the reasons and the trial.
 
 The names below are the maintainer's, except `ChunkLattice`, which is a decision under the
 standing rules. What each type holds is proposed from the code.
 
-- **`RouterBuilder`** replaces `build_router` and `build_router_with`. It wraps `Compiler`. A
-  caller adds a root and gets its index, and gets the `CellBounds` of a root. The build gives the
-  router and the `AquiferConfig`, or no config when the settings have no aquifer. Proposed, under
-  the rule "one way to do one thing": `RouterBuilder` is the only way to build a router. It
-  offers `compile`, `hashed_random` and `positional_random`, which the surface crate calls on
-  `Compiler` today. In C3, `Compiler`, `NoiseRouter::new` and `CellBounds::new` become
-  `pub(crate)`.
+- **`RouterBuilder`** replaces `build_router` and `build_router_with`. It holds the `Compiler`,
+  the roots, the settings, the seed, the `RouterBuild` and the `RouterBlocks`. Proposed, under
+  the rule "one way to do one thing": `RouterBuilder` is the only way to build a router. In C3,
+  `Compiler`, `NoiseRouter::new` and `CellBounds::new` become `pub(crate)`. Its methods:
+  - `new(settings, registry, noises, seed, build, blocks)` adds the roots of the settings and
+    gives a `Result` with the builder. The parameters are those of `build_router` today;
+  - `add_root(holder)` compiles a function, adds it as a root and gives the index of the root
+    as a `Result<usize, CompileError>`. It replaces the pair of `Compiler::compile` and a push
+    in the surface crate (`compile.rs:744–746`);
+  - `noise_sampler(holder)`, `hashed_random(name)` and `positional_random()` give what the
+    surface crate takes from `Compiler` today (`compile.rs:444`, `720`, `734`, `760`);
+  - `build()` takes the builder by value. It adds the six roots of the aquifer when the
+    settings have one, makes the `Program` and gives a `Result<NoiseTerrain, CompileError>`.
+
+  The builder gives no `CellBounds`. `CellBounds::new` reads the `Program`, and only `build`
+  makes the `Program`, after it removes the nodes that no root reads. So the bounds of a root
+  come from the router after the build: `NoiseRouter::root_cell_bounds`.
+- **`NoiseTerrain`** is what `RouterBuilder::build` gives. It is a record in
+  `noise_terrain.rs`: each field is public, and it has no method.
+  - `router: NoiseRouter`;
+  - `aquifer: Option<AquiferConfig>`, with no config when the settings have no aquifer;
+  - `beta: Option<BetaTerrainNoises>`, with the noises when the settings use the legacy random
+    source. The build makes them from the seed, as `NoiseRouter::new` does today.
+
+  A user that needs only the router takes the field `router`. A user that fills fluid or the
+  Beta surface keeps the `NoiseTerrain` whole and lends it.
+- **`NoiseRouter`** gets three methods in C3, and `NoiseRouter::new` loses the parameter
+  `aquifer`:
+  - `root_cell_bounds(root: usize) -> CellBounds` gives the cell bounds of a root. An index
+    outside the program reads node 0, as `fill_roots` does. It replaces `CellBounds::new` in
+    the surface crate (`compile.rs:358`);
+  - `cell_bounds_of(bounds, corners, min, max, terms) -> Option<Interval>` is the general
+    form of `final_density_cell_bounds`, for bounds that the caller holds;
+  - `sampler(sampler: SamplerId) -> Option<&NoiseStack<Octave>>` gives a noise sampler of the
+    program.
 - **`ColumnBound`** is the plan of the column bound of one router. The router holds it and
   lends it by `&self` to each thread, so it owns no buffer. Proposed: it holds the `RouterKey`
   of its router, the target, the `Gather` of the frontier, the seeded plans and one `Lifetime`
@@ -711,14 +744,32 @@ standing rules. What each type holds is proposed from the code.
 
 The aquifer moves to `mcrs_minecraft_worldgen_aquifer`: `aquifer.rs`, `aquifer_cells.rs`,
 `aquifer_memory.rs`, `fluid_status.rs` and `global_fluid.rs`. `FluidField` (`aquifer.rs:72`) is
-one more public name of that crate. Only the aquifer reads `GlobalFluid`. The generator makes it from
-`sea_level`, `default_fluid_state` and `lava_state`, and gives it to the aquifer crate. The users
-of the aquifer crate are the generator and `mcrs_minecraft_vanilla_worldgen`, so the `rules`
-layer is allowed.
+one more public name of that crate. Only the aquifer reads `GlobalFluid`. `FluidField::new`
+makes it from `sea_level`, `default_fluid_state` and `lava_state()` of the router, so no
+caller makes or keeps one. The users of the aquifer crate are the generator and
+`mcrs_minecraft_vanilla_worldgen`, so the `rules` layer is allowed.
 
-The generator makes its own `BetaTerrainNoises` from the world seed when the settings use the
-legacy random source. It makes them once for each router, beside its plan of the dimension. It
-does not make them in `apply_beta_surface` (generator `lib.rs:1181`), which runs for each chunk.
+The aquifer crate takes the `NoiseTerrain` in place of the router:
+
+- `FluidField::new(terrain, levels, cells, min, max)` keeps the terrain. It reads the
+  `AquiferConfig` from the field `aquifer`, and it fills a root through
+  `NoiseRouter::fill_roots`. The field `program` goes;
+- `AquiferCells::cover(terrain, min, max)`;
+- `point_barrier(terrain, ws)`.
+
+The methods of `AquiferMemory` read only the key of the router, so they keep `&NoiseRouter`.
+
+The generator keeps one `NoiseTerrain` for each noise dimension. Each `Arc<NoiseRouter>` of
+today becomes an `Arc<NoiseTerrain>`, and its field gets the name `terrain`:
+`PlannedGenerator::Noise`, `GeneratorSetup::Noise`, `FillContext` and `StructureIndex`. The
+count of `Arc` values does not change. A function that makes a `FluidField`, covers
+`AquiferCells`, reads an aquifer root or reads the beta noises takes `terrain: &NoiseTerrain`
+in place of its router parameter. A function that calls such a function does the same. Each
+other function keeps `&NoiseRouter`, and its caller lends the field `router`. So no function
+gets a parameter in C3.
+
+`apply_beta_surface` (generator `lib.rs:1171`) reads the field `beta` of the terrain. The
+build makes the noises once, so the generator makes none.
 
 Each use of `NoiseRouter::program` and `NoiseRouter::aquifer` outside the router gets a
 replacement. The tests are in the table too, so that C3 does not stop on a test that does not
@@ -728,9 +779,11 @@ build:
 |-|-|-|
 | fill of a root | `surface` `eval.rs:302`, `1262`, `1484`, `1746`, `1949`; generator `lib.rs:687`, `777`; `aquifer.rs:210`, `560`; surface `compile.rs:1060`; surface `tests/it/cell_bounds.rs:154`; generator `tests/carving/cell_fill.rs:60`, `175` and `tests/carving/cell_census.rs:191`; `tests/it/aquifer.rs:82`, `88`, `227`, `tests/it/density_pins.rs:18`, `tests/it/jit.rs:130` and `tests/it/vanilla_parity.rs:148` of this crate | `NoiseRouter::fill_roots`, which exists |
 | a noise sampler | `surface` `compile.rs:1180`, `eval.rs:813`, `1212`, `1235`; generator `surface.rs:147`, `304` | proposed: `NoiseRouter::sampler` |
-| cell bounds of a root | `surface` `eval.rs:1345`, `1363`, `1412`, `1796`; surface `tests/it/cell_bounds.rs:111` | proposed: the general form of `NoiseRouter::final_density_cell_bounds` |
-| `CellBounds::new` of a root | `surface` `compile.rs:358` | `RouterBuilder` |
-| a root of the aquifer | generator `lib.rs:682` (the barrier root); `tests/it/aquifer.rs:72` and `204` of this crate | the `AquiferConfig` that `RouterBuilder` gives with the router |
+| cell bounds of a root | `surface` `eval.rs:1345`, `1363`, `1412`, `1796`; surface `tests/it/cell_bounds.rs:111` | `NoiseRouter::cell_bounds_of`, the general form of `NoiseRouter::final_density_cell_bounds` |
+| `CellBounds::new` of a root | `surface` `compile.rs:358` | `NoiseRouter::root_cell_bounds`, after the build |
+| a root of the aquifer | generator `lib.rs:682` (the barrier root); `tests/it/aquifer.rs:72` and `204` of this crate | the field `aquifer` of the `NoiseTerrain` |
+| the beta noises | generator `lib.rs:1180` | the field `beta` of the `NoiseTerrain` |
+| the build of a router | each caller of `build_router`, `build_router_with` and `build_router_and_material` | `RouterBuilder`; the section "The router build and the aquifer state of C3" lists the callers |
 
 Five uses of `CellBounds::inputs`, `CellBounds::wrappers` and `NoiseRouter::cell_inputs` are
 outside the crate. Each sizes a buffer, fills the cell inputs into it, or compares two bounds.
@@ -791,8 +844,9 @@ Second-pass corrections to the first version of this section:
 - The aquifer reads more router fields than the table shows: `router.program` (`aquifer.rs:99`),
   `router.aquifer` (`aquifer.rs:100`, `113`, `552`; `aquifer_cells.rs:27`) and
   `router.global_fluid` (`aquifer.rs:101`). These fields are `pub(crate)`. So in C3,
-  `FluidField::new`, `AquiferCells::cover` and `point_barrier` take the `AquiferConfig` and the
-  `GlobalFluid` from the caller, and `FluidField` keeps the router, not the `Program`.
+  `FluidField::new`, `AquiferCells::cover` and `point_barrier` take the `NoiseTerrain`, which
+  holds the `AquiferConfig`. `FluidField::new` makes the `GlobalFluid`, and `FluidField`
+  keeps the terrain, not the `Program`.
 
 ### How the recursion is expressed
 
@@ -896,12 +950,12 @@ fill costs more than the call. The measurement tests this assumption.
 | `mcrs_minecraft_game_registries`, `mcrs_minecraft_engine_registries` | 1 test each | imports from `density_function` |
 | `mcrs_minecraft_worldgen_builtin` | 6 | imports from `density_function` only, and drops the evaluator |
 | `mcrs_minecraft_worldgen_feature`, `mcrs_minecraft_worldgen_structure` | 2, 1 | imports from `density_function` only |
-| `mcrs_minecraft_worldgen_surface` | 4 | `RouterBuilder`, router methods in place of `Program` |
-| `mcrs_minecraft_worldgen` | 3 | `RouterBuilder`, imports from the router |
-| `mcrs_minecraft_worldgen_generator` | 37 | uses the aquifer crate, makes the beta noises, holds a `ColumnSeeds`, renames its `CellLattice` to `ChunkLattice` |
-| `mcrs_minecraft_vanilla_worldgen` | 3 | `AquiferCells` from the aquifer crate, turns on `density_function/bevy` |
+| `mcrs_minecraft_worldgen_surface` | 4 | `RouterBuilder`, router methods in place of `Program`; `build_router_and_material` gives the pair of a `NoiseTerrain` and a `MaterialProgram` |
+| `mcrs_minecraft_worldgen` | 3 | `build_dimension_router` gives the same pair, imports from the router |
+| `mcrs_minecraft_worldgen_generator` | 37 | uses the aquifer crate, holds an `Arc<NoiseTerrain>` in place of each `Arc<NoiseRouter>`, holds a `ColumnSeeds`, renames its `CellLattice` to `ChunkLattice` |
+| `mcrs_minecraft_vanilla_worldgen` | 3 | `AquiferCells` from the aquifer crate, the field `terrain` of `FillContext`, turns on `density_function/bevy` |
 | `mcrs_minecraft_server` | 1 test | `RouterBuilder`, imports |
-| `worldgen_preview` | 2 | imports |
+| `worldgen_preview` | 2 | imports, the field `terrain` of `FillContext` |
 
 The tools change too:
 
@@ -973,11 +1027,16 @@ needs `std`.
    `mcrs_minecraft_worldgen_aquifer`. In C3 the aquifer crate depends on
    `mcrs_minecraft_worldgen_density`, which still holds the router. It gets a dev-dependency on
    `mcrs_minecraft_worldgen_fixtures` for `tests/it/aquifer.rs`. C4 changes the dependency to
-   `density_router`. Add `RouterBuilder`, `NoiseRouter::sampler`, the general
-   cell bound method and the three replacements of the surface crate: `fill_inputs_of`,
-   `same_inputs` and `unbounded_corners`. Change the surface crate, the generator and their
-   tests to use them. Remove `NoiseRouter::{program, aquifer, beta_noises}`. Make `Compiler`,
-   `NoiseRouter::new` and `CellBounds::new` `pub(crate)`. The accessors
+   `density_router`. Add `RouterBuilder`, `NoiseTerrain`, `NoiseRouter::sampler`,
+   `NoiseRouter::root_cell_bounds`, `NoiseRouter::cell_bounds_of` and the three replacements
+   of the surface crate: `fill_inputs_of`, `same_inputs` and `unbounded_corners`. Delete
+   `build_router` and `build_router_with`. Change the surface crate, `mcrs_minecraft_worldgen`,
+   the generator, `mcrs_minecraft_vanilla_worldgen` and their tests to use them. Remove
+   `NoiseRouter::{program, aquifer, beta_noises}` and the fields `aquifer`, `beta` and
+   `global_fluid`. Make `Compiler`, `NoiseRouter::new` and `CellBounds::new` `pub(crate)`.
+   C3 removes the three baseline lines `field-leak` `NoiseRouter::{aquifer, beta, program}`.
+   C3 is one commit: the section "The router build and the aquifer state of C3" gives the
+   order of the work and the reason. The accessors
    `CellBounds::{inputs, wrappers}` and `NoiseRouter::cell_inputs` stay public in C3, because the
    generator reads the width of the lattice through `cell_inputs` until C4.
 4. **C4, the router.** Move the router files to `mcrs_minecraft_worldgen_density_router`. Add
@@ -1119,7 +1178,8 @@ The code differs from the approved map in four points.
 1. **The beta noises.** `compile.rs:2` and `compile.rs:1097–1120` read `BetaTerrainNoises` and
    `BetaClimateNoises` to make the noises `mcrs:beta/*`. So `beta.rs` cannot move above the
    crate of the compiler. Decided under the standing rules: `beta.rs` stays in the router crate.
-   Only the field `NoiseRouter::beta` goes, and the generator makes its own `BetaTerrainNoises`.
+   The field `NoiseRouter::beta` goes. The build makes the `BetaTerrainNoises` and gives them
+   in the field `beta` of the `NoiseTerrain`.
 2. **The width of the router crate.** With `fluid_status`, `global_fluid` and `aquifer_config`
    in it, the router crate has 16 files. Only the aquifer reads `GlobalFluid`. By determination
    5, `fluid_status` and `global_fluid` move to the aquifer crate. Proposed: `aquifer_config`
@@ -1398,10 +1458,11 @@ questions" now holds one new question.
 
 1. **`beta.rs`**: it stays in the router crate, as proposed. `compile.rs:1097–1120` builds the
    `mcrs:beta/*` noises from it at compile time. A builder parameter makes each caller of
-   `RouterBuilder` carry a Beta concern. `beta.rs` needs only `noise` and `random`. The generator
-   makes its `BetaTerrainNoises` once for each router, beside its plan of the dimension, and
-   not in `apply_beta_surface` (generator `lib.rs:1181`), which runs for each chunk.
-   Decided under the standing rules, as proposed.
+   `RouterBuilder` carry a Beta concern. `beta.rs` needs only `noise` and `random`. The build
+   makes the `BetaTerrainNoises` once for each router and gives them in the `NoiseTerrain`.
+   `apply_beta_surface` (generator `lib.rs:1181`), which runs for each chunk, makes none.
+   Decided under the standing rules. The first answer gave this work to the generator, and
+   the section "The router build and the aquifer state of C3" changes it.
 2. **Aquifer**: give it a crate, `mcrs_minecraft_worldgen_aquifer`, in `crates/rules/worldgen/`.
    It holds `lib`, `aquifer`, `aquifer_cells`, `aquifer_memory`, `fluid_status` and
    `global_fluid`, and depends on the router, the evaluator, `noise`, `numeric`, `chunk` and
@@ -2347,6 +2408,197 @@ The trial has these limits:
   not guard the rule that C1 adds no such method. Review keeps it.
 - The trial does not hold the new test of `ColumnSeeds` over two routers. C1 adds it.
 - Nobody ran a benchmark.
+
+## The router build and the aquifer state of C3
+
+The implementer of C3 stopped on three gaps of the earlier text. This section closes them. It
+changes the sections "Public names of each crate", "Ownership changes", "Caller impact",
+"Migration", "Corrections to the approved map" and answer 1 of "Answers to the open
+questions". Where a review pass says something else about these items, this section is the
+rule.
+
+### The finding
+
+The findings are from commit `afc001d34`, after C1 and C2.
+
+1. The earlier text gave the `CellBounds` of a root to `RouterBuilder`. `CellBounds::new`
+   reads a `Program`. `Compiler::into_program` makes the `Program` and removes the nodes that
+   no root reads, so the node ids change. The builder has no `Program` before the build, and
+   nothing is left of the builder after it.
+2. The earlier text said that the build gives the router and the `AquiferConfig`. It did not
+   say what `build_router_and_material` and `build_dimension_router` give. With the
+   `MaterialProgram`, they give three values, and a tuple of three values is not allowed.
+3. The earlier text put the `AquiferConfig`, the `GlobalFluid` and the beta noises "beside
+   the plan of the dimension". Four generator types hold an `Arc<NoiseRouter>`:
+   `PlannedGenerator`, `GeneratorSetup`, `FillContext` and `StructureIndex`. A second value
+   beside the router needs a new `Arc` in each of them, and a new `Arc` is not allowed.
+   It also adds a parameter to each function on a fluid path. `apply_beta_surface` has seven
+   parameters, which is the limit. `fill_blocks`, `fill_column_dense_any` and `base_height`
+   are above the limit already.
+
+### The shape
+
+One record is the answer to gaps 2 and 3. `RouterBuilder::build` gives a `NoiseTerrain`: the
+router, the `AquiferConfig` and the beta noises. Each of the three is a product of one build
+from one settings value and one seed. The record is in `noise_terrain.rs` of the crate that
+holds the router. Each field is public, and the record has no method and no invariant of its
+own.
+
+Each user keeps the record whole or takes the field `router`:
+
+- The surface crate makes the builder, adds its roots, and calls `build`.
+  `build_router_and_material` keeps its seven parameters. It gives the pair of a
+  `NoiseTerrain` and a `MaterialProgram`: the pair of today, with the terrain in place of
+  the router. It sets `default_block_state` on the field `router`, as today.
+- `build_dimension_router` and the generator function `routers::build_router` give the same
+  pair. They keep their parameters.
+- The generator puts the terrain in the `Arc` that holds the router today. The section
+  "Ownership changes" gives the four types and the rule for a function parameter.
+  `dimension_plan.rs` calls `compile_jit` on the field `router` before it makes the `Arc`.
+- The aquifer functions take the terrain. `FluidField::new` makes the `GlobalFluid` from
+  three values of the router. That is four integers for each `FluidField`, so no type keeps
+  the value.
+- The builder of the surface crate (`compile.rs:462–463`) holds one `&mut RouterBuilder` in
+  place of its `Compiler` and its root list.
+
+Gap 1 has its own answer. `NoiseRouter::root_cell_bounds(root)` gives the `CellBounds` of a
+root after the build. The surface crate has a step after the build already: it fills
+`vein_bounds` and `vein_grids` there (`compile.rs:356–368`). So that step calls the router in
+place of `CellBounds::new`, and its order does not change.
+
+These are the public items that C3 adds or changes:
+
+| Item | Signature |
+|-|-|
+| `RouterBuilder::new` | `(settings, registry, noises, seed: u64, build: RouterBuild, blocks: RouterBlocks) -> Result<RouterBuilder<'a>, CompileError>` |
+| `RouterBuilder::add_root` | `(&mut self, holder: &DensityFunctionHolder) -> Result<usize, CompileError>` |
+| `RouterBuilder::noise_sampler` | `(&mut self, holder: &NoiseHolder) -> Result<SamplerId, CompileError>` |
+| `RouterBuilder::hashed_random` | `(&self, name: &str) -> RandomSource` |
+| `RouterBuilder::positional_random` | `(&self) -> RandomSource` |
+| `RouterBuilder::build` | `(self) -> Result<NoiseTerrain, CompileError>` |
+| `NoiseTerrain` | `{ pub router: NoiseRouter, pub aquifer: Option<AquiferConfig>, pub beta: Option<BetaTerrainNoises> }` |
+| `NoiseRouter::root_cell_bounds` | `(&self, root: usize) -> CellBounds` |
+| `NoiseRouter::cell_bounds_of` | `(&self, bounds: &CellBounds, corners: &[Interval], min: IVec3, max: IVec3, terms: &mut Vec<Interval>) -> Option<Interval>` |
+| `NoiseRouter::sampler` | `(&self, sampler: SamplerId) -> Option<&NoiseStack<Octave>>` |
+| `FluidField::new` | `(terrain: &'a NoiseTerrain, levels: &mut AquiferMemory, cells: &'a mut AquiferCells, min: IVec3, max: IVec3) -> FluidField<'a>` |
+| `AquiferCells::cover` | `(&mut self, terrain: &NoiseTerrain, min: IVec3, max: IVec3)` |
+| `point_barrier` | `(terrain: &'a NoiseTerrain, ws: &'a mut Workspace) -> impl FnMut(i32, i32, i32) -> f64 + 'a` |
+| `MaterialProgram::noise`, `MaterialProgram::surface_noise_sampler` | `router: &'p NoiseRouter` in place of `density: &'p Program`; the other parameters and the result of today |
+| `build_router_and_material`, `build_dimension_router` | the parameters of today; `Result<(NoiseTerrain, MaterialProgram), CompileError>` |
+
+These generator functions take the terrain in place of the router: `base_column`,
+`base_height`, `generate_column`, `fill_column_dense_any`, `column_fluid_field`,
+`cover_fill_group`, `volume_barrier`, `apply_beta_surface` and `TerrainCarving::new`. Each
+caller of one of them follows the rule of the section "Ownership changes". `fill_blocks` is
+such a caller.
+
+The private functions `eroded_badlands`, `frozen_ocean` and `noise_2d` of generator
+`surface.rs` take `&NoiseRouter` in place of `&Program`.
+
+These callers build a router today, and each changes to `RouterBuilder`:
+
+- `tests/it/aquifer.rs:31` and `tests/it/vanilla_parity.rs:123` of the density crate;
+- surface `compile.rs:342`, and through `build_router_and_material`: surface `compile.rs:903`,
+  `1133`, `1208`, `eval.rs:1865` and `tests/it/cell_bounds.rs:53`;
+- surface `tests/it/cell_bounds.rs:34`;
+- `mcrs_minecraft_worldgen` `router.rs:72` and `tests/it/dimension_router_set.rs:24`;
+- generator `routers.rs:23`, `dimension_plan.rs:220`, `tests/support.rs:56`, `97` and `136`,
+  and `tests/biome/multi_noise_biomes.rs:543`;
+- `tests/it/world/worldgen_y_range_clamp.rs:35` of `mcrs_minecraft_server`.
+
+A test helper that gives a router to a fluid path gives the `NoiseTerrain`. A test that needs
+only the router takes the field `router` from the result of `build`.
+
+### What other code no longer knows
+
+A record with public fields can hide a getter under a new name. This list shows that the
+record does not:
+
+- No code outside the router names `Program`. Each read goes through a router method.
+- No type holds a `GlobalFluid`. `FluidField` makes it and is its only reader.
+- `NoiseRouter` holds only state that its own methods read. It has no field for the aquifer
+  and none for the Beta surface.
+- The `AquiferConfig` has two readers: the aquifer crate, and `volume_barrier` of the
+  generator for the barrier root. The beta noises have one reader, `apply_beta_surface`.
+- `NoiseTerrain` has no private state, so it has no state that a field can leak.
+
+### Rejected shapes
+
+- **A tuple from the build.** A pair from `RouterBuilder::build` makes a triple in the two
+  functions that add the `MaterialProgram`. The rule for a returned tuple forbids the triple.
+- **One value in the generator, beside the router.** It needs a new `Arc` in four types. It
+  adds a parameter to nine functions and to their callers. Finding 3 names the function at
+  the limit of seven and the three functions above it.
+- **A generator record of the router and the two values.** The build still gives two
+  values, so it needs a record too. Then one product has two record types.
+- **Public fields `aquifer` and `beta` on `NoiseRouter`.** The router then holds state that
+  no method of it reads. The trial below shows that the lint reports such a field too.
+- **A wrapper with `Deref` to the router.** It gives a second public path to each router
+  method.
+- **Bounds from the builder, asked before the build.** The builder then keeps a list of
+  the roots that need bounds, and `build` gives one more value.
+- **The compile of the aquifer roots in the aquifer crate.** The surface crate builds the
+  router, and it is a `data` crate. It cannot call a `rules` crate.
+- **A `GlobalFluid` that the generator makes and keeps.** It is a derived value, and its
+  three inputs are fields of the router.
+- **Beta noises that the generator makes.** Each place that makes a terrain then needs the
+  settings and the seed, and the test fixtures are such places. The build has both. The
+  build takes no parameter for them, so no caller of `RouterBuilder` gets a Beta concern.
+- **`root_cell_bounds` with an `Option`.** The surface crate has no error for a root that
+  it added itself. `fill_roots` and `Program::root_node` read node 0 for an index outside
+  the program, and the new method follows them. So the evaluator gets no new public item.
+
+### The commit
+
+C3 stays one commit, and it does not split in C3a and C3b.
+
+- The aquifer files read `pub(crate)` fields of the router. So the change of the router must
+  come before the move of the files.
+- The change of the router adds `router_builder.rs` and `noise_terrain.rs`. `src/` of the
+  density crate has 50 entries at `afc001d34`. A commit that adds a file to such a crate
+  removes one too. A commit with only the change of the router adds two files and removes
+  none.
+- The whole of C3 adds these two files and moves five out: `aquifer.rs`,
+  `aquifer_cells.rs`, `aquifer_memory.rs`, `fluid_status.rs` and `global_fluid.rs`. It ends
+  with 47 entries.
+- The rule that splits a pull request across crate groups does not apply. The commits of
+  this RFD are commits on one branch, and no pull request comes from this RFD now.
+
+The implementer does the work in this order and builds after each step:
+
+1. Add `RouterBuilder`, `NoiseTerrain` and the router methods. Change the aquifer files in
+   place. Remove the fields and the accessors.
+2. Change the surface crate, `mcrs_minecraft_worldgen`, the generator,
+   `mcrs_minecraft_vanilla_worldgen`, `worldgen_preview` and the tests.
+3. Move the five aquifer files and `tests/it/aquifer.rs` to the new crate. This step changes
+   imports only, and it makes `GlobalFluid` `pub(crate)`.
+
+### The trial
+
+The trial ran on the real crates at `afc001d34`, with step 1 of the list above in the density
+crate. The lint commands ran at the root of the workspace.
+
+| Command | Result |
+|-|-|
+| `deslop-please --lang rust --target x86_64-unknown-linux-gnu --update-allow <file>`, before and after | 162 entries before, 159 after; the one difference is that the three `field-leak` lines of `NoiseRouter` go |
+| the same with `--all-features` | 170 entries before, 167 after; the same one difference |
+| `cargo check -p mcrs_minecraft_worldgen_density --lib`, with the lint driver, with and without `--all-features` | builds, and no diagnostic |
+| control: the field `aquifer` of `NoiseRouter` becomes `pub`, and nothing else changes | the three `field-leak` lines stay |
+
+The trial has these limits:
+
+- Only the library of the density crate was built. The surface crate, the generator and the
+  tests were not. In the generator, `volume_barrier` and `apply_beta_surface` got the
+  terrain, so that the lint saw a read of each public field from a second crate. Each call
+  of `NoiseRouter::program` outside the density crate was removed as text.
+- The aquifer files were in the density crate. Nobody ran the lint on the new crate with this
+  shape. The earlier experiment on that crate gave no finding, and this shape adds no file
+  and no type to it.
+- `deslop-please` does not count parameters. The driver does, and it ran on the density crate
+  only. By count, the largest new function is `RouterBuilder::new` with six parameters, and
+  no function of another crate gets a parameter.
+- In the trial, `root_cell_bounds` gave an `Option`. The shape above gives the `CellBounds`.
+- Nobody ran a test or a benchmark.
 
 ## References
 
