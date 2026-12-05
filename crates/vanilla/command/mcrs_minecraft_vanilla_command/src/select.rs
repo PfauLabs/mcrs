@@ -125,7 +125,7 @@ fn select_if_present<'c>(
     match selector.target {
         Target::Kind(SelectorKind::SelfEntity) => {}
         Target::Uuid(uuid) => {
-            candidates.extend(targets.players().iter().map(EntityView::Player));
+            candidates.extend(targets.players().map(EntityView::Player));
             candidates.extend(
                 context
                     .lookup()
@@ -134,10 +134,10 @@ fn select_if_present<'c>(
             );
         }
         Target::Name(_) => {
-            candidates.extend(targets.players().iter().map(EntityView::Player));
+            candidates.extend(targets.players().map(EntityView::Player));
         }
         Target::Kind(_) => {
-            candidates.extend(targets.players().iter().map(EntityView::Player));
+            candidates.extend(targets.players().map(EntityView::Player));
             if selector.includes_entities() {
                 candidates.extend(
                     context

@@ -1482,7 +1482,6 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
         let event = event.event_mut();
         event.cancelled = targets
             .players()
-            .iter()
             .any(|player| player.entity == Some(event.player()));
     }
     let mut server = start();

@@ -19,8 +19,24 @@ impl CommandTargets {
         &self.dimensions
     }
 
-    pub fn players(&self) -> &[PlayerEntry] {
-        &self.players
+    pub fn players(&self) -> impl ExactSizeIterator<Item = &PlayerEntry> + Clone {
+        self.players.iter()
+    }
+
+    #[must_use]
+    pub fn player_count(&self) -> usize {
+        self.players.len()
+    }
+
+    pub fn player_named(&self, name: &str) -> Option<&PlayerEntry> {
+        self.players
+            .iter()
+            .find(|player| player.name == name)
+            .or_else(|| {
+                self.players
+                    .iter()
+                    .find(|player| player.name.eq_ignore_ascii_case(name))
+            })
     }
 
     pub fn dimension_of(&self, label: Entity) -> Option<usize> {
@@ -120,7 +136,7 @@ mod tests {
                 player(2, 1, Some(20)),
             ],
         );
-        let sessions: Vec<u64> = targets.players().iter().map(|p| p.session.0).collect();
+        let sessions: Vec<u64> = targets.players().map(|p| p.session.0).collect();
         assert_eq!(sessions, [1, 2, 3]);
         let expected = [(1, 0, None), (2, 1, Some(20)), (3, 1, Some(30))];
         for (session, dimension, entity) in expected {

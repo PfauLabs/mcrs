@@ -61,15 +61,7 @@ pub(crate) fn apply(worlds: &mut Worlds, edit: EditWhitelist) {
 }
 
 fn profile(targets: &CommandTargets, name: &str) -> WhitelistEntry {
-    let players = targets.players();
-    let online = players
-        .iter()
-        .find(|player| player.name == name)
-        .or_else(|| {
-            players
-                .iter()
-                .find(|player| player.name.eq_ignore_ascii_case(name))
-        });
+    let online = targets.player_named(name);
     match online {
         Some(player) => WhitelistEntry {
             uuid: player.uuid,

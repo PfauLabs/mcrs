@@ -51,15 +51,7 @@ pub(crate) fn apply(worlds: &mut Worlds, edit: EditOps) {
 }
 
 fn profile(targets: &CommandTargets, ops: &OpList, name: &str) -> OpListEntry {
-    let players = targets.players();
-    let online = players
-        .iter()
-        .find(|player| player.name == name)
-        .or_else(|| {
-            players
-                .iter()
-                .find(|player| player.name.eq_ignore_ascii_case(name))
-        });
+    let online = targets.player_named(name);
     if let Some(player) = online {
         return OpListEntry::owner(player.uuid, player.name.clone());
     }

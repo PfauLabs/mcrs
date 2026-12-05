@@ -58,16 +58,21 @@ fn name_and_uuid(player: &PlayerEntry) -> Text {
     )
 }
 
-fn name_list(players: &[PlayerEntry], branch: Branch) -> Text {
+fn name_list<'a>(
+    mut players: impl ExactSizeIterator<Item = &'a PlayerEntry>,
+    branch: Branch,
+) -> Text {
     let entry = match branch {
         Branch::Names => name,
         Branch::Uuids => name_and_uuid,
     };
-    if let [player] = players {
+    if players.len() == 1
+        && let Some(player) = players.next()
+    {
         return entry(player);
     }
     let mut text = Text::text("");
-    for (index, player) in players.iter().enumerate() {
+    for (index, player) in players.enumerate() {
         if index > 0 {
             text = text.add_child(", ".color(Color::GRAY));
         }
@@ -82,8 +87,7 @@ pub(crate) fn run(
     limits: Option<Res<JoinLimits>>,
     mut output: CommandOutput,
 ) -> CommandResult {
-    let players = targets.players();
-    let count = i32::try_from(players.len()).unwrap_or(i32::MAX);
+    let count = i32::try_from(targets.player_count()).unwrap_or(i32::MAX);
     let limit = limits
         .map_or(JoinLimits::default(), |limits| *limits)
         .max_players;
@@ -95,7 +99,7 @@ pub(crate) fn run(
             vec![
                 TranslateArg::from(count),
                 TranslateArg::from(limit),
-                TranslateArg::Text(name_list(players, call.branch)),
+                TranslateArg::Text(name_list(targets.players(), call.branch)),
             ],
         ),
         Feedback::Source,

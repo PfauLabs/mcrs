@@ -74,15 +74,7 @@ pub(crate) fn apply(worlds: &mut Worlds, edit: EditBans) {
 }
 
 fn online_or_offline(targets: &CommandTargets, name: &str) -> (Uuid, String) {
-    let players = targets.players();
-    let online = players
-        .iter()
-        .find(|player| player.name == name)
-        .or_else(|| {
-            players
-                .iter()
-                .find(|player| player.name.eq_ignore_ascii_case(name))
-        });
+    let online = targets.player_named(name);
     match online {
         Some(player) => (player.uuid, player.name.clone()),
         None => (offline_player_uuid(name), name.to_owned()),

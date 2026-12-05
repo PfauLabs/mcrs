@@ -26,7 +26,6 @@ pub fn broadcast_to_operators(
     };
     let operators: SmallVec<[PlayerSession; 8]> = targets
         .players()
-        .iter()
         .filter(|player| player.session != broadcast.source && ops.get(&player.uuid).is_some())
         .map(|player| player.session)
         .collect();

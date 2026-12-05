@@ -124,10 +124,7 @@ impl Lookup for VanillaWorld<'_, '_> {
     }
 
     fn player_names(&self) -> impl Iterator<Item = &str> {
-        self.targets
-            .players()
-            .iter()
-            .map(|player| player.name.as_str())
+        self.targets.players().map(|player| player.name.as_str())
     }
 
     fn banned_names(&self) -> impl Iterator<Item = &str> {
