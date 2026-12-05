@@ -2,7 +2,9 @@ use bevy::math::IRect;
 use bevy::math::IVec2;
 use bevy::prelude::Resource;
 use mcrs_minecraft_client_widget::EditBox;
+use mcrs_minecraft_client_widget::EditBoxFrame;
 use mcrs_minecraft_client_widget::EditBoxLook;
+use mcrs_minecraft_client_widget::EditBoxPart;
 use mcrs_minecraft_client_widget::LengthUnit;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_gui_screen::FigurePlacement;
@@ -154,8 +156,17 @@ impl CreativeScreenState {
     }
 
     #[must_use]
-    pub fn search_box(&self) -> &EditBox {
-        &self.search
+    pub fn next_blink_ms(&self, now_ms: u64) -> Option<u64> {
+        self.search.next_blink_ms(now_ms)
+    }
+
+    pub(crate) fn draw_search<'a, H>(
+        &'a self,
+        frame: EditBoxFrame<'a, H>,
+        width: &impl Fn(&str) -> i32,
+        out: &mut impl FnMut(EditBoxPart<'a, H>),
+    ) {
+        self.search.draw(frame, width, &[], out);
     }
 
     #[must_use]

@@ -107,7 +107,7 @@ pub(crate) fn draw_creative_screen(
     };
     creative_screen(&frame, &icons, &text_tooltip, layer, request);
     if creative.selected_tab().kind == CreativeTabKind::Search
-        && let Some(at) = creative.search_box().next_blink_ms(now_ms)
+        && let Some(at) = creative.next_blink_ms(now_ms)
     {
         layer.redraw_at(at);
     }
@@ -214,12 +214,10 @@ fn creative_screen(
         });
     }
     if tab.kind == CreativeTabKind::Search {
-        edit_box_draw::draw_edit_box_in(
+        state.draw_search(
             EditBoxFrame::new(offset(window, CreativeGeometry::SEARCH_BOX), frame.now_ms),
-            state.search_box(),
-            frame.atlas,
-            frame.font,
-            &mut out,
+            &|text| frame.font.str_width(text),
+            &mut |part| edit_box_draw::draw_edit_box_part(frame.atlas, frame.font, part, &mut out),
         );
     }
     let len = state.content(frame.content).len();

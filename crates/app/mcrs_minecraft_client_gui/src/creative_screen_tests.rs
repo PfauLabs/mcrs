@@ -354,7 +354,7 @@ fn a_selection_resets_the_scroll_and_the_search_text() {
             row.name
         );
         assert_eq!(
-            state.search_box().text(),
+            state.search_text(),
             row.text,
             "{}: the search text",
             row.name
@@ -467,8 +467,7 @@ fn a_search_key_keeps_the_caret_in_view_and_copies_only_a_selection() {
                 .or(copied.take());
             });
         }
-        let search = state.search_box();
-        assert_eq!(search.text(), row.text, "{}: the search text", row.name);
+        assert_eq!(state.search_text(), row.text, "{}: the search text", row.name);
         assert_eq!(
             copied.as_deref(),
             row.copied,
@@ -476,10 +475,9 @@ fn a_search_key_keeps_the_caret_in_view_and_copies_only_a_selection() {
             row.name
         );
         let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
-        search.draw(
+        state.draw_search(
             EditBoxFrame::new(CreativeGeometry::SEARCH_BOX, 0),
             &width,
-            &[],
             &mut |part| parts.push(part),
         );
         let shown = parts
@@ -506,10 +504,9 @@ fn the_search_caret_blinks_from_the_time_that_the_search_got_the_focus() {
     let width = |text: &str| 6 * i32::try_from(text.chars().count()).unwrap();
     let shows = |now_ms: u64| {
         let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
-        state.search_box().draw(
+        state.draw_search(
             EditBoxFrame::new(CreativeGeometry::SEARCH_BOX, now_ms),
             &width,
-            &[],
             &mut |part| parts.push(part),
         );
         parts.iter().any(|part| {

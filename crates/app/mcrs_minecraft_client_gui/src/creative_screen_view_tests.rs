@@ -440,21 +440,21 @@ fn the_open_clears_the_search_and_the_scroll_and_keeps_the_tab() {
     });
     draw(&mut app);
     let state = &app.world().resource::<CreativeScreenState>();
-    assert_eq!(state.search_box().text(), "st", "no open while hidden");
+    assert_eq!(state.search_text(), "st", "no open while hidden");
     assert!(state.scroll() > 0.0, "the search result scrolls");
 
     open_creative(app.world_mut());
     draw(&mut app);
     let state = &app.world().resource::<CreativeScreenState>();
     assert_eq!(state.selected().index(), SEARCH, "the open keeps the tab");
-    assert_eq!(state.search_box().text(), "", "the open clears the search");
+    assert_eq!(state.search_text(), "", "the open clears the search");
     assert_eq!(state.scroll(), 0.0, "the open resets the scroll");
 
     creative(&mut app, type_and_scroll);
     draw(&mut app);
     let state = &app.world().resource::<CreativeScreenState>();
     assert_eq!(
-        state.search_box().text(),
+        state.search_text(),
         "st",
         "a frame of a shown screen is not an open"
     );
@@ -464,7 +464,7 @@ fn the_open_clears_the_search_and_the_scroll_and_keeps_the_tab() {
     open_creative(app.world_mut());
     draw(&mut app);
     let state = &app.world().resource::<CreativeScreenState>();
-    assert_eq!(state.search_box().text(), "", "each open clears the search");
+    assert_eq!(state.search_text(), "", "each open clears the search");
 }
 
 #[test]
