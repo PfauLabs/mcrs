@@ -124,13 +124,12 @@ fn entry(variant: &Variant) -> VariantEntry {
 #[test]
 fn block_models_agree_with_the_reference_client() {
     let artefact: ModelsArtefact = serde_json::from_str(&fixture("block_models").text()).unwrap();
-    let mut models = BlockModels::new(client_pack());
-    selected_parts_agree(&artefact, &mut models);
-    chosen_variants_agree(&artefact, &mut models);
+    selected_parts_agree(&artefact, BlockModels::new(client_pack()));
+    chosen_variants_agree(&artefact, &mut BlockModels::new(client_pack()));
     merged_models_agree(&artefact);
 }
 
-fn selected_parts_agree(artefact: &ModelsArtefact, models: &mut BlockModels<'_>) {
+fn selected_parts_agree(artefact: &ModelsArtefact, mut models: BlockModels<'_>) {
     let mut failures = Vec::new();
     for block in &artefact.blocks {
         let table = properties(block);
@@ -159,7 +158,7 @@ fn selected_parts_agree(artefact: &ModelsArtefact, models: &mut BlockModels<'_>)
         "{} states disagree, first {:?}; content errors {:?}",
         failures.len(),
         &failures[..failures.len().min(5)],
-        models.take_errors()
+        models.finish()
     );
 }
 

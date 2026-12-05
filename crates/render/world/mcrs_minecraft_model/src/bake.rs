@@ -130,9 +130,10 @@ impl<'a> BlockModels<'a> {
         self.resolver.resolve(model).ambient_occlusion
     }
 
-    pub fn take_errors(&mut self) -> Vec<ContentError> {
-        let mut errors = std::mem::take(&mut self.errors);
-        errors.extend(self.resolver.take_errors());
+    #[must_use]
+    pub fn finish(self) -> Vec<ContentError> {
+        let mut errors = self.errors;
+        errors.extend(self.resolver.finish());
         errors
     }
 

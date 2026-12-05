@@ -75,12 +75,9 @@ pub fn extend(
             }),
         }
     }
-    catalog.failures.extend(
-        models
-            .take_errors()
-            .into_iter()
-            .map(CatalogFailure::Content),
-    );
+    catalog
+        .failures
+        .extend(models.finish().into_iter().map(CatalogFailure::Content));
     assert!(
         catalog.sprites.arrays().len() <= MAX_SPRITE_ARRAYS,
         "the pack fills {} texture arrays, but the shaders bind only {MAX_SPRITE_ARRAYS}",

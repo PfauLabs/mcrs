@@ -102,12 +102,8 @@ impl<'a> ModelResolver<'a> {
     }
 
     #[must_use]
-    pub fn errors(&self) -> &[ContentError] {
-        &self.errors
-    }
-
-    pub fn take_errors(&mut self) -> Vec<ContentError> {
-        std::mem::take(&mut self.errors)
+    pub fn finish(self) -> Vec<ContentError> {
+        self.errors
     }
 
     pub fn resolve(&mut self, id: &str) -> &MergedModel {
