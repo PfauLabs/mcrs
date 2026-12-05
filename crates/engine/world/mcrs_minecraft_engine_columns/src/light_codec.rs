@@ -341,13 +341,16 @@ mod tests {
         let mut nibbles = LightNibbles::zeros();
         nibbles.set(1, 2, 3, 0xB);
         let dense = LightStorage::Dense(Arc::new(nibbles.clone()));
+        let nibble_chunk = LightChunk(*nibbles.0);
+        let full_chunk = LightChunk([0xFF; 2048]);
+        let three_chunk = LightChunk([0x33; 2048]);
         let mut cases = vec![
             (
                 true,
                 2,
                 LightLayer::Block,
                 dense,
-                Some(RowLight::Filled(LightChunk(*nibbles.0))),
+                Some(RowLight::Filled(&nibble_chunk)),
             ),
             (
                 true,
@@ -361,7 +364,7 @@ mod tests {
                 1,
                 LightLayer::Sky,
                 LightStorage::Uniform(0xF),
-                Some(RowLight::Filled(LightChunk([0xFF; 2048]))),
+                Some(RowLight::Filled(&full_chunk)),
             ),
             (false, 2, LightLayer::Sky, LightStorage::Uniform(0xF), None),
         ];
@@ -371,7 +374,7 @@ mod tests {
                 index,
                 LightLayer::Block,
                 LightStorage::Uniform(0x3),
-                Some(RowLight::Filled(LightChunk([0x33; 2048]))),
+                Some(RowLight::Filled(&three_chunk)),
             ));
         }
 
@@ -385,13 +388,17 @@ mod tests {
                 LightLayer::Block => build_delta_light_data(0, has_sky, &mut changed, &mut []),
                 LightLayer::Sky => build_delta_light_data(0, has_sky, &mut [], &mut changed),
             };
-            let unpacked = unpack_light_data(&data, ROWS).expect("delta round-trips");
-            let (rows, arrays) = match layer {
-                LightLayer::Block => (&unpacked.block, data.block_light_arrays.len()),
-                LightLayer::Sky => (&unpacked.sky, data.sky_light_arrays.len()),
+            let arrays = match layer {
+                LightLayer::Block => data.block_light_arrays.len(),
+                LightLayer::Sky => data.sky_light_arrays.len(),
             };
-            let filled = rows
-                .iter()
+            let unpacked = unpack_light_data(data, ROWS).expect("delta round-trips");
+            let filled = unpacked
+                .rows()
+                .map(|[sky, block]| match layer {
+                    LightLayer::Block => block,
+                    LightLayer::Sky => sky,
+                })
                 .filter(|row| matches!(row, RowLight::Filled(_)))
                 .count();
             assert_eq!(arrays, filled, "{what}: one array per filled row");
@@ -401,22 +408,19 @@ mod tests {
                 continue;
             };
             let changed_row = index + 1;
-            for row in 0..ROWS {
-                let block_expected = if layer == LightLayer::Block && row == changed_row {
-                    &expected
-                } else {
-                    &RowLight::Unchanged
+            for (row, [sky, block]) in unpacked.rows().enumerate() {
+                let (sky_expected, block_expected) = match layer {
+                    LightLayer::Block => (RowLight::Unchanged, expected),
+                    LightLayer::Sky => (expected, RowLight::Unchanged),
                 };
-                let sky_expected = if layer == LightLayer::Sky && row == changed_row {
-                    &expected
+                let unchanged = RowLight::Unchanged;
+                let (sky_expected, block_expected) = if row == changed_row {
+                    (sky_expected, block_expected)
                 } else {
-                    &RowLight::Unchanged
+                    (unchanged, unchanged)
                 };
-                assert_eq!(
-                    &unpacked.block[row], block_expected,
-                    "{what}: block row {row}"
-                );
-                assert_eq!(&unpacked.sky[row], sky_expected, "{what}: sky row {row}");
+                assert_eq!(block, block_expected, "{what}: block row {row}");
+                assert_eq!(sky, sky_expected, "{what}: sky row {row}");
             }
         }
     }
