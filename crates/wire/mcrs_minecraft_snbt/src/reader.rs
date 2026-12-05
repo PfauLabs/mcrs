@@ -3,8 +3,11 @@ use core::ops::Range;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 use crate::build::{ArrayKind, Build, Scalar};
+use crate::error::IntegerType;
 use crate::error::{SnbtError, SnbtErrorKind};
-use crate::number::array_element;
+use crate::number::{
+    Exponent, FloatParts, IntLiteral, Signedness, Suffix, array_element, float_value, integer_value,
+};
 use crate::text::{
     ESCAPE_LETTERS, StrText, char_by_name, hex_digits, hex_length, is_high_surrogate,
     is_low_surrogate, is_name_char, is_number_start, is_unquoted, is_whitespace, simple_escape,
@@ -416,6 +419,187 @@ impl<'a, B: Build> Reader<'a, B> {
                     arguments,
                 },
             ),
+        }
+    }
+}
+
+impl<'a, B: Build> Reader<'a, B> {
+    fn run(&mut self, accept: fn(char) -> bool, empty: SnbtErrorKind) -> ReadResult<&'a str> {
+        let start = self.pos;
+        self.skip_whitespace();
+        let at = self.pos;
+        let rest = self.rest();
+        let length = rest
+            .find(|c: char| !(c == '_' || accept(c)))
+            .unwrap_or(rest.len());
+        let run = rest.get(..length).unwrap_or_default();
+        let kind = if run.is_empty() {
+            empty
+        } else if run.starts_with('_') || run.ends_with('_') {
+            SnbtErrorKind::UnderscoreNotAllowed
+        } else {
+            self.pos = at + length;
+            return Ok(run);
+        };
+        self.pos = start;
+        self.fail(at, kind)
+    }
+
+    fn decimal(&mut self) -> ReadResult<&'a str> {
+        self.run(
+            |c| c.is_ascii_digit(),
+            SnbtErrorKind::ExpectedDecimalNumeral,
+        )
+    }
+
+    fn sign(&mut self) -> ReadResult<bool> {
+        Ok(self.opt(|r| r.first_token(&["+", "-"]))? == Some('-'))
+    }
+
+    fn exponent(&mut self) -> ReadResult<Exponent<'a>> {
+        self.token("e|E")?;
+        let negative = self.sign()?;
+        Ok(Exponent {
+            negative,
+            digits: self.decimal()?,
+        })
+    }
+
+    fn float_suffix(&mut self) -> ReadResult<bool> {
+        Ok(self
+            .first_token(&["f|F", "d|D"])?
+            .eq_ignore_ascii_case(&'f'))
+    }
+
+    fn float_tail(
+        &mut self,
+        whole: Option<&'a str>,
+        fraction: Option<&'a str>,
+    ) -> ReadResult<FloatParts<'a>> {
+        let exponent = self.opt(Self::exponent)?;
+        let float = self.opt(Self::float_suffix)? == Some(true);
+        Ok(FloatParts {
+            whole,
+            fraction,
+            exponent,
+            float,
+        })
+    }
+
+    fn float_body(&mut self) -> ReadResult<FloatParts<'a>> {
+        let start = self.pos;
+        if let Some(whole) = self.opt(Self::decimal)?
+            && self.opt(|r| r.token("."))?.is_some()
+        {
+            let fraction = self.opt(Self::decimal)?;
+            return self.float_tail(Some(whole), fraction);
+        }
+        self.pos = start;
+        if self.opt(|r| r.token("."))?.is_some() {
+            let fraction = self.decimal()?;
+            return self.float_tail(None, Some(fraction));
+        }
+        self.pos = start;
+        let whole = self.decimal()?;
+        let exponent = self.opt(Self::exponent)?;
+        let float = if exponent.is_some() {
+            self.opt(Self::float_suffix)? == Some(true)
+        } else {
+            self.float_suffix()?
+        };
+        Ok(FloatParts {
+            whole: Some(whole),
+            fraction: None,
+            exponent,
+            float,
+        })
+    }
+
+    pub(crate) fn float(&mut self) -> ReadResult<(B::Value, Shape<'a>)> {
+        let negative = self.sign()?;
+        let parts = self.float_body()?;
+        match float_value(negative, &parts) {
+            Some((scalar, nonzero)) => Ok((self.build.scalar(scalar), Shape::Number { nonzero })),
+            None => self.fail(self.pos, SnbtErrorKind::InfinityNotAllowed),
+        }
+    }
+
+    fn type_letter(&mut self) -> ReadResult<IntegerType> {
+        Ok(match self.first_token(&["b|B", "s|S", "i|I", "l|L"])? {
+            'b' | 'B' => IntegerType::Byte,
+            's' | 'S' => IntegerType::Short,
+            'i' | 'I' => IntegerType::Int,
+            _ => IntegerType::Long,
+        })
+    }
+
+    fn integer_suffix(&mut self) -> ReadResult<Option<Suffix>> {
+        for (mark, signedness) in [("u|U", Signedness::Unsigned), ("s|S", Signedness::Signed)] {
+            let start = self.pos;
+            if self.opt(|r| r.token(mark))?.is_some() {
+                if let Some(ty) = self.opt(Self::type_letter)? {
+                    return Ok(Some(Suffix {
+                        signedness: Some(signedness),
+                        ty,
+                    }));
+                }
+                self.pos = start;
+            }
+        }
+        Ok(self.opt(Self::type_letter)?.map(|ty| Suffix {
+            signedness: None,
+            ty,
+        }))
+    }
+
+    fn after_zero(&mut self) -> ReadResult<(u32, &'a str)> {
+        if self.opt(|r| r.token("x|X"))?.is_some() {
+            return Ok((
+                16,
+                self.run(|c| c.is_ascii_hexdigit(), SnbtErrorKind::ExpectedHexNumeral)?,
+            ));
+        }
+        let binary = self.opt(|r| {
+            r.token("b|B")?;
+            r.run(
+                |c| matches!(c, '0' | '1'),
+                SnbtErrorKind::ExpectedBinaryNumeral,
+            )
+        })?;
+        if let Some(digits) = binary {
+            return Ok((2, digits));
+        }
+        if self.opt(Self::decimal)?.is_some() {
+            return self.fail(self.pos, SnbtErrorKind::LeadingZeroNotAllowed);
+        }
+        Ok((10, "0"))
+    }
+
+    pub(crate) fn integer(&mut self) -> ReadResult<IntLiteral<'a>> {
+        self.skip_whitespace();
+        let body = self.pos;
+        let negative = self.sign()?;
+        let (radix, digits) = if self.opt(|r| r.token("0"))?.is_some() {
+            self.after_zero()?
+        } else {
+            (10, self.decimal()?)
+        };
+        let suffix = self.integer_suffix()?;
+        Ok(IntLiteral {
+            negative,
+            radix,
+            digits,
+            suffix,
+            start: body,
+            end: self.pos,
+        })
+    }
+
+    pub(crate) fn check_integer(&mut self, literal: IntLiteral<'a>) -> ReadResult<(Scalar, bool)> {
+        let ty = literal.suffix.map_or(IntegerType::Int, |suffix| suffix.ty);
+        match integer_value(literal, ty) {
+            Ok(value) => Ok((Scalar::integer(ty, value), value != 0)),
+            Err(kind) => self.fail(self.pos, kind),
         }
     }
 }
