@@ -1,31 +1,31 @@
 use crate::cell_geometry::CellGeometry;
+use crate::cell_kernel::CellKernel;
+use crate::density_node::NodeId;
+use crate::program::{Gather, Program, Workspace};
+use core::num::NonZeroUsize;
+use core::ops::Range;
+use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 
 #[derive(Default)]
-pub(crate) struct JitScratch {
+pub struct JitScratch {
+    plane: Option<SampleGrid>,
     xz: Vec<f32>,
     scratch: Vec<f32>,
     out: Vec<f32>,
     column_xz: Vec<f64>,
 }
 
-pub(crate) struct KernelBuffers<'s> {
-    pub(crate) xz_inputs: &'s [f32],
-    pub(crate) scratch: &'s mut [f32],
-    pub(crate) out: &'s mut [f32],
-    pub(crate) column_xz: &'s [f64],
-}
-
 impl JitScratch {
-    pub(crate) fn xz_inputs(&mut self, len: usize) -> &mut [f32] {
-        self.xz.clear();
-        self.xz.resize(len, 0.0);
-        &mut self.xz
-    }
-
     pub(crate) fn place_columns(&mut self, volume: &SampleGrid, geometry: CellGeometry) {
         let size = volume.size();
         let min = volume.min_block();
+        self.plane = Some(SampleGrid::new(
+            IVec3::new(size.x, 1, size.z),
+            min,
+            volume.step_block(),
+        ));
+        self.xz.clear();
         self.column_xz.clear();
         for z in 0..size.z {
             for x in 0..size.x {
@@ -35,18 +35,33 @@ impl JitScratch {
         }
     }
 
-    pub(crate) fn buffers(&mut self, scratch_len: usize, out_len: usize) -> KernelBuffers<'_> {
-        if self.scratch.len() < scratch_len {
-            self.scratch.resize(scratch_len, 0.0);
+    pub(crate) fn fill_xz(
+        &mut self,
+        program: &Program,
+        ws: &mut Workspace,
+        gather: &Gather,
+        seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
+    ) -> Option<()> {
+        let plane = self.plane?;
+        let columns = NonZeroUsize::new(plane.len())?;
+        gather.reset_rows(columns.get(), &mut self.xz);
+        let seeded = gather
+            .iter()
+            .zip(self.xz.chunks_exact_mut(columns.get()))
+            .all(|(node, row)| seed(node, &plane, row).is_some());
+        if !seeded {
+            program.fill_gathered(ws, &plane, gather, &mut self.xz);
         }
-        if self.out.len() < out_len {
-            self.out.resize(out_len, 0.0);
-        }
-        KernelBuffers {
-            xz_inputs: &self.xz,
-            scratch: &mut self.scratch,
-            out: &mut self.out,
-            column_xz: &self.column_xz,
-        }
+        Some(())
+    }
+
+    pub(crate) fn run(&mut self, kernel: &CellKernel, groups: Range<usize>) -> Option<&[f32]> {
+        kernel.call(
+            &self.xz,
+            &self.column_xz,
+            &mut self.scratch,
+            &mut self.out,
+            groups,
+        )
     }
 }

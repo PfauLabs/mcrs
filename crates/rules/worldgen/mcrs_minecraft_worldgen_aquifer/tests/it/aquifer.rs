@@ -5,12 +5,12 @@ use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_aquifer::aquifer::{FluidField, point_barrier};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::RouterBlocks;
-use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_density_router::RouterBlocks;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 use mcrs_minecraft_worldgen_fixtures as corpus;
 
 const BLOCKS: RouterBlocks = RouterBlocks {

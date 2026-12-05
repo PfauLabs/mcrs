@@ -1,9 +1,9 @@
-use crate::cell_frame::CellFrame;
 use crate::cell_geometry::CellGeometry;
-use crate::cell_lowering::{CellLowering, InputLayout, LoweredCell};
+use crate::cell_kernel::CellKernel;
+use crate::cell_lowering::{CellLowering, InputLayout};
 use crate::density_node::{Node, NodeId};
 use crate::jit_scratch::JitScratch;
-use crate::lane_emitter::{GRADIENTS, LANES};
+use crate::lane_emitter::LANES;
 use crate::node_graph::{NodeGraph, Variation, resolve};
 use crate::program::{Gather, Program, Workspace};
 use core::num::NonZeroUsize;
@@ -11,14 +11,8 @@ use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use std::collections::HashMap;
 
-struct CellKernel {
-    lowered: LoweredCell,
-    y_inputs: Vec<f32>,
-}
-
-pub(crate) struct CellJit {
+pub struct CellJit {
     kernels: Vec<CellKernel>,
-    xz_count: usize,
     gather: Option<Gather>,
     geometry: CellGeometry,
 }
@@ -46,7 +40,7 @@ impl CellJit {
         nodes
     }
 
-    pub(crate) fn compile(
+    pub fn compile(
         program: &mut Program,
         targets: &[NodeId],
         geometry: CellGeometry,
@@ -69,7 +63,7 @@ impl CellJit {
             let layout = input_layout(&graph, horizontal.clone(), geometry);
             let lowered = CellLowering::new(&graph, geometry, &layout)?.compile(target)?;
             let y_inputs = vertical_inputs(&graph, &layout, geometry, lowered.padded_rows)?;
-            kernels.push(CellKernel { lowered, y_inputs });
+            kernels.push(CellKernel::new(lowered, y_inputs, xz_nodes.len()));
         }
         let gather = if xz_nodes.is_empty() {
             None
@@ -78,7 +72,6 @@ impl CellJit {
         };
         Some(Self {
             kernels,
-            xz_count: xz_nodes.len(),
             gather,
             geometry,
         })
@@ -100,11 +93,11 @@ impl CellJit {
         let end_row = first_row.checked_add(usize::try_from(size.y).ok()?)?;
         self.kernels
             .iter()
-            .all(|kernel| end_row <= kernel.lowered.padded_rows)
+            .all(|kernel| kernel.holds(end_row))
             .then_some(first_row)
     }
 
-    pub(crate) fn fill(
+    pub fn fill(
         &self,
         program: &Program,
         ws: &mut Workspace,
@@ -117,35 +110,6 @@ impl CellJit {
             .is_some()
     }
 
-    fn fill_xz(
-        &self,
-        program: &Program,
-        ws: &mut Workspace,
-        scratch: &mut JitScratch,
-        volume: &SampleGrid,
-        seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
-    ) -> Option<()> {
-        let size = volume.size();
-        let plane = SampleGrid::new(
-            IVec3::new(size.x, 1, size.z),
-            volume.min_block(),
-            volume.step_block(),
-        );
-        let columns = NonZeroUsize::new(plane.len())?;
-        let xz = scratch.xz_inputs(self.xz_count.checked_mul(columns.get())?);
-        let Some(gather) = &self.gather else {
-            return Some(());
-        };
-        let seeded = gather
-            .iter()
-            .zip(xz.chunks_exact_mut(columns.get()))
-            .all(|(node, row)| seed(node, &plane, row).is_some());
-        if !seeded {
-            program.fill_gathered(ws, &plane, gather, xz);
-        }
-        Some(())
-    }
-
     fn try_fill(
         &self,
         program: &Program,
@@ -156,58 +120,19 @@ impl CellJit {
         out: &mut [f32],
     ) -> Option<()> {
         let first_row = self.first_row(volume)?;
-        let size = volume.size();
-        let rows = usize::try_from(size.y).ok()?;
-        let width = usize::try_from(size.x).ok()?;
-        let columns = width.checked_mul(usize::try_from(size.z).ok()?)?;
+        let rows = usize::try_from(volume.size().y).ok()?;
         let count = NonZeroUsize::new(volume.len())?;
         if out.len() != self.kernels.len().checked_mul(count.get())? {
             return None;
         }
         scratch.place_columns(volume, self.geometry);
-        self.fill_xz(program, ws, scratch, volume, seed)?;
-        let first_group = first_row / LANES;
-        let end_group = (first_row + rows).div_ceil(LANES);
+        if let Some(gather) = &self.gather {
+            scratch.fill_xz(program, ws, gather, seed)?;
+        }
+        let groups = first_row / LANES..(first_row + rows).div_ceil(LANES);
         for (kernel, out) in self.kernels.iter().zip(out.chunks_exact_mut(count.get())) {
-            let lowered = &kernel.lowered;
-            let padded_rows = lowered.padded_rows;
-            let buffers = scratch.buffers(lowered.scratch_len * columns, padded_rows * columns);
-            if buffers.xz_inputs.len() < self.xz_count * columns {
-                return None;
-            }
-            let frame = CellFrame {
-                perms: lowered.perms.as_ptr(),
-                offsets: lowered.offsets.as_ptr(),
-                gradients: GRADIENTS.as_ptr(),
-                y_inputs: kernel.y_inputs.as_ptr(),
-                xz_inputs: buffers.xz_inputs.as_ptr(),
-                scratch: buffers.scratch.as_mut_ptr(),
-                out: buffers.out.as_mut_ptr(),
-                y_octaves: lowered.y_octaves.as_ptr(),
-                columns: i64::try_from(columns).ok()?,
-                first_group: i64::try_from(first_group).ok()?,
-                end_group: i64::try_from(end_group).ok()?,
-                column_xz: buffers.column_xz.as_ptr(),
-                pitch: i64::try_from(lowered.scratch_len * 4).ok()?,
-                octaves: lowered.records.as_ptr(),
-            };
-            // SAFETY: the kernel visits columns `0..columns` and row groups
-            // `first_group..end_group`, which `first_row` keeps inside `padded_rows`. Column `c`
-            // reads its slot of each of the `xz_count` planes of `xz` and two values of
-            // `column_xz`, works in `scratch_len` floats of `scratch` at `c * scratch_len`, and
-            // writes `padded_rows` floats of `out` at `c * padded_rows`; `buffers` holds at least
-            // that much of each. The tables the frame names are owned by `kernel` and outlive
-            // the call, and `scratch` and `out` are exclusive borrows no other pointer aliases.
-            unsafe { (lowered.code.entry())(&frame) };
-            for z in 0..size.z {
-                for x in 0..size.x {
-                    let column = usize::try_from(x + z * size.x).ok()?;
-                    let from = column * padded_rows + first_row;
-                    let to = volume.index_unchecked(x, 0, z);
-                    let source = buffers.out.get(from..from + rows)?;
-                    out.get_mut(to..to + rows)?.copy_from_slice(source);
-                }
-            }
+            let padded = scratch.run(kernel, groups.clone())?;
+            kernel.copy_rows(padded, volume, first_row, out)?;
         }
         Some(())
     }

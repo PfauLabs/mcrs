@@ -1,17 +1,16 @@
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_worldgen_density::cell::CellBounds;
-use mcrs_minecraft_worldgen_density::compile::CompileError;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
-use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
+use mcrs_minecraft_worldgen_density_router::{
+    CellBounds, CellLattice, ColumnSeeds, CompileError, NoiseRouter, RouterBlocks, RouterBuild,
+    RouterBuilder,
+};
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
 use mcrs_minecraft_worldgen_surface::{
@@ -65,28 +64,6 @@ fn material_router(seed: u64) -> Result<(NoiseRouter, MaterialProgram), CompileE
     .map(|(terrain, material)| (terrain.router, material))
 }
 
-fn corner_hull(
-    values: &[f32],
-    stride: usize,
-    size: IVec3,
-    at: IVec3,
-    out: &mut [(f32, f32)],
-) -> Option<()> {
-    let index = |x: i32, y: i32, z: i32| (y + (x + z * size.x) * size.y) as usize;
-    let corners =
-        (0..2).flat_map(|dz| (0..2).flat_map(move |dx| (0..2).map(move |dy| (dx, dy, dz))));
-    for (row, bound) in values.chunks(stride).zip(out.iter_mut()) {
-        let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-        for (dx, dy, dz) in corners.clone() {
-            let v = *row.get(index(at.x + dx, at.y + dy, at.z + dz))?;
-            lo = lo.min(v);
-            hi = hi.max(v);
-        }
-        *bound = (lo, hi);
-    }
-    Some(())
-}
-
 fn lattice_size(cell: IVec3, height: i32) -> IVec3 {
     IVec3::new(16 / cell.x + 1, height / cell.y + 1, 16 / cell.z + 1)
 }
@@ -124,30 +101,27 @@ fn check_root(
     root: usize,
     mut eval: impl FnMut(&[Interval], IVec3, IVec3) -> Option<Interval>,
 ) -> Option<usize> {
-    let (cell, inputs) = match bounds {
-        None => (router.cell_size()?, router.cell_inputs()),
-        Some(bounds) => (bounds.cell_size()?, bounds.inputs()),
+    let cell = match bounds {
+        None => router.cell_size()?,
+        Some(bounds) => bounds.cell_size()?,
     };
     let height = router.noise.height.get() as i32;
     let size = lattice_size(cell, height);
     let volume = SampleGrid::new(size, IVec3::new(0, router.noise.min_y, 0), cell);
-    let mut values = vec![0.0f32; inputs.len() * volume.len()];
+    let mut lattice = CellLattice::default();
     let mut ws = Workspace::new();
-    router
-        .fill_nodes(&mut ws, &volume, inputs, &mut values)
-        .ok()?;
+    match bounds {
+        None => router.fill_cell_inputs(&mut ws, &volume, &ColumnSeeds::default(), &mut lattice),
+        Some(bounds) => router.fill_inputs_of(bounds, &mut ws, &volume, &mut lattice),
+    }
 
-    let mut hull = vec![(0.0f32, 0.0f32); inputs.len()];
-    let mut corners = vec![Interval::exact(0.0); inputs.len()];
+    let mut corners = Vec::new();
     let mut checked = 0usize;
     for cz in 0..size.z - 1 {
         for cx in 0..size.x - 1 {
             for cy in 0..size.y - 1 {
                 let at = IVec3::new(cx, cy, cz);
-                corner_hull(&values, volume.len(), size, at, &mut hull)?;
-                for (slot, &(lo, hi)) in corners.iter_mut().zip(hull.iter()) {
-                    *slot = Interval::of(lo, hi);
-                }
+                lattice.corner_bounds(at, &mut corners);
                 let origin = IVec3::new(volume.block_x(cx), volume.block_y(cy), volume.block_z(cz));
                 let Some(bounds) = eval(&corners, origin, origin + cell - 1) else {
                     continue;

@@ -1,29 +1,24 @@
-#[cfg(feature = "jit")]
-use crate::block_jit::BlockJit;
 use crate::cell::CellBounds;
-#[cfg(feature = "jit")]
-use crate::cell_geometry::CellGeometry;
-#[cfg(feature = "jit")]
-use crate::cell_jit::CellJit;
+use crate::cell_lattice::CellLattice;
 use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
-use crate::density_node::{Node, NodeId};
 #[cfg(feature = "jit")]
 use crate::jit_kernels::JitKernels;
-use crate::noise_node::SamplerId;
-use crate::program::{Gather, Program, Workspace};
 use crate::router_key::{RouterBuild, RouterKey};
-use crate::row_count_error::RowCountError;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
+#[cfg(feature = "jit")]
+use mcrs_minecraft_worldgen_density::density_node::NodeId;
+use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
+use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
+#[cfg(feature = "jit")]
+use mcrs_minecraft_worldgen_density::{BlockJit, CellGeometry, CellJit};
 use mcrs_minecraft_worldgen_density_function::{
     CLIMATE_ROOTS, FINAL_DENSITY, NoiseGeneratorSettings, NoiseSettings, TEMPERATURE, VEGETATION,
 };
-#[cfg(feature = "jit")]
-use std::mem;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouterBlocks {
@@ -65,7 +60,7 @@ impl NoiseRouter {
         let key = RouterKey::new(build, world_seed);
         let column_bound = cell_bounds
             .chain_input()
-            .and_then(|input| ColumnBound::new(&mut program, key, input, cell_bounds.inputs()));
+            .and_then(|input| ColumnBound::new(&mut program, key, input, &cell_bounds));
         let climate = program.gather(&CLIMATE_ROOTS.map(|root| program.root_node(root)));
         Self {
             program,
@@ -139,40 +134,19 @@ impl NoiseRouter {
         }
     }
 
-    pub fn fill_nodes(
-        &self,
-        ws: &mut Workspace,
-        volume: &SampleGrid,
-        nodes: &[NodeId],
-        out: &mut [f32],
-    ) -> Result<(), RowCountError> {
-        let n = volume.len();
-        if nodes.len().checked_mul(n) != Some(out.len()) {
-            return Err(RowCountError {
-                rows: nodes.len(),
-                row: n,
-                actual: out.len(),
-            });
-        }
-        for (k, &node) in nodes.iter().enumerate() {
-            if let Some(row) = out.get_mut(k * n..(k + 1) * n) {
-                self.program.fill_node(ws, volume, node, row);
-            }
-        }
-        Ok(())
-    }
-
     pub fn fill_inputs_of(
         &self,
         bounds: &CellBounds,
         ws: &mut Workspace,
         volume: &SampleGrid,
-        out: &mut Vec<f32>,
+        lattice: &mut CellLattice,
     ) {
-        out.clear();
-        out.resize(bounds.inputs().len() * volume.len(), 0.0);
-        let filled = self.fill_nodes(ws, volume, bounds.inputs(), out);
-        debug_assert!(filled.is_ok(), "the buffer holds one row per input");
+        bounds.reset_lattice(lattice, volume);
+        bounds.fill_inputs(&self.program, ws, lattice);
+    }
+
+    pub fn reset_cell_lattice(&self, lattice: &mut CellLattice, volume: &SampleGrid) {
+        self.cell_bounds.reset_lattice(lattice, volume);
     }
 
     pub fn fill_cell_inputs(
@@ -180,20 +154,20 @@ impl NoiseRouter {
         ws: &mut Workspace,
         volume: &SampleGrid,
         seeds: &ColumnSeeds,
-        out: &mut [f32],
-    ) -> Result<(), RowCountError> {
+        lattice: &mut CellLattice,
+    ) {
+        self.cell_bounds.reset_lattice(lattice, volume);
         #[cfg(feature = "jit")]
-        if self.fill_cell_inputs_jit(ws, volume, seeds, out) {
-            return Ok(());
+        if self.fill_cell_inputs_jit(ws, seeds, lattice) {
+            return;
         }
         let seeded = self
             .column_bound
             .as_ref()
-            .is_some_and(|bound| bound.fill_inputs(&self.program, ws, seeds, volume, out));
-        if seeded {
-            return Ok(());
+            .is_some_and(|bound| bound.fill_inputs(&self.program, ws, seeds, lattice));
+        if !seeded {
+            self.cell_bounds.fill_inputs(&self.program, ws, lattice);
         }
-        self.fill_nodes(ws, volume, self.cell_inputs(), out)
     }
 
     #[cfg(feature = "jit")]
@@ -206,7 +180,7 @@ impl NoiseRouter {
         };
         let final_density = self.program.root_node(FINAL_DENSITY);
         self.block_jit = BlockJit::compile(&self.program, final_density, geometry);
-        self.cell_jit = CellJit::compile(&mut self.program, self.cell_bounds.inputs(), geometry);
+        self.cell_jit = self.cell_bounds.compile_jit(&mut self.program, geometry);
         JitKernels {
             cell_inputs: self.cell_jit.is_some(),
             final_density: self.block_jit.is_some(),
@@ -227,9 +201,8 @@ impl NoiseRouter {
     fn fill_cell_inputs_jit(
         &self,
         ws: &mut Workspace,
-        volume: &SampleGrid,
         seeds: &ColumnSeeds,
-        out: &mut [f32],
+        lattice: &mut CellLattice,
     ) -> bool {
         let Some(cell) = &self.cell_jit else {
             return false;
@@ -239,43 +212,15 @@ impl NoiseRouter {
                 .as_ref()?
                 .copy_row(seeds, node, plane, row)
         };
-        let mut jit = mem::take(ws.jit_scratch());
-        let filled = cell.fill(&self.program, ws, &mut jit, volume, seed, out);
-        *ws.jit_scratch() = jit;
-        filled
+        lattice.fill_jit(cell, &self.program, ws, seed)
     }
 
-    pub fn pin_cell_lattice(&self, ws: &mut Workspace, volume: &SampleGrid, values: &[f32]) {
-        self.pin_lattice_of(&self.cell_bounds, ws, volume, values);
+    pub fn pin_cell_lattice(&self, ws: &mut Workspace, lattice: &CellLattice) {
+        self.cell_bounds.pin(&self.program, ws, lattice);
     }
 
-    pub fn pin_lattice_of(
-        &self,
-        bounds: &CellBounds,
-        ws: &mut Workspace,
-        volume: &SampleGrid,
-        values: &[f32],
-    ) {
-        let stride = volume.len();
-        assert_eq!(
-            values.len(),
-            bounds.wrappers().len() * stride,
-            "one row per interpolated wrapper"
-        );
-        for (k, &wrapper) in bounds.wrappers().iter().enumerate() {
-            let (Node::Interpolated { cell, .. }, Some(row)) = (
-                self.program.node(wrapper),
-                values.get(k * stride..(k + 1) * stride),
-            ) else {
-                continue;
-            };
-            ws.pin_lattice(*cell, volume, row);
-        }
-    }
-
-    #[inline]
-    pub fn cell_inputs(&self) -> &[NodeId] {
-        self.cell_bounds.inputs()
+    pub fn pin_lattice_of(&self, bounds: &CellBounds, ws: &mut Workspace, lattice: &CellLattice) {
+        bounds.pin(&self.program, ws, lattice);
     }
 
     #[inline]
@@ -285,14 +230,13 @@ impl NoiseRouter {
 
     pub fn final_density_chain_bound(
         &self,
-        values: &[f32],
-        lattice: &SampleGrid,
+        lattice: &CellLattice,
         at: IVec3,
         min: IVec3,
         max: IVec3,
     ) -> Option<Interval> {
         self.cell_bounds
-            .chain_bound(&self.program, values, lattice, at, min, max)
+            .chain_bound(&self.program, lattice, at, min, max)
     }
 
     pub fn final_density_first_air_row(

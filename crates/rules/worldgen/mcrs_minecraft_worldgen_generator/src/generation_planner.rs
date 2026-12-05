@@ -5,7 +5,7 @@ use std::ops::Range;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_voxel::ColumnPos;
 

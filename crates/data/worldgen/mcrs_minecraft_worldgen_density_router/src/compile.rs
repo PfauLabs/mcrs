@@ -1,13 +1,4 @@
 use crate::beta::{BetaClimateNoises, BetaTerrainNoises};
-use crate::bounds::{self, Bounds};
-use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp, node_axes};
-use crate::distance::DistanceParams;
-use crate::end_island::EndIslandParams;
-use crate::gradient::GradientParams;
-use crate::noise_node::{NoiseFunctionParams, SamplerId};
-use crate::program::{Program, drops_offset};
-use crate::program_shape_error::ProgramShapeError;
-use crate::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_noise::blended::BlendedNoise;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::jmath;
@@ -20,6 +11,17 @@ use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, RandomSource};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_worldgen_density::bounds::{self, Bounds};
+use mcrs_minecraft_worldgen_density::density_node::{
+    BinaryOp, Node, NodeId, RoundKind, UnaryOp, node_axes,
+};
+use mcrs_minecraft_worldgen_density::distance::DistanceParams;
+use mcrs_minecraft_worldgen_density::end_island::EndIslandParams;
+use mcrs_minecraft_worldgen_density::gradient::GradientParams;
+use mcrs_minecraft_worldgen_density::noise_node::{NoiseFunctionParams, SamplerId};
+use mcrs_minecraft_worldgen_density::program::{Program, drops_offset};
+use mcrs_minecraft_worldgen_density::program_shape_error::ProgramShapeError;
+use mcrs_minecraft_worldgen_density::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_worldgen_density_function::{
     BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
     FindTopSurfaceArguments, GradientArguments, IntervalSelectArguments, PowFunctionArguments,
@@ -1190,13 +1192,13 @@ pub(crate) mod tests {
         lava: VoxelId(3),
     };
     use super::*;
-    use crate::program::Workspace;
     use crate::router::RouterBlocks;
     use crate::router_builder::RouterBuilder;
     use crate::router_key::RouterBuild;
     use glam::IVec3;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
+    use mcrs_minecraft_worldgen_density::program::Workspace;
     use mcrs_minecraft_worldgen_density_function::{
         Df, EROSION, FINAL_DENSITY, NoiseGeneratorSettings, ProtoSpline,
     };

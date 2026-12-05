@@ -1,5 +1,5 @@
 use mcrs_minecraft_biome::zoom::FiddleCache;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -98,7 +98,7 @@ fn the_overworld_parameter_list_builds_the_overworld_table() {
 }
 
 fn a_column_carries_its_cave_biome_under_its_surface_biome(
-    router: &mcrs_minecraft_worldgen_density::router::NoiseRouter,
+    router: &mcrs_minecraft_worldgen_density_router::NoiseRouter,
     table: &MultiNoiseBiomeTable,
     ids: &HashMap<String, u8>,
 ) {
@@ -447,7 +447,7 @@ fn the_grid_rings_the_column_by_one_quart_cell() {
 }
 
 fn column_quarts_sampled_alone(
-    router: &mcrs_minecraft_worldgen_density::router::NoiseRouter,
+    router: &mcrs_minecraft_worldgen_density_router::NoiseRouter,
     table: &MultiNoiseBiomeTable,
     col: ColumnPos,
     sections: &[i32],
@@ -540,7 +540,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         temperature: DensityFunctionHolder::y_gradient(-64, 0, 0.0, warm),
         ..RouterFunctions::of_density(DensityFunctionHolder::ZERO)
     };
-    let router = mcrs_minecraft_worldgen_density::router_builder::RouterBuilder::new(
+    let router = mcrs_minecraft_worldgen_density_router::RouterBuilder::new(
         &settings,
         &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
         &mcrs_minecraft_worldgen_fixtures::registry("noise"),

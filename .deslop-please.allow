@@ -8,8 +8,6 @@ field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
 field-leak mcrs_minecraft_registries::registries::Registries::tables
 field-leak mcrs_minecraft_registries::registry::Names::names
 field-leak mcrs_minecraft_registries::tags::TagTable::index
-field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
-field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers
 field-leak mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::rungs
 field-leak mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::world
 field-leak mcrs_minecraft_worldgen_generator::feature_program::Resolver::block_state_providers
@@ -93,7 +91,6 @@ wide-directory crates/data/world/mcrs_minecraft_anvil/src/
 wide-directory crates/data/world/mcrs_minecraft_environment/src/
 wide-directory crates/data/world/mcrs_minecraft_volume/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_value_provider/src/
-wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_density/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/hardcoded/

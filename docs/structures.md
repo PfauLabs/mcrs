@@ -499,7 +499,7 @@ corners puts the term inside the squeeze and trilerps it.
 
 **A4. The term is added after the graph, not bound inside it.** The compiler
 folds `minecraft:beardifier` to a declared constant zero with the infinite
-interval (`crates/data/worldgen/mcrs_minecraft_worldgen_density/src/compile.rs`, `compile`), and the fold
+interval (`crates/data/worldgen/mcrs_minecraft_worldgen_density_router/src/compile.rs`, `compile`), and the fold
 stays. Because the beardifier is the outermost `add` of `final_density` in
 every shipped router (A3), a fill evaluates the graph over its volume and then
 adds A2 into the density of every block of the volume the affected box

@@ -19,7 +19,7 @@ use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_registries::{Registries, RegistryAdditions, Stage};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_feature::template::Template;
 use mcrs_minecraft_worldgen_feature::template_file::decode_template;
 use mcrs_minecraft_worldgen_generator::dimension_plan::DimensionPlan;

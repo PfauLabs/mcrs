@@ -51,7 +51,7 @@ const NO_STD_PACKAGES: [&str; 20] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 143] = [
+const NO_BEVY_PACKAGES: [&str; 144] = [
     "mcrs_command",
     "mcrs_engine_cell",
     "mcrs_engine_link",
@@ -184,6 +184,7 @@ const NO_BEVY_PACKAGES: [&str; 143] = [
     "mcrs_minecraft_worldgen_carver",
     "mcrs_minecraft_worldgen_density",
     "mcrs_minecraft_worldgen_density_function",
+    "mcrs_minecraft_worldgen_density_router",
     "mcrs_minecraft_worldgen_feature",
     "mcrs_minecraft_worldgen_feature_place",
     "mcrs_minecraft_worldgen_generator",

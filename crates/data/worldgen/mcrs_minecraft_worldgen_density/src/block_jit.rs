@@ -12,7 +12,7 @@ use std::collections::{HashMap, HashSet};
 
 type BlockFn = unsafe extern "C" fn(*const f32, *mut f32);
 
-pub(crate) struct BlockJit {
+pub struct BlockJit {
     code: JitCode<BlockFn>,
     root: NodeId,
     cells: Vec<usize>,
@@ -20,7 +20,7 @@ pub(crate) struct BlockJit {
 }
 
 impl BlockJit {
-    pub(crate) fn compile(program: &Program, root: NodeId, geometry: CellGeometry) -> Option<Self> {
+    pub fn compile(program: &Program, root: NodeId, geometry: CellGeometry) -> Option<Self> {
         let lanes = i32::try_from(LANES).ok()?;
         if !crate::FAST_PROFILE || geometry.cell_xz != lanes {
             return None;
@@ -76,7 +76,7 @@ impl BlockJit {
         })
     }
 
-    pub(crate) fn fill(
+    pub fn fill(
         &self,
         program: &Program,
         ws: &mut Workspace,

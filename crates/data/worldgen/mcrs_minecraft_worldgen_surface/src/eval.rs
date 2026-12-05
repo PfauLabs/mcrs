@@ -13,12 +13,10 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::ColumnScratch;
 use mcrs_minecraft_numeric::{floor_to_i32, remap};
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_worldgen_density::cell::{
-    CELL_BOUNDS_SLACK, CellBounds, corner_bounds, region_bounds, sampled_bounds,
-};
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_function::CHUNK_SURFACE_LEVEL;
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::{CELL_BOUNDS_SLACK, CellBounds, CellLattice};
 
 pub const NO_WATER: i32 = i32::MIN;
 
@@ -37,7 +35,7 @@ pub struct MaterialScratch {
     vein_lattice_for: Option<(usize, SampleGrid)>,
     vein_layout: Vec<VeinCells>,
     vein_strip: Vec<usize>,
-    lattice: Vec<f32>,
+    lattice: CellLattice,
     corners: Vec<Interval>,
     cell_terms: Vec<Interval>,
     cell_density: Vec<f32>,
@@ -1334,12 +1332,9 @@ where
             return false;
         }
 
-        corner_bounds(
-            &self.scratch.lattice,
-            &lattice,
-            IVec3::new(cx, cy, cz),
-            &mut self.scratch.corners,
-        );
+        self.scratch
+            .lattice
+            .corner_bounds(IVec3::new(cx, cy, cz), &mut self.scratch.corners);
         let closed = cell_min.y <= self.veins.max_block().y
             && self
                 .router
@@ -1353,9 +1348,7 @@ where
                 .is_some_and(|bound| bound.max() < -CELL_BOUNDS_SLACK);
         let closed = closed
             || (cell_min.y <= self.veins.max_block().y && {
-                sampled_bounds(
-                    &self.scratch.lattice,
-                    &lattice,
+                self.scratch.lattice.sampled_bounds(
                     IVec3::new(cx, cy, cz),
                     layout.grid.cell(),
                     &mut self.scratch.corners,
@@ -1401,9 +1394,7 @@ where
         let row_max = row_min
             + IVec3::new(layout.grid.size().x, 1, layout.grid.size().z) * layout.grid.cell()
             - 1;
-        region_bounds(
-            &self.scratch.lattice,
-            lattice,
+        self.scratch.lattice.region_bounds(
             IVec3::new(0, cy, 0),
             IVec3::new(layout.grid.size().x, cy + 1, layout.grid.size().z),
             &mut self.scratch.corners,
@@ -1441,12 +1432,8 @@ where
             &lattice,
             &mut self.scratch.lattice,
         );
-        self.router.pin_lattice_of(
-            bounds,
-            &mut self.scratch.workspace,
-            &lattice,
-            &self.scratch.lattice,
-        );
+        self.router
+            .pin_lattice_of(bounds, &mut self.scratch.workspace, &self.scratch.lattice);
         bounds.unbounded_corners(&mut self.scratch.corners);
         self.scratch.vein_lattice_for = Some((vein, lattice));
     }
@@ -1803,7 +1790,7 @@ mod tests {
     use mcrs_minecraft_block_predicate::block_state::BlockState;
     use mcrs_minecraft_resource::ResourceLocationBuf;
     use mcrs_minecraft_value_provider::VerticalAnchor;
-    use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+    use mcrs_minecraft_worldgen_density_router::RouterBuild;
     use mcrs_minecraft_worldgen_fixtures::registry;
 
     fn block(name: &str) -> MaterialRuleHolder {

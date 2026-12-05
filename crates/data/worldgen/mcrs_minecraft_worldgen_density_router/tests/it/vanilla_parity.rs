@@ -4,21 +4,19 @@ use mcrs_minecraft_fixtures::{FixtureFile, fixture};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
+use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
-use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings, ROOT_NAMES};
+use mcrs_minecraft_worldgen_density_router::{
+    NoiseRouter, RouterBlocks, RouterBuild, RouterBuilder,
+};
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 const MAGIC: &[u8; 8] = b"MCDFORCL";
-#[cfg(not(feature = "fast"))]
-const DIVERGENCE_BUDGET: Option<f32> = None;
-#[cfg(feature = "fast")]
-const DIVERGENCE_BUDGET: Option<f32> = Some(1.0e-5);
+const DIVERGENCE_BUDGET: Option<f32> = if FAST_PROFILE { Some(1.0e-5) } else { None };
 
 struct DumpVolume {
     name: String,

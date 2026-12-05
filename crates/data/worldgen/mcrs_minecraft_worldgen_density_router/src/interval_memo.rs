@@ -1,7 +1,7 @@
-use crate::density_node::NodeId;
 use core::mem;
 use core::num::NonZeroUsize;
 use mcrs_minecraft_noise::interval::Interval;
+use mcrs_minecraft_worldgen_density::density_node::NodeId;
 
 #[derive(Clone, Copy)]
 pub(crate) enum Lifetime {

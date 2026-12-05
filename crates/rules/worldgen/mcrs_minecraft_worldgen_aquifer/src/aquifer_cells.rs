@@ -3,8 +3,8 @@ use crate::fluid_status::FluidStatus;
 use glam::IVec3;
 use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_random::{Random, RandomSource};
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
-use mcrs_minecraft_worldgen_density::router_key::RouterKey;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_density_router::RouterKey;
 
 pub(crate) const X_SPACING_SHIFT: i32 = 4;
 pub(crate) const Y_SPACING: i32 = 12;

@@ -36,6 +36,7 @@ mcrs_minecraft_worldgen = { workspace = true, features = ["fast"] }
 mcrs_minecraft_worldgen_carver.workspace = true
 mcrs_minecraft_worldgen_aquifer.workspace = true
 mcrs_minecraft_worldgen_density.workspace = true
+mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_feature_place.workspace = true
@@ -68,7 +69,7 @@ serde_json.workspace = true
 
 [features]
 default = ["jit"]
-jit = ["mcrs_minecraft_worldgen_density/jit"]
+jit = ["mcrs_minecraft_worldgen_density_router/jit"]
 bevy = ["dep:bevy_ecs", "mcrs_minecraft_heightmap/bevy"]
 test-support = ["bevy", "dep:bevy_app", "mcrs_minecraft_block/bevy", "dep:bytes", "dep:mcrs_minecraft_worldgen_fixtures", "dep:serde_json", "mcrs_minecraft_worldgen_feature/test-support", "mcrs_minecraft_game_registries/test-support"]
 telemetry-tracy = []

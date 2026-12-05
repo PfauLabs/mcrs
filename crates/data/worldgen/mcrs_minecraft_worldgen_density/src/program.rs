@@ -23,7 +23,7 @@ use mcrs_minecraft_noise::strata::{
 use mcrs_minecraft_numeric as numeric;
 
 #[inline]
-pub(crate) fn drops_offset(offset: f32) -> bool {
+pub fn drops_offset(offset: f32) -> bool {
     offset == 0.0 && offset.is_sign_positive()
 }
 
@@ -52,7 +52,7 @@ struct Plan {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct SeededPlan {
+pub struct SeededPlan {
     plan: u32,
     target: NodeId,
 }
@@ -66,12 +66,12 @@ struct Descent<'a> {
     seeded: Option<SeededPlan>,
 }
 
-pub(crate) struct Gather {
+pub struct Gather {
     root: NodeId,
     nodes: Box<[NodeId]>,
 }
 
-pub(crate) struct Seed<'a> {
+pub struct Seed<'a> {
     pub plane: &'a SampleGrid,
     pub values: &'a [f32],
 }
@@ -90,8 +90,6 @@ pub struct Workspace {
     blended: BlendedScratch,
     #[cfg(any(test, feature = "eval-count"))]
     count: EvalCount,
-    #[cfg(feature = "jit")]
-    jit: crate::jit_scratch::JitScratch,
     #[cfg(feature = "jit")]
     corners: Vec<f32>,
 }
@@ -243,7 +241,7 @@ impl Program {
     }
 
     #[inline]
-    pub(crate) fn axes_of(&self, id: NodeId) -> Axes {
+    pub fn axes_of(&self, id: NodeId) -> Axes {
         self.axes.get(id as usize).copied().unwrap_or(NO_AXES)
     }
 
@@ -269,7 +267,7 @@ impl Program {
         }
     }
 
-    pub(crate) fn gather(&mut self, targets: &[NodeId]) -> Option<Gather> {
+    pub fn gather(&mut self, targets: &[NodeId]) -> Option<Gather> {
         let (&first, rest) = targets.split_first()?;
         let mut nodes = std::mem::take(&mut self.nodes).into_vec();
         let mut axes = std::mem::take(&mut self.axes).into_vec();
@@ -307,7 +305,7 @@ impl Program {
         })
     }
 
-    pub(crate) fn seeded_plan(&mut self, target: NodeId, given: &Gather) -> Option<SeededPlan> {
+    pub fn seeded_plan(&mut self, target: NodeId, given: &Gather) -> Option<SeededPlan> {
         let plan = Plan::new(
             &self.nodes,
             &self.axes,
@@ -326,7 +324,7 @@ impl Program {
         Some(id)
     }
 
-    pub(crate) fn fill_seeded(
+    pub fn fill_seeded(
         &self,
         ws: &mut Workspace,
         volume: &SampleGrid,
@@ -349,7 +347,7 @@ impl Program {
         true
     }
 
-    pub(crate) fn fill_gathered(
+    pub fn fill_gathered(
         &self,
         ws: &mut Workspace,
         volume: &SampleGrid,
@@ -919,18 +917,18 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
 }
 
 impl Gather {
-    pub(crate) fn reset_rows(&self, columns: usize, out: &mut Vec<f32>) {
+    pub fn reset_rows(&self, columns: usize, out: &mut Vec<f32>) {
         out.clear();
         out.resize(self.nodes.len().saturating_mul(columns), 0.0);
     }
 
     #[cfg(feature = "jit")]
-    pub(crate) fn position(&self, node: NodeId) -> Option<usize> {
+    pub fn position(&self, node: NodeId) -> Option<usize> {
         self.nodes.iter().position(|&id| id == node)
     }
 
     #[cfg(feature = "jit")]
-    pub(crate) fn iter(&self) -> impl Iterator<Item = NodeId> {
+    pub fn iter(&self) -> impl Iterator<Item = NodeId> {
         self.nodes.iter().copied()
     }
 }
@@ -1353,11 +1351,6 @@ impl Workspace {
         Self::default()
     }
 
-    #[cfg(feature = "jit")]
-    pub(crate) fn jit_scratch(&mut self) -> &mut crate::jit_scratch::JitScratch {
-        &mut self.jit
-    }
-
     #[cfg(any(test, feature = "eval-count"))]
     pub fn take_count(&mut self) -> EvalCount {
         std::mem::take(&mut self.count)
@@ -1370,7 +1363,7 @@ impl Workspace {
         self.count.skipped += inner.skipped;
     }
 
-    pub(crate) fn pin_lattice(&mut self, cell: usize, volume: &SampleGrid, values: &[f32]) {
+    pub fn pin_lattice(&mut self, cell: usize, volume: &SampleGrid, values: &[f32]) {
         if self.lattices.len() <= cell {
             self.lattices.resize_with(cell + 1, Lattice::default);
         }

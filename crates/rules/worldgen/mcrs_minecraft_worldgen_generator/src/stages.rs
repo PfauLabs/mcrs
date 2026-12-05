@@ -19,8 +19,8 @@ use mcrs_minecraft_volume::{
     HeightVolume, PendingTick, ScheduleTicks, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_feature::placer::{
     GenerationKinds, StateMask, WorldGenVolume, WorldStates, decorate, scan_height_at_least,
     set_held,

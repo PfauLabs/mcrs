@@ -234,13 +234,13 @@ pub fn surface_ids_over(registries: &Registries) -> std::sync::Arc<crate::Surfac
 }
 
 pub fn bare_fill_context(
-    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain>>,
+    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density_router::NoiseTerrain>>,
 ) -> crate::stages::FillContext {
     fill_context_with(terrain, None)
 }
 
 pub fn fill_context_with(
-    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain>>,
+    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density_router::NoiseTerrain>>,
     features: Option<std::sync::Arc<crate::feature_program::FeatureProgram>>,
 ) -> crate::stages::FillContext {
     let terrain = terrain.into();

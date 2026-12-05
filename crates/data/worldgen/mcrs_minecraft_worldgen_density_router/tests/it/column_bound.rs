@@ -1,10 +1,11 @@
+use crate::lattice_values::lattice_values;
 use crate::vanilla_parity::overworld_router;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_worldgen_density::cell::CELL_BOUNDS_SLACK;
-use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::{
+    CELL_BOUNDS_SLACK, CellLattice, ColumnSeeds, NoiseRouter,
+};
 use std::sync::LazyLock;
 
 static ROUTER: LazyLock<NoiseRouter> = LazyLock::new(|| overworld_router(845));
@@ -26,11 +27,8 @@ fn assert_rows_above_first_air_are_air(chunks: impl Iterator<Item = (i32, i32)>)
             IVec3::new(chunk_x * 16, noise.min_y, chunk_z * 16),
             cell,
         );
-        let inputs = router.cell_inputs();
-        let mut values = vec![0.0f32; inputs.len() * lattice.len()];
-        router
-            .fill_nodes(&mut ws, &lattice, inputs, &mut values)
-            .expect("one row per node");
+        let mut cells = CellLattice::default();
+        router.fill_cell_inputs(&mut ws, &lattice, &ColumnSeeds::default(), &mut cells);
 
         let first_air = router.final_density_first_air_row(&mut ws, &lattice, None, &mut scratch);
         let top = lattice.size().y - 1;
@@ -62,7 +60,7 @@ fn assert_rows_above_first_air_are_air(chunks: impl Iterator<Item = (i32, i32)>)
                         lattice.block_z(cell_z),
                     );
                     let chain = router
-                        .final_density_chain_bound(&values, &lattice, at, min, min + cell - 1)
+                        .final_density_chain_bound(&cells, at, min, min + cell - 1)
                         .unwrap();
                     assert!(
                         chain.max() < -CELL_BOUNDS_SLACK,
@@ -99,9 +97,9 @@ fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
     let router = &*ROUTER;
     let cell = router.cell_size().unwrap();
     let noise = router.noise;
-    let inputs = router.cell_inputs();
     let mut ws = Workspace::new();
     let mut scratch = ColumnSeeds::default();
+    let (mut expected, mut seeded) = (CellLattice::default(), CellLattice::default());
     for (chunk_x, chunk_z) in [(0, 0), (-7, 3), (35, 0)] {
         let min = IVec3::new(chunk_x * 16, noise.min_y, chunk_z * 16);
         let size = IVec3::new(
@@ -117,24 +115,18 @@ fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
             cell,
         );
         for volume in [lattice, inner] {
-            let mut expected = vec![0.0f32; inputs.len() * volume.len()];
             ws.take_count();
-            router
-                .fill_nodes(&mut ws, &volume, inputs, &mut expected)
-                .expect("one row per node");
+            router.fill_cell_inputs(&mut ws, &volume, &ColumnSeeds::default(), &mut expected);
             let unseeded = ws.take_count();
-            let mut seeded = vec![0.0f32; expected.len()];
-            router
-                .fill_cell_inputs(&mut ws, &volume, &scratch, &mut seeded)
-                .expect("one row per node");
+            router.fill_cell_inputs(&mut ws, &volume, &scratch, &mut seeded);
             assert!(
                 ws.take_count().evaluated < unseeded.evaluated,
                 "chunk ({chunk_x}, {chunk_z}) volume {volume:?} took the unseeded fill"
             );
-            let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+            let bits = |values: Vec<f32>| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
             assert_eq!(
-                bits(&seeded),
-                bits(&expected),
+                bits(lattice_values(&seeded, &volume)),
+                bits(lattice_values(&expected, &volume)),
                 "chunk ({chunk_x}, {chunk_z}) volume {volume:?}"
             );
         }
@@ -156,19 +148,18 @@ fn a_seed_prepared_by_another_router_is_not_used() {
         IVec3::new(0, noise.min_y, 0),
         cell,
     );
-    let inputs = router.cell_inputs();
     let mut ws = Workspace::new();
     let mut scratch = ColumnSeeds::default();
     prepared_by.final_density_first_air_row(&mut ws, &lattice, None, &mut scratch);
-    let mut expected = vec![0.0f32; inputs.len() * lattice.len()];
-    router
-        .fill_nodes(&mut ws, &lattice, inputs, &mut expected)
-        .expect("one row per node");
-    let mut filled = vec![0.0f32; expected.len()];
-    router
-        .fill_cell_inputs(&mut ws, &lattice, &scratch, &mut filled)
-        .expect("one row per node");
-    let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    let (mut expected, mut filled) = (CellLattice::default(), CellLattice::default());
+    router.fill_cell_inputs(&mut ws, &lattice, &ColumnSeeds::default(), &mut expected);
+    router.fill_cell_inputs(&mut ws, &lattice, &scratch, &mut filled);
+    let bits = |cells: &CellLattice| {
+        lattice_values(cells, &lattice)
+            .iter()
+            .map(|v| v.to_bits())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(bits(&filled), bits(&expected));
 }
 
@@ -187,24 +178,24 @@ fn one_column_seeds_serves_two_routers_like_a_fresh_one_each() {
         IVec3::new(0, noise.min_y, 0),
         cell,
     );
-    let inputs = second.cell_inputs();
-    let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    let bits = |cells: &CellLattice| {
+        lattice_values(cells, &lattice)
+            .iter()
+            .map(|v| v.to_bits())
+            .collect::<Vec<_>>()
+    };
     let mut ws = Workspace::new();
 
     let mut reused = ColumnSeeds::default();
     first.final_density_first_air_row(&mut ws, &lattice, None, &mut reused);
     let reused_row = second.final_density_first_air_row(&mut ws, &lattice, None, &mut reused);
-    let mut reused_inputs = vec![0.0f32; inputs.len() * lattice.len()];
-    second
-        .fill_cell_inputs(&mut ws, &lattice, &reused, &mut reused_inputs)
-        .expect("one row per node");
+    let mut reused_inputs = CellLattice::default();
+    second.fill_cell_inputs(&mut ws, &lattice, &reused, &mut reused_inputs);
 
     let mut fresh = ColumnSeeds::default();
     let fresh_row = second.final_density_first_air_row(&mut ws, &lattice, None, &mut fresh);
-    let mut fresh_inputs = vec![0.0f32; reused_inputs.len()];
-    second
-        .fill_cell_inputs(&mut ws, &lattice, &fresh, &mut fresh_inputs)
-        .expect("one row per node");
+    let mut fresh_inputs = CellLattice::default();
+    second.fill_cell_inputs(&mut ws, &lattice, &fresh, &mut fresh_inputs);
 
     assert_eq!(reused_row, fresh_row);
     assert_eq!(bits(&reused_inputs), bits(&fresh_inputs));

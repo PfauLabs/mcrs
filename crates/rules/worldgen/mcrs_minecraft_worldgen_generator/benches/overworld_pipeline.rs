@@ -20,8 +20,8 @@ use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
 };

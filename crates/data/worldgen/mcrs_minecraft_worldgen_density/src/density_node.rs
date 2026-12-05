@@ -294,7 +294,7 @@ impl Node {
         }
     }
 
-    pub(crate) fn visit_inputs_mut(&mut self, f: &mut impl FnMut(&mut NodeId)) {
+    pub fn visit_inputs_mut(&mut self, f: &mut impl FnMut(&mut NodeId)) {
         fn rewrite_all(slice: &mut [NodeId], f: &mut impl FnMut(&mut NodeId)) {
             for id in slice {
                 f(id);

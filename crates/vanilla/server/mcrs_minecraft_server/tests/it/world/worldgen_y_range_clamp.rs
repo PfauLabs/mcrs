@@ -1,13 +1,13 @@
 use mcrs_minecraft_engine_world::palette::non_air_block_count;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
 
 use mcrs_minecraft_worldgen_builtin as builtin;
-use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 use mcrs_minecraft_worldgen_generator::generate_column;
 use std::collections::BTreeMap;
 
@@ -34,7 +34,7 @@ fn beta_sections_outside_noise_range_are_air() {
     let noises = BTreeMap::new();
     let terrain = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
         .and_then(|builder| {
-            builder.build(mcrs_minecraft_worldgen_density::router::RouterBlocks {
+            builder.build(mcrs_minecraft_worldgen_density_router::RouterBlocks {
                 default_block: mcrs_minecraft_chunk::VoxelId(1),
                 default_fluid: mcrs_minecraft_chunk::VoxelId(86),
                 water: mcrs_minecraft_chunk::VoxelId(86),

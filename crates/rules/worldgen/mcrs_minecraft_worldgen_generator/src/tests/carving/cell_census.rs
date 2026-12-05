@@ -1,47 +1,52 @@
 use mcrs_minecraft_noise::interval::Interval;
+use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
-use mcrs_minecraft_worldgen_density::cell::corner_bounds;
+use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds};
 
-use crate::{CellFill, CellLattice, FillBuffers, LatticePlanes, column_fluid_field};
+use crate::{
+    CellFill, ChunkLattice, FillBuffers, LatticePlanes, cell_nodes, chunk_cells, column_fluid_field,
+};
 
 use crate::tests::build_settings_router;
 
 #[test]
 fn a_lattice_node_does_not_depend_on_the_volume_around_it() {
     use glam::IVec3;
-    use mcrs_minecraft_noise::sample_grid::SampleGrid;
 
     let router = build_settings_router("overworld", 777).router;
     let cell = router.cell_size().expect("the router has a cell lattice");
     let mut fill = FillBuffers::default();
     let mut planes = LatticePlanes::default();
-    let inputs = router.cell_inputs();
     let min_y = router.noise.min_y;
     let rows = router.noise.height.get() as i32 / cell.y + 1;
 
-    let mut whole =
-        CellLattice::fill(&router, 0, 0, None, &mut fill, &mut planes).expect("the lattice fills");
-    whole.extend(&router, &mut fill, &mut planes);
+    let cells = chunk_cells(&router, 0, 0).expect("the router has a cell lattice");
+    let mut whole = ChunkLattice::fill(&router, &cells, None, &mut fill, &mut planes);
+    whole.extend(&router, &cells, &mut fill, &mut planes);
     let ws = &mut fill.ws;
     let part = SampleGrid::new(
         IVec3::new(4, rows, 4),
         IVec3::new(cell.x, min_y, cell.z),
         cell,
     );
-    let mut values = vec![0.0f32; inputs.len() * part.len()];
-    router
-        .fill_nodes(ws, &part, inputs, &mut values)
-        .expect("one row per node");
+    let mut alone = CellLattice::default();
+    router.fill_cell_inputs(ws, &part, &ColumnSeeds::default(), &mut alone);
 
+    let rows = rows as usize;
+    let (mut here, mut there) = (Vec::new(), Vec::new());
     let mut compared = 0;
-    for k in 0..inputs.len() {
-        for x in 0..4 {
-            for z in 0..4 {
-                for y in 0..rows {
-                    let here = values[k * part.len() + part.index_unchecked(x, y, z)];
-                    let there = whole.values
-                        [k * whole.volume.len() + whole.volume.index_unchecked(x + 1, y, z + 1)];
+    for x in 0..4 {
+        for z in 0..4 {
+            alone
+                .copy_column(x, z, &mut here)
+                .expect("the lattice holds the column");
+            whole
+                .inputs
+                .copy_column(x + 1, z + 1, &mut there)
+                .expect("the lattice holds the column");
+            for (k, (here, there)) in here.chunks(rows).zip(there.chunks(rows)).enumerate() {
+                for (y, (here, there)) in here.iter().zip(there).enumerate() {
                     assert_eq!(
                         here.to_bits(),
                         there.to_bits(),
@@ -52,45 +57,54 @@ fn a_lattice_node_does_not_depend_on_the_volume_around_it() {
             }
         }
     }
-    assert_eq!(compared, inputs.len() * 4 * 4 * rows as usize);
+    assert_eq!(compared, 4 * 4 * here.len());
+}
+
+fn lattice_values(lattice: &ChunkLattice, cells: &SampleGrid) -> Vec<f32> {
+    let size = cells.size();
+    let (mut all, mut column) = (Vec::new(), Vec::new());
+    for z in 0..=size.z {
+        for x in 0..=size.x {
+            lattice
+                .inputs
+                .copy_column(x, z, &mut column)
+                .expect("the lattice holds the column");
+            all.extend_from_slice(&column);
+        }
+    }
+    all
 }
 
 #[test]
 fn a_lattice_borrowing_shorter_neighbour_planes_matches_a_lattice_filled_alone() {
-    use glam::IVec3;
-    use mcrs_minecraft_noise::sample_grid::SampleGrid;
-
     let router = build_settings_router("overworld", 845).router;
     let mut fill = FillBuffers::default();
     let mut planes = LatticePlanes::default();
 
-    let mut west =
-        CellLattice::fill(&router, 0, 0, None, &mut fill, &mut planes).expect("the lattice fills");
-    let size = west.volume.size();
-    west.volume = SampleGrid::new(
-        IVec3::new(size.x, 3, size.z),
-        west.volume.min_block(),
-        west.cell,
-    );
-    west.compute(&router, &mut fill, &mut planes);
-    let mut north = CellLattice::fill(&router, 16, -16, None, &mut fill, &mut planes)
-        .expect("the lattice fills");
-    north.extend(&router, &mut fill, &mut planes);
+    let cells = |x, z| chunk_cells(&router, x, z).expect("the router has a cell lattice");
+    let west_cells = cells(0, 0);
+    let mut west = ChunkLattice::fill(&router, &west_cells, None, &mut fill, &mut planes);
+    west.compute(&router, cell_nodes(&west_cells, 3), &mut fill, &mut planes);
+    let north_cells = cells(16, -16);
+    let mut north = ChunkLattice::fill(&router, &north_cells, None, &mut fill, &mut planes);
+    north.extend(&router, &north_cells, &mut fill, &mut planes);
 
-    let mut borrowing =
-        CellLattice::fill(&router, 16, 0, None, &mut fill, &mut planes).expect("the lattice fills");
-    borrowing.extend(&router, &mut fill, &mut planes);
+    let here = cells(16, 0);
+    let mut borrowing = ChunkLattice::fill(&router, &here, None, &mut fill, &mut planes);
+    borrowing.extend(&router, &here, &mut fill, &mut planes);
 
     planes = LatticePlanes::default();
-    let mut alone =
-        CellLattice::fill(&router, 16, 0, None, &mut fill, &mut planes).expect("the lattice fills");
-    alone.extend(&router, &mut fill, &mut planes);
+    let mut alone = ChunkLattice::fill(&router, &here, None, &mut fill, &mut planes);
+    alone.extend(&router, &here, &mut fill, &mut planes);
 
-    assert_eq!(borrowing.volume.size(), alone.volume.size());
+    let (borrowing, alone) = (
+        lattice_values(&borrowing, &here),
+        lattice_values(&alone, &here),
+    );
+    assert_eq!(borrowing.len(), alone.len());
     let differing = borrowing
-        .values
         .iter()
-        .zip(&alone.values)
+        .zip(&alone)
         .filter(|(left, right)| left.to_bits() != right.to_bits())
         .count();
     assert_eq!(
@@ -140,7 +154,6 @@ mod exhaustive {
 
     #[test]
     fn a_cell_bound_contains_every_density_inside_it() {
-        use mcrs_minecraft_noise::sample_grid::SampleGrid;
         use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
 
         const SIDE: i32 = 64;
@@ -157,27 +170,26 @@ mod exhaustive {
         for (label, origin) in [("ocean", (0, 0)), ("inland", (40, 40))] {
             for i in 0..SIDE * SIDE {
                 let (cx, cz) = (origin.0 + i % SIDE, origin.1 + i / SIDE);
-                let mut lattice =
-                    CellLattice::fill(router, cx * 16, cz * 16, None, &mut fill, &mut planes)
-                        .expect("the router has a cell lattice");
-                lattice.extend(router, &mut fill, &mut planes);
+                let chunk =
+                    chunk_cells(router, cx * 16, cz * 16).expect("the router has a cell lattice");
+                let mut lattice = ChunkLattice::fill(router, &chunk, None, &mut fill, &mut planes);
+                lattice.extend(router, &chunk, &mut fill, &mut planes);
                 let mut aquifer = AquiferCells::default();
                 let mut fluid =
                     column_fluid_field(&terrain, &mut aquifer, cx * 16, cz * 16, &mut memory);
-                fill.corners.resize(lattice.width, Interval::exact(0.0));
-                let size = lattice.volume.size();
-                let lattice_cells = (0..size.z - 1).flat_map(|z| {
-                    (0..size.x - 1)
-                        .flat_map(move |x| (0..size.y - 1).map(move |y| IVec3::new(x, y, z)))
+                let size = chunk.size();
+                let lattice_cells = (0..size.z).flat_map(|z| {
+                    (0..size.x).flat_map(move |x| (0..size.y).map(move |y| IVec3::new(x, y, z)))
                 });
                 for at in lattice_cells {
-                    let verdict = lattice.classify(router, at, &mut fluid, &mut fill);
-                    corner_bounds(&lattice.values, &lattice.volume, at, &mut fill.corners);
                     let min = IVec3::new(
-                        lattice.volume.block_x(at.x),
-                        lattice.volume.block_y(at.y),
-                        lattice.volume.block_z(at.z),
+                        chunk.block_x(at.x),
+                        chunk.block_y(at.y),
+                        chunk.block_z(at.z),
                     );
+                    let volume = SampleGrid::dense(cell, min);
+                    let verdict = lattice.classify(router, at, &volume, &mut fluid, &mut fill);
+                    lattice.inputs.corner_bounds(at, &mut fill.corners);
                     let Some(bound) = router.final_density_cell_bounds(
                         &fill.corners,
                         min,
@@ -187,7 +199,6 @@ mod exhaustive {
                         continue;
                     };
 
-                    let volume = SampleGrid::dense(cell, min);
                     router.fill_roots(&mut fill.ws, &volume, &[FINAL_DENSITY], &mut dense);
 
                     cells += 1;

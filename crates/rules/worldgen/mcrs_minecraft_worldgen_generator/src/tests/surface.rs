@@ -30,7 +30,7 @@ use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 #[cfg(test)]
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 #[cfg(test)]
 use mcrs_minecraft_worldgen_surface::{MaterialScratch, NO_WATER};

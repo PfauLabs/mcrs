@@ -1,8 +1,8 @@
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_worldgen::router::{build_dimension_router, dimension_beardifier_placement};
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 

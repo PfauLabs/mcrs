@@ -8,9 +8,9 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_numeric::remap_clamped;
-use mcrs_minecraft_worldgen_density::aquifer_config::AquiferConfig;
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
+use mcrs_minecraft_worldgen_density_router::AquiferConfig;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 
 pub const WAY_BELOW_MIN_Y: i32 = -2032 << 4;
 

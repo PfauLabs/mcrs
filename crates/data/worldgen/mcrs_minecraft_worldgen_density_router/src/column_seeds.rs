@@ -1,10 +1,11 @@
-use crate::density_node::NodeId;
+use crate::cell_lattice::CellLattice;
 use crate::interval_memo::{DoneIntervals, IntervalMemo, Lifetime, SeedColumn};
-use crate::program::{Gather, Program, Seed, SeededPlan, Workspace};
 use crate::router_key::RouterKey;
 use core::num::NonZeroUsize;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::density_node::NodeId;
+use mcrs_minecraft_worldgen_density::program::{Gather, Program, Seed, SeededPlan, Workspace};
 
 #[derive(Default)]
 pub struct ColumnSeeds {
@@ -70,8 +71,7 @@ impl ColumnSeeds {
         program: &Program,
         ws: &mut Workspace,
         seeded: &[SeededPlan],
-        volume: &SampleGrid,
-        out: &mut [f32],
+        lattice: &mut CellLattice,
     ) -> bool {
         if self.owner != Some(key) {
             return false;
@@ -83,14 +83,9 @@ impl ColumnSeeds {
             plane,
             values: &self.values,
         };
-        let Some(count) = NonZeroUsize::new(volume.len()) else {
-            return false;
-        };
-        Some(out.len()) == seeded.len().checked_mul(count.get())
-            && seeded
-                .iter()
-                .zip(out.chunks_exact_mut(count.get()))
-                .all(|(&seeded, row)| program.fill_seeded(ws, volume, seeded, &seed, row))
+        lattice.fill_rows(seeded.iter().copied(), |seeded, volume, row| {
+            program.fill_seeded(ws, volume, seeded, &seed, row)
+        })
     }
 
     #[cfg(feature = "jit")]

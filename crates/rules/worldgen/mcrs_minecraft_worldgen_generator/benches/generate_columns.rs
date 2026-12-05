@@ -20,7 +20,7 @@ fn y_sections() -> Vec<i32> {
     (-4..20).collect()
 }
 
-fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain) {
+fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density_router::NoiseTerrain) {
     let y = y_sections();
     let mut checksum = 0u64;
     for i in 0..4 {

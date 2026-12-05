@@ -12,15 +12,15 @@ use mcrs_minecraft_random::{PositionalRandom, Random, RandomSource};
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf, rl};
 use mcrs_minecraft_value_provider::HeightContext;
-use mcrs_minecraft_worldgen_density::cell::CellBounds;
-use mcrs_minecraft_worldgen_density::compile::CompileError;
 use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
-use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
-use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_router::CellBounds;
+use mcrs_minecraft_worldgen_density_router::CompileError;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuilder;
+use mcrs_minecraft_worldgen_density_router::{NoiseRouter, RouterBlocks};
 use std::collections::{BTreeMap, HashMap};
 
 pub type CondId = u32;
@@ -871,7 +871,7 @@ pub(crate) mod tests {
     pub(crate) fn build(
         name: &str,
     ) -> (
-        mcrs_minecraft_worldgen_density::router::NoiseRouter,
+        mcrs_minecraft_worldgen_density_router::NoiseRouter,
         MaterialProgram,
     ) {
         let (rules, conditions) = material_corpus();

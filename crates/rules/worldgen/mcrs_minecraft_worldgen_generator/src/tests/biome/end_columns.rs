@@ -9,7 +9,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
 use crate::generate_area;

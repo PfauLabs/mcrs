@@ -18,11 +18,11 @@ pub fn blocks() -> &'static Blocks {
 
 use mcrs_minecraft_worldgen_fixtures::registry;
 
-use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
-use mcrs_minecraft_worldgen_density::router::RouterBlocks;
-use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_density_router::RouterBlocks;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 
 pub fn router_blocks(blocks: &BlockDefinitions) -> RouterBlocks {
     RouterBlocks {

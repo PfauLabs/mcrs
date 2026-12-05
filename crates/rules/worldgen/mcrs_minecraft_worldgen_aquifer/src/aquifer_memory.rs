@@ -1,7 +1,7 @@
 use crate::fluid_status::FluidStatus;
 use glam::IVec3;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
-use mcrs_minecraft_worldgen_density::router_key::RouterKey;
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::RouterKey;
 
 const SIDE_BITS: u32 = 8;
 const SIDE: usize = 1 << SIDE_BITS;

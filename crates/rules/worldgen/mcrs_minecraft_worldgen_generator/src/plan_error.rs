@@ -1,7 +1,7 @@
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_resource::{Id, RegistryValue, ResourceLocationBuf};
-use mcrs_minecraft_worldgen_density::compile::CompileError;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_router::CompileError;
 use mcrs_minecraft_worldgen_feature::compile::FeatureCompileError;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

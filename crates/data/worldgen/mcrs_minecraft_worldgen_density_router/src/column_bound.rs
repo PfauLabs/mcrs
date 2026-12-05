@@ -1,14 +1,15 @@
-use crate::bounds::{Bounds, node_bounds};
-use crate::cell::{CELL_BOUNDS_SLACK, CellBounds, interpolation_hull};
+use crate::cell::{CELL_BOUNDS_SLACK, CellBounds};
+use crate::cell_lattice::{CellLattice, interpolation_hull};
 use crate::column_seeds::ColumnSeeds;
-use crate::density_node::{Node, NodeId};
 use crate::interval_memo::{DoneIntervals, Lifetime};
-use crate::program::{Gather, Program, SeededPlan, Workspace};
 use crate::router_key::RouterKey;
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::strata::{AXIS_Y, NO_AXES};
+use mcrs_minecraft_worldgen_density::bounds::{Bounds, node_bounds};
+use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
+use mcrs_minecraft_worldgen_density::program::{Gather, Program, SeededPlan, Workspace};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Term {
@@ -32,7 +33,7 @@ impl ColumnBound {
         program: &mut Program,
         key: RouterKey,
         target: NodeId,
-        inputs: &[NodeId],
+        cells: &CellBounds,
     ) -> Option<Self> {
         let len = program.len();
         let reached = Self::reached(program, target)?;
@@ -110,11 +111,8 @@ impl ColumnBound {
             (None, Vec::new())
         } else {
             let gather = program.gather(&frontier)?;
-            let seeded: Option<Vec<SeededPlan>> = inputs
-                .iter()
-                .map(|&input| program.seeded_plan(input, &gather))
-                .collect();
-            (Some(gather), seeded?)
+            let seeded = cells.seeded_plans(program, &gather)?;
+            (Some(gather), seeded)
         };
         Some(Self {
             key,
@@ -208,10 +206,9 @@ impl ColumnBound {
         program: &Program,
         ws: &mut Workspace,
         seeds: &ColumnSeeds,
-        volume: &SampleGrid,
-        out: &mut [f32],
+        lattice: &mut CellLattice,
     ) -> bool {
-        seeds.fill_inputs(self.key, program, ws, &self.seeded, volume, out)
+        seeds.fill_inputs(self.key, program, ws, &self.seeded, lattice)
     }
 
     #[cfg(feature = "jit")]
@@ -359,11 +356,11 @@ fn term_bound(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::density_node::BinaryOp;
-    use crate::gradient::GradientParams;
     use crate::router_key::RouterBuild;
     use mcrs_minecraft_noise::sample_grid::Axis;
     use mcrs_minecraft_noise::strata::ALL_AXES;
+    use mcrs_minecraft_worldgen_density::density_node::BinaryOp;
+    use mcrs_minecraft_worldgen_density::gradient::GradientParams;
     use mcrs_minecraft_worldgen_density_function::Tiling;
 
     #[test]
@@ -414,7 +411,7 @@ mod tests {
             .chain_input()
             .and_then(|input| {
                 let key = RouterKey::new(RouterBuild::new(0), 0);
-                ColumnBound::new(&mut program, key, input, cells.inputs())
+                ColumnBound::new(&mut program, key, input, &cells)
             })
             .map_or(top, |bound| {
                 bound.first_air_row(

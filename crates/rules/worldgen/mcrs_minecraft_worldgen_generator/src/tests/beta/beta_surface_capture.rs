@@ -173,7 +173,7 @@ impl std::fmt::Display for MismatchBand {
 fn column_matches(
     generated_col: &[BlockStateId; 128],
     fixture: &ColumnFixture,
-    router: &mcrs_minecraft_worldgen_density::router::NoiseRouter,
+    router: &mcrs_minecraft_worldgen_density_router::NoiseRouter,
     table: &[[BetaLandBiome; 64]; 64],
 ) -> ColumnMatchResult {
     let pre_cave = &fixture.pre_cave;

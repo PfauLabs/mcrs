@@ -1,8 +1,6 @@
 use crate::aquifer_config::AquiferConfig;
 use crate::beta::BetaTerrainNoises;
 use crate::compile::{CompileError, Compiler};
-use crate::density_node::NodeId;
-use crate::noise_node::SamplerId;
 use crate::noise_terrain::NoiseTerrain;
 use crate::router::{NoiseRouter, RouterBlocks};
 use crate::router_key::RouterBuild;
@@ -10,6 +8,8 @@ use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_random::RandomSource;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_worldgen_density::density_node::NodeId;
+use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
 use mcrs_minecraft_worldgen_density_function::{
     Aquifers, DensityFunctionHolder, NoiseGeneratorSettings,
 };

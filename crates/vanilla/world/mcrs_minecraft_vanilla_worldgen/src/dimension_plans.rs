@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
 use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::dimension_plan::DimensionPlan;
 use mcrs_minecraft_worldgen_generator::plan_error::PlanError;
 use mcrs_minecraft_worldgen_generator::template_names::named_templates;

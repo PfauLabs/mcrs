@@ -3,6 +3,7 @@
 mod climate_fill;
 mod column_bound;
 mod density_pins;
-#[cfg(all(feature = "jit", feature = "fast"))]
+#[cfg(feature = "jit")]
 mod jit;
+mod lattice_values;
 mod vanilla_parity;

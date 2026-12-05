@@ -158,7 +158,7 @@ mcrs_minecraft_chat_client.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy", "test-support"] }
-mcrs_minecraft_worldgen_density.workspace = true
+mcrs_minecraft_worldgen_density_router.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 criterion = { workspace = true }
 mcrs_minecraft_anvil.workspace = true

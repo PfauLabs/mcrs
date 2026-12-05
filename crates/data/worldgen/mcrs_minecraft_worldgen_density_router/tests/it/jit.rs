@@ -1,12 +1,12 @@
+use crate::lattice_values::lattice_values;
 use crate::vanilla_parity::dimension_router;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
+use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
-use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
+use mcrs_minecraft_worldgen_density_router::{CellLattice, ColumnSeeds, NoiseRouter, RouterBuild};
 
 fn routers(dimension: &str, seed: u64) -> (NoiseRouter, NoiseRouter, [bool; 2]) {
     let settings = match dimension {
@@ -45,9 +45,13 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
     ];
     for (dimension, seed, expected) in cases {
         let (plain, jitted, kernels) = routers(dimension, seed);
-        assert_eq!(kernels, expected, "{dimension}: the kernels that compile");
-        let inputs = plain.cell_inputs();
+        assert_eq!(
+            kernels,
+            expected.map(|compiles| compiles && FAST_PROFILE),
+            "{dimension}: the kernels that compile"
+        );
         let mut ws = Workspace::new();
+        let (mut want_cells, mut got_cells) = (CellLattice::default(), CellLattice::default());
         let (mut diffs, mut total) = (0, 0);
         for (chunk_x, chunk_z) in [(0, 0), (-3, 7), (125, -94), (-2000, 1500)] {
             let full = lattice(&plain, chunk_x, chunk_z);
@@ -58,31 +62,37 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
             let mut jit_seeded = ColumnSeeds::default();
             jitted.final_density_first_air_row(&mut ws, &full, None, &mut jit_seeded);
             let parts = [
-                (size, IVec3::ZERO),
-                (size - IVec3::new(1, size.y / 2, 1), IVec3::new(1, 0, 1)),
+                (size, IVec3::ZERO, true),
+                (
+                    size - IVec3::new(1, size.y / 2, 1),
+                    IVec3::new(1, 0, 1),
+                    false,
+                ),
                 (
                     IVec3::new(1, size.y / 3, size.z),
                     IVec3::new(0, size.y / 2, 0),
+                    false,
                 ),
-                (IVec3::new(size.x, 1, size.z), IVec3::new(0, size.y - 1, 0)),
+                (
+                    IVec3::new(size.x, 1, size.z),
+                    IVec3::new(0, size.y - 1, 0),
+                    false,
+                ),
+                (IVec3::new(1, size.y, 1), IVec3::ZERO, true),
             ];
-            for (part, offset) in parts {
+            for (part, offset, served) in parts {
                 let volume = SampleGrid::new(part, full.min_block() + offset * cell, cell);
-                let mut want = vec![0.0f32; inputs.len() * volume.len()];
-                plain
-                    .fill_nodes(&mut ws, &volume, inputs, &mut want)
-                    .expect("one row per node");
+                plain.fill_cell_inputs(&mut ws, &volume, &ColumnSeeds::default(), &mut want_cells);
                 let interpreted = ws.take_count().evaluated;
+                let want = lattice_values(&want_cells, &volume);
                 for scratch in [&ColumnSeeds::default(), &jit_seeded] {
-                    let mut got = vec![f32::NAN; want.len()];
-                    jitted
-                        .fill_cell_inputs(&mut ws, &volume, scratch, &mut got)
-                        .expect("one row per node");
+                    jitted.fill_cell_inputs(&mut ws, &volume, scratch, &mut got_cells);
                     let evaluated = ws.take_count().evaluated;
                     assert!(
-                        part != size || evaluated < interpreted,
-                        "{dimension}: the kernel serves the lattice, the interpreter evaluated {evaluated} of {interpreted}"
+                        !(served && FAST_PROFILE) || evaluated < interpreted,
+                        "{dimension}: the kernel serves {part}, the interpreter evaluated {evaluated} of {interpreted}"
                     );
+                    let got = lattice_values(&got_cells, &volume);
                     diffs += differing(&want, &got);
                     total += want.len();
                 }
@@ -100,22 +110,18 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
     for (dimension, seed) in [("overworld", 845), ("overworld", 1), ("nether", 42)] {
         let (plain, jitted, kernels) = routers(dimension, seed);
         assert_eq!(
-            kernels,
-            [true, true],
+            kernels, [FAST_PROFILE; 2],
             "{dimension}: the kernels that compile"
         );
-        let width = plain.cell_inputs().len();
         let (mut diffs, mut total) = (0, 0);
         for (chunk_x, chunk_z) in [(0, 0), (-3, 7), (-2000, 1500)] {
             let lattice = lattice(&plain, chunk_x, chunk_z);
             let cell = lattice.step_block();
-            let mut values = vec![0.0f32; width * lattice.len()];
+            let mut cells = CellLattice::default();
             let mut pinned = Workspace::new();
             let scratch = ColumnSeeds::default();
-            plain
-                .fill_cell_inputs(&mut pinned, &lattice, &scratch, &mut values)
-                .expect("one row per node");
-            plain.pin_cell_lattice(&mut pinned, &lattice, &values);
+            plain.fill_cell_inputs(&mut pinned, &lattice, &scratch, &mut cells);
+            plain.pin_cell_lattice(&mut pinned, &cells);
             pinned.take_count();
             let mut fresh = Workspace::new();
             let cells = lattice.size() - IVec3::ONE;
@@ -132,7 +138,7 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
                 let mut got = vec![f32::NAN; volume.len()];
                 jitted.fill_final_density(&mut pinned, &volume, &mut got);
                 assert!(
-                    pinned.take_count().evaluated < interpreted,
+                    !FAST_PROFILE || pinned.take_count().evaluated < interpreted,
                     "{dimension}: the kernel serves {at}"
                 );
                 diffs += differing(&want, &got);

@@ -11,7 +11,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::{Diagnostics, Registries};
 use mcrs_minecraft_resource::{Id, ResourceKey};
 use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_surface::{
     MaterialEval, MaterialScratch, NO_WATER, SettledState, SurfaceNoise,
