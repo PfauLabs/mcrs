@@ -17,20 +17,20 @@ pub struct TargetCell {
     pub water: WaterContact,
 }
 
-impl TargetCell {
+impl Fall {
     #[must_use]
-    pub fn find(
+    pub fn target_cell(
+        &self,
         table: &FallingBlockTable,
         definitions: &BlockDefinitions,
         state_at: impl Fn(BlockPos) -> Option<BlockStateId>,
-        fall: &Fall,
         start: DVec3,
         end: DVec3,
         velocity: DVec3,
-    ) -> Self {
+    ) -> TargetCell {
         let cell = block_at(end);
-        if !table.is_concrete_powder(fall.carried) {
-            return Self {
+        if !table.is_concrete_powder(self.carried) {
+            return TargetCell {
                 pos: cell,
                 water: WaterContact::Dry,
             };
@@ -40,7 +40,7 @@ impl TargetCell {
         } else {
             WaterContact::Dry
         };
-        let in_cell = Self { pos: cell, water };
+        let in_cell = TargetCell { pos: cell, water };
         if WaterSweep::of(velocity) == WaterSweep::Cell {
             return in_cell;
         }
@@ -61,7 +61,7 @@ impl TargetCell {
                 .is_some_and(|fluid| fluid.source)
             {
                 return if table.holds_water(state) {
-                    Self {
+                    TargetCell {
                         pos,
                         water: WaterContact::Wet,
                     }

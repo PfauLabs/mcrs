@@ -113,11 +113,10 @@ impl<S: Fn(BlockPos) -> Option<BlockStateId> + Copy> Tick<'_, S> {
         outcome: &StepOutcome,
     ) -> Option<Touchdown> {
         let body = motion.body;
-        let cell = TargetCell::find(
+        let cell = fall.target_cell(
             &self.rules.table,
             self.definitions,
             self.state_at,
-            fall,
             outcome.start,
             body.position,
             body.velocity,
