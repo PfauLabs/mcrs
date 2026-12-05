@@ -1,4 +1,4 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::Criterion;
 use glam::DVec3;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
@@ -10,19 +10,11 @@ use std::hint::black_box;
 
 #[path = "../tests/it/dense_world.rs"]
 mod dense_world;
-#[path = "../tests/it/fixture.rs"]
-#[expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "benchmark fixtures must produce valid searches and paths"
-)]
-#[expect(
-    dead_code,
-    reason = "the bench shares the integration fixtures and uses a subset"
-)]
-mod fixture;
+#[path = "../tests/it/special.rs"]
+mod special;
 
 use dense_world::DenseWorld;
+use special::Special;
 
 const LAYOUT_EXTENT: i32 = 40;
 const MAZE_WALLS: [MazeWall; 4] = [
@@ -40,7 +32,7 @@ struct MazeWall {
 
 struct Scenario {
     name: &'static str,
-    world: fn() -> DenseWorld,
+    world: fn(&Special) -> Option<DenseWorld>,
     start_y: f64,
     width: f32,
     height: f32,
@@ -50,23 +42,23 @@ struct Scenario {
     expected_status: PathStatus,
 }
 
-fn floor_world() -> DenseWorld {
+fn floor_world(special: &Special) -> Option<DenseWorld> {
     let mut world = DenseWorld::new(3);
     world.fill(
         BlockPos::new(-LAYOUT_EXTENT, 0, -LAYOUT_EXTENT),
         BlockPos::new(LAYOUT_EXTENT, 0, LAYOUT_EXTENT),
-        fixture::SPECIAL.id(PathType::Blocked),
+        special.id(PathType::Blocked)?,
     );
-    world
+    Some(world)
 }
 
-fn maze_world() -> DenseWorld {
-    let mut world = floor_world();
+fn maze_world(special: &Special) -> Option<DenseWorld> {
+    let mut world = floor_world(special)?;
     for wall in MAZE_WALLS {
         world.fill(
             BlockPos::new(wall.x, 1, -LAYOUT_EXTENT),
             BlockPos::new(wall.x, 3, LAYOUT_EXTENT),
-            fixture::SPECIAL.id(PathType::Blocked),
+            special.id(PathType::Blocked)?,
         );
         world.fill(
             BlockPos::new(wall.x, 1, wall.gap_z),
@@ -74,10 +66,10 @@ fn maze_world() -> DenseWorld {
             BlockStateId::AIR,
         );
     }
-    world
+    Some(world)
 }
 
-fn hills_world() -> DenseWorld {
+fn hills_world(special: &Special) -> Option<DenseWorld> {
     let mut world = DenseWorld::new(3);
     for x in -LAYOUT_EXTENT..=LAYOUT_EXTENT {
         for z in -LAYOUT_EXTENT..=LAYOUT_EXTENT {
@@ -87,15 +79,15 @@ fn hills_world() -> DenseWorld {
             world.fill(
                 BlockPos::new(x, 0, z),
                 BlockPos::new(x, height, z),
-                fixture::SPECIAL.id(PathType::Blocked),
+                special.id(PathType::Blocked)?,
             );
         }
     }
-    world
+    Some(world)
 }
 
-fn danger_world(last_local_x: i32, last_local_z: i32) -> DenseWorld {
-    let mut world = floor_world();
+fn danger_world(special: &Special, last_local_x: i32, last_local_z: i32) -> Option<DenseWorld> {
+    let mut world = floor_world(special)?;
     for x in -LAYOUT_EXTENT..=LAYOUT_EXTENT {
         for z in -LAYOUT_EXTENT..=LAYOUT_EXTENT {
             let local_x = x.rem_euclid(10);
@@ -109,25 +101,25 @@ fn danger_world(last_local_x: i32, last_local_z: i32) -> DenseWorld {
                 2 => (0, PathType::Water),
                 _ => (0, PathType::Lava),
             };
-            world.set(BlockPos::new(x, height, z), fixture::SPECIAL.id(kind));
+            world.set(BlockPos::new(x, height, z), special.id(kind)?);
         }
     }
-    world
+    Some(world)
 }
 
-fn shore_world() -> DenseWorld {
-    let mut world = floor_world();
+fn shore_world(special: &Special) -> Option<DenseWorld> {
+    let mut world = floor_world(special)?;
     world.fill(
         BlockPos::new(-LAYOUT_EXTENT, 1, -LAYOUT_EXTENT),
         BlockPos::new(2, 1, LAYOUT_EXTENT),
-        fixture::SPECIAL.id(PathType::Blocked),
+        special.id(PathType::Blocked)?,
     );
     world.fill(
         BlockPos::new(3, 1, -LAYOUT_EXTENT),
         BlockPos::new(LAYOUT_EXTENT, 1, LAYOUT_EXTENT),
-        fixture::SPECIAL.id(PathType::Water),
+        special.id(PathType::Water)?,
     );
-    world
+    Some(world)
 }
 
 fn scenarios() -> [Scenario; 8] {
@@ -179,7 +171,7 @@ fn scenarios() -> [Scenario; 8] {
         },
         Scenario {
             name: "dense_danger_10",
-            world: || danger_world(4, 6),
+            world: |special| danger_world(special, 4, 6),
             start_y: 1.0,
             width: 0.6,
             height: 1.95,
@@ -190,7 +182,7 @@ fn scenarios() -> [Scenario; 8] {
         },
         Scenario {
             name: "dense_danger_30",
-            world: || danger_world(7, 7),
+            world: |special| danger_world(special, 7, 7),
             start_y: 1.0,
             width: 0.6,
             height: 1.95,
@@ -224,10 +216,11 @@ fn scenarios() -> [Scenario; 8] {
     ]
 }
 
-fn bench_search_matrix(criterion: &mut Criterion) {
+fn bench_search_matrix(criterion: &mut Criterion) -> Option<()> {
+    let special = Special::new()?;
     for scenario in scenarios() {
-        let mut world = (scenario.world)();
-        world.build_masks(&fixture::SPECIAL.tables.collision);
+        let mut world = (scenario.world)(&special)?;
+        world.build_masks(&special.tables.collision);
         let limits = SearchLimits {
             length: 64.0,
             budget: scenario.budget,
@@ -247,8 +240,8 @@ fn bench_search_matrix(criterion: &mut Criterion) {
         let mut run = || {
             let mut evaluator = GroundEvaluator::new(
                 &world,
-                &fixture::SPECIAL.tables,
-                &fixture::SPECIAL.types,
+                &special.tables,
+                &special.types,
                 &inputs,
                 &region,
                 &mut scratch,
@@ -271,7 +264,12 @@ fn bench_search_matrix(criterion: &mut Criterion) {
         );
         criterion.bench_function(scenario.name, |bench| bench.iter(&mut run));
     }
+    Some(())
 }
 
-criterion_group!(search_matrix, bench_search_matrix);
-criterion_main!(search_matrix);
+fn main() -> Result<(), &'static str> {
+    let mut criterion = Criterion::default().configure_from_args();
+    bench_search_matrix(&mut criterion).ok_or("every benchmark scenario must build its world")?;
+    criterion.final_summary();
+    Ok(())
+}

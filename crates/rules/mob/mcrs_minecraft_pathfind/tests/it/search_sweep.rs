@@ -62,7 +62,7 @@ fn fill_column(world: &mut DenseWorld, x: i32, z: i32, height: i32, state: Block
 }
 
 fn generate_world(random: &mut XoroshiroRandom) -> DenseWorld {
-    let blocked = SPECIAL.id(PathType::Blocked);
+    let blocked = SPECIAL.id(PathType::Blocked).expect("special state");
     let mut world = DenseWorld::new(2);
     let holes = uniform(random, 0, 149);
     let walls = uniform(random, 0, 149);
@@ -93,7 +93,9 @@ fn generate_world(random: &mut XoroshiroRandom) -> DenseWorld {
         PathType::Water,
     ];
     for _ in 0..uniform(random, 0, 6) {
-        let state = SPECIAL.id(pick(random, &patch_kinds));
+        let state = SPECIAL
+            .id(pick(random, &patch_kinds))
+            .expect("special state");
         let centre_x = uniform(random, -12, 12);
         let centre_z = uniform(random, -12, 12);
         let radius = uniform(random, 0, 2);
@@ -116,7 +118,9 @@ fn generate_world(random: &mut XoroshiroRandom) -> DenseWorld {
         PathType::Leaves,
     ];
     for _ in 0..uniform(random, 0, 8) {
-        let state = SPECIAL.id(pick(random, &rare_kinds));
+        let state = SPECIAL
+            .id(pick(random, &rare_kinds))
+            .expect("special state");
         let x = uniform(random, -12, 12);
         let z = uniform(random, -12, 12);
         world.set(BlockPos::new(x, 1, z), state);

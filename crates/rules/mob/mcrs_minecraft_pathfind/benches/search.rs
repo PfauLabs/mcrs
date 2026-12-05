@@ -1,4 +1,4 @@
-use criterion::{Criterion, criterion_group, criterion_main};
+use criterion::Criterion;
 use glam::DVec3;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, Path, PathSearch, SearchLimits, SearchRegion, SearchScratch,
@@ -7,23 +7,14 @@ use mcrs_minecraft_physics::{PathType, TestWorld};
 use mcrs_voxel::BlockPos;
 use std::hint::black_box;
 
-#[path = "../tests/it/fixture.rs"]
-#[expect(
-    clippy::expect_used,
-    clippy::indexing_slicing,
-    reason = "benchmark fixtures must produce valid searches and paths"
-)]
-#[expect(
-    dead_code,
-    reason = "the bench shares the integration fixtures and uses a subset"
-)]
-mod fixture;
+#[path = "../tests/it/mob.rs"]
+mod mob;
+#[path = "../tests/it/special.rs"]
+mod special;
 
-#[expect(
-    clippy::expect_used,
-    reason = "benchmark fixtures must produce valid searches and paths"
-)]
-fn bench_search(criterion: &mut Criterion) {
+use special::Special;
+
+fn bench_search(criterion: &mut Criterion) -> Option<()> {
     struct Scenario {
         name: &'static str,
         radius: i32,
@@ -33,6 +24,7 @@ fn bench_search(criterion: &mut Criterion) {
         limits: SearchLimits,
         expected_pops: Option<usize>,
     }
+    let special = Special::new()?;
     for scenario in [
         Scenario {
             name: "pops_560",
@@ -75,11 +67,11 @@ fn bench_search(criterion: &mut Criterion) {
         world.fill(
             BlockPos::new(-scenario.radius, 0, -scenario.radius),
             BlockPos::new(scenario.radius, 0, scenario.radius),
-            fixture::SPECIAL.id(scenario.floor),
+            special.id(scenario.floor)?,
         );
-        world.build_masks(&fixture::SPECIAL.tables.collision);
+        world.build_masks(&special.tables.collision);
         let position = DVec3::new(f64::from(scenario.start_x) + 0.5, 1.0, 0.5);
-        let mut inputs = fixture::mob(position);
+        let mut inputs = mob::mob(position);
         inputs.on_ground = true;
         inputs.path.malus = MalusTable::new([(PathType::Lava, 8.0)]);
         let region = SearchRegion::new(
@@ -92,22 +84,20 @@ fn bench_search(criterion: &mut Criterion) {
         let mut run = || {
             let mut evaluator = GroundEvaluator::new(
                 &world,
-                &fixture::SPECIAL.tables,
-                &fixture::SPECIAL.types,
+                &special.tables,
+                &special.types,
                 &inputs,
                 &region,
                 &mut scratch,
-            )
-            .expect("valid benchmark evaluator");
+            )?;
             let mut search =
-                PathSearch::new(&mut evaluator, &[scenario.target], 0, scenario.limits)
-                    .expect("valid benchmark search");
+                PathSearch::new(&mut evaluator, &[scenario.target], 0, scenario.limits)?;
             search.advance(usize::MAX);
-            search.write_path(&mut path).expect("benchmark path");
+            search.write_path(&mut path)?;
             black_box(&path);
-            search.popped()
+            Some(search.popped())
         };
-        let popped = run();
+        let popped = run()?;
         if let Some(expected) = scenario.expected_pops {
             assert_eq!(
                 popped, expected,
@@ -117,7 +107,13 @@ fn bench_search(criterion: &mut Criterion) {
         eprintln!("{}: {popped} pops", scenario.name);
         criterion.bench_function(scenario.name, |bench| bench.iter(&mut run));
     }
+    Some(())
 }
 
-criterion_group!(search, bench_search);
-criterion_main!(search);
+fn main() -> Result<(), &'static str> {
+    let mut criterion = Criterion::default().configure_from_args();
+    bench_search(&mut criterion)
+        .ok_or("every benchmark scenario must build a search and a path")?;
+    criterion.final_summary();
+    Ok(())
+}

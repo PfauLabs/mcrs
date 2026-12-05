@@ -1,4 +1,5 @@
-use crate::fixture::{self, BLOCKS, SPECIAL, TABLES, TYPES, mob};
+use crate::fixture::{self, BLOCKS, SPECIAL, TABLES, TYPES};
+use crate::mob::mob;
 use glam::DVec3;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobFlags, MobInputs, Node, PathTypeTable, SearchRegion,
@@ -203,8 +204,14 @@ impl Terrain {
             ),
             Self::Sticky => {
                 world = TestWorld::new();
-                world.set(BlockPos::new(0, 0, 0), SPECIAL.id(PathType::Sticky));
-                world.set(BlockPos::new(0, 1, -1), SPECIAL.id(PathType::Blocked));
+                world.set(
+                    BlockPos::new(0, 0, 0),
+                    SPECIAL.id(PathType::Sticky).expect("special state"),
+                );
+                world.set(
+                    BlockPos::new(0, 1, -1),
+                    SPECIAL.id(PathType::Blocked).expect("special state"),
+                );
             }
             Self::Fence => world.set(BlockPos::new(0, 1, -1), BLOCKS.fence),
             Self::Ledge(height) => world.set(BlockPos::new(0, height, 0), BLOCKS.stone),
@@ -508,8 +515,11 @@ fn nod_009_partial_collision_sweeps_include_the_world_border() {
             max_z: 8.0,
         }),
     ] {
-        let mut world = fixture::floor(0, SPECIAL.id(PathType::Blocked));
-        world.set(BlockPos::new(0, 1, 0), SPECIAL.id(PathType::Fence));
+        let mut world = fixture::floor(0, SPECIAL.id(PathType::Blocked).expect("special state"));
+        world.set(
+            BlockPos::new(0, 1, 0),
+            SPECIAL.id(PathType::Fence).expect("special state"),
+        );
         world.set_border(border);
         let mut inputs = mob(DVec3::new(0.5, 1.0, 0.5));
         inputs.on_ground = true;
@@ -588,6 +598,10 @@ fn det_003_nodes_with_the_same_horizontal_position_keep_their_full_height() {
 
 #[test]
 fn nod_007_diagonals_use_closed_fences_door_types_width_and_lower_sides() {
+    let blocked = SPECIAL.id(PathType::Blocked).expect("special state");
+    let fence = SPECIAL.id(PathType::Fence).expect("special state");
+    let door = SPECIAL.id(PathType::DoorWoodClosed).expect("special state");
+    let fire = SPECIAL.id(PathType::Fire).expect("special state");
     enum Sides {
         Fences,
         Door,
@@ -632,7 +646,7 @@ fn nod_007_diagonals_use_closed_fences_door_types_width_and_lower_sides() {
         },
     ];
     for case in cases {
-        let mut world = fixture::floor(0, SPECIAL.id(PathType::Blocked));
+        let mut world = fixture::floor(0, blocked);
         let y = if matches!(case.sides, Sides::Lower) {
             5.0
         } else {
@@ -648,21 +662,18 @@ fn nod_007_diagonals_use_closed_fences_door_types_width_and_lower_sides() {
         inputs.on_ground = true;
         match case.sides {
             Sides::Fences => {
-                world.set(BlockPos::new(0, 1, -1), SPECIAL.id(PathType::Fence));
-                world.set(BlockPos::new(1, 1, 0), SPECIAL.id(PathType::Fence));
+                world.set(BlockPos::new(0, 1, -1), fence);
+                world.set(BlockPos::new(1, 1, 0), fence);
             }
             Sides::Door => {
                 inputs.path.flags = inputs.path.flags.union(MobFlags::OPEN_DOORS);
-                world.set(
-                    BlockPos::new(0, 1, -1),
-                    SPECIAL.id(PathType::DoorWoodClosed),
-                );
+                world.set(BlockPos::new(0, 1, -1), door);
             }
-            Sides::Fire => world.set(BlockPos::new(0, 0, -1), SPECIAL.id(PathType::Fire)),
+            Sides::Fire => world.set(BlockPos::new(0, 0, -1), fire),
             Sides::Lower => {
-                world.set(BlockPos::new(0, 4, 0), SPECIAL.id(PathType::Blocked));
-                world.set(BlockPos::new(1, 4, 0), SPECIAL.id(PathType::Blocked));
-                world.set(BlockPos::new(1, 1, -1), SPECIAL.id(PathType::Blocked));
+                world.set(BlockPos::new(0, 4, 0), blocked);
+                world.set(BlockPos::new(1, 4, 0), blocked);
+                world.set(BlockPos::new(1, 1, -1), blocked);
             }
         }
         let region = SearchRegion::new(inputs.path.block_position, 16.0, -64..=319);

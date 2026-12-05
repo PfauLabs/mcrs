@@ -109,10 +109,10 @@ fn block_types_read_the_floor_and_the_first_danger_in_visit_order() {
     ];
     for case in cases {
         let at = BlockPos::new(0, case.y, 0);
-        let mut world = fixture::floor(case.y - 1, SPECIAL.id(case.floor));
-        world.set(at, SPECIAL.id(case.state));
+        let mut world = fixture::floor(case.y - 1, SPECIAL.id(case.floor).expect("special state"));
+        world.set(at, SPECIAL.id(case.state).expect("special state"));
         for &(at, kind) in case.around {
-            world.set(at, SPECIAL.id(kind));
+            world.set(at, SPECIAL.id(kind).expect("special state"));
         }
         let mob = PathInputs::new(at, 0.6, 1.95);
         let region = SearchRegion::new(at, 16.0, 0..=16);
@@ -153,10 +153,10 @@ impl Default for MobCase<'_> {
 impl MobCase<'_> {
     fn check(self) {
         let at = BlockPos::new(0, 1, 0);
-        let mut world = fixture::floor(0, SPECIAL.id(self.floor));
-        world.set(at, SPECIAL.id(self.state));
+        let mut world = fixture::floor(0, SPECIAL.id(self.floor).expect("special state"));
+        world.set(at, SPECIAL.id(self.state).expect("special state"));
         for &(at, kind) in self.extra {
-            world.set(at, SPECIAL.id(kind));
+            world.set(at, SPECIAL.id(kind).expect("special state"));
         }
         let mut mob = PathInputs::new(BlockPos::new(3, self.mob_y, 0), self.width, 1.95);
         mob.flags = self.flags;

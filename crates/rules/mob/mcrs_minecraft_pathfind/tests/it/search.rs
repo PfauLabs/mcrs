@@ -1,4 +1,5 @@
-use crate::fixture::{BLOCKS, SPECIAL, TABLES, TYPES, mob};
+use crate::fixture::{BLOCKS, SPECIAL, TABLES, TYPES};
+use crate::mob::mob;
 use glam::DVec3;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
@@ -249,39 +250,18 @@ fn inv_002_wall_paths_pass_the_gap_and_every_step_is_an_evaluator_neighbour() {
 
 #[test]
 fn src_003_magma_detours_and_lava_overrides_apply_the_mob_malus_table() {
+    let fire = SPECIAL.id(PathType::Fire).expect("special state");
+    let blocked = SPECIAL.id(PathType::Blocked).expect("special state");
+    let lava_state = SPECIAL.id(PathType::Lava).expect("special state");
     let mut detour = TestWorld::new();
-    detour.fill(
-        BlockPos::new(0, 0, 0),
-        BlockPos::new(10, 0, 0),
-        SPECIAL.id(PathType::Fire),
-    );
-    detour.fill(
-        BlockPos::new(0, 0, 0),
-        BlockPos::new(0, 0, 3),
-        SPECIAL.id(PathType::Blocked),
-    );
-    detour.fill(
-        BlockPos::new(10, 0, 0),
-        BlockPos::new(10, 0, 3),
-        SPECIAL.id(PathType::Blocked),
-    );
-    detour.fill(
-        BlockPos::new(0, 0, 3),
-        BlockPos::new(10, 0, 3),
-        SPECIAL.id(PathType::Blocked),
-    );
-    detour.fill(
-        BlockPos::new(1, 1, 1),
-        BlockPos::new(9, 2, 2),
-        SPECIAL.id(PathType::Blocked),
-    );
+    detour.fill(BlockPos::new(0, 0, 0), BlockPos::new(10, 0, 0), fire);
+    detour.fill(BlockPos::new(0, 0, 0), BlockPos::new(0, 0, 3), blocked);
+    detour.fill(BlockPos::new(10, 0, 0), BlockPos::new(10, 0, 3), blocked);
+    detour.fill(BlockPos::new(0, 0, 3), BlockPos::new(10, 0, 3), blocked);
+    detour.fill(BlockPos::new(1, 1, 1), BlockPos::new(9, 2, 2), blocked);
     let mut lava = TestWorld::new();
-    lava.fill(
-        BlockPos::new(0, 0, 0),
-        BlockPos::new(10, 0, 0),
-        SPECIAL.id(PathType::Blocked),
-    );
-    lava.set(BlockPos::new(5, 1, 0), SPECIAL.id(PathType::Lava));
+    lava.fill(BlockPos::new(0, 0, 0), BlockPos::new(10, 0, 0), blocked);
+    lava.set(BlockPos::new(5, 1, 0), lava_state);
     struct Case {
         world: TestWorld,
         malus: MalusTable,
@@ -357,10 +337,16 @@ fn src_004_reached_paths_can_end_at_a_better_node_still_in_the_open_set() {
     world.fill(
         BlockPos::new(-2, 0, -3),
         BlockPos::new(5, 0, 3),
-        SPECIAL.id(PathType::Blocked),
+        SPECIAL.id(PathType::Blocked).expect("special state"),
     );
-    world.set(BlockPos::new(3, 0, 0), SPECIAL.id(PathType::Fire));
-    world.set(BlockPos::new(2, 0, 0), SPECIAL.id(PathType::Fire));
+    world.set(
+        BlockPos::new(3, 0, 0),
+        SPECIAL.id(PathType::Fire).expect("special state"),
+    );
+    world.set(
+        BlockPos::new(2, 0, 0),
+        SPECIAL.id(PathType::Fire).expect("special state"),
+    );
     world.build_masks(&SPECIAL.tables.collision);
     let mut inputs = inputs();
     inputs.path.malus = MalusTable::new([(PathType::FireInNeighbor, 0.0)]);
@@ -411,9 +397,12 @@ fn src_003_node_costs_match_known_f32_values() {
     world.fill(
         BlockPos::new(-2, 0, -2),
         BlockPos::new(6, 0, 6),
-        SPECIAL.id(PathType::Blocked),
+        SPECIAL.id(PathType::Blocked).expect("special state"),
     );
-    world.set(BlockPos::new(2, 0, 2), SPECIAL.id(PathType::Fire));
+    world.set(
+        BlockPos::new(2, 0, 2),
+        SPECIAL.id(PathType::Fire).expect("special state"),
+    );
     world.build_masks(&SPECIAL.tables.collision);
     let mut inputs = inputs();
     inputs.path.malus = MalusTable::new([(PathType::Fire, 8.0), (PathType::FireInNeighbor, 0.0)]);
