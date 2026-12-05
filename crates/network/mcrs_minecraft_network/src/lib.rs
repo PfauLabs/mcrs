@@ -40,9 +40,10 @@ pub use crate::forwarding_secret::{
     EmptyForwardingSecret, FORWARDING_CHANNEL, ForwardedPlayer, ForwardingRefusal,
     ForwardingSecret, forwarding_query,
 };
+pub use crate::outbound::MAX_QUEUED_BYTES_PER_SOCKET;
 #[cfg(not(target_family = "wasm"))]
 pub use crate::outbound::OutboundReceiver;
-pub use crate::packet_io::{Inbound, MAX_QUEUED_BYTES_PER_SOCKET, RawConnection};
+pub use crate::packet_io::{Inbound, RawConnection};
 pub use crate::ping_limits::PingLimits;
 pub use crate::play_pings::PlayPings;
 pub use crate::shared_frames::{SharedAppend, SharedFrames};

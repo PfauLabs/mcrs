@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::{
 };
 use tracing::warn;
 
-use crate::packet_io::MAX_QUEUED_BYTES_PER_SOCKET;
+pub const MAX_QUEUED_BYTES_PER_SOCKET: usize = 4 * 1024 * 1024;
 
 #[derive(Debug)]
 enum OutboundPart {
