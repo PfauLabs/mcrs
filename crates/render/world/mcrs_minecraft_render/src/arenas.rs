@@ -9,72 +9,23 @@ use super::shared_types::SECTION_BYTES;
 use super::words::Words;
 use super::{Budget, SectionDesc};
 
-pub(super) const HEADROOM: usize = 4;
-
-const GEOMETRY_STEP: u64 = 16 << 20;
-
-pub(super) struct Geometry {
-    pub words: Words,
-    label: &'static str,
-    limit: u64,
-}
-
-impl Geometry {
-    pub fn words(path: RenderPath, label: &'static str, limit: u64, device: &RenderDevice) -> Self {
-        Self {
-            words: Words::new(path, label, GEOMETRY_STEP.min(limit), device),
-            label,
-            limit,
-        }
-    }
-
-    pub fn records(
-        label: &'static str,
-        limit: u64,
-        usage: BufferUsages,
-        device: &RenderDevice,
-    ) -> Self {
-        Self {
-            words: Words::records(label, GEOMETRY_STEP.min(limit), usage, device),
-            label,
-            limit,
-        }
-    }
-
-    pub fn fit(&mut self, end: u64, device: &RenderDevice, encoder: &mut CommandEncoder) -> bool {
-        if end <= self.words.bytes() {
-            return false;
-        }
-        let size = (end + end / HEADROOM as u64)
-            .next_multiple_of(GEOMETRY_STEP)
-            .min(self.limit.max(end));
-        bevy::log::info!(
-            label = self.label,
-            mb = size >> 20,
-            "growing a terrain arena"
-        );
-        self.words = self.words.grown(self.label, size, device, encoder);
-        true
-    }
-}
-
 pub(super) struct Grown {
     pub geometry: bool,
     pub groups: bool,
 }
 
 pub(super) struct Arenas {
-    pub quads: Geometry,
-    pub vertices: Geometry,
-    pub faces: Geometry,
-    pub groups: Geometry,
+    pub quads: Words,
+    pub vertices: Words,
+    pub faces: Words,
+    pub groups: Words,
     pub sections: Words,
     pub pending: Option<Pending>,
 }
 
 impl Arenas {
     pub fn new(path: RenderPath, budget: &Budget, device: &RenderDevice) -> Self {
-        let words = |label, limit: usize| Geometry::words(path, label, limit as u64, device);
+        let words = |label, limit: usize| Words::arena(path, label, limit as u64, device);
         let records = match path {
             RenderPath::Full => BufferUsages::STORAGE,
             RenderPath::Minimal => BufferUsages::VERTEX,
@@ -83,7 +34,7 @@ impl Arenas {
             quads: words("terrain quads", budget.quads * QUAD_WORDS * 4),
             vertices: words("terrain vertices", budget.models * super::MODEL_BYTES),
             faces: words("terrain faces", budget.faces * super::FACE_BYTES),
-            groups: Geometry::records(
+            groups: Words::record_arena(
                 "terrain groups",
                 (budget.groups * size_of::<Group>()) as u64,
                 records,
@@ -100,7 +51,7 @@ impl Arenas {
     }
 
     pub fn group_slots(&self) -> usize {
-        self.groups.words.bytes() as usize / size_of::<Group>()
+        self.groups.bytes() as usize / size_of::<Group>()
     }
 
     pub fn fit(
@@ -161,17 +112,17 @@ impl Placement {
     pub(super) fn parts<'a>(&'a self, arenas: &'a Arenas) -> Vec<(&'a Words, u64, &'a [u8])> {
         let mut parts = vec![
             (
-                &arenas.quads.words,
+                &arenas.quads,
                 self.quads.0,
                 bytemuck::cast_slice(&self.quads.1),
             ),
             (
-                &arenas.vertices.words,
+                &arenas.vertices,
                 self.vertices.0,
                 bytemuck::cast_slice(&self.vertices.1),
             ),
             (
-                &arenas.faces.words,
+                &arenas.faces,
                 self.faces.0,
                 bytemuck::cast_slice(&self.faces.1),
             ),
@@ -183,7 +134,7 @@ impl Placement {
         ];
         parts.extend(self.groups.iter().map(|(offset, records)| {
             (
-                &arenas.groups.words,
+                &arenas.groups,
                 *offset,
                 bytemuck::cast_slice::<_, u8>(records),
             )

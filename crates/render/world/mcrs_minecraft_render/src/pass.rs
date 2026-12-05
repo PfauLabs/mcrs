@@ -155,7 +155,7 @@ pub fn draw_layer_group<'pass>(
         }
         pass.set_render_pipeline(pipeline);
         pass.set_bind_group(0, &terrain.binds.view, &[index as u32 * PARAMS_STRIDE]);
-        match (&terrain.cull, terrain.arenas.groups.words.buffer()) {
+        match (&terrain.cull, terrain.arenas.groups.buffer()) {
             (Some(cull), _) => pass.draw_indirect(cull.args(), row.offset_bytes(draw.kind)),
             (None, Some(groups)) => {
                 let first = u64::from(draw.first_group) * GROUP_BYTES;

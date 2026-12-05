@@ -13,8 +13,15 @@ const ROW: u64 = 1 << WORD_ROW_BITS;
 const LAYER_ROWS: u64 = ROW / 2;
 const FEWEST_LAYERS: u64 = 2;
 const WORD: u64 = size_of::<u32>() as u64;
+const ARENA_STEP: u64 = 16 << 20;
 
-pub struct Words(Array);
+pub(super) const HEADROOM: usize = 4;
+
+pub struct Words {
+    array: Array,
+    label: &'static str,
+    limit: u64,
+}
 
 enum Array {
     Buffer(Buffer),
@@ -69,36 +76,54 @@ impl TexelStaging {
 }
 
 impl Words {
-    pub(super) fn new(path: RenderPath, label: &str, bytes: u64, device: &RenderDevice) -> Self {
-        match path {
-            RenderPath::Full => Self::records(label, bytes, BufferUsages::STORAGE, device),
-            RenderPath::Minimal => Self(Array::Texture(WordTexture::new(label, bytes, device))),
+    pub(super) fn new(
+        path: RenderPath,
+        label: &'static str,
+        bytes: u64,
+        device: &RenderDevice,
+    ) -> Self {
+        Self {
+            array: Array::new(path, label, bytes, device),
+            label,
+            limit: bytes,
         }
     }
 
-    pub(super) fn records(
-        label: &str,
-        bytes: u64,
+    pub(super) fn arena(
+        path: RenderPath,
+        label: &'static str,
+        limit: u64,
+        device: &RenderDevice,
+    ) -> Self {
+        Self {
+            array: Array::new(path, label, ARENA_STEP.min(limit), device),
+            label,
+            limit,
+        }
+    }
+
+    pub(super) fn record_arena(
+        label: &'static str,
+        limit: u64,
         usage: BufferUsages,
         device: &RenderDevice,
     ) -> Self {
-        Self(Array::Buffer(device.create_buffer(&BufferDescriptor {
-            label: Some(label),
-            size: bytes.max(WORD).next_multiple_of(COPY_BUFFER_ALIGNMENT),
-            usage: usage | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
-            mapped_at_creation: false,
-        })))
+        Self {
+            array: Array::records(label, ARENA_STEP.min(limit), usage, device),
+            label,
+            limit,
+        }
     }
 
     pub(super) fn buffer(&self) -> Option<&Buffer> {
-        match &self.0 {
+        match &self.array {
             Array::Buffer(buffer) => Some(buffer),
             Array::Texture(_) => None,
         }
     }
 
     pub(super) fn bytes(&self) -> u64 {
-        match &self.0 {
+        match &self.array {
             Array::Buffer(buffer) => buffer.size(),
             Array::Texture(words) => {
                 let size = words.texture.size();
@@ -112,42 +137,57 @@ impl Words {
         }
     }
 
-    pub(super) fn grown(
-        &self,
-        label: &str,
-        bytes: u64,
+    pub(super) fn fit(
+        &mut self,
+        end: u64,
         device: &RenderDevice,
         encoder: &mut CommandEncoder,
-    ) -> Self {
-        match &self.0 {
+    ) -> bool {
+        if end <= self.bytes() {
+            return false;
+        }
+        let size = (end + end / HEADROOM as u64)
+            .next_multiple_of(ARENA_STEP)
+            .min(self.limit.max(end));
+        bevy::log::info!(
+            label = self.label,
+            mb = size >> 20,
+            "growing a terrain arena"
+        );
+        self.array = self.grown(size, device, encoder);
+        true
+    }
+
+    fn grown(&self, bytes: u64, device: &RenderDevice, encoder: &mut CommandEncoder) -> Array {
+        match &self.array {
             Array::Buffer(buffer) => {
-                let grown = Self::records(label, bytes, buffer.usage(), device);
-                if let Some(target) = grown.buffer() {
+                let grown = Array::records(self.label, bytes, buffer.usage(), device);
+                if let Array::Buffer(target) = &grown {
                     encoder.copy_buffer_to_buffer(buffer, 0, target, 0, buffer.size());
                 }
                 grown
             }
             Array::Texture(words) => {
-                let grown = WordTexture::new(label, bytes, device);
+                let grown = WordTexture::new(self.label, bytes, device);
                 encoder.copy_texture_to_texture(
                     words.texture.as_image_copy(),
                     grown.texture.as_image_copy(),
                     words.texture.size(),
                 );
-                Self(Array::Texture(grown))
+                Array::Texture(grown)
             }
         }
     }
 
     pub fn write(&self, offset: u64, data: &[u8], queue: &RenderQueue) {
-        match &self.0 {
+        match &self.array {
             Array::Buffer(buffer) => queue.write_buffer(buffer, offset, data),
             Array::Texture(words) => words.write(offset, data, queue),
         }
     }
 
     pub(super) fn stage(&self, offset: u64, data: &[u8], staged: &mut Staged) {
-        match &self.0 {
+        match &self.array {
             Array::Buffer(buffer) => {
                 if let Some(size) = BufferSize::new(data.len() as u64) {
                     staged
@@ -177,10 +217,28 @@ impl Words {
 
     #[must_use]
     pub fn binding(&self) -> BindingResource<'_> {
-        match &self.0 {
+        match &self.array {
             Array::Buffer(buffer) => buffer.as_entire_binding(),
             Array::Texture(words) => BindingResource::TextureView(&words.view),
         }
+    }
+}
+
+impl Array {
+    fn new(path: RenderPath, label: &str, bytes: u64, device: &RenderDevice) -> Self {
+        match path {
+            RenderPath::Full => Self::records(label, bytes, BufferUsages::STORAGE, device),
+            RenderPath::Minimal => Self::Texture(WordTexture::new(label, bytes, device)),
+        }
+    }
+
+    fn records(label: &str, bytes: u64, usage: BufferUsages, device: &RenderDevice) -> Self {
+        Self::Buffer(device.create_buffer(&BufferDescriptor {
+            label: Some(label),
+            size: bytes.max(WORD).next_multiple_of(COPY_BUFFER_ALIGNMENT),
+            usage: usage | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        }))
     }
 }
 

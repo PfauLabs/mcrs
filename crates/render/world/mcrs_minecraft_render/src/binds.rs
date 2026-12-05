@@ -83,8 +83,8 @@ fn draw_bind_group(
 ) -> BindGroup {
     let [atlas0, atlas1, atlas2, atlas3] = &sprites.atlases;
     let entries = terrain_draw::entries(terrain_draw::Entries {
-        quads: &arenas.quads.words,
-        vertices: &arenas.vertices.words,
+        quads: &arenas.quads,
+        vertices: &arenas.vertices,
         visible,
         atlas0: &atlas0.view,
         atlas1: &atlas1.view,
@@ -95,7 +95,7 @@ fn draw_bind_group(
         tint_sampler: &sprites.tint_sampler,
         animations: &sprites.frames,
         sprites: &sprites.table,
-        faces: &arenas.faces.words,
+        faces: &arenas.faces,
         sections: &arenas.sections,
         lightmap_levels: &sprites.lightmap_view,
         lightmap_sampler: &sprites.lightmap_sampler,

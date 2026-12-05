@@ -5,7 +5,7 @@ use bevy::shader::ShaderDefVal;
 
 use wgpu::ComputePassTimestampWrites;
 
-use super::arenas::{Arenas, Geometry, HEADROOM};
+use super::arenas::Arenas;
 use super::binds::Bindings;
 use super::draws::{DrawList, PARAMS_STRIDE};
 use super::hiz::Hiz;
@@ -14,6 +14,7 @@ use super::model_depth_bias::MODEL_DEPTH_BIAS;
 use super::shared_bindings::cull as cull_bindings;
 use super::shared_types::DrawArgRow;
 use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
+use super::words::{HEADROOM, Words};
 use super::{Budget, DrawMask, PassSlot, PassTimestamps, VISIBLE_BYTES};
 
 const VISIBLE_STEP: usize = 1 << 20;
@@ -38,8 +39,8 @@ struct Pipelines {
 
 struct Lists {
     visible: Buffer,
-    batches: Geometry,
-    candidates: Geometry,
+    batches: Words,
+    candidates: Words,
     cave: Buffer,
     args: Buffer,
 }
@@ -163,29 +164,29 @@ impl Binds {
                 "terrain cull",
                 &cache.get_bind_group_layout(&layouts.ordered),
                 &cull_bindings::ordered_entries(cull_bindings::OrderedEntries {
-                    groups: &arenas.groups.words,
+                    groups: &arenas.groups,
                     visible: &lists.visible,
                     args: &lists.args,
                     cave_visible: &lists.cave,
                     sections: &arenas.sections,
-                    batches: &lists.batches.words,
+                    batches: &lists.batches,
                     hiz: &hiz.view,
-                    candidates: &lists.candidates.words,
+                    candidates: &lists.candidates,
                 }),
             ),
             quad: device.create_bind_group(
                 "terrain quad cull",
                 &cache.get_bind_group_layout(&layouts.quad),
                 &cull_bindings::quad_entries(cull_bindings::QuadEntries {
-                    groups: &arenas.groups.words,
+                    groups: &arenas.groups,
                     visible: &lists.visible,
                     args: &lists.args,
                     cave_visible: &lists.cave,
                     sections: &arenas.sections,
                     hiz: &hiz.view,
-                    candidates: &lists.candidates.words,
-                    quad_words: &arenas.quads.words,
-                    model_words: &arenas.vertices.words,
+                    candidates: &lists.candidates,
+                    quad_words: &arenas.quads,
+                    model_words: &arenas.vertices,
                 }),
             ),
         }
@@ -202,7 +203,8 @@ impl Cull {
         pipeline_cache: &PipelineCache,
     ) -> Self {
         let args_init = args_reset();
-        let storage = |label, limit| Geometry::records(label, limit, BufferUsages::STORAGE, device);
+        let storage =
+            |label, limit| Words::record_arena(label, limit, BufferUsages::STORAGE, device);
         let lists = Lists {
             visible: visible_list(VISIBLE_STEP, device),
             batches: storage("terrain cull batches", batch_bytes(budget.groups)),
