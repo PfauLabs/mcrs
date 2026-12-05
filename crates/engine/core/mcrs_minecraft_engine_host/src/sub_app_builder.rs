@@ -36,7 +36,7 @@ use mcrs_minecraft_engine_block::{
 use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
-use mcrs_minecraft_engine_player::MinecraftEntityPlugin;
+use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
 use mcrs_minecraft_engine_world::owned_columns::{OwnedColumns, region_partition};
 use mcrs_minecraft_engine_world::server_loop::run_schedules_on_one_thread;
@@ -240,7 +240,7 @@ fn build_cell_sub_app(
         .copied()
         .unwrap_or_default();
     (rules.0)(&mut sub_app);
-    sub_app.add_plugins((BlockBreakPlugin, MinecraftEntityPlugin));
+    sub_app.add_plugins((BlockBreakPlugin, DimPlayerPlugin));
     sub_app.add_plugins(DimHeightmapPlugin);
     sub_app.add_plugins(ColumnStorePlugin::new(owned));
 

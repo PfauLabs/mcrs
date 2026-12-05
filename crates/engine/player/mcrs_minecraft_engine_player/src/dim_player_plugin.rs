@@ -18,21 +18,29 @@ use crate::send_own_attributes::{OwnAttributesSet, send_own_attributes};
 use crate::shift_key::{ShiftKey, handle_interact, handle_player_input};
 use crate::swing::PlayerSwingPlugin;
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
+use bevy_ecs::message::MessageReader;
 use bevy_ecs::schedule::IntoScheduleConfigs;
+use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::{
     on_message, resource_exists, resource_exists_and_changed,
 };
+use bevy_ecs::system::Commands;
+use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_columns::{ColumnStreamPlugin, SaveRequest};
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, AnswerOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerDespawn,
-    InboundPlayerSpawn, OpLevelAnnounced, OpList, OutboundPlayerReleased,
+    InboundPlayerPacket, InboundPlayerSpawn, OpLevelAnnounced, OpList, OutboundPlayerReleased,
 };
 use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
 use mcrs_minecraft_engine_world::entity::player::Player;
+use mcrs_minecraft_engine_world::session::DimPlayerIndex;
 use mcrs_minecraft_engine_world::tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_pose::Pose;
 
 pub struct DimPlayerPlugin;
+
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct InboundDispatch;
 
 impl Plugin for DimPlayerPlugin {
     fn build(&self, app: &mut App) {
@@ -42,7 +50,7 @@ impl Plugin for DimPlayerPlugin {
         }
         app.init_resource::<persistence::PlayerSaveQueue>();
         app.init_resource::<RemoteTickets>();
-        app.init_resource::<mcrs_minecraft_engine_world::session::DimPlayerIndex>();
+        app.init_resource::<DimPlayerIndex>();
         app.add_message::<ChangeDimensionRequest>();
         app.add_message::<PlayerTransfer>();
         app.add_plugins((MovementPlugin, ColumnStreamPlugin, GameModePlugin));
@@ -86,6 +94,13 @@ impl Plugin for DimPlayerPlugin {
                 .run_if(on_message::<PlayerTransfer>)
                 .in_set(DimInboxDrain::After),
         );
+        app.add_systems(
+            FixedPreUpdate,
+            dispatch_inbound_to_dim
+                .run_if(on_message::<InboundPlayerPacket>)
+                .in_set(InboundDispatch)
+                .after(DimInboxDrain::After),
+        );
         app.add_message::<OrderedPlayer>();
         app.add_systems(
             FixedPreUpdate,
@@ -111,6 +126,26 @@ impl Plugin for DimPlayerPlugin {
                 .chain()
                 .in_set(TickSet::Output),
         );
+    }
+}
+
+fn dispatch_inbound_to_dim(
+    mut reader: MessageReader<InboundPlayerPacket>,
+    index: Res<DimPlayerIndex>,
+    mut commands: Commands,
+) {
+    for msg in reader.read() {
+        let Some(&in_dim_entity) = index.0.get(&msg.session) else {
+            continue;
+        };
+        tracing::debug!(
+            packet_id = msg.id,
+            in_dim_entity = ?in_dim_entity,
+            "dispatch_inbound_to_dim: routing packet to dim entity"
+        );
+        if let Some(trigger) = msg.trigger {
+            trigger.raise(commands.reborrow(), in_dim_entity, msg.data.clone());
+        }
     }
 }
 

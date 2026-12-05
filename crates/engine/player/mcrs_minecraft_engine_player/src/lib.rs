@@ -45,13 +45,14 @@ pub use client_on_ground::ClientOnGround;
 pub use consume_inbound_player_spawn::InboundPlayerSpawnSet;
 pub use departure::{CarriedPlayer, Departure, PlayerTransfer};
 pub use despawn_inbound_player::{InboundPlayerDespawnSet, despawn_inbound_player};
+pub use dim_player_plugin::{DimPlayerPlugin, InboundDispatch};
 pub use dimension_change::{Arrival, DimensionChangeError};
 pub use drain_player_despawn::drain_inbound_player_despawn;
 pub use enter_level_packets::enter_level_packets;
 pub use game_mode::abilities;
 pub use loaded_client::{LoadedClientPlugin, UnloadedClient};
 pub use max_health::max_health;
-pub use minecraft_entity::{InboundDispatch, MinecraftEntity, MinecraftEntityPlugin};
+pub use minecraft_entity::MinecraftEntity;
 pub use movement::process_movement;
 pub use network_id::player_network_id;
 pub use persistence::{
