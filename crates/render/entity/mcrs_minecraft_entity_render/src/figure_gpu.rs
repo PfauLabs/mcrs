@@ -2,19 +2,20 @@ use bevy::prelude::*;
 use bytemuck::{Pod, Zeroable};
 use wgpu::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
-    Buffer, BufferBindingType, BufferDescriptor, BufferUsages, CompareFunction, Device, Queue,
-    Sampler, ShaderStages, TextureView,
+    Buffer, BufferBindingType, BufferDescriptor, BufferUsages, CommandEncoder, CompareFunction,
+    Device, Queue, Sampler, ShaderStages, TextureView,
 };
 
-use crate::binds::Binds;
 use crate::draw_tables::DrawTables;
 use crate::entity_views::EntityViews;
 use crate::figure_targets::FigureTargets;
 use crate::figure_view::FigureFrame;
 use crate::frame_uniform::FrameUniform;
-use crate::gpu_buffers::FrameBuffers;
+use crate::gpu_buffers::{SlotBuffers, StaticBuffers};
 use crate::gpu_layouts::Layouts;
-use crate::gpu_pipelines::FigurePipelines;
+use crate::gpu_pipelines::{FigurePipelines, Pipelines};
+use crate::impostor_atlas::ImpostorAtlas;
+use crate::rig_view::RigView;
 
 pub(crate) const FIGURE_RIGS: u32 = 16;
 
@@ -35,27 +36,18 @@ struct LightmapBind {
 
 pub(crate) struct FigureGpu {
     pub(crate) targets: FigureTargets,
-    pub(crate) frame: FrameBuffers,
-    pub(crate) binds: Binds,
-    pub(crate) pipelines: FigurePipelines,
+    rigs: RigView,
+    pipelines: FigurePipelines,
     light: Buffer,
     layout: BindGroupLayout,
     lightmap: LightmapBind,
 }
 
 impl FigureGpu {
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "the parts of the figure view come from the world view and from the host"
-        )
-    )]
     pub(crate) fn new(
         device: &Device,
         layouts: &Layouts,
-        frame: FrameBuffers,
-        binds: Binds,
+        rigs: RigView,
         tables: DrawTables,
         targets: FigureTargets,
         lightmap: &TextureView,
@@ -72,8 +64,7 @@ impl FigureGpu {
         let lightmap = lightmap_bind(device, &layout, &light, lightmap, sampler);
         Self {
             targets,
-            frame,
-            binds,
+            rigs,
             pipelines,
             light,
             layout,
@@ -92,7 +83,19 @@ impl FigureGpu {
         self.targets = targets;
     }
 
-    pub(crate) fn write_light(&self, queue: &Queue, figure: &FigureFrame) {
+    pub(crate) fn rebind(
+        &mut self,
+        device: &Device,
+        layouts: &Layouts,
+        slots: &SlotBuffers,
+        statics: &StaticBuffers,
+        atlas: &ImpostorAtlas,
+    ) {
+        self.rigs.rebind(device, layouts, slots, statics, atlas);
+    }
+
+    pub(crate) fn write_frame(&self, queue: &Queue, frame: &FrameUniform, figure: &FigureFrame) {
+        self.rigs.write_frame(queue, frame);
         let [light0, light1] = figure
             .lights
             .map(|light| light.normalize_or_zero().extend(0.0).to_array());
@@ -114,8 +117,23 @@ impl FigureGpu {
         }
     }
 
-    pub(crate) fn light_group(&self) -> &BindGroup {
-        &self.lightmap.group
+    pub(crate) fn encode_compute(
+        &self,
+        encoder: &mut CommandEncoder,
+        pipelines: &Pipelines,
+        pyramid_stand_in: &BindGroup,
+    ) {
+        self.rigs
+            .encode_rigs(encoder, pipelines, pyramid_stand_in, None, |_| None);
+    }
+
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass<'_>, arrays: &[BindGroup]) {
+        pass.set_bind_group(2, &self.lightmap.group, &[]);
+        self.rigs.draw_rigs(
+            pass,
+            [&self.pipelines.draw_opaque, &self.pipelines.draw],
+            arrays,
+        );
     }
 }
 

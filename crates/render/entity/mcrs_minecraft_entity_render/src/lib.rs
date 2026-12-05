@@ -1,6 +1,5 @@
 #![recursion_limit = "256"]
 
-mod binds;
 mod capacities;
 mod counts_readback;
 mod cpu_inputs;
@@ -32,6 +31,7 @@ mod pose_program;
 mod records;
 mod render_world;
 mod repository_pack;
+mod rig_view;
 mod skin_image;
 mod slot_upload;
 #[cfg(test)]
@@ -44,7 +44,7 @@ pub use counts_readback::EntityFrameCounts;
 pub use cpu_inputs::input_record;
 pub use draw_targets::DrawTargets;
 pub use entity_assets::EntityAssets;
-pub use entity_gpu::{ComputePass, EntityGpu, PassQueries};
+pub use entity_gpu::{EntityGpu, PassQueries};
 pub use entity_library::{
     DefinitionSource, DefinitionTables, EntityLibrary, TextureArray, TextureImage, VariantRecord,
 };
@@ -69,6 +69,7 @@ pub use records::{
     StateRecord, TickRecord, f16_up,
 };
 pub use render_world::FULL_RIG_CAP;
+pub use rig_view::ComputePass;
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
 pub use slot_upload::{RecordRange, SlotArena, SlotUpload};
 pub use variants::{VariantInfo, VariantKey};

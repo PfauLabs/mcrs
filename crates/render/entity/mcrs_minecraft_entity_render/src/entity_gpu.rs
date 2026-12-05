@@ -1,54 +1,29 @@
 use wgpu::{
-    BindGroup, Buffer, BufferDescriptor, BufferUsages, CommandEncoder, ComputePassDescriptor,
-    ComputePassTimestampWrites, Device, Queue, RenderPass,
+    BindGroup, Buffer, CommandEncoder, ComputePassTimestampWrites, Device, Queue, RenderPass,
 };
 
-use crate::binds::Binds;
 use crate::capacities::Capacities;
 use crate::counts_readback::{CountsReadback, EntityFrameCounts};
 use crate::draw_tables::DrawTables;
 use crate::draw_targets::DrawTargets;
-use crate::entity_library::{EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS, VariantRecord};
+use crate::entity_library::{EntityLibrary, VariantRecord};
 use crate::figure_gpu::{FIGURE_RIGS, FigureGpu, figure_uniform};
 use crate::figure_targets::FigureTargets;
 use crate::figure_view::FigureFrame;
 use crate::frame_uniform::FrameUniform;
-use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers, impostor_draws, impostor_list};
+use crate::gpu_buffers::{FrameBuffers, SlotBuffers, StaticBuffers};
 use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{Pipelines, texture_arrays};
 use crate::impostor_atlas::{BakeResources, ImpostorAtlas};
-use crate::records::{CullRecord, InputRecord, ScatterEntry, StateRecord};
+use crate::records::{CullRecord, InputRecord, StateRecord};
+use crate::rig_view::{ComputePass, RigView};
 use crate::slot_upload::SlotUpload;
 use mcrs_minecraft_render::Terrain;
-
-const PYRAMID_GROUP: u32 = 1;
 
 #[derive(Clone, Copy, Debug)]
 pub struct PassQueries<'a> {
     pub set: &'a wgpu::QuerySet,
     pub first: u32,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ComputePass {
-    Scatter,
-    Cull,
-    Pose,
-    Expand,
-}
-
-impl ComputePass {
-    pub const ALL: [Self; 4] = [Self::Scatter, Self::Cull, Self::Pose, Self::Expand];
-
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::Scatter => "entity scatter",
-            Self::Cull => "entity cull",
-            Self::Pose => "entity pose",
-            Self::Expand => "entity expand",
-        }
-    }
 }
 
 pub struct EntityGpu {
@@ -60,12 +35,10 @@ pub struct EntityGpu {
     variants: Vec<VariantRecord>,
     statics: StaticBuffers,
     slots: SlotBuffers,
-    frame: FrameBuffers,
+    world: RigView,
     pyramid_stand_in: BindGroup,
     atlas: ImpostorAtlas,
     readback: CountsReadback,
-    binds: Binds,
-    cull_grid: u32,
     scatter_count: u32,
     slot_count: u32,
     models: usize,
@@ -97,16 +70,12 @@ impl EntityGpu {
             library.definitions.len(),
             library.arrays.len(),
         );
-        let limits = device.limits();
-        let cull_grid = ((1u32 << 19) / 64)
-            .min(limits.max_compute_workgroups_per_dimension)
-            .max(1);
         let atlas = ImpostorAtlas::new(device, library, &layouts.impostor_textures);
-        let binds = Binds::new(device, &layouts, &slots, &statics, &frame, &atlas);
+        let world = RigView::new(device, &layouts, &slots, &statics, &atlas, frame);
         let pyramid_stand_in = layouts.pyramid_stand_in(device);
         Self {
             capacities,
-            binds,
+            world,
             atlas,
             readback: CountsReadback::new(device),
             layouts,
@@ -116,9 +85,7 @@ impl EntityGpu {
             variants: library.variants.clone(),
             statics,
             slots,
-            frame,
             pyramid_stand_in,
-            cull_grid,
             scatter_count: 0,
             slot_count: 0,
             models: library.models.len(),
@@ -128,22 +95,22 @@ impl EntityGpu {
     }
 
     fn rebind(&mut self, device: &Device) {
-        self.binds = self.binds_of(device, &self.frame);
-        if let Some(mut figure) = self.figure.take() {
-            figure.binds = self.binds_of(device, &figure.frame);
-            self.figure = Some(figure);
-        }
-    }
-
-    fn binds_of(&self, device: &Device, frame: &FrameBuffers) -> Binds {
-        Binds::new(
+        self.world.rebind(
             device,
             &self.layouts,
             &self.slots,
             &self.statics,
-            frame,
             &self.atlas,
-        )
+        );
+        if let Some(figure) = &mut self.figure {
+            figure.rebind(
+                device,
+                &self.layouts,
+                &self.slots,
+                &self.statics,
+                &self.atlas,
+            );
+        }
     }
 
     fn draw_tables(&self) -> DrawTables {
@@ -170,17 +137,17 @@ impl EntityGpu {
 
     #[must_use]
     pub fn counters(&self) -> &Buffer {
-        &self.frame.counters
+        self.world.counters()
     }
 
     #[must_use]
     pub fn bone_matrices(&self) -> &Buffer {
-        &self.frame.bone_matrices
+        self.world.bone_matrices()
     }
 
     #[must_use]
     pub fn visible(&self) -> &Buffer {
-        &self.frame.visible
+        self.world.visible()
     }
 
     pub fn upload(
@@ -197,25 +164,15 @@ impl EntityGpu {
             });
             self.slots.copy_into(&grown, &mut grow);
             queue.submit([grow.finish()]);
-            self.frame.impostors = impostor_list(device, grown.capacity);
-            self.frame.impostor_draws = impostor_draws(device, grown.capacity);
+            self.world.grow_impostors(device, grown.capacity);
             self.slots = grown;
             self.rebind(device);
         }
         let ticks = upload.ticks.len() as u32;
-        if ticks > self.frame.scatter_capacity {
-            self.frame.scatter = device.create_buffer(&BufferDescriptor {
-                label: Some("entity scatter"),
-                size: u64::from(ticks.next_power_of_two()) * size_of::<ScatterEntry>() as u64,
-                usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            self.frame.scatter_capacity = ticks.next_power_of_two();
+        if self.world.fit_scatter(device, ticks) {
             self.rebind(device);
         }
-        if !upload.ticks.is_empty() {
-            queue.write_buffer(&self.frame.scatter, 0, bytemuck::cast_slice(&upload.ticks));
-        }
+        self.world.write_scatter(queue, &upload.ticks);
         self.scatter_count = ticks;
         self.slot_count = upload.slot_count;
         for range in &upload.culls {
@@ -242,21 +199,19 @@ impl EntityGpu {
         for record in upload.states.iter().flat_map(|range| &range.records) {
             self.atlas.note(record);
         }
-        self.atlas.bake_noted(
-            device,
-            queue,
-            encoder,
-            &BakeResources {
-                pipeline: &self.pipelines.bake,
-                draw_layout: &self.layouts.draw,
-                images_layout: &self.layouts.impostor_textures,
-                uniform: &self.frame.uniform,
-                models: &self.statics.models,
-                cuboids: &self.statics.cuboids,
-                variants: &self.statics.variants,
-                arrays: &self.arrays,
-            },
-        );
+        self.world
+            .bake_impostors(&mut self.atlas, device, queue, encoder, |uniform| {
+                BakeResources {
+                    pipeline: &self.pipelines.bake,
+                    draw_layout: &self.layouts.draw,
+                    images_layout: &self.layouts.impostor_textures,
+                    uniform,
+                    models: &self.statics.models,
+                    cuboids: &self.statics.cuboids,
+                    variants: &self.statics.variants,
+                    arrays: &self.arrays,
+                }
+            });
     }
 
     pub fn write_texels(&self, queue: &Queue, variant: u16, rgba: &[u8]) {
@@ -315,7 +270,7 @@ impl EntityGpu {
             face_capacity: self.capacities.faces,
             ..*frame
         };
-        queue.write_buffer(&self.frame.uniform, 0, bytemuck::bytes_of(&frame));
+        self.world.write_frame(queue, &frame);
     }
 
     pub fn encode_compute(
@@ -324,7 +279,6 @@ impl EntityGpu {
         queries: Option<PassQueries<'_>>,
         terrain: Option<&Terrain>,
     ) {
-        self.frame.reset_counters(encoder);
         let writes = |pass: ComputePass| {
             queries.map(|queries| {
                 let begin = queries.first + 2 * pass as u32;
@@ -335,91 +289,21 @@ impl EntityGpu {
                 }
             })
         };
-        {
-            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
-                label: Some(ComputePass::Scatter.name()),
-                timestamp_writes: writes(ComputePass::Scatter),
-            });
-            if self.scatter_count > 0 {
-                pass.set_pipeline(&self.pipelines.scatter);
-                pass.set_bind_group(0, &self.binds.scatter, &[]);
-                pass.dispatch_workgroups(self.scatter_count.div_ceil(64), 1, 1);
-            }
-        }
-        self.encode_rigs(encoder, &self.frame, &self.binds, terrain, writes);
-        {
-            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
-                label: Some("entity impostor prepare"),
-                timestamp_writes: None,
-            });
-            pass.set_pipeline(&self.pipelines.impostor_prepare);
-            pass.set_bind_group(0, &self.binds.prepare, &[]);
-            pass.dispatch_workgroups_indirect(&self.frame.indirect, self.impostor_args() + 16);
-            pass.set_pipeline(&self.pipelines.impostor_draw_args);
-            pass.set_bind_group(0, &self.binds.args, &[]);
-            pass.dispatch_workgroups(1, 1, 1);
-        }
-        self.readback.encode(&self.frame.counters, encoder);
-    }
-
-    fn encode_rigs<'a>(
-        &self,
-        encoder: &mut CommandEncoder,
-        frame: &FrameBuffers,
-        binds: &Binds,
-        terrain: Option<&Terrain>,
-        writes: impl Fn(ComputePass) -> Option<ComputePassTimestampWrites<'a>>,
-    ) {
-        {
-            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
-                label: Some(ComputePass::Cull.name()),
-                timestamp_writes: writes(ComputePass::Cull),
-            });
-            pass.set_pipeline(&self.pipelines.cull);
-            pass.set_bind_group(0, &binds.cull, &[]);
-            pass.set_bind_group(PYRAMID_GROUP, &self.pyramid_stand_in, &[]);
-            if let Some(terrain) = terrain {
-                terrain.bind_depth_pyramid(&mut pass, PYRAMID_GROUP);
-            }
-            pass.dispatch_workgroups(self.slots.capacity.div_ceil(64).min(self.cull_grid), 1, 1);
-            pass.set_pipeline(&self.pipelines.dispatch_args);
-            pass.set_bind_group(0, &binds.args, &[]);
-            pass.dispatch_workgroups(1, 1, 1);
-        }
-        {
-            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
-                label: Some(ComputePass::Pose.name()),
-                timestamp_writes: writes(ComputePass::Pose),
-            });
-            pass.set_bind_group(0, &binds.pose, &[]);
-            for (index, definition) in self.pipelines.definitions.iter().enumerate() {
-                if let Some(pose) = &definition.pose {
-                    pass.set_pipeline(pose);
-                    pass.dispatch_workgroups_indirect(&frame.indirect, index as u64 * 12);
-                }
-            }
-        }
-        {
-            let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
-                label: Some(ComputePass::Expand.name()),
-                timestamp_writes: writes(ComputePass::Expand),
-            });
-            pass.set_bind_group(0, &binds.expand, &[]);
-            let expand_base =
-                MAX_DEFINITIONS.min(self.pipelines.definitions.len().max(1)) as u64 * 12;
-            for (index, definition) in self.pipelines.definitions.iter().enumerate() {
-                if definition.pose.is_some() {
-                    pass.set_pipeline(&definition.expand);
-                    pass.dispatch_workgroups_indirect(
-                        &frame.indirect,
-                        expand_base + index as u64 * 12,
-                    );
-                }
-            }
-            pass.set_pipeline(&self.pipelines.draw_args);
-            pass.set_bind_group(0, &binds.args, &[]);
-            pass.dispatch_workgroups(1, 1, 1);
-        }
+        self.world.encode_scatter(
+            encoder,
+            &self.pipelines,
+            self.scatter_count,
+            writes(ComputePass::Scatter),
+        );
+        self.world.encode_rigs(
+            encoder,
+            &self.pipelines,
+            &self.pyramid_stand_in,
+            terrain,
+            writes,
+        );
+        self.world.encode_impostor_prepare(encoder, &self.pipelines);
+        self.world.encode_readback(&mut self.readback, encoder);
     }
 
     pub fn encode_draw(&self, pass: &mut RenderPass<'_>) {
@@ -428,33 +312,11 @@ impl EntityGpu {
     }
 
     pub fn encode_draw_full_rigs(&self, pass: &mut RenderPass<'_>) {
-        self.draw_rigs(
+        self.world.draw_rigs(
             pass,
             [&self.pipelines.draw_opaque, &self.pipelines.draw],
-            &self.binds.draw,
-            &self.frame.indirect,
+            &self.arrays,
         );
-    }
-
-    fn draw_rigs(
-        &self,
-        pass: &mut RenderPass<'_>,
-        [opaque, cutout]: [&wgpu::RenderPipeline; 2],
-        draw: &BindGroup,
-        indirect: &Buffer,
-    ) {
-        pass.set_pipeline(opaque);
-        pass.set_bind_group(0, draw, &[]);
-        for (index, array) in self.arrays.iter().enumerate() {
-            pass.set_bind_group(1, array, &[]);
-            pass.draw_indirect(indirect, self.draw_base() + index as u64 * 16);
-        }
-        pass.set_pipeline(cutout);
-        let cutout_base = self.impostor_args() + 48;
-        for (index, array) in self.arrays.iter().enumerate() {
-            pass.set_bind_group(1, array, &[]);
-            pass.draw_indirect(indirect, cutout_base + index as u64 * 16);
-        }
     }
 
     pub fn prepare_figure(
@@ -478,12 +340,18 @@ impl EntityGpu {
                 self.pipelines.definitions.len(),
                 self.arrays.len(),
             );
-            let binds = self.binds_of(device, &frame);
+            let rigs = RigView::new(
+                device,
+                &self.layouts,
+                &self.slots,
+                &self.statics,
+                &self.atlas,
+                frame,
+            );
             self.figure = Some(FigureGpu::new(
                 device,
                 &self.layouts,
-                frame,
-                binds,
+                rigs,
                 tables,
                 targets,
                 lightmap,
@@ -509,45 +377,23 @@ impl EntityGpu {
             face_capacity: self.figure_capacities.faces,
             ..figure_uniform(figure, gpu.targets.depth_compare, tick, partial_tick)
         };
-        queue.write_buffer(&gpu.frame.uniform, 0, bytemuck::bytes_of(&frame));
-        gpu.write_light(queue, figure);
+        gpu.write_frame(queue, &frame, figure);
     }
 
     pub fn encode_figure_compute(&self, encoder: &mut CommandEncoder) {
-        let Some(figure) = &self.figure else {
-            return;
-        };
-        figure.frame.reset_counters(encoder);
-        self.encode_rigs(encoder, &figure.frame, &figure.binds, None, |_| None);
+        if let Some(figure) = &self.figure {
+            figure.encode_compute(encoder, &self.pipelines, &self.pyramid_stand_in);
+        }
     }
 
     pub fn encode_figure_draw(&self, pass: &mut RenderPass<'_>) {
-        let Some(figure) = &self.figure else {
-            return;
-        };
-        pass.set_bind_group(2, figure.light_group(), &[]);
-        self.draw_rigs(
-            pass,
-            [&figure.pipelines.draw_opaque, &figure.pipelines.draw],
-            &figure.binds.draw,
-            &figure.frame.indirect,
-        );
+        if let Some(figure) = &self.figure {
+            figure.draw(pass, &self.arrays);
+        }
     }
 
     pub fn encode_draw_impostors(&self, pass: &mut RenderPass<'_>) {
-        pass.set_pipeline(&self.pipelines.impostor);
-        pass.set_bind_group(0, &self.binds.impostor, &[]);
-        self.atlas.bind_images(pass, 1);
-        pass.draw_indirect(&self.frame.indirect, self.impostor_args());
-        pass.set_pipeline(&self.pipelines.impostor_small);
-        pass.draw_indirect(&self.frame.indirect, self.impostor_args() + 32);
-    }
-
-    fn impostor_args(&self) -> u64 {
-        self.draw_base() + self.arrays.len().clamp(1, MAX_ARRAYS) as u64 * 16
-    }
-
-    fn draw_base(&self) -> u64 {
-        self.pipelines.definitions.len().max(1) as u64 * 24
+        self.world
+            .draw_impostors(pass, &self.pipelines, &self.atlas);
     }
 }

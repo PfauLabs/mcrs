@@ -114,6 +114,8 @@ pub(crate) struct FrameBuffers {
     pub(crate) scatter_capacity: u32,
     pub(crate) impostors: Buffer,
     pub(crate) impostor_draws: Buffer,
+    pub(crate) draw_base: u64,
+    pub(crate) impostor_args: u64,
 }
 
 const IMPOSTOR_DRAW_BYTES: u64 = 128;
@@ -153,6 +155,8 @@ impl FrameBuffers {
             })
         };
         let storage = BufferUsages::STORAGE | BufferUsages::COPY_SRC;
+        let draw_base = definitions.max(1) as u64 * 24;
+        let impostor_args = draw_base + arrays.clamp(1, MAX_ARRAYS) as u64 * 16;
         let definitions = definitions.clamp(1, MAX_DEFINITIONS) as u64;
         let arrays = arrays.clamp(1, MAX_ARRAYS) as u64;
         let rigs = u64::from(capacities.full_rigs);
@@ -201,6 +205,8 @@ impl FrameBuffers {
             scatter_capacity: scatter_capacity.max(1),
             impostors: impostor_list(device, scatter_capacity),
             impostor_draws: impostor_draws(device, scatter_capacity),
+            draw_base,
+            impostor_args,
         }
     }
 
