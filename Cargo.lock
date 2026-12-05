@@ -8417,6 +8417,7 @@ dependencies = [
 name = "mcrs_molang"
 version = "0.5.8"
 dependencies = [
+ "anyhow",
  "bytemuck",
  "criterion",
  "futures-lite",

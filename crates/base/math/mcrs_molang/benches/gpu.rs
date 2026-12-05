@@ -1,16 +1,10 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::indexing_slicing,
-    reason = "a measurement program has no caller to return an error to"
-)]
-
 #[path = "../tests/it/wgsl/device/mod.rs"]
 mod gpu;
 
 use std::fmt::Write as _;
 use std::time::Instant;
+
+use anyhow::{Context, anyhow, bail};
 use wgpu::CommandEncoderDescriptor;
 use wgpu::PipelineCompilationOptions;
 
@@ -78,7 +72,7 @@ struct Channel {
     arguments: String,
 }
 
-fn channel(text: &str) -> Channel {
+fn channel(text: &str) -> anyhow::Result<Channel> {
     let mut registry = QueryRegistry::new(UseContext::Entity);
     for (name, rate, _) in QUERIES {
         registry.declare(QueryDeclaration {
@@ -92,25 +86,35 @@ fn channel(text: &str) -> Channel {
     }
     let mut layout = VariableLayout::new();
     let compiled = compile_text(text, &mut layout, &mut registry, &CompileOptions::default())
-        .expect("the benchmark channel compiles");
+        .map_err(|diagnostics| anyhow!("{text} does not compile: {diagnostics:?}"))?;
     let ChannelClass::Pure(program) = compiled.expression.classify(|_| Some(InputRange::FINITE))
     else {
-        panic!("{text} is not pure");
+        bail!("{text} is not pure");
     };
     let mut arguments = String::from("params.zero");
     for input in program.inputs() {
         let value = match input {
             PureInput::Query(slot) => {
-                let (_, key) = registry.slots().find(|(known, _)| known == slot).unwrap();
-                let name = &registry.declaration(key.declaration).unwrap().name;
-                QUERIES.iter().find(|entry| entry.0 == &**name).unwrap().2
+                let (_, key) = registry
+                    .slots()
+                    .find(|(known, _)| known == slot)
+                    .context("an input query has no slot")?;
+                let name = &registry
+                    .declaration(key.declaration)
+                    .context("a query slot has no declaration")?
+                    .name;
+                QUERIES
+                    .iter()
+                    .find(|entry| entry.0 == &**name)
+                    .with_context(|| format!("{name} has no kernel expression"))?
+                    .2
             }
             PureInput::Variable(_) => "inputs[lane * 24u]",
             _ => "0.0",
         };
-        write!(arguments, ", {value}").unwrap();
+        write!(arguments, ", {value}")?;
     }
-    Channel { program, arguments }
+    Ok(Channel { program, arguments })
 }
 
 fn kernel(library: &str, function: &str, body: &str) -> String {
@@ -188,7 +192,7 @@ fn main(@builtin(global_invocation_id) g: vec3<u32>) {
 ";
 
 impl Bench {
-    fn new(gpu: Gpu) -> Self {
+    fn new(gpu: Gpu) -> anyhow::Result<Self> {
         let timer = gpu
             .device
             .features()
@@ -224,13 +228,9 @@ impl Bench {
         let start = Instant::now();
         while start.elapsed().as_secs_f64() < 2.0 {
             bench.heat();
-            bench
-                .gpu
-                .device
-                .poll(PollType::wait_indefinitely())
-                .unwrap();
+            bench.gpu.device.poll(PollType::wait_indefinitely())?;
         }
-        bench
+        Ok(bench)
     }
 
     fn heat(&self) {
@@ -276,7 +276,7 @@ impl Bench {
         group: &BindGroup,
         workgroups: u32,
         reps: u32,
-    ) -> (f64, f64) {
+    ) -> anyhow::Result<(f64, f64)> {
         self.heat();
         let mut encoder = self
             .gpu
@@ -294,41 +294,45 @@ impl Bench {
             encoder.resolve_query_set(&timer.set, 0..2, &timer.resolve, 0);
             encoder.copy_buffer_to_buffer(&timer.resolve, 0, &timer.read, 0, 16);
         }
-        self.gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        self.gpu.device.poll(PollType::wait_indefinitely())?;
         let start = Instant::now();
         self.gpu.queue.submit([encoder.finish()]);
-        self.gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        self.gpu.device.poll(PollType::wait_indefinitely())?;
         let wall = start.elapsed().as_secs_f64() * 1e3;
         let Some(timer) = &self.timer else {
-            return (wall, wall);
+            return Ok((wall, wall));
         };
         timer.read.slice(..).map_async(MapMode::Read, |_| {});
-        self.gpu.device.poll(PollType::wait_indefinitely()).unwrap();
+        self.gpu.device.poll(PollType::wait_indefinitely())?;
         let ticks: Vec<u64> =
-            bytemuck::cast_slice(&timer.read.slice(..).get_mapped_range().unwrap()).to_vec();
+            bytemuck::cast_slice(&timer.read.slice(..).get_mapped_range()?).to_vec();
         timer.read.unmap();
-        let gpu = if ticks[1] > ticks[0] {
-            (ticks[1] - ticks[0]) as f64 * timer.period * 1e-6
-        } else {
-            wall
+        let gpu = match *ticks.as_slice() {
+            [begin, end] if end > begin => (end - begin) as f64 * timer.period * 1e-6,
+            _ => wall,
         };
-        (gpu, wall)
+        Ok((gpu, wall))
     }
 
-    fn time(&self, pipeline: &ComputePipeline, group: &BindGroup, workgroups: u32) -> [f64; 3] {
-        let once = self.submit(pipeline, group, workgroups, 1).0;
+    fn time(
+        &self,
+        pipeline: &ComputePipeline,
+        group: &BindGroup,
+        workgroups: u32,
+    ) -> anyhow::Result<[f64; 3]> {
+        let once = self.submit(pipeline, group, workgroups, 1)?.0;
         let reps = ((25.0 / once.max(1e-3)).ceil() as u32).clamp(1, 4000);
-        self.submit(pipeline, group, workgroups, reps);
-        let mut gpu = Vec::with_capacity(RUNS);
-        let mut wall = Vec::with_capacity(RUNS);
-        for _ in 0..RUNS {
-            let (g, w) = self.submit(pipeline, group, workgroups, reps);
-            gpu.push(g / f64::from(reps));
-            wall.push(w / f64::from(reps));
+        self.submit(pipeline, group, workgroups, reps)?;
+        let mut gpu = [0.0; RUNS];
+        let mut wall = [0.0; RUNS];
+        for (gpu, wall) in gpu.iter_mut().zip(&mut wall) {
+            let (g, w) = self.submit(pipeline, group, workgroups, reps)?;
+            *gpu = g / f64::from(reps);
+            *wall = w / f64::from(reps);
         }
         gpu.sort_by(f64::total_cmp);
         wall.sort_by(f64::total_cmp);
-        [gpu[RUNS / 2], gpu[0], wall[RUNS / 2]]
+        Ok([gpu[RUNS / 2], gpu[0], wall[RUNS / 2]])
     }
 }
 
@@ -394,10 +398,10 @@ fn words(count: usize, seed: u32, map: impl Fn(u32, usize) -> u32) -> Vec<u8> {
     bytemuck::cast_slice(&data).to_vec()
 }
 
-fn main() {
-    let gpu = Gpu::new().expect("no adapter");
+fn main() -> anyhow::Result<()> {
+    let gpu = Gpu::new().context("no adapter")?;
     println!("adapter: {}", gpu.name);
-    let bench = Bench::new(gpu);
+    let bench = Bench::new(gpu)?;
     println!(
         "timing: {}",
         if bench.timer.is_some() {
@@ -406,8 +410,8 @@ fn main() {
             "wall clock"
         }
     );
-    let walk = channel(WALK);
-    let thirty = channel(THIRTY_NODES);
+    let walk = channel(WALK)?;
+    let thirty = channel(THIRTY_NODES)?;
     println!(
         "walk: {} instructions, {} inputs; thirty nodes: {} instructions, {} inputs",
         walk.program.instructions().len(),
@@ -469,17 +473,18 @@ fn main() {
         );
         let workgroups = (lanes as u32).div_ceil(WORKGROUP);
         for (name, source) in &variants {
-            gpu::validate(source).unwrap_or_else(|error| panic!("naga: {error}"));
+            gpu::validate(source).map_err(|error| anyhow!("naga: {error}"))?;
             let pipeline = pose_pipeline(&bench.gpu, source);
             let group = bench.gpu.bind(
                 &pipeline,
                 &[&params, &current, &previous, &state, &inputs, &outputs],
             );
-            let [median, min, wall] = bench.time(&pipeline, &group, workgroups);
+            let [median, min, wall] = bench.time(&pipeline, &group, workgroups)?;
             println!(
                 "{name:<26} lanes {lanes:>7}  {median:8.4} ms median {min:8.4} min  wall {wall:8.4}  {:6.3} ns/lane",
                 median * 1e6 / lanes as f64
             );
         }
     }
+    Ok(())
 }

@@ -1,9 +1,7 @@
-#![expect(clippy::panic, reason = "a benchmark with a broken setup stops")]
-#![expect(clippy::unwrap_used, reason = "a benchmark with a broken setup stops")]
-
 use std::hint::black_box;
 
-use criterion::{Criterion, Throughput, criterion_group, criterion_main};
+use anyhow::{anyhow, bail};
+use criterion::{Criterion, Throughput};
 use mcrs_molang::{
     Arguments, BatchQueries, BatchSubjects, BatchVariables, BatchVm, CompileOptions, Expression,
     Milestone, Program, QueryDeclaration, QueryRegistry, QueryScope, QueryValues, Rate, ScalarVm,
@@ -33,7 +31,7 @@ struct Setup {
     registry: QueryRegistry,
 }
 
-fn setup(text: &str) -> Setup {
+fn setup(text: &str) -> anyhow::Result<Setup> {
     let mut registry = QueryRegistry::new(UseContext::Entity);
     for name in QUERIES {
         registry.declare(QueryDeclaration {
@@ -50,23 +48,24 @@ fn setup(text: &str) -> Setup {
         milestone: Milestone::Two,
         ..CompileOptions::default()
     };
-    let compiled = compile_text(text, &mut layout, &mut registry, &options).unwrap();
+    let compiled = compile_text(text, &mut layout, &mut registry, &options)
+        .map_err(|diagnostics| anyhow!("{text} does not compile: {diagnostics:?}"))?;
     let Expression::Program(program) = compiled.expression else {
-        panic!("{text} folds to a constant");
+        bail!("{text} folds to a constant");
     };
-    Setup {
+    Ok(Setup {
         program,
         layout,
         registry,
-    }
+    })
 }
 
 fn lane_value(lane: usize, salt: usize) -> f32 {
     ((lane * 7 + salt * 13) % 17) as f32 * 0.37
 }
 
-fn bench_expression(c: &mut Criterion, name: &str, text: &str) {
-    let setup = setup(text);
+fn bench_expression(c: &mut Criterion, name: &str, text: &str) -> anyhow::Result<()> {
+    let setup = setup(text)?;
 
     let mut variables = Variables::new(&setup.layout);
     for (index, (_, slot, _)) in setup.layout.iter().enumerate() {
@@ -120,15 +119,13 @@ fn bench_expression(c: &mut Criterion, name: &str, text: &str) {
         });
     });
     group.finish();
+    Ok(())
 }
 
-fn walk(c: &mut Criterion) {
-    bench_expression(c, "walk", WALK);
+fn main() -> anyhow::Result<()> {
+    let mut criterion = Criterion::default().configure_from_args();
+    bench_expression(&mut criterion, "walk", WALK)?;
+    bench_expression(&mut criterion, "mixed_30_nodes", MIXED)?;
+    criterion.final_summary();
+    Ok(())
 }
-
-fn mixed(c: &mut Criterion) {
-    bench_expression(c, "mixed_30_nodes", MIXED);
-}
-
-criterion_group!(benches, walk, mixed);
-criterion_main!(benches);

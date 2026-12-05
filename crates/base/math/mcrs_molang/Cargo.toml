@@ -20,6 +20,7 @@ hashbrown.workspace = true
 libm = { workspace = true, features = ["arch"] }
 
 [dev-dependencies]
+anyhow.workspace = true
 bytemuck.workspace = true
 criterion = { workspace = true }
 futures-lite.workspace = true
