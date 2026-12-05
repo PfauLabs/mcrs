@@ -110,11 +110,9 @@ impl ItemStack {
 fn has_effect(entry: &PatchEntry, prototype: Option<&Prototype>) -> bool {
     match entry {
         PatchEntry::Value(value) => {
-            prototype.and_then(|prototype| prototype.component(value.key())) != Some(value)
+            prototype.and_then(|prototype| prototype.builtin(value.key())) != Some(value)
         }
-        PatchEntry::Removal(key) => {
-            prototype.is_some_and(|prototype| prototype.component(*key).is_some())
-        }
+        PatchEntry::Removal(key) => prototype.is_some_and(|prototype| prototype.contains(*key)),
         PatchEntry::Custom(_)
         | PatchEntry::Undecoded(_)
         | PatchEntry::UndecodedRemoval(_)

@@ -180,9 +180,5 @@ fn patch_entry<'a>(view: &TableView<'a>, kind: DataComponentType) -> Option<&'a 
 }
 
 fn prototype_value<'a>(view: &TableView<'a>, key: BuiltinKey) -> Option<&'a Builtin> {
-    let prototype = view.table().prototype(view.kind())?;
-    prototype
-        .components()
-        .iter()
-        .find(|component| component.key() == key)
+    view.table().prototype(view.kind())?.builtin(key)
 }

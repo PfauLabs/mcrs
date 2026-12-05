@@ -97,8 +97,10 @@ impl<'w> StackRows<'w, '_> {
         };
         let rows = self.columns.rows();
         let mut candidates = cells.present();
-        for component in prototype.map_or(&[][..], Prototype::components) {
-            candidates = candidates.with(component.key().index());
+        if let Some(prototype) = prototype {
+            for component in prototype.iter() {
+                candidates = candidates.with(component.key().index());
+            }
         }
         let mut in_place = true;
         for entry in value.patch() {

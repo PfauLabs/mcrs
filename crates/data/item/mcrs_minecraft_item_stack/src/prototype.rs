@@ -26,17 +26,31 @@ impl Prototype {
 
     #[must_use]
     pub fn get<T: ItemComponent>(&self) -> Option<&T> {
-        T::from_builtin(self.component(T::builtin_key()?)?)
+        T::from_builtin(self.builtin(T::builtin_key()?)?)
     }
 
-    pub(crate) fn component(&self, key: BuiltinKey) -> Option<&Builtin> {
+    #[must_use]
+    pub fn builtin(&self, key: BuiltinKey) -> Option<&Builtin> {
         let slot = (*self.slots.get(key.index())?)?;
         self.components.get(usize::from(slot))
     }
 
-    #[doc(hidden)]
     #[must_use]
-    pub fn components(&self) -> &[Builtin] {
-        &self.components
+    pub fn contains(&self, key: BuiltinKey) -> bool {
+        self.slots.get(key.index()).is_some_and(Option::is_some)
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.components.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.components.is_empty()
+    }
+
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &Builtin> {
+        self.components.iter()
     }
 }

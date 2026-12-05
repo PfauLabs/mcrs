@@ -61,14 +61,7 @@ fn durability_part(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
 
 fn effective_components(view: StackWithTable<'_, ItemTable>, prototype_components: usize) -> usize {
     let prototype = view.table().prototype(view.kind());
-    let in_prototype = |key: BuiltinKey| {
-        prototype.is_some_and(|prototype| {
-            prototype
-                .components()
-                .iter()
-                .any(|component| component.key() == key)
-        })
-    };
+    let in_prototype = |key: BuiltinKey| prototype.is_some_and(|prototype| prototype.contains(key));
     view.template()
         .patch()
         .iter()

@@ -240,9 +240,7 @@ impl MenuItemTooltip {
 }
 
 pub(crate) fn prototype_components(items: &ItemTable, stack: &ItemStack) -> usize {
-    items
-        .prototype(stack.kind())
-        .map_or(0, |prototype| Prototype::components(prototype).len())
+    items.prototype(stack.kind()).map_or(0, Prototype::len)
 }
 
 pub(crate) fn tooltip_detail(config: &GuiConfig) -> TooltipDetail {

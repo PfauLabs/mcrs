@@ -37,7 +37,7 @@ pub(crate) fn spawn_stack(mut entity: EntityWorldMut, value: ItemStack) {
         };
         match (entry, row) {
             (PatchEntry::Removal(key), Some(row)) => {
-                let in_prototype = (prototype.components().iter()).any(|value| value.key() == *key);
+                let in_prototype = prototype.contains(*key);
                 if row.is_neutral() && in_prototype {
                     removed = Some(removed.unwrap_or(Removed::EMPTY).with(*key));
                 }
@@ -47,7 +47,7 @@ pub(crate) fn spawn_stack(mut entity: EntityWorldMut, value: ItemStack) {
             _ => leftovers.push(entry.clone()),
         }
     }
-    for component in prototype.components() {
+    for component in prototype.iter() {
         let key = component.key();
         if !patched.contains(key.index())
             && let Some(row) = row_of(&entity, |rows| rows.builtin(key))
