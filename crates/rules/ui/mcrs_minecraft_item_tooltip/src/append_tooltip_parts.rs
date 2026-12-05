@@ -78,7 +78,7 @@ pub fn append_tooltip_parts<N: NameLookup>(
         parts.push(Text::translate("item.unbreakable", Vec::new()).color(Color::BLUE));
     }
     if inputs.detail == TooltipDetail::Advanced {
-        advanced_parts(&visible, inputs.prototype_components, parts);
+        advanced_parts(&visible, parts);
     }
     if inputs.availability == ItemAvailability::Disabled {
         parts.push(Text::translate("item.disabled", Vec::new()).color(Color::RED));

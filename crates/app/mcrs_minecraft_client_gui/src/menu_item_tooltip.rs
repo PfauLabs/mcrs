@@ -13,8 +13,6 @@ use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::Prototype;
-use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::{
     AttackBases, TooltipDetail, TooltipInputs, TooltipView, append_tooltip_parts,
@@ -164,7 +162,7 @@ impl MenuItemTooltip {
         added: impl FnOnce(&ItemStack, &mut Vec<Text>),
     ) {
         let items = sources.items;
-        let mut inputs = TooltipInputs::new(style.attack, prototype_components(items, stack));
+        let mut inputs = TooltipInputs::new(style.attack);
         inputs.view = style.view;
         inputs.detail = style.detail;
         self.parts.clear();
@@ -236,10 +234,6 @@ impl MenuItemTooltip {
         );
         None
     }
-}
-
-pub(crate) fn prototype_components(items: &ItemTable, stack: &ItemStack) -> usize {
-    items.prototype(stack.kind()).map_or(0, Prototype::len)
 }
 
 pub(crate) fn tooltip_detail(config: &GuiConfig) -> TooltipDetail {

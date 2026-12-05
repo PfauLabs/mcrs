@@ -19,7 +19,6 @@ use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
 
-use crate::menu_item_tooltip::prototype_components;
 use mcrs_minecraft_font::ClientLanguage;
 
 #[derive(Clone, Debug, Default)]
@@ -139,8 +138,7 @@ impl CreativeSearchIndex {
     }
 
     fn push_parts(&mut self, stack: &ItemStack, sources: &PartSources, tooltip: &mut Vec<Text>) {
-        let mut inputs =
-            TooltipInputs::new(sources.attack, prototype_components(sources.items, stack));
+        let mut inputs = TooltipInputs::new(sources.attack);
         inputs.view = TooltipView::Creative;
         tooltip.clear();
         mcrs_minecraft_item_tooltip::append_tooltip_parts(

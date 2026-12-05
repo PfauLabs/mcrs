@@ -52,7 +52,6 @@ const MAP: MapSummary = MapSummary {
 
 struct Case {
     name: &'static str,
-    item: &'static str,
     stack: ItemStack,
     detail: TooltipDetail,
     view: TooltipView,
@@ -63,7 +62,6 @@ struct Case {
 fn case(name: &'static str, item: &'static str, expected: Vec<Text>) -> Case {
     Case {
         name,
-        item,
         stack: CORPUS.stack(item),
         detail: TooltipDetail::Basic,
         view: TooltipView::Standard,
@@ -486,7 +484,7 @@ fn the_parts_of_a_tooltip_follow_the_groups_of_the_stack() {
         .chain(other_cases())
         .chain(modifier_cases());
     for case in cases {
-        let mut inputs = TooltipInputs::new(PLAYER, CORPUS.prototype_components(case.item));
+        let mut inputs = TooltipInputs::new(PLAYER);
         inputs.detail = case.detail;
         inputs.view = case.view;
         inputs.availability = case.availability;

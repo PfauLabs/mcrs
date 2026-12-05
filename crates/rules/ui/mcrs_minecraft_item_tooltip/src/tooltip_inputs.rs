@@ -17,12 +17,11 @@ pub struct TooltipInputs<'a> {
     pub tooltip_order: &'a [EnchantmentId],
     pub maps: &'a [MapSummary],
     pub attack: AttackBases,
-    pub prototype_components: usize,
 }
 
 impl TooltipInputs<'_> {
     #[must_use]
-    pub fn new(attack: AttackBases, prototype_components: usize) -> Self {
+    pub fn new(attack: AttackBases) -> Self {
         Self {
             view: TooltipView::Standard,
             detail: TooltipDetail::Basic,
@@ -31,7 +30,6 @@ impl TooltipInputs<'_> {
             tooltip_order: &[],
             maps: &[],
             attack,
-            prototype_components,
         }
     }
 }

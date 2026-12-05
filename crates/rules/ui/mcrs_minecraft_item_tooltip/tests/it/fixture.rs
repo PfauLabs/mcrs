@@ -106,7 +106,6 @@ impl NameLookup for Registries {
 pub(crate) struct Corpus {
     pub(crate) items: ItemTable,
     pub(crate) names: Registries,
-    components: HashMap<String, usize>,
 }
 
 impl Corpus {
@@ -118,27 +117,6 @@ impl Corpus {
             .expect("the item is defined");
         ItemStack::new(Kind(id), Count::new(1).expect("a count above 0"))
     }
-
-    pub(crate) fn prototype_components(&self, item: &str) -> usize {
-        *self.components.get(item).expect("the item is defined")
-    }
-}
-
-#[derive(Deserialize)]
-struct Definition {
-    #[serde(rename = "minecraft:item")]
-    item: DefinedItem,
-}
-
-#[derive(Deserialize)]
-struct DefinedItem {
-    description: Description,
-    components: HashMap<String, serde::de::IgnoredAny>,
-}
-
-#[derive(Deserialize)]
-struct Description {
-    identifier: String,
 }
 
 pub(crate) static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
@@ -160,20 +138,5 @@ pub(crate) static CORPUS: LazyLock<Corpus> = LazyLock::new(|| {
     )
     .expect("the item definitions bake")
     .table;
-    let components = files
-        .iter()
-        .map(|(_, bytes)| {
-            let definition: Definition =
-                serde_json::from_slice(bytes).expect("the definition is JSON");
-            (
-                definition.item.description.identifier,
-                definition.item.components.len(),
-            )
-        })
-        .collect();
-    Corpus {
-        items,
-        names,
-        components,
-    }
+    Corpus { items, names }
 });

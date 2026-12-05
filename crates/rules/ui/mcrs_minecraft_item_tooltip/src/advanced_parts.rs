@@ -9,6 +9,7 @@ use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
@@ -20,11 +21,7 @@ use mcrs_minecraft_text::TranslateArg;
 
 use crate::visible::Visible;
 
-pub(crate) fn advanced_parts<N: NameLookup>(
-    visible: &Visible<'_, N>,
-    prototype_components: usize,
-    parts: &mut Vec<Text>,
-) {
+pub(crate) fn advanced_parts<N: NameLookup>(visible: &Visible<'_, N>, parts: &mut Vec<Text>) {
     if visible.shown(BuiltinKey::Damage) {
         parts.extend(durability_part(visible.view));
     }
@@ -32,7 +29,7 @@ pub(crate) fn advanced_parts<N: NameLookup>(
     if let Some(item) = view.table().name(NameTable::Item, view.kind().0) {
         parts.push(Text::text(item.to_string()).color(Color::DARK_GRAY));
     }
-    let components = effective_components(view, prototype_components);
+    let components = effective_components(view);
     if components > 0 {
         let count = i64::try_from(components).unwrap_or(i64::MAX);
         let part = Text::translate_args("item.components", vec![TranslateArg::from(count)]);
@@ -59,9 +56,10 @@ fn durability_part(view: StackWithTable<'_, ItemTable>) -> Option<Text> {
     ))
 }
 
-fn effective_components(view: StackWithTable<'_, ItemTable>, prototype_components: usize) -> usize {
+fn effective_components(view: StackWithTable<'_, ItemTable>) -> usize {
     let prototype = view.table().prototype(view.kind());
     let in_prototype = |key: BuiltinKey| prototype.is_some_and(|prototype| prototype.contains(key));
+    let prototype_components = prototype.map_or(0, Prototype::len);
     view.template()
         .patch()
         .iter()
