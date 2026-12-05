@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use bevy::render::camera::ExtractedCamera;
+use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::{
     BindGroup, BindGroupLayoutDescriptor, Buffer, PipelineCache, TextureView,
 };
@@ -64,7 +65,7 @@ impl Terrain {
     }
 
     pub fn depth_pyramid(&self) -> Option<&TextureView> {
-        self.cull.as_ref().map(|cull| &cull.hiz.view)
+        self.cull.as_ref().map(Cull::depth_pyramid)
     }
 
     pub fn depth_pyramid_levels(
@@ -73,16 +74,28 @@ impl Terrain {
         pipeline_cache: &PipelineCache,
     ) -> u32 {
         match &self.cull {
-            Some(cull) if self.second_pass(occlusion, pipeline_cache) => cull.hiz.levels(),
+            Some(cull) if self.second_pass(occlusion, pipeline_cache) => cull.pyramid_levels(),
             _ => 0,
         }
     }
 
     pub(super) fn hiz_levels(&self, occlusion: &Occlusion) -> u32 {
         match &self.cull {
-            Some(cull) if occlusion.0 => cull.hiz.levels(),
+            Some(cull) if occlusion.0 => cull.pyramid_levels(),
             _ => 0,
         }
+    }
+
+    pub(crate) fn bind_depth_pyramid_render<'a>(
+        &'a self,
+        pass: &mut TrackedRenderPass<'a>,
+        index: usize,
+    ) -> bool {
+        let Some(cull) = &self.cull else {
+            return false;
+        };
+        cull.bind_pyramid_render(pass, index);
+        true
     }
 
     pub fn draw_args(&self) -> Option<&Buffer> {

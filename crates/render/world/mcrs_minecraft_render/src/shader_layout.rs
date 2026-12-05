@@ -388,6 +388,7 @@ pub(super) enum Stages {
     Fragment,
     Compute,
     VertexFragment,
+    ComputeFragment,
     All,
 }
 
@@ -398,6 +399,7 @@ impl Stages {
             Self::Fragment => "ShaderStages::FRAGMENT",
             Self::Compute => "ShaderStages::COMPUTE",
             Self::VertexFragment => "ShaderStages::VERTEX_FRAGMENT",
+            Self::ComputeFragment => "ShaderStages::COMPUTE | ShaderStages::FRAGMENT",
             Self::All => "ShaderStages::VERTEX_FRAGMENT | ShaderStages::COMPUTE",
         }
     }
@@ -809,13 +811,6 @@ pub(super) const CULL_BINDINGS: &[BindingDef] = &[
         )
     },
     bind(
-        6,
-        "hiz",
-        "HIZ",
-        Stages::Compute,
-        BindingKind::Texture2D { filterable: false },
-    ),
-    bind(
         7,
         "candidates",
         "CANDIDATES",
@@ -1017,6 +1012,14 @@ pub(super) const HIZ_BINDINGS: &[BindingDef] = &[
         )
     },
 ];
+
+pub(super) const DEPTH_PYRAMID_BINDINGS: &[BindingDef] = &[bind(
+    0,
+    "pyramid",
+    "PYRAMID",
+    Stages::ComputeFragment,
+    BindingKind::Texture2D { filterable: false },
+)];
 
 pub(super) const PRESENT_BINDINGS: &[BindingDef] = &[bind(
     0,

@@ -11,7 +11,6 @@ field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
 field-leak mcrs_minecraft_registries::registries::Registries::tables
 field-leak mcrs_minecraft_registries::registry::Names::names
 field-leak mcrs_minecraft_registries::tags::TagTable::index
-field-leak mcrs_minecraft_render::cull::Cull::hiz
 field-leak mcrs_minecraft_render::hiz::Hiz::view
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers

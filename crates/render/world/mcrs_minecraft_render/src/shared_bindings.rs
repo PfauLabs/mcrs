@@ -216,9 +216,8 @@ pub mod terrain_draw {
 
 pub mod cull {
     use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, Buffer, ShaderStages,
-        TextureSampleType, TextureView, Words, storage_buffer_read_only_sized,
-        storage_buffer_sized, texture_2d,
+        BindGroupEntry, BindGroupLayoutDescriptor, Buffer, ShaderStages, Words,
+        storage_buffer_read_only_sized, storage_buffer_sized,
     };
 
     pub const GROUPS: u32 = 0;
@@ -227,7 +226,6 @@ pub mod cull {
     pub const CAVE_VISIBLE: u32 = 3;
     pub const SECTIONS: u32 = 4;
     pub const BATCHES: u32 = 5;
-    pub const HIZ: u32 = 6;
     pub const CANDIDATES: u32 = 7;
     pub const QUAD_WORDS: u32 = 8;
     pub const MODEL_WORDS: u32 = 9;
@@ -239,7 +237,6 @@ pub mod cull {
         pub cave_visible: &'a Buffer,
         pub sections: &'a Words,
         pub batches: &'a Words,
-        pub hiz: &'a TextureView,
         pub candidates: &'a Words,
     }
 
@@ -253,14 +250,12 @@ pub mod cull {
                 storage_buffer_sized(false, None).build(CAVE_VISIBLE, ShaderStages::COMPUTE),
                 storage_buffer_read_only_sized(false, None).build(SECTIONS, ShaderStages::COMPUTE),
                 storage_buffer_sized(false, None).build(BATCHES, ShaderStages::COMPUTE),
-                texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(HIZ, ShaderStages::COMPUTE),
                 storage_buffer_sized(false, None).build(CANDIDATES, ShaderStages::COMPUTE),
             ],
         )
     }
 
-    pub fn ordered_entries(entries: OrderedEntries<'_>) -> [BindGroupEntry<'_>; 8] {
+    pub fn ordered_entries(entries: OrderedEntries<'_>) -> [BindGroupEntry<'_>; 7] {
         [
             BindGroupEntry {
                 binding: GROUPS,
@@ -287,10 +282,6 @@ pub mod cull {
                 resource: entries.batches.binding(),
             },
             BindGroupEntry {
-                binding: HIZ,
-                resource: BindingResource::TextureView(entries.hiz),
-            },
-            BindGroupEntry {
                 binding: CANDIDATES,
                 resource: entries.candidates.binding(),
             },
@@ -303,7 +294,6 @@ pub mod cull {
         pub args: &'a Buffer,
         pub cave_visible: &'a Buffer,
         pub sections: &'a Words,
-        pub hiz: &'a TextureView,
         pub candidates: &'a Words,
         pub quad_words: &'a Words,
         pub model_words: &'a Words,
@@ -318,8 +308,6 @@ pub mod cull {
                 storage_buffer_sized(false, None).build(ARGS, ShaderStages::COMPUTE),
                 storage_buffer_sized(false, None).build(CAVE_VISIBLE, ShaderStages::COMPUTE),
                 storage_buffer_read_only_sized(false, None).build(SECTIONS, ShaderStages::COMPUTE),
-                texture_2d(TextureSampleType::Float { filterable: false })
-                    .build(HIZ, ShaderStages::COMPUTE),
                 storage_buffer_sized(false, None).build(CANDIDATES, ShaderStages::COMPUTE),
                 storage_buffer_read_only_sized(false, None)
                     .build(QUAD_WORDS, ShaderStages::COMPUTE),
@@ -329,7 +317,7 @@ pub mod cull {
         )
     }
 
-    pub fn quad_entries(entries: QuadEntries<'_>) -> [BindGroupEntry<'_>; 9] {
+    pub fn quad_entries(entries: QuadEntries<'_>) -> [BindGroupEntry<'_>; 8] {
         [
             BindGroupEntry {
                 binding: GROUPS,
@@ -350,10 +338,6 @@ pub mod cull {
             BindGroupEntry {
                 binding: SECTIONS,
                 resource: entries.sections.binding(),
-            },
-            BindGroupEntry {
-                binding: HIZ,
-                resource: BindingResource::TextureView(entries.hiz),
             },
             BindGroupEntry {
                 binding: CANDIDATES,
@@ -763,6 +747,34 @@ pub mod hiz {
                 resource: BindingResource::TextureView(entries.level_in),
             },
         ]
+    }
+}
+
+pub mod depth_pyramid {
+    use super::{
+        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, ShaderStages,
+        TextureSampleType, TextureView, texture_2d,
+    };
+
+    pub const PYRAMID: u32 = 0;
+
+    pub struct Entries<'a> {
+        pub pyramid: &'a TextureView,
+    }
+
+    pub fn layout() -> BindGroupLayoutDescriptor {
+        BindGroupLayoutDescriptor::new(
+            "depth pyramid",
+            &[texture_2d(TextureSampleType::Float { filterable: false })
+                .build(PYRAMID, ShaderStages::COMPUTE | ShaderStages::FRAGMENT)],
+        )
+    }
+
+    pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 1] {
+        [BindGroupEntry {
+            binding: PYRAMID,
+            resource: BindingResource::TextureView(entries.pyramid),
+        }]
     }
 }
 

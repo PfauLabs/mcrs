@@ -3,7 +3,7 @@ import mcrs_minecraft_render::shaders::include::cull_layout::{
     DRAW_KINDS, ROW_CANDIDATES, ROW_CANDIDATE_DISPATCH, ROW_FIRST_PASS_DRAWS,
     ROW_FIRST_PASS_QUAD_DISPATCH, ROW_FIRST_PASS_SURVIVORS, ROW_SECOND_PASS_DRAWS,
     ROW_SECOND_PASS_QUAD_DISPATCH, ROW_SECOND_PASS_SURVIVORS, args, batches, candidates,
-    cave_visible, groups, hiz, model_words, quad_words, sections, visible,
+    cave_visible, groups, model_words, pyramid, quad_words, sections, visible,
 };
 import mcrs_minecraft_render::shaders::include::fields::{
     BOUNDS_HI_X_BITS, BOUNDS_HI_X_SHIFT, BOUNDS_HI_Y_BITS, BOUNDS_HI_Y_SHIFT,
@@ -262,7 +262,7 @@ fn first_fate(quad: u32, slot: u32) -> u32 {
     if (!view.drawn) {
         return CULLED;
     }
-    if (hidden_in(hiz, view.footprint)) {
+    if (hidden_in(pyramid, view.footprint)) {
         return HIDDEN;
     }
     return DRAWN;
@@ -270,7 +270,7 @@ fn first_fate(quad: u32, slot: u32) -> u32 {
 
 fn second_fate(quad: u32, slot: u32) -> u32 {
     let view = view_quad(quad, slot);
-    if (!view.drawn || hidden_in(hiz, view.footprint)) {
+    if (!view.drawn || hidden_in(pyramid, view.footprint)) {
         return CULLED;
     }
     return DRAWN;
@@ -295,7 +295,7 @@ fn load(first: u32, local: u32, tally: bool) -> bool {
     if (!survives(g, bounds)) {
         return false;
     }
-    if (hidden_in(hiz, box_footprint(bounds.mn, bounds.mx))) {
+    if (hidden_in(pyramid, box_footprint(bounds.mn, bounds.mx))) {
         candidates[left_word(slot)] = every_quad(g.quad_count);
         if (tally) {
             atomicAdd(&args[params.counter].vertex_count, g.quad_count);
@@ -414,7 +414,7 @@ fn group_cull(workgroup: u32, grid: u32, local: u32) {
             if (g.quad_count != 0u && section_shown(g.section)) {
                 let bounds = group_box(g);
                 if (survives(g, bounds)) {
-                    if (hidden_in(hiz, box_footprint(bounds.mn, bounds.mx))) {
+                    if (hidden_in(pyramid, box_footprint(bounds.mn, bounds.mx))) {
                         candidates[left_word(slot)] = every_quad(g.quad_count);
                         hidden = true;
                         atomicAdd(&hidden_found, g.quad_count);
@@ -440,7 +440,7 @@ fn group_cull_second(workgroup: u32, grid: u32, local: u32) {
         if (index < total) {
             slot = candidate(index);
             let bounds = group_box(groups[params.group_base + slot]);
-            lives = !hidden_in(hiz, box_footprint(bounds.mn, bounds.mx));
+            lives = !hidden_in(pyramid, box_footprint(bounds.mn, bounds.mx));
         }
         publish(local, true, slot, lives, 0u, false);
     }

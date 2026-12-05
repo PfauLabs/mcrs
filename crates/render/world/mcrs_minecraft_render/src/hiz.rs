@@ -1,10 +1,11 @@
 use bevy::prelude::*;
+use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 use wgpu::ComputePassTimestampWrites;
 
-use crate::shared_bindings::hiz;
+use crate::shared_bindings::{depth_pyramid, hiz};
 
 const THREADS: u32 = 8;
 
@@ -13,6 +14,8 @@ pub(super) struct Hiz {
     pub view: TextureView,
     levels: Vec<TextureView>,
     binds: Vec<BindGroup>,
+    pyramid_layout: BindGroupLayoutDescriptor,
+    group: BindGroup,
     depth: Option<TextureId>,
     from_depth_layout: BindGroupLayoutDescriptor,
     down_layout: BindGroupLayoutDescriptor,
@@ -41,11 +44,15 @@ impl Hiz {
         let from_depth = pipeline("hiz from depth", &from_depth_layout, "hiz_from_depth");
         let down = pipeline("hiz down", &down_layout, "hiz_down");
         let (texture, view, levels) = pyramid(UVec2::ONE, device);
+        let pyramid_layout = depth_pyramid::layout();
+        let group = pyramid_group(&view, &pyramid_layout, device, pipeline_cache);
         Self {
             texture,
             view,
             levels,
             binds: Vec::new(),
+            pyramid_layout,
+            group,
             depth: None,
             from_depth_layout,
             down_layout,
@@ -63,13 +70,14 @@ impl Hiz {
         depth: &ViewDepthStencilTexture,
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
-    ) -> bool {
+    ) {
         let wanted =
             UVec2::new(depth.texture().width(), depth.texture().height()).max(UVec2::splat(2)) / 2;
         let size = UVec2::new(self.texture.width(), self.texture.height());
         let rebuilt = wanted != size;
         if rebuilt {
             let (texture, view, levels) = pyramid(wanted, device);
+            self.group = pyramid_group(&view, &self.pyramid_layout, device, pipeline_cache);
             self.texture = texture;
             self.view = view;
             self.levels = levels;
@@ -103,7 +111,14 @@ impl Hiz {
                 ));
             }
         }
-        rebuilt
+    }
+
+    pub fn bind(&self, pass: &mut ComputePass<'_>, index: u32) {
+        pass.set_bind_group(index, &self.group, &[]);
+    }
+
+    pub fn bind_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {
+        pass.set_bind_group(index, &self.group, &[]);
     }
 
     pub fn build(
@@ -130,6 +145,19 @@ impl Hiz {
             size = (size / 2).max(UVec2::ONE);
         }
     }
+}
+
+fn pyramid_group(
+    view: &TextureView,
+    layout: &BindGroupLayoutDescriptor,
+    device: &RenderDevice,
+    pipeline_cache: &PipelineCache,
+) -> BindGroup {
+    device.create_bind_group(
+        "depth pyramid",
+        &pipeline_cache.get_bind_group_layout(layout),
+        &depth_pyramid::entries(depth_pyramid::Entries { pyramid: view }),
+    )
 }
 
 fn pyramid(size: UVec2, device: &RenderDevice) -> (Texture, TextureView, Vec<TextureView>) {

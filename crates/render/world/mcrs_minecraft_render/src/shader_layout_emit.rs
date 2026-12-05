@@ -10,11 +10,11 @@ use wesl::{CompileOptions, Resolver};
 
 use crate::shader_layout::{
     ANIMATION_FRAME_STRUCT, BindingCond, BindingDef, CAMERA_STRUCT, CULL_BINDINGS, CULL_ORDERED,
-    CULL_QUAD, DRAW_ARG_ROWS, DRAW_ARGS_WGSL_FIELDS, GBUFFER_BINDINGS, HIZ_BINDINGS, HIZ_DOWN,
-    HIZ_FROM_DEPTH, PARAMS_STRUCT, PRESENT_BINDINGS, RECONSTRUCTION_STRUCT, SECTION_DESC_STRUCT,
-    SHOW_BINDINGS, SKY_STRUCT, SKY_TEXTURES_BINDINGS, SKY_VIEW_BINDINGS, SPRITE_ENTRY_STRUCT,
-    Stages, TERRAIN_DRAW_BINDINGS, TERRAIN_VIEW_BINDINGS, TEXT_FRAME_STRUCT, TRANSPARENCY_BINDINGS,
-    WORLD_TEXT_TEXTURES_BINDINGS, WORLD_TEXT_VIEW_BINDINGS,
+    CULL_QUAD, DEPTH_PYRAMID_BINDINGS, DRAW_ARG_ROWS, DRAW_ARGS_WGSL_FIELDS, GBUFFER_BINDINGS,
+    HIZ_BINDINGS, HIZ_DOWN, HIZ_FROM_DEPTH, PARAMS_STRUCT, PRESENT_BINDINGS, RECONSTRUCTION_STRUCT,
+    SECTION_DESC_STRUCT, SHOW_BINDINGS, SKY_STRUCT, SKY_TEXTURES_BINDINGS, SKY_VIEW_BINDINGS,
+    SPRITE_ENTRY_STRUCT, Stages, TERRAIN_DRAW_BINDINGS, TERRAIN_VIEW_BINDINGS, TEXT_FRAME_STRUCT,
+    TRANSPARENCY_BINDINGS, WORLD_TEXT_TEXTURES_BINDINGS, WORLD_TEXT_VIEW_BINDINGS,
 };
 use crate::shared_types::{
     AnimationFrame, CameraUniform, DrawArgs, Params, Reconstruction, SectionDesc, SkyUniform,
@@ -544,6 +544,13 @@ fn generate_shared_bindings() -> String {
         SKY_TEXTURES_BINDINGS,
     );
     emit_hiz_bindings(&mut out);
+    emit_simple_group_module(
+        &mut out,
+        "pub",
+        "depth_pyramid",
+        "depth pyramid",
+        DEPTH_PYRAMID_BINDINGS,
+    );
     emit_simple_group_module(&mut out, "pub", "present", "present", PRESENT_BINDINGS);
     emit_simple_group_module(&mut out, "pub(crate)", "show", "show depth", SHOW_BINDINGS);
     emit_simple_group_module(
@@ -605,6 +612,8 @@ fn generate_cull_wesl() -> String {
     }
     out.push('\n');
     emit_wgsl_bindings(&mut out, 1, CULL_BINDINGS);
+    out.push('\n');
+    emit_wgsl_bindings(&mut out, 2, DEPTH_PYRAMID_BINDINGS);
     out
 }
 

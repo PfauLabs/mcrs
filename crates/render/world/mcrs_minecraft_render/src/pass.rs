@@ -72,9 +72,8 @@ pub(super) fn upload_frame(
     apply_uploads(&mut uploads, ctx.command_encoder());
     if let Some(terrain) = uploads.terrain.as_deref_mut()
         && let Some(cull) = &mut terrain.cull
-        && cull.hiz.fit(depth, &frame.device, &frame.pipeline_cache)
     {
-        cull.rebind(&terrain.arenas, &frame.device, &frame.pipeline_cache);
+        cull.fit_pyramid(depth, &frame.device, &frame.pipeline_cache);
     }
     frame.counts.terrain_draws.store(0, Ordering::Relaxed);
 }
@@ -328,7 +327,7 @@ impl DeferredParams<'_> {
         self.draw_opaque(&mut pass, terrain, DrawArgRow::SecondPassDraws);
         drop(pass);
         if let Some(cull) = &terrain.cull {
-            cull.hiz.build(&self.cache, None, ctx.command_encoder());
+            cull.build_pyramid(&self.cache, None, ctx.command_encoder());
         }
     }
 

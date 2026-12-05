@@ -1,6 +1,8 @@
 use bevy::prelude::*;
+use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
+use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
 use wgpu::ComputePassTimestampWrites;
@@ -12,6 +14,7 @@ use super::hiz::Hiz;
 use super::layer::LayerGroup;
 use super::model_depth_bias::MODEL_DEPTH_BIAS;
 use super::shared_bindings::cull as cull_bindings;
+use super::shared_bindings::depth_pyramid;
 use super::shared_types::DrawArgRow;
 use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
 use super::words::{HEADROOM, Words};
@@ -22,6 +25,7 @@ const VISIBLE_STEP: usize = 1 << 20;
 pub(super) const CULL_THREADS: u32 = 32;
 pub(super) const GROUP_THREADS: u32 = 256;
 const GROUPS_PER_STEP: u32 = 2;
+const PYRAMID_GROUP: u32 = 2;
 
 const _: () =
     assert!(mcrs_minecraft_mesh::GROUP_QUADS <= CULL_THREADS as usize && CULL_THREADS <= 32);
@@ -59,7 +63,7 @@ pub(super) struct Cull {
     lists: Lists,
     args_reset: Buffer,
     dispatch: Buffer,
-    pub hiz: Hiz,
+    hiz: Hiz,
     layouts: Layouts,
     binds: Binds,
     pipelines: Pipelines,
@@ -105,8 +109,13 @@ impl Pipelines {
     ) -> Self {
         let shader: Handle<Shader> =
             asset_server.load("embedded://mcrs_minecraft_render/shaders/core/cull.wesl");
-        let ordered = vec![view_layout.clone(), layouts.ordered.clone()];
-        let quad = vec![view_layout.clone(), layouts.quad.clone()];
+        let pyramid = depth_pyramid::layout();
+        let ordered = vec![
+            view_layout.clone(),
+            layouts.ordered.clone(),
+            pyramid.clone(),
+        ];
+        let quad = vec![view_layout.clone(), layouts.quad.clone(), pyramid];
         let mut shader_defs = vec![
             ShaderDefVal::UInt("CULL_THREADS".into(), CULL_THREADS),
             ShaderDefVal::UInt("GROUP_THREADS".into(), GROUP_THREADS),
@@ -154,7 +163,6 @@ impl Binds {
     fn new(
         layouts: &Layouts,
         lists: &Lists,
-        hiz: &Hiz,
         arenas: &Arenas,
         device: &RenderDevice,
         cache: &PipelineCache,
@@ -170,7 +178,6 @@ impl Binds {
                     cave_visible: &lists.cave,
                     sections: &arenas.sections,
                     batches: &lists.batches,
-                    hiz: &hiz.view,
                     candidates: &lists.candidates,
                 }),
             ),
@@ -183,7 +190,6 @@ impl Binds {
                     args: &lists.args,
                     cave_visible: &lists.cave,
                     sections: &arenas.sections,
-                    hiz: &hiz.view,
                     candidates: &lists.candidates,
                     quad_words: &arenas.quads,
                     model_words: &arenas.vertices,
@@ -230,7 +236,7 @@ impl Cull {
         };
         let limits = device.limits();
         Self {
-            binds: Binds::new(&layouts, &lists, &hiz, arenas, device, pipeline_cache),
+            binds: Binds::new(&layouts, &lists, arenas, device, pipeline_cache),
             pipelines: Pipelines::new(
                 view_layout,
                 &layouts,
@@ -259,7 +265,37 @@ impl Cull {
     }
 
     pub fn rebind(&mut self, arenas: &Arenas, device: &RenderDevice, cache: &PipelineCache) {
-        self.binds = Binds::new(&self.layouts, &self.lists, &self.hiz, arenas, device, cache);
+        self.binds = Binds::new(&self.layouts, &self.lists, arenas, device, cache);
+    }
+
+    pub fn fit_pyramid(
+        &mut self,
+        depth: &ViewDepthStencilTexture,
+        device: &RenderDevice,
+        pipeline_cache: &PipelineCache,
+    ) {
+        self.hiz.fit(depth, device, pipeline_cache);
+    }
+
+    pub fn build_pyramid(
+        &self,
+        pipeline_cache: &PipelineCache,
+        timestamps: Option<ComputePassTimestampWrites<'_>>,
+        encoder: &mut CommandEncoder,
+    ) {
+        self.hiz.build(pipeline_cache, timestamps, encoder);
+    }
+
+    pub fn pyramid_levels(&self) -> u32 {
+        self.hiz.levels()
+    }
+
+    pub fn depth_pyramid(&self) -> &TextureView {
+        &self.hiz.view
+    }
+
+    pub fn bind_pyramid_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {
+        self.hiz.bind_render(pass, index);
     }
 
     pub fn visible(&self) -> &Buffer {
@@ -344,6 +380,7 @@ impl Cull {
             pass.set_pipeline(sections);
             pass.set_bind_group(0, &binds.view, &[0]);
             pass.set_bind_group(1, &self.binds.quad, &[]);
+            self.hiz.bind(&mut pass, PYRAMID_GROUP);
             pass.dispatch_workgroups(
                 (section_slots as u32)
                     .div_ceil(CULL_THREADS)
@@ -359,6 +396,7 @@ impl Cull {
                 timestamps.compute(PassSlot::CullBlended),
             );
             pass.set_bind_group(1, &self.binds.ordered, &[]);
+            self.hiz.bind(&mut pass, PYRAMID_GROUP);
             let blended = LayerGroup::Translucent;
             let batched = Dispatch {
                 per_workgroup: CULL_THREADS,
@@ -376,6 +414,7 @@ impl Cull {
             let mut pass =
                 timed_compute(encoder, "terrain cull", timestamps.compute(PassSlot::Cull));
             pass.set_bind_group(1, &self.binds.quad, &[]);
+            self.hiz.bind(&mut pass, PYRAMID_GROUP);
             let grouped = Dispatch {
                 per_workgroup: GROUP_THREADS,
                 grid: self.group_grid,
@@ -398,6 +437,7 @@ impl Cull {
                 timestamps.compute(PassSlot::CullQuads),
             );
             pass.set_bind_group(1, &self.binds.quad, &[]);
+            self.hiz.bind(&mut pass, PYRAMID_GROUP);
             self.cull_indirect(
                 &mut pass,
                 binds,
@@ -419,8 +459,7 @@ impl Cull {
         mask: &DrawMask,
         encoder: &mut CommandEncoder,
     ) {
-        self.hiz
-            .build(pipeline_cache, timestamps.compute(PassSlot::Hiz), encoder);
+        self.build_pyramid(pipeline_cache, timestamps.compute(PassSlot::Hiz), encoder);
         let (Some(groups), Some(quads)) = (
             pipeline_cache.get_compute_pipeline(self.pipelines.groups_second),
             pipeline_cache.get_compute_pipeline(self.pipelines.quads_second),
@@ -435,6 +474,7 @@ impl Cull {
                 timestamps.compute(PassSlot::CullSecond),
             );
             pass.set_bind_group(1, &self.binds.quad, &[]);
+            self.hiz.bind(&mut pass, PYRAMID_GROUP);
             for group in LayerGroup::ALL {
                 self.cull_indirect(
                     &mut pass,
@@ -454,6 +494,7 @@ impl Cull {
             timestamps.compute(PassSlot::CullQuadsSecond),
         );
         pass.set_bind_group(1, &self.binds.quad, &[]);
+        self.hiz.bind(&mut pass, PYRAMID_GROUP);
         for group in LayerGroup::ALL {
             self.cull_indirect(
                 &mut pass,

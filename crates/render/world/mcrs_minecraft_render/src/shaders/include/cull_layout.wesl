@@ -25,7 +25,8 @@ const ROW_CANDIDATE_DISPATCH: u32 = 8u;
 @group(1) @binding(3) var<storage, read_write> cave_visible: array<u32>;
 @group(1) @binding(4) var<storage, read> sections: array<SectionDesc>;
 @group(1) @binding(5) var<storage, read_write> batches: array<u32>;
-@group(1) @binding(6) var hiz: texture_2d<f32>;
 @group(1) @binding(7) var<storage, read_write> candidates: array<u32>;
 @group(1) @binding(8) var<storage, read> quad_words: array<u32>;
 @group(1) @binding(9) var<storage, read> model_words: array<u32>;
+
+@group(2) @binding(0) var pyramid: texture_2d<f32>;

@@ -8,7 +8,7 @@ use bevy::shader::ShaderDefVal;
 use crate::color_attachment::loaded;
 use crate::descriptor::descriptor;
 use crate::gbuffer::nearest_sampler;
-use crate::shared_bindings::show;
+use crate::shared_bindings::{depth_pyramid, show};
 use crate::terrain::Terrain;
 use crate::world_image::WORLD_IMAGE_FORMAT;
 
@@ -34,33 +34,28 @@ impl DepthDisplay {
         cache: &PipelineCache,
         device: &RenderDevice,
     ) {
-        let (pipeline, texture) = match source {
-            DepthSource::Pyramid(terrain) => {
-                let Some(pyramid) = terrain.depth_pyramid() else {
-                    return;
-                };
-                (self.pyramid, pyramid.clone())
-            }
-            DepthSource::Depth(depth) => (
-                self.depth,
-                depth.texture().create_view(&TextureViewDescriptor {
+        let (pipeline, depth_group) = match source {
+            DepthSource::Pyramid(_) => (self.pyramid, None),
+            DepthSource::Depth(depth) => {
+                let view = depth.texture().create_view(&TextureViewDescriptor {
                     label: Some("show depth"),
                     aspect: TextureAspect::DepthOnly,
                     ..default()
-                }),
-            ),
+                });
+                let group = device.create_bind_group(
+                    "show depth",
+                    &cache.get_bind_group_layout(&self.layout),
+                    &show::entries(show::Entries {
+                        source: &view,
+                        nearest: &self.nearest,
+                    }),
+                );
+                (self.depth, Some(group))
+            }
         };
         let Some(pipeline) = cache.get_render_pipeline(pipeline) else {
             return;
         };
-        let bind_group = device.create_bind_group(
-            "show depth",
-            &cache.get_bind_group_layout(&self.layout),
-            &show::entries(show::Entries {
-                source: &texture,
-                nearest: &self.nearest,
-            }),
-        );
         let color_attachments = [Some(loaded(target))];
         let mut pass = ctx.begin_tracked_render_pass(RenderPassDescriptor {
             label: Some("show depth"),
@@ -71,8 +66,16 @@ impl DepthDisplay {
             multiview_mask: None,
         });
         pass.set_render_pipeline(pipeline);
-        pass.set_bind_group(0, &bind_group, &[]);
-        pass.draw(0..3, 0..1);
+        let bound = match source {
+            DepthSource::Pyramid(terrain) => terrain.bind_depth_pyramid_render(&mut pass, 0),
+            DepthSource::Depth(_) => depth_group
+                .as_ref()
+                .map(|group| pass.set_bind_group(0, group, &[]))
+                .is_some(),
+        };
+        if bound {
+            pass.draw(0..3, 0..1);
+        }
     }
 }
 
@@ -85,12 +88,12 @@ pub(crate) fn init_depth_display(
 ) {
     let shader = asset_server.load("embedded://mcrs_minecraft_render/shaders/core/show.wesl");
     let layout = show::layout();
-    let queue = |label: &str, defs: Vec<ShaderDefVal>| {
+    let queue = |label: &str, layout: BindGroupLayoutDescriptor, defs: Vec<ShaderDefVal>| {
         let mut descriptor = RenderPipelineDescriptor {
             vertex: fullscreen.to_vertex_state(),
             ..descriptor(
                 label.into(),
-                vec![layout.clone()],
+                vec![layout],
                 &shader,
                 String::new(),
                 "show".into(),
@@ -103,8 +106,12 @@ pub(crate) fn init_depth_display(
         }
         cache.queue_render_pipeline(descriptor)
     };
-    let depth = queue("show depth", Vec::new());
-    let pyramid = queue("show depth pyramid", vec!["PYRAMID".into()]);
+    let depth = queue("show depth", layout.clone(), Vec::new());
+    let pyramid = queue(
+        "show depth pyramid",
+        depth_pyramid::layout(),
+        vec!["PYRAMID".into()],
+    );
     commands.insert_resource(DepthDisplay {
         layout,
         nearest: nearest_sampler(&device),
