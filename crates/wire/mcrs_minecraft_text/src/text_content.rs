@@ -55,158 +55,152 @@ pub enum TextContent<I: TextTypes> {
     },
 }
 
+#[derive(Deserialize)]
+struct TextRepr {
+    text: String,
+}
+
+#[derive(Deserialize)]
+#[serde(bound = "I: TextSerde")]
+struct TranslateRepr<I: TextTypes> {
+    translate: String,
+    #[serde(default, deserialize_with = "lenient")]
+    fallback: Option<String>,
+    #[serde(default)]
+    with: Vec<TranslateArg<I>>,
+}
+
+#[derive(Deserialize)]
+struct KeybindRepr {
+    keybind: String,
+}
+
+#[derive(Deserialize)]
+struct ScoreRepr {
+    score: ScoreboardValueContent,
+}
+
+#[derive(Deserialize)]
+#[serde(bound = "I: TextSerde")]
+struct SelectorRepr<I: TextTypes> {
+    selector: String,
+    #[serde(default)]
+    separator: Option<Text<I>>,
+}
+
+#[derive(Deserialize)]
+#[serde(bound = "I: TextSerde")]
+struct NbtRepr<I: TextTypes> {
+    nbt: String,
+    #[serde(default, deserialize_with = "lenient")]
+    interpret: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    plain: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    separator: Option<Text<I>>,
+    #[serde(flatten)]
+    source: DataSource,
+}
+
+#[derive(Deserialize)]
+#[serde(bound = "I: TextSerde")]
+struct ObjectRepr<I: TextTypes> {
+    #[serde(flatten)]
+    object: ObjectInfo,
+    #[serde(default)]
+    fallback: Option<Text<I>>,
+}
+
+const TYPES: [&str; 7] = [
+    "text",
+    "translatable",
+    "keybind",
+    "score",
+    "selector",
+    "nbt",
+    "object",
+];
+
+impl<I: TextSerde> TextContent<I> {
+    fn read<E: de::Error>(name: &str, compound: &NbtCompound) -> Result<Self, E> {
+        let tag = || NbtTag::Compound(compound.clone());
+        let content = match name {
+            "text" => {
+                let TextRepr { text } = from_tag(tag()).map_err(E::custom)?;
+                TextContent::Text { text: text.into() }
+            }
+            "translatable" => {
+                let TranslateRepr::<I> {
+                    translate,
+                    fallback,
+                    with,
+                } = from_tag(tag()).map_err(E::custom)?;
+                TextContent::Translate {
+                    translate: translate.into(),
+                    fallback: fallback.map(Cow::Owned),
+                    with,
+                }
+            }
+            "keybind" => {
+                let KeybindRepr { keybind } = from_tag(tag()).map_err(E::custom)?;
+                TextContent::Keybind {
+                    keybind: keybind.into(),
+                }
+            }
+            "score" => {
+                let ScoreRepr { score } = from_tag(tag()).map_err(E::custom)?;
+                TextContent::ScoreboardValue { score }
+            }
+            "selector" => {
+                let SelectorRepr::<I> {
+                    selector,
+                    separator,
+                } = from_tag(tag()).map_err(E::custom)?;
+                TextContent::EntityNames {
+                    selector: selector.into(),
+                    separator,
+                }
+            }
+            "nbt" => {
+                let NbtRepr::<I> {
+                    nbt,
+                    interpret,
+                    plain,
+                    separator,
+                    source,
+                } = from_tag(tag()).map_err(E::custom)?;
+                if interpret && plain {
+                    return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
+                }
+                TextContent::Nbt {
+                    nbt: nbt.into(),
+                    interpret,
+                    plain,
+                    separator,
+                    source,
+                }
+            }
+            "object" => {
+                let ObjectRepr::<I> { object, fallback } = from_tag(tag()).map_err(E::custom)?;
+                TextContent::Object { object, fallback }
+            }
+            other => {
+                return Err(E::custom(format_args!("Unknown element id: {other}")));
+            }
+        };
+        Ok(content)
+    }
+}
+
 impl<'de, I: TextSerde> Deserialize<'de> for TextContent<I> {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "the representation structs of each content shape sit beside the untagged dispatch they feed"
-    )]
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        #[derive(Deserialize)]
-        struct TextRepr {
-            text: String,
-        }
-
-        #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct TranslateRepr<I: TextTypes> {
-            translate: String,
-            #[serde(default, deserialize_with = "lenient")]
-            fallback: Option<String>,
-            #[serde(default)]
-            with: Vec<TranslateArg<I>>,
-        }
-
-        #[derive(Deserialize)]
-        struct KeybindRepr {
-            keybind: String,
-        }
-
-        #[derive(Deserialize)]
-        struct ScoreRepr {
-            score: ScoreboardValueContent,
-        }
-
-        #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct SelectorRepr<I: TextTypes> {
-            selector: String,
-            #[serde(default)]
-            separator: Option<Text<I>>,
-        }
-
-        #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct NbtRepr<I: TextTypes> {
-            nbt: String,
-            #[serde(default, deserialize_with = "lenient")]
-            interpret: bool,
-            #[serde(default, deserialize_with = "lenient")]
-            plain: bool,
-            #[serde(default, deserialize_with = "lenient")]
-            separator: Option<Text<I>>,
-            #[serde(flatten)]
-            source: DataSource,
-        }
-
-        #[derive(Deserialize)]
-        #[serde(bound = "I: TextSerde")]
-        struct ObjectRepr<I: TextTypes> {
-            #[serde(flatten)]
-            object: ObjectInfo,
-            #[serde(default)]
-            fallback: Option<Text<I>>,
-        }
-
-        const TYPES: [&str; 7] = [
-            "text",
-            "translatable",
-            "keybind",
-            "score",
-            "selector",
-            "nbt",
-            "object",
-        ];
-
-        fn read<I: TextSerde, E: de::Error>(
-            name: &str,
-            compound: &NbtCompound,
-        ) -> Result<TextContent<I>, E> {
-            let tag = || NbtTag::Compound(compound.clone());
-            let content = match name {
-                "text" => {
-                    let TextRepr { text } = from_tag(tag()).map_err(E::custom)?;
-                    TextContent::Text { text: text.into() }
-                }
-                "translatable" => {
-                    let TranslateRepr::<I> {
-                        translate,
-                        fallback,
-                        with,
-                    } = from_tag(tag()).map_err(E::custom)?;
-                    TextContent::Translate {
-                        translate: translate.into(),
-                        fallback: fallback.map(Cow::Owned),
-                        with,
-                    }
-                }
-                "keybind" => {
-                    let KeybindRepr { keybind } = from_tag(tag()).map_err(E::custom)?;
-                    TextContent::Keybind {
-                        keybind: keybind.into(),
-                    }
-                }
-                "score" => {
-                    let ScoreRepr { score } = from_tag(tag()).map_err(E::custom)?;
-                    TextContent::ScoreboardValue { score }
-                }
-                "selector" => {
-                    let SelectorRepr::<I> {
-                        selector,
-                        separator,
-                    } = from_tag(tag()).map_err(E::custom)?;
-                    TextContent::EntityNames {
-                        selector: selector.into(),
-                        separator,
-                    }
-                }
-                "nbt" => {
-                    let NbtRepr::<I> {
-                        nbt,
-                        interpret,
-                        plain,
-                        separator,
-                        source,
-                    } = from_tag(tag()).map_err(E::custom)?;
-                    if interpret && plain {
-                        return Err(E::custom("'interpret' and 'plain' flags can't be both on"));
-                    }
-                    TextContent::Nbt {
-                        nbt: nbt.into(),
-                        interpret,
-                        plain,
-                        separator,
-                        source,
-                    }
-                }
-                "object" => {
-                    let ObjectRepr::<I> { object, fallback } =
-                        from_tag(tag()).map_err(E::custom)?;
-                    TextContent::Object { object, fallback }
-                }
-                other => {
-                    return Err(E::custom(format_args!("Unknown element id: {other}")));
-                }
-            };
-            Ok(content)
-        }
-
         let compound = NbtCompound::deserialize(d)?;
         match compound.get("type") {
-            Some(NbtTag::String(name)) => read(name, &compound),
+            Some(NbtTag::String(name)) => Self::read(name, &compound),
             Some(_) => Err(de::Error::custom("'type' is not a string")),
             None => TYPES
                 .iter()
-                .find_map(|name| read::<I, D::Error>(name, &compound).ok())
+                .find_map(|name| Self::read::<D::Error>(name, &compound).ok())
                 .ok_or_else(|| {
                     de::Error::custom("data did not match any variant of untagged enum TextContent")
                 }),
