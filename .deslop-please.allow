@@ -10,9 +10,6 @@ field-leak mcrs_minecraft_registries::registry::Names::names
 field-leak mcrs_minecraft_registries::tags::TagTable::index
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers
-field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::aquifer
-field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::beta
-field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::program
 field-leak mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::rungs
 field-leak mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::world
 field-leak mcrs_minecraft_worldgen_generator::feature_program::Resolver::block_state_providers

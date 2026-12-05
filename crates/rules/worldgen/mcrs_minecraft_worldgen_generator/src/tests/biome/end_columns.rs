@@ -30,7 +30,7 @@ const IDS: EndBiomes = EndBiomes {
 };
 
 static ROUTER: LazyLock<NoiseRouter> =
-    LazyLock::new(|| crate::tests::build_settings_router("end", 7));
+    LazyLock::new(|| crate::tests::build_settings_router("end", 7).router);
 
 #[test]
 fn an_end_column_near_the_origin_stores_the_end_alone() {
@@ -112,9 +112,9 @@ fn the_end_spikes_stand_around_the_origin() {
     let mut diagnostics = Diagnostics::default();
     let end = EndBiomes::from_lookup(|key| require_id(&registry, key, &mut diagnostics))
         .unwrap_or_else(|| panic!("the registry holds the end biomes: {diagnostics}"));
-    let (router, material) = crate::tests::material_router("end", seed, &registry);
-    let router = Arc::new(router);
-    let y_sections = dimension_y_sections(&router, 0, 16);
+    let (terrain, material) = crate::tests::material_router("end", seed, &registry);
+    let terrain = Arc::new(terrain);
+    let y_sections = dimension_y_sections(&terrain.router, 0, 16);
     let tables = tree_tables("minecraft:the_end", "minecraft:end_spike");
     let program = build_program(&tables, corpus_features(), &registry, seed as i64);
     let source = BiomeSource::TheEnd;
@@ -134,7 +134,7 @@ fn the_end_spikes_stand_around_the_origin() {
             carvers: None,
             features: Some(Arc::new(program)),
         },
-        router: Some(router),
+        terrain: Some(terrain),
         material: Some(Arc::new(material)),
         y_sections,
         structures: None,

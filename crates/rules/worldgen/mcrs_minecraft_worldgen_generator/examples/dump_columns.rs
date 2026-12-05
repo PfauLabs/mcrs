@@ -53,7 +53,7 @@ fn main() {
     });
 
     for label in ["overworld", "beta"] {
-        let router = build_settings_router(label, 845);
+        let terrain = build_settings_router(label, 845);
         let mut ids = Vec::new();
         let mut legend = BTreeMap::new();
         for i in 0..64i32 {
@@ -61,7 +61,7 @@ fn main() {
                 ox + i % 8,
                 oz + i / 8,
                 &y_sections,
-                &router,
+                &terrain,
                 &ColumnBiomes::None,
                 &mut ColumnCaches::default(),
             );

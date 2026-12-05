@@ -1,7 +1,7 @@
 use crate::ColumnBiomes;
 use crate::ColumnCaches;
 use crate::HeightProbe;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 
 use crate::stages::build_terrain_heightmaps;
 use crate::{ColumnBlocks, base_height, fill_column_dense_any};
@@ -15,7 +15,7 @@ const COLUMNS: [(i32, i32); 6] = [(0, 0), (15, 15), (7, 8), (3, 12), (15, 0), (0
 
 #[test]
 fn base_height_matches_a_descent_of_the_raw_fill() {
-    let router = build_settings_router("overworld", 42);
+    let terrain = build_settings_router("overworld", 42);
     let predicates = heightmap_predicates(blocks(), block_tags());
     let y_sections: Vec<i32> = (-4..20).collect();
     let mut column = ColumnBlocks::new(&y_sections);
@@ -27,7 +27,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
             chunk_x,
             chunk_z,
             &y_sections,
-            &router,
+            &terrain,
             &mut cells,
             &ColumnBiomes::None,
             None,
@@ -38,7 +38,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
         for (lx, lz) in COLUMNS {
             let (x, z) = (chunk_x * 16 + lx, chunk_z * 16 + lz);
             let surface = base_height(
-                &router,
+                &terrain,
                 &mut probe,
                 &predicates,
                 HeightmapKinds::SURFACE,
@@ -48,7 +48,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
                 HEIGHT,
             );
             let solid = base_height(
-                &router,
+                &terrain,
                 &mut probe,
                 &predicates,
                 HeightmapKinds::SOLID,
@@ -68,7 +68,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
                 "OCEAN_FLOOR_WG at ({x}, {z})"
             );
             if (x, z) == (40 * 16 + 7, 8) {
-                assert_eq!(surface, router.sea_level);
+                assert_eq!(surface, terrain.router.sea_level);
                 assert!(
                     solid < surface,
                     "floor {solid} under the water surface {surface}"
@@ -79,7 +79,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
     }
 
     let above_the_noise = base_height(
-        &router,
+        &terrain,
         &mut probe,
         &predicates,
         HeightmapKinds::SURFACE,

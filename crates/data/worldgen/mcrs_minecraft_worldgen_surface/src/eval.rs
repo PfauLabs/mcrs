@@ -300,10 +300,10 @@ where
         let preliminary = SampleGrid::dense(IVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
         scratch.preliminary.clear();
         scratch.preliminary.resize(preliminary.len(), 0.0);
-        router.program().fill(
+        router.fill_roots(
             &mut scratch.workspace,
             &preliminary,
-            CHUNK_SURFACE_LEVEL,
+            &[CHUNK_SURFACE_LEVEL],
             &mut scratch.preliminary,
         );
 
@@ -811,7 +811,7 @@ where
         out: &mut Vec<(i32, i32, SettledState)>,
     ) -> bool {
         let program = self.program;
-        let Some(sampler) = program.noise(self.router.program(), band.noise) else {
+        let Some(sampler) = program.noise(self.router, band.noise) else {
             return false;
         };
         if self.settling_band {
@@ -1210,7 +1210,7 @@ where
         {
             return value;
         }
-        let Some(sampler) = self.program.noise(self.router.program(), noise) else {
+        let Some(sampler) = self.program.noise(self.router, noise) else {
             return 0.0;
         };
         let y = if is_3d { f64::from(self.block_y) } else { 0.0 };
@@ -1233,7 +1233,7 @@ where
         let at = noise as usize * stride;
         let stamp = self.scratch.noise_column_stamps.get_mut(noise as usize)?;
         if *stamp != self.gen_window {
-            let sampler = self.program.noise(self.router.program(), noise)?;
+            let sampler = self.program.noise(self.router, noise)?;
             let out = self.scratch.noise_columns.get_mut(at..at + len)?;
             if self.scratch.window_ys_stamp != self.gen_window {
                 self.scratch.window_ys_stamp = self.gen_window;
@@ -1260,10 +1260,10 @@ where
 
     fn sample(&mut self, root: usize, pos: IVec3) -> f32 {
         let mut out = [0.0f32];
-        self.router.program().fill(
+        self.router.fill_roots(
             &mut self.scratch.workspace,
             &SampleGrid::point(pos),
-            root,
+            &[root],
             &mut out,
         );
         let [value] = out;
@@ -1341,9 +1341,10 @@ where
             &mut self.scratch.corners,
         );
         let closed = cell_min.y <= self.veins.max_block().y
-            && bounds
-                .eval(
-                    self.router.program(),
+            && self
+                .router
+                .cell_bounds_of(
+                    bounds,
                     &self.scratch.corners,
                     cell_min,
                     cell_max,
@@ -1359,9 +1360,9 @@ where
                     layout.grid.cell(),
                     &mut self.scratch.corners,
                 );
-                bounds
-                    .eval(
-                        self.router.program(),
+                self.router
+                    .cell_bounds_of(
+                        bounds,
                         &self.scratch.corners,
                         cell_min,
                         cell_max,
@@ -1408,9 +1409,10 @@ where
             &mut self.scratch.corners,
         );
         let closed = row_min.y <= self.veins.max_block().y
-            && bounds
-                .eval(
-                    self.router.program(),
+            && self
+                .router
+                .cell_bounds_of(
+                    bounds,
                     &self.scratch.corners,
                     row_min,
                     row_max,
@@ -1424,38 +1426,28 @@ where
     }
 
     fn pin_vein_lattice(&mut self, vein: usize, bounds: &CellBounds, lattice: SampleGrid) {
-        let inputs = bounds.inputs();
         if let Some((held, volume)) = &self.scratch.vein_lattice_for
             && *volume == lattice
             && self
                 .program
                 .vein_cell_bounds(*held)
-                .is_some_and(|held| held.inputs() == inputs)
+                .is_some_and(|held| held.same_inputs(bounds))
         {
             return;
         }
-        self.scratch.lattice.clear();
-        self.scratch
-            .lattice
-            .resize(inputs.len() * lattice.len(), 0.0);
-        let filled = self.router.fill_nodes(
+        self.router.fill_inputs_of(
+            bounds,
             &mut self.scratch.workspace,
             &lattice,
-            inputs,
             &mut self.scratch.lattice,
         );
-        if filled.is_err() {
-            return;
-        }
         self.router.pin_lattice_of(
             bounds,
             &mut self.scratch.workspace,
             &lattice,
             &self.scratch.lattice,
         );
-        self.scratch
-            .corners
-            .resize(inputs.len(), Interval::exact(0.0));
+        bounds.unbounded_corners(&mut self.scratch.corners);
         self.scratch.vein_lattice_for = Some((vein, lattice));
     }
 
@@ -1482,10 +1474,10 @@ where
         );
         self.scratch.cell_density.clear();
         self.scratch.cell_density.resize(dense.len(), 0.0);
-        self.router.program().fill(
+        self.router.fill_roots(
             &mut self.scratch.workspace,
             &dense,
-            density,
+            &[density],
             &mut self.scratch.cell_density,
         );
 
@@ -1743,9 +1735,7 @@ fn plan_veins(
                 .vein_values
                 .get_mut(index * points..(index + 1) * points)
             {
-                router
-                    .program()
-                    .fill(&mut scratch.workspace, veins, vein.density, row);
+                router.fill_roots(&mut scratch.workspace, veins, &[vein.density], row);
             }
             continue;
         };
@@ -1781,10 +1771,7 @@ fn open_vein_rows(
     cell: IVec3,
     rows: i32,
 ) -> OpenRows {
-    scratch.corners.clear();
-    scratch
-        .corners
-        .resize(bounds.wrappers().len(), Interval::INFINITE);
+    bounds.unbounded_corners(&mut scratch.corners);
     let mut open = OpenRows {
         first: rows,
         last: -1,
@@ -1792,14 +1779,8 @@ fn open_vein_rows(
     for cy in 0..rows {
         let min = veins.min_block() + IVec3::new(0, cy * cell.y, 0);
         let max = min + IVec3::new(15, cell.y - 1, 15);
-        let closed = bounds
-            .eval(
-                router.program(),
-                &scratch.corners,
-                min,
-                max,
-                &mut scratch.cell_terms,
-            )
+        let closed = router
+            .cell_bounds_of(bounds, &scratch.corners, min, max, &mut scratch.cell_terms)
             .is_some_and(|bound| bound.max() < -CELL_BOUNDS_SLACK);
         if !closed {
             open.first = open.first.min(cy);
@@ -1862,7 +1843,7 @@ mod tests {
             block: &resolve_block,
             biomes: &biome_ids,
         };
-        let (router, material) = build_router_and_material(
+        let (terrain, material) = build_router_and_material(
             &settings,
             &registry("density_function"),
             &registry("noise"),
@@ -1872,6 +1853,7 @@ mod tests {
             &inputs,
         )
         .unwrap();
+        let router = terrain.router;
         let top = router.noise.min_y + router.noise.height.get() as i32 - 1;
         let mut scratch = MaterialScratch::default();
         let mut eval = MaterialEval::new(
@@ -1946,9 +1928,7 @@ mod tests {
                 );
                 density.clear();
                 density.resize(grid.len(), 0.0);
-                router
-                    .program()
-                    .fill(&mut workspace, &grid, vein.density, &mut density);
+                router.fill_roots(&mut workspace, &grid, &[vein.density], &mut density);
                 for point in 0..64 * height {
                     let (column, dy) = (point / height, point % height);
                     if density[grid.index_unchecked(column % 8, dy, column / 8)] <= 0.0 {

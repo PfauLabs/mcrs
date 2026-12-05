@@ -14,9 +14,7 @@ mod exhaustive {
         let mut out = vec![f32::NAN; volume.len()];
         let mut ws = Workspace::new();
         ws.take_count();
-        router
-            .program()
-            .fill(&mut ws, &volume, FINAL_DENSITY, &mut out);
+        router.fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut out);
 
         let count = ws.take_count();
         let total = count.evaluated + count.skipped;

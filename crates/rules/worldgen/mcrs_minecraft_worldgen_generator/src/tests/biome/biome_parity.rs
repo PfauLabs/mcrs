@@ -103,7 +103,7 @@ mod exhaustive {
         let columns = read_dump();
         let mut checked = 0usize;
         for column in &columns {
-            let router = build_settings_router("overworld", column.seed);
+            let router = build_settings_router("overworld", column.seed).router;
             let sections = column.section_ys();
             let containers = multi_noise_palettes(
                 &router,

@@ -31,6 +31,7 @@ mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_worldgen_aquifer.workspace = true
 mcrs_minecraft_worldgen_density.workspace = true
 mcrs_minecraft_worldgen_density_function = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_feature.workspace = true

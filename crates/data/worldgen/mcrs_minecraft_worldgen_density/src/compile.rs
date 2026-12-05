@@ -1,4 +1,3 @@
-use crate::aquifer_config::AquiferConfig;
 use crate::beta::{BetaClimateNoises, BetaTerrainNoises};
 use crate::bounds::{self, Bounds};
 use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp, node_axes};
@@ -8,8 +7,6 @@ use crate::gradient::GradientParams;
 use crate::noise_node::{NoiseFunctionParams, SamplerId};
 use crate::program::{Program, drops_offset};
 use crate::program_shape_error::ProgramShapeError;
-use crate::router::{NoiseRouter, RouterBlocks};
-use crate::router_key::RouterBuild;
 use crate::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_noise::blended::BlendedNoise;
 use mcrs_minecraft_noise::interval::Interval;
@@ -24,10 +21,9 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, RandomSource};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_function::{
-    Aquifers, BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
-    FindTopSurfaceArguments, GradientArguments, IntervalSelectArguments, NoiseGeneratorSettings,
-    PowFunctionArguments, ProtoDensityFunction, ProtoSpline, Tiling, UpscaleArguments, UpscaleAxis,
-    UpscaleMode,
+    BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
+    FindTopSurfaceArguments, GradientArguments, IntervalSelectArguments, PowFunctionArguments,
+    ProtoDensityFunction, ProtoSpline, Tiling, UpscaleArguments, UpscaleAxis, UpscaleMode,
 };
 use std::collections::{BTreeMap, HashMap};
 
@@ -55,84 +51,7 @@ pub enum CompileError {
     ProgramShape(#[from] ProgramShapeError),
 }
 
-pub fn build_router(
-    settings: &NoiseGeneratorSettings,
-    registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
-    noises: &BTreeMap<ResourceLocationBuf, NoiseParam>,
-    seed: u64,
-    build: RouterBuild,
-    blocks: RouterBlocks,
-) -> Result<NoiseRouter, CompileError> {
-    build_router_with(settings, registry, noises, seed, build, blocks, |_, _| {
-        Ok(())
-    })
-    .map(|(router, ())| router)
-}
-
-pub fn build_router_with<T>(
-    settings: &NoiseGeneratorSettings,
-    registry: &BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
-    noises: &BTreeMap<ResourceLocationBuf, NoiseParam>,
-    seed: u64,
-    build: RouterBuild,
-    blocks: RouterBlocks,
-    extra: impl FnOnce(&mut Compiler<'_>, &mut Vec<NodeId>) -> Result<T, CompileError>,
-) -> Result<(NoiseRouter, T), CompileError> {
-    let mut compiler = Compiler::new(registry, noises, seed, settings.legacy_random_source);
-    let mut nodes = Vec::with_capacity(8);
-
-    for holder in settings.noise_router.roots() {
-        nodes.push(compiler.compile(holder)?);
-    }
-
-    let extra = extra(&mut compiler, &mut nodes)?;
-
-    let aquifer = match &settings.aquifers {
-        Some(aquifers) => Some(compile_aquifer(&mut compiler, &mut nodes, aquifers)?),
-        None => None,
-    };
-
-    let program = compiler.into_program(nodes)?;
-    Ok((
-        NoiseRouter::new(program, settings, seed, build, blocks, aquifer),
-        extra,
-    ))
-}
-
-fn compile_aquifer(
-    compiler: &mut Compiler<'_>,
-    nodes: &mut Vec<NodeId>,
-    aquifers: &Aquifers,
-) -> Result<AquiferConfig, CompileError> {
-    let mut root = |holder: &DensityFunctionHolder| -> Result<usize, CompileError> {
-        nodes.push(compiler.compile(holder)?);
-        Ok(nodes.len() - 1)
-    };
-    let barrier = root(&aquifers.barrier)?;
-    let floodedness = root(&aquifers.fluid_level_floodedness)?;
-    let spread = root(&aquifers.fluid_level_spread)?;
-    let lava = root(&aquifers.lava)?;
-    let exclusion = root(&aquifers.exclusion)?;
-    let surface_level = root(&aquifers.surface_level)?;
-    let barrier_max = nodes
-        .get(barrier)
-        .map_or(Interval::INFINITE, |&id| compiler.range_of(id))
-        .max();
-    let (margin_above, margin_below) = AquiferConfig::margins(barrier_max);
-    Ok(AquiferConfig {
-        barrier,
-        floodedness,
-        spread,
-        lava,
-        exclusion,
-        surface_level,
-        random: compiler.hashed_random("minecraft:aquifer"),
-        margin_above,
-        margin_below,
-    })
-}
-
-pub struct Compiler<'a> {
+pub(crate) struct Compiler<'a> {
     registry: &'a BTreeMap<ResourceLocationBuf, DensityFunctionHolder>,
     noises: &'a BTreeMap<ResourceLocationBuf, NoiseParam>,
     seed: u64,
@@ -199,7 +118,7 @@ impl<'a> Compiler<'a> {
             .unwrap_or(Interval::INFINITE)
     }
 
-    fn range_of(&self, id: NodeId) -> Interval {
+    pub(crate) fn range_of(&self, id: NodeId) -> Interval {
         self.node_ranges
             .get(id as usize)
             .copied()
@@ -1272,10 +1191,15 @@ pub(crate) mod tests {
     };
     use super::*;
     use crate::program::Workspace;
+    use crate::router::RouterBlocks;
+    use crate::router_builder::RouterBuilder;
+    use crate::router_key::RouterBuild;
     use glam::IVec3;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
-    use mcrs_minecraft_worldgen_density_function::{Df, EROSION, FINAL_DENSITY, ProtoSpline};
+    use mcrs_minecraft_worldgen_density_function::{
+        Df, EROSION, FINAL_DENSITY, NoiseGeneratorSettings, ProtoSpline,
+    };
 
     fn no_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
         BTreeMap::new()
@@ -1640,15 +1564,11 @@ pub(crate) mod tests {
             "noise_settings",
             &rl!("minecraft:overworld").to_buf(),
         );
-        let router = build_router(
-            &settings,
-            &functions,
-            &noises,
-            42,
-            RouterBuild::default(),
-            TEST_BLOCKS,
-        )
-        .unwrap();
+        let router = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
+            .unwrap()
+            .build(TEST_BLOCKS)
+            .unwrap()
+            .router;
 
         let mut memo = HashMap::new();
         let naive: usize = settings
@@ -1657,7 +1577,7 @@ pub(crate) mod tests {
             .into_iter()
             .map(|holder| tree_size(&functions, holder, &mut memo))
             .sum();
-        let compiled = router.program.len();
+        let compiled = router.node_count();
         assert!(
             compiled < naive,
             "a tree walk would build {naive} nodes; the graph has {compiled}"
@@ -1675,20 +1595,16 @@ pub(crate) mod tests {
             "noise_settings",
             &rl!("minecraft:end").to_buf(),
         );
-        let router = build_router(
-            &settings,
-            &functions,
-            &noises,
-            42,
-            RouterBuild::default(),
-            TEST_BLOCKS,
-        )
-        .unwrap();
+        let router = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
+            .unwrap()
+            .build(TEST_BLOCKS)
+            .unwrap()
+            .router;
 
         let volume = SampleGrid::dense(IVec3::new(1, 32, 1), IVec3::new(-25, 0, -25));
         let mut out = vec![0.0; volume.len()];
         let mut ws = Workspace::new();
-        router.program.fill(&mut ws, &volume, EROSION, &mut out);
+        router.fill_roots(&mut ws, &volume, &[EROSION], &mut out);
 
         let distance = ((25.0f64 * 25.0 + 25.0 * 25.0) as f32).sqrt();
         let expected = (100.0f32 - distance - 8.0) * 0.0078125;
@@ -1700,9 +1616,7 @@ pub(crate) mod tests {
 
         let volume = SampleGrid::dense(IVec3::new(8, 32, 8), IVec3::new(-32, 0, -32));
         let mut out = vec![0.0; volume.len()];
-        router
-            .program
-            .fill(&mut ws, &volume, FINAL_DENSITY, &mut out);
+        router.fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut out);
         let solid = out.iter().filter(|v| **v > 0.0).count();
         assert!(
             solid > 0 && solid < out.len(),

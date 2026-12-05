@@ -21,10 +21,10 @@ fn every_noise_settings_compiles_into_a_router_from_the_loaded_set() {
             let next = states.len() as u16 + 1;
             Some((*states.entry(state.name.as_str().to_owned()).or_insert(next)).into())
         };
-        let (router, _) = build_dimension_router(set, settings, 0, RouterBuild::default(), &block)
+        let (terrain, _) = build_dimension_router(set, settings, 0, RouterBuild::default(), &block)
             .unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_ne!(
-            router.default_block_state, router.default_fluid_state,
+            terrain.router.default_block_state, terrain.router.default_fluid_state,
             "{name} resolved the terrain block and the sea fluid to one id"
         );
         dimension_beardifier_placement(set, settings);

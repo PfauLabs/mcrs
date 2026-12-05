@@ -245,7 +245,7 @@ pub fn write_world(
 }
 
 pub fn write_climate(data: &GameData, grid: &ClimateGrid, file: &Path) -> anyhow::Result<()> {
-    let Some(router) = data.fill.router.as_ref() else {
+    let Some(router) = data.fill.terrain.as_ref().map(|terrain| &terrain.router) else {
         bail!("the dimension has no noise router, so it has no climate");
     };
     let indices = [TEMPERATURE, VEGETATION, CONTINENTS, EROSION, DEPTH, RIDGES];

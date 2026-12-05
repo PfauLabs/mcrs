@@ -7,7 +7,8 @@ use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Resolve};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_density::compile::CompileError;
-use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
+use mcrs_minecraft_worldgen_density::router::RouterBlocks;
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
@@ -40,7 +41,7 @@ pub fn build_dimension_router(
     seed: u64,
     build: RouterBuild,
     block: &impl Fn(&BlockState) -> Option<VoxelId>,
-) -> Result<(NoiseRouter, MaterialProgram), CompileError> {
+) -> Result<(NoiseTerrain, MaterialProgram), CompileError> {
     let resolve = |state: &BlockState| {
         block(state).ok_or_else(|| CompileError::UnknownBlockState(state.name.as_str().to_string()))
     };

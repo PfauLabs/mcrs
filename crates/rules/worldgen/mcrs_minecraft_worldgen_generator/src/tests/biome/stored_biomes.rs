@@ -20,7 +20,7 @@ struct RealColumn {
 }
 
 fn real_column() -> RealColumn {
-    let router = build_settings_router("overworld", 2);
+    let router = build_settings_router("overworld", 2).router;
     let (table, _) = overworld_table();
     let sections: Vec<i32> = (-4..20).collect();
     let zoom_seed = obfuscate_seed(2);

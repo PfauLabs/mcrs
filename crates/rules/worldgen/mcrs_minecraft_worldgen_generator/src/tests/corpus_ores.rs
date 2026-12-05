@@ -147,11 +147,20 @@ fn veins_of(
 
     let origin = BlockPos::new(
         col.x * 16,
-        ctx.router.as_deref().expect("a noise context").noise.min_y,
+        ctx.terrain
+            .as_deref()
+            .expect("a noise context")
+            .router
+            .noise
+            .min_y,
         col.z * 16,
     );
     let seed = decoration_seed(
-        ctx.router.as_deref().expect("a noise context").world_seed as i64,
+        ctx.terrain
+            .as_deref()
+            .expect("a noise context")
+            .router
+            .world_seed as i64,
         origin.x,
         origin.z,
     );
@@ -212,9 +221,9 @@ fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() {
 
     let mut report: Vec<String> = Vec::new();
     for terrain in [Terrain::Overworld, Terrain::Nether] {
-        let router = Arc::new(build_settings_router(terrain.settings(), 12345));
-        let y_sections = dimension_y_sections(&router, -64, 24);
-        let ctx = fill_context_with(router, Some(Arc::clone(&program)));
+        let noise = Arc::new(build_settings_router(terrain.settings(), 12345));
+        let y_sections = dimension_y_sections(&noise.router, -64, 24);
+        let ctx = fill_context_with(noise, Some(Arc::clone(&program)));
 
         let mut bands: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         let mut blocks_band = (usize::MAX, 0usize);

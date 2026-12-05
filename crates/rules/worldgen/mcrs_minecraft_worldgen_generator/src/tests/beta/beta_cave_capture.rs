@@ -13,6 +13,7 @@ use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_carver::modern::SOURCE_RADIUS;
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_voxel::BlockPos;
@@ -227,7 +228,7 @@ mod exhaustive {
     use mcrs_minecraft_biome::source::BiomeSource;
 
     struct BetaPipeline {
-        router: NoiseRouter,
+        terrain: NoiseTerrain,
         biome_source: BiomeSource,
         table: CarverBiomeTable,
         y_sections: Vec<i32>,
@@ -237,7 +238,7 @@ mod exhaustive {
         fn new() -> Self {
             let (biome_source, _) = build_beta_biome_source();
             Self {
-                router: build_beta_router(),
+                terrain: build_beta_router(),
                 table: crate::tests::beta_carver_table(&biome_source),
                 biome_source,
                 y_sections: (0..8).collect(),
@@ -253,7 +254,7 @@ mod exhaustive {
                 chunk_x,
                 chunk_z,
                 &self.y_sections,
-                &self.router,
+                &self.terrain,
                 &ColumnBiomes::new(Some(&self.biome_source), None, None).unwrap(),
                 &mut ColumnCaches::default(),
             );
@@ -263,7 +264,7 @@ mod exhaustive {
                 &mut column,
                 chunk_x * 16,
                 chunk_z * 16,
-                &self.router,
+                &self.terrain,
                 &self.biome_source,
                 crate::tests::corpus(),
                 &mut rng,
@@ -274,8 +275,8 @@ mod exhaustive {
                 &mut column,
                 chunk_x,
                 chunk_z,
-                self.router.world_seed as i64,
-                &self.router,
+                self.terrain.router.world_seed as i64,
+                &self.terrain.router,
                 &self.table,
             );
             column.write_back(&mut sections);
@@ -373,7 +374,7 @@ mod exhaustive {
             }
 
             let mut column = ColumnBlocks::from_sections(&sections, &y_sections);
-            carve(&mut column, *cx, *cz, world_seed, &router, &table);
+            carve(&mut column, *cx, *cz, world_seed, &router.router, &table);
             column.write_back(&mut sections);
 
             for fix_col in fixture_cols {

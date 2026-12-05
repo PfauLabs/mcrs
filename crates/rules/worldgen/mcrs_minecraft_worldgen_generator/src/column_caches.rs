@@ -1,6 +1,6 @@
 use crate::LatticePlanes;
 use mcrs_minecraft_biome::zoom::FiddleCache;
-use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 
 #[derive(Default)]
 pub struct ColumnCaches {

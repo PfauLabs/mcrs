@@ -366,7 +366,7 @@ fn a_parameter_list_the_loader_does_not_hold_is_not_resolved() {
 
 #[test]
 fn the_grid_rings_the_column_by_one_quart_cell() {
-    let router = build_settings_router("overworld", 2);
+    let router = build_settings_router("overworld", 2).router;
     let (table, ids) = overworld_table();
     a_column_carries_its_cave_biome_under_its_surface_biome(&router, &table, &ids);
     let sections = y_sections();
@@ -487,7 +487,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
         ColumnPos::new(15, -4),
     ];
     for seed in [2, 845] {
-        let router = build_settings_router("overworld", seed);
+        let router = build_settings_router("overworld", seed).router;
         for group in [&full[..], &partial[..]] {
             let climate =
                 ClimateBox::sample(&router, &table, group.iter().copied(), &sections).unwrap();
@@ -540,15 +540,16 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
         temperature: DensityFunctionHolder::y_gradient(-64, 0, 0.0, warm),
         ..RouterFunctions::of_density(DensityFunctionHolder::ZERO)
     };
-    let router = mcrs_minecraft_worldgen_density::compile::build_router(
+    let router = mcrs_minecraft_worldgen_density::router_builder::RouterBuilder::new(
         &settings,
         &mcrs_minecraft_worldgen_fixtures::registry("density_function"),
         &mcrs_minecraft_worldgen_fixtures::registry("noise"),
         0,
         RouterBuild::default(),
-        crate::tests::router_blocks(crate::tests::corpus()),
     )
-    .unwrap();
+    .and_then(|builder| builder.build(crate::tests::router_blocks(crate::tests::corpus())))
+    .unwrap()
+    .router;
     let sections = y_sections();
     let left = ColumnPos::new(0, 0);
     let right = ColumnPos::new(1, 0);
@@ -563,7 +564,7 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
 #[test]
 fn a_climate_box_beyond_its_budget_or_the_coordinate_range_is_declined() {
     let (table, _) = overworld_table();
-    let router = build_settings_router("overworld", 0);
+    let router = build_settings_router("overworld", 0).router;
     let sections = y_sections();
     for columns in [
         [ColumnPos::new(0, 0), ColumnPos::new(256, 256)],

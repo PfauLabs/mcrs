@@ -87,7 +87,7 @@ pub(super) fn structure_dimension(structure: &str, biome_id: &str) -> Dimension 
     let index = StructureIndex::new(
         Arc::new(tables),
         seed as i64,
-        Arc::clone(ctx.router.as_ref().expect("a noise context")),
+        Arc::clone(ctx.terrain.as_ref().expect("a noise context")),
         BiomeLookup::Fixed(biome.number()),
         Some(ctx.predicates.clone()),
         Arc::clone(&ctx.features().expect("the dimension has a program").world),
@@ -138,8 +138,8 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
             (None, one_biome_registry(), Some(Arc::new(tables)))
         }
     };
-    let router = Arc::new(build_beta_router());
-    let y_sections = dimension_y_sections(&router, -64, 24);
+    let terrain = Arc::new(build_beta_router());
+    let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let program = match consumer {
         Consumer::BetaOre => ColumnProgram {
             generator: ColumnGenerator::Beta(Arc::new(BetaCaveBlockIds::resolve(&blocks().0))),
@@ -149,7 +149,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                 .map(|source| Arc::new(super::beta_carver_table(source))),
             features: Some(Arc::new(super::beta_populate_program(
                 &registry,
-                router.world_seed as i64,
+                terrain.router.world_seed as i64,
             ))),
         },
         _ => ColumnProgram {
@@ -177,7 +177,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
         biome: source.clone(),
         predicates: heightmap_predicates(blocks(), block_tags()),
         program,
-        router: Some(router),
+        terrain: Some(terrain),
         material: None,
         y_sections: y_sections.clone(),
         structures: None,

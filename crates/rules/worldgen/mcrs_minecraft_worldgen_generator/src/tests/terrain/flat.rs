@@ -1,5 +1,5 @@
 use crate::GenerationScratch;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use std::sync::Arc;
 
 use mcrs_minecraft_biome::source::BiomeSource;
@@ -50,7 +50,7 @@ fn a_flat_dimension_fills_its_layers_with_no_router_carver_feature_or_structure(
         None,
         None,
     );
-    assert!(ctx.router.is_none());
+    assert!(ctx.terrain.is_none());
     assert!(matches!(ctx.program.generator, ColumnGenerator::Flat(_)));
     assert!(ctx.program.carvers.is_none() && ctx.program.features.is_none());
     assert!(ctx.structures.is_none());

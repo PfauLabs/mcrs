@@ -20,7 +20,7 @@ fn y_sections() -> Vec<i32> {
     (-4..20).collect()
 }
 
-fn checksum(label: &str, router: &mcrs_minecraft_worldgen_density::router::NoiseRouter) {
+fn checksum(label: &str, terrain: &mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain) {
     let y = y_sections();
     let mut checksum = 0u64;
     for i in 0..4 {
@@ -28,7 +28,7 @@ fn checksum(label: &str, router: &mcrs_minecraft_worldgen_density::router::Noise
             i,
             -i,
             &y,
-            router,
+            terrain,
             &ColumnBiomes::None,
             &mut ColumnCaches::default(),
         );
@@ -49,8 +49,8 @@ fn checksum(label: &str, router: &mcrs_minecraft_worldgen_density::router::Noise
 }
 
 fn bench_settings(c: &mut Criterion, label: &str) {
-    let router = build_settings_router(label, 845);
-    checksum(label, &router);
+    let terrain = build_settings_router(label, 845);
+    checksum(label, &terrain);
 
     let y = y_sections();
     let mut group = c.benchmark_group("generate_column");
@@ -64,7 +64,7 @@ fn bench_settings(c: &mut Criterion, label: &str) {
                 cx,
                 cz,
                 &y,
-                &router,
+                &terrain,
                 &ColumnBiomes::None,
                 &mut ColumnCaches::default(),
             ))

@@ -271,6 +271,7 @@ mcrs_minecraft_worldgen_fixtures = { path = "crates/data/worldgen/mcrs_minecraft
 mcrs_minecraft_noise = { path = "crates/data/worldgen/mcrs_minecraft_noise", default-features = false }
 mcrs_minecraft_worldgen_density_function = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_density_function", default-features = false }
 mcrs_minecraft_worldgen_density = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_density", default-features = false }
+mcrs_minecraft_worldgen_aquifer = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_aquifer", default-features = false }
 mcrs_minecraft_worldgen_builtin = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_builtin" }
 mcrs_minecraft_worldgen_surface = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_surface", default-features = false }
 mcrs_minecraft_block_entity = { path = "crates/data/block/mcrs_minecraft_block_entity" }
@@ -431,6 +432,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_worldgen_density"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_worldgen_aquifer"]
 opt-level = 3
 codegen-backend = "llvm"
 

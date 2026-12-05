@@ -10,13 +10,14 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_value_provider::HeightContext;
+use mcrs_minecraft_worldgen_aquifer::aquifer::{FluidField, point_barrier};
 use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
 use mcrs_minecraft_worldgen_carver::modern::{SOURCE_RADIUS, carve_source_into};
 use mcrs_minecraft_worldgen_carver::target::{Region, SingleColumn};
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
-use mcrs_minecraft_worldgen_density::aquifer::{FluidField, point_barrier};
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_function::{CLIMATE_ROOTS, TEMPERATURE, VEGETATION};
@@ -511,7 +512,7 @@ pub struct TerrainCarving<'a, 'f> {
     pub mask: &'a CarvingMask,
     pub ids: &'a ModernCarverBlockIds,
     pub fluid: &'a mut FluidField<'f>,
-    pub router: &'a NoiseRouter,
+    pub terrain: &'a NoiseTerrain,
     pub ws: Workspace,
     pub block_x: i32,
     pub block_z: i32,
@@ -522,7 +523,7 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
         mask: &'a CarvingMask,
         ids: &'a ModernCarverBlockIds,
         fluid: &'a mut FluidField<'f>,
-        router: &'a NoiseRouter,
+        terrain: &'a NoiseTerrain,
         chunk_x: i32,
         chunk_z: i32,
     ) -> Self {
@@ -530,7 +531,7 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
             mask,
             ids,
             fluid,
-            router,
+            terrain,
             ws: Workspace::new(),
             block_x: chunk_x * 16,
             block_z: chunk_z * 16,
@@ -552,7 +553,7 @@ impl<'a, 'f> TerrainCarving<'a, 'f> {
         if !self.is_carved(x, y, z) || block.is_some_and(|block| self.ids.is_uncarvable(block)) {
             return None;
         }
-        let mut barrier = point_barrier(self.router, &mut self.ws);
+        let mut barrier = point_barrier(self.terrain, &mut self.ws);
         self.fluid
             .substance_settled(self.block_x + x, y, self.block_z + z, 0.0, &mut barrier)
     }
@@ -571,7 +572,7 @@ pub fn apply_modern_carvers(
     chunk_x: i32,
     chunk_z: i32,
     world_seed: i64,
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     ws: &mut Workspace,
     biomes: &CarverBiomeTable,
     height: HeightContext,
@@ -580,7 +581,7 @@ pub fn apply_modern_carvers(
 ) {
     use crate::generation_planner::{ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs};
     let inputs = PlanInputs {
-        router,
+        router: &terrain.router,
         world_seed,
         height,
         carving: PlanCarving::Regions(biomes),
@@ -593,12 +594,12 @@ pub fn apply_modern_carvers(
     };
     carve_unsurfaced(
         column,
-        &mut TerrainCarving::new(&mask, ids, fluid, router, chunk_x, chunk_z),
+        &mut TerrainCarving::new(&mask, ids, fluid, terrain, chunk_x, chunk_z),
     );
 }
 
 pub fn carve_unsurfaced(column: &mut ColumnBlocks, carving: &mut TerrainCarving<'_, '_>) {
-    let router = carving.router;
+    let router = &carving.terrain.router;
     let open = [
         VoxelId::default(),
         router.default_fluid_state,

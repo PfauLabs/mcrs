@@ -1,0 +1,25 @@
+[package]
+name = "mcrs_minecraft_worldgen_aquifer"
+description = "The aquifer: the fluid level and the fluid of a point, and the caches that serve a column"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_worldgen_density.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_worldgen_density_function.workspace = true
+mcrs_minecraft_worldgen_fixtures.workspace = true
+serde_json.workspace = true

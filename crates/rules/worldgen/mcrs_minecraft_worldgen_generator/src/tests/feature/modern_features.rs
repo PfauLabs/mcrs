@@ -103,13 +103,13 @@ fn run(center: ColumnPos) -> Vec<(ColumnPos, Vec<(u32, VoxelId)>)> {
 }
 
 fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(u32, VoxelId)>)> {
-    let router = Arc::new(build_beta_router());
-    let y_sections = dimension_y_sections(&router, -64, 24);
+    let terrain = Arc::new(build_beta_router());
+    let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let registry = biome_registry(&[BIOME]);
     let program = program_of(&tables, &registry);
     let ctx = FillContext {
         program: ColumnProgram::modern(Some(Arc::new(program))),
-        ..bare_fill_context(router)
+        ..bare_fill_context(terrain)
     };
 
     let snapshots = region(center, &y_sections);

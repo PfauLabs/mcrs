@@ -234,19 +234,19 @@ pub fn surface_ids_over(registries: &Registries) -> std::sync::Arc<crate::Surfac
 }
 
 pub fn bare_fill_context(
-    router: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density::router::NoiseRouter>>,
+    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain>>,
 ) -> crate::stages::FillContext {
-    fill_context_with(router, None)
+    fill_context_with(terrain, None)
 }
 
 pub fn fill_context_with(
-    router: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density::router::NoiseRouter>>,
+    terrain: impl Into<std::sync::Arc<mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain>>,
     features: Option<std::sync::Arc<crate::feature_program::FeatureProgram>>,
 ) -> crate::stages::FillContext {
-    let router = router.into();
+    let terrain = terrain.into();
     crate::stages::FillContext {
-        y_sections: crate::stages::dimension_y_sections(&router, -64, 24),
-        router: Some(router),
+        y_sections: crate::stages::dimension_y_sections(&terrain.router, -64, 24),
+        terrain: Some(terrain),
         material: None,
         blocks: blocks().0.clone(),
         biome: None,

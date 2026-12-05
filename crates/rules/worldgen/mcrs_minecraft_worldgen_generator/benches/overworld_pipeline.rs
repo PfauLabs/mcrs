@@ -8,7 +8,7 @@
 
 mod common;
 use mcrs_minecraft_biome::zoom::FiddleCache;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
 use mcrs_minecraft_worldgen_generator::{ClimateBox, ColumnBiomes, cover_fill_group};
 use mcrs_voxel::ColumnPos;
@@ -20,8 +20,8 @@ use mcrs_minecraft_biome::overworld_preset::overworld_parameter_list;
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
 };
@@ -125,7 +125,7 @@ struct Stages {
 struct Pipeline<'a> {
     seed: u64,
     y_sections: &'a [i32],
-    router: &'a NoiseRouter,
+    terrain: &'a NoiseTerrain,
     material: &'a MaterialProgram,
     table: &'a MultiNoiseBiomeTable,
     carvers: &'a CarverBiomeTable,
@@ -202,7 +202,7 @@ fn run(
         x,
         z,
         pipeline.y_sections,
-        pipeline.router,
+        pipeline.terrain,
         cells,
         &ColumnBiomes::None,
         None,
@@ -212,7 +212,7 @@ fn run(
     s.fill = thread_time() - t;
     let t = thread_time();
     let biomes = multi_noise_palettes(
-        pipeline.router,
+        &pipeline.terrain.router,
         pipeline.table,
         Some(climate),
         x * 16,
@@ -223,7 +223,7 @@ fn run(
     s.biomes = thread_time() - t;
 
     let grid = multi_noise_grid(
-        pipeline.router,
+        &pipeline.terrain.router,
         pipeline.table,
         Some(climate),
         x * 16,
@@ -235,7 +235,7 @@ fn run(
 
     let t = thread_time();
     let inputs = PlanInputs {
-        router: pipeline.router,
+        router: &pipeline.terrain.router,
         world_seed: pipeline.seed as i64,
         height: pipeline.height,
         carving: PlanCarving::Regions(pipeline.carvers),
@@ -257,7 +257,7 @@ fn run(
         &mut filled.tops,
         &biomes,
         pipeline.y_sections[0],
-        pipeline.router,
+        &pipeline.terrain.router,
         pipeline.material,
         pipeline.surface_ids,
         pipeline.surface_states,
@@ -266,7 +266,7 @@ fn run(
             &mask,
             pipeline.carver_ids,
             &mut filled.fluid,
-            pipeline.router,
+            pipeline.terrain,
             x,
             z,
         )),
@@ -296,13 +296,13 @@ fn warm_up(pipeline: &Pipeline, buffers: &mut Buffers, offset: i32) {
         .map(|x| ColumnPos::new(offset + x, offset - 1))
         .collect();
     let climate = ClimateBox::sample(
-        pipeline.router,
+        &pipeline.terrain.router,
         pipeline.table,
         warm.iter().copied(),
         pipeline.y_sections,
     )
     .unwrap();
-    cover_fill_group(pipeline.router, warm.iter().copied(), &mut buffers.cells);
+    cover_fill_group(pipeline.terrain, warm.iter().copied(), &mut buffers.cells);
     for col in &warm {
         run(pipeline, buffers, &climate, col.x, col.z);
     }
@@ -341,7 +341,7 @@ fn measure(
                     .collect();
                 let t = thread_time();
                 let climate = ClimateBox::sample(
-                    pipeline.router,
+                    &pipeline.terrain.router,
                     pipeline.table,
                     group.iter().copied(),
                     pipeline.y_sections,
@@ -349,7 +349,7 @@ fn measure(
                 .unwrap();
                 let share = (thread_time() - t) / group.len() as u32;
                 let t = thread_time();
-                cover_fill_group(pipeline.router, group.iter().copied(), &mut buffers.cells);
+                cover_fill_group(pipeline.terrain, group.iter().copied(), &mut buffers.cells);
                 let cover_share = (thread_time() - t) / group.len() as u32;
                 for col in group {
                     let ColumnRun {
@@ -497,7 +497,7 @@ fn main() {
     numbered.sort();
     let leading: Vec<&str> = numbered.into_iter().map(|(_, name)| name).collect();
     let registries = registries_over(&leading);
-    let (router, material) = material_router("overworld", seed, &registries);
+    let (terrain, material) = material_router("overworld", seed, &registries);
     let table = MultiNoiseBiomeTable::of_preset(Preset::Overworld, biomes_of(&registries)).unwrap();
     let carvers = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
     let carver_ids = ModernCarverBlockIds::resolve(corpus(), []);
@@ -509,16 +509,16 @@ fn main() {
     };
     let surface_states = SurfaceStates::new(corpus());
     let height = HeightContext {
-        min_y: router.noise.min_y,
-        depth: router.noise.height.get() as i32,
-        sea_level: router.sea_level,
+        min_y: terrain.router.noise.min_y,
+        depth: terrain.router.noise.height.get() as i32,
+        sea_level: terrain.router.sea_level,
     };
     let y_sections: Vec<i32> = (-4..20).collect();
 
     let pipeline = Pipeline {
         seed,
         y_sections: &y_sections,
-        router: &router,
+        terrain: &terrain,
         material: &material,
         table: &table,
         carvers: &carvers,

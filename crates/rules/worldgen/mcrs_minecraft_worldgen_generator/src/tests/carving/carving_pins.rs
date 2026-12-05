@@ -1,5 +1,5 @@
 use crate::GenerationScratch;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -72,7 +72,7 @@ impl Dimension {
 
 fn world(dimension: Dimension, seed: u64) -> (NoiseRouter, CarverBiomeTable) {
     (
-        build_settings_router(dimension.settings(), seed),
+        build_settings_router(dimension.settings(), seed).router,
         CarverBiomeTable::from_climate(dimension.preset().parameter_list(), carvers_of),
     )
 }
@@ -182,11 +182,11 @@ fn biome_registry(dimension: Dimension) -> Registries {
 
 fn carving_context(dimension: Dimension, seed: u64) -> FillContext {
     let registry = biome_registry(dimension);
-    let (router, material) = crate::tests::material_router(dimension.settings(), seed, &registry);
+    let (terrain, material) = crate::tests::material_router(dimension.settings(), seed, &registry);
     let source = BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
         crate::tests::parameter_list_id(dimension.preset().name()),
     ));
-    let mut context = fill_context(router, material, registry, source);
+    let mut context = fill_context(terrain, material, registry, source);
     let (_, table) = world(dimension, seed);
     context.program.carvers = Some(Arc::new(table));
     let bedrock: VoxelId = corpus()

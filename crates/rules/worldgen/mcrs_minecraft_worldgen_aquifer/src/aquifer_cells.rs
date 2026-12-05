@@ -1,10 +1,10 @@
 use crate::aquifer_memory::AquiferMemory;
 use crate::fluid_status::FluidStatus;
-use crate::router::NoiseRouter;
-use crate::router_key::RouterKey;
 use glam::IVec3;
 use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_random::{Random, RandomSource};
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
+use mcrs_minecraft_worldgen_density::router_key::RouterKey;
 
 pub(crate) const X_SPACING_SHIFT: i32 = 4;
 pub(crate) const Y_SPACING: i32 = 12;
@@ -23,13 +23,13 @@ pub struct AquiferCells {
 }
 
 impl AquiferCells {
-    pub fn cover(&mut self, router: &NoiseRouter, min: IVec3, max: IVec3) {
-        let Some(config) = router.aquifer.as_ref() else {
+    pub fn cover(&mut self, terrain: &NoiseTerrain, min: IVec3, max: IVec3) {
+        let Some(config) = terrain.aquifer.as_ref() else {
             return;
         };
         let min_grid = anchor(min.x, min.y, min.z) - IVec3::Y;
         let max_grid = anchor(max.x, max.y, max.z) + IVec3::ONE;
-        let owner = router.key();
+        let owner = terrain.router.key();
         if self.owner == Some(owner)
             && self.min_grid.cmple(min_grid).all()
             && self.max_grid.cmpge(max_grid).all()

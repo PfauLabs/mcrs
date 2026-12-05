@@ -384,7 +384,7 @@ mod exhaustive {
     #[test]
     fn beta_surface_parity_gate() {
         let corpus = load_corpus();
-        let router = build_beta_router();
+        let terrain = build_beta_router();
         let (biome_source, _) = build_beta_biome_source();
         let biome_table = build_beta_lookup_table();
 
@@ -408,7 +408,7 @@ mod exhaustive {
                 *cx,
                 *cz,
                 &y_sections,
-                &router,
+                &terrain,
                 &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
                 &mut ColumnCaches::default(),
             );
@@ -419,7 +419,7 @@ mod exhaustive {
                 &mut column,
                 block_x,
                 block_z,
-                &router,
+                &terrain,
                 &biome_source,
                 crate::tests::corpus(),
                 &mut rng,
@@ -434,7 +434,7 @@ mod exhaustive {
 
                 let generated = generated_column(&sections, &y_sections, local_x, local_z);
 
-                match column_matches(&generated, fix_col, &router, &biome_table) {
+                match column_matches(&generated, fix_col, &terrain.router, &biome_table) {
                     ColumnMatchResult::Match => {}
                     ColumnMatchResult::Mismatch(m) => all_mismatches.push(m),
                 }
@@ -455,7 +455,7 @@ mod exhaustive {
 
     #[test]
     fn beta_climate_matches_back2beta_oracle() {
-        let router = build_beta_router();
+        let terrain = build_beta_router();
 
         let oracle_cols: &[(i32, i32, u8)] = &[(31, -9, 7), (30, -11, 7), (0, 0, 7), (16, 16, 4)];
 
@@ -464,7 +464,9 @@ mod exhaustive {
         let mut failures: Vec<String> = Vec::new();
 
         for &(wx, wz, expected_biome_id) in oracle_cols {
-            let (temp, rain) = router.sample_beta_climate(&mut Workspace::new(), wx, wz);
+            let (temp, rain) = terrain
+                .router
+                .sample_beta_climate(&mut Workspace::new(), wx, wz);
             let gen_id =
                 beta_land_biome_to_back2beta_id(beta_biome_from_climate(&table, temp, rain));
 

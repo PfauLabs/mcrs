@@ -97,9 +97,9 @@ pub(crate) fn dimension_with(
     seed: u64,
 ) -> (FillContext, Arc<[i32]>) {
     let registry = biome_registry();
-    let (router, material) = crate::tests::material_router("overworld", seed, &registry);
-    let router = Arc::new(router);
-    let y_sections = dimension_y_sections(&router, -64, 24);
+    let (terrain, material) = crate::tests::material_router("overworld", seed, &registry);
+    let terrain = Arc::new(terrain);
+    let y_sections = dimension_y_sections(&terrain.router, -64, 24);
     let program = program(&registry);
     let source = Arc::new(BiomeSource::Fixed {
         biome: crate::tests::biome_id(&registry, biome),
@@ -121,7 +121,7 @@ pub(crate) fn dimension_with(
             carvers: None,
             features: Some(Arc::new(program)),
         },
-        router: Some(router),
+        terrain: Some(terrain),
         material: Some(Arc::new(material)),
         y_sections: y_sections.clone(),
         structures: None,

@@ -9,7 +9,7 @@
 mod common;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
 use std::collections::BTreeMap;
@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_registries::{Diagnostics, Registries, Resolver};
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_generator::{
     ColumnBlocks, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
@@ -68,7 +68,7 @@ fn overworld_subset(names: &[String]) -> Vec<(usize, String)> {
 
 #[derive(Clone, Copy)]
 struct Bench<'a> {
-    router: &'a NoiseRouter,
+    terrain: &'a NoiseTerrain,
     material: &'a MaterialProgram,
     names: &'a [String],
     ids: &'a Ids,
@@ -108,12 +108,12 @@ fn main() {
 
     let names = corpus_biome_ids();
     let registry = test_registries();
-    let (router, material) = material_router("overworld", seed, registry);
+    let (terrain, material) = material_router("overworld", seed, registry);
     let ids = surface_ids(registry);
     let y_sections: Vec<i32> = (-4..20).collect();
 
     let bench = Bench {
-        router: &router,
+        terrain: &terrain,
         material: &material,
         names: &names,
         ids: &ids,
@@ -139,7 +139,7 @@ fn run_pinned(
     scratch: &mut MaterialScratch,
 ) -> Duration {
     let Bench {
-        router,
+        terrain,
         material,
         ids,
         y_sections,
@@ -155,7 +155,7 @@ fn run_pinned(
                 cx,
                 cz,
                 y_sections,
-                router,
+                terrain,
                 &mut cells,
                 &ColumnBiomes::new(Some(source), None, None).unwrap(),
                 None,
@@ -170,7 +170,7 @@ fn run_pinned(
                 &mut filled.tops,
                 &filled.biomes,
                 y_sections[0],
-                router,
+                &terrain.router,
                 material,
                 &ids.surface,
                 &ids.states,
@@ -185,7 +185,7 @@ fn run_pinned(
 
 fn matrix(bench: &Bench, side: i32, offsets: &[i32]) {
     let Bench {
-        router,
+        terrain,
         names,
         registry,
         y_sections,
@@ -208,7 +208,7 @@ fn matrix(bench: &Bench, side: i32, offsets: &[i32]) {
 
     println!(
         "seed={seed} columns={n} per biome over offsets {offsets:?}\n",
-        seed = router.world_seed,
+        seed = terrain.router.world_seed,
         n = columns as u32,
     );
 
@@ -245,7 +245,7 @@ fn matrix(bench: &Bench, side: i32, offsets: &[i32]) {
 
 fn natural(bench: &Bench, side: i32, offset: i32) {
     let Bench {
-        router,
+        terrain,
         material,
         names,
         ids,
@@ -273,7 +273,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 cx,
                 cz,
                 y_sections,
-                router,
+                terrain,
                 &mut cells,
                 &natural,
                 None,
@@ -291,7 +291,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &mut tops,
                 &filled.biomes,
                 y_sections[0],
-                router,
+                &terrain.router,
                 material,
                 &ids.surface,
                 &ids.states,
@@ -307,7 +307,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 cx,
                 cz,
                 y_sections,
-                router,
+                terrain,
                 &mut cells,
                 &ColumnBiomes::new(Some(&source), None, None).unwrap(),
                 None,
@@ -323,7 +323,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
                 &mut tops,
                 &pinned_fill.biomes,
                 y_sections[0],
-                router,
+                &terrain.router,
                 material,
                 &ids.surface,
                 &ids.states,
@@ -339,7 +339,7 @@ fn natural(bench: &Bench, side: i32, offset: i32) {
         }
     }
 
-    report(router.world_seed, side, offset, names, per);
+    report(terrain.router.world_seed, side, offset, names, per);
 }
 
 fn dominant_biome(biomes: &[BiomePalette]) -> u8 {

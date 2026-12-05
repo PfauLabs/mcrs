@@ -133,11 +133,11 @@ fn the_populate_feature_is_the_populate_step() {
     use crate::beta_ores::apply_beta_ores_in;
     use crate::stages::{ColumnRegion, run_column};
 
-    let router = crate::tests::build_beta_router();
-    let seed = router.world_seed as i64;
+    let terrain = crate::tests::build_beta_router();
+    let seed = terrain.router.world_seed as i64;
     let (_, registry) = super::beta_surface::build_beta_biome_source();
     let program = Arc::new(crate::tests::beta_populate_program(&registry, seed));
-    let ctx = crate::tests::fill_context_with(router, Some(program));
+    let ctx = crate::tests::fill_context_with(terrain, Some(program));
     let stone: VoxelId = crate::tests::corpus()
         .default_state("minecraft:stone")
         .unwrap()

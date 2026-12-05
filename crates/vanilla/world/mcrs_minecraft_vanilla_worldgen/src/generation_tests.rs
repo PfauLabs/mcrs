@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
 use mcrs_minecraft_engine_world::palette::ChunkBlocks;
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
@@ -1016,9 +1016,9 @@ fn a_filled_column_lays_its_bedrock_floor() {
     use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, plan_alone};
 
     let (registry, ids) = overworld_biome_registry();
-    let (router, material) = overworld_material_router(2, &ids);
+    let (terrain, material) = overworld_material_router(2, &ids);
     let ctx = surface_fill_context(
-        router,
+        terrain,
         material,
         registry,
         BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
@@ -1075,7 +1075,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
         .zip(0..)
         .map(|(name, id)| (name.to_string(), id))
         .collect();
-    let (router, material) = overworld_material_router(2, &ids);
+    let (terrain, material) = overworld_material_router(2, &ids);
     let source = BiomeSource::resolve(
         serde_json::from_str::<BiomeSource<Named>>(
             r#"{"type":"minecraft:fixed","biome":"minecraft:desert"}"#,
@@ -1091,7 +1091,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     .expect("the loader holds desert")
     .narrow::<u8>()
     .expect("a biome id the palette can store");
-    let ctx = surface_fill_context(router, material, registries.clone(), source);
+    let ctx = surface_fill_context(terrain, material, registries.clone(), source);
 
     let mut scratch = GenerationScratch::default();
     let mut cells = AquiferCells::default();
@@ -1304,7 +1304,7 @@ fn a_saved_monument_without_its_rooms_gets_the_generated_graph_from_the_seed(
     assert!(!expected.rooms.is_empty() && !expected.children.is_empty());
 
     let mut saved = without_rooms(generated);
-    let seed = dim.ctx.router.as_ref().unwrap().world_seed as i64;
+    let seed = dim.ctx.terrain.as_ref().unwrap().router.world_seed as i64;
     assert!(rebuild_rooms(&mut saved, column, seed));
     assert_eq!(monument(&saved), Some(expected));
     assert!(!rebuild_rooms(&mut saved, column, seed));
@@ -1327,7 +1327,9 @@ fn a_rebuilt_monument_marks_its_column_changed_once(
     let structures = without_rooms(generated);
 
     let mut world = World::new();
-    world.insert_resource(WorldSeed(dim.ctx.router.as_ref().unwrap().world_seed as _));
+    world.insert_resource(WorldSeed(
+        dim.ctx.terrain.as_ref().unwrap().router.world_seed as _,
+    ));
     let owner = world.spawn_empty().id();
     let section = world
         .spawn((SectionPos::new(column.x, 0, column.z), TakenFromStore))

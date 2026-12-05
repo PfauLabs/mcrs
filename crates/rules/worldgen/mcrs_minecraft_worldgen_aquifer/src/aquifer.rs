@@ -1,16 +1,16 @@
 use crate::aquifer_cells::{AquiferCells, X_SPACING_SHIFT, anchor, flat};
-use crate::aquifer_config::AquiferConfig;
 use crate::aquifer_memory::AquiferMemory;
 use crate::fluid_status::{AIR, FluidStatus};
 use crate::global_fluid::GlobalFluid;
-use crate::program::{Program, Workspace};
-use crate::router::NoiseRouter;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_numeric::remap_clamped;
+use mcrs_minecraft_worldgen_density::aquifer_config::AquiferConfig;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
+use mcrs_minecraft_worldgen_density::program::Workspace;
 
 pub const WAY_BELOW_MIN_Y: i32 = -2032 << 4;
 
@@ -70,8 +70,7 @@ fn agree<T: PartialEq>(left: Option<T>, right: Option<T>) -> Option<T> {
 }
 
 pub struct FluidField<'a> {
-    router: &'a NoiseRouter,
-    program: &'a Program,
+    terrain: &'a NoiseTerrain,
     config: Option<&'a AquiferConfig>,
     global: GlobalFluid,
     water: VoxelId,
@@ -88,19 +87,23 @@ pub struct FluidField<'a> {
 
 impl<'a> FluidField<'a> {
     pub fn new(
-        router: &'a NoiseRouter,
+        terrain: &'a NoiseTerrain,
         levels: &mut AquiferMemory,
         cells: &'a mut AquiferCells,
         min: IVec3,
         max: IVec3,
     ) -> Self {
+        let router = &terrain.router;
         let mut field = Self {
-            router,
-            program: &router.program,
-            config: router.aquifer.as_ref(),
-            global: router.global_fluid,
+            terrain,
+            config: terrain.aquifer.as_ref(),
+            global: GlobalFluid::new(
+                router.sea_level,
+                router.default_fluid_state,
+                router.lava_state(),
+            ),
             water: router.water_state,
-            lava: router.lava_state,
+            lava: router.lava_state(),
             ws: Workspace::new(),
             min_grid: IVec3::ZERO,
             grid_size: IVec3::ZERO,
@@ -110,7 +113,7 @@ impl<'a> FluidField<'a> {
             surface_quarts_x: 0,
             volumes: Box::new([]),
         };
-        if router.aquifer.is_none() {
+        if terrain.aquifer.is_none() {
             return field;
         }
 
@@ -120,7 +123,7 @@ impl<'a> FluidField<'a> {
         field.min_grid = min_grid;
         field.grid_size = grid_size;
 
-        field.cells.cover(router, min, max);
+        field.cells.cover(terrain, min, max);
 
         let quart_min = (
             ((min_grid.x << X_SPACING_SHIFT) - 48) >> 2,
@@ -153,7 +156,7 @@ impl<'a> FluidField<'a> {
     }
 
     pub fn keep_memory(&self, levels: &mut AquiferMemory) {
-        if !levels.serves(self.router) {
+        if !levels.serves(&self.terrain.router) {
             return;
         }
         let max_grid = self.min_grid + self.grid_size - IVec3::ONE;
@@ -206,8 +209,9 @@ impl<'a> FluidField<'a> {
 
     fn sample(&mut self, root: usize, at: IVec3) -> f32 {
         let mut out = [0.0f32];
-        self.program
-            .fill(&mut self.ws, &SampleGrid::point(at), root, &mut out);
+        self.terrain
+            .router
+            .fill_roots(&mut self.ws, &SampleGrid::point(at), &[root], &mut out);
         let [value] = out;
         value
     }
@@ -546,18 +550,21 @@ impl<'a> FluidField<'a> {
 }
 
 pub fn point_barrier<'a>(
-    router: &'a NoiseRouter,
+    terrain: &'a NoiseTerrain,
     ws: &'a mut Workspace,
 ) -> impl FnMut(i32, i32, i32) -> f64 + 'a {
-    let root = router.aquifer.as_ref().map(|aquifer| aquifer.barrier);
+    let root = terrain.aquifer.as_ref().map(|aquifer| aquifer.barrier);
     move |x, y, z| {
         let Some(root) = root else {
             return 0.0;
         };
         let mut out = [0.0f32];
-        router
-            .program
-            .fill(ws, &SampleGrid::point(IVec3::new(x, y, z)), root, &mut out);
+        terrain.router.fill_roots(
+            ws,
+            &SampleGrid::point(IVec3::new(x, y, z)),
+            &[root],
+            &mut out,
+        );
         let [value] = out;
         f64::from(value)
     }

@@ -13,6 +13,7 @@ use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_registries::{Diagnostics, IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
@@ -37,7 +38,7 @@ use crate::world_tables::{FeatureSources, WorldIds, WorldTables};
 
 enum PlannedGenerator {
     Noise {
-        router: Arc<NoiseRouter>,
+        terrain: Arc<NoiseTerrain>,
         material: Arc<MaterialProgram>,
     },
     Flat(Arc<FlatLayers>),
@@ -135,7 +136,7 @@ impl DimensionPlan {
     #[must_use]
     pub fn router(&self) -> Option<&NoiseRouter> {
         match &self.generator {
-            PlannedGenerator::Noise { router, .. } => Some(router),
+            PlannedGenerator::Noise { terrain, .. } => Some(&terrain.router),
             PlannedGenerator::Flat(_) => None,
         }
     }
@@ -143,12 +144,12 @@ impl DimensionPlan {
     #[must_use]
     pub fn fill_context(&self, min_y: i32, section_count: u32) -> FillContext {
         let (setup, y_sections) = match &self.generator {
-            PlannedGenerator::Noise { router, material } => (
+            PlannedGenerator::Noise { terrain, material } => (
                 GeneratorSetup::Noise {
-                    router: Arc::clone(router),
+                    terrain: Arc::clone(terrain),
                     material: Some(Arc::clone(material)),
                 },
-                dimension_y_sections(router, min_y, section_count),
+                dimension_y_sections(&terrain.router, min_y, section_count),
             ),
             PlannedGenerator::Flat(layers) => (
                 GeneratorSetup::Flat(Arc::clone(layers)),
@@ -217,7 +218,7 @@ fn noise_parts(
             structures,
         )?;
     }
-    let (router, material) = build_router(
+    let (terrain, material) = build_router(
         inputs.registries,
         settings,
         inputs.seed,
@@ -226,16 +227,16 @@ fn noise_parts(
     )
     .map_err(PlanError::RouterCompile)?;
     #[cfg(feature = "jit")]
-    let router = {
-        let mut router = router;
-        let kernels = router.compile_jit();
+    let terrain = {
+        let mut terrain = terrain;
+        let kernels = terrain.router.compile_jit();
         tracing::info!(%dimension, ?kernels, "compiled the density kernels");
-        router
+        terrain
     };
     tracing::info!(%dimension, seed = inputs.seed, "compiled the dimension noise router");
     Ok(GeneratorParts {
         generator: PlannedGenerator::Noise {
-            router: Arc::new(router),
+            terrain: Arc::new(terrain),
             material: Arc::new(material),
         },
         carvers,

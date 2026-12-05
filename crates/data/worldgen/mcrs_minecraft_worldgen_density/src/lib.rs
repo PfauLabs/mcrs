@@ -1,7 +1,4 @@
-pub mod aquifer;
-pub mod aquifer_cells;
 pub mod aquifer_config;
-pub mod aquifer_memory;
 pub mod beta;
 #[cfg(feature = "jit")]
 mod block_jit;
@@ -29,8 +26,6 @@ pub mod compile;
 pub mod density_node;
 pub mod distance;
 pub mod end_island;
-pub mod fluid_status;
-pub mod global_fluid;
 pub mod gradient;
 mod interval_memo;
 #[cfg(feature = "jit")]
@@ -47,6 +42,7 @@ mod node_graph;
 pub mod noise_node;
 #[cfg(feature = "jit")]
 mod noise_plane;
+pub mod noise_terrain;
 #[cfg(feature = "jit")]
 mod octave_kernel;
 #[cfg(feature = "jit")]
@@ -54,6 +50,7 @@ mod pointwise;
 pub mod program;
 pub mod program_shape_error;
 pub mod router;
+pub mod router_builder;
 pub mod router_key;
 pub mod row_count_error;
 #[cfg(feature = "jit")]

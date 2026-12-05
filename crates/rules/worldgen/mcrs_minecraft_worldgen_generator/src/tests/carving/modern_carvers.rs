@@ -1,12 +1,12 @@
-use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_fixtures::worldgen_dir;
 use std::sync::Arc;
 
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_value_provider::HeightContext;
+use mcrs_minecraft_worldgen_aquifer::aquifer::point_barrier;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
-use mcrs_minecraft_worldgen_density::aquifer::point_barrier;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 
 use crate::modern_carvers::{
@@ -69,7 +69,7 @@ fn ids() -> ModernCarverBlockIds {
 
 #[test]
 fn the_tiled_sources_match_point_sampling() {
-    let router = build_settings_router("overworld", 12345);
+    let router = build_settings_router("overworld", 12345).router;
     let table = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
     let mut ws = Workspace::new();
     for (chunk_x, chunk_z) in [(0, 0), (-13, 7)] {
@@ -89,7 +89,7 @@ fn the_tiled_sources_match_point_sampling() {
 
 #[test]
 fn carving_an_overworld_column_frees_space_and_spares_bedrock() {
-    let router = build_settings_router("overworld", 12345);
+    let terrain = build_settings_router("overworld", 12345);
     let table = CarverBiomeTable::from_climate(Preset::Overworld.parameter_list(), carvers_of);
     let block_ids = ids();
     let sections = y_sections();
@@ -104,13 +104,13 @@ fn carving_an_overworld_column_frees_space_and_spares_bedrock() {
             chunk_x,
             0,
             12345,
-            &router,
+            &terrain,
             &mut ws,
             &table,
             overworld_height(),
             &block_ids,
             &mut column_fluid_field(
-                &router,
+                &terrain,
                 &mut cells,
                 chunk_x * 16,
                 0,
@@ -120,14 +120,14 @@ fn carving_an_overworld_column_frees_space_and_spares_bedrock() {
 
         let mut oracle_cells = AquiferCells::default();
         let mut oracle = column_fluid_field(
-            &router,
+            &terrain,
             &mut oracle_cells,
             chunk_x * 16,
             0,
             &mut AquiferMemory::default(),
         );
         let mut oracle_ws = Workspace::new();
-        let mut barrier = point_barrier(&router, &mut oracle_ws);
+        let mut barrier = point_barrier(&terrain, &mut oracle_ws);
         let mut freed = 0;
         let heights = sections
             .iter()
@@ -249,7 +249,7 @@ fn a_beta_source_runs_the_carvers_of_its_palette_biome() {
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 
-    let router = crate::tests::build_beta_router();
+    let router = crate::tests::build_beta_router().router;
     let (source, _) = crate::tests::beta::beta_surface::build_beta_biome_source();
     let BiomeSource::Beta { land_biomes, .. } = &source else {
         panic!("the helper builds a Beta source");

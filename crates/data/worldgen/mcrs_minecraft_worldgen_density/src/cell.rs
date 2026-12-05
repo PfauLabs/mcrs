@@ -132,7 +132,7 @@ pub struct CellBounds {
 const NO_SLOT: u32 = u32::MAX;
 
 impl CellBounds {
-    pub fn new(program: &Program, root: NodeId) -> Self {
+    pub(crate) fn new(program: &Program, root: NodeId) -> Self {
         let is_wrapper = |id: NodeId| matches!(program.node(id), Node::Interpolated { .. });
 
         let mut reached = vec![false; program.len()];
@@ -213,6 +213,16 @@ impl CellBounds {
     #[inline]
     pub fn cell_size(&self) -> Option<IVec3> {
         self.cell_size
+    }
+
+    #[must_use]
+    pub fn same_inputs(&self, other: &CellBounds) -> bool {
+        self.inputs == other.inputs
+    }
+
+    pub fn unbounded_corners(&self, corners: &mut Vec<Interval>) {
+        corners.clear();
+        corners.resize(self.wrappers.len(), Interval::INFINITE);
     }
 
     pub fn chain_bound(

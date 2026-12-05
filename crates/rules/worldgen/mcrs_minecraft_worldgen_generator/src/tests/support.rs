@@ -18,8 +18,9 @@ pub fn blocks() -> &'static Blocks {
 
 use mcrs_minecraft_worldgen_fixtures::registry;
 
-use mcrs_minecraft_worldgen_density::compile::build_router;
-use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
+use mcrs_minecraft_worldgen_density::router::RouterBlocks;
+use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 
@@ -48,23 +49,23 @@ pub fn router_blocks(blocks: &BlockDefinitions) -> RouterBlocks {
     }
 }
 
-pub fn build_settings_router(settings_name: &str, seed: u64) -> NoiseRouter {
+pub fn build_settings_router(settings_name: &str, seed: u64) -> NoiseTerrain {
     let settings: NoiseGeneratorSettings = mcrs_minecraft_worldgen_fixtures::read(
         "noise_settings",
         &ResourceLocationBuf::minecraft(settings_name).unwrap(),
     );
-    build_router(
+    RouterBuilder::new(
         &settings,
         &registry("density_function"),
         &registry("noise"),
         seed,
         RouterBuild::default(),
-        router_blocks(corpus()),
     )
+    .and_then(|builder| builder.build(router_blocks(corpus())))
     .unwrap_or_else(|e| panic!("{settings_name}: {e}"))
 }
 
-pub fn build_beta_router() -> NoiseRouter {
+pub fn build_beta_router() -> NoiseTerrain {
     build_settings_router("beta", 12345)
 }
 
@@ -73,7 +74,7 @@ pub fn material_router(
     seed: u64,
     registries: &Registries,
 ) -> (
-    NoiseRouter,
+    NoiseTerrain,
     mcrs_minecraft_worldgen_surface::compile::MaterialProgram,
 ) {
     use mcrs_minecraft_worldgen_surface::MaterialInputs;

@@ -1,6 +1,6 @@
 use mcrs_minecraft_noise::interval::Interval;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::cell::corner_bounds;
 
 use crate::{CellFill, CellLattice, FillBuffers, LatticePlanes, column_fluid_field};
@@ -12,7 +12,7 @@ fn a_lattice_node_does_not_depend_on_the_volume_around_it() {
     use glam::IVec3;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
 
-    let router = build_settings_router("overworld", 777);
+    let router = build_settings_router("overworld", 777).router;
     let cell = router.cell_size().expect("the router has a cell lattice");
     let mut fill = FillBuffers::default();
     let mut planes = LatticePlanes::default();
@@ -60,7 +60,7 @@ fn a_lattice_borrowing_shorter_neighbour_planes_matches_a_lattice_filled_alone()
     use glam::IVec3;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
 
-    let router = build_settings_router("overworld", 845);
+    let router = build_settings_router("overworld", 845).router;
     let mut fill = FillBuffers::default();
     let mut planes = LatticePlanes::default();
 
@@ -145,7 +145,8 @@ mod exhaustive {
 
         const SIDE: i32 = 64;
 
-        let router = build_settings_router("overworld", 845);
+        let terrain = build_settings_router("overworld", 845);
+        let router = &terrain.router;
         let cell = router.cell_size().expect("the router has a cell lattice");
         let mut fill = FillBuffers::default();
         let mut planes = LatticePlanes::default();
@@ -157,12 +158,12 @@ mod exhaustive {
             for i in 0..SIDE * SIDE {
                 let (cx, cz) = (origin.0 + i % SIDE, origin.1 + i / SIDE);
                 let mut lattice =
-                    CellLattice::fill(&router, cx * 16, cz * 16, None, &mut fill, &mut planes)
+                    CellLattice::fill(router, cx * 16, cz * 16, None, &mut fill, &mut planes)
                         .expect("the router has a cell lattice");
-                lattice.extend(&router, &mut fill, &mut planes);
+                lattice.extend(router, &mut fill, &mut planes);
                 let mut aquifer = AquiferCells::default();
                 let mut fluid =
-                    column_fluid_field(&router, &mut aquifer, cx * 16, cz * 16, &mut memory);
+                    column_fluid_field(&terrain, &mut aquifer, cx * 16, cz * 16, &mut memory);
                 fill.corners.resize(lattice.width, Interval::exact(0.0));
                 let size = lattice.volume.size();
                 let lattice_cells = (0..size.z - 1).flat_map(|z| {
@@ -170,7 +171,7 @@ mod exhaustive {
                         .flat_map(move |x| (0..size.y - 1).map(move |y| IVec3::new(x, y, z)))
                 });
                 for at in lattice_cells {
-                    let verdict = lattice.classify(&router, at, &mut fluid, &mut fill);
+                    let verdict = lattice.classify(router, at, &mut fluid, &mut fill);
                     corner_bounds(&lattice.values, &lattice.volume, at, &mut fill.corners);
                     let min = IVec3::new(
                         lattice.volume.block_x(at.x),
@@ -187,9 +188,7 @@ mod exhaustive {
                     };
 
                     let volume = SampleGrid::dense(cell, min);
-                    router
-                        .program()
-                        .fill(&mut fill.ws, &volume, FINAL_DENSITY, &mut dense);
+                    router.fill_roots(&mut fill.ws, &volume, &[FINAL_DENSITY], &mut dense);
 
                     cells += 1;
                     let chunk = IVec2::new(cx, cz);

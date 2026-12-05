@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_worldgen_density"
-description = "Density functions, their compiler and evaluator, the noise router and the aquifer"
+description = "Density functions, their compiler and evaluator, and the noise router"
 version.workspace = true
 edition.workspace = true
 

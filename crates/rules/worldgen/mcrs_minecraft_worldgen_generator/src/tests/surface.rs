@@ -25,12 +25,12 @@ use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_registries::Registries;
 #[cfg(test)]
+use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
+#[cfg(test)]
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+#[cfg(test)]
 use mcrs_minecraft_worldgen_carver::mask::CarvingMask;
-#[cfg(test)]
-use mcrs_minecraft_worldgen_density::aquifer::WAY_BELOW_MIN_Y;
-#[cfg(test)]
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 #[cfg(test)]
 use mcrs_minecraft_worldgen_surface::{MaterialScratch, NO_WATER};
@@ -170,7 +170,7 @@ fn table_over(ids: &HashMap<String, u16>) -> MultiNoiseBiomeTable {
 pub fn overworld_material_router(
     seed: u64,
     ids: &HashMap<String, u16>,
-) -> (NoiseRouter, MaterialProgram) {
+) -> (NoiseTerrain, MaterialProgram) {
     super::material_router("overworld", seed, &corpus_over(ids))
 }
 
@@ -186,7 +186,7 @@ fn surface_states() -> SurfaceStates {
 
 #[cfg(test)]
 pub(super) fn surfaced_column(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     material: &MaterialProgram,
     ids: &HashMap<String, u16>,
     section_x: i32,
@@ -195,7 +195,7 @@ pub(super) fn surfaced_column(
     bypass_shortcuts: bool,
 ) -> ColumnBlocks {
     surfaced_column_with(
-        router,
+        terrain,
         material,
         ids,
         (section_x, section_z),
@@ -214,7 +214,7 @@ enum Carved {
 
 #[cfg(test)]
 fn surfaced_column_with(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     material: &MaterialProgram,
     ids: &HashMap<String, u16>,
     (section_x, section_z): (i32, i32),
@@ -231,7 +231,7 @@ fn surfaced_column_with(
         section_x,
         section_z,
         y_sections,
-        router,
+        terrain,
         &mut cells,
         &ColumnBiomes::None,
         None,
@@ -239,7 +239,7 @@ fn surfaced_column_with(
         &mut ColumnCaches::default(),
     );
     let biomes = multi_noise_palettes(
-        router,
+        &terrain.router,
         &table,
         None,
         section_x * 16,
@@ -265,7 +265,7 @@ fn surfaced_column_with(
         &mask,
         &carver_ids,
         &mut filled.fluid,
-        router,
+        terrain,
         section_x,
         section_z,
     );
@@ -279,7 +279,7 @@ fn surfaced_column_with(
         &mut filled.tops,
         &biomes,
         y_sections[0],
-        router,
+        &terrain.router,
         material,
         &surface_ids(ids),
         &surface_states(),
@@ -309,7 +309,7 @@ fn only_a_whole_column_is_surfaced() {
 #[test]
 fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() {
     let ids = biome_ids();
-    let (router, material) = overworld_material_router(845, &ids);
+    let (terrain, material) = overworld_material_router(845, &ids);
     let y_sections: Vec<i32> = (-4..20).collect();
     let mut carved_changes = 0;
     for index in 0..24_i32 {
@@ -317,7 +317,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks_under_carving() {
         let section_z = (index * 6_271).rem_euclid(4_001) - 2_000;
         let column = |bypass, carved| {
             surfaced_column_with(
-                &router,
+                &terrain,
                 &material,
                 &ids,
                 (section_x, section_z),
@@ -391,12 +391,12 @@ fn carve_tops(plain: &ColumnBlocks, grass: VoxelId, dirt: VoxelId, fluid: VoxelI
 #[test]
 fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
     let ids = biome_ids();
-    let (router, material) = overworld_material_router(2, &ids);
+    let (terrain, material) = overworld_material_router(2, &ids);
     let y_sections: Vec<i32> = (-4..20).collect();
     let (mut regrown, mut kept_water) = (0, 0);
     for (section_x, section_z) in [(3, -7), (40, 0), (-12, 5), (0, 0)] {
         let plain = surfaced_column(
-            &router,
+            &terrain,
             &material,
             &ids,
             section_x,
@@ -407,7 +407,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
 
         let state = |name| VoxelId::from(corpus().default_state(name).unwrap().number());
         let (grass, dirt) = (state("minecraft:grass_block"), state("minecraft:dirt"));
-        let fluid = router.default_fluid_state;
+        let fluid = terrain.router.default_fluid_state;
         let CarvedTops {
             mask,
             grass_tops,
@@ -422,7 +422,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
             section_x,
             section_z,
             &y_sections,
-            &router,
+            &terrain,
             &mut cells,
             &ColumnBiomes::None,
             None,
@@ -430,7 +430,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
             &mut ColumnCaches::default(),
         );
         let biomes = multi_noise_palettes(
-            &router,
+            &terrain.router,
             &table,
             None,
             section_x * 16,
@@ -446,7 +446,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
             &mut filled.tops,
             &biomes,
             y_sections[0],
-            &router,
+            &terrain.router,
             &material,
             &surface_ids(&ids),
             &surface_states(),
@@ -455,7 +455,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
                 &mask,
                 &carver_ids,
                 &mut filled.fluid,
-                &router,
+                &terrain,
                 section_x,
                 section_z,
             )),
@@ -493,7 +493,7 @@ fn a_carved_top_bares_dirt_that_is_surfaced_again_and_water_is_never_carved() {
 #[test]
 fn bypassing_every_shortcut_writes_the_same_blocks() {
     let ids = biome_ids();
-    let (router, material) = overworld_material_router(2, &ids);
+    let (terrain, material) = overworld_material_router(2, &ids);
     let sulfur = VoxelId::from(corpus().default_state("minecraft:sulfur").unwrap().number());
     let cinnabar = VoxelId::from(
         corpus()
@@ -510,11 +510,11 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
         (3, -7, (-4..20).collect()),
         (-22, 38, (-4..20).collect()),
     ] {
-        if grid_biomes(&router, &ids, section_x, section_z, &y_sections) > 1 {
+        if grid_biomes(&terrain, &ids, section_x, section_z, &y_sections) > 1 {
             multi_biome += 1;
         }
         let memoised = surfaced_column(
-            &router,
+            &terrain,
             &material,
             &ids,
             section_x,
@@ -523,7 +523,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
             false,
         );
         let bypassed = surfaced_column(
-            &router,
+            &terrain,
             &material,
             &ids,
             section_x,
@@ -558,7 +558,7 @@ fn bypassing_every_shortcut_writes_the_same_blocks() {
 
 #[cfg(test)]
 fn grid_biomes(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     ids: &HashMap<String, u16>,
     section_x: i32,
     section_z: i32,
@@ -566,7 +566,7 @@ fn grid_biomes(
 ) -> usize {
     let table = table_over(ids);
     let grid = multi_noise_grid(
-        router,
+        &terrain.router,
         &table,
         None,
         section_x * 16,
@@ -604,7 +604,7 @@ pub fn overworld_biome_registry() -> (Registries, HashMap<String, u16>) {
 }
 
 pub fn fill_context(
-    router: NoiseRouter,
+    terrain: NoiseTerrain,
     material: MaterialProgram,
     registry: Registries,
     source: mcrs_minecraft_biome::source::BiomeSource,
@@ -651,7 +651,7 @@ pub fn fill_context(
             features: None,
         },
         material: Some(std::sync::Arc::new(material)),
-        ..super::bare_fill_context(router)
+        ..super::bare_fill_context(terrain)
     }
 }
 
@@ -664,10 +664,10 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
 
     let generate = |biome: &str| -> (Vec<VoxelId>, Vec<u8>) {
         let (registry, ids) = overworld_biome_registry();
-        let (router, material) = overworld_material_router(2, &ids);
+        let (terrain, material) = overworld_material_router(2, &ids);
         let fixed = super::biome_id(&registry, biome);
         let ctx = fill_context(
-            router,
+            terrain,
             material,
             registry,
             BiomeSource::Fixed { biome: fixed },
@@ -744,7 +744,7 @@ fn a_fixed_biome_source_drives_that_biome_s_material_rules() {
 
 #[cfg(test)]
 fn surfaced_column_fixed(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     material: &MaterialProgram,
     ids: &HashMap<String, u16>,
     biome: &str,
@@ -761,7 +761,7 @@ fn surfaced_column_fixed(
         section_x,
         section_z,
         y_sections,
-        router,
+        terrain,
         &mut cells,
         &ColumnBiomes::None,
         None,
@@ -781,7 +781,7 @@ fn surfaced_column_fixed(
         &mut filled.tops,
         &biomes,
         y_sections[0],
-        router,
+        &terrain.router,
         material,
         &surface_ids(ids),
         &surface_states(),
@@ -815,12 +815,12 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
     let y_sections: Vec<i32> = (-4..20).collect();
     let mut seen = std::collections::BTreeSet::new();
     for &seed in seeds {
-        let (router, material) = overworld_material_router(seed, &ids);
+        let (terrain, material) = overworld_material_router(seed, &ids);
         for index in 0..columns {
             let section_x = (index * 7_919).rem_euclid(4_001) - 2_000;
             let section_z = (index * 6_271).rem_euclid(4_001) - 2_000;
             let memoised = surfaced_column(
-                &router,
+                &terrain,
                 &material,
                 &ids,
                 section_x,
@@ -829,7 +829,7 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
                 false,
             );
             let bypassed = surfaced_column(
-                &router,
+                &terrain,
                 &material,
                 &ids,
                 section_x,
@@ -871,7 +871,7 @@ fn shortcuts_write_the_blocks_of_the_full_descent(seeds: &[u64], columns: i32) {
 #[cfg(test)]
 fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)]) {
     let ids = biome_ids();
-    let (router, material) = overworld_material_router(2, &ids);
+    let (terrain, material) = overworld_material_router(2, &ids);
     let y_sections: Vec<i32> = (-4..20).collect();
     let bands: Vec<VoxelId> = material.clay_bands().to_vec();
     assert!(!bands.is_empty());
@@ -884,7 +884,7 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
     ] {
         for &(section_x, section_z) in columns {
             let settled = surfaced_column_fixed(
-                &router,
+                &terrain,
                 &material,
                 &ids,
                 biome,
@@ -893,7 +893,7 @@ fn settled_badlands_runs_write_the_bands_the_descent_would(columns: &[(i32, i32)
                 false,
             );
             let walked = surfaced_column_fixed(
-                &router,
+                &terrain,
                 &material,
                 &ids,
                 biome,

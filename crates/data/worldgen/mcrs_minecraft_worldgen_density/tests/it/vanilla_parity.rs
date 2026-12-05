@@ -4,9 +4,9 @@ use mcrs_minecraft_fixtures::{FixtureFile, fixture};
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
-use mcrs_minecraft_worldgen_density::compile::build_router;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings, ROOT_NAMES};
@@ -120,20 +120,17 @@ pub(crate) fn dimension_router(
     let registry: BTreeMap<ResourceLocationBuf, DensityFunctionHolder> =
         corpus::registry("density_function");
     let noises: BTreeMap<ResourceLocationBuf, NoiseParam> = corpus::registry("noise");
-    build_router(
-        &settings,
-        &registry,
-        &noises,
-        seed,
-        build,
-        RouterBlocks {
-            default_block: VoxelId(1),
-            default_fluid: VoxelId(2),
-            water: VoxelId(2),
-            lava: VoxelId(3),
-        },
-    )
-    .expect("the noise router builds")
+    RouterBuilder::new(&settings, &registry, &noises, seed, build)
+        .and_then(|builder| {
+            builder.build(RouterBlocks {
+                default_block: VoxelId(1),
+                default_fluid: VoxelId(2),
+                water: VoxelId(2),
+                lava: VoxelId(3),
+            })
+        })
+        .expect("the noise router builds")
+        .router
 }
 
 fn fill(router: &NoiseRouter, root: usize, v: &DumpVolume) -> Vec<f32> {
@@ -144,7 +141,7 @@ fn fill(router: &NoiseRouter, root: usize, v: &DumpVolume) -> Vec<f32> {
     );
     let mut out = vec![f32::NAN; volume.len()];
     let mut ws = Workspace::new();
-    router.program().fill(&mut ws, &volume, root, &mut out);
+    router.fill_roots(&mut ws, &volume, &[root], &mut out);
     out
 }
 

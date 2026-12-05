@@ -2,7 +2,7 @@ use crate::fluid_status::FluidStatus;
 use mcrs_minecraft_chunk::VoxelId;
 
 #[derive(Clone, Copy, Debug)]
-pub struct GlobalFluid {
+pub(crate) struct GlobalFluid {
     pub sea: FluidStatus,
     pub lava: FluidStatus,
     pub floor: i32,

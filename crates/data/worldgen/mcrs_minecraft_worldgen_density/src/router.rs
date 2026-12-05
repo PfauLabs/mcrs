@@ -1,5 +1,3 @@
-use crate::aquifer_config::AquiferConfig;
-use crate::beta::BetaTerrainNoises;
 #[cfg(feature = "jit")]
 use crate::block_jit::BlockJit;
 use crate::cell::CellBounds;
@@ -10,9 +8,9 @@ use crate::cell_jit::CellJit;
 use crate::column_bound::ColumnBound;
 use crate::column_seeds::ColumnSeeds;
 use crate::density_node::{Node, NodeId};
-use crate::global_fluid::GlobalFluid;
 #[cfg(feature = "jit")]
 use crate::jit_kernels::JitKernels;
+use crate::noise_node::SamplerId;
 use crate::program::{Gather, Program, Workspace};
 use crate::router_key::{RouterBuild, RouterKey};
 use crate::row_count_error::RowCountError;
@@ -20,6 +18,7 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_worldgen_density_function::{
     CLIMATE_ROOTS, FINAL_DENSITY, NoiseGeneratorSettings, NoiseSettings, TEMPERATURE, VEGETATION,
 };
@@ -35,7 +34,7 @@ pub struct RouterBlocks {
 }
 
 pub struct NoiseRouter {
-    pub(crate) program: Program,
+    program: Program,
     pub sea_level: i32,
     pub noise: NoiseSettings,
     pub world_seed: u64,
@@ -44,9 +43,6 @@ pub struct NoiseRouter {
     pub default_fluid_state: VoxelId,
     pub water_state: VoxelId,
     pub(crate) lava_state: VoxelId,
-    pub(crate) global_fluid: GlobalFluid,
-    pub(crate) aquifer: Option<AquiferConfig>,
-    beta: Option<Box<BetaTerrainNoises>>,
     cell_bounds: CellBounds,
     column_bound: Option<ColumnBound>,
     build: RouterBuild,
@@ -58,13 +54,12 @@ pub struct NoiseRouter {
 }
 
 impl NoiseRouter {
-    pub fn new(
+    pub(crate) fn new(
         mut program: Program,
         settings: &NoiseGeneratorSettings,
         world_seed: u64,
         build: RouterBuild,
         blocks: RouterBlocks,
-        aquifer: Option<AquiferConfig>,
     ) -> Self {
         let cell_bounds = CellBounds::new(&program, program.root_node(FINAL_DENSITY));
         let key = RouterKey::new(build, world_seed);
@@ -82,11 +77,6 @@ impl NoiseRouter {
             default_fluid_state: blocks.default_fluid,
             water_state: blocks.water,
             lava_state: blocks.lava,
-            global_fluid: GlobalFluid::new(settings.sea_level, blocks.default_fluid, blocks.lava),
-            aquifer,
-            beta: settings
-                .legacy_random_source
-                .then(|| Box::new(BetaTerrainNoises::new(world_seed))),
             cell_bounds,
             column_bound,
             build,
@@ -98,28 +88,30 @@ impl NoiseRouter {
         }
     }
 
-    pub fn beta_noises(&self) -> Option<&BetaTerrainNoises> {
-        self.beta.as_deref()
-    }
-
-    #[must_use]
-    pub fn program(&self) -> &Program {
-        &self.program
-    }
-
     #[must_use]
     pub fn lava_state(&self) -> VoxelId {
         self.lava_state
     }
 
     #[must_use]
-    pub fn aquifer(&self) -> Option<&AquiferConfig> {
-        self.aquifer.as_ref()
+    pub fn key(&self) -> RouterKey {
+        RouterKey::new(self.build, self.world_seed)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn node_count(&self) -> usize {
+        self.program.len()
     }
 
     #[must_use]
-    pub fn key(&self) -> RouterKey {
-        RouterKey::new(self.build, self.world_seed)
+    pub fn root_cell_bounds(&self, root: usize) -> CellBounds {
+        CellBounds::new(&self.program, self.program.root_node(root))
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn sampler(&self, sampler: SamplerId) -> Option<&NoiseStack<Octave>> {
+        self.program.sampler(sampler)
     }
 }
 
@@ -168,6 +160,19 @@ impl NoiseRouter {
             }
         }
         Ok(())
+    }
+
+    pub fn fill_inputs_of(
+        &self,
+        bounds: &CellBounds,
+        ws: &mut Workspace,
+        volume: &SampleGrid,
+        out: &mut Vec<f32>,
+    ) {
+        out.clear();
+        out.resize(bounds.inputs().len() * volume.len(), 0.0);
+        let filled = self.fill_nodes(ws, volume, bounds.inputs(), out);
+        debug_assert!(filled.is_ok(), "the buffer holds one row per input");
     }
 
     pub fn fill_cell_inputs(
@@ -301,6 +306,17 @@ impl NoiseRouter {
         self.column_bound.as_ref().map_or(top, |bound| {
             bound.first_air_row(&self.program, &self.cell_bounds, ws, lattice, hint, seeds)
         })
+    }
+
+    pub fn cell_bounds_of(
+        &self,
+        bounds: &CellBounds,
+        corners: &[Interval],
+        min: IVec3,
+        max: IVec3,
+        terms: &mut Vec<Interval>,
+    ) -> Option<Interval> {
+        bounds.eval(&self.program, corners, min, max, terms)
     }
 
     pub fn final_density_cell_bounds(

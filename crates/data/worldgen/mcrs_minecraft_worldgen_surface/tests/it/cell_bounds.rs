@@ -7,9 +7,10 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::cell::CellBounds;
-use mcrs_minecraft_worldgen_density::compile::{CompileError, build_router};
+use mcrs_minecraft_worldgen_density::compile::CompileError;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
@@ -31,14 +32,16 @@ fn settings() -> NoiseGeneratorSettings {
 }
 
 fn router(seed: u64) -> Result<NoiseRouter, CompileError> {
-    build_router(
-        &settings(),
+    let settings = settings();
+    RouterBuilder::new(
+        &settings,
         &corpus::registry("density_function"),
         &corpus::registry("noise"),
         seed,
         RouterBuild::default(),
-        BLOCKS,
     )
+    .and_then(|builder| builder.build(BLOCKS))
+    .map(|terrain| terrain.router)
 }
 
 fn material_router(seed: u64) -> Result<(NoiseRouter, MaterialProgram), CompileError> {
@@ -59,6 +62,7 @@ fn material_router(seed: u64) -> Result<(NoiseRouter, MaterialProgram), CompileE
         BLOCKS,
         &inputs,
     )
+    .map(|(terrain, material)| (terrain.router, material))
 }
 
 fn corner_hull(
@@ -107,7 +111,7 @@ fn a_settled_vein_cell_bound_contains_every_block_density_in_it() {
         let bounds: &CellBounds = material.vein_cell_bounds(index).unwrap();
         let mut terms = Vec::new();
         let checked = check_root(&router, Some(bounds), vein.density, |corners, min, max| {
-            bounds.eval(router.program(), corners, min, max, &mut terms)
+            router.cell_bounds_of(bounds, corners, min, max, &mut terms)
         })
         .expect("a vein bound has a cell lattice");
         assert!(checked > 0, "vein {index} produced no bound");
@@ -150,7 +154,7 @@ fn check_root(
                 };
                 let dense = SampleGrid::dense(cell, origin);
                 let mut density = vec![0.0f32; dense.len()];
-                router.program().fill(&mut ws, &dense, root, &mut density);
+                router.fill_roots(&mut ws, &dense, &[root], &mut density);
                 for (i, &value) in density.iter().enumerate() {
                     assert!(
                         value >= bounds.min() - SLACK && value <= bounds.max() + SLACK,

@@ -5,7 +5,7 @@ use mcrs_minecraft_worldgen_generator::ColumnBiomes;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
 
 use mcrs_minecraft_worldgen_builtin as builtin;
-use mcrs_minecraft_worldgen_density::compile::build_router;
+use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_generator::generate_column;
@@ -32,23 +32,19 @@ fn beta_sections_outside_noise_range_are_air() {
 
     let functions = load_beta_density_functions();
     let noises = BTreeMap::new();
-    let router = build_router(
-        &settings,
-        &functions,
-        &noises,
-        42,
-        RouterBuild::default(),
-        mcrs_minecraft_worldgen_density::router::RouterBlocks {
-            default_block: mcrs_minecraft_chunk::VoxelId(1),
-            default_fluid: mcrs_minecraft_chunk::VoxelId(86),
-            water: mcrs_minecraft_chunk::VoxelId(86),
-            lava: mcrs_minecraft_chunk::VoxelId(87),
-        },
-    )
-    .expect("the beta noise router compiles");
+    let terrain = RouterBuilder::new(&settings, &functions, &noises, 42, RouterBuild::default())
+        .and_then(|builder| {
+            builder.build(mcrs_minecraft_worldgen_density::router::RouterBlocks {
+                default_block: mcrs_minecraft_chunk::VoxelId(1),
+                default_fluid: mcrs_minecraft_chunk::VoxelId(86),
+                water: mcrs_minecraft_chunk::VoxelId(86),
+                lava: mcrs_minecraft_chunk::VoxelId(87),
+            })
+        })
+        .expect("the beta noise router compiles");
 
-    assert_eq!(router.noise.min_y, 0);
-    assert_eq!(router.noise.height.get(), 128);
+    assert_eq!(terrain.router.noise.min_y, 0);
+    assert_eq!(terrain.router.noise.height.get(), 128);
 
     let y_sections: Vec<i32> = (-4..=19).collect();
 
@@ -56,7 +52,7 @@ fn beta_sections_outside_noise_range_are_air() {
         0,
         0,
         &y_sections,
-        &router,
+        &terrain,
         &ColumnBiomes::None,
         &mut ColumnCaches::default(),
     );

@@ -10,8 +10,7 @@ use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::{Diagnostics, Registries};
 use mcrs_minecraft_resource::{Id, ResourceKey};
-use mcrs_minecraft_worldgen_density::aquifer::WAY_BELOW_MIN_Y;
-use mcrs_minecraft_worldgen_density::program::Program;
+use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_surface::{
@@ -144,7 +143,7 @@ pub fn apply_material_surface(
                     column,
                     tops,
                     program,
-                    router.program(),
+                    router,
                     x,
                     z,
                     bx,
@@ -301,7 +300,7 @@ pub fn apply_material_surface(
                     column,
                     tops,
                     program,
-                    router.program(),
+                    router,
                     eval.min_surface_level(),
                     min_y,
                     x,
@@ -509,7 +508,7 @@ fn eroded_badlands(
     column: &mut ColumnBlocks,
     tops: &mut [i32; 256],
     program: &MaterialProgram,
-    density: &Program,
+    density: &NoiseRouter,
     x: i32,
     z: i32,
     block_x: i32,
@@ -559,7 +558,7 @@ fn frozen_ocean(
     column: &mut ColumnBlocks,
     tops: &mut [i32; 256],
     program: &MaterialProgram,
-    density: &Program,
+    density: &NoiseRouter,
     min_surface_level: i32,
     min_y: i32,
     x: i32,
@@ -617,7 +616,7 @@ fn frozen_ocean(
 
 fn noise_2d(
     program: &MaterialProgram,
-    density: &Program,
+    density: &NoiseRouter,
     which: SurfaceNoise,
     block_x: i32,
     block_z: i32,

@@ -13,12 +13,11 @@ use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf, rl};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_density::cell::CellBounds;
-use mcrs_minecraft_worldgen_density::compile::build_router_with;
-use mcrs_minecraft_worldgen_density::compile::{CompileError, Compiler};
-use mcrs_minecraft_worldgen_density::density_node::NodeId;
+use mcrs_minecraft_worldgen_density::compile::CompileError;
 use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
-use mcrs_minecraft_worldgen_density::program::Program;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density::router_builder::RouterBuilder;
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
@@ -189,19 +188,6 @@ impl MaterialProgram {
         &self.tape
     }
 
-    pub fn fallback_block(&self) -> Option<VoxelId> {
-        let mut at = 0;
-        while let Some(op) = self.tape.get(at) {
-            match *op {
-                Op::Guard { skip_to, .. } => at = skip_to as usize,
-                Op::Block { state } => return Some(state),
-                Op::Bandlands => return None,
-                Op::OreVein { .. } => at += 1,
-            }
-        }
-        None
-    }
-
     pub(crate) fn noise_bands(&self) -> &NoiseBands {
         &self.noise_bands
     }
@@ -230,10 +216,10 @@ impl MaterialProgram {
 
     pub fn noise<'p>(
         &self,
-        density: &'p Program,
+        router: &'p NoiseRouter,
         noise: NoiseId,
     ) -> Option<&'p NoiseStack<Octave>> {
-        density.sampler(*self.noises.get(noise as usize)?)
+        router.sampler(*self.noises.get(noise as usize)?)
     }
 
     pub fn noise_count(&self) -> usize {
@@ -256,10 +242,10 @@ impl MaterialProgram {
 
     pub fn surface_noise_sampler<'p>(
         &self,
-        density: &'p Program,
+        router: &'p NoiseRouter,
         noise: SurfaceNoise,
     ) -> Option<&'p NoiseStack<Octave>> {
-        density.sampler(self.surface(noise).1)
+        router.sampler(self.surface(noise).1)
     }
 
     fn surface(&self, noise: SurfaceNoise) -> &(NoiseId, SamplerId) {
@@ -334,55 +320,14 @@ pub fn build_router_and_material<BlockFn, BiomeFn>(
     build: RouterBuild,
     blocks: RouterBlocks,
     inputs: &MaterialInputs<'_, BlockFn, BiomeFn>,
-) -> Result<(NoiseRouter, MaterialProgram), CompileError>
+) -> Result<(NoiseTerrain, MaterialProgram), CompileError>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
     BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
 {
-    let (mut router, mut material) = build_router_with(
-        settings,
-        registry,
-        noises,
-        seed,
-        build,
-        blocks,
-        |compiler, roots| compile_material(compiler, roots, settings, inputs),
-    )?;
-    if settings.default_block.is_none()
-        && let Some(fallback) = material.fallback_block()
-    {
-        router.default_block_state = fallback;
-    }
-    material.vein_bounds = material
-        .veins
-        .iter()
-        .map(|vein| CellBounds::new(router.program(), router.program().root_node(vein.density)))
-        .collect();
-    material.vein_grids = material
-        .vein_bounds
-        .iter()
-        .map(|bounds| {
-            bounds
-                .cell_size()
-                .and_then(|cell| VeinGrid::cells(cell, router.noise.height))
-        })
-        .collect();
-    Ok((router, material))
-}
-
-fn compile_material<'a, BlockFn, BiomeFn>(
-    compiler: &mut Compiler<'_>,
-    roots: &mut Vec<NodeId>,
-    settings: &NoiseGeneratorSettings,
-    inputs: &'a MaterialInputs<'a, BlockFn, BiomeFn>,
-) -> Result<MaterialProgram, CompileError>
-where
-    BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
-    BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
-{
+    let router = RouterBuilder::new(settings, registry, noises, seed, build)?;
     let mut builder = Builder {
-        compiler,
-        roots,
+        router,
         inputs,
         height: HeightContext {
             min_y: settings.noise.min_y,
@@ -402,65 +347,37 @@ where
         rule_stack: Vec::new(),
         condition_stack: Vec::new(),
     };
-
     let root = inputs
         .rules
         .get(&settings.material_rule)
         .ok_or_else(|| CompileError::UnknownRule(settings.material_rule.as_str().to_string()))?;
     builder.rule(root)?;
-
-    let [
-        surface,
-        surface_secondary,
-        clay_bands_offset,
-        badlands_pillar,
-        badlands_pillar_roof,
-        badlands_surface,
-        iceberg_pillar,
-        iceberg_pillar_roof,
-        iceberg_surface,
-    ] = SURFACE_NOISE_NAMES.map(|name| name.location().to_buf());
-    let surface_noises = [
-        builder.noise(&surface, false)?,
-        builder.noise(&surface_secondary, false)?,
-        builder.noise(&clay_bands_offset, false)?,
-        builder.noise(&badlands_pillar, false)?,
-        builder.noise(&badlands_pillar_roof, false)?,
-        builder.noise(&badlands_surface, false)?,
-        builder.noise(&iceberg_pillar, false)?,
-        builder.noise(&iceberg_pillar_roof, false)?,
-        builder.noise(&iceberg_surface, false)?,
-    ];
-    let clay_bands = builder.clay_bands()?;
-
-    let noise_bands = NoiseBands::compile(&builder.tape, &builder.conditions);
-    Ok(MaterialProgram {
-        tape: builder.tape.into_boxed_slice(),
-        conditions: builder.conditions.into_boxed_slice(),
-        noises: builder.noises.into_boxed_slice(),
-        biome_sets: builder.biome_sets.into_boxed_slice(),
-        veins: builder.veins.into_boxed_slice(),
-        randoms: builder.randoms.into_boxed_slice(),
-        noise_random: PositionalRandom::of(&builder.compiler.positional_random()),
-        clay_bands,
-        surface_noises,
-        vein_bounds: Box::default(),
-        vein_grids: Box::default(),
-        noise_bands,
-        #[cfg(test)]
-        noise_ids: builder.noise_ids,
-        #[cfg(test)]
-        random_ids: builder.random_ids,
-    })
+    let blocks = match settings.default_block {
+        Some(_) => blocks,
+        None => builder.blocks_with_fallback(blocks),
+    };
+    builder.finish(blocks)
 }
 
-struct Builder<'a, 'c, 'r, BlockFn, BiomeFn>
+fn fallback_block(tape: &[Op]) -> Option<VoxelId> {
+    let mut at = 0;
+    while let Some(op) = tape.get(at) {
+        match *op {
+            Op::Guard { skip_to, .. } => at = skip_to as usize,
+            Op::Block { state } => return Some(state),
+            Op::Bandlands => return None,
+            Op::OreVein { .. } => at += 1,
+        }
+    }
+    None
+}
+
+struct Builder<'c, 'r, BlockFn, BiomeFn>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
     BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
 {
-    compiler: &'a mut Compiler<'c>,
-    roots: &'a mut Vec<NodeId>,
+    router: RouterBuilder<'c>,
     inputs: &'r MaterialInputs<'r, BlockFn, BiomeFn>,
     height: HeightContext,
     tape: Vec<Op>,
@@ -477,7 +394,7 @@ where
     condition_stack: Vec<ResourceLocationBuf>,
 }
 
-impl<'r, BlockFn, BiomeFn> Builder<'_, '_, 'r, BlockFn, BiomeFn>
+impl<'r, BlockFn, BiomeFn> Builder<'_, 'r, BlockFn, BiomeFn>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
     BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
@@ -523,9 +440,9 @@ where
                     raw_ore: self.block(raw_ore_block)?,
                     filler: self.block(filler_block)?,
                     raw_ore_chance: raw_ore_chance.0 as f32,
-                    density: self.density_root(density)?,
-                    richness: self.density_root(richness)?,
-                    filler_gap: self.density_root(filler_gap)?,
+                    density: self.router.add_root(density)?,
+                    richness: self.router.add_root(richness)?,
+                    filler_gap: self.router.add_root(filler_gap)?,
                     random: self.random(&rl!("minecraft:ore").to_buf()),
                 };
                 let id = self.veins.len() as VeinId;
@@ -717,7 +634,7 @@ where
             return Ok((noise, sampler));
         }
         let sampler = self
-            .compiler
+            .router
             .noise_sampler(&NoiseHolder::Reference(id.clone()))?;
         let noise = self.noises.len() as NoiseId;
         self.noises.push(sampler);
@@ -731,20 +648,10 @@ where
         }
         let id = self.randoms.len() as RandomId;
         self.randoms.push(PositionalRandom::of(
-            &self.compiler.hashed_random(name.as_str()),
+            &self.router.hashed_random(name.as_str()),
         ));
         self.random_ids.insert(name.clone(), id);
         id
-    }
-
-    fn density_root(
-        &mut self,
-        holder: &mcrs_minecraft_worldgen_density_function::DensityFunctionHolder,
-    ) -> Result<usize, CompileError> {
-        let node = self.compiler.compile(holder)?;
-        let root = self.roots.len();
-        self.roots.push(node);
-        Ok(root)
     }
 
     fn clay_bands(&mut self) -> Result<[VoxelId; CLAY_BAND_COUNT], CompileError> {
@@ -757,7 +664,7 @@ where
             white: self.named_block("white_terracotta")?,
             light_gray: self.named_block("light_gray_terracotta")?,
         };
-        let mut random = self.compiler.hashed_random("minecraft:clay_bands");
+        let mut random = self.router.hashed_random("minecraft:clay_bands");
         Ok(generate_clay_bands(&mut random, &colours))
     }
 
@@ -765,6 +672,80 @@ where
         let state = BlockState::minecraft(name)
             .map_err(|error| CompileError::UnknownBlockState(error.to_string()))?;
         self.block(&state)
+    }
+
+    fn blocks_with_fallback(&self, blocks: RouterBlocks) -> RouterBlocks {
+        match fallback_block(&self.tape) {
+            Some(default_block) => RouterBlocks {
+                default_block,
+                ..blocks
+            },
+            None => blocks,
+        }
+    }
+
+    fn finish(
+        mut self,
+        blocks: RouterBlocks,
+    ) -> Result<(NoiseTerrain, MaterialProgram), CompileError> {
+        let [
+            surface,
+            surface_secondary,
+            clay_bands_offset,
+            badlands_pillar,
+            badlands_pillar_roof,
+            badlands_surface,
+            iceberg_pillar,
+            iceberg_pillar_roof,
+            iceberg_surface,
+        ] = SURFACE_NOISE_NAMES.map(|name| name.location().to_buf());
+        let surface_noises = [
+            self.noise(&surface, false)?,
+            self.noise(&surface_secondary, false)?,
+            self.noise(&clay_bands_offset, false)?,
+            self.noise(&badlands_pillar, false)?,
+            self.noise(&badlands_pillar_roof, false)?,
+            self.noise(&badlands_surface, false)?,
+            self.noise(&iceberg_pillar, false)?,
+            self.noise(&iceberg_pillar_roof, false)?,
+            self.noise(&iceberg_surface, false)?,
+        ];
+        let clay_bands = self.clay_bands()?;
+        let noise_random = PositionalRandom::of(&self.router.positional_random());
+        let noise_bands = NoiseBands::compile(&self.tape, &self.conditions);
+        let terrain = self.router.build(blocks)?;
+        let vein_bounds: Box<[CellBounds]> = self
+            .veins
+            .iter()
+            .map(|vein| terrain.router.root_cell_bounds(vein.density))
+            .collect();
+        let vein_grids = vein_bounds
+            .iter()
+            .map(|bounds| {
+                bounds
+                    .cell_size()
+                    .and_then(|cell| VeinGrid::cells(cell, terrain.router.noise.height))
+            })
+            .collect();
+        let material = MaterialProgram {
+            tape: self.tape.into_boxed_slice(),
+            conditions: self.conditions.into_boxed_slice(),
+            noises: self.noises.into_boxed_slice(),
+            biome_sets: self.biome_sets.into_boxed_slice(),
+            veins: self.veins.into_boxed_slice(),
+            randoms: self.randoms.into_boxed_slice(),
+            noise_random,
+            clay_bands,
+            surface_noises,
+            vein_bounds,
+            vein_grids,
+            noise_bands,
+            #[cfg(test)]
+            noise_ids: self.noise_ids,
+            #[cfg(test)]
+            random_ids: self.random_ids,
+        };
+        Ok((terrain, material))
     }
 }
 
@@ -909,7 +890,10 @@ pub(crate) mod tests {
             TEST_BLOCKS,
             &inputs,
         )
-        .unwrap_or_else(|e| panic!("{name}: {e}"))
+        .map_or_else(
+            |e| panic!("{name}: {e}"),
+            |(terrain, material)| (terrain.router, material),
+        )
     }
 
     #[test]
@@ -1057,9 +1041,7 @@ pub(crate) mod tests {
         for vein in material.veins() {
             for root in [vein.density, vein.richness, vein.filler_gap] {
                 assert!(root >= 8, "vein roots come after the eight terrain roots");
-                router
-                    .program()
-                    .fill(&mut workspace, &volume, root, &mut out);
+                router.fill_roots(&mut workspace, &volume, &[root], &mut out);
                 assert!(out[0].is_finite(), "root {root} is not finite");
             }
         }
@@ -1178,7 +1160,7 @@ pub(crate) mod tests {
         for id in ids {
             assert!(
                 material
-                    .noise(router.program(), id)
+                    .noise(&router, id)
                     .unwrap()
                     .get(1.0, 2.0, 3.0)
                     .is_finite()

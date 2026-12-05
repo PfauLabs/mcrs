@@ -1,6 +1,6 @@
 use crate::GenerationScratch;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -122,7 +122,7 @@ fn assert_regions_match_columns(
 }
 
 fn land() -> NoiseRouter {
-    build_settings_router("overworld", 12345)
+    build_settings_router("overworld", 12345).router
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn a_region_is_keyed_by_floor_and_reach_built_once_and_evicted_out_of_reach() {
     retain_drops_the_regions_no_wanted_column_reaches(&router);
     a_reset_planner_carves_another_seed_like_a_fresh_one(
         &router,
-        &build_settings_router("overworld", 845),
+        &build_settings_router("overworld", 845).router,
     );
     a_reset_planner_carves_another_height_like_a_fresh_one(&router);
     a_job_of_an_old_context_keeps_the_new_pending_request(&router);
@@ -420,11 +420,11 @@ fn a_beta_table_refuses_a_region() {
 }
 fn overworld_context(seed: u64) -> FillContext {
     let (registry, ids) = overworld_biome_registry();
-    let (router, material) = overworld_material_router(seed, &ids);
+    let (terrain, material) = overworld_material_router(seed, &ids);
     let source = BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
         crate::tests::parameter_list_id(Preset::Overworld.name()),
     ));
-    let mut context = fill_context(router, material, registry, source);
+    let mut context = fill_context(terrain, material, registry, source);
     let bedrock: VoxelId = corpus()
         .default_state("minecraft:bedrock")
         .unwrap()
@@ -588,7 +588,7 @@ fn wet_border_pairs(
     context: &FillContext,
     filled: &HashMap<(i32, i32), ColumnBlocks>,
 ) -> Vec<Pair> {
-    let router = context.router.as_deref().expect("a noise context");
+    let router = &context.terrain.as_deref().expect("a noise context").router;
     let height = extent(router);
     let table = context
         .program
@@ -681,7 +681,7 @@ fn assert_blocks_independent_of_width(
 
         context.program.carvers = Some(Arc::new(table(Preset::Overworld, width)));
 
-        let router = context.router.as_deref().expect("a noise context");
+        let router = &context.terrain.as_deref().expect("a noise context").router;
         let regional = context.program.carvers.as_ref().expect("a carver table");
         let alone = table(Preset::Overworld, 1);
         let height = extent(router);
@@ -720,8 +720,8 @@ mod exhaustive {
 
     #[test]
     fn an_ocean_and_a_nether_region_slot_equal_the_column_carved_alone() {
-        let ocean = build_settings_router("overworld", 845);
-        let nether = build_settings_router("nether", 12345);
+        let ocean = build_settings_router("overworld", 845).router;
+        let nether = build_settings_router("nether", 12345).router;
         let carved = [
             assert_regions_match_columns(&ocean, Preset::Overworld, 4, &square(-4, -4, 4)),
             assert_regions_match_columns(&nether, Preset::Nether, 4, &square(-4, 0, 4)),
@@ -736,7 +736,7 @@ mod exhaustive {
     fn a_region_slot_equals_the_per_column_sources_at_every_width_and_origin() {
         let mut carved = 0;
         for seed in [12345, 845, 7] {
-            let router = build_settings_router("overworld", seed);
+            let router = build_settings_router("overworld", seed).router;
             for width in [2, 3, 4, 5, 8] {
                 for origin in [-width, -1, 0] {
                     carved += assert_regions_match_columns(
@@ -748,7 +748,7 @@ mod exhaustive {
                 }
             }
         }
-        let nether = build_settings_router("nether", 12345);
+        let nether = build_settings_router("nether", 12345).router;
         for width in [3, 4] {
             carved += assert_regions_match_columns(
                 &nether,

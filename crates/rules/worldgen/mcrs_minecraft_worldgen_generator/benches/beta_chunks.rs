@@ -7,7 +7,7 @@
 )]
 
 mod common;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
 use std::sync::{Arc, Barrier};
@@ -16,8 +16,8 @@ use std::time::Instant;
 use mcrs_minecraft_biome::source::{BiomeSource, build_beta_lookup_table};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
@@ -51,16 +51,16 @@ fn build_beta_biome_source() -> BiomeSource {
 }
 
 fn window_of(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     world_seed: i64,
     table: &CarverBiomeTable,
     chunk_x: i32,
     chunk_z: i32,
 ) -> SourceWindow {
     let inputs = PlanInputs {
-        router,
+        router: &terrain.router,
         world_seed,
-        height: extent(router),
+        height: extent(&terrain.router),
         carving: PlanCarving::Windows(table),
         structures: None,
     };
@@ -102,11 +102,11 @@ fn generate_chunk(
     column: &mut ColumnBlocks,
     y_sections: &[i32],
     (chunk_x, chunk_z): (i32, i32),
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     biome_source: &BiomeSource,
     carvers: &CarverBiomeTable,
 ) -> (f64, Stages) {
-    let world_seed = router.world_seed as i64;
+    let world_seed = terrain.router.world_seed as i64;
     let mut stages = Stages::default();
     let started = Instant::now();
 
@@ -117,7 +117,7 @@ fn generate_chunk(
         chunk_x,
         chunk_z,
         y_sections,
-        router,
+        terrain,
         &mut cells,
         &ColumnBiomes::new(Some(biome_source), None, None).unwrap(),
         None,
@@ -133,14 +133,14 @@ fn generate_chunk(
         column,
         chunk_x * 16,
         chunk_z * 16,
-        router,
+        terrain,
         biome_source,
         corpus(),
         &mut rng,
     );
     stages.surface = t.elapsed().as_secs_f64() * 1000.0;
 
-    let window = window_of(router, world_seed, carvers, chunk_x, chunk_z);
+    let window = window_of(terrain, world_seed, carvers, chunk_x, chunk_z);
     let t = Instant::now();
     apply_beta_carvers(
         column,
@@ -149,7 +149,7 @@ fn generate_chunk(
         world_seed,
         carvers,
         &window,
-        extent(router),
+        extent(&terrain.router),
         &BetaCaveBlockIds::resolve(corpus()),
     );
     stages.caves = t.elapsed().as_secs_f64() * 1000.0;
@@ -170,7 +170,7 @@ fn generate_range(
     y_sections: &[i32],
     start: Option<&Barrier>,
 ) -> (Vec<f64>, Stages, f64) {
-    let router = build_settings_router("beta", seed);
+    let terrain = build_settings_router("beta", seed);
     let biome_source = build_beta_biome_source();
     let carvers = beta_carvers(&biome_source);
     let mut times = Vec::with_capacity((to - from).max(0) as usize * side.max(0) as usize);
@@ -186,7 +186,7 @@ fn generate_range(
                 &mut column,
                 y_sections,
                 (cx, cz),
-                &router,
+                &terrain,
                 &biome_source,
                 &carvers,
             );
@@ -198,7 +198,7 @@ fn generate_range(
 }
 
 fn report_content(y_sections: &[i32], seed: u64) {
-    let router = build_settings_router("beta", seed);
+    let terrain = build_settings_router("beta", seed);
     let biome_source = build_beta_biome_source();
     let mut column = ColumnBlocks::new(y_sections);
     let mut cells = AquiferCells::default();
@@ -207,7 +207,7 @@ fn report_content(y_sections: &[i32], seed: u64) {
         0,
         0,
         y_sections,
-        &router,
+        &terrain,
         &mut cells,
         &ColumnBiomes::new(Some(&biome_source), None, None).unwrap(),
         None,
@@ -219,12 +219,12 @@ fn report_content(y_sections: &[i32], seed: u64) {
         &mut column,
         0,
         0,
-        &router,
+        &terrain,
         &biome_source,
         corpus(),
         &mut rng,
     );
-    let world_seed = router.world_seed as i64;
+    let world_seed = terrain.router.world_seed as i64;
     let carvers = beta_carvers(&biome_source);
     apply_beta_carvers(
         &mut column,
@@ -232,8 +232,8 @@ fn report_content(y_sections: &[i32], seed: u64) {
         0,
         world_seed,
         &carvers,
-        &window_of(&router, world_seed, &carvers, 0, 0),
-        extent(&router),
+        &window_of(&terrain, world_seed, &carvers, 0, 0),
+        extent(&terrain.router),
         &BetaCaveBlockIds::resolve(corpus()),
     );
 

@@ -105,7 +105,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_worldgen_builtin`: The worldgen registry entries the game and the beta preset define, built by code
 - `mcrs_minecraft_worldgen_carver`: Cave and canyon carvers
-- `mcrs_minecraft_worldgen_density`: Density functions, their compiler and evaluator, the noise router and the aquifer
+- `mcrs_minecraft_worldgen_density`: Density functions, their compiler and evaluator, and the noise router
 - `mcrs_minecraft_worldgen_density_function`: The data pack model of a density function and of the noise settings
 - `mcrs_minecraft_worldgen_feature`: Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place
 - `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
@@ -201,6 +201,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### worldgen
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
+- `mcrs_minecraft_worldgen_aquifer`: The aquifer: the fluid level and the fluid of a point, and the caches that serve a column
 - `mcrs_minecraft_worldgen_feature_place`: The feature generators: trees, ores, geodes, templates and the rest of what a placed feature writes
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks

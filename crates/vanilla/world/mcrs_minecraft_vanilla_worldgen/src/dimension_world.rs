@@ -47,7 +47,7 @@ fn insert_fill_context(host: &World, build: &DimensionBuild<'_>, sub_app: &mut S
         return;
     };
     let fill = plan.fill_context(build.type_config.min_y, build.type_config.section_count);
-    if fill.router.is_some() && fill.program.features.is_none() {
+    if fill.terrain.is_some() && fill.program.features.is_none() {
         warn!(%dimension, "no feature program for this dimension; it will place no features");
     }
     sub_app.insert_resource(fill);

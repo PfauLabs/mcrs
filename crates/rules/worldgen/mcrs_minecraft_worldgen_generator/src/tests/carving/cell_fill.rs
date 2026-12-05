@@ -4,9 +4,9 @@ use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen::beard::Beard;
-use mcrs_minecraft_worldgen_density::aquifer::point_barrier;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::aquifer::point_barrier;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
 use mcrs_voxel::ColumnPos;
@@ -18,7 +18,7 @@ use crate::tests::ladder::structure_dimension;
 
 #[test]
 fn cell_elimination_matches_the_block_by_block_fill() {
-    let router = build_router("overworld", 845);
+    let terrain = build_router("overworld", 845);
     let y_sections: Vec<i32> = (-4..20).collect();
     let (section_x, section_z) = (3, -7);
     let mut column = ColumnBlocks::new(&y_sections);
@@ -28,7 +28,7 @@ fn cell_elimination_matches_the_block_by_block_fill() {
         section_x,
         section_z,
         &y_sections,
-        &router,
+        &terrain,
         &mut cells,
         &ColumnBiomes::None,
         None,
@@ -36,18 +36,18 @@ fn cell_elimination_matches_the_block_by_block_fill() {
         &mut ColumnCaches::default(),
     );
 
-    let stone = router.default_block_state;
+    let stone = terrain.router.default_block_state;
     let mut ws = Workspace::new();
     let mut cells = AquiferCells::default();
     let mut oracle = column_fluid_field(
-        &router,
+        &terrain,
         &mut cells,
         section_x * 16,
         section_z * 16,
         &mut AquiferMemory::default(),
     );
     let mut barrier_ws = Workspace::new();
-    let mut barrier = point_barrier(&router, &mut barrier_ws);
+    let mut barrier = point_barrier(&terrain, &mut barrier_ws);
     let mut checked = 0usize;
 
     for &section_y in &y_sections {
@@ -56,9 +56,9 @@ fn cell_elimination_matches_the_block_by_block_fill() {
             IVec3::new(section_x * 16, section_y * 16, section_z * 16),
         );
         let mut density = vec![0.0f32; volume.len()];
-        router
-            .program()
-            .fill(&mut ws, &volume, FINAL_DENSITY, &mut density);
+        terrain
+            .router
+            .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);
         for z in 0..16 {
             for x in 0..16 {
                 for y in 0..16 {
@@ -121,9 +121,9 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         .structures
         .as_deref()
         .expect("a structure dimension carries its index");
-    let router = dim.ctx.router.as_deref().expect("a noise context");
+    let terrain = dim.ctx.terrain.as_deref().expect("a noise context");
     let y_sections = &dim.ctx.y_sections[..];
-    let stone = router.default_block_state;
+    let stone = terrain.router.default_block_state;
     let (mut checked, mut raised, mut carved) = (0usize, 0usize, 0usize);
 
     for (dx, dz) in (-radius..=radius).flat_map(|dx| (-radius..=radius).map(move |dz| (dx, dz))) {
@@ -142,7 +142,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
                 col.x,
                 col.z,
                 y_sections,
-                router,
+                terrain,
                 &mut cells,
                 &ColumnBiomes::None,
                 None,
@@ -157,23 +157,23 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
         let mut ws = Workspace::new();
         let mut cells = AquiferCells::default();
         let mut oracle = column_fluid_field(
-            router,
+            terrain,
             &mut cells,
             col.x * 16,
             col.z * 16,
             &mut AquiferMemory::default(),
         );
         let mut barrier_ws = Workspace::new();
-        let mut barrier = point_barrier(router, &mut barrier_ws);
+        let mut barrier = point_barrier(terrain, &mut barrier_ws);
         for &section_y in y_sections {
             let volume = SampleGrid::dense(
                 IVec3::splat(16),
                 IVec3::new(col.x * 16, section_y * 16, col.z * 16),
             );
             let mut density = vec![0.0f32; volume.len()];
-            router
-                .program()
-                .fill(&mut ws, &volume, FINAL_DENSITY, &mut density);
+            terrain
+                .router
+                .fill_roots(&mut ws, &volume, &[FINAL_DENSITY], &mut density);
             for z in 0..16 {
                 for x in 0..16 {
                     for y in 0..16 {
@@ -209,7 +209,7 @@ fn bearded_columns_match_the_block_by_block_fill_of_the_summed_density(radius: i
 
 #[test]
 fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
-    let router = build_router("overworld", 845);
+    let terrain = build_router("overworld", 845);
     let y_sections: Vec<i32> = (-4..20).collect();
     let group: Vec<ColumnPos> = (-8..-4)
         .flat_map(|z| (0..4).map(move |x| ColumnPos::new(x, z)))
@@ -221,7 +221,7 @@ fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
             col.x,
             col.z,
             &y_sections,
-            &router,
+            &terrain,
             cells,
             &ColumnBiomes::None,
             None,
@@ -238,7 +238,7 @@ fn a_fill_group_sharing_its_aquifer_cells_fills_each_column_as_alone() {
     };
 
     let mut shared = AquiferCells::default();
-    cover_fill_group(&router, group.iter().copied(), &mut shared);
+    cover_fill_group(&terrain, group.iter().copied(), &mut shared);
     for &col in &group {
         let grouped = blocks(col, &mut shared);
         let alone = blocks(col, &mut AquiferCells::default());

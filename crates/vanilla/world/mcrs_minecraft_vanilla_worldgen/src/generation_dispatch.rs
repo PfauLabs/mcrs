@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use mcrs_engine_link::Step;
 use mcrs_engine_link::TaskEnd;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::cover_fill_group;
@@ -237,8 +237,8 @@ impl GenerationStage {
                     };
                     climate = fill_group_climate(&ctx, group());
                     cells = AquiferCells::default();
-                    if let Some(router) = ctx.router.as_deref() {
-                        cover_fill_group(router, group(), &mut cells);
+                    if let Some(terrain) = ctx.terrain.as_deref() {
+                        cover_fill_group(terrain, group(), &mut cells);
                     }
                 }
                 if let Some(snapshot) = fill_pooled(

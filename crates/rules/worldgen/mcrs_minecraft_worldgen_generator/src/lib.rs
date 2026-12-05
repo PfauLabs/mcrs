@@ -32,12 +32,13 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::NarrowError;
 use mcrs_minecraft_worldgen::beard::{Beard, BeardScratch};
-use mcrs_minecraft_worldgen_density::aquifer::FluidField;
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
-use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::cell::{CELL_BOUNDS_SLACK, corner_bounds, sampled_bounds};
 use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
-use mcrs_minecraft_worldgen_density::fluid_status::FluidStatus;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_density::router_key::RouterKey;
@@ -451,12 +452,13 @@ fn fill_column(
     column: &mut ColumnBlocks,
     block_x: i32,
     block_z: i32,
-    noise_router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     tops: &mut [i32; 256],
     fluid: &mut FluidField<'_>,
     beard: Option<&Beard>,
     planes: &mut LatticePlanes,
 ) {
+    let noise_router = &terrain.router;
     let default_block = noise_router.default_block_state;
     let mut fill = FillBuffers::default();
 
@@ -464,14 +466,7 @@ fn fill_column(
         CellLattice::fill(noise_router, block_x, block_z, beard, &mut fill, planes)
     else {
         return fill_column_dense(
-            column,
-            block_x,
-            block_z,
-            noise_router,
-            tops,
-            fluid,
-            beard,
-            &mut fill,
+            column, block_x, block_z, terrain, tops, fluid, beard, &mut fill,
         );
     };
 
@@ -519,15 +514,7 @@ fn fill_column(
                         }
                     }
                     CellFill::Mixed => fill_blocks(
-                        column,
-                        index,
-                        &grid,
-                        base,
-                        noise_router,
-                        tops,
-                        fluid,
-                        beard,
-                        &mut fill,
+                        column, index, &grid, base, terrain, tops, fluid, beard, &mut fill,
                     ),
                 }
             }
@@ -546,12 +533,13 @@ fn fill_column_dense(
     column: &mut ColumnBlocks,
     block_x: i32,
     block_z: i32,
-    noise_router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     tops: &mut [i32; 256],
     fluid: &mut FluidField<'_>,
     beard: Option<&Beard>,
     fill: &mut FillBuffers,
 ) {
+    let noise_router = &terrain.router;
     let noise_min_y = noise_router.noise.min_y;
     let noise_max_y = noise_min_y + noise_router.noise.height.get() as i32;
     for index in 0..column.y_sections().len() {
@@ -571,7 +559,7 @@ fn fill_column_dense(
             index,
             &volume,
             IVec3::ZERO,
-            noise_router,
+            terrain,
             tops,
             fluid,
             beard,
@@ -620,12 +608,13 @@ fn fill_blocks(
     index: usize,
     volume: &SampleGrid,
     origin: IVec3,
-    noise_router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     tops: &mut [i32; 256],
     fluid: &mut FluidField<'_>,
     beard: Option<&Beard>,
     fill: &mut FillBuffers,
 ) {
+    let noise_router = &terrain.router;
     let default_block = noise_router.default_block_state;
     let FillBuffers {
         ws,
@@ -640,7 +629,7 @@ fn fill_blocks(
     if let Some(beard) = beard {
         beard.fill(volume, density, beard_scratch);
     }
-    let mut barrier_at = volume_barrier(noise_router, ws, volume, barrier);
+    let mut barrier_at = volume_barrier(terrain, ws, volume, barrier);
     let min = volume.min_block();
     let settled = fluid.settle(min, min + volume.size() - 1);
     for z in 0..volume.size().z {
@@ -672,18 +661,18 @@ fn fill_blocks(
 }
 
 fn volume_barrier<'a>(
-    noise_router: &'a NoiseRouter,
+    terrain: &'a NoiseTerrain,
     ws: &'a mut Workspace,
     volume: &'a SampleGrid,
     barrier: &'a mut Vec<f32>,
 ) -> impl FnMut(i32, i32, i32) -> f64 + 'a {
     barrier.clear();
-    let barrier_root = noise_router.aquifer().map(|aquifer| aquifer.barrier);
+    let barrier_root = terrain.aquifer.as_ref().map(|aquifer| aquifer.barrier);
     move |bx: i32, by: i32, bz: i32| {
         if barrier.is_empty() {
             barrier.resize(volume.len(), 0.0);
             let root = barrier_root.expect("only a field with a barrier asks for it");
-            noise_router.program().fill(ws, volume, root, barrier);
+            terrain.router.fill_roots(ws, volume, &[root], barrier);
         }
         let at = volume
             .index_of_block(bx, by, bz)
@@ -733,7 +722,7 @@ pub fn first_free_kind(name: HeightmapName) -> HeightmapKinds {
     )
 )]
 pub fn base_height(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     probe: &mut HeightProbe,
     predicates: &HeightmapPredicates,
     kind: HeightmapKinds,
@@ -742,7 +731,7 @@ pub fn base_height(
     accessor_min_y: i32,
     accessor_height: i32,
 ) -> i32 {
-    let (min_y, column) = base_column(router, probe, x, z, accessor_min_y, accessor_height);
+    let (min_y, column) = base_column(terrain, probe, x, z, accessor_min_y, accessor_height);
     column
         .iter()
         .rposition(|state| predicates.get(*state).contains(kind))
@@ -750,7 +739,7 @@ pub fn base_height(
 }
 
 pub fn base_column(
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     probe: &mut HeightProbe,
     x: i32,
     z: i32,
@@ -762,6 +751,7 @@ pub fn base_column(
         lattice,
         aquifer: memory,
     } = probe;
+    let router = &terrain.router;
     let min_y = router.noise.min_y.max(accessor_min_y);
     let height = (router.noise.min_y + router.noise.height.get() as i32)
         .min(accessor_min_y + accessor_height)
@@ -772,17 +762,15 @@ pub fn base_column(
     let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
     let mut density = vec![0.0f32; volume.len()];
     lattice.pin(router, ws, x, z);
-    router
-        .program()
-        .fill(ws, &volume, FINAL_DENSITY, &mut density);
+    router.fill_roots(ws, &volume, &[FINAL_DENSITY], &mut density);
     let (min, max) = (
         IVec3::new(x, min_y, z),
         IVec3::new(x, min_y + height - 1, z),
     );
     let mut cells = AquiferCells::default();
-    let mut fluid = FluidField::new(router, memory, &mut cells, min, max);
+    let mut fluid = FluidField::new(terrain, memory, &mut cells, min, max);
     let mut barrier_buffer = Vec::new();
-    let mut barrier_at = volume_barrier(router, ws, &volume, &mut barrier_buffer);
+    let mut barrier_at = volume_barrier(terrain, ws, &volume, &mut barrier_buffer);
     let mut column = vec![VoxelId(0); height as usize];
     for y in (0..height).rev() {
         column[y as usize] = column_block(
@@ -1027,7 +1015,7 @@ pub fn generate_column(
     section_x: i32,
     section_z: i32,
     y_sections: &[i32],
-    noise_router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     biomes: &ColumnBiomes,
     caches: &mut ColumnCaches,
 ) -> Vec<Option<(BlockPalette, BiomePalette)>> {
@@ -1038,7 +1026,7 @@ pub fn generate_column(
         section_x,
         section_z,
         y_sections,
-        noise_router,
+        terrain,
         &mut cells,
         biomes,
         None,
@@ -1061,7 +1049,7 @@ pub fn fill_column_dense_any<'a>(
     section_x: i32,
     section_z: i32,
     y_sections: &[i32],
-    noise_router: &'a NoiseRouter,
+    terrain: &'a NoiseTerrain,
     cells: &'a mut AquiferCells,
     biomes: &ColumnBiomes,
     climate: Option<&ClimateBox>,
@@ -1071,7 +1059,7 @@ pub fn fill_column_dense_any<'a>(
     let block_x = section_x * 16;
     let block_z = section_z * 16;
     let (biomes, material_surface) = column_biome_palettes(
-        noise_router,
+        &terrain.router,
         biomes,
         climate,
         block_x,
@@ -1082,12 +1070,12 @@ pub fn fill_column_dense_any<'a>(
     column.reset(y_sections);
 
     let mut tops = [NO_TOP; 256];
-    let mut fluid = column_fluid_field(noise_router, cells, block_x, block_z, &mut caches.aquifer);
+    let mut fluid = column_fluid_field(terrain, cells, block_x, block_z, &mut caches.aquifer);
     fill_column(
         column,
         block_x,
         block_z,
-        noise_router,
+        terrain,
         &mut tops,
         &mut fluid,
         beard,
@@ -1103,18 +1091,18 @@ pub fn fill_column_dense_any<'a>(
 }
 
 pub fn column_fluid_field<'a>(
-    noise_router: &'a NoiseRouter,
+    terrain: &'a NoiseTerrain,
     cells: &'a mut AquiferCells,
     block_x: i32,
     block_z: i32,
     memory: &mut AquiferMemory,
 ) -> FluidField<'a> {
-    let (min, max) = fill_bounds(noise_router, block_x, block_z, block_x, block_z);
-    FluidField::new(noise_router, memory, cells, min, max)
+    let (min, max) = fill_bounds(&terrain.router, block_x, block_z, block_x, block_z);
+    FluidField::new(terrain, memory, cells, min, max)
 }
 
 pub fn cover_fill_group(
-    noise_router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     columns: impl IntoIterator<Item = ColumnPos>,
     cells: &mut AquiferCells,
 ) {
@@ -1129,13 +1117,13 @@ pub fn cover_fill_group(
         )
     });
     let (min, max) = fill_bounds(
-        noise_router,
+        &terrain.router,
         low.x * 16,
         low.z * 16,
         high.x * 16,
         high.z * 16,
     );
-    cells.cover(noise_router, min, max);
+    cells.cover(terrain, min, max);
 }
 
 fn fill_bounds(
@@ -1172,14 +1160,15 @@ pub fn apply_beta_surface(
     column: &mut ColumnBlocks,
     block_x: i32,
     block_z: i32,
-    noise_router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     biome_source: &BiomeSource,
     blocks: &BlockDefinitions,
     rng: &mut LegacyRandom,
 ) {
-    let Some(beta) = noise_router.beta_noises() else {
+    let Some(beta) = terrain.beta.as_ref() else {
         return;
     };
+    let noise_router = &terrain.router;
 
     let BiomeSource::Beta {
         lookup: beta_lookup,

@@ -18,7 +18,8 @@ use mcrs_minecraft_volume::{
     Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, ColumnLayout, Denied,
     HeightVolume, PendingTick, ScheduleTicks, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
-use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_feature::placer::{
     GenerationKinds, StateMask, WorldGenVolume, WorldStates, decorate, scan_height_at_least,
@@ -60,7 +61,7 @@ use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 #[derive(Clone)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::resource::Resource))]
 pub struct FillContext {
-    pub router: Option<Arc<NoiseRouter>>,
+    pub terrain: Option<Arc<NoiseTerrain>>,
     pub material: Option<Arc<MaterialProgram>>,
     pub blocks: Arc<BlockDefinitions>,
     pub y_sections: Arc<[i32]>,
@@ -90,7 +91,7 @@ pub enum ColumnGenerator {
 
 pub enum GeneratorSetup {
     Noise {
-        router: Arc<NoiseRouter>,
+        terrain: Arc<NoiseTerrain>,
         material: Option<Arc<MaterialProgram>>,
     },
     Flat(Arc<FlatLayers>),
@@ -132,8 +133,8 @@ impl FillContext {
         features: Option<Arc<FeatureProgram>>,
         structures: Option<Arc<DimensionStructureTables>>,
     ) -> Self {
-        let (router, material) = match setup {
-            GeneratorSetup::Noise { router, material } => (router, material),
+        let (terrain, material) = match setup {
+            GeneratorSetup::Noise { terrain, material } => (terrain, material),
             GeneratorSetup::Flat(layers) => {
                 let biomes =
                     ColumnBiomes::new(biome.as_deref(), None, None).unwrap_or_else(|error| {
@@ -141,7 +142,7 @@ impl FillContext {
                         ColumnBiomes::None
                     });
                 return FillContext {
-                    router: None,
+                    terrain: None,
                     material: None,
                     blocks,
                     y_sections,
@@ -157,6 +158,7 @@ impl FillContext {
                 };
             }
         };
+        let router = &terrain.router;
         let multi_noise = biome.as_ref().and_then(|source| {
             let BiomeSource::MultiNoise(multi) = source.as_ref() else {
                 return None;
@@ -181,7 +183,7 @@ impl FillContext {
             Arc::new(StructureIndex::new(
                 tables,
                 router.world_seed as i64,
-                Arc::clone(&router),
+                Arc::clone(&terrain),
                 biome_lookup,
                 Some(predicates.clone()),
                 features
@@ -221,7 +223,7 @@ impl FillContext {
             features,
         };
         FillContext {
-            router: Some(router),
+            terrain: Some(terrain),
             material,
             blocks,
             y_sections,
@@ -233,8 +235,8 @@ impl FillContext {
     }
 
     pub fn height_context(&self) -> HeightContext {
-        if let Some(router) = self.router.as_deref() {
-            extent(router)
+        if let Some(terrain) = self.terrain.as_deref() {
+            extent(&terrain.router)
         } else {
             let min_y = self
                 .y_sections
@@ -250,7 +252,7 @@ impl FillContext {
 
     #[must_use]
     pub fn plan_inputs(&self) -> Option<PlanInputs<'_>> {
-        let router = self.router.as_deref()?;
+        let router = &self.terrain.as_deref()?.router;
         let carving = match (&self.program.generator, self.program.carvers.as_deref()) {
             (ColumnGenerator::Modern { .. }, Some(table)) => PlanCarving::Regions(table),
             (ColumnGenerator::Beta(_), Some(table)) => PlanCarving::Windows(table),
@@ -317,7 +319,7 @@ fn beta_surface_and_caves(
     ctx: &FillContext,
     col: ColumnPos,
     column: &mut ColumnBlocks,
-    router: &NoiseRouter,
+    terrain: &NoiseTerrain,
     carving: &ColumnCarving,
     height: HeightContext,
     ids: &BetaCaveBlockIds,
@@ -330,13 +332,13 @@ fn beta_surface_and_caves(
         column,
         col.x * 16,
         col.z * 16,
-        router,
+        terrain,
         src,
         &ctx.blocks,
         &mut rng,
     );
     if let (Some(carvers), ColumnCarving::Window(window)) = (&ctx.program.carvers, carving) {
-        let world_seed = router.world_seed as i64;
+        let world_seed = terrain.router.world_seed as i64;
         apply_beta_carvers(
             column, col.x, col.z, world_seed, carvers, window, height, ids,
         );
@@ -363,7 +365,7 @@ pub fn fill_pooled(
     if let ColumnGenerator::Flat(layers) = &ctx.program.generator {
         return Some(flat_column(ctx, col, column, layers));
     }
-    let Some(router) = ctx.router.as_deref() else {
+    let Some(terrain) = ctx.terrain.as_deref() else {
         error!(
             x = col.x,
             z = col.z,
@@ -383,7 +385,7 @@ pub fn fill_pooled(
             col.x,
             col.z,
             y_sections,
-            router,
+            terrain,
             cells,
             &ctx.program.biomes,
             climate,
@@ -392,6 +394,7 @@ pub fn fill_pooled(
         )
     };
 
+    let router = &terrain.router;
     let height = extent(router);
     let modern_mask = match (&ctx.program.generator, &plan.carving) {
         (ColumnGenerator::Modern { .. }, ColumnCarving::Mask(mask)) => Some(mask),
@@ -400,7 +403,7 @@ pub fn fill_pooled(
 
     match &ctx.program.generator {
         ColumnGenerator::Beta(ids) => {
-            beta_surface_and_caves(ctx, col, column, router, &plan.carving, height, ids);
+            beta_surface_and_caves(ctx, col, column, terrain, &plan.carving, height, ids);
         }
         ColumnGenerator::Modern {
             surface,
@@ -408,7 +411,14 @@ pub fn fill_pooled(
             ..
         } => {
             let mut carving = modern_mask.map(|mask| {
-                TerrainCarving::new(mask, carver_blocks, &mut filled.fluid, router, col.x, col.z)
+                TerrainCarving::new(
+                    mask,
+                    carver_blocks,
+                    &mut filled.fluid,
+                    terrain,
+                    col.x,
+                    col.z,
+                )
             });
             let surfaced = match (surface, ctx.material.as_deref()) {
                 (Some((ids, states)), Some(material)) if filled.material_surface => {
@@ -944,9 +954,10 @@ pub fn run_column(
         return;
     }
 
-    let Some(router) = ctx.router.as_deref() else {
+    let Some(terrain) = ctx.terrain.as_deref() else {
         return;
     };
+    let router = &terrain.router;
     let origin = BlockPos::new(col.x * 16, router.noise.min_y, col.z * 16);
     let seed = decoration_seed(router.world_seed as i64, origin.x, origin.z);
     let clip = column_clip(col, &ctx.y_sections);
@@ -1089,7 +1100,12 @@ where
     if let ColumnGenerator::Flat(_) = ctx.program.generator {
         return None;
     }
-    ClimateBox::sample(ctx.router.as_deref()?, table, columns, &ctx.y_sections)
+    ClimateBox::sample(
+        &ctx.terrain.as_deref()?.router,
+        table,
+        columns,
+        &ctx.y_sections,
+    )
 }
 
 pub fn run_region(
@@ -1417,11 +1433,11 @@ mod tests {
         fn the_terrain_maps_are_taken_after_the_carvers() {
             use crate::tests::beta_carver_table;
 
-            let router = Arc::new(build_beta_router());
+            let terrain = Arc::new(build_beta_router());
             let (source, _) = crate::tests::beta::beta_surface::build_beta_biome_source();
             let source = Arc::new(source);
             let carved = FillContext {
-                y_sections: dimension_y_sections(&router, -64, 24),
+                y_sections: dimension_y_sections(&terrain.router, -64, 24),
                 blocks: blocks().0.clone(),
                 biome: Some(Arc::clone(&source)),
                 predicates: heightmap_predicates(blocks(), block_tags()),
@@ -1433,7 +1449,7 @@ mod tests {
                     carvers: Some(Arc::new(beta_carver_table(&source))),
                     features: None,
                 },
-                router: Some(router),
+                terrain: Some(terrain),
                 material: None,
                 structures: None,
             };

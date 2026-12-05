@@ -13,7 +13,8 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen::beard::{Beard, BeardPiece, JunctionPoint};
-use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_aquifer::aquifer_memory::AquiferMemory;
+use mcrs_minecraft_worldgen_density::noise_terrain::NoiseTerrain;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_function::{CLIMATE_ROOTS, EROSION};
@@ -207,7 +208,7 @@ type RingSets = Vec<(SetId, Vec<ColumnPos>)>;
 pub struct StructureIndex {
     tables: Arc<DimensionStructureTables>,
     seed: i64,
-    router: Arc<NoiseRouter>,
+    terrain: Arc<NoiseTerrain>,
     biomes: BiomeLookup,
     predicates: Option<HeightmapPredicates>,
     world: Arc<WorldStates>,
@@ -228,7 +229,7 @@ impl StructureIndex {
     pub fn new(
         tables: Arc<DimensionStructureTables>,
         seed: i64,
-        router: Arc<NoiseRouter>,
+        terrain: Arc<NoiseTerrain>,
         biomes: BiomeLookup,
         predicates: Option<HeightmapPredicates>,
         world: Arc<WorldStates>,
@@ -237,7 +238,7 @@ impl StructureIndex {
         accessor_height: i32,
     ) -> Self {
         let placement = |set: &SetId| &tables.frozen.sets[usize::from(set.0)].placement;
-        if router.has_spawn_target
+        if terrain.router.has_spawn_target
             && let Some((set, _)) = tables
                 .live
                 .iter()
@@ -248,11 +249,11 @@ impl StructureIndex {
                 tables.frozen.sets[usize::from(set.0)].id
             );
         }
-        let rings = ring_sets(&tables, seed, &router, &biomes);
+        let rings = ring_sets(&tables, seed, &terrain.router, &biomes);
         StructureIndex {
             tables,
             seed,
-            router,
+            terrain,
             biomes,
             predicates,
             world,
@@ -593,7 +594,7 @@ impl StructureIndex {
     }
 
     fn height_context(&self) -> HeightContext {
-        let noise = extent(&self.router);
+        let noise = extent(&self.terrain.router);
         let min_y = noise.min_y.max(self.accessor_min_y);
         HeightContext {
             min_y,
@@ -777,7 +778,7 @@ impl SiteWorld for View<'_> {
         match &self.index.biomes {
             BiomeLookup::MultiNoise(table) => {
                 let target = climate_target_at(
-                    &self.index.router,
+                    &self.index.terrain.router,
                     &mut self.probe.ws,
                     block.x >> 2,
                     block.y >> 2,
@@ -787,7 +788,7 @@ impl SiteWorld for View<'_> {
             }
             BiomeLookup::Fixed(biome) => Some(*biome),
             BiomeLookup::TheEnd(end) => {
-                Some(end.at(&self.index.router, &mut self.probe.ws, block >> 2))
+                Some(end.at(&self.index.terrain.router, &mut self.probe.ws, block >> 2))
             }
             BiomeLookup::None => None,
         }
@@ -809,7 +810,9 @@ impl SiteWorld for View<'_> {
             BiomeLookup::TheEnd(end) => {
                 return (min_quart_y..=max_quart_y).any(|quart_y| {
                     let quart = IVec3::new(x >> 2, quart_y, z >> 2);
-                    biomes.contains(end.at(&self.index.router, &mut self.probe.ws, quart) as usize)
+                    biomes.contains(
+                        end.at(&self.index.terrain.router, &mut self.probe.ws, quart) as usize,
+                    )
                 });
             }
             BiomeLookup::None => return false,
@@ -822,6 +825,7 @@ impl SiteWorld for View<'_> {
         );
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
+            .terrain
             .router
             .fill_climate(&mut self.probe.ws, &volume, &mut values);
         (0..cells).any(|at| {
@@ -850,9 +854,11 @@ impl SiteWorld for View<'_> {
                     (lo.y..=hi.y).all(|y| {
                         (lo.z..=hi.z).all(|z| {
                             let quart = IVec3::new(x, y, z);
-                            biomes.contains(
-                                end.at(&self.index.router, &mut self.probe.ws, quart) as usize
-                            )
+                            biomes.contains(end.at(
+                                &self.index.terrain.router,
+                                &mut self.probe.ws,
+                                quart,
+                            ) as usize)
                         })
                     })
                 });
@@ -864,6 +870,7 @@ impl SiteWorld for View<'_> {
         let volume = SampleGrid::new(size, lo * 4, IVec3::splat(4));
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
+            .terrain
             .router
             .fill_climate(&mut self.probe.ws, &volume, &mut values);
         (0..cells).all(|at| {
@@ -888,7 +895,7 @@ impl SiteWorld for View<'_> {
             .as_ref()
             .expect("a structure projected to a heightmap needs the heightmap predicates");
         base_height(
-            &self.index.router,
+            &self.index.terrain,
             &mut self.probe,
             predicates,
             first_free_kind(heightmap),
@@ -901,10 +908,10 @@ impl SiteWorld for View<'_> {
 
     fn base_column(&mut self, x: i32, z: i32) -> BaseColumn<'_> {
         let index = self.index;
-        let min_y = index.router.noise.min_y.max(index.accessor_min_y);
+        let min_y = index.terrain.router.noise.min_y.max(index.accessor_min_y);
         let states = self.columns.entry((x, z)).or_insert_with(|| {
             base_column(
-                &index.router,
+                &index.terrain,
                 &mut self.probe,
                 x,
                 z,
