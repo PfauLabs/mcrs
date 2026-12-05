@@ -114,6 +114,27 @@ impl RuinedPortalBlocks {
             })
             .map(|(_, _, chain)| chain)
     }
+
+    fn protects(&self, state: VoxelId) -> bool {
+        self.features_cannot_replace.contains(state.0 as usize)
+    }
+
+    fn is_vine(&self, state: VoxelId) -> bool {
+        self.vines.contains(state.0 as usize)
+    }
+
+    fn vine_supported_by(&self, side: Direction, support: VoxelId) -> Option<VoxelId> {
+        let [face_north, face_east, face_south, face_west] = &self.full_collision_face;
+        let [vine_north, vine_east, vine_south, vine_west] = self.vine_facing;
+        let (face, vine) = match side {
+            Direction::North => (face_north, vine_north),
+            Direction::East => (face_east, vine_east),
+            Direction::South => (face_south, vine_south),
+            Direction::West => (face_west, vine_west),
+            Direction::Down | Direction::Up => return None,
+        };
+        face.contains(support.0 as usize).then_some(vine)
+    }
 }
 
 fn processors(
@@ -296,7 +317,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
         let world = self.volume.world();
         state != world.air
             && state != self.b.obsidian
-            && !self.b.features_cannot_replace.contains(state.0 as usize)
+            && !self.b.protects(state)
             && (self.piece.placement == PortalPlacement::InNether
                 || !world.lava_states.contains(state.0 as usize))
     }
@@ -335,21 +356,20 @@ impl<W: WorldGenVolume> Portal<'_, W> {
 
     fn maybe_add_vines(&mut self, pos: BlockPos) {
         let state = self.volume.get(pos);
-        if self.volume.world().air_states.contains(state.0 as usize)
-            || self.b.vines.contains(state.0 as usize)
-        {
+        if self.volume.world().air_states.contains(state.0 as usize) || self.b.is_vine(state) {
             return;
         }
-        let [face_north, face_east, face_south, face_west] = &self.b.full_collision_face;
-        let [vine_north, vine_east, vine_south, vine_west] = self.b.vine_facing;
-        let (side, face, vine) = match self.rng.next_i32_bound(4) {
-            0 => (Direction::North, face_north, vine_north),
-            1 => (Direction::East, face_east, vine_east),
-            2 => (Direction::South, face_south, vine_south),
-            _ => (Direction::West, face_west, vine_west),
+        let side = match self.rng.next_i32_bound(4) {
+            0 => Direction::North,
+            1 => Direction::East,
+            2 => Direction::South,
+            _ => Direction::West,
         };
         let neighbour = pos + side.normal();
-        if self.volume.is_air(neighbour) && face.contains(state.0 as usize) {
+        if !self.volume.is_air(neighbour) {
+            return;
+        }
+        if let Some(vine) = self.b.vine_supported_by(side, state) {
             self.volume.set(neighbour, vine);
         }
     }
