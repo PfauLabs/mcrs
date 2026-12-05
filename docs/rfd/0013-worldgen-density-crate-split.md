@@ -13,7 +13,8 @@ The maintainer approved the crate map, the ownership changes and the order of th
 text marks as "proposed" each detail that the code forced and that the maintainer did not state.
 The author read the facts on commit `5cc46dea4`, and the revision after the objections on commit
 `9ec946950`. The second review pass read the code on commit `11324a30c`. The author wrote the
-answers to the second pass on commit `71028b3fd`.
+answers to the second pass on commit `71028b3fd`. The third review pass read the code on commit
+`91f8a0939`.
 
 ## Problem
 
@@ -295,12 +296,12 @@ standing rules. What each type holds is proposed from the code.
     (`column_bound.rs:154–159`);
   - `next_band` clears the columns and starts a new band (`column_bound.rs:250–252`);
   - `column(at, compute)` gives the bound of one column from the memo, or runs `compute` and
-    keeps its result (`column_bound.rs:313–316`, `333`). It replaces a read and a write of the
+    keeps its result (`column_bound.rs:311–315`, `327`). It replaces a read and a write of the
     field `columns`;
   - `seed` sets the exact interval of one node, for `ColumnSeeds::seed_memo`. It is a write and
     gives nothing back;
   - `evaluate` starts a new epoch and runs the stack walk of `ColumnBound::eval`
-    (`column_bound.rs:337–380`) over its own values, stamps and stack. `ColumnBound` gives the
+    (`column_bound.rs:338–371`) over its own values, stamps and stack. `ColumnBound` gives the
     target and three closures (`impl Fn`): the inputs of a node, the test that a node is done,
     and the bound of one node. `Term` stays in `column_bound.rs`, and `interval_memo.rs` names
     no item of `column_bound.rs`. So the only edge goes from `column_bound` to `interval_memo`.
@@ -768,7 +769,10 @@ The code differs from the approved map in three points.
 
 ## Open questions
 
-None. Open question 1 of the second review pass asked how the generator gets the width of the
+The third review pass leaves two choices to the maintainer. Its objections 2 and 3 have the
+tag **Owner decides**. The section "Third review pass" gives them.
+
+Open question 1 of the second review pass asked how the generator gets the width of the
 cell lattice without a getter. It has an answer, decided under the standing rules. The router
 `CellLattice` of C4 owns the layout, and no count is added. C4 removes lines 97–98. The section
 "Determination" records it.
@@ -1226,6 +1230,8 @@ The state stays `prediscussion`. Implementation starts only after two steps:
    methods of `CellBounds`, `CellLattice`, `ColumnSeeds` and `IntervalMemo`.
 2. The maintainer reads the RFD after that pass.
 
+The third review pass ran. The section "Third review pass" gives its result.
+
 The first commit that each objection changes:
 
 | Objection | First commit |
@@ -1235,6 +1241,212 @@ The first commit that each objection changes:
 | 2 | C3 for the surface crate; C4 for the generator and the probe |
 | 1, 5, 6, 7 | C4 |
 | 8 | the measurement after C6 |
+
+## Third review pass
+
+A fourth agent that did not write this RFD or the earlier objections read the revision on commit
+`91f8a0939`. It checked each second-pass answer against the code. It ran `deslop-please` 0.2.0 on
+the real crate and on a skeleton of the state after C4. The skeleton does not hold the interim
+shape of C3 (`fill_inputs_of` into a `Vec<f32>`). That shape rests on the second-pass skeleton.
+It did not run a benchmark. The
+tag **Owner decides** marks a choice that is not the agent's to make.
+
+The pass corrected two line references in the section "Ownership changes": `column`
+(`column_bound.rs:311–315`, `327`) and `evaluate` (`column_bound.rs:338–371`). The pass changed
+no part of the proposal. Each objection below has a "Proposed answer", not an "Answer".
+
+### Status of the second-pass answers
+
+| Objection | Status |
+|-|-|
+| 1, the uses inside the router | resolved for `seeded_plans`, `fill_inputs` and `compile_jit`; `pin` and `chain_bound` need a path to the values of `CellLattice`, see third-pass objection 2 |
+| 2, the counts | resolved: no count is added; `same_inputs` and `unbounded_corners` give no field to the caller |
+| 3, two data bags | resolved for `IntervalMemo`; not for `ColumnSeeds::bind`, see third-pass objection 1; C1 does not build as written, see third-pass objection 3 |
+| 4, `Compiler` | resolved; each direct caller of `Compiler`, `NoiseRouter::new` and `CellBounds::new` outside the crate is in the surface crate (`compile.rs`) |
+| 5, two pins | resolved: one copy path |
+| 6, the probe | resolved in the text; nobody ran the column of the probe on the JIT |
+| 7, `tests/it/jit.rs` | resolved |
+| 8, the symbol list | resolved in the text; nobody ran it on two trees |
+
+Other checks of the focus of this pass:
+
+- **One way.** `RouterBuilder` is the only public way to build a router after C3. One copy path
+  pins a lattice. `NoiseRouter::fill_nodes` has no caller after C4, see objection 5.
+- **C2.** `proto/`, `noise_settings.rs`, the three key files and `router.rs:29–169` name no item of
+  the evaluator other than `Tiling` and `DistanceMetric`. A test in `proto/mod.rs:310` names
+  `NoiseGeneratorSettings`, which moves in C2 too.
+- **Features.** The table of interim states holds for `jit`, `fast`, `bevy` and `eval-count`. The
+  aquifer crate is the exception, see objection 7.
+- **No reverse edge.** A `grep` of `crate::<module>` in `src/` of the crate looked for a file that
+  stays in a commit and names a file that leaves in it. It found only edges that the RFD removes
+  already: `router.rs` names `global_fluid` (C3); `lib.rs:75` and `proto/mod.rs:310` name
+  `router::NoiseGeneratorSettings` (C2); `program.rs:100` and `1450` name `jit_scratch` (C5).
+  No file of the evaluator names a file of the emitter (C6). Nothing compiled the split, so this
+  is a read, not a build.
+
+### What the skeleton shows
+
+The skeleton is a workspace of four small crates in a temporary directory. It is not in the
+repository. `ev` stands for the evaluator, `rtr` for the router of C4, `gen` for the generator
+and `surf` for the surface crate. Each variant passed `cargo check`, and then `deslop-please` ran
+on `rtr`, `gen` and `surf`. The `rtr` modules are `cell`, `cell_lattice`, `column_bound`,
+`column_seeds`, `interval_memo`, `router`, `router_scratch`, `router_key` and a stub of `CellJit`.
+
+| Variant | Result |
+|-|-|
+| the methods as the RFD names them; `CellLattice` lends its values through `values_mut` and its volume through `volume`, because the RFD names no other path | `field-leak` `CellLattice::values`, 3 places in 3 modules (`CellBounds::fill_inputs`, `ColumnSeeds::fill_inputs`, the JIT fill of `NoiseRouter::fill_cell_inputs`); `field-leak` `CellLattice::volume` (`CellBounds::pin`); `field-leak` `ColumnSeeds::owner`, "through `ColumnSeeds::bind`" |
+| `CellLattice::fill_rows(items, fill)` gives one row and the volume to a closure for each item; `CellLattice::pin(ws, cells)` calls `Workspace::pin_lattice`; `ColumnSeeds::fill` takes the router key; `bind` goes; the JIT fill goes through `fill_all(fill)`, which only gives the whole buffer to a closure | `field-leak` `CellLattice::{values, volume}` "through `CellLattice::fill_all`", 1 place: the lint takes `fill_all` as an accessor |
+| the same, and `fill_all` checks the row count before it gives the buffer | no finding |
+| the same, and `CellLattice::fill_jit(cell)` runs the kernel over its own values in place of `fill_all` | no finding |
+
+The real crate today gives the same `owner` finding: `ColumnBoundScratch::owner` is known in
+`NoiseRouter::final_density_first_air_row` (`router.rs:513`) "through `ColumnBoundScratch::bind`".
+
+Limits of the skeleton:
+
+- The `ev` crate is a stub. Its own findings are not facts about the real evaluator.
+- No code is behind a `jit` feature, and `CellJit` is a module of `rtr`, not a crate.
+- `IntervalMemo::evaluate` takes three closures: the node of an id, the lifetime class of a node,
+  and the bound of a node with a read view of the memo. These are not the three closures of the
+  RFD (objection 4). The walk does not hold the arm choice of `RangeChoice` and
+  `IntervalSelect`. The read view is a `&dyn Fn`, which the real code cannot use.
+- `RouterScratch` has four `pub(crate)` fields and no method. The lint is silent on it for that
+  reason only.
+
+These facts about the lint come from its source (`src/lint/leaks.rs`,
+`src/treesitter/resolve/wrappers.rs`). An accessor is a method that computes nothing and only
+gives out or writes fields of its own type. Its callers are users of those fields. A setter such
+as `bind` is an accessor. `fill_all` without the check is an accessor too: it computes nothing,
+and it calls a parameter with its fields. A body that computes something (an operator, control
+flow, a call that is not a pass-through) is not an accessor. So the check is enough to silence
+the lint, and the lint cannot tell a lender with a check from a method with behaviour.
+`fill_jit` calls a method of another type with its fields and is not an accessor either. Both
+shapes give the whole buffer to the kernel.
+
+### Objections of the third pass
+
+1. **`ColumnSeeds::bind` keeps the `owner` leak.** The section "Ownership changes" moves `bind`
+   into `ColumnSeeds` "as on `ColumnBoundScratch` today". `bind` only writes `owner`, so the lint
+   takes it as a setter. The router calls it (`router.rs:513`), so baseline line 103 stays under
+   the path `ColumnSeeds::owner` (skeleton, first row). The target of zero lines fails.
+
+   Proposed answer: `bind` goes. `ColumnSeeds::fill` takes the `RouterKey` and sets the owner
+   when it fills the frontier. `ColumnBound::first_air_row` takes the key from the router. The
+   skeleton gives no finding with this shape. This changes one behaviour. Today
+   `final_density_first_air_row` binds the scratch also when the router has no column bound.
+   With the answer, the scratch then keeps its last owner. The values of the scratch still come
+   from that owner, and only that owner reads them. So no fill reads wrong values, but a test
+   must show it.
+
+2. **`CellLattice` has no named path to its values.** `CellBounds::fill_inputs`, `pin` and
+   `chain_bound`, `ColumnSeeds::fill_inputs` and the JIT fill of `fill_cell_inputs` read or write
+   the values of a `CellLattice`. The section "Ownership changes" says that `cell_lattice.rs`
+   names no item of `cell.rs` or `column_bound.rs`. So these callers must call a method of
+   `CellLattice`, and the RFD names none. A getter of the values or of the volume gives two new
+   lines in C4 (skeleton, first row). C4 then trades lines 97–98 for two new ones.
+
+   Proposed answer: `CellLattice` gets these `pub(crate)` methods:
+   - `fill_rows(items, fill)` gives the volume and one row of the values to `fill` for each item.
+     `CellBounds::fill_inputs` and `ColumnSeeds::fill_inputs` use it.
+   - `pin(ws, cells)` copies each row through `Workspace::pin_lattice`. `CellBounds::pin` gives
+     the cell of each wrapper. This keeps one pin path (second-pass objection 5).
+   - a hull of one row at a corner, for `CellBounds::chain_bound`.
+   - for the JIT fill, one of two shapes. **Owner decides**:
+     - `fill_jit(cell)`, behind `density_router/jit`: the lattice runs the kernel over its own
+       values. `cell_lattice.rs` then names `CellJit` of the JIT crate. It still names no item of
+       `cell.rs` or `column_bound.rs`.
+     - `fill_all(fill)`, which checks the row count and gives the whole buffer to a closure. The
+       lint is silent only because of the check. This is a lender, not behaviour.
+
+   The skeleton gives no finding with either shape. The lint silence does not choose between
+   them. `fill_jit` keeps the call of the kernel in the type that owns the layout, and
+   `fill_all` keeps `cell_lattice.rs` free of the JIT crate.
+
+3. **C1 does not build as written, and the holder of the two types is a bag.** C1 "changes no
+   other crate". But `ColumnBoundScratch` is public, and the generator holds it (generator
+   `lib.rs:39`, `380`, `439`). `NoiseRouter::fill_cell_inputs` and
+   `NoiseRouter::final_density_first_air_row` take it. The tests `tests/it/column_bound.rs` and
+   `tests/it/jit.rs` of this crate make it too. When C1 replaces it with `ColumnSeeds` and
+   `IntervalMemo`, the generator does not build. Three shapes exist. **Owner decides**:
+   - C1 keeps `ColumnBoundScratch` as a struct that holds a `ColumnSeeds` and an `IntervalMemo`
+     and has no method. The router reads its two fields. The lint is silent because the struct
+     has no method, not because it has behaviour. This is the bag of second-pass objection 3, one
+     level up. C4 replaces it with `RouterScratch`.
+   - C1 adds `RouterScratch` and changes the generator and the tests. Then C1 is not inside the
+     crate.
+   - C1 changes the generator to hold the two types, and C4 changes it again to hold
+     `RouterScratch`.
+
+   `RouterScratch` of C4 has the same property in each shape. It holds a `Workspace`, a
+   `ColumnSeeds`, an `IntervalMemo` and, from C5, a `JitScratch`. Each `NoiseRouter` method that
+   takes it reads its fields. The lint is silent on it only because it has no method. The RFD
+   says what `RouterScratch` holds, but not that it is a bag by design. Proposed answer: the RFD
+   states that `RouterScratch` is the one scratch bag of the router, that it has no method, and
+   that a method on it later gives one `field-leak` for each field.
+
+4. **The closures of `IntervalMemo::evaluate` do not fit the state that the memo owns.** The
+   RFD gives three closures: the inputs of a node, the test that a node is done, and the bound of
+   one node. The test that a node is done reads the stamp of the node and the epoch or the band.
+   The memo owns these. The choice of the next input of `RangeChoice` and `IntervalSelect`
+   (`column_bound.rs:405–452`) and the bound of a node read the values of the memo. So
+   `ColumnBound` cannot write these closures without a read of the memo. Also, `column(at,
+   compute)` runs `seed_memo` and `evaluate` in `compute`, so `compute` takes the memo as `&mut`.
+
+   Proposed answer: the memo owns the test that a node is done. `ColumnBound` gives the lifetime
+   class of each node: fixed, one band or one evaluation. The memo defines that enum, and `Term`
+   stays in `column_bound.rs`. The closure for the next input and the closure for the bound take
+   a read view of the memo that gives the interval of a node that is done. The view is a type or a
+   generic parameter, not `&dyn`. `compute` of `column` takes `&mut IntervalMemo`. The skeleton
+   gives no finding with this shape, but without the arm choice.
+
+5. **Two public names and one public method have no use after C4.** `ColumnSeeds` and
+   `IntervalMemo` are in the public names of the router crate. After C4, `RouterScratch` holds
+   them, and no public method takes them. Each caller of `NoiseRouter::fill_nodes` passes the
+   cell inputs (generator `probe_lattice.rs:52`, `tests/carving/cell_census.rs:34`; surface
+   `eval.rs:1440`, `tests/it/cell_bounds.rs:134`; `tests/it/column_bound.rs:32`, `123`, `165` and
+   `tests/it/jit.rs:72` of this crate). C4 deletes the accessor that gives the cell inputs. So
+   `fill_nodes` has no caller in the workspace after C4. Proposed answer:
+   `ColumnSeeds` and `IntervalMemo` are `pub(crate)`. C4 deletes `fill_nodes`, or the RFD names
+   its caller.
+
+6. **The table of the uses of `NoiseRouter::program` misses sites.** C3 removes
+   `NoiseRouter::{program, aquifer, beta_noises}`. These sites use them, and the RFD does not list
+   them:
+   - generator `lib.rs:682`: `aquifer()` for the barrier root;
+   - surface `tests/it/cell_bounds.rs:111` (`bounds.eval(router.program(), ...)`) and `154`
+     (`program().fill`);
+   - `tests/it/aquifer.rs:72`, `82` and `204`, and `tests/it/vanilla_parity.rs:148` of this
+     crate.
+
+   Each has a replacement that the RFD names already: the `AquiferConfig` from `RouterBuilder`,
+   the general cell bound method, and `NoiseRouter::fill_roots`. Proposed answer: the table lists
+   them, so that C3 does not stop on a test that does not build.
+
+7. **The aquifer crate depends on the router before the router crate exists.** C3 makes
+   `mcrs_minecraft_worldgen_aquifer`. The crate map gives it a dependency on `density_router`,
+   but that crate comes in C4. In C3 the aquifer crate depends on `density`, which still holds the
+   router. `tests/it/aquifer.rs` moves in C3 and uses `mcrs_minecraft_worldgen_fixtures`.
+   Proposed answer: C3 gives the aquifer crate a dependency on `density` and a dev-dependency on
+   the fixtures crate. C4 changes the dependency to `density_router`. The section "Features" or
+   "Migration" says so.
+
+8. **`IntervalMemo::seed` is a setter of one slot.** It writes the exact interval of one node,
+   and it gives nothing back. The lint does not see it as a setter, because it makes the
+   interval. The values of the frontier and the memo have two owners, so one of them must write
+   into the other. This stands as a note. It does not block.
+
+### What blocks implementation after the third pass
+
+The state stays `prediscussion`. Objections 1, 2 and 3 show that a claim of the RFD is false:
+the target of zero lines (1, 2) and "C1 changes no other crate" (3). So the RFD is not ready for
+the maintainer yet. Each has a proposed answer that the skeleton checked, except the choices
+that have the tag **Owner decides**.
+
+1. The author answers objections 1 to 7. Objection 8 needs no change.
+2. The maintainer decides the shape of the JIT fill (objection 2) and the shape of C1
+   (objection 3).
+3. The answers change the proposal, so RFD 1 requires a new pass. That pass can be limited to the
+   answers of this pass.
 
 ## References
 
