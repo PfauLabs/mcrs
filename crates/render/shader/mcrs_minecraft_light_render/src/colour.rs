@@ -87,23 +87,25 @@ pub(crate) fn prepare_colour_pipelines(
     }
 }
 
-fn bind_groups(volume: &Volume, device: &RenderDevice, cache: &PipelineCache) -> [BindGroup; 2] {
-    let layout = cache.get_bind_group_layout(&colour_layout());
-    let [first, second] = &volume.scratch.lanes;
-    [(second, first), (first, second)].map(|(read, write)| {
-        device.create_bind_group(
-            "light colour",
-            &layout,
-            &BindGroupEntries::sequential((
-                volume.scratch.jobs.as_entire_binding(),
-                volume.pool.as_entire_binding(),
-                volume.scratch.cost.as_entire_binding(),
-                read.as_entire_binding(),
-                write.as_entire_binding(),
-                &volume.atlas,
-            )),
-        )
-    })
+impl Volume {
+    fn colour_bind_groups(&self, device: &RenderDevice, cache: &PipelineCache) -> [BindGroup; 2] {
+        let layout = cache.get_bind_group_layout(&colour_layout());
+        let [first, second] = &self.scratch.lanes;
+        [(second, first), (first, second)].map(|(read, write)| {
+            device.create_bind_group(
+                "light colour",
+                &layout,
+                &BindGroupEntries::sequential((
+                    self.scratch.jobs.as_entire_binding(),
+                    self.pool.as_entire_binding(),
+                    self.scratch.cost.as_entire_binding(),
+                    read.as_entire_binding(),
+                    write.as_entire_binding(),
+                    &self.atlas,
+                )),
+            )
+        })
+    }
 }
 
 pub(crate) fn propagate_colour(
@@ -133,7 +135,7 @@ pub(crate) fn propagate_colour(
         }
         let groups = match volume.colour_groups.take() {
             Some(groups) => groups,
-            None => bind_groups(volume, &device, &cache),
+            None => volume.colour_bind_groups(&device, &cache),
         };
         let [even, odd] = &*volume.colour_groups.insert(groups);
         let group = |wave: usize| if wave.is_multiple_of(2) { even } else { odd };

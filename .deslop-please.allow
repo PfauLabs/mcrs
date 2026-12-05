@@ -17,9 +17,6 @@ field-leak mcrs_minecraft_entity_render::impostor_atlas::ImpostorAtlas::covers
 field-leak mcrs_minecraft_entity_render::impostor_atlas::ImpostorAtlas::pairs
 field-leak mcrs_minecraft_inventory_client_view::client_view::ClientView::cursor
 field-leak mcrs_minecraft_item_stack::prototype::Prototype::components
-field-leak mcrs_minecraft_light_render::volume::Volume::atlas
-field-leak mcrs_minecraft_light_render::volume::Volume::pool
-field-leak mcrs_minecraft_light_render::volume::Volume::scratch
 field-leak mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::value
 field-leak mcrs_minecraft_loot_condition::condition_baker::ConditionBaker::longest
 field-leak mcrs_minecraft_loot_table::work_stack::WorkStack::count
