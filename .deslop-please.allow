@@ -9,9 +9,6 @@ field-leak mcrs_minecraft_entity_render::impostor_atlas::ImpostorAtlas::pairs
 field-leak mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::value
 field-leak mcrs_minecraft_loot_condition::condition_baker::ConditionBaker::longest
 field-leak mcrs_minecraft_loot_table::work_stack::WorkStack::count
-field-leak mcrs_minecraft_model::atlas::SpriteRegistry::animations
-field-leak mcrs_minecraft_model::atlas::SpriteRegistry::arrays
-field-leak mcrs_minecraft_model::atlas::SpriteRegistry::table
 field-leak mcrs_minecraft_protocol::decode::PacketDecoder::threshold
 field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
 field-leak mcrs_minecraft_registries::registries::Registries::tables

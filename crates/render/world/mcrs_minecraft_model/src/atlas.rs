@@ -40,10 +40,30 @@ pub struct Animation {
     pub interpolate: bool,
 }
 
-pub struct SpriteArray {
-    pub size: u32,
+struct SpriteArray {
+    size: u32,
     layers: Vec<Opacity>,
     pixels: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SpriteMark {
+    sprites: usize,
+    layers: Vec<u32>,
+}
+
+pub struct SpriteDelta<'a> {
+    pub arrays: Vec<ArrayDelta>,
+    pub first_sprite: u32,
+    pub sprites: &'a [Sprite],
+    pub animations: &'a [Animation],
+}
+
+pub struct ArrayDelta {
+    pub size: u32,
+    pub layers: u32,
+    pub first: u32,
+    pub mips: Vec<Vec<u8>>,
 }
 
 type Permutation = (String, PaletteMapping);
@@ -106,20 +126,51 @@ impl SpriteRegistry {
         self.table.len()
     }
 
-    pub fn arrays(&self) -> &[SpriteArray] {
-        &self.arrays
-    }
-
-    pub fn animations(&self) -> &[Animation] {
-        &self.animations
-    }
-
-    pub fn table(&self) -> &[Sprite] {
-        &self.table
-    }
-
     pub fn sprite(&self, id: u16) -> Option<Sprite> {
         self.table.get(usize::from(id)).copied()
+    }
+
+    pub fn side(&self, id: u16) -> Option<u32> {
+        let sprite = self.sprite(id)?;
+        self.arrays
+            .get(usize::from(sprite.array))
+            .map(|array| array.size)
+    }
+
+    #[must_use]
+    pub fn mark(&self) -> SpriteMark {
+        SpriteMark {
+            sprites: self.table.len(),
+            layers: self.arrays.iter().map(SpriteArray::layers).collect(),
+        }
+    }
+
+    #[must_use]
+    pub fn delta(&self, mark: &SpriteMark) -> Option<SpriteDelta<'_>> {
+        let sprites = self
+            .table
+            .get(mark.sprites..)
+            .filter(|sprites| !sprites.is_empty())?;
+        let arrays = self
+            .arrays
+            .iter()
+            .enumerate()
+            .map(|(index, array)| {
+                let first = mark.layers.get(index).copied().unwrap_or(0);
+                ArrayDelta {
+                    size: array.size,
+                    layers: array.layers(),
+                    first,
+                    mips: array.mips(first as usize),
+                }
+            })
+            .collect();
+        Some(SpriteDelta {
+            arrays,
+            first_sprite: mark.sprites as u32,
+            sprites,
+            animations: &self.animations,
+        })
     }
 
     pub fn atlas(&self, id: u16) -> SpriteAtlas {
@@ -578,7 +629,7 @@ fn scale_up(pixels: &[u8], side: u32, factor: u32) -> impl Iterator<Item = u8> +
 }
 
 impl SpriteArray {
-    pub fn layers(&self) -> u32 {
+    fn layers(&self) -> u32 {
         self.layers.len() as u32
     }
 
@@ -587,7 +638,7 @@ impl SpriteArray {
         self.pixels.get(layer * stride..(layer + 1) * stride)
     }
 
-    pub fn mips(&self, from: usize) -> Vec<Vec<u8>> {
+    fn mips(&self, from: usize) -> Vec<Vec<u8>> {
         let stride = (self.size * self.size * 4) as usize;
         mip_levels(
             self.pixels.get(from * stride..).unwrap_or_default(),
@@ -819,7 +870,7 @@ mod tests {
         ] {
             registry.intern(ResourceSet::corpus(), id).unwrap();
         }
-        let array = &registry.arrays()[0];
+        let array = &registry.arrays[0];
         let whole = array.mips(0);
         let tail = array.mips(1);
         assert_eq!(tail.len(), whole.len());
@@ -861,19 +912,19 @@ mod tests {
         assert_eq!(large.layer, 0);
         assert_eq!(large.animation, Some(0));
 
-        let sizes: Vec<u32> = registry.arrays().iter().map(|array| array.size).collect();
+        let sizes: Vec<u32> = registry.arrays.iter().map(|array| array.size).collect();
         assert_eq!(sizes, [16, 32]);
-        let counts: Vec<usize> = (0..registry.arrays().len())
+        let counts: Vec<usize> = (0..registry.arrays.len())
             .map(|array| {
                 registry
-                    .table()
+                    .table
                     .iter()
                     .filter(|s| s.array as usize == array)
                     .count()
             })
             .collect();
         assert_eq!(counts, [2, 1]);
-        for array in registry.arrays() {
+        for array in registry.arrays {
             let expected = (array.size * array.size * 4) as usize * array.layers() as usize;
             assert_eq!(array.pixels.len(), expected);
         }
@@ -888,7 +939,7 @@ mod tests {
         registry
             .intern(ResourceSet::corpus(), "minecraft:block/lava_still")
             .unwrap();
-        let array = &registry.arrays()[0];
+        let array = &registry.arrays[0];
         assert_eq!(array.layers(), 38);
         assert_eq!(layer(array, 18), layer(array, 20));
         assert_ne!(layer(array, 18), layer(array, 19));
@@ -899,7 +950,7 @@ mod tests {
         registry
             .intern(ResourceSet::corpus(), "minecraft:block/fire_0")
             .unwrap();
-        let array = &registry.arrays()[0];
+        let array = &registry.arrays[0];
         assert_eq!(array.layers(), 32);
         let stride = (array.size * array.size * 4) as usize;
         let image = ResourceSet::corpus()
@@ -947,7 +998,7 @@ mod tests {
             .intern(ResourceSet::corpus(), "minecraft:block/seagrass")
             .unwrap();
 
-        let array = &registry.arrays()[0];
+        let array = &registry.arrays[0];
         let layer = |index: usize| array.layer(index).unwrap();
 
         assert_eq!(
@@ -967,7 +1018,7 @@ mod tests {
         ] {
             let sprite = registry.sprite(sprite).unwrap();
             let animation =
-                &registry.animations()[sprite.animation.expect("the sprite animates") as usize];
+                &registry.animations[sprite.animation.expect("the sprite animates") as usize];
             let base = animation.first_layer as usize;
             assert_eq!(base, sprite.layer as usize);
             let frames = source_frames(id);

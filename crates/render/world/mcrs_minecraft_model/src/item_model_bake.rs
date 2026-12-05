@@ -377,10 +377,8 @@ fn bake_model(
                 .intern(pack, &texture.sprite)
                 .map_err(|error| error.to_string())?;
             let side = sprites
-                .sprite(sprite)
-                .and_then(|interned| sprites.arrays().get(usize::from(interned.array)))
-                .ok_or_else(|| format!("{} names no texture array", texture.sprite))?
-                .size;
+                .side(sprite)
+                .ok_or_else(|| format!("{} names no texture array", texture.sprite))?;
             let frames = sprites.frames(sprite);
             quads.extend(item_model_generator::extrude(
                 sprite,

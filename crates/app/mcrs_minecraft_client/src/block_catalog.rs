@@ -7,7 +7,7 @@ use mcrs_minecraft_client_gui::inflate_zip::inflate_zip;
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_mesh::block::BlockInfo;
-use mcrs_minecraft_model::atlas::SpriteArray;
+use mcrs_minecraft_model::atlas::SpriteMark;
 use mcrs_minecraft_model::block_catalog::{self, Catalog};
 use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all as bake_items};
 use mcrs_minecraft_model::resource_set::{LoadedResourceSet, PackLoadError, ResourceSet};
@@ -25,8 +25,7 @@ pub struct BlockCatalog {
     baking: Option<Task<Baked>>,
     foreign_states: bool,
     failures: usize,
-    sprites: usize,
-    sent: Vec<u32>,
+    sprite_mark: SpriteMark,
     items_baked: bool,
 }
 
@@ -98,8 +97,7 @@ impl BlockCatalog {
             baking: None,
             foreign_states: false,
             failures: 0,
-            sprites: 0,
-            sent: Vec::new(),
+            sprite_mark: SpriteMark::default(),
             items_baked: false,
         }
     }
@@ -189,8 +187,7 @@ impl BlockCatalog {
             return;
         };
         let states = std::mem::take(&mut self.to_bake);
-        let known = self.sprites;
-        let sent = self.sent.clone();
+        let sprite_mark = self.sprite_mark.clone();
         let definitions = definitions.clone();
         let pack = pack.clone();
         let bake_items_too = !self.items_baked;
@@ -205,43 +202,43 @@ impl BlockCatalog {
                 items
             });
             let blocks = catalog.blocks.clone();
-            let sprites = (catalog.sprites.len() != known).then(|| {
-                let sprites = &catalog.sprites;
-                Upload::Sprites(SpriteUpload {
-                    atlases: sprites
-                        .arrays()
-                        .iter()
-                        .enumerate()
-                        .map(|(index, array)| {
-                            let first = sent.get(index).copied().unwrap_or(0);
-                            AtlasUpdate {
+            let sprites = catalog
+                .sprites
+                .delta(&sprite_mark)
+                .map(|delta| {
+                    Upload::Sprites(SpriteUpload {
+                        atlases: delta
+                            .arrays
+                            .into_iter()
+                            .map(|array| AtlasUpdate {
                                 size: array.size,
-                                layers: array.layers(),
-                                first,
-                                mips: array.mips(first as usize),
-                            }
-                        })
-                        .collect(),
-                    table_from: known as u32,
-                    table: sprites.table()[known..]
-                        .iter()
-                        .map(|sprite| SpriteEntry {
-                            array_layer: u32::from(sprite.array) << 16 | u32::from(sprite.layer),
-                            animation: sprite.animation.map_or(STILL, u32::from),
-                        })
-                        .collect(),
-                    animations: sprites
-                        .animations()
-                        .iter()
-                        .map(|animation| Animation {
-                            first_layer: u32::from(animation.first_layer),
-                            count: animation.count,
-                            frametime: animation.frametime,
-                            interpolate: u32::from(animation.interpolate),
-                        })
-                        .collect(),
-                })
-            });
+                                layers: array.layers,
+                                first: array.first,
+                                mips: array.mips,
+                            })
+                            .collect(),
+                        table_from: delta.first_sprite,
+                        table: delta
+                            .sprites
+                            .iter()
+                            .map(|sprite| SpriteEntry {
+                                array_layer: u32::from(sprite.array) << 16
+                                    | u32::from(sprite.layer),
+                                animation: sprite.animation.map_or(STILL, u32::from),
+                            })
+                            .collect(),
+                        animations: delta
+                            .animations
+                            .iter()
+                            .map(|animation| Animation {
+                                first_layer: u32::from(animation.first_layer),
+                                count: animation.count,
+                                frametime: animation.frametime,
+                                interpolate: u32::from(animation.interpolate),
+                            })
+                            .collect(),
+                    })
+                });
             Baked {
                 catalog,
                 blocks,
@@ -253,14 +250,7 @@ impl BlockCatalog {
 
     fn publish(&mut self, baked: Baked, uploads: &Uploads) -> Option<ItemModels> {
         if let Some(sprites) = baked.sprites {
-            self.sprites = baked.catalog.sprites.len();
-            self.sent = baked
-                .catalog
-                .sprites
-                .arrays()
-                .iter()
-                .map(SpriteArray::layers)
-                .collect();
+            self.sprite_mark = baked.catalog.sprites.mark();
             uploads.push(sprites);
         }
         for failure in &baked.catalog.failures[self.failures..] {
@@ -280,7 +270,7 @@ impl BlockCatalog {
         reason = "allocates only on the frame that starts a bake for new block states or publishes its result"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(1))]
 pub(crate) fn bake_catalog(
     mut catalog: ResMut<BlockCatalog>,
     uploads: Res<Uploads>,

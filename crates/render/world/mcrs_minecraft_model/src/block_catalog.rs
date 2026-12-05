@@ -6,7 +6,7 @@ use crate::resource_set::ResourceSet;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_mesh::block::BlockInfo;
-use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
+use mcrs_minecraft_mesh::pack::MAX_SPRITES;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_voxel::BlockStateId;
 
@@ -78,11 +78,6 @@ pub fn extend(
     catalog
         .failures
         .extend(models.finish().into_iter().map(CatalogFailure::Content));
-    assert!(
-        catalog.sprites.arrays().len() <= MAX_SPRITE_ARRAYS,
-        "the pack fills {} texture arrays, but the shaders bind only {MAX_SPRITE_ARRAYS}",
-        catalog.sprites.arrays().len(),
-    );
     assert!(
         catalog.sprites.len() <= MAX_SPRITES,
         "the pack has {} sprites, but a face can name only {MAX_SPRITES}",
