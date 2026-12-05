@@ -1,3 +1,4 @@
+pub mod any_game_rule;
 #[rustfmt::skip]
 pub mod game_rule_keys;
 pub mod invalid_game_rule_value;
@@ -8,10 +9,11 @@ pub mod registry_keys;
 
 use mcrs_minecraft_resource::ResourceLocation;
 
+pub use any_game_rule::AnyGameRule;
 pub use game_rule_keys::GameRule;
 pub use invalid_game_rule_value::InvalidGameRuleValue;
 pub use mcrs_game_rule::McrsGameRule;
-pub use preset::{AnyGameRule, GameRulePreset, GameRuleValues};
+pub use preset::{GameRulePreset, GameRuleValues};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GameRuleCategory {
