@@ -5,6 +5,8 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_stack::OpaqueComponent;
+use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -40,9 +42,10 @@ pub fn bake<'file, L: NameLookup>(
         registries,
     };
     let mut skipped: BTreeMap<ResourceLocationBuf, usize> = BTreeMap::new();
-    let mut prototypes: Vec<Vec<Builtin>> = Vec::with_capacity(definitions.len());
+    let mut prototypes: Vec<Prototype> = Vec::with_capacity(definitions.len());
     for definition in definitions {
         let mut components: Vec<Builtin> = Vec::with_capacity(definition.components.len());
+        let mut opaque: Vec<OpaqueComponent> = Vec::new();
         for (component, value) in &definition.components {
             let error = |cause: SavedError| BakeError::Component {
                 item: definition.description.identifier.clone(),
@@ -53,14 +56,21 @@ pub fn bake<'file, L: NameLookup>(
             if let Some(builtin) = read_saved_component(location, value, &lookup).map_err(error)? {
                 components.push(builtin);
             } else {
-                if lookup.id(NameTable::ComponentType, location).is_none() {
+                let Some(type_id) = lookup.id(NameTable::ComponentType, location) else {
                     return Err(error(SavedError::UnknownComponentType));
-                }
+                };
+                opaque.push(OpaqueComponent {
+                    type_id,
+                    value: value.clone(),
+                });
                 let count = skipped.entry(component.clone()).or_default();
                 *count = count.saturating_add(1);
             }
         }
-        prototypes.push(components);
+        prototypes.push(Prototype::with_opaque(
+            components.into_boxed_slice(),
+            opaque.into_boxed_slice(),
+        ));
     }
     Ok(BakedItems {
         table: ItemTable::leak_named(prototypes, names, by_name),

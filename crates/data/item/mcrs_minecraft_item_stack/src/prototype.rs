@@ -4,15 +4,23 @@ use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemComponent;
 
+use crate::OpaqueComponent;
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Prototype {
     components: Box<[Builtin]>,
+    opaque: Box<[OpaqueComponent]>,
     slots: [Option<u16>; BuiltinKey::COUNT],
 }
 
 impl Prototype {
     #[must_use]
     pub fn new(components: Box<[Builtin]>) -> Self {
+        Self::with_opaque(components, Box::new([]))
+    }
+
+    #[must_use]
+    pub fn with_opaque(components: Box<[Builtin]>, opaque: Box<[OpaqueComponent]>) -> Self {
         let mut slots = [None; BuiltinKey::COUNT];
         for (index, component) in components.iter().enumerate() {
             if let Some(slot) = slots.get_mut(component.key().index())
@@ -21,7 +29,11 @@ impl Prototype {
                 *slot = u16::try_from(index).ok();
             }
         }
-        Self { components, slots }
+        Self {
+            components,
+            opaque,
+            slots,
+        }
     }
 
     #[must_use]
@@ -42,15 +54,21 @@ impl Prototype {
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.components.len()
+        self.components.len().saturating_add(self.opaque.len())
     }
 
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.components.is_empty()
+        self.components.is_empty() && self.opaque.is_empty()
     }
 
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &Builtin> {
         self.components.iter()
+    }
+}
+
+impl Prototype {
+    pub fn opaque(&self) -> impl ExactSizeIterator<Item = &OpaqueComponent> {
+        self.opaque.iter()
     }
 }

@@ -23,13 +23,17 @@ impl ItemTable {
     #[must_use]
     pub fn leak(prototypes: impl IntoIterator<Item = Vec<Builtin>>) -> Self {
         Self {
-            prototypes: leak_prototypes(prototypes),
+            prototypes: leak_prototypes(
+                prototypes
+                    .into_iter()
+                    .map(|components| Prototype::new(components.into_boxed_slice())),
+            ),
             names: ItemNames::EMPTY,
         }
     }
 
     pub(crate) fn leak_named(
-        prototypes: Vec<Vec<Builtin>>,
+        prototypes: Vec<Prototype>,
         names: Vec<ResourceLocationBuf>,
         by_name: Vec<u16>,
     ) -> Self {
@@ -70,10 +74,7 @@ impl NameLookup for ItemTable {
     }
 }
 
-fn leak_prototypes(prototypes: impl IntoIterator<Item = Vec<Builtin>>) -> &'static [Prototype] {
-    let prototypes: Vec<Prototype> = prototypes
-        .into_iter()
-        .map(|components| Prototype::new(components.into_boxed_slice()))
-        .collect();
+fn leak_prototypes(prototypes: impl IntoIterator<Item = Prototype>) -> &'static [Prototype] {
+    let prototypes: Vec<Prototype> = prototypes.into_iter().collect();
     Box::leak(prototypes.into_boxed_slice())
 }
