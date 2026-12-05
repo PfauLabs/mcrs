@@ -34,7 +34,7 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockEvent;
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockShard, BlockUpdateFlags, BlockWrite, ChainLedger, ChainOrigin,
-    Env, Footprints, GameTick, KernelConfig, Message, MessageBody, PartitionKind, Phase,
+    Destroyed, Env, Footprints, GameTick, KernelConfig, Message, MessageBody, PartitionKind, Phase,
     PhaseInput, RandomPicks, RandomTickTable, SavedTick, SectionProperties, SectionTicksRef,
     Serial, ShardId, SimulatedSections, Spread, StepAt, StepOutput, StreamSeed, SubTick, TickQueue,
     VanillaOrder,
@@ -383,6 +383,38 @@ impl RandomTicking<'_> {
     fn paused(&self) -> bool {
         self.pause.as_deref().is_some_and(|pause| pause.is_paused())
     }
+
+    fn runs_normally(&self) -> bool {
+        !self.paused() && self.pace.as_deref().is_none_or(TickPace::runs_normally)
+    }
+
+    fn speed(&self) -> u32 {
+        if self.runs_normally() {
+            self.speed.0
+        } else {
+            0
+        }
+    }
+
+    fn world_seed(&self) -> u64 {
+        self.seed.as_deref().map_or(0, |seed| seed.0)
+    }
+
+    fn stream_seed(&self, dimension: Option<&ResourceKeyBuf<DimensionKey>>) -> StreamSeed {
+        let key = dimension.map_or("", |key| key.as_str());
+        StreamSeed::new(self.world_seed() as i64, key)
+    }
+
+    fn dropping(&self, block: &Destroyed, tick: u64) -> DroppingBlock {
+        DroppingBlock {
+            at: block.pos,
+            state: block.state,
+            tool: None,
+            breaker: None,
+            tick,
+            world_seed: self.world_seed(),
+        }
+    }
 }
 
 #[derive(SystemParam)]
@@ -525,13 +557,11 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
     let rules = &kernel.rules.0;
     let table = simulation.random_table.get_or_insert_default();
     let paused = random.paused();
-    let runs_normally = !paused && random.pace.as_deref().is_none_or(TickPace::runs_normally);
-    let speed = if runs_normally { random.speed.0 } else { 0 };
-    let seed = *simulation.random_seed.get_or_insert_with(|| {
-        let world_seed = random.seed.as_deref().map_or(0, |seed| seed.0);
-        let key = dimension_key.map_or("", |key| key.as_str());
-        StreamSeed::new(world_seed as i64, key)
-    });
+    let runs_normally = random.runs_normally();
+    let speed = random.speed();
+    let seed = *simulation
+        .random_seed
+        .get_or_insert_with(|| random.stream_seed(dimension_key));
 
     let facts = WorldFacts::new(definitions);
     let config = kernel.config.0;
@@ -639,16 +669,8 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
     {
         publish_block_events(&out.delivered, streams, &mut outlets.changes);
     }
-    let world_seed = random.seed.as_deref().map_or(0, |seed| seed.0);
     for block in out.destroyed.iter().filter(|block| block.drops) {
-        let dropping = DroppingBlock {
-            at: block.pos,
-            state: block.state,
-            tool: None,
-            breaker: None,
-            tick: kernel.time.0.cast_unsigned(),
-            world_seed,
-        };
+        let dropping = random.dropping(block, kernel.time.0.cast_unsigned());
         let view = &volume.view;
         rules.drops(&dropping, |pos| view.block(pos).ok(), &mut simulation.drops);
         outlets.dropped.write(block.pos, simulation.drops.drain(..));
