@@ -9,7 +9,7 @@ use mcrs_minecraft_entity_animation::Rig;
 use mcrs_minecraft_entity_model::{
     BakedCube, BakedGeometry, BoneRecord, CuboidRecords, ModelRecord,
 };
-use mcrs_minecraft_render_controller::{LayerChoice, RenderControllers, matches_bone};
+use mcrs_minecraft_render_controller::{LayerChoice, RenderControllers};
 
 use crate::impostor_frame::{ImpostorFrames, entity_point};
 use crate::pose_program::{PoseProgram, PoseProgramError};
@@ -115,7 +115,7 @@ impl EntityLibrary {
         let mut library = Self::default();
         let mut baked: Vec<&BakedGeometry> = Vec::new();
         for source in sources.iter().take(MAX_DEFINITIONS) {
-            let layers = source.controllers.layers.len();
+            let layers = source.controllers.layer_count();
             if layers > MAX_LAYERS {
                 library.diagnostics.push(format!(
                     "{}: {layers} render controller layers; the entity passes draw the first {MAX_LAYERS}",
@@ -144,9 +144,7 @@ impl EntityLibrary {
         let mut palette: Vec<String> = Vec::new();
         for geometry in source.geometries.iter().flatten() {
             for bone in &geometry.bones {
-                let hideable = part_patterns(source.controllers)
-                    .any(|pattern| pattern != "*" && matches_bone(pattern, &bone.name));
-                if hideable
+                if source.controllers.hides_bone(&bone.name)
                     && !palette
                         .iter()
                         .any(|name| name.eq_ignore_ascii_case(&bone.name))
@@ -226,7 +224,7 @@ impl EntityLibrary {
             identifier: rig.identifier.clone(),
             first_model,
             models,
-            part_masks: part_masks(source.controllers, &palette),
+            part_masks: source.controllers.part_masks(&palette, HIDEABLE_ENTRIES),
             palette,
             expand_lanes: largest(cuboid_counts),
             max_bones: largest(bone_counts),
@@ -426,37 +424,6 @@ fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
         }
     }
     false
-}
-
-fn part_patterns(controllers: &RenderControllers) -> impl Iterator<Item = &str> {
-    controllers
-        .layers
-        .iter()
-        .flat_map(|layer| &layer.part_visibility)
-        .map(|(pattern, _)| pattern.as_str())
-}
-
-fn part_masks(controllers: &RenderControllers, palette: &[String]) -> Vec<Vec<u16>> {
-    let pattern_mask = |pattern: &str| {
-        let mut mask = 0u16;
-        for (index, name) in palette.iter().enumerate().take(HIDEABLE_ENTRIES) {
-            if matches_bone(pattern, name) {
-                mask |= 1 << index;
-            }
-        }
-        mask
-    };
-    controllers
-        .layers
-        .iter()
-        .map(|layer| {
-            layer
-                .part_visibility
-                .iter()
-                .map(|(pattern, _)| pattern_mask(pattern))
-                .collect()
-        })
-        .collect()
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ use mcrs_molang::{
     VariableLayout, Variables, string_hash,
 };
 
+use crate::bone_pattern::matches_bone;
 use crate::layer_choice::{LayerChoice, MAX_PART_PATTERNS, TextureChoice};
 use crate::render_controller_file::RenderControllerLibrary;
 use crate::render_query::RenderQuery;
@@ -21,7 +22,7 @@ pub struct CompiledLayer {
 
 #[derive(Clone, Debug)]
 pub struct RenderControllers {
-    pub layers: Vec<CompiledLayer>,
+    layers: Vec<CompiledLayer>,
     slots: Vec<Option<RenderQuery>>,
     layout: VariableLayout,
 }
@@ -131,6 +132,42 @@ impl RenderControllers {
             slots,
             layout,
         }
+    }
+
+    #[must_use]
+    pub fn layer_count(&self) -> usize {
+        self.layers.len()
+    }
+
+    #[must_use]
+    pub fn hides_bone(&self, bone: &str) -> bool {
+        self.layers
+            .iter()
+            .flat_map(|layer| &layer.part_visibility)
+            .any(|(pattern, _)| pattern != "*" && matches_bone(pattern, bone))
+    }
+
+    #[must_use]
+    pub fn part_masks(&self, palette: &[String], limit: usize) -> Vec<Vec<u16>> {
+        let pattern_mask = |pattern: &str| {
+            let mut mask = 0u16;
+            for (bit, name) in (0..u16::BITS).zip(palette.iter().take(limit)) {
+                if matches_bone(pattern, name) {
+                    mask |= 1 << bit;
+                }
+            }
+            mask
+        };
+        self.layers
+            .iter()
+            .map(|layer| {
+                layer
+                    .part_visibility
+                    .iter()
+                    .map(|(pattern, _)| pattern_mask(pattern))
+                    .collect()
+            })
+            .collect()
     }
 
     pub fn queries(&self) -> impl Iterator<Item = &RenderQuery> {
