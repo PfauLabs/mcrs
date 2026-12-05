@@ -140,9 +140,8 @@ pub fn run(args: &Args) -> anyhow::Result<RunReport> {
         bench.finish(&mut report, &[]);
         return Ok(report);
     }
-    bench.console = bench.answers_console();
-    report.console = bench.console;
-    if bench.console {
+    report.console = bench.check_console();
+    if report.console {
         report.settings = bench.set_up();
     }
     let joined = match args.client {
@@ -220,14 +219,14 @@ impl Bench<'_> {
             .map(|elapsed| round(elapsed.as_secs_f64()))
     }
 
-    fn answers_console(&mut self) -> bool {
+    fn check_console(&mut self) -> bool {
         let sent = Instant::now();
-        if self.server.send("time query gametime").is_err() {
-            return false;
-        }
-        self.server
-            .wait_for(sent, CONSOLE_TIMEOUT, probe::game_time)
-            .is_some()
+        self.console = self.server.send("time query gametime").is_ok()
+            && self
+                .server
+                .wait_for(sent, CONSOLE_TIMEOUT, probe::game_time)
+                .is_some();
+        self.console
     }
 
     fn answered(&mut self, line: &str) -> Answered {

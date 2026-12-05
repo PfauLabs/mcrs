@@ -51,7 +51,6 @@ field-leak mcrs_minecraft_mesh::scratch::Scratch::shade
 field-leak mcrs_minecraft_mesh::scratch::Scratch::sloped
 field-leak mcrs_minecraft_mesh::scratch::Scratch::smooth_light
 field-leak mcrs_minecraft_mesh::scratch::Scratch::used
-field-leak mcrs_minecraft_mob_bench::bench::run::Bench::console
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::animations
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::arrays
 field-leak mcrs_minecraft_model::atlas::SpriteRegistry::table
