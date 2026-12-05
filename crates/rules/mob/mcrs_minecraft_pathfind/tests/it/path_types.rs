@@ -123,136 +123,154 @@ fn block_types_read_the_floor_and_the_first_danger_in_visit_order() {
     }
 }
 
-#[test]
-#[expect(clippy::too_many_lines, reason = "one table of mob path type cases")]
-fn mob_types_apply_doors_rails_volume_costs_and_f32_cell_counts() {
-    #[derive(Clone)]
-    struct Case<'a> {
-        width: f32,
-        floor: PathType,
-        state: PathType,
-        extra: &'a [(BlockPos, PathType)],
-        flags: MobFlags,
-        mob_y: i32,
-        malus: MalusTable,
-        expected: PathType,
+#[derive(Clone)]
+struct MobCase<'a> {
+    width: f32,
+    floor: PathType,
+    state: PathType,
+    extra: &'a [(BlockPos, PathType)],
+    flags: MobFlags,
+    mob_y: i32,
+    malus: MalusTable,
+    expected: PathType,
+}
+
+impl Default for MobCase<'_> {
+    fn default() -> Self {
+        Self {
+            width: 0.6,
+            floor: PathType::Blocked,
+            state: PathType::Open,
+            extra: &[],
+            flags: MobFlags::default(),
+            mob_y: 1,
+            malus: MalusTable::default(),
+            expected: PathType::Walkable,
+        }
     }
-    let base = Case {
-        width: 0.6,
-        floor: PathType::Blocked,
-        state: PathType::Open,
-        extra: &[],
-        flags: MobFlags::default(),
-        mob_y: 1,
-        malus: MalusTable::default(),
-        expected: PathType::Walkable,
-    };
-    let wide = Case {
-        width: 1.2,
-        extra: &[(BlockPos::new(1, 0, 0), PathType::Fire)],
-        expected: PathType::BigMobsCloseToDanger,
-        ..base.clone()
-    };
-    let cases = [
-        Case {
+}
+
+impl MobCase<'_> {
+    fn check(self) {
+        let at = BlockPos::new(0, 1, 0);
+        let mut world = fixture::floor(0, SPECIAL.id(self.floor));
+        world.set(at, SPECIAL.id(self.state));
+        for &(at, kind) in self.extra {
+            world.set(at, SPECIAL.id(kind));
+        }
+        let mut mob = PathInputs::new(BlockPos::new(3, self.mob_y, 0), self.width, 1.95);
+        mob.flags = self.flags;
+        mob.malus = self.malus;
+        let region = SearchRegion::new(at, 16.0, 0..=16);
+        let mut scratch = PathScratch::default();
+        let mut queries =
+            PathQueries::new(&world, &SPECIAL.types, &mob, &region, &mut scratch).expect("queries");
+        assert_eq!(queries.mob_path_type(at), self.expected);
+    }
+}
+
+#[test]
+fn mob_types_keep_a_dangerous_floor_and_apply_doors_and_rails() {
+    for case in [
+        MobCase {
             floor: PathType::Fire,
             expected: PathType::Fire,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::DoorWoodClosed,
             expected: PathType::DoorWoodClosed,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::DoorWoodClosed,
             flags: MobFlags::default().union(MobFlags::OPEN_DOORS),
             expected: PathType::WalkableDoor,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::DoorWoodClosed,
             flags: MobFlags::OPEN_DOORS,
             expected: PathType::DoorWoodClosed,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::DoorOpen,
             flags: MobFlags::default().without(MobFlags::PASS_DOORS),
             expected: PathType::Blocked,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::DoorOpen,
             expected: PathType::DoorOpen,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::Rail,
             expected: PathType::UnpassableRail,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::Rail,
             extra: &[(BlockPos::new(3, 1, 0), PathType::Rail)],
             expected: PathType::Rail,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             state: PathType::Rail,
             mob_y: 2,
             extra: &[(BlockPos::new(3, 1, 0), PathType::Rail)],
             expected: PathType::Rail,
-            ..base.clone()
+            ..MobCase::default()
         },
+    ] {
+        case.check();
+    }
+}
+
+#[test]
+fn mob_types_apply_volume_costs_over_f32_cell_counts() {
+    let wide = MobCase {
+        width: 1.2,
+        extra: &[(BlockPos::new(1, 0, 0), PathType::Fire)],
+        expected: PathType::BigMobsCloseToDanger,
+        ..MobCase::default()
+    };
+    for case in [
         wide.clone(),
-        Case {
+        MobCase {
             width: 1.0_f32.next_down(),
             ..wide.clone()
         },
-        Case {
+        MobCase {
             width: 1.0_f32.next_down().next_down(),
             expected: PathType::FireInNeighbor,
             ..wide
         },
-        Case {
+        MobCase {
             width: 1.2,
             state: PathType::Water,
             extra: &[(BlockPos::new(1, 1, 0), PathType::Fire)],
             malus: MalusTable::new([(PathType::Fire, 8.0)]),
             expected: PathType::Fire,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             width: 1.2,
             state: PathType::PowderSnow,
             extra: &[(BlockPos::new(1, 1, 0), PathType::Fence)],
             expected: PathType::Fence,
-            ..base.clone()
+            ..MobCase::default()
         },
-        Case {
+        MobCase {
             width: 1.2,
             state: PathType::Leaves,
             extra: &[(BlockPos::new(1, 1, 0), PathType::PowderSnow)],
             expected: PathType::PowderSnow,
-            ..base
+            ..MobCase::default()
         },
-    ];
-    for case in cases {
-        let at = BlockPos::new(0, 1, 0);
-        let mut world = fixture::floor(0, SPECIAL.id(case.floor));
-        world.set(at, SPECIAL.id(case.state));
-        for &(at, kind) in case.extra {
-            world.set(at, SPECIAL.id(kind));
-        }
-        let mut mob = PathInputs::new(BlockPos::new(3, case.mob_y, 0), case.width, 1.95);
-        mob.flags = case.flags;
-        mob.malus = case.malus;
-        let region = SearchRegion::new(at, 16.0, 0..=16);
-        let mut scratch = PathScratch::default();
-        let mut queries =
-            PathQueries::new(&world, &SPECIAL.types, &mob, &region, &mut scratch).expect("queries");
-        assert_eq!(queries.mob_path_type(at), case.expected);
+    ] {
+        case.check();
     }
 }
 

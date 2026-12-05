@@ -180,165 +180,106 @@ fn nod_001_starts_choose_ground_air_corners_and_the_last_floatable_cell() {
     }
 }
 
-#[test]
-#[expect(clippy::too_many_lines, reason = "one table of ground neighbour cases")]
-fn nod_004_neighbours_preserve_order_and_obey_steps_fences_falls_and_corners() {
-    enum Terrain {
-        Flat,
-        Step(i32),
-        Sticky,
-        Fence,
-        Ledge(i32),
-        Corner,
-        Water,
-        Slab,
-    }
-    struct Case {
-        terrain: Terrain,
-        step: f32,
-        flags: MobFlags,
-        north: Option<i32>,
-    }
-    let cases = [
-        Case {
-            terrain: Terrain::Flat,
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: Some(1),
-        },
-        Case {
-            terrain: Terrain::Step(1),
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: Some(2),
-        },
-        Case {
-            terrain: Terrain::Step(2),
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: None,
-        },
-        Case {
-            terrain: Terrain::Step(2),
-            step: 2.0,
-            flags: MobFlags::default(),
-            north: Some(3),
-        },
-        Case {
-            terrain: Terrain::Step(2048),
-            step: 2048.0,
-            flags: MobFlags::default(),
-            north: Some(2049),
-        },
-        Case {
-            terrain: Terrain::Sticky,
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: None,
-        },
-        Case {
-            terrain: Terrain::Fence,
-            step: 1.5,
-            flags: MobFlags::default(),
-            north: None,
-        },
-        Case {
-            terrain: Terrain::Fence,
-            step: 1.5,
-            flags: MobFlags::default().union(MobFlags::WALK_OVER_FENCES),
-            north: Some(2),
-        },
-        Case {
-            terrain: Terrain::Ledge(3),
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: Some(1),
-        },
-        Case {
-            terrain: Terrain::Ledge(4),
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: None,
-        },
-        Case {
-            terrain: Terrain::Corner,
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: None,
-        },
-        Case {
-            terrain: Terrain::Water,
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: Some(1),
-        },
-        Case {
-            terrain: Terrain::Water,
-            step: 0.6,
-            flags: MobFlags::default().union(MobFlags::FLOAT),
-            north: Some(3),
-        },
-        Case {
-            terrain: Terrain::Slab,
-            step: 0.6,
-            flags: MobFlags::default(),
-            north: None,
-        },
-    ];
-    for case in cases {
+enum Terrain {
+    Flat,
+    Step(i32),
+    Sticky,
+    Fence,
+    Ledge(i32),
+    Corner,
+    Water,
+    Slab,
+}
+
+impl Terrain {
+    fn world(&self) -> TestWorld {
         let mut world = fixture::floor(0, BLOCKS.stone);
-        let mut inputs = mob(DVec3::new(0.5, 1.0, 0.5));
-        match case.terrain {
-            Terrain::Flat => {}
-            Terrain::Step(height) => world.fill(
+        match *self {
+            Self::Flat => {}
+            Self::Step(height) => world.fill(
                 BlockPos::new(0, 1, -1),
                 BlockPos::new(0, height, -1),
                 BLOCKS.stone,
             ),
-            Terrain::Sticky => {
+            Self::Sticky => {
                 world = TestWorld::new();
                 world.set(BlockPos::new(0, 0, 0), SPECIAL.id(PathType::Sticky));
                 world.set(BlockPos::new(0, 1, -1), SPECIAL.id(PathType::Blocked));
             }
-            Terrain::Fence => world.set(BlockPos::new(0, 1, -1), BLOCKS.fence),
-            Terrain::Ledge(height) => {
-                world.set(BlockPos::new(0, height, 0), BLOCKS.stone);
-                inputs = mob(DVec3::new(0.5, f64::from(height) + 1.0, 0.5));
-            }
-            Terrain::Corner => world.fill(
+            Self::Fence => world.set(BlockPos::new(0, 1, -1), BLOCKS.fence),
+            Self::Ledge(height) => world.set(BlockPos::new(0, height, 0), BLOCKS.stone),
+            Self::Corner => world.fill(
                 BlockPos::new(0, 1, -1),
                 BlockPos::new(0, 2, -1),
                 BLOCKS.stone,
             ),
-            Terrain::Water => {
+            Self::Water => {
                 world.fill(
                     BlockPos::new(0, 1, -1),
                     BlockPos::new(0, 3, -1),
                     BLOCKS.water,
                 );
                 world.set(BlockPos::new(0, 2, 0), BLOCKS.stone);
-                inputs = mob(DVec3::new(0.5, 3.0, 0.5));
             }
-            Terrain::Slab => {
+            Self::Slab => {
                 world.set(BlockPos::new(0, 0, 0), BLOCKS.bottom_slab);
                 world.set(BlockPos::new(0, 1, -1), BLOCKS.stone);
-                inputs = mob(DVec3::new(0.5, 0.5, 0.5));
             }
         }
-        let (tables, types): (&Tables, &PathTypeTable) = if matches!(case.terrain, Terrain::Sticky)
-        {
-            (&SPECIAL.tables, &SPECIAL.types)
+        world
+    }
+
+    fn mob_y(&self) -> f64 {
+        match *self {
+            Self::Ledge(height) => f64::from(height) + 1.0,
+            Self::Water => 3.0,
+            Self::Slab => 0.5,
+            _ => 1.0,
+        }
+    }
+
+    fn tables(&self) -> &'static Tables {
+        if matches!(self, Self::Sticky) {
+            &SPECIAL.tables
         } else {
-            (&TABLES, &TYPES)
-        };
-        world.build_masks(&tables.collision);
-        inputs.on_ground = true;
-        inputs.step_height = case.step;
-        inputs.path.flags = case.flags;
-        let max_y = match case.terrain {
-            Terrain::Step(height) => 319.max(height.saturating_add(2)),
+            &TABLES
+        }
+    }
+
+    fn types(&self) -> &'static PathTypeTable {
+        if matches!(self, Self::Sticky) {
+            &SPECIAL.types
+        } else {
+            &TYPES
+        }
+    }
+
+    fn max_y(&self) -> i32 {
+        match *self {
+            Self::Step(height) => 319.max(height.saturating_add(2)),
             _ => 319,
-        };
+        }
+    }
+}
+
+struct NeighbourCase {
+    terrain: Terrain,
+    step: f32,
+    flags: MobFlags,
+    north: Option<i32>,
+}
+
+impl NeighbourCase {
+    fn evaluate(self) -> Evaluation {
+        let mut world = self.terrain.world();
+        let tables = self.terrain.tables();
+        let types = self.terrain.types();
+        world.build_masks(&tables.collision);
+        let mut inputs = mob(DVec3::new(0.5, self.terrain.mob_y(), 0.5));
+        inputs.on_ground = true;
+        inputs.step_height = self.step;
+        inputs.path.flags = self.flags;
+        let max_y = self.terrain.max_y();
         let region = SearchRegion::new(inputs.path.block_position, 16.0, -64..=max_y);
         let result = if max_y > 319 {
             std::thread::Builder::new()
@@ -354,37 +295,153 @@ fn nod_004_neighbours_preserve_order_and_obey_steps_fences_falls_and_corners() {
             .neighbours
             .iter()
             .find(|node| node.position.x == 0 && node.position.z == -1);
-        assert_eq!(north.map(|node| node.position.y), case.north);
-        if matches!(case.terrain, Terrain::Flat) {
-            let positions = result
-                .neighbours
-                .iter()
-                .map(|node| node.position)
-                .collect::<Vec<_>>();
-            assert_eq!(
-                positions,
-                [
-                    (0, 1, -1),
-                    (1, 1, 0),
-                    (0, 1, 1),
-                    (-1, 1, 0),
-                    (1, 1, -1),
-                    (1, 1, 1),
-                    (-1, 1, 1),
-                    (-1, 1, -1)
-                ]
-                .map(BlockPos::from)
-            );
-        }
-        if matches!(case.terrain, Terrain::Corner) {
-            assert!(
-                !result
-                    .neighbours
-                    .iter()
-                    .any(|node| node.position == BlockPos::new(1, 1, -1))
-            );
-        }
+        assert_eq!(north.map(|node| node.position.y), self.north);
+        result
     }
+}
+
+#[test]
+fn nod_004_neighbours_on_flat_ground_keep_the_sides_then_the_corners_in_order() {
+    let result = NeighbourCase {
+        terrain: Terrain::Flat,
+        step: 0.6,
+        flags: MobFlags::default(),
+        north: Some(1),
+    }
+    .evaluate();
+    let positions = result
+        .neighbours
+        .iter()
+        .map(|node| node.position)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        positions,
+        [
+            (0, 1, -1),
+            (1, 1, 0),
+            (0, 1, 1),
+            (-1, 1, 0),
+            (1, 1, -1),
+            (1, 1, 1),
+            (-1, 1, 1),
+            (-1, 1, -1)
+        ]
+        .map(BlockPos::from)
+    );
+}
+
+#[test]
+fn nod_004_neighbours_climb_steps_up_to_the_step_height() {
+    for case in [
+        NeighbourCase {
+            terrain: Terrain::Step(1),
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: Some(2),
+        },
+        NeighbourCase {
+            terrain: Terrain::Step(2),
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: None,
+        },
+        NeighbourCase {
+            terrain: Terrain::Step(2),
+            step: 2.0,
+            flags: MobFlags::default(),
+            north: Some(3),
+        },
+        NeighbourCase {
+            terrain: Terrain::Step(2048),
+            step: 2048.0,
+            flags: MobFlags::default(),
+            north: Some(2049),
+        },
+    ] {
+        case.evaluate();
+    }
+}
+
+#[test]
+fn nod_004_neighbours_stop_at_sticky_floors_fences_and_slab_steps() {
+    for case in [
+        NeighbourCase {
+            terrain: Terrain::Sticky,
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: None,
+        },
+        NeighbourCase {
+            terrain: Terrain::Fence,
+            step: 1.5,
+            flags: MobFlags::default(),
+            north: None,
+        },
+        NeighbourCase {
+            terrain: Terrain::Fence,
+            step: 1.5,
+            flags: MobFlags::default().union(MobFlags::WALK_OVER_FENCES),
+            north: Some(2),
+        },
+        NeighbourCase {
+            terrain: Terrain::Slab,
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: None,
+        },
+    ] {
+        case.evaluate();
+    }
+}
+
+#[test]
+fn nod_004_neighbours_fall_from_ledges_within_the_fall_limit_and_float_in_water() {
+    for case in [
+        NeighbourCase {
+            terrain: Terrain::Ledge(3),
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: Some(1),
+        },
+        NeighbourCase {
+            terrain: Terrain::Ledge(4),
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: None,
+        },
+        NeighbourCase {
+            terrain: Terrain::Water,
+            step: 0.6,
+            flags: MobFlags::default(),
+            north: Some(1),
+        },
+        NeighbourCase {
+            terrain: Terrain::Water,
+            step: 0.6,
+            flags: MobFlags::default().union(MobFlags::FLOAT),
+            north: Some(3),
+        },
+    ] {
+        case.evaluate();
+    }
+}
+
+#[test]
+fn nod_004_neighbours_skip_a_corner_beside_a_wall() {
+    let result = NeighbourCase {
+        terrain: Terrain::Corner,
+        step: 0.6,
+        flags: MobFlags::default(),
+        north: None,
+    }
+    .evaluate();
+    assert!(
+        !result
+            .neighbours
+            .iter()
+            .any(|node| node.position == BlockPos::new(1, 1, -1)),
+        "a wall on one side of the corner blocks the diagonal"
+    );
 }
 
 #[test]
