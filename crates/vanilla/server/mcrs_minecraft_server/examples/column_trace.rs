@@ -87,12 +87,11 @@ impl Trace {
         });
     }
 
-    fn hold(&mut self, column: ColumnPos, light: &LightData<'_>) -> anyhow::Result<()> {
+    fn hold(&mut self, column: ColumnPos, light: LightData<'_>) -> anyhow::Result<()> {
         let light = unpack_light_data(light, OVERWORLD_ROWS)?;
         let rows = light
-            .sky
-            .iter()
-            .chain(&light.block)
+            .rows()
+            .flatten()
             .map(|row| match row {
                 RowLight::Filled(chunk) => chunk.0,
                 RowLight::Unchanged | RowLight::Empty => [0; ROW_BYTES],
@@ -102,13 +101,13 @@ impl Trace {
         Ok(())
     }
 
-    fn relight(&mut self, column: ColumnPos, light: &LightData<'_>) -> anyhow::Result<()> {
+    fn relight(&mut self, column: ColumnPos, light: LightData<'_>) -> anyhow::Result<()> {
         let update = unpack_light_data(light, OVERWORLD_ROWS)?;
         let Some(rows) = self.held.get_mut(&column) else {
             return Ok(());
         };
         let mut changed = false;
-        for (row, next) in rows.iter_mut().zip(update.sky.iter().chain(&update.block)) {
+        for (row, next) in rows.iter_mut().zip(update.rows().flatten()) {
             let next = match next {
                 RowLight::Unchanged => continue,
                 RowLight::Empty => [0; ROW_BYTES],
@@ -129,12 +128,12 @@ impl Trace {
         if packet.id == ClientboundLevelChunkWithLight::ID {
             let chunk = ClientboundLevelChunkWithLight::decode(body)?;
             self.push(chunk.pos, Kind::Column, tick, bot);
-            self.hold(chunk.pos, &chunk.light_data)?;
+            self.hold(chunk.pos, chunk.light_data)?;
         } else if packet.id == ClientboundLightUpdate::ID {
             let update = ClientboundLightUpdate::decode(body)?;
             let column = ColumnPos::new(update.x.0, update.z.0);
             self.push(column, Kind::Light, tick, bot);
-            self.relight(column, &update.light_data)?;
+            self.relight(column, update.light_data)?;
         } else if packet.id == ClientboundForgetLevelChunk::ID {
             let forget = ClientboundForgetLevelChunk::decode(body)?;
             self.push(ColumnPos::new(forget.x, forget.z), Kind::Forget, tick, bot);

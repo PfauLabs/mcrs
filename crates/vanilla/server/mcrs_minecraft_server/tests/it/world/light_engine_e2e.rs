@@ -276,10 +276,11 @@ fn a_torch_sends_one_delta_carrying_only_the_rows_it_changed() {
     };
     assert_eq!((x.0, z.0), (0, 0));
 
-    let rows = unpack_light_data(light_data, WIRE_ROWS).expect("the delta decodes");
+    let rows = unpack_light_data(light_data.clone(), WIRE_ROWS).expect("the delta decodes");
+    let block = |row: usize| rows.rows().nth(row).map(|[_, block]| block);
     let torch_row = wire_row(SectionPos::from(torch_at()).y);
-    match &rows.block[torch_row] {
-        RowLight::Filled(chunk) => {
+    match block(torch_row) {
+        Some(RowLight::Filled(chunk)) => {
             assert_eq!(nibble(chunk, 8, 8, 8), 14, "the torch cell");
             assert_eq!(nibble(chunk, 9, 8, 8), 13, "one step away");
             assert_eq!(nibble(chunk, 8, 8, 10), 12, "two steps away");
@@ -287,18 +288,18 @@ fn a_torch_sends_one_delta_carrying_only_the_rows_it_changed() {
         other => panic!("the torch's own section is not filled: {other:?}"),
     }
     assert_eq!(
-        rows.block[wire_row(10)],
-        RowLight::Unchanged,
+        block(wire_row(10)),
+        Some(RowLight::Unchanged),
         "a section the torch cannot reach"
     );
     assert_eq!(
-        rows.block[0],
-        RowLight::Unchanged,
+        block(0),
+        Some(RowLight::Unchanged),
         "a delta never synthesizes the padding rows"
     );
-    assert_eq!(rows.block[WIRE_ROWS - 1], RowLight::Unchanged);
+    assert_eq!(block(WIRE_ROWS - 1), Some(RowLight::Unchanged));
     assert!(
-        rows.sky.iter().all(|row| *row == RowLight::Unchanged),
+        rows.rows().all(|[sky, _]| sky == RowLight::Unchanged),
         "a torch changes no sky light"
     );
 }

@@ -252,8 +252,8 @@ fn capture_published(
     }
 }
 
-fn light_rows(light: &ColumnLight) -> impl Iterator<Item = &RowLight> {
-    light.sky.iter().chain(&light.block)
+fn light_rows(light: &ColumnLight) -> impl Iterator<Item = RowLight<'_>> {
+    light.rows().flatten()
 }
 
 fn light_updates_changing_nothing(rows: usize, published: &[PublishedColumn]) -> usize {
@@ -266,7 +266,7 @@ fn light_updates_changing_nothing(rows: usize, published: &[PublishedColumn]) ->
                 VarInt::decode(&mut packet).expect("the version starts with its packet id");
                 let chunk = ClientboundLevelChunkWithLight::decode(&mut packet)
                     .expect("the version is a chunk packet");
-                let light = unpack_light_data(&chunk.light_data, rows).expect("the light unpacks");
+                let light = unpack_light_data(chunk.light_data, rows).expect("the light unpacks");
                 let rows = light_rows(&light)
                     .map(|row| match row {
                         RowLight::Filled(chunk) => chunk.0,
@@ -276,7 +276,7 @@ fn light_updates_changing_nothing(rows: usize, published: &[PublishedColumn]) ->
                 held.insert(version.column, rows);
             }
             PublishedColumn::Light(column, data) => {
-                let update = unpack_light_data(data, rows).expect("the update unpacks");
+                let update = unpack_light_data(data.clone(), rows).expect("the update unpacks");
                 let Some(held) = held.get_mut(column) else {
                     continue;
                 };

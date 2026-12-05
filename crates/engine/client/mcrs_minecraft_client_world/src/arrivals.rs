@@ -210,7 +210,7 @@ pub(crate) fn on_level_chunk(
         };
         let column = Column::decode(
             &packet.chunk_data,
-            &packet.light_data,
+            packet.light_data,
             extent,
             block_state_count,
             biome_count,
@@ -233,7 +233,7 @@ pub(crate) fn on_light_update(
         return;
     };
     let pos = ColumnPos::new(update.x.0, update.z.0);
-    match unpack_light_data(&update.light_data, extent.sections + 2) {
+    match unpack_light_data(update.light_data, extent.sections + 2) {
         Ok(light) => arrivals.push(Arrival::Light(pos, light)),
         Err(error) => error!("light update for column {pos:?}: {error:#}"),
     }

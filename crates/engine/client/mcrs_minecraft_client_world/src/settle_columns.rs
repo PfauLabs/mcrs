@@ -188,10 +188,11 @@ mod tests {
     use bevy::math::IVec3;
     use bevy::tasks::AsyncComputeTaskPool;
     use mcrs_minecraft_chunk::LightStorage;
-    use mcrs_minecraft_protocol_game::chunk::LightChunk;
-    use mcrs_minecraft_protocol_game::light_codec::RowLight;
+    use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
+    use mcrs_minecraft_protocol_game::light_codec::unpack_light_data;
     use mcrs_minecraft_volume::LightVolume;
     use mcrs_voxel::{LocalPos, SectionPos};
+    use std::borrow::Cow;
 
     use super::*;
     use crate::arrivals::BlockChange;
@@ -343,16 +344,14 @@ mod tests {
     fn cbk_lgt_009_server_light_of_the_frame_wins_over_the_local_light() {
         let mut app = cave_app();
         server_sets(&mut app, BlockPos::new(5, 15, 5), AIR);
-        let rows = 4;
-        let mut sky: Vec<RowLight> = (0..rows).map(|_| RowLight::Unchanged).collect();
-        sky[1] = RowLight::Empty;
-        let block = (0..rows).map(|_| RowLight::Unchanged).collect();
+        let light = LightData {
+            empty_sky_light_mask: Cow::Owned(vec![1 << 1]),
+            ..Default::default()
+        };
+        let update = unpack_light_data(light, 4).expect("unpack");
         app.world_mut()
             .resource_mut::<Arrivals>()
-            .push(Arrival::Light(
-                ColumnPos::new(0, 0),
-                ColumnLight { sky, block },
-            ));
+            .push(Arrival::Light(ColumnPos::new(0, 0), update));
         app.update();
         assert_eq!(sky_and_block(&app, BlockPos::new(5, 14, 5)), (0, 0));
     }
@@ -401,19 +400,22 @@ mod tests {
 
     fn layer_light(chunk: LightChunk, block: bool) -> ColumnLight {
         let rows = 4;
-        let filled = || (0..rows).map(|_| RowLight::Filled(chunk)).collect();
-        let none = || (0..rows).map(|_| RowLight::Unchanged).collect();
-        if block {
-            ColumnLight {
-                sky: none(),
-                block: filled(),
+        let mask = Cow::Owned(vec![(1 << rows) - 1]);
+        let arrays = Cow::Owned(vec![chunk; rows]);
+        let light = if block {
+            LightData {
+                block_light_mask: mask,
+                block_light_arrays: arrays,
+                ..Default::default()
             }
         } else {
-            ColumnLight {
-                sky: filled(),
-                block: none(),
+            LightData {
+                sky_light_mask: mask,
+                sky_light_arrays: arrays,
+                ..Default::default()
             }
-        }
+        };
+        unpack_light_data(light, rows).expect("unpack")
     }
 
     const LAMP: BlockPos = BlockPos::new(5, 20, 5);
@@ -562,16 +564,9 @@ mod tests {
         let mut app = unlit_app(UnlitColumnLight::Block);
         arrive(&mut app, ColumnPos::new(0, 0), Some(lamp_a));
         arrive(&mut app, ColumnPos::new(1, 0), Some(lamp_b));
-        let rows = 4;
-        let unchanged = || (0..rows).map(|_| RowLight::Unchanged).collect::<Vec<_>>();
+        let update = unpack_light_data(LightData::default(), 4).expect("unpack");
         let mut arrivals = app.world_mut().resource_mut::<Arrivals>();
-        arrivals.push(Arrival::Light(
-            ColumnPos::new(0, 0),
-            ColumnLight {
-                sky: unchanged(),
-                block: unchanged(),
-            },
-        ));
+        arrivals.push(Arrival::Light(ColumnPos::new(0, 0), update));
         arrivals.push(Arrival::Forget(ColumnPos::new(9, 9)));
         app.update();
         assert_each_section_relit_once(&app);
@@ -725,12 +720,14 @@ mod tests {
             .insert(pos, column());
         app.update();
 
-        let rows = EXTENT.sections + 2;
-        let mut sky: Vec<RowLight> = (0..rows).map(|_| RowLight::Unchanged).collect();
-        sky[1] = RowLight::Filled(one_lit_cell(0, 15));
-        let block = (0..rows).map(|_| RowLight::Unchanged).collect();
+        let light = LightData {
+            sky_light_mask: Cow::Owned(vec![1 << 1]),
+            sky_light_arrays: Cow::Owned(vec![one_lit_cell(0, 15)]),
+            ..Default::default()
+        };
+        let update = unpack_light_data(light, EXTENT.sections + 2).expect("unpack");
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
-        store.relight(pos, &ColumnLight { sky, block });
+        store.relight(pos, &update);
         store.insert(pos, column());
         store.remove(pos);
         app.update();

@@ -269,28 +269,20 @@ fn light_rows_come_back_split_by_mask() {
         block_light_arrays: Cow::Borrowed(&[]),
     };
 
-    let light = unpack_light_data(&data, 4).expect("unpack");
+    let light = unpack_light_data(data.clone(), 4).expect("unpack");
+    let chunk = LightChunk([0x21; 2048]);
     assert_eq!(
-        light.sky,
+        light.rows().collect::<Vec<_>>(),
         vec![
-            RowLight::Empty,
-            RowLight::Unchanged,
-            RowLight::Filled(LightChunk([0x21; 2048])),
-            RowLight::Unchanged,
-        ]
-    );
-    assert_eq!(
-        light.block,
-        vec![
-            RowLight::Unchanged,
-            RowLight::Unchanged,
-            RowLight::Unchanged,
-            RowLight::Empty,
+            [RowLight::Empty, RowLight::Unchanged],
+            [RowLight::Unchanged, RowLight::Unchanged],
+            [RowLight::Filled(&chunk), RowLight::Unchanged],
+            [RowLight::Unchanged, RowLight::Empty],
         ]
     );
 
     assert!(
-        unpack_light_data(&data, 3).is_err(),
+        unpack_light_data(data.clone(), 3).is_err(),
         "a mask bit past the column must not be ignored"
     );
 
@@ -298,11 +290,11 @@ fn light_rows_come_back_split_by_mask() {
         sky_light_arrays: Cow::Borrowed(&[]),
         ..data.clone()
     };
-    assert!(unpack_light_data(&missing_payload, 4).is_err());
+    assert!(unpack_light_data(missing_payload, 4).is_err());
 
     let overlapping = LightData {
         empty_sky_light_mask: Cow::Owned(vec![0b0101]),
         ..data
     };
-    assert!(unpack_light_data(&overlapping, 4).is_err());
+    assert!(unpack_light_data(overlapping, 4).is_err());
 }

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use glam::DVec3;
 use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
@@ -5,9 +7,9 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{EntityLight, HostLight};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::chunk::LightChunk;
+use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundTeleportEntity;
-use mcrs_minecraft_protocol_game::light_codec::{ColumnLight, RowLight};
+use mcrs_minecraft_protocol_game::light_codec::unpack_light_data;
 use mcrs_minecraft_protocol_game::{ColumnPos, PositionFlags};
 
 use crate::{Client, add_entity};
@@ -21,20 +23,16 @@ fn unlit_store_at_origin() -> ColumnStore {
 }
 
 fn light_origin(store: &mut ColumnStore, lit: EntityLight) {
-    let row = |level: u8| {
-        vec![
-            RowLight::Unchanged,
-            RowLight::Filled(LightChunk([level | level << 4; 2048])),
-            RowLight::Unchanged,
-        ]
+    let row = |level: u8| Cow::Owned(vec![LightChunk([level | level << 4; 2048])]);
+    let light = LightData {
+        sky_light_mask: Cow::Owned(vec![1 << 1]),
+        block_light_mask: Cow::Owned(vec![1 << 1]),
+        sky_light_arrays: row(lit.sky),
+        block_light_arrays: row(lit.block),
+        ..Default::default()
     };
-    store.relight(
-        ColumnPos::new(0, 0),
-        &ColumnLight {
-            sky: row(lit.sky),
-            block: row(lit.block),
-        },
-    );
+    let update = unpack_light_data(light, 3).expect("unpack");
+    store.relight(ColumnPos::new(0, 0), &update);
 }
 
 fn store_lit_at_origin(lit: EntityLight) -> ColumnStore {

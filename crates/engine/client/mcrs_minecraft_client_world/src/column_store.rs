@@ -281,7 +281,7 @@ mod tests {
     use mcrs_minecraft_protocol_game::clientbound::{
         ClientboundLevelChunkWithLight, ClientboundLightUpdate,
     };
-    use mcrs_minecraft_protocol_game::light_codec::{RowLight, unpack_light_data};
+    use mcrs_minecraft_protocol_game::light_codec::unpack_light_data;
 
     use super::*;
     use crate::column::OPEN_SKY;
@@ -303,11 +303,13 @@ mod tests {
         store.drain_changes(&mut Vec::new());
         let remembered = Arc::downgrade(store.get(pos).expect("resident"));
 
-        let rows = EXTENT.sections + 2;
-        let mut sky: Vec<RowLight> = (0..rows).map(|_| RowLight::Unchanged).collect();
-        sky[1] = RowLight::Filled(one_lit_cell(0, 15));
-        let block = (0..rows).map(|_| RowLight::Unchanged).collect();
-        store.relight(pos, &ColumnLight { sky, block });
+        let light = LightData {
+            sky_light_mask: Cow::Owned(vec![1 << 1]),
+            sky_light_arrays: Cow::Owned(vec![one_lit_cell(0, 15)]),
+            ..Default::default()
+        };
+        let update = unpack_light_data(light, EXTENT.sections + 2).expect("unpack");
+        store.relight(pos, &update);
 
         assert_ne!(
             remembered.as_ptr(),
@@ -350,7 +352,7 @@ mod tests {
         store.enter(EXTENT);
         let column = Column::decode(
             &packet.chunk_data,
-            &packet.light_data,
+            packet.light_data,
             EXTENT,
             BLOCK_STATE_COUNT,
             BIOME_REGISTRY_LEN,
@@ -403,7 +405,7 @@ mod tests {
                 data: &blob,
                 ..Default::default()
             },
-            &LightData::default(),
+            LightData::default(),
             EXTENT,
             BLOCK_STATE_COUNT,
             biomes,
@@ -494,7 +496,7 @@ mod tests {
                 data: &blob,
                 ..Default::default()
             },
-            &light,
+            light,
             EXTENT,
             BLOCK_STATE_COUNT,
             BIOME_REGISTRY_LEN,
@@ -525,7 +527,7 @@ mod tests {
         let packet = ClientboundLightUpdate::decode(&mut reader).expect("decode packet");
         assert!(reader.is_empty(), "{} bytes left unread", reader.len());
         assert_eq!(ColumnPos::new(packet.x.0, packet.z.0), pos);
-        unpack_light_data(&packet.light_data, EXTENT.sections + 2).expect("unpack")
+        unpack_light_data(packet.light_data, EXTENT.sections + 2).expect("unpack")
     }
 
     #[test]

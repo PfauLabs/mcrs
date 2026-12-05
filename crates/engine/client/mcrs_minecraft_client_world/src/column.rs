@@ -93,7 +93,7 @@ impl Column {
 
     pub fn decode(
         data: &ChunkData<'_>,
-        light: &LightData<'_>,
+        light: LightData<'_>,
         extent: Extent,
         block_state_count: usize,
         biome_count: usize,
@@ -135,8 +135,7 @@ impl Column {
     pub(crate) fn relight(&mut self, update: &ColumnLight) -> Vec<i32> {
         let min_section_y = self.min_section_y;
         let mut touched = Vec::new();
-        let rows = update.sky.iter().zip(&update.block);
-        for (index, (row, (sky, block))) in self.light.iter_mut().zip(rows).enumerate() {
+        for (index, (row, [sky, block])) in self.light.iter_mut().zip(update.rows()).enumerate() {
             let out = if let Some(out) = row {
                 out
             } else {
@@ -289,7 +288,7 @@ fn expand<V: Hash + Eq + Copy + Default, const DIM: usize, T>(
     });
 }
 
-fn apply_layer(row: &RowLight, out: &mut [u8; SectionPos::VOLUME], shift: u32) {
+fn apply_layer(row: RowLight<'_>, out: &mut [u8; SectionPos::VOLUME], shift: u32) {
     match row {
         RowLight::Unchanged => {}
         RowLight::Empty => {

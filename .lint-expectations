@@ -7,7 +7,7 @@ clippy::disallowed_types 22
 clippy::excessive_nesting 13
 clippy::expect_used 31
 clippy::indexing_slicing 23
-clippy::large_enum_variant 4
+clippy::large_enum_variant 3
 clippy::len_without_is_empty 2
 clippy::panic 20
 clippy::self_named_constructors 1
