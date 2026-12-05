@@ -114,6 +114,20 @@ impl CollectScratch {
                 .filter_map(|&section| due_slot(queue, now, section_order(section))),
         );
     }
+
+    fn collect_in_section_order<T: TickKind>(
+        &mut self,
+        queue: &mut TickQueue<T>,
+        now: GameTick,
+        budget: usize,
+        out: &mut Vec<Collected<T>>,
+    ) {
+        self.slots.sort_unstable();
+        while out.len() < budget && !self.slots.is_empty() {
+            let len = collect_root(queue, now, &mut self.slots, out);
+            self.slots.truncate(len);
+        }
+    }
 }
 
 fn due_slot<T: TickKind>(queue: &TickQueue<T>, now: GameTick, order: SectionOrder) -> Option<Slot> {
@@ -180,11 +194,7 @@ impl OrderingPolicy for SemanticOrder {
         scratch: &mut CollectScratch,
         out: &mut Vec<Collected<T>>,
     ) {
-        scratch.slots.sort_unstable();
-        while out.len() < budget && !scratch.slots.is_empty() {
-            let len = collect_root(queue, now, &mut scratch.slots, out);
-            scratch.slots.truncate(len);
-        }
+        scratch.collect_in_section_order(queue, now, budget, out);
     }
 }
 

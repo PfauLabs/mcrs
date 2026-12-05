@@ -73,7 +73,6 @@ field-leak mcrs_minecraft_render_probe::Gpu::device
 field-leak mcrs_minecraft_render_probe::Gpu::queue
 field-leak mcrs_minecraft_render_probe::Gpu::timer
 field-leak mcrs_minecraft_replication::mob_tracker::MobTracker::latest
-field-leak mcrs_minecraft_simulation::policy::CollectScratch::slots
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers
 field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::band
