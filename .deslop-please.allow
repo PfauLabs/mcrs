@@ -9,7 +9,6 @@ field-leak mcrs_minecraft_client_widget::widget_list::WidgetList::offset
 field-leak mcrs_minecraft_command_engine::command_targets::CommandTargets::players
 field-leak mcrs_minecraft_creative_content::creative_content::CreativeContent::search_list
 field-leak mcrs_minecraft_creative_report::creative_report::CreativeReport::tabs
-field-leak mcrs_minecraft_entity_model::reader::Reader::diagnostics
 field-leak mcrs_minecraft_entity_render::figure_gpu::FigureGpu::binds
 field-leak mcrs_minecraft_entity_render::figure_gpu::FigureGpu::frame
 field-leak mcrs_minecraft_entity_render::figure_gpu::FigureGpu::pipelines

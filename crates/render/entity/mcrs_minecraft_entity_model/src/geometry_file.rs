@@ -52,11 +52,6 @@ impl FromStr for GeometryFile {
         let format: FormatVersion = version_text.parse().map_err(|_| unsupported())?;
         let shape = format.shape().ok_or_else(unsupported)?;
         let mut reader = Reader::new(format, shape);
-        if format > FormatVersion::NEWEST_KNOWN {
-            reader
-                .diagnostics
-                .push(Diagnostic::NewerFormat { version: format });
-        }
         let geometries = match shape {
             Shape::Current => reader.read_current(root)?,
             Shape::Legacy => reader.read_legacy(root),

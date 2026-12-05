@@ -17,10 +17,14 @@ pub(crate) struct Reader {
 
 impl Reader {
     pub(crate) fn new(format: FormatVersion, shape: Shape) -> Self {
+        let mut diagnostics = Vec::new();
+        if format > FormatVersion::NEWEST_KNOWN {
+            diagnostics.push(Diagnostic::NewerFormat { version: format });
+        }
         Self {
             format,
             shape,
-            diagnostics: Vec::new(),
+            diagnostics,
             logged_fields: Vec::new(),
             logged_material_instance: false,
             logged_cube_pivot: false,
