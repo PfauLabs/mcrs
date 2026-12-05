@@ -912,7 +912,7 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
     assert!(laddered.rungs() > 0, "the neighbours of the column feed it");
     for mut ctx in [alone, laddered] {
         let rungs = ctx.rungs();
-        ctx.router = None;
+        ctx.terrain = None;
         let mut end = InlineEnd::new(GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 1,

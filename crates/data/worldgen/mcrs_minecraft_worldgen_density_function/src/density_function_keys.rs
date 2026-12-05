@@ -46,26 +46,20 @@ pub const OVERWORLD_JAGGEDNESS: ResourceKey<'static, crate::DensityFunctionHolde
     ResourceKey::new(rl!("minecraft:overworld/jaggedness"));
 pub const OVERWORLD_OFFSET: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld/offset"));
-pub const OVERWORLD_ORE_VEIN_COPPER_DENSITY: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld/ore_vein/copper_density"));
+pub const OVERWORLD_ORE_VEIN_COPPER_DENSITY: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld/ore_vein/copper_density"));
 pub const OVERWORLD_ORE_VEIN_GAP: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld/ore_vein/gap"));
-pub const OVERWORLD_ORE_VEIN_IRON_DENSITY: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld/ore_vein/iron_density"));
+pub const OVERWORLD_ORE_VEIN_IRON_DENSITY: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld/ore_vein/iron_density"));
 pub const OVERWORLD_ORE_VEIN_MASK: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld/ore_vein/mask"));
 pub const OVERWORLD_ORE_VEIN_RICHNESS: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld/ore_vein/richness"));
 pub const OVERWORLD_ORE_VEIN_TOGGLE: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld/ore_vein/toggle"));
-pub const OVERWORLD_PRELIMINARY_SURFACE_LEVEL: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld/preliminary_surface_level"));
+pub const OVERWORLD_PRELIMINARY_SURFACE_LEVEL: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld/preliminary_surface_level"));
 pub const OVERWORLD_RIDGES: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld/ridges"));
 pub const OVERWORLD_RIDGES_FOLDED: ResourceKey<'static, crate::DensityFunctionHolder> =
@@ -84,14 +78,10 @@ pub const OVERWORLD_AMPLIFIED_DEPTH: ResourceKey<'static, crate::DensityFunction
     ResourceKey::new(rl!("minecraft:overworld_amplified/depth"));
 pub const OVERWORLD_AMPLIFIED_FACTOR: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld_amplified/factor"));
-pub const OVERWORLD_AMPLIFIED_FINAL_DENSITY: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_amplified/final_density"));
-pub const OVERWORLD_AMPLIFIED_JAGGEDNESS: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_amplified/jaggedness"));
+pub const OVERWORLD_AMPLIFIED_FINAL_DENSITY: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_amplified/final_density"));
+pub const OVERWORLD_AMPLIFIED_JAGGEDNESS: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_amplified/jaggedness"));
 pub const OVERWORLD_AMPLIFIED_OFFSET: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld_amplified/offset"));
 pub const OVERWORLD_AMPLIFIED_PRELIMINARY_SURFACE_LEVEL: ResourceKey<
@@ -100,34 +90,24 @@ pub const OVERWORLD_AMPLIFIED_PRELIMINARY_SURFACE_LEVEL: ResourceKey<
 > = ResourceKey::new(rl!(
     "minecraft:overworld_amplified/preliminary_surface_level"
 ));
-pub const OVERWORLD_AMPLIFIED_SLOPED_CHEESE: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_amplified/sloped_cheese"));
+pub const OVERWORLD_AMPLIFIED_SLOPED_CHEESE: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_amplified/sloped_cheese"));
 pub const OVERWORLD_LARGE_BIOMES_CHUNK_SURFACE_LEVEL: ResourceKey<
     'static,
     crate::DensityFunctionHolder,
 > = ResourceKey::new(rl!("minecraft:overworld_large_biomes/chunk_surface_level"));
-pub const OVERWORLD_LARGE_BIOMES_CONTINENTS: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/continents"));
+pub const OVERWORLD_LARGE_BIOMES_CONTINENTS: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/continents"));
 pub const OVERWORLD_LARGE_BIOMES_DEPTH: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld_large_biomes/depth"));
-pub const OVERWORLD_LARGE_BIOMES_EROSION: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/erosion"));
+pub const OVERWORLD_LARGE_BIOMES_EROSION: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/erosion"));
 pub const OVERWORLD_LARGE_BIOMES_FACTOR: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld_large_biomes/factor"));
-pub const OVERWORLD_LARGE_BIOMES_FINAL_DENSITY: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/final_density"));
-pub const OVERWORLD_LARGE_BIOMES_JAGGEDNESS: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/jaggedness"));
+pub const OVERWORLD_LARGE_BIOMES_FINAL_DENSITY: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/final_density"));
+pub const OVERWORLD_LARGE_BIOMES_JAGGEDNESS: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/jaggedness"));
 pub const OVERWORLD_LARGE_BIOMES_OFFSET: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:overworld_large_biomes/offset"));
 pub const OVERWORLD_LARGE_BIOMES_PRELIMINARY_SURFACE_LEVEL: ResourceKey<
@@ -136,18 +116,12 @@ pub const OVERWORLD_LARGE_BIOMES_PRELIMINARY_SURFACE_LEVEL: ResourceKey<
 > = ResourceKey::new(rl!(
     "minecraft:overworld_large_biomes/preliminary_surface_level"
 ));
-pub const OVERWORLD_LARGE_BIOMES_SLOPED_CHEESE: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/sloped_cheese"));
-pub const OVERWORLD_LARGE_BIOMES_TEMPERATURE: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/temperature"));
-pub const OVERWORLD_LARGE_BIOMES_VEGETATION: ResourceKey<
-    'static,
-    crate::DensityFunctionHolder,
-> = ResourceKey::new(rl!("minecraft:overworld_large_biomes/vegetation"));
+pub const OVERWORLD_LARGE_BIOMES_SLOPED_CHEESE: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/sloped_cheese"));
+pub const OVERWORLD_LARGE_BIOMES_TEMPERATURE: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/temperature"));
+pub const OVERWORLD_LARGE_BIOMES_VEGETATION: ResourceKey<'static, crate::DensityFunctionHolder> =
+    ResourceKey::new(rl!("minecraft:overworld_large_biomes/vegetation"));
 pub const SHIFT_X: ResourceKey<'static, crate::DensityFunctionHolder> =
     ResourceKey::new(rl!("minecraft:shift_x"));
 pub const SHIFT_Z: ResourceKey<'static, crate::DensityFunctionHolder> =
