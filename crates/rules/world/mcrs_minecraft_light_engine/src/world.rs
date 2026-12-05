@@ -60,6 +60,8 @@ pub struct SkyFloor {
 }
 
 impl SkyFloor {
+    pub const NO_SOURCES: i32 = i32::MAX;
+
     pub(crate) fn new(default_y: i32) -> Self {
         Self {
             lowest_source_y: Box::new([default_y; SectionPos::AREA]),
@@ -75,7 +77,7 @@ impl SkyFloor {
         self.lowest_source_y
             .get(Self::index(column))
             .copied()
-            .unwrap_or(LightWorld::NO_SKY_SOURCES)
+            .unwrap_or(Self::NO_SOURCES)
     }
 
     pub fn is_source(&self, x: i32, y: i32, z: i32) -> bool {
@@ -145,8 +147,6 @@ pub struct LightWorld {
 }
 
 impl LightWorld {
-    pub const NO_SKY_SOURCES: i32 = i32::MAX;
-
     pub fn new(registry: Arc<LightRegistry>, bounds: LightBounds) -> Self {
         Self {
             registry,
@@ -254,7 +254,7 @@ impl LightWorld {
     pub fn sky_floor(&self, column: BlockColumn) -> i32 {
         match self.sky_floors.get(&column.section_column()) {
             Some(floor) => floor.get(column),
-            None => Self::NO_SKY_SOURCES,
+            None => SkyFloor::NO_SOURCES,
         }
     }
 
@@ -264,7 +264,7 @@ impl LightWorld {
 
     pub(crate) fn rescan_sky_floor(&mut self, column: BlockColumn) -> (i32, i32) {
         if !self.sky {
-            return (Self::NO_SKY_SOURCES, Self::NO_SKY_SOURCES);
+            return (SkyFloor::NO_SOURCES, SkyFloor::NO_SOURCES);
         }
         let previous = self.sky_floor(column);
         let section_column = column.section_column();
@@ -306,7 +306,7 @@ impl LightWorld {
                 surfaces,
             );
             floors.set(column, floor);
-            let previous = published.map_or(Self::NO_SKY_SOURCES, |f| f.get(column));
+            let previous = published.map_or(SkyFloor::NO_SOURCES, |f| f.get(column));
             lowered_only &= floor <= previous;
             if let Some((low, high)) = self.bounds.sky_flip_span(previous, floor) {
                 moved = Some(match moved {
