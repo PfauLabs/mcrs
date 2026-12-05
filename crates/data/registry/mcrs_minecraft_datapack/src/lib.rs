@@ -3,6 +3,7 @@
 mod diagnostic;
 mod filter;
 mod json;
+mod lenient;
 mod metadata;
 mod pack;
 mod pack_conflict;

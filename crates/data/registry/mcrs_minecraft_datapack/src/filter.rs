@@ -1,7 +1,7 @@
 use fancy_regex::Regex;
 use serde::Deserialize;
 
-use crate::metadata::Lenient;
+use crate::lenient::Lenient;
 
 #[derive(Debug)]
 pub(crate) struct Filter {

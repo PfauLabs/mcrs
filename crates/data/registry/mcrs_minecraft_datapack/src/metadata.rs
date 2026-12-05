@@ -8,6 +8,7 @@ use serde::{Deserialize, Deserializer};
 use crate::PackDiagnostic;
 use crate::filter::FilterSection;
 use crate::json::read_json;
+use crate::lenient::Lenient;
 
 const LAST_LEGACY_FORMAT: u32 = 81;
 
@@ -19,23 +20,6 @@ fn current() -> Format {
         VERSION.pack_version.data_major,
         VERSION.pack_version.data_minor,
     )
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(crate) enum Lenient<T> {
-    Valid(T),
-    Invalid(IgnoredAny),
-}
-
-impl<T> Lenient<T> {
-    fn get<'a>(field: &'a Option<Lenient<T>>, name: &str) -> Result<Option<&'a T>, String> {
-        match field {
-            None => Ok(None),
-            Some(Lenient::Valid(value)) => Ok(Some(value)),
-            Some(Lenient::Invalid(_)) => Err(format!("{name} is malformed")),
-        }
-    }
 }
 
 pub(crate) struct Metadata {
