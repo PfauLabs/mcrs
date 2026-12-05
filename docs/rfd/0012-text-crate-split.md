@@ -151,6 +151,11 @@ The maintainer decided these points after the objections review.
 8. **`Style` and `ResolvedStyle` get no default for `T`.** The skeleton of the review confirms
    that a default `T = Text<I>` makes `style` use `text`, and that edge closes a cycle
    (objection 6). This closes open question 3.
+9. **`is_allowed_chat_character` lives in `mcrs_minecraft_text_event`.** The function moves to a
+   lower crate only when a crate below needs it. This closes open question 1.
+10. **Step 3a removes `pub use mcrs_minecraft_text::*` from `mcrs_minecraft_protocol_game::text`.**
+    The `Text` alias stays at that one path. Each other item has one public path, the path of
+    its own crate (objection 8). This closes open question 2.
 
 ## Proposal
 
@@ -257,7 +262,7 @@ code owner, so a step may touch more than one crate group.
    ties from `text` to `into_text` and from `text_node` to `text`. If the tool still reports one
    of them, put its line back, stop and report the finding to the maintainer.
 
-   Step 3a, proposed: in `mcrs_minecraft_protocol_game`, remove `pub use mcrs_minecraft_text::*`
+   Step 3a: in `mcrs_minecraft_protocol_game`, remove `pub use mcrs_minecraft_text::*`
    from `text.rs` and `pub use text::Text` from `lib.rs`. The alias stays at one path,
    `mcrs_minecraft_protocol_game::text::Text`, and the 25 files keep their import of it. Each
    other item that a file imports through the glob comes from `mcrs_minecraft_text`. Steps 4
@@ -422,10 +427,9 @@ decided determinations 6 to 8.
    the glob in its own commit before step 4, so that steps 4 and 5 rewrite one import path.
    Keep the alias at one path.
 
-   Answer: it stands until the maintainer decides. The author proposes migration step 3a. It
-   removes the glob and the unused re-export in `lib.rs`. The alias stays at
+   Answer: the maintainer decided it (determination 10). Migration step 3a removes the glob and the unused re-export in `lib.rs`. The alias stays at
    `mcrs_minecraft_protocol_game::text::Text`, and its 25 files keep that import. Open question
-   2 points at step 3a.
+   2 is closed.
 
 9. **`ContentField` is a second name for a step of the error path.** `TextMap::at` takes a
    `&'static str` and `TextMap::at_index` takes an index. The content crate cannot call
@@ -462,18 +466,12 @@ build.
 
 ## Open questions
 
-1. Where does `is_allowed_chat_character` live? It checks one character of chat input and names
-   no text type. The proposal puts it in the event crate. `mcrs_minecraft_core` is the other
-   candidate. Its two callers are `mcrs_minecraft_chat_server` and
-   `mcrs_minecraft_command_engine`.
-2. What happens to `pub use mcrs_minecraft_text::*` in `mcrs_minecraft_protocol_game::text`?
-   Proposed: migration step 3a removes it before step 4, and the alias `Text` stays at
-   `mcrs_minecraft_protocol_game::text::Text` (objection 8). The maintainer has not decided
-   this point.
+1. Closed by determination 9: `is_allowed_chat_character` lives in `mcrs_minecraft_text_event`.
+2. Closed by determination 10: step 3a removes the glob and keeps the `Text` alias at one path.
 3. Closed by determination 8: `Style` and `ResolvedStyle` get no default for `T`.
 
 ## Status
 
 2026-12-05: this revision changes the proposal after the objections review. RFD 1 says that a change to the
 proposal after the review pass needs a new pass. A second agent that did not write this RFD
-reads it again before the maintainer closes open questions 1 and 2.
+reads it again. All open questions are closed.
