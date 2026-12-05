@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use crate::native::{
     FIRST_BACKOFF, WORKERS, candidates, download, download_dir, home, locate, read_counting,
 };
-use crate::{Directory, Progress, RELEASE, Release, verify};
+use crate::{Directory, Progress, RELEASE, Release, VanillaDataError, verify};
 
 const DATA: &str = "data/minecraft/";
 const VERSION: &str = "version.json";
@@ -19,32 +19,6 @@ pub enum ClientJar {
     At(PathBuf),
     Installed,
     InstalledOrDownloaded,
-}
-
-#[derive(Debug, thiserror::Error)]
-#[non_exhaustive]
-pub enum VanillaDataError {
-    #[error("the system names no cache directory for the vanilla data pack")]
-    NoCacheDir,
-    #[error("the system names no home for the launcher directory a download goes to")]
-    NoLauncherDir,
-    #[error("{} is not the client jar of {id}", path.display())]
-    NotTheRelease { path: PathBuf, id: &'static str },
-    #[error("no launcher has installed the client jar of {id}")]
-    NotInstalled { id: &'static str },
-    #[error("the client jar is not a readable zip: {0}")]
-    MalformedJar(String),
-    #[error("the client jar holds no version.json")]
-    NoVersionFile,
-    #[error("the client jar entry {name} is not a plain relative path")]
-    UnsafeEntry { name: String },
-    #[error("a download worker thread did not start: {0}")]
-    Worker(std::io::Error),
-    #[error("{}: {source}", path.display())]
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
 }
 
 fn io(path: &Path) -> impl FnOnce(std::io::Error) -> VanillaDataError + '_ {

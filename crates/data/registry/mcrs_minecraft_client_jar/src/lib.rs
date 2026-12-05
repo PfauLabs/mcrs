@@ -25,6 +25,8 @@ mod native;
 mod schedule;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod test_data_error;
+#[cfg(not(target_family = "wasm"))]
+mod vanilla_data_error;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 mod vanilla_dir;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
@@ -34,13 +36,15 @@ mod web;
 
 pub use asset_object::{AssetObject, INDEX_OBJECTS, OBJECTS};
 #[cfg(not(target_family = "wasm"))]
-pub use data::{ClientJar, VanillaDataError, vanilla_data};
+pub use data::{ClientJar, vanilla_data};
 pub use fonts::{FontHint, font_files};
 pub use index_layer::{IndexLayer, ObjectFailure};
 #[cfg(not(target_family = "wasm"))]
 pub use native::*;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use test_data_error::TestDataError;
+#[cfg(not(target_family = "wasm"))]
+pub use vanilla_data_error::VanillaDataError;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use vanilla_dir::vanilla_dir;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]

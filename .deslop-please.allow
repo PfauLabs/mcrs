@@ -126,7 +126,6 @@ long-file crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.
 module-cycle mcrs_command::argument,mcrs_command::parse
 module-cycle mcrs_command::error,mcrs_command::reader
 module-cycle mcrs_minecraft_client_gui::container_draw,mcrs_minecraft_client_gui::creative_search_index,mcrs_minecraft_client_gui::creative_tab_content,mcrs_minecraft_client_gui::menu_item_tooltip,mcrs_minecraft_client_gui::menu_screen_kind
-module-cycle mcrs_minecraft_client_jar::data,mcrs_minecraft_client_jar::native
 module-cycle mcrs_minecraft_client_widget::tab,mcrs_minecraft_client_widget::tab_bar,mcrs_minecraft_client_widget::widget,mcrs_minecraft_client_widget::widget_kind
 module-cycle mcrs_minecraft_client_widget::widgets,mcrs_minecraft_client_widget::widgets_draw,mcrs_minecraft_client_widget::widgets_edit,mcrs_minecraft_client_widget::widgets_focus
 module-cycle mcrs_minecraft_command::permission,mcrs_minecraft_command::source
