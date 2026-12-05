@@ -68,13 +68,13 @@ pub(crate) struct ImpostorAtlas {
     layers: u32,
     used: u32,
     max_layers: u32,
-    pub(crate) pairs: Buffer,
+    pairs: Buffer,
     rest_bones: Buffer,
     seen: HashSet<(u16, u16)>,
     noted: Vec<Pair>,
     skin_variants: Range<u16>,
     images: BindGroup,
-    pub(crate) covers: Buffer,
+    covers: Buffer,
     cover: wgpu::ComputePipeline,
 }
 
@@ -165,6 +165,14 @@ impl ImpostorAtlas {
                 cache: None,
             }),
         }
+    }
+
+    pub(crate) fn pairs_binding(&self) -> BindingResource<'_> {
+        self.pairs.as_entire_binding()
+    }
+
+    pub(crate) fn covers_binding(&self) -> BindingResource<'_> {
+        self.covers.as_entire_binding()
     }
 
     fn encode_cover(&self, device: &Device, encoder: &mut CommandEncoder, layer: u32) {
