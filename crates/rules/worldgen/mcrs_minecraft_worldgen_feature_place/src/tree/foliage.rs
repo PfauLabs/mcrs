@@ -325,7 +325,7 @@ impl Foliage {
                         - rng.next_i32_bound(site.foliage_height),
                     rng.next_i32_bound(site.leaf_radius) - rng.next_i32_bound(site.leaf_radius),
                 );
-            self.try_place_leaf(cx, rng, at);
+            cx.try_place_leaf(rng, at);
         }
     }
 
@@ -428,7 +428,7 @@ impl Foliage {
         for dx in -current_radius..=current_radius + offset {
             for dz in -current_radius..=current_radius + offset {
                 if !self.should_skip_location_signed(rng, dx, y, dz, current_radius, double_trunk) {
-                    self.try_place_leaf(cx, rng, origin + IVec3::new(dx, y, dz));
+                    cx.try_place_leaf(rng, origin + IVec3::new(dx, y, dz));
                 }
             }
         }
@@ -581,21 +581,6 @@ impl Foliage {
             FoliagePlacer::Poplar { .. } => false,
         }
     }
-    fn try_place_leaf<W: WorldGenVolume>(
-        &self,
-        cx: &mut TreeContext<'_, W>,
-        rng: &mut WorldgenRandom,
-        at: BlockPos,
-    ) -> bool {
-        if cx.is_persistent(at) || !cx.is_valid_tree_pos(at) {
-            return false;
-        }
-        let state = cx.foliage_provider.state(cx.volume, rng, at);
-        let state = cx.states.with_waterlogged(state, cx.is_water_source(at));
-        cx.set_leaf(at, state);
-        true
-    }
-
     fn try_place_extension<W: WorldGenVolume>(
         &self,
         cx: &mut TreeContext<'_, W>,
@@ -610,7 +595,7 @@ impl Foliage {
         if rng.next_f32() > chance {
             return false;
         }
-        self.try_place_leaf(cx, rng, at)
+        cx.try_place_leaf(rng, at)
     }
 
     fn poplar_row<W: WorldGenVolume>(
@@ -656,7 +641,7 @@ impl Foliage {
                     )
                 };
                 if !skip {
-                    self.try_place_leaf(cx, rng, origin + IVec3::new(dx, y, dz));
+                    cx.try_place_leaf(rng, origin + IVec3::new(dx, y, dz));
                 }
             }
         }
@@ -697,15 +682,8 @@ impl Foliage {
                 {
                     continue;
                 }
-                let at = origin + IVec3::new(dx, y, dz);
-                let leaf = cx.foliage_provider.state(cx.volume, rng, at);
-                if cx.get(at) != leaf {
-                    continue;
-                }
-                let log = cx.trunk_provider.state(cx.volume, rng, at);
                 let axis = if abs_dz == 0 { Axis::X } else { Axis::Z };
-                let log = cx.states.with_axis(log, axis);
-                cx.set_leaf(at, log);
+                cx.replace_leaf_with_log(rng, origin + IVec3::new(dx, y, dz), axis);
             }
         }
     }

@@ -1,5 +1,4 @@
 use glam::IVec3;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -141,36 +140,23 @@ impl MangroveRoots {
         written: &mut Vec<BlockPos>,
     ) {
         if cx.holds(&self.muddy_roots_in, pos) {
-            let state = self.muddy_roots_provider.state(cx.volume, rng, pos);
-            self.set(cx, written, pos, state);
+            cx.place_root(&self.muddy_roots_provider, rng, pos);
+            written.push(pos);
             return;
         }
         if !self.can_place_root(cx, pos) {
             return;
         }
-        let state = self.root_provider.state(cx.volume, rng, pos);
-        self.set(cx, written, pos, state);
+        cx.place_root(&self.root_provider, rng, pos);
+        written.push(pos);
         let Some(above) = &self.above_root_placement else {
             return;
         };
         let up = pos + IVec3::Y;
-        if rng.next_f32() < above.chance && cx.volume.is_air(up) {
-            let state = above.provider.state(cx.volume, rng, up);
-            self.set(cx, written, up, state);
+        if rng.next_f32() < above.chance && cx.is_air(up) {
+            cx.place_root(&above.provider, rng, up);
+            written.push(up);
         }
-    }
-
-    fn set<W: WorldGenVolume>(
-        &self,
-        cx: &mut TreeContext<'_, W>,
-        written: &mut Vec<BlockPos>,
-        pos: BlockPos,
-        state: VoxelId,
-    ) {
-        let wet = cx.holds(&cx.volume.world().water_fluid, pos);
-        let state = cx.states.with_waterlogged(state, wet);
-        written.push(pos);
-        cx.volume.set(pos, state);
     }
 }
 
@@ -184,6 +170,7 @@ mod tests {
     use super::*;
     use crate::tree::provider::fake::{AIR, FakeVolume};
     use crate::tree::trunk::TreeStates;
+    use mcrs_minecraft_chunk::VoxelId;
     use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 
     const MUD: VoxelId = VoxelId(1);

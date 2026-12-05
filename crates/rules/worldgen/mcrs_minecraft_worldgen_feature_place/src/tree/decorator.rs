@@ -168,45 +168,14 @@ impl CompiledTreeDecorator {
         rng: &mut WorldgenRandom,
     ) {
         match &self.0 {
-            TreeDecorator::TrunkVine {} => {
-                for index in 0..ctx.logs.len() {
-                    let Some(&pos) = ctx.logs.get(index) else {
-                        break;
-                    };
-                    for side in VINE_SIDES {
-                        if rng.next_i32_bound(3) <= 0 {
-                            continue;
-                        }
-                        let at = pos + side.normal();
-                        if ctx.is_air(at) {
-                            ctx.place_vine(at, side.opposite());
-                        }
-                    }
-                }
-            }
-            TreeDecorator::LeaveVine { probability } => {
-                for index in 0..ctx.leaves.len() {
-                    let Some(&pos) = ctx.leaves.get(index) else {
-                        break;
-                    };
-                    for side in VINE_SIDES {
-                        if rng.next_f32() >= probability.0 as f32 {
-                            continue;
-                        }
-                        let at = pos + side.normal();
-                        if ctx.is_air(at) {
-                            hang_vine(ctx, at, side.opposite());
-                        }
-                    }
-                }
-            }
+            TreeDecorator::TrunkVine {} => ctx.place_trunk_vines(rng),
+            TreeDecorator::LeaveVine { probability } => ctx.place_leave_vines(rng, probability),
             TreeDecorator::PaleMoss {
                 leaves_probability,
                 trunk_probability,
                 ground_probability,
             } => {
-                place_pale_moss(
-                    ctx,
+                ctx.place_pale_moss(
                     rng,
                     leaves_probability,
                     trunk_probability,
@@ -214,17 +183,17 @@ impl CompiledTreeDecorator {
                 );
             }
             TreeDecorator::CreakingHeart { probability } => {
-                place_creaking_heart(ctx, rng, probability);
+                ctx.place_creaking_heart(rng, probability);
             }
             TreeDecorator::Cocoa { probability } => {
-                place_cocoa(ctx, rng, probability);
+                ctx.place_cocoa(rng, probability);
             }
             TreeDecorator::ShelfMushroom { probability } => {
-                place_shelf_mushrooms(ctx, rng, probability);
+                ctx.place_shelf_mushrooms(rng, probability);
             }
-            TreeDecorator::Beehive { probability } => place_beehive(ctx, rng, probability.0 as f32),
+            TreeDecorator::Beehive { probability } => ctx.place_beehive(rng, probability.0 as f32),
             TreeDecorator::AlterGround { provider } => {
-                alter_ground(ctx, rng, provider);
+                ctx.alter_ground(rng, provider);
             }
             TreeDecorator::AttachedToLeaves {
                 probability,
@@ -234,8 +203,7 @@ impl CompiledTreeDecorator {
                 required_empty_blocks,
                 directions,
             } => {
-                attach_to_leaves(
-                    ctx,
+                ctx.attach_to_leaves(
                     rng,
                     probability,
                     provider,
@@ -250,14 +218,14 @@ impl CompiledTreeDecorator {
                 height,
                 block_state_provider: provider,
             } => {
-                place_on_ground(ctx, rng, provider, tries.0, [radius.0, height.0]);
+                ctx.place_on_ground(rng, provider, tries.0, [radius.0, height.0]);
             }
             TreeDecorator::AttachedToLogs {
                 probability,
                 block_provider: provider,
                 directions,
             } => {
-                attach_to_logs(ctx, rng, probability, provider, directions);
+                ctx.attach_to_logs(rng, probability, provider, directions);
             }
         }
     }
@@ -277,163 +245,6 @@ fn by_horizontal<T: Copy>(by_side: &[T; 4], side: Direction) -> Option<T> {
         .find_map(|(each, &value)| (*each == side).then_some(value))
 }
 
-fn hang_vine<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    pos: BlockPos,
-    side: Direction,
-) {
-    ctx.place_vine(pos, side);
-    let mut cursor = pos + IVec3::NEG_Y;
-    let mut left = 4;
-    while left > 0 && ctx.is_air(cursor) {
-        ctx.place_vine(cursor, side);
-        cursor += IVec3::NEG_Y;
-        left -= 1;
-    }
-}
-
-fn place_pale_moss<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    leaves_probability: &UnitFloat,
-    trunk_probability: &UnitFloat,
-    ground_probability: &UnitFloat,
-) {
-    let shuffled = shuffled(&ctx.logs, rng);
-    let Some(ground_origin) = shuffled.iter().min_by_key(|pos| pos.y).copied() else {
-        return;
-    };
-    if rng.next_f32() < ground_probability.0 as f32 {
-        ctx.sink
-            .moss_patch(ctx.volume, rng, ground_origin + IVec3::Y);
-    }
-    for index in 0..ctx.logs.len() {
-        let Some(&pos) = ctx.logs.get(index) else {
-            break;
-        };
-        if rng.next_f32() < trunk_probability.0 as f32 {
-            let below = pos + IVec3::NEG_Y;
-            if ctx.is_air(below) {
-                hang_moss(ctx, below, rng);
-            }
-        }
-    }
-    for index in 0..ctx.leaves.len() {
-        let Some(&pos) = ctx.leaves.get(index) else {
-            break;
-        };
-        if rng.next_f32() < leaves_probability.0 as f32 {
-            let below = pos + IVec3::NEG_Y;
-            if ctx.is_air(below) {
-                hang_moss(ctx, below, rng);
-            }
-        }
-    }
-}
-
-fn place_cocoa<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    probability: &UnitFloat,
-) {
-    if rng.next_f32() >= probability.0 as f32 {
-        return;
-    }
-    let Some(base_y) = ctx.logs.first().map(|log| log.y) else {
-        return;
-    };
-    let cocoa = &ctx.tables.palette.cocoa;
-    for index in 0..ctx.logs.len() {
-        let Some(&pos) = ctx.logs.get(index) else {
-            break;
-        };
-        if pos.y - base_y > 2 {
-            continue;
-        }
-        for side in Direction::HORIZONTAL {
-            if rng.next_f32() <= 0.25 {
-                let at = pos + side.opposite().normal();
-                if ctx.is_air(at) {
-                    let age = rng.next_i32_bound(3) as usize;
-                    if let Some(state) = cocoa
-                        .get(age)
-                        .and_then(|by_side| by_horizontal(by_side, side))
-                    {
-                        ctx.set(at, state);
-                    }
-                }
-            }
-        }
-    }
-}
-
-fn alter_ground<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    provider: &StateProvider,
-) {
-    let ground = ctx.lowest_trunk_or_root();
-    let Some(first) = ground.first().copied() else {
-        return;
-    };
-    for pos in ground.iter().filter(|pos| pos.y == first.y) {
-        let pos = *pos;
-        for offset in [(-1, -1), (2, -1), (-1, 2), (2, 2)] {
-            place_circle(ctx, provider, rng, pos + IVec3::new(offset.0, 0, offset.1));
-        }
-        for _ in 0..5 {
-            let placement = rng.next_i32_bound(64);
-            let (x, z) = (placement % 8, placement / 8);
-            if x == 0 || x == 7 || z == 0 || z == 7 {
-                place_circle(ctx, provider, rng, pos + IVec3::new(-3 + x, 0, -3 + z));
-            }
-        }
-    }
-}
-
-fn place_on_ground<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    provider: &StateProvider,
-    tries: i32,
-    [radius, height]: [i32; 2],
-) {
-    let ground = ctx.lowest_trunk_or_root();
-    let Some(first) = ground.first().copied() else {
-        return;
-    };
-    let (mut min_x, mut max_x) = (first.x, first.x);
-    let (mut min_z, mut max_z) = (first.z, first.z);
-    for pos in ground.iter().filter(|pos| pos.y == first.y) {
-        min_x = min_x.min(pos.x);
-        max_x = max_x.max(pos.x);
-        min_z = min_z.min(pos.z);
-        max_z = max_z.max(pos.z);
-    }
-    let (min, max) = (
-        BlockPos::new(min_x - radius, first.y - height, min_z - radius),
-        BlockPos::new(max_x + radius, first.y + height, max_z + radius),
-    );
-    for _ in 0..tries {
-        let pos = BlockPos::new(
-            rng.next_int_between_inclusive(min.x, max.x),
-            rng.next_int_between_inclusive(min.y, max.y),
-            rng.next_int_between_inclusive(min.z, max.z),
-        );
-        let above = pos + IVec3::Y;
-        if (ctx.is_air(above) || ctx.holds(&ctx.tables.palette.vines, above))
-            && ctx.holds(&ctx.volume.world().solid_render, pos)
-            && ctx
-                .volume
-                .height(HeightmapName::MotionBlockingNoLeaves, pos.x, pos.z)
-                <= above.y
-        {
-            let state = provider.state(ctx.volume, rng, above);
-            ctx.set(above, state);
-        }
-    }
-}
-
 fn exclude_around(excluded: &mut HashSet<BlockPos>, at: BlockPos, radius_xz: i32, radius_y: i32) {
     for x in -radius_xz..=radius_xz {
         for y in -radius_y..=radius_y {
@@ -444,268 +255,420 @@ fn exclude_around(excluded: &mut HashSet<BlockPos>, at: BlockPos, radius_xz: i32
     }
 }
 
-fn attach_to_leaves<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    probability: &UnitFloat,
-    provider: &StateProvider,
-    [exclusion_radius_xz, exclusion_radius_y]: [i32; 2],
-    required_empty_blocks: i32,
-    directions: &[Direction],
-) {
-    let mut excluded: HashSet<BlockPos> = HashSet::default();
-    for leaf in shuffled(&ctx.leaves, rng) {
-        let Some(&side) = directions.get(rng.next_i32_bound(directions.len() as i32) as usize)
-        else {
-            continue;
-        };
-        let at = leaf + side.normal();
-        if excluded.contains(&at)
-            || rng.next_f32() >= probability.0 as f32
-            || !(1..=required_empty_blocks)
-                .all(|distance| ctx.is_air(leaf + side.normal() * distance))
-        {
-            continue;
+impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
+    fn place_trunk_vines(&mut self, rng: &mut WorldgenRandom) {
+        for index in 0..self.logs.len() {
+            let Some(&pos) = self.logs.get(index) else {
+                break;
+            };
+            for side in VINE_SIDES {
+                if rng.next_i32_bound(3) <= 0 {
+                    continue;
+                }
+                let at = pos + side.normal();
+                if self.is_air(at) {
+                    self.place_vine(at, side.opposite());
+                }
+            }
         }
-        exclude_around(&mut excluded, at, exclusion_radius_xz, exclusion_radius_y);
-        let state = provider.state(ctx.volume, rng, at);
-        ctx.set(at, state);
     }
-}
 
-fn place_creaking_heart<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    probability: &UnitFloat,
-) {
-    if ctx.logs.is_empty() || rng.next_f32() >= probability.0 as f32 {
-        return;
+    fn place_leave_vines(&mut self, rng: &mut WorldgenRandom, probability: &UnitFloat) {
+        for index in 0..self.leaves.len() {
+            let Some(&pos) = self.leaves.get(index) else {
+                break;
+            };
+            for side in VINE_SIDES {
+                if rng.next_f32() >= probability.0 as f32 {
+                    continue;
+                }
+                let at = pos + side.normal();
+                if self.is_air(at) {
+                    self.hang_vine(at, side.opposite());
+                }
+            }
+        }
     }
-    let shuffled = shuffled(&ctx.logs, rng);
-    let target = shuffled.into_iter().find(|pos| {
-        Direction::all()
+
+    fn hang_vine(&mut self, pos: BlockPos, side: Direction) {
+        self.place_vine(pos, side);
+        let mut cursor = pos + IVec3::NEG_Y;
+        let mut left = 4;
+        while left > 0 && self.is_air(cursor) {
+            self.place_vine(cursor, side);
+            cursor += IVec3::NEG_Y;
+            left -= 1;
+        }
+    }
+
+    fn place_pale_moss(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        leaves_probability: &UnitFloat,
+        trunk_probability: &UnitFloat,
+        ground_probability: &UnitFloat,
+    ) {
+        let shuffled = shuffled(&self.logs, rng);
+        let Some(ground_origin) = shuffled.iter().min_by_key(|pos| pos.y).copied() else {
+            return;
+        };
+        if rng.next_f32() < ground_probability.0 as f32 {
+            self.sink
+                .moss_patch(self.volume, rng, ground_origin + IVec3::Y);
+        }
+        for index in 0..self.logs.len() {
+            let Some(&pos) = self.logs.get(index) else {
+                break;
+            };
+            if rng.next_f32() < trunk_probability.0 as f32 {
+                let below = pos + IVec3::NEG_Y;
+                if self.is_air(below) {
+                    self.hang_moss(below, rng);
+                }
+            }
+        }
+        for index in 0..self.leaves.len() {
+            let Some(&pos) = self.leaves.get(index) else {
+                break;
+            };
+            if rng.next_f32() < leaves_probability.0 as f32 {
+                let below = pos + IVec3::NEG_Y;
+                if self.is_air(below) {
+                    self.hang_moss(below, rng);
+                }
+            }
+        }
+    }
+
+    fn place_cocoa(&mut self, rng: &mut WorldgenRandom, probability: &UnitFloat) {
+        if rng.next_f32() >= probability.0 as f32 {
+            return;
+        }
+        let Some(base_y) = self.logs.first().map(|log| log.y) else {
+            return;
+        };
+        let cocoa = &self.tables.palette.cocoa;
+        for index in 0..self.logs.len() {
+            let Some(&pos) = self.logs.get(index) else {
+                break;
+            };
+            if pos.y - base_y > 2 {
+                continue;
+            }
+            for side in Direction::HORIZONTAL {
+                if rng.next_f32() > 0.25 {
+                    continue;
+                }
+                let at = pos + side.opposite().normal();
+                if !self.is_air(at) {
+                    continue;
+                }
+                let age = rng.next_i32_bound(3) as usize;
+                if let Some(state) = cocoa
+                    .get(age)
+                    .and_then(|by_side| by_horizontal(by_side, side))
+                {
+                    self.set(at, state);
+                }
+            }
+        }
+    }
+
+    fn alter_ground(&mut self, rng: &mut WorldgenRandom, provider: &StateProvider) {
+        let ground = self.lowest_trunk_or_root();
+        let Some(first) = ground.first().copied() else {
+            return;
+        };
+        for pos in ground.iter().filter(|pos| pos.y == first.y) {
+            let pos = *pos;
+            for offset in [(-1, -1), (2, -1), (-1, 2), (2, 2)] {
+                self.place_circle(provider, rng, pos + IVec3::new(offset.0, 0, offset.1));
+            }
+            for _ in 0..5 {
+                let placement = rng.next_i32_bound(64);
+                let (x, z) = (placement % 8, placement / 8);
+                if x == 0 || x == 7 || z == 0 || z == 7 {
+                    self.place_circle(provider, rng, pos + IVec3::new(-3 + x, 0, -3 + z));
+                }
+            }
+        }
+    }
+
+    fn place_on_ground(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        provider: &StateProvider,
+        tries: i32,
+        [radius, height]: [i32; 2],
+    ) {
+        let ground = self.lowest_trunk_or_root();
+        let Some(first) = ground.first().copied() else {
+            return;
+        };
+        let (mut min_x, mut max_x) = (first.x, first.x);
+        let (mut min_z, mut max_z) = (first.z, first.z);
+        for pos in ground.iter().filter(|pos| pos.y == first.y) {
+            min_x = min_x.min(pos.x);
+            max_x = max_x.max(pos.x);
+            min_z = min_z.min(pos.z);
+            max_z = max_z.max(pos.z);
+        }
+        let (min, max) = (
+            BlockPos::new(min_x - radius, first.y - height, min_z - radius),
+            BlockPos::new(max_x + radius, first.y + height, max_z + radius),
+        );
+        for _ in 0..tries {
+            let pos = BlockPos::new(
+                rng.next_int_between_inclusive(min.x, max.x),
+                rng.next_int_between_inclusive(min.y, max.y),
+                rng.next_int_between_inclusive(min.z, max.z),
+            );
+            let above = pos + IVec3::Y;
+            if (self.is_air(above) || self.holds(&self.tables.palette.vines, above))
+                && self.holds(&self.volume.world().solid_render, pos)
+                && self
+                    .volume
+                    .height(HeightmapName::MotionBlockingNoLeaves, pos.x, pos.z)
+                    <= above.y
+            {
+                let state = provider.state(self.volume, rng, above);
+                self.set(above, state);
+            }
+        }
+    }
+
+    fn attach_to_leaves(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        probability: &UnitFloat,
+        provider: &StateProvider,
+        [exclusion_radius_xz, exclusion_radius_y]: [i32; 2],
+        required_empty_blocks: i32,
+        directions: &[Direction],
+    ) {
+        let mut excluded: HashSet<BlockPos> = HashSet::default();
+        for leaf in shuffled(&self.leaves, rng) {
+            let Some(&side) = directions.get(rng.next_i32_bound(directions.len() as i32) as usize)
+            else {
+                continue;
+            };
+            let at = leaf + side.normal();
+            if excluded.contains(&at)
+                || rng.next_f32() >= probability.0 as f32
+                || !(1..=required_empty_blocks)
+                    .all(|distance| self.is_air(leaf + side.normal() * distance))
+            {
+                continue;
+            }
+            exclude_around(&mut excluded, at, exclusion_radius_xz, exclusion_radius_y);
+            let state = provider.state(self.volume, rng, at);
+            self.set(at, state);
+        }
+    }
+
+    fn place_creaking_heart(&mut self, rng: &mut WorldgenRandom, probability: &UnitFloat) {
+        if self.logs.is_empty() || rng.next_f32() >= probability.0 as f32 {
+            return;
+        }
+        let shuffled = shuffled(&self.logs, rng);
+        let target = shuffled.into_iter().find(|pos| {
+            Direction::all()
+                .iter()
+                .all(|side| self.holds(&self.tables.states.logs, *pos + side.normal()))
+        });
+        if let Some(pos) = target {
+            self.set(pos, self.tables.palette.creaking_heart);
+        }
+    }
+
+    fn attach_to_logs(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        probability: &UnitFloat,
+        provider: &StateProvider,
+        directions: &[Direction],
+    ) {
+        for log in shuffled(&self.logs, rng) {
+            let Some(&side) = directions.get(rng.next_i32_bound(directions.len() as i32) as usize)
+            else {
+                continue;
+            };
+            let at = log + side.normal();
+            if rng.next_f32() <= probability.0 as f32 && self.is_air(at) {
+                let state = provider.state(self.volume, rng, at);
+                self.set(at, state);
+            }
+        }
+    }
+
+    fn place_shelf_mushrooms(&mut self, rng: &mut WorldgenRandom, probability: &UnitFloat) {
+        if rng.next_f32() >= probability.0 as f32 {
+            return;
+        }
+        let (Some(&first), Some(&last)) = (self.logs.first(), self.logs.last()) else {
+            return;
+        };
+        if first.y == last.y {
+            self.place_mushrooms_on_fallen_log(rng, first, last);
+        } else {
+            self.place_mushrooms_on_standing_tree(rng, first.y);
+        }
+    }
+
+    fn hang_moss(&mut self, pos: BlockPos, rng: &mut WorldgenRandom) {
+        let [hanging, tip] = self.tables.palette.pale_hanging_moss;
+        let mut cursor = pos;
+        while self.is_air(cursor + IVec3::NEG_Y) && rng.next_f32() >= 0.5 {
+            self.set(cursor, hanging);
+            cursor += IVec3::NEG_Y;
+        }
+        self.set(cursor, tip);
+    }
+
+    fn place_circle(
+        &mut self,
+        provider: &StateProvider,
+        rng: &mut WorldgenRandom,
+        centre: BlockPos,
+    ) {
+        for x in -2..=2i32 {
+            for z in -2..=2i32 {
+                if x.abs() == 2 && z.abs() == 2 {
+                    continue;
+                }
+                let column = centre + IVec3::new(x, 0, z);
+                for dy in (-3..=2).rev() {
+                    let cursor = column + IVec3::new(0, dy, 0);
+                    if let Some(state) = provider.optional_state(self.volume, rng, cursor) {
+                        self.set(cursor, state);
+                        break;
+                    }
+                    if !self.is_air(cursor) && dy < 0 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    fn place_beehive(&mut self, rng: &mut WorldgenRandom, probability: f32) {
+        let (Some(&lowest_log), Some(&highest_log)) = (self.logs.first(), self.logs.last()) else {
+            return;
+        };
+        if rng.next_f32() >= probability {
+            return;
+        }
+        let hive_y = if let Some(lowest_leaf) = self.leaves.first() {
+            (lowest_leaf.y - 1).max(lowest_log.y + 1)
+        } else {
+            (lowest_log.y + 1 + rng.next_i32_bound(3)).min(highest_log.y)
+        };
+        let mut sides: Vec<BlockPos> = self
+            .logs
             .iter()
-            .all(|side| ctx.holds(&ctx.tables.states.logs, *pos + side.normal()))
-    });
-    if let Some(pos) = target {
-        ctx.set(pos, ctx.tables.palette.creaking_heart);
-    }
-}
-
-fn attach_to_logs<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    probability: &UnitFloat,
-    provider: &StateProvider,
-    directions: &[Direction],
-) {
-    for log in shuffled(&ctx.logs, rng) {
-        let Some(&side) = directions.get(rng.next_i32_bound(directions.len() as i32) as usize)
-        else {
-            continue;
-        };
-        let at = log + side.normal();
-        if rng.next_f32() <= probability.0 as f32 && ctx.is_air(at) {
-            let state = provider.state(ctx.volume, rng, at);
-            ctx.set(at, state);
+            .filter(|pos| pos.y == hive_y)
+            .flat_map(|pos| HIVE_SIDES.iter().map(move |side| *pos + side.normal()))
+            .collect();
+        if sides.is_empty() {
+            return;
         }
+        shuffle(&mut sides, rng);
+        let hive = sides
+            .into_iter()
+            .find(|pos| self.is_air(*pos) && self.is_air(*pos + BEE_NEST_FACING.normal()));
+        let Some(hive) = hive else {
+            return;
+        };
+        self.set(hive, self.tables.palette.bee_nest);
+        let occupants = 2 + rng.next_i32_bound(2);
+        let bees = (0..occupants)
+            .map(|_| BeeOccupant::bee(rng.next_i32_bound(599)))
+            .collect();
+        self.volume.add_block_entity(GeneratedBlockEntity::Beehive {
+            x: hive.x,
+            y: hive.y,
+            z: hive.z,
+            bees,
+        });
     }
-}
 
-fn place_shelf_mushrooms<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    probability: &UnitFloat,
-) {
-    if rng.next_f32() >= probability.0 as f32 {
-        return;
-    }
-    let (Some(&first), Some(&last)) = (ctx.logs.first(), ctx.logs.last()) else {
-        return;
-    };
-    if first.y == last.y {
-        place_mushrooms_on_fallen_log(ctx, rng, first, last);
-    } else {
-        place_mushrooms_on_standing_tree(ctx, rng, first.y);
-    }
-}
-
-fn hang_moss<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    pos: BlockPos,
-    rng: &mut WorldgenRandom,
-) {
-    let [hanging, tip] = ctx.tables.palette.pale_hanging_moss;
-    let mut cursor = pos;
-    while ctx.is_air(cursor + IVec3::NEG_Y) && rng.next_f32() >= 0.5 {
-        ctx.set(cursor, hanging);
-        cursor += IVec3::NEG_Y;
-    }
-    ctx.set(cursor, tip);
-}
-
-fn place_circle<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    provider: &StateProvider,
-    rng: &mut WorldgenRandom,
-    centre: BlockPos,
-) {
-    for x in -2..=2i32 {
-        for z in -2..=2i32 {
-            if x.abs() == 2 && z.abs() == 2 {
+    fn place_mushrooms_on_standing_tree(&mut self, rng: &mut WorldgenRandom, base_y: i32) {
+        let first = random_horizontal(rng);
+        let sides = [first, first.clockwise()];
+        for index in 0..self.logs.len() {
+            let Some(&log) = self.logs.get(index) else {
+                break;
+            };
+            if !(1..=4).contains(&(log.y - base_y)) {
                 continue;
             }
-            let column = centre + IVec3::new(x, 0, z);
-            for dy in (-3..=2).rev() {
-                let cursor = column + IVec3::new(0, dy, 0);
-                if let Some(state) = provider.optional_state(ctx.volume, rng, cursor) {
-                    ctx.set(cursor, state);
-                    break;
+            for side in sides {
+                if rng.next_f32() > 0.25 {
+                    continue;
                 }
-                if !ctx.is_air(cursor) && dy < 0 {
-                    break;
+                let at = log + side.normal();
+                if !self.replaceable_with_shelf_mushroom(at)
+                    || self.holds(&self.tables.palette.shelf_mushrooms, at + IVec3::NEG_Y)
+                {
+                    continue;
+                }
+                self.place_shelf_mushroom(at, side, rng);
+                break;
+            }
+        }
+    }
+
+    fn place_mushrooms_on_fallen_log(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        first: BlockPos,
+        last: BlockPos,
+    ) {
+        let sides = if first.x != last.x {
+            [Direction::North, Direction::South]
+        } else {
+            [Direction::East, Direction::West]
+        };
+        for index in 0..self.logs.len() {
+            let Some(&log) = self.logs.get(index) else {
+                break;
+            };
+            for side in sides {
+                if rng.next_f32() > 0.25 {
+                    continue;
+                }
+                let at = log + side.normal();
+                if self.replaceable_with_shelf_mushroom(at)
+                    && !self.shelf_mushroom_beside(at)
+                    && !self.shelf_mushroom_beside(log)
+                {
+                    self.place_shelf_mushroom(at, side, rng);
                 }
             }
         }
     }
-}
 
-fn place_beehive<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    probability: f32,
-) {
-    let (Some(&lowest_log), Some(&highest_log)) = (ctx.logs.first(), ctx.logs.last()) else {
-        return;
-    };
-    if rng.next_f32() >= probability {
-        return;
+    fn replaceable_with_shelf_mushroom(&self, pos: BlockPos) -> bool {
+        self.holds(&self.volume.world().replaceable, pos) && !self.is_water_or_water_nearby(pos)
     }
-    let hive_y = if let Some(lowest_leaf) = ctx.leaves.first() {
-        (lowest_leaf.y - 1).max(lowest_log.y + 1)
-    } else {
-        (lowest_log.y + 1 + rng.next_i32_bound(3)).min(highest_log.y)
-    };
-    let mut sides: Vec<BlockPos> = ctx
-        .logs
-        .iter()
-        .filter(|pos| pos.y == hive_y)
-        .flat_map(|pos| HIVE_SIDES.iter().map(move |side| *pos + side.normal()))
-        .collect();
-    if sides.is_empty() {
-        return;
-    }
-    shuffle(&mut sides, rng);
-    let hive = sides
-        .into_iter()
-        .find(|pos| ctx.is_air(*pos) && ctx.is_air(*pos + BEE_NEST_FACING.normal()));
-    let Some(hive) = hive else {
-        return;
-    };
-    ctx.set(hive, ctx.tables.palette.bee_nest);
-    let occupants = 2 + rng.next_i32_bound(2);
-    let bees = (0..occupants)
-        .map(|_| BeeOccupant::bee(rng.next_i32_bound(599)))
-        .collect();
-    ctx.volume.add_block_entity(GeneratedBlockEntity::Beehive {
-        x: hive.x,
-        y: hive.y,
-        z: hive.z,
-        bees,
-    });
-}
 
-fn place_mushrooms_on_standing_tree<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    base_y: i32,
-) {
-    let first = random_horizontal(rng);
-    let sides = [first, first.clockwise()];
-    for index in 0..ctx.logs.len() {
-        let Some(&log) = ctx.logs.get(index) else {
-            break;
-        };
-        if !(1..=4).contains(&(log.y - base_y)) {
-            continue;
+    fn shelf_mushroom_beside(&self, pos: BlockPos) -> bool {
+        Direction::HORIZONTAL
+            .iter()
+            .any(|side| self.holds(&self.tables.palette.shelf_mushrooms, pos + side.normal()))
+    }
+
+    fn place_shelf_mushroom(&mut self, pos: BlockPos, facing: Direction, rng: &mut WorldgenRandom) {
+        let age = rng.next_i32_bound(2) as usize;
+        if let Some(state) = self
+            .tables
+            .palette
+            .shelf_mushroom
+            .get(age)
+            .and_then(|by_side| by_horizontal(by_side, facing))
+        {
+            self.set(pos, state);
         }
-        for side in sides {
-            if rng.next_f32() > 0.25 {
-                continue;
-            }
-            let at = log + side.normal();
-            if !replaceable_with_shelf_mushroom(ctx, at)
-                || ctx.holds(&ctx.tables.palette.shelf_mushrooms, at + IVec3::NEG_Y)
-            {
-                continue;
-            }
-            place_shelf_mushroom(ctx, at, side, rng);
-            break;
-        }
-    }
-}
-
-fn place_mushrooms_on_fallen_log<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    rng: &mut WorldgenRandom,
-    first: BlockPos,
-    last: BlockPos,
-) {
-    let sides = if first.x != last.x {
-        [Direction::North, Direction::South]
-    } else {
-        [Direction::East, Direction::West]
-    };
-    for index in 0..ctx.logs.len() {
-        let Some(&log) = ctx.logs.get(index) else {
-            break;
-        };
-        for side in sides {
-            if rng.next_f32() > 0.25 {
-                continue;
-            }
-            let at = log + side.normal();
-            if replaceable_with_shelf_mushroom(ctx, at)
-                && !shelf_mushroom_beside(ctx, at)
-                && !shelf_mushroom_beside(ctx, log)
-            {
-                place_shelf_mushroom(ctx, at, side, rng);
-            }
-        }
-    }
-}
-
-fn replaceable_with_shelf_mushroom<W: WorldGenVolume>(
-    ctx: &DecoratorContext<W, impl TreeSink<W>>,
-    pos: BlockPos,
-) -> bool {
-    ctx.holds(&ctx.volume.world().replaceable, pos) && !ctx.is_water_or_water_nearby(pos)
-}
-
-fn shelf_mushroom_beside<W: WorldGenVolume>(
-    ctx: &DecoratorContext<W, impl TreeSink<W>>,
-    pos: BlockPos,
-) -> bool {
-    Direction::HORIZONTAL
-        .iter()
-        .any(|side| ctx.holds(&ctx.tables.palette.shelf_mushrooms, pos + side.normal()))
-}
-
-fn place_shelf_mushroom<W: WorldGenVolume>(
-    ctx: &mut DecoratorContext<W, impl TreeSink<W>>,
-    pos: BlockPos,
-    facing: Direction,
-    rng: &mut WorldgenRandom,
-) {
-    let age = rng.next_i32_bound(2) as usize;
-    if let Some(state) = ctx
-        .tables
-        .palette
-        .shelf_mushroom
-        .get(age)
-        .and_then(|by_side| by_horizontal(by_side, facing))
-    {
-        ctx.set(pos, state);
     }
 }
 

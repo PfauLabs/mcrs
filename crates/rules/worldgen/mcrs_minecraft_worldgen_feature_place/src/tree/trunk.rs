@@ -58,14 +58,19 @@ impl TreeStates {
     }
 }
 
-pub struct TreeContext<'a, W> {
-    pub volume: &'a mut W,
-    pub states: &'a TreeStates,
-    pub trunk_provider: &'a StateProvider,
-    pub foliage_provider: &'a StateProvider,
-    pub below_trunk_provider: &'a StateProvider,
+pub(crate) struct GrownTree {
     pub logs: Vec<BlockPos>,
     pub leaves: Vec<BlockPos>,
+}
+
+pub struct TreeContext<'a, W> {
+    volume: &'a mut W,
+    states: &'a TreeStates,
+    trunk_provider: &'a StateProvider,
+    foliage_provider: &'a StateProvider,
+    below_trunk_provider: &'a StateProvider,
+    logs: Vec<BlockPos>,
+    leaves: Vec<BlockPos>,
     leaf_set: HashSet<BlockPos>,
 }
 
@@ -89,8 +94,24 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
         }
     }
 
+    pub(crate) fn into_grown(self) -> GrownTree {
+        GrownTree {
+            logs: self.logs,
+            leaves: self.leaves,
+        }
+    }
+
+    pub(crate) fn fits_vertically(&self, min_y: i32, max_y: i32) -> bool {
+        let extent = self.volume.extent();
+        min_y > extent.min_y && max_y <= extent.min_y + extent.depth
+    }
+
     pub fn get(&self, pos: BlockPos) -> VoxelId {
         self.volume.get(pos)
+    }
+
+    pub(crate) fn is_air(&self, pos: BlockPos) -> bool {
+        self.volume.is_air(pos)
     }
 
     pub fn holds(&self, mask: &StateMask, pos: BlockPos) -> bool {
@@ -135,6 +156,58 @@ impl<'a, W: WorldGenVolume> TreeContext<'a, W> {
 
     pub fn is_leaf_set(&self, pos: BlockPos) -> bool {
         self.leaf_set.contains(&pos)
+    }
+
+    pub(crate) fn place_trunk_log(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        pos: BlockPos,
+        axis: Option<Axis>,
+    ) {
+        let mut state = self.trunk_provider.state(self.volume, rng, pos);
+        if let Some(axis) = axis {
+            state = self.states.with_axis(state, axis);
+        }
+        self.set_log(pos, state);
+    }
+
+    pub(crate) fn try_place_leaf(&mut self, rng: &mut WorldgenRandom, at: BlockPos) -> bool {
+        if self.is_persistent(at) || !self.is_valid_tree_pos(at) {
+            return false;
+        }
+        let state = self.foliage_provider.state(self.volume, rng, at);
+        let state = self
+            .states
+            .with_waterlogged(state, self.is_water_source(at));
+        self.set_leaf(at, state);
+        true
+    }
+
+    pub(crate) fn replace_leaf_with_log(
+        &mut self,
+        rng: &mut WorldgenRandom,
+        at: BlockPos,
+        axis: Axis,
+    ) {
+        let leaf = self.foliage_provider.state(self.volume, rng, at);
+        if self.get(at) != leaf {
+            return;
+        }
+        let log = self.trunk_provider.state(self.volume, rng, at);
+        let log = self.states.with_axis(log, axis);
+        self.set_leaf(at, log);
+    }
+
+    pub(crate) fn place_root(
+        &mut self,
+        provider: &StateProvider,
+        rng: &mut WorldgenRandom,
+        pos: BlockPos,
+    ) {
+        let state = provider.state(self.volume, rng, pos);
+        let wet = self.holds(&self.volume.world().water_fluid, pos);
+        let state = self.states.with_waterlogged(state, wet);
+        self.set(pos, state);
     }
 
     pub fn place_below_trunk_block(&mut self, rng: &mut WorldgenRandom, pos: BlockPos) {
@@ -298,11 +371,7 @@ impl Trunk {
         if !self.valid_tree_pos(cx, pos) {
             return false;
         }
-        let mut state = cx.trunk_provider.state(cx.volume, rng, pos);
-        if let Some(axis) = axis {
-            state = cx.states.with_axis(state, axis);
-        }
-        cx.set_log(pos, state);
+        cx.place_trunk_log(rng, pos, axis);
         true
     }
 

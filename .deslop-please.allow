@@ -107,17 +107,6 @@ field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::va
 field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::aquifer
 field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::beta
 field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::program
-field-leak mcrs_minecraft_worldgen_feature_place::tree::decorator::DecoratorContext::leaves
-field-leak mcrs_minecraft_worldgen_feature_place::tree::decorator::DecoratorContext::logs
-field-leak mcrs_minecraft_worldgen_feature_place::tree::decorator::DecoratorContext::sink
-field-leak mcrs_minecraft_worldgen_feature_place::tree::decorator::DecoratorContext::tables
-field-leak mcrs_minecraft_worldgen_feature_place::tree::decorator::DecoratorContext::volume
-field-leak mcrs_minecraft_worldgen_feature_place::tree::trunk::TreeContext::foliage_provider
-field-leak mcrs_minecraft_worldgen_feature_place::tree::trunk::TreeContext::leaves
-field-leak mcrs_minecraft_worldgen_feature_place::tree::trunk::TreeContext::logs
-field-leak mcrs_minecraft_worldgen_feature_place::tree::trunk::TreeContext::states
-field-leak mcrs_minecraft_worldgen_feature_place::tree::trunk::TreeContext::trunk_provider
-field-leak mcrs_minecraft_worldgen_feature_place::tree::trunk::TreeContext::volume
 field-leak mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::rungs
 field-leak mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram::world
 field-leak mcrs_minecraft_worldgen_generator::feature_program::Resolver::block_state_providers

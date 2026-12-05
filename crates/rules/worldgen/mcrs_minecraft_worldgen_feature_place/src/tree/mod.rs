@@ -28,7 +28,7 @@ use self::provider::StateProvider;
 use self::root::MangroveRoots;
 use self::size::{min_clipped_height, size_at_height};
 use self::survive::SurviveRule;
-use self::trunk::{TreeContext, TreeStates, Trunk};
+use self::trunk::{GrownTree, TreeContext, TreeStates, Trunk};
 
 #[derive(Clone, Debug, Default)]
 pub struct LeafDistances {
@@ -106,9 +106,7 @@ pub fn place_tree<W: WorldGenVolume>(
         &tree.below_trunk_provider,
     );
     let placed = do_place(tree, &mut cx, rng, origin);
-    let logs = std::mem::take(&mut cx.logs);
-    let leaves = std::mem::take(&mut cx.leaves);
-    drop(cx);
+    let GrownTree { logs, leaves } = cx.into_grown();
 
     let Some(roots) = placed else {
         return false;
@@ -159,11 +157,9 @@ fn do_place<W: WorldGenVolume>(
         None => origin,
     };
 
-    let extent = cx.volume.extent();
-    let world_max_y = extent.min_y + extent.depth - 1;
     let min_y = origin.y.min(trunk_origin.y);
     let max_y = origin.y.max(trunk_origin.y) + tree_height + 1;
-    if min_y < extent.min_y + 1 || max_y > world_max_y + 1 {
+    if !cx.fits_vertically(min_y, max_y) {
         return None;
     }
 
