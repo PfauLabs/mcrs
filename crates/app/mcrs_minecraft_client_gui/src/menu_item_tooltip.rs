@@ -9,7 +9,6 @@ use mcrs_minecraft_engine_item::{SlotRef, Slots, Stacks};
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item::ItemHoverMap;
@@ -251,20 +250,6 @@ pub(crate) fn tooltip_detail(config: &GuiConfig) -> TooltipDetail {
     }
 }
 
-pub(crate) fn player_attack_bases(instances: Option<&AttributeInstances>) -> AttackBases {
-    let bases = attribute_bases(EntityType::Player);
-    let base = |attribute: Attribute| {
-        instances
-            .and_then(|instances| instances.base(attribute))
-            .or_else(|| bases.and_then(|bases| bases.base(attribute)))
-            .unwrap_or(attribute.definition().default)
-    };
-    AttackBases {
-        attack_damage: base(Attribute::AttackDamage),
-        attack_speed: base(Attribute::AttackSpeed),
-    }
-}
-
 fn hovered_entry<'a>(
     size: GuiSize,
     pointer: GuiPoint,
@@ -333,7 +318,10 @@ pub(crate) fn request_menu_item_tooltip(
     let occupant = |slot: SlotRef| holders.get(slot.holder).ok()?.get(usize::from(slot.index));
     let pointer = pointer.point();
     let player = player.single().ok();
-    let attack = player_attack_bases(player.and_then(|(_, _, instances)| instances));
+    let attack = AttackBases::of(
+        player.and_then(|(_, _, instances)| instances),
+        attribute_bases(EntityType::Player),
+    );
     let hovered = player.and_then(|(player, player_menus, _)| {
         let cursor = SlotRef {
             holder: player.cursor,
@@ -376,6 +364,7 @@ mod tests {
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
     use mcrs_minecraft_entity_attribute::InstanceEdit;
+    use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
     use mcrs_minecraft_game_registries::registry_load::test_registries;
     use mcrs_minecraft_game_registries::test_corpus::test_item_table;
     use mcrs_minecraft_inventory_file::PlayerItems;

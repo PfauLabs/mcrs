@@ -5,10 +5,13 @@ use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::{SlotRef, Slots, Stacks};
+use mcrs_minecraft_entity::attribute_bases;
+use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabKind};
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -136,7 +139,7 @@ pub(crate) fn request_creative_item_tooltip(
     let style = TooltipStyle {
         view,
         detail: menu_item_tooltip::tooltip_detail(&config),
-        attack: menu_item_tooltip::player_attack_bases(instances),
+        attack: AttackBases::of(instances, attribute_bases(EntityType::Player)),
     };
     let sources = LineSources {
         items: &items,

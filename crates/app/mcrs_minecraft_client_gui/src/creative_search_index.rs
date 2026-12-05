@@ -3,6 +3,8 @@ use mcrs_minecraft_resource::ResourceLocation;
 use std::ops::Range;
 
 use mcrs_minecraft_creative_content::SearchQuery;
+use mcrs_minecraft_entity::attribute_bases;
+use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -17,7 +19,6 @@ use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Text;
 
-use crate::menu_item_tooltip;
 use crate::menu_item_tooltip::prototype_components;
 use mcrs_minecraft_font::ClientLanguage;
 
@@ -58,7 +59,7 @@ impl CreativeSearchIndex {
             index.tag_names.push(name.clone());
         }
         let names = RegistryNames::new(registries, items);
-        let attack = menu_item_tooltip::player_attack_bases(None);
+        let attack = AttackBases::of(None, attribute_bases(EntityType::Player));
         let mut tooltip = Vec::new();
         for stack in search_list {
             let parts_start = index.parts.len();
