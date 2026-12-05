@@ -65,7 +65,11 @@ impl Pipelines {
             })
         };
         let scatter_layout = compute_layout_of(&layouts.scatter);
-        let cull_layout = compute_layout_of(&layouts.cull);
+        let cull_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("entity cull"),
+            bind_group_layouts: &[Some(&layouts.cull), Some(&layouts.pyramid)],
+            immediate_size: 0,
+        });
         let pose_layout = compute_layout_of(&layouts.pose);
         let expand_layout = compute_layout_of(&layouts.expand);
         let prepare_layout = compute_layout_of(&layouts.prepare);
@@ -661,7 +665,10 @@ mod tests {
                     naga::AddressSpace::Storage { access } => layouts::Slot::Storage {
                         read_only: !access.contains(naga::StorageAccess::STORE),
                     },
-                    _ => layouts::Slot::Pyramid,
+                    other => panic!(
+                        "{label} {}: binding {} in {other:?} has no slot",
+                        entry.name, binding.binding
+                    ),
                 };
                 assert!(
                     layout.contains(&(binding.binding, declared)),

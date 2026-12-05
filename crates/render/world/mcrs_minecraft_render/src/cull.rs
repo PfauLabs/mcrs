@@ -290,8 +290,8 @@ impl Cull {
         self.hiz.levels()
     }
 
-    pub fn depth_pyramid(&self) -> &TextureView {
-        &self.hiz.view
+    pub fn bind_pyramid(&self, pass: &mut ComputePass<'_>, index: u32) {
+        self.hiz.bind(pass, index);
     }
 
     pub fn bind_pyramid_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {

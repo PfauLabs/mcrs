@@ -23,7 +23,6 @@ impl Binds {
         st: &StaticBuffers,
         f: &FrameBuffers,
         atlas: &ImpostorAtlas,
-        hiz: &wgpu::TextureView,
     ) -> Self {
         let buffers: [(u32, BindingResource<'_>); 22] = [
             (0, f.uniform.as_entire_binding()),
@@ -52,11 +51,8 @@ impl Binds {
         let bind = |label: &str, layout: &BindGroupLayout, bindings: &[(u32, Slot)]| {
             let entries: Vec<BindGroupEntry<'_>> = bindings
                 .iter()
-                .filter_map(|&(binding, slot)| {
-                    let resource = match slot {
-                        Slot::Pyramid => BindingResource::TextureView(hiz),
-                        _ => buffers.iter().find(|(at, _)| *at == binding)?.1.clone(),
-                    };
+                .filter_map(|&(binding, _)| {
+                    let resource = buffers.iter().find(|(at, _)| *at == binding)?.1.clone();
                     Some(BindGroupEntry { binding, resource })
                 })
                 .collect();

@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use bevy::core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT;
 use bevy::prelude::*;
 use bevy::render::MainWorld;
-use bevy::render::render_resource::{PipelineCache, TextureViewId};
+use bevy::render::render_resource::PipelineCache;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::view::ViewDepthStencilTexture;
 use mcrs_minecraft_core::CardinalLight;
@@ -34,7 +34,6 @@ pub(crate) struct EntityRenderState {
     library: Option<EntityLibrary>,
     gpu: Option<EntityGpu>,
     unfit: bool,
-    hiz: Option<TextureViewId>,
     pending: SlotUpload,
     pending_skins: Vec<SkinUpload>,
     clock: EntityClock,
@@ -132,7 +131,7 @@ fn merge(pending: &mut SlotUpload, next: SlotUpload) {
     mcrs_lint,
     expect(
         mcrs::alloc_in_tick,
-        reason = "the GPU objects are built only when the entity library loads, the depth pyramid changes or the figure targets change"
+        reason = "the GPU objects are built only when the entity library loads or the figure targets change"
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(86))]
@@ -144,9 +143,6 @@ pub(crate) fn prepare_entities(
     queue: Res<RenderQueue>,
 ) {
     let Some(terrain) = terrain else {
-        return;
-    };
-    let Some(pyramid) = terrain.depth_pyramid() else {
         return;
     };
     if let Some(library) = state.library.take() {
@@ -173,7 +169,6 @@ pub(crate) fn prepare_entities(
             &library,
             capacities,
             slots,
-            (**pyramid).clone(),
             DrawTargets {
                 colors: GBUFFER_FORMATS,
                 depth: CORE_3D_DEPTH_FORMAT,
@@ -181,9 +176,6 @@ pub(crate) fn prepare_entities(
             },
             &queue,
         ));
-        if state.hiz != Some(pyramid.id()) {
-            state.hiz = Some(pyramid.id());
-        }
         info!(
             definitions = library.definitions.len(),
             models = library.models.len(),
@@ -199,12 +191,6 @@ pub(crate) fn prepare_entities(
         if let Some(gpu) = &state.gpu {
             gpu.write_texels(&queue, skin.variant, skin.image.rgba());
         }
-    }
-    if state.hiz != Some(pyramid.id())
-        && let Some(gpu) = state.gpu.as_mut()
-    {
-        gpu.set_hiz(device.wgpu_device(), (**pyramid).clone());
-        state.hiz = Some(pyramid.id());
     }
     if let (Some(targets), Some(gpu)) = (figure_targets, state.gpu.as_mut()) {
         let sprites = &terrain.sprites;
@@ -278,7 +264,7 @@ pub(crate) fn draw_entities(
             set,
             first: first + 2 * PassSlot::EntityScatter as u32,
         });
-    gpu.encode_compute(encoder, queries);
+    gpu.encode_compute(encoder, queries, Some(terrain));
     let color_attachments = frame.targets.each_ref().map(|target| {
         Some(wgpu::RenderPassColorAttachment {
             view: target,

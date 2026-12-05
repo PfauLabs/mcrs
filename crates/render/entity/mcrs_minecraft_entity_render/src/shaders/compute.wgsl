@@ -14,7 +14,7 @@
 @group(0) @binding(15) var<storage, read_write> counters: array<atomic<u32>>;
 @group(0) @binding(16) var<storage, read_write> indirect: array<u32>;
 @group(0) @binding(17) var<storage, read> scatter: array<ScatterEntry>;
-@group(0) @binding(18) var hiz: texture_2d<f32>;
+@group(1) @binding(0) var hiz: texture_2d<f32>;
 @group(0) @binding(19) var<uniform> variants: array<Variant, VARIANTS>;
 @group(0) @binding(20) var<storage, read> cutout: array<u32>;
 @group(0) @binding(21) var<storage, read_write> impostors: array<u32>;

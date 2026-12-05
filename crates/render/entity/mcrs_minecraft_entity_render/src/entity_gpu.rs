@@ -19,6 +19,9 @@ use crate::gpu_pipelines::{Pipelines, texture_arrays};
 use crate::impostor_atlas::{BakeResources, ImpostorAtlas};
 use crate::records::{CullRecord, InputRecord, ScatterEntry, StateRecord};
 use crate::slot_upload::SlotUpload;
+use mcrs_minecraft_render::Terrain;
+
+const PYRAMID_GROUP: u32 = 1;
 
 #[derive(Clone, Copy, Debug)]
 pub struct PassQueries<'a> {
@@ -58,7 +61,7 @@ pub struct EntityGpu {
     statics: StaticBuffers,
     slots: SlotBuffers,
     frame: FrameBuffers,
-    hiz: wgpu::TextureView,
+    pyramid_stand_in: BindGroup,
     atlas: ImpostorAtlas,
     readback: CountsReadback,
     binds: Binds,
@@ -77,7 +80,6 @@ impl EntityGpu {
         library: &EntityLibrary,
         capacities: Capacities,
         slot_capacity: u32,
-        hiz: wgpu::TextureView,
         targets: DrawTargets,
         queue: &Queue,
     ) -> Self {
@@ -100,7 +102,8 @@ impl EntityGpu {
             .min(limits.max_compute_workgroups_per_dimension)
             .max(1);
         let atlas = ImpostorAtlas::new(device, library, &layouts.impostor_textures);
-        let binds = Binds::new(device, &layouts, &slots, &statics, &frame, &atlas, &hiz);
+        let binds = Binds::new(device, &layouts, &slots, &statics, &frame, &atlas);
+        let pyramid_stand_in = layouts.pyramid_stand_in(device);
         Self {
             capacities,
             binds,
@@ -114,7 +117,7 @@ impl EntityGpu {
             statics,
             slots,
             frame,
-            hiz,
+            pyramid_stand_in,
             cull_grid,
             scatter_count: 0,
             slot_count: 0,
@@ -140,7 +143,6 @@ impl EntityGpu {
             &self.statics,
             frame,
             &self.atlas,
-            &self.hiz,
         )
     }
 
@@ -149,11 +151,6 @@ impl EntityGpu {
             models: self.models,
             variants: self.variants.len(),
         }
-    }
-
-    pub fn set_hiz(&mut self, device: &Device, hiz: wgpu::TextureView) {
-        self.hiz = hiz;
-        self.rebind(device);
     }
 
     #[must_use]
@@ -325,6 +322,7 @@ impl EntityGpu {
         &mut self,
         encoder: &mut CommandEncoder,
         queries: Option<PassQueries<'_>>,
+        terrain: Option<&Terrain>,
     ) {
         self.frame.reset_counters(encoder);
         let writes = |pass: ComputePass| {
@@ -348,7 +346,7 @@ impl EntityGpu {
                 pass.dispatch_workgroups(self.scatter_count.div_ceil(64), 1, 1);
             }
         }
-        self.encode_rigs(encoder, &self.frame, &self.binds, writes);
+        self.encode_rigs(encoder, &self.frame, &self.binds, terrain, writes);
         {
             let mut pass = encoder.begin_compute_pass(&ComputePassDescriptor {
                 label: Some("entity impostor prepare"),
@@ -369,6 +367,7 @@ impl EntityGpu {
         encoder: &mut CommandEncoder,
         frame: &FrameBuffers,
         binds: &Binds,
+        terrain: Option<&Terrain>,
         writes: impl Fn(ComputePass) -> Option<ComputePassTimestampWrites<'a>>,
     ) {
         {
@@ -378,6 +377,10 @@ impl EntityGpu {
             });
             pass.set_pipeline(&self.pipelines.cull);
             pass.set_bind_group(0, &binds.cull, &[]);
+            pass.set_bind_group(PYRAMID_GROUP, &self.pyramid_stand_in, &[]);
+            if let Some(terrain) = terrain {
+                terrain.bind_depth_pyramid(&mut pass, PYRAMID_GROUP);
+            }
             pass.dispatch_workgroups(self.slots.capacity.div_ceil(64).min(self.cull_grid), 1, 1);
             pass.set_pipeline(&self.pipelines.dispatch_args);
             pass.set_bind_group(0, &binds.args, &[]);
@@ -515,7 +518,7 @@ impl EntityGpu {
             return;
         };
         figure.frame.reset_counters(encoder);
-        self.encode_rigs(encoder, &figure.frame, &figure.binds, |_| None);
+        self.encode_rigs(encoder, &figure.frame, &figure.binds, None, |_| None);
     }
 
     pub fn encode_figure_draw(&self, pass: &mut RenderPass<'_>) {

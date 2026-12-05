@@ -536,7 +536,7 @@ fn the_gpu_pose_of_each_case_agrees_with_the_cpu_animation() {
         ..FrameUniform::default()
     };
     entity_gpu.write_frame(&gpu.queue, &frame, upload.slot_count);
-    entity_gpu.encode_compute(&mut encoder, None);
+    entity_gpu.encode_compute(&mut encoder, None, None);
     gpu.queue.submit([encoder.finish()]);
 
     let (seen, worst, errors) = compare_with_cpu(&gpu, &entity_gpu, &library, capacities, &slots);

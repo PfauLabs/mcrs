@@ -393,7 +393,7 @@ fn render(
         ..FrameUniform::new(view, TICK, 0.0, CardinalLight::Default)
     };
     entity_gpu.write_frame(&gpu.queue, &uniform, upload.slot_count.max(1));
-    entity_gpu.encode_compute(&mut encoder, None);
+    entity_gpu.encode_compute(&mut encoder, None, None);
     {
         let colors: Vec<Option<wgpu::RenderPassColorAttachment<'_>>> = frame.targets[..3]
             .iter()

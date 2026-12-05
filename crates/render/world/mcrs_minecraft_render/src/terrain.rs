@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use bevy::render::camera::ExtractedCamera;
 use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::{
-    BindGroup, BindGroupLayoutDescriptor, Buffer, PipelineCache, TextureView,
+    BindGroup, BindGroupLayoutDescriptor, Buffer, ComputePass, PipelineCache,
 };
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::view::ExtractedView;
@@ -64,8 +64,10 @@ impl Terrain {
         &self.binds.draw
     }
 
-    pub fn depth_pyramid(&self) -> Option<&TextureView> {
-        self.cull.as_ref().map(Cull::depth_pyramid)
+    pub fn bind_depth_pyramid(&self, pass: &mut ComputePass<'_>, index: u32) {
+        if let Some(cull) = &self.cull {
+            cull.bind_pyramid(pass, index);
+        }
     }
 
     pub fn depth_pyramid_levels(

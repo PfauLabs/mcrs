@@ -2,7 +2,6 @@ use mcrs_minecraft_entity_render::{
     Capacities, DrawTargets, EntityGpu, EntityLibrary, EntityPack, TextureImage,
 };
 use wgpu::CommandEncoderDescriptor;
-use wgpu::TextureViewDescriptor;
 
 pub struct Gpu {
     pub device: wgpu::Device,
@@ -39,25 +38,6 @@ impl Gpu {
         })
     }
 
-    pub fn no_pyramid(&self) -> wgpu::TextureView {
-        self.device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("no pyramid"),
-                size: wgpu::Extent3d {
-                    width: 1,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::R32Float,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&TextureViewDescriptor::default())
-    }
-
     pub fn entity_gpu(
         &self,
         library: &EntityLibrary,
@@ -69,7 +49,6 @@ impl Gpu {
             library,
             capacities,
             slots,
-            self.no_pyramid(),
             DrawTargets {
                 colors: [
                     wgpu::TextureFormat::Rgba8Unorm,

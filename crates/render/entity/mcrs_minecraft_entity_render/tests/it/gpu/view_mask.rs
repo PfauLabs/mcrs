@@ -81,7 +81,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
         entity_gpu.write_frame(&gpu.queue, &frame, upload.slot_count);
-        entity_gpu.encode_compute(&mut encoder, None);
+        entity_gpu.encode_compute(&mut encoder, None, None);
         gpu.queue.submit([encoder.finish()]);
 
         let counts = EntityFrameCounts::of(bytemuck::cast_slice(&gpu.read(entity_gpu.counters())));

@@ -11,7 +11,6 @@ const THREADS: u32 = 8;
 
 pub(super) struct Hiz {
     texture: Texture,
-    pub view: TextureView,
     levels: Vec<TextureView>,
     binds: Vec<BindGroup>,
     pyramid_layout: BindGroupLayoutDescriptor,
@@ -48,7 +47,6 @@ impl Hiz {
         let group = pyramid_group(&view, &pyramid_layout, device, pipeline_cache);
         Self {
             texture,
-            view,
             levels,
             binds: Vec::new(),
             pyramid_layout,
@@ -79,7 +77,6 @@ impl Hiz {
             let (texture, view, levels) = pyramid(wanted, device);
             self.group = pyramid_group(&view, &self.pyramid_layout, device, pipeline_cache);
             self.texture = texture;
-            self.view = view;
             self.levels = levels;
         }
         if rebuilt || self.depth != Some(depth.texture().id()) {

@@ -525,6 +525,7 @@ fn main() {
                 set: &queries,
                 first: 0,
             }),
+            None,
         );
         let entity_draw = match (draw, split) {
             (false, _) => EntityDraw::None,

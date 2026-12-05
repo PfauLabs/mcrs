@@ -1,7 +1,9 @@
 use std::num::NonZeroU64;
 
+use mcrs_minecraft_render::shared_bindings::depth_pyramid;
 use wgpu::{
-    BindGroupLayout, BindGroupLayoutEntry, BindingType, BufferBindingType, Device, ShaderStages,
+    BindGroup, BindGroupLayout, BindGroupLayoutEntry, BindingType, BufferBindingType, Device,
+    ShaderStages,
 };
 
 use crate::entity_library::EntityLibrary;
@@ -12,21 +14,19 @@ pub(crate) enum Slot {
     Frame,
     Table,
     Storage { read_only: bool },
-    Pyramid,
 }
 
 const READ: Slot = Slot::Storage { read_only: true };
 const WRITE: Slot = Slot::Storage { read_only: false };
 
 pub(crate) const SCATTER: [(u32, Slot); 4] = [(0, Slot::Frame), (1, WRITE), (3, WRITE), (17, READ)];
-pub(crate) const CULL: [(u32, Slot); 9] = [
+pub(crate) const CULL: [(u32, Slot); 8] = [
     (0, Slot::Frame),
     (4, READ),
     (5, READ),
     (8, Slot::Table),
     (11, WRITE),
     (15, WRITE),
-    (18, Slot::Pyramid),
     (21, WRITE),
     (22, READ),
 ];
@@ -121,6 +121,7 @@ pub(crate) struct Layouts {
     pub(crate) texture: BindGroupLayout,
     pub(crate) impostor: BindGroupLayout,
     pub(crate) impostor_textures: BindGroupLayout,
+    pub(crate) pyramid: BindGroupLayout,
 }
 
 impl Layouts {
@@ -154,6 +155,7 @@ impl Layouts {
             ],
         });
         let (impostor_layout, impostor_textures) = impostor_layouts(device);
+        let pyramid = depth_pyramid::layout();
         Self {
             scatter: compute("entity scatter", &SCATTER),
             cull: compute("entity cull", &CULL),
@@ -165,7 +167,37 @@ impl Layouts {
             texture: texture_layout,
             impostor: impostor_layout,
             impostor_textures,
+            pyramid: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some(&pyramid.label),
+                entries: &pyramid.entries,
+            }),
         }
+    }
+
+    pub(crate) fn pyramid_stand_in(&self, device: &Device) -> BindGroup {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("entity depth pyramid stand-in"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R32Float,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("entity depth pyramid stand-in"),
+            layout: &self.pyramid,
+            entries: &[wgpu::BindGroupEntry {
+                binding: depth_pyramid::PYRAMID,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        })
     }
 }
 
@@ -192,16 +224,6 @@ fn layout(
                     count: None,
                 },
                 Slot::Storage { read_only } => storage_entry(binding, read_only, visibility),
-                Slot::Pyramid => BindGroupLayoutEntry {
-                    binding,
-                    visibility,
-                    ty: BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
             }
         })
         .collect();
