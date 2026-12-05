@@ -20,7 +20,7 @@ pub struct WidgetList {
     default_row_height: i32,
     heights: Vec<i32>,
     rows_height: i64,
-    pub(crate) offset: f64,
+    offset: f64,
 }
 
 impl WidgetList {
@@ -120,6 +120,10 @@ impl WidgetList {
             self.default_row_height,
             self.offset,
         )
+    }
+
+    pub(crate) fn scroll(&mut self, area: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
+        self.offset = motion(self.scroll_area(area));
     }
 
     pub(crate) fn row_under(&self, area: GuiRect, x: f64, y: f64) -> Option<usize> {

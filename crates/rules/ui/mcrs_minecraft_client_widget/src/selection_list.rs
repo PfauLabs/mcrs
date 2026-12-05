@@ -7,11 +7,11 @@ const DEFAULT_ROW_WIDTH: i32 = 220;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SelectionList {
-    pub(crate) rows: usize,
+    rows: usize,
     row_height: i32,
     row_width: i32,
-    pub(crate) selected: Option<usize>,
-    pub(crate) offset: f64,
+    selected: Option<usize>,
+    offset: f64,
 }
 
 impl SelectionList {
@@ -73,6 +73,10 @@ impl SelectionList {
         )
     }
 
+    pub(crate) fn scroll(&mut self, area: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
+        self.offset = motion(self.scroll_area(area));
+    }
+
     pub(crate) fn row_under(&self, area: GuiRect, x: f64, y: f64) -> Option<usize> {
         if self.row_height <= 0 || !list_frame::in_rows(area, self.row_width, x, y) {
             return None;
@@ -119,6 +123,27 @@ impl SelectionList {
     fn keep_bottom_distance(&mut self, area: GuiRect, before: ScrollArea) {
         let after = self.scroll_area(area);
         self.offset = after.clamp(after.max_offset() - (before.max_offset() - before.offset()));
+    }
+
+    pub(crate) fn set_rows(&mut self, area: GuiRect, rows: usize) {
+        self.rows = rows;
+        self.selected = None;
+        self.offset = self.scroll_area(area).offset();
+    }
+
+    pub(crate) fn select(&mut self, area: GuiRect, row: Option<usize>, keyboard: bool) -> bool {
+        let changed = self.selected != row;
+        self.selected = row;
+        if let Some(row) = row {
+            self.reveal(area, row, keyboard);
+        }
+        changed
+    }
+
+    pub(crate) fn reveal_selected(&mut self, area: GuiRect, keyboard: bool) {
+        if let Some(row) = self.selected {
+            self.reveal(area, row, keyboard);
+        }
     }
 
     pub(crate) fn reveal(&mut self, area: GuiRect, row: usize, keyboard: bool) {

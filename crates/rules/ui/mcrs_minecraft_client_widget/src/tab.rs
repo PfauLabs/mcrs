@@ -1,6 +1,6 @@
 use alloc::string::String;
 
-use crate::widget::{INACTIVE_CAPTION, WHITE};
+use crate::caption_layout::{INACTIVE_CAPTION, WHITE};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tab {

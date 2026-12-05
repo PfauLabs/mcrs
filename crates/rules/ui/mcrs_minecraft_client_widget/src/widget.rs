@@ -1,7 +1,7 @@
 use alloc::string::String;
 
 use crate::area_slot::AreaSlot;
-use crate::caption_layout::{self, CaptionLayout};
+use crate::caption_layout::{self, CaptionLayout, INACTIVE_CAPTION, WHITE};
 use crate::gui_point::GuiPoint;
 use crate::gui_rect::GuiRect;
 use crate::icon_form::IconForm;
@@ -15,8 +15,6 @@ use crate::widget_id::WidgetId;
 use crate::widget_kind::WidgetKind;
 use crate::widget_value::WidgetValue;
 
-pub(crate) const WHITE: u32 = 0xFFFF_FFFF;
-pub(crate) const INACTIVE_CAPTION: u32 = 0xFFA0_A0A0;
 const SECTION_LABEL_TEXT_TOP: i32 = 4;
 
 #[derive(Clone, Debug)]

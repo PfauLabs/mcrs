@@ -10,7 +10,7 @@ use crate::slider;
 use crate::widget_event::WidgetEvent;
 use crate::widget_kind::WidgetKind;
 use crate::widget_placement::WidgetPlacement;
-use crate::widgets::{Drag, Press, Widgets, activate, set_offset};
+use crate::widgets::{Drag, Press, Widgets, activate};
 use crate::widgets_focus::FocusEntry;
 
 pub const DOUBLE_CLICK_MS: u64 = 250;
@@ -138,10 +138,10 @@ impl Widgets {
             Drag::Scrollbar { area, last_y } => {
                 let y = f64::from(self.input.mouse().y);
                 self.drag = Drag::Scrollbar { area, last_y: y };
-                if let Some(widget) = self.widgets.get_mut(area)
-                    && let Some(scroll) = widget.kind.scroll_area(widget.rect)
-                {
-                    set_offset(widget, scroll.dragged(y, y - last_y));
+                if let Some(widget) = self.widgets.get_mut(area) {
+                    widget
+                        .kind
+                        .scroll(widget.rect, |scroll| scroll.dragged(y, y - last_y));
                 }
             }
         }
@@ -169,8 +169,8 @@ impl Widgets {
         else {
             return;
         };
-        if let Some(scroll) = widget.kind.scroll_area(widget.rect) {
-            set_offset(widget, scroll.wheel(down));
+        if widget.kind.scroll_area(widget.rect).is_some() {
+            widget.kind.scroll(widget.rect, |scroll| scroll.wheel(down));
             return;
         }
         let id = widget.id();

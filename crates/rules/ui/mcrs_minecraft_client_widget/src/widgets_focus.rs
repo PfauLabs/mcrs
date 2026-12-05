@@ -12,7 +12,7 @@ use crate::widget_event::WidgetEvent;
 use crate::widget_id::WidgetId;
 use crate::widget_kind::WidgetKind;
 use crate::widget_placement::WidgetPlacement;
-use crate::widgets::{Widgets, activate, set_offset};
+use crate::widgets::{Widgets, activate};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum FocusEntry {
@@ -21,13 +21,6 @@ pub(crate) enum FocusEntry {
 }
 
 impl Widgets {
-    #[must_use]
-    pub fn focused(&self) -> Option<WidgetId> {
-        self.focused
-            .and_then(|index| self.widgets.get(index))
-            .map(Widget::id)
-    }
-
     pub fn focus_initial(
         &mut self,
         initial: Option<WidgetId>,
@@ -386,29 +379,6 @@ impl Widgets {
         }
     }
 
-    pub(crate) fn select(
-        &mut self,
-        index: usize,
-        row: Option<usize>,
-        events: &mut Vec<WidgetEvent>,
-    ) {
-        let keyboard = self.input.device().is_keyboard();
-        let Some(widget) = self.widgets.get_mut(index) else {
-            return;
-        };
-        let (id, rect) = (widget.id(), widget.rect);
-        let WidgetKind::SelectionList(list) = &mut widget.kind else {
-            return;
-        };
-        if list.selected != row {
-            list.selected = row;
-            events.push(WidgetEvent::SelectionChanged { widget: id, row });
-        }
-        if let Some(row) = row {
-            list.reveal(rect, row, keyboard);
-        }
-    }
-
     fn reveal(&mut self, index: usize) {
         let keyboard = self.input.device().is_keyboard();
         let Some(widget) = self.widgets.get(index) else {
@@ -431,7 +401,7 @@ impl Widgets {
         if let Some(offset) = offset
             && let Some(area) = self.widgets.get_mut(area)
         {
-            set_offset(area, offset);
+            area.kind.scroll(area.rect, |_| offset);
         }
     }
 

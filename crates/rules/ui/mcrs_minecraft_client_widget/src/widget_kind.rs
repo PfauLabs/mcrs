@@ -63,12 +63,12 @@ impl WidgetKind {
         }
     }
 
-    pub(crate) fn offset_mut(&mut self) -> Option<&mut f64> {
+    pub(crate) fn scroll(&mut self, rect: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
         match self {
-            Self::SelectionList(list) => Some(&mut list.offset),
-            Self::WidgetList(list) => Some(&mut list.offset),
-            Self::ScrollPanel(panel) => Some(&mut panel.offset),
-            _ => None,
+            Self::SelectionList(list) => list.scroll(rect, motion),
+            Self::WidgetList(list) => list.scroll(rect, motion),
+            Self::ScrollPanel(panel) => panel.scroll(rect, motion),
+            _ => {}
         }
     }
 }

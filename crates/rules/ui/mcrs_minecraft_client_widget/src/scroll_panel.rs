@@ -6,7 +6,7 @@ const WHEEL_STEP: i32 = 10;
 #[derive(Clone, Debug, PartialEq)]
 pub struct ScrollPanel {
     content_height: i32,
-    pub(crate) offset: f64,
+    offset: f64,
 }
 
 impl ScrollPanel {
@@ -34,5 +34,9 @@ impl ScrollPanel {
                 .saturating_sub(SCROLLBAR_WIDTH),
             stored: self.offset,
         }
+    }
+
+    pub(crate) fn scroll(&mut self, area: GuiRect, motion: impl FnOnce(ScrollArea) -> f64) {
+        self.offset = motion(self.scroll_area(area));
     }
 }

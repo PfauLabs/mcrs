@@ -5,6 +5,9 @@ use crate::gui_rect::GuiRect;
 use crate::saturate;
 use crate::standard_sizes::LINE_HEIGHT;
 
+pub(crate) const WHITE: u32 = 0xFFFF_FFFF;
+pub(crate) const INACTIVE_CAPTION: u32 = 0xFFA0_A0A0;
+
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CaptionLayout {

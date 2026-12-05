@@ -109,10 +109,8 @@ impl Widgets {
             return;
         };
         widget.rect = rect;
-        if let WidgetKind::SelectionList(list) = &mut widget.kind
-            && let Some(row) = list.selected
-        {
-            list.reveal(rect, row, keyboard);
+        if let WidgetKind::SelectionList(list) = &mut widget.kind {
+            list.reveal_selected(rect, keyboard);
         }
         refit(widget);
     }
@@ -121,11 +119,12 @@ impl Widgets {
         let Some(widget) = self.get_mut(id) else {
             return;
         };
+        let rect = widget.rect;
         if let WidgetKind::SelectionList(list) = &mut widget.kind {
-            list.rows = rows;
-            list.selected = None;
+            list.set_rows(rect, rows);
+        } else {
+            refit(widget);
         }
-        refit(widget);
     }
 
     pub fn select_row(&mut self, id: WidgetId, row: Option<usize>) {
@@ -133,7 +132,7 @@ impl Widgets {
             return;
         };
         let rows = match self.widgets.get(index).map(|widget| &widget.kind) {
-            Some(WidgetKind::SelectionList(list)) => list.rows,
+            Some(WidgetKind::SelectionList(list)) => list.rows(),
             _ => return,
         };
         if row.is_none_or(|row| row < rows) {
@@ -167,9 +166,7 @@ impl Widgets {
         let Some(widget) = self.get_mut(id) else {
             return;
         };
-        if let Some(area) = widget.kind.scroll_area(widget.rect) {
-            set_offset(widget, area.clamp(offset));
-        }
+        widget.kind.scroll(widget.rect, |area| area.clamp(offset));
     }
 
     #[must_use]
@@ -190,6 +187,32 @@ impl Widgets {
 
     pub(crate) fn index(&self, id: WidgetId) -> Option<usize> {
         self.widgets.iter().position(|widget| widget.id() == id)
+    }
+
+    #[must_use]
+    pub fn focused(&self) -> Option<WidgetId> {
+        self.focused
+            .and_then(|index| self.widgets.get(index))
+            .map(Widget::id)
+    }
+
+    pub(crate) fn select(
+        &mut self,
+        index: usize,
+        row: Option<usize>,
+        events: &mut Vec<WidgetEvent>,
+    ) {
+        let keyboard = self.input.device().is_keyboard();
+        let Some(widget) = self.widgets.get_mut(index) else {
+            return;
+        };
+        let (id, rect) = (widget.id(), widget.rect);
+        let WidgetKind::SelectionList(list) = &mut widget.kind else {
+            return;
+        };
+        if list.select(rect, row, keyboard) {
+            events.push(WidgetEvent::SelectionChanged { widget: id, row });
+        }
     }
 
     pub(crate) fn is_focused(&self, widget: &Widget) -> bool {
@@ -257,16 +280,8 @@ impl Widgets {
     }
 }
 
-pub(crate) fn set_offset(widget: &mut Widget, offset: f64) {
-    if let Some(stored) = widget.kind.offset_mut() {
-        *stored = offset;
-    }
-}
-
 fn refit(widget: &mut Widget) {
-    if let Some(area) = widget.kind.scroll_area(widget.rect) {
-        set_offset(widget, area.offset());
-    }
+    widget.kind.scroll(widget.rect, ScrollArea::offset);
 }
 
 pub(crate) fn activate(
