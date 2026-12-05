@@ -48,7 +48,8 @@ items. These counts are marked "by script".
   `mcrs_minecraft_client_world`, `mcrs_minecraft_chat_client` and `mcrs_minecraft_server`.
   `rg -l -t rust 'protocol_game::text::' crates tools examples | wc -l` gives the 38. The 15 are
   by script.
-- About 50 lines in 9 crates name a type whose parameters change. The command is
+- About 50 lines in 9 crates name a type whose parameters change. 4 of these lines do not
+  change (see below), so about 46 lines change. The command is
   `rg -n 'ResolvedStyle<|\bStyle<|HoverEvent<|TranslateArg<|TextContent<|ResolvedStyle::default|\bStyle::default' -t rust crates tools examples`,
   without the text crate itself and without the unrelated `TextContent` of
   `mcrs_minecraft_bedrock_protocol_game`. The split per kind:
@@ -56,7 +57,9 @@ items. These counts are marked "by script".
   - `TranslateArg<`: 16 lines in 6 crates.
   - `Style<`: 5 lines in `mcrs_minecraft_registries` and the alias `chat_type::Style` of
     `mcrs_minecraft_game_registries`.
-  - `Style::default` and `ResolvedStyle::default`: 4 lines.
+  - `Style::default` and `ResolvedStyle::default`: 4 lines. These lines compile unchanged.
+    Inference fixes `I` and `T` from the context, and a default type parameter does not take
+    part in inference. The skeleton below confirms this.
   - `HoverEvent<`: 1 line, the alias `Hover` of `mcrs_minecraft_font`.
   - `TextContent<`: 1 line.
 - Only three files of the crate need `mcrs_minecraft_wire` or `serde_json`: `text.rs`,
@@ -72,8 +75,23 @@ items. These counts are marked "by script".
   files in 9 crates import an item of the content crate.
 - `TextInner` is public, and no crate outside names it.
 - `mcrs_minecraft_core`, `mcrs_minecraft_nbt` and `mcrs_minecraft_profile` need `std`.
-- Assumption: the generic shape below compiles with the serde bounds it states. Nobody has built
-  it yet. Migration steps 2 and 3 test it.
+- A skeleton of the generic shape compiles and round-trips a text through JSON. It is not in
+  the repository. It has three crates with `TextContent<T>`, `TranslateArg<T>`, `ContentField`,
+  `HoverEvent<I, T>`, `Style<I, T>`, `ResolvedStyle<'a, I, T>`, `TextNode<I, T>` and `Text<I>`.
+  It uses rustc 1.100.1 and serde 1.0.229. It covers these points:
+  - the orphan rule for `From<Text<I>> for TranslateArg<Text<I>>`;
+  - the coherence of the `From` impls;
+  - the recursion through `Box`, and `Send + Sync` of `Text`;
+  - the derive bounds, and the `Into` bound of `AddAssign`.
+
+  The skeleton uses the bound `T: DeserializeOwned + From<String>`. It does not cover the
+  hand-written node visitor of `text_inner.rs` or `TextContent::read` through `from_tag`. It
+  does not cover the bounds of `TextSerde` or `flatten` with `deny_unknown_fields`. Migration
+  steps 2 and 3 test these.
+- `deslop-please` 0.2.0 attaches an `impl` block to its self type only when both are in the same
+  package (`src/treesitter/resolve/symbols.rs`, lines 432 to 437). Cargo keeps the crates in
+  order, so a circle of types across crates can close only through such an `impl`. The tool
+  does not report that circle.
 
 ## Determination
 
@@ -200,31 +218,122 @@ code owner, so a step may touch more than one crate group.
 
 ## Objections
 
-RFD 1 asks for a second agent that did not write the RFD. That pass did not happen. The
-objections below come from the author's own review against `CLAUDE.md` and `rust-style`.
+A second agent wrote this section. It did not write the rest of the RFD, and it read no game
+code. It built the skeleton of section "What is known" in two layouts. The first layout is one
+crate, as after step 3. The second layout is three crates, as after step 5. It ran
+`deslop-please` 0.2.0 on both. Paths with the crate `mtext` are paths in the skeleton. Each
+objection gives its evidence and a proposed answer. "Owner" marks an objection that only the
+maintainer can close.
 
-- **No caller takes the content crate or the event crate alone.** Section "What is known"
-  measures this. So the cut does not let a user pay less today. It stands. Determination 3
-  accepts the cut for its meaning, not for its cost.
-- **The cut breaks "split only when a dependency forces the split".** The maintainer allows it
-  for this RFD only. Determination 3 records that it is not a precedent.
-- **Open `T` admits a child that is not text.** `TextContent<u32>` is a valid type. It stands.
-  Only `Text<I>` closes the recursion, and the codec of the text format is on `Text<I>`.
-- **`TextContent::map`, `ContentField` and `TextNode` become public, so the commitment grows.**
-  `map` must cross a crate boundary, so it must be public. `TextInner` is public today and ends,
-  so the count of public node types stays at one.
-- **The change of `TranslateArg<ItemHover>` to `TranslateArg<Text>` touches 16 lines for no
-  new behaviour.** It stands. The parameter of `TranslateArg` names its child after the change,
-  so the old spelling has no meaning.
-- **The re-export `mcrs_minecraft_protocol_game::text` is a second path to each item.** "One
-  way to do one thing" forbids it. Determination 4 does not cover it. Open question 2 asks.
-- **No default for `T` changes up to 27 lines that a default `T = Text<I>` would keep.** Rust
-  accepts a default that names an earlier parameter, such as
-  `ResolvedStyle<'a, I = ItemHover, T = Text<I>>`. The approved design gives no reason to
-  drop it. Open question 3 asks.
-- **The move adds two crates, but the open recursion alone removes two of the three
-  findings.** Step 3 removes `module-cycle` and `tangle` before any move. Steps 4 and 5 remove
-  only `wide-directory`. It stands. The maintainer chose the three crates.
+1. **Step 3 does not remove `tangle`.** Owner. In the one-crate layout, `deslop-please` reports
+   "7 things know each other in a circle, across 4 modules": `Text`, `TextNode`, `TextContent`,
+   `TranslateArg` and three codec helpers. The tie that closes the circle is "`TranslateArg`
+   knows `Text`" at `impl From<Text<I>> for TranslateArg<Text<I>>`. Without this impl, the
+   report is "deslop-please: ok". Where the impl lives in the crate has no effect, because the
+   tool folds an `impl` block into its self type. Proposed: choose one of these answers.
+   - Remove the impl. A caller writes `TranslateArg::Text(text)`. Nobody counted the call
+     sites. In the 3 lines after each call of `translate_args`, 43 lines hold `.into()`, and
+     some of them convert a `Text`.
+   - Replace it with a marker trait `ChildText` in the content crate,
+     `impl<T: ChildText> From<T> for TranslateArg<T>`, and `impl ChildText for Text<I>` in
+     `text.rs`. The skeleton compiles in both layouts, `.into()` keeps working, and the report
+     is "ok". The cost is one more public trait.
+   - Keep the impl, and move the removal of the line `tangle` from step 3 to step 4.
+
+2. **The split hides the tie of objection 1. It does not remove it.** In the three-crate layout
+   the report is "ok", because the tool does not attach an `impl` to a type of another package
+   (section "What is known"). `TranslateArg` still converts from `Text` through an impl in a
+   downstream crate. Two statements of this RFD are therefore wrong. The self-review of the
+   author said that "the open recursion alone removes two of the three findings". It removes
+   only `module-cycle`. The third condition of "What would reopen this" cannot detect a tie across
+   crates. Proposed: say this in "What would reopen this", and apply objection 1 whatever the
+   layout.
+
+3. **An option is missing: the open recursion in one crate.** Owner, because it reopens
+   determination 1. With the first or the second answer of objection 1, the one-crate layout
+   has no `module-cycle` and no `tangle`. Only `wide-directory` stays. RFD 5, determination
+   12, says that 15 entries is not a rule of the project. This option adds no crate. It changes no
+   `Cargo.toml`, none of the 38 imports through `mcrs_minecraft_text` and none of the 15
+   imports through `mcrs_minecraft_protocol_game::text`. Open question 2 then becomes
+   independent of this RFD. Proposed: add the option to "Options not chosen" with this cost,
+   or choose it.
+
+4. **The node codec is not specified as generic over `T`.** The node visitor names the concrete
+   text: `text_inner.rs:25` (`extra: Vec<Text<I>>`), `text_inner.rs:51` (`Siblings`) and
+   `text_inner.rs:71` (`with: Option<Vec<TranslateArg<I>>>`). If the `Deserialize` of
+   `TextNode` keeps these names, `TextNode` knows `Text` and `Text` knows `TextNode`, in the
+   modules `text` and `text_node`. By the rule of objection 1, that is a `tangle` in step 3
+   and after step 5. Nobody built this case. Also,
+   `Add for Text` calls `IntoText::add_child` today (`text.rs:165`). A new `Add` that keeps this
+   call keeps the edge from `text` to `into_text`. Proposed: state in "How the recursion is
+   expressed" that `Serialize`, `Deserialize` and `collapse_to_string` of `TextNode<I, T>` are
+   generic over `T`, and that `Add` pushes to `extra` directly.
+
+5. **The serde bound needs `DeserializeOwned`, not `Deserialize<'de>`.** The current code
+   needs it through `TextSerde`, whose supertrait `Serde` includes `DeserializeOwned`.
+   `TextContent::read` (`text_content.rs:125`) has no lifetime `'de`. It calls `from_tag` on a
+   cloned compound, and the node visitor calls `from_tag` on the content keys too
+   (`text_inner.rs:100`). The skeleton uses `T: DeserializeOwned + From<String>`, and nobody
+   built the variant with `Deserialize<'de>`. The content crate does not depend on the event crate,
+   so it cannot use `Serde` and names `serde::de::DeserializeOwned`. Proposed: correct the
+   bound in "How the recursion is expressed".
+
+6. **A default `T = Text<I>` re-creates the cycle. The claim of the designer holds.** Owner,
+   because it closes open question 3. In the three-crate skeleton,
+   `Style<I: TextTypes = ItemHover, T = Text<I>>` gives "3 modules in `mtext` use each other in
+   a circle", with the skeleton note "`style.rs:9:1`: `style` uses `text` by 1 item: Text", and a
+   `tangle` of 6 things across 3 modules. Without the default, the report is "ok". The edge
+   from `text` to `style` exists today: `Text::map` uses `Style::map` at `text.rs:132`. So
+   each edge from `style` to `text` closes a cycle. The default keeps the 23 lines of
+   `ResolvedStyle<` and the 5 lines of `Style<`. It keeps none of the 4 lines of `default()`,
+   because these compile unchanged without it. Proposed: no default. A caller writes
+   `ResolvedStyle<'a, I, Text<I>>`. An alias in `text.rs` avoids the cycle, but it gives one
+   type a second name.
+
+7. **The cut between content and events lets no user pay less.** Owner, because determination
+   3 is the maintainer's. Each user of a moved item also uses an item that stays in
+   `mcrs_minecraft_text`, and that crate depends on both new crates. So each user builds all
+   three crates. A rough word match on `HEAD` counts the crates that name moved items. 7 crates
+   name items of both new crates. 3 crates name content items only. 9 crates name event items
+   only. Step 2 changes
+   `TranslateArg<ItemHover>` to `TranslateArg<Text>`, so the count moves. The second condition
+   of "What would reopen this" has no threshold, so nobody can say when it is met. Proposed:
+   give it a number, or remove it and rest the cut on determination 3 alone.
+
+8. **The glob in `mcrs_minecraft_protocol_game::text` does more than re-export.** Owner,
+   because it closes open question 2. The module also defines
+   `pub type Text = mcrs_minecraft_item::Text<mcrs_minecraft_registries::Named>`, which shadows
+   the `Text` of the glob. 25 files use this alias through `protocol_game::text::`. `lib.rs:47`
+   re-exports the alias again as `mcrs_minecraft_protocol_game::Text`, and a search finds no
+   file that uses that path. `rust-style` asks for one public path per item. Proposed: remove
+   the glob in its own commit before step 4, so that steps 4 and 5 rewrite one import path.
+   Keep the alias at one path.
+
+9. **`ContentField` is a second name for a step of the error path.** `TextMap::at` takes a
+   `&'static str` and `TextMap::at_index` takes an index. The content crate cannot call
+   `TextMap`, because `TextMap` is in the event crate. So `Text::map` converts
+   `ContentField::With(n)` to `at_index(at(error, "with"), n)`. It stands. Proposed: one
+   function in `text.rs` does this conversion.
+
+10. **The new crates get no codec test of their own.** Only `color.rs` and `style.rs` hold unit
+    tests, and both stay in `mcrs_minecraft_text`. A test of the content codec needs a concrete
+    child text, which is in a downstream crate. A unit test in `src/` of the content crate
+    cannot use `mcrs_minecraft_text`: through a dev-dependency, that test builds two copies of
+    the content types. It stands.
+    Proposed: the codec tests of the content and event shapes go in
+    `mcrs_minecraft_text/tests/it`.
+
+These points were checked and hold:
+
+- `std`: `mcrs_minecraft_core`, `mcrs_minecraft_nbt` and `mcrs_minecraft_profile` have no
+  `#![no_std]`, so the new crates cannot build for a target without `std`.
+- `Send`, `Sync`, the orphan rule and the coherence of the `From` impls: the skeleton
+  compiles.
+- `TextInner` has no user outside the crate.
+
+Nobody measured the compile time. Today the content and event code is generic over `I`, so
+downstream crates already instantiate it. The split adds one crate level to the chain of the
+build.
 
 ## Open questions
 
@@ -237,4 +346,5 @@ objections below come from the author's own review against `CLAUDE.md` and `rust
    answer is. Proposed: remove the glob in its own commit after step 5, and point its other
    files at `mcrs_minecraft_text`.
 3. Do `Style` and `ResolvedStyle` get the default `T = Text<I>`? The default keeps the 23 lines
-   of `ResolvedStyle<'a, I>` unchanged. It can also keep the 4 lines of `default()`.
+   of `ResolvedStyle<'a, I>` and the 5 lines of `Style<` unchanged. The 4 lines of `default()`
+   compile unchanged in both cases. Objection 6 gives the answer of the review.
