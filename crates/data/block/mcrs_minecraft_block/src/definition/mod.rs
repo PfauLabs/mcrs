@@ -936,8 +936,8 @@ fn matching_states(
             *slot = (rest % property.values.len()) as u8;
             rest /= property.values.len();
         }
-        inputs.select(&values);
-        matching.push(condition.matches(&mut vm, &inputs));
+        let queries = inputs.select(&values);
+        matching.push(condition.matches(&mut vm, queries));
     }
     Ok(matching.into_boxed_slice())
 }

@@ -1,6 +1,5 @@
 field-leak mcrs_engine_link::inline_end::InlineEnd::stage
 field-leak mcrs_minecraft_biome::climate::ParameterList::values
-field-leak mcrs_minecraft_block::definition::state_condition::StateInputs::queries
 field-leak mcrs_minecraft_client_gui::creative_screen_state::CreativeScreenState::search
 field-leak mcrs_minecraft_creative_content::creative_content::CreativeContent::search_list
 field-leak mcrs_minecraft_creative_report::creative_report::CreativeReport::tabs

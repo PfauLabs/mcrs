@@ -183,13 +183,13 @@ impl BlockEntityModels {
             .map(|index| u8::try_from(index).map_err(|_| not_a_state()))
             .collect::<Result<_, _>>()?;
         let mut inputs = StateInputs::new(&entity.properties);
-        inputs.select(&indices);
+        let queries = inputs.select(&indices);
         let mut vm = ScalarVm::new();
         for layer in &entity.layers {
             let drawn = layer
                 .when
                 .as_ref()
-                .is_none_or(|when| when.matches(&mut vm, &inputs));
+                .is_none_or(|when| when.matches(&mut vm, queries));
             if let Some(geometry) = self.geometries.get(layer.geometry)
                 && drawn
             {

@@ -160,7 +160,7 @@ impl StateInputs {
         }
     }
 
-    pub fn select(&mut self, indices: &[u8]) {
+    pub fn select(&mut self, indices: &[u8]) -> &QueryValues {
         for (slot, property) in self.properties.iter().enumerate() {
             let raw = indices
                 .get(slot)
@@ -171,6 +171,7 @@ impl StateInputs {
                 self.queries.set(QuerySlot(slot), Some(raw));
             }
         }
+        &self.queries
     }
 }
 
@@ -200,14 +201,14 @@ impl StateCondition {
         })
     }
 
-    pub fn matches(&self, vm: &mut ScalarVm, inputs: &StateInputs) -> bool {
+    pub fn matches(&self, vm: &mut ScalarVm, queries: &QueryValues) -> bool {
         let value = match &self.expression {
             Expression::Constant(value) => *value,
             expression @ Expression::Program(_) => {
                 let mut variables = Variables::new(&self.layout);
                 let mut subject = Subject {
                     variables: &mut variables,
-                    queries: &inputs.queries,
+                    queries,
                     this: 0.0,
                 };
                 expression.evaluate(vm, &mut subject)
@@ -236,8 +237,8 @@ mod tests {
         let properties = properties();
         let condition = StateCondition::compile(source, &properties).unwrap();
         let mut inputs = StateInputs::new(&properties);
-        inputs.select(indices);
-        condition.matches(&mut ScalarVm::new(), &inputs)
+        let queries = inputs.select(indices);
+        condition.matches(&mut ScalarVm::new(), queries)
     }
 
     fn error(source: &str) -> String {
