@@ -41,18 +41,11 @@ fn main() {
     }))
     .expect("no device");
     let gpu = Gpu::new(device, queue);
-    println!(
-        "\n# timing: {}",
-        if gpu.timer.is_some() {
-            "timestamp queries"
-        } else {
-            "wall clock"
-        }
-    );
+    println!("\n# timing: {}", gpu.timing());
 
     bandwidth(&gpu);
     arithmetic(&gpu);
-    upload(&gpu);
+    gpu.upload();
     cpu_records();
 }
 
@@ -346,6 +339,42 @@ impl Gpu {
             }
         })
     }
+
+    fn timing(&self) -> &'static str {
+        if self.timer.is_some() {
+            "timestamp queries"
+        } else {
+            "wall clock"
+        }
+    }
+
+    fn upload(&self) {
+        println!("\n# CPU upload: queue.write_buffer + submit + wait, wall clock");
+        for mb in [1u64, 6, 13, 26] {
+            let bytes = mb << 20;
+            let dst = self.buffer(bytes, BufferUsages::empty());
+            let data = vec![7u8; bytes as usize];
+            let mut cpu = Vec::new();
+            let mut total = Vec::new();
+            for _ in 0..RUNS {
+                let start = Instant::now();
+                self.queue.write_buffer(&dst, 0, &data);
+                let written = start.elapsed().as_secs_f64() * 1e3;
+                self.queue.submit([]);
+                self.device.poll(PollType::wait_indefinitely()).unwrap();
+                cpu.push(written);
+                total.push(start.elapsed().as_secs_f64() * 1e3);
+            }
+            cpu.sort_by(f64::total_cmp);
+            total.sort_by(f64::total_cmp);
+            println!(
+                "{mb:>3} MiB  write_buffer {:7.3} ms  with submit and wait {:7.3} ms  ({:6.1} GB/s)",
+                cpu[RUNS / 2],
+                total[RUNS / 2],
+                bytes as f64 / total[RUNS / 2] * 1e-6
+            );
+        }
+    }
 }
 
 const COPY: &str = r"
@@ -443,34 +472,6 @@ fn arithmetic(gpu: &Gpu) {
             "{name:<22} {med:8.3} ms median {min:8.3} min  {:9.1} {unit} median {:9.1} best",
             total / med * 1e-6,
             total / min * 1e-6
-        );
-    }
-}
-
-fn upload(gpu: &Gpu) {
-    println!("\n# CPU upload: queue.write_buffer + submit + wait, wall clock");
-    for mb in [1u64, 6, 13, 26] {
-        let bytes = mb << 20;
-        let dst = gpu.buffer(bytes, BufferUsages::empty());
-        let data = vec![7u8; bytes as usize];
-        let mut cpu = Vec::new();
-        let mut total = Vec::new();
-        for _ in 0..RUNS {
-            let start = Instant::now();
-            gpu.queue.write_buffer(&dst, 0, &data);
-            let written = start.elapsed().as_secs_f64() * 1e3;
-            gpu.queue.submit([]);
-            gpu.device.poll(PollType::wait_indefinitely()).unwrap();
-            cpu.push(written);
-            total.push(start.elapsed().as_secs_f64() * 1e3);
-        }
-        cpu.sort_by(f64::total_cmp);
-        total.sort_by(f64::total_cmp);
-        println!(
-            "{mb:>3} MiB  write_buffer {:7.3} ms  with submit and wait {:7.3} ms  ({:6.1} GB/s)",
-            cpu[RUNS / 2],
-            total[RUNS / 2],
-            bytes as f64 / total[RUNS / 2] * 1e-6
         );
     }
 }

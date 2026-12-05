@@ -40,9 +40,6 @@ field-leak mcrs_minecraft_render::arenas::Geometry::words
 field-leak mcrs_minecraft_render::cull::Cull::hiz
 field-leak mcrs_minecraft_render::hiz::Hiz::view
 field-leak mcrs_minecraft_render_controller::render_controllers::RenderControllers::layers
-field-leak mcrs_minecraft_render_probe::Gpu::device
-field-leak mcrs_minecraft_render_probe::Gpu::queue
-field-leak mcrs_minecraft_render_probe::Gpu::timer
 field-leak mcrs_minecraft_replication::mob_tracker::MobTracker::latest
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers
