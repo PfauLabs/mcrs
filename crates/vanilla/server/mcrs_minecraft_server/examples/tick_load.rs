@@ -172,7 +172,7 @@ fn main() -> anyhow::Result<()> {
         columns.iter().sum::<usize>() as f64 / columns.len().max(1) as f64,
         columns.iter().max().copied().unwrap_or(0),
     );
-    report_bots(&counts, dimensions);
+    counts.report(dimensions);
     Ok(())
 }
 
@@ -186,7 +186,7 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
     app.cleanup();
     let mut times = Vec::new();
     let mut columns = Vec::new();
-    let mut received = vec![0; counts.bots.len()];
+    let mut received = Vec::new();
     while !stop.load(Ordering::Relaxed) {
         let start = Instant::now();
         app.update();
@@ -210,7 +210,7 @@ fn run_timed(mut app: App, stop: &AtomicBool, counts: &Counts) -> (Vec<TickTimes
             drain,
             telemetry,
             tile_encodes,
-            session_bytes: session_bytes(counts, &mut received),
+            session_bytes: counts.session_bytes(&mut received),
         });
         if times.len() % COLUMN_SAMPLE_TICKS == 0 {
             columns.push(dimension_columns(&mut app));
@@ -232,19 +232,6 @@ fn dimension_columns(app: &mut App) -> usize {
             indices.iter(world).map(|index| index.len()).sum::<usize>()
         })
         .sum()
-}
-
-/// The bytes each joined bot received since the last call.
-fn session_bytes(counts: &Counts, received: &mut [u64]) -> Vec<u64> {
-    let mut deltas = Vec::new();
-    for (bot, last) in counts.bots.iter().zip(received) {
-        let total = bot.bytes.load(Ordering::Relaxed);
-        if total > 0 {
-            deltas.push(total.saturating_sub(*last));
-        }
-        *last = total;
-    }
-    deltas
 }
 
 /// The packets and bytes the bridge handed to the connections, per tick and per connection.
@@ -359,6 +346,84 @@ impl Counts {
         bot.first_millis.fetch_min(millis, Ordering::Relaxed);
         bot.last_millis.fetch_max(millis, Ordering::Relaxed);
     }
+
+    fn join(&self) {
+        self.joined.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn received_bytes(&self, index: usize, bytes: u64) {
+        if let Some(bot) = self.bots.get(index) {
+            bot.bytes.fetch_add(bytes, Ordering::Relaxed);
+        }
+    }
+
+    /// The bytes each joined bot received since the last call.
+    fn session_bytes(&self, received: &mut Vec<u64>) -> Vec<u64> {
+        received.resize(self.bots.len(), 0);
+        let mut deltas = Vec::new();
+        for (bot, last) in self.bots.iter().zip(received) {
+            let total = bot.bytes.load(Ordering::Relaxed);
+            if total > 0 {
+                deltas.push(total.saturating_sub(*last));
+            }
+            *last = total;
+        }
+        deltas
+    }
+
+    /// The columns per bot, by the dimension each bot ends up in, and how soon the bots got their
+    /// first column.
+    fn report(&self, dimensions: usize) {
+        let mut names: Vec<&str> = (0..self.bots.len())
+            .map(|index| destination(index, dimensions))
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        for dimension in names {
+            let mut columns: Vec<usize> = (0..self.bots.len())
+                .filter(|index| destination(*index, dimensions) == dimension)
+                .filter_map(|index| self.bots.get(index))
+                .map(|bot| bot.columns.load(Ordering::Relaxed))
+                .collect();
+            columns.sort_unstable();
+            let median = columns.get(columns.len() / 2).copied().unwrap_or(0);
+            println!(
+                "{dimension}: {} bots, columns a bot min {}, p50 {median}, max {}",
+                columns.len(),
+                columns.first().copied().unwrap_or(0),
+                columns.last().copied().unwrap_or(0),
+            );
+        }
+        let starved = self
+            .bots
+            .iter()
+            .filter(|bot| bot.columns.load(Ordering::Relaxed) == 0)
+            .count();
+        let mut firsts: Vec<u64> = self
+            .bots
+            .iter()
+            .map(|bot| bot.first_millis.load(Ordering::Relaxed))
+            .filter(|millis| *millis != u64::MAX)
+            .collect();
+        firsts.sort_unstable();
+        let mut lasts: Vec<u64> = self
+            .bots
+            .iter()
+            .filter(|bot| bot.columns.load(Ordering::Relaxed) > 0)
+            .map(|bot| bot.last_millis.load(Ordering::Relaxed))
+            .collect();
+        lasts.sort_unstable();
+        let median_seconds = |sorted: &[u64]| {
+            let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0);
+            median as f64 / 1e3
+        };
+        println!(
+            "bots with no column: {starved}, first column after p50 {:.1} s (max {:.1} s), last column at p50 {:.1} s",
+            median_seconds(&firsts),
+            firsts.last().copied().unwrap_or(0) as f64 / 1e3,
+            median_seconds(&lasts),
+        );
+    }
 }
 
 /// The columns one bot received, and when the first and the last of them arrived.
@@ -389,60 +454,6 @@ fn destination(index: usize, dimensions: usize) -> &'static str {
         .unwrap_or("minecraft:overworld")
 }
 
-/// The columns per bot, by the dimension each bot ends up in, and how soon the bots got their
-/// first column.
-fn report_bots(counts: &Counts, dimensions: usize) {
-    let mut names: Vec<&str> = (0..counts.bots.len())
-        .map(|index| destination(index, dimensions))
-        .collect();
-    names.sort_unstable();
-    names.dedup();
-    for dimension in names {
-        let mut columns: Vec<usize> = (0..counts.bots.len())
-            .filter(|index| destination(*index, dimensions) == dimension)
-            .filter_map(|index| counts.bots.get(index))
-            .map(|bot| bot.columns.load(Ordering::Relaxed))
-            .collect();
-        columns.sort_unstable();
-        let median = columns.get(columns.len() / 2).copied().unwrap_or(0);
-        println!(
-            "{dimension}: {} bots, columns a bot min {}, p50 {median}, max {}",
-            columns.len(),
-            columns.first().copied().unwrap_or(0),
-            columns.last().copied().unwrap_or(0),
-        );
-    }
-    let starved = counts
-        .bots
-        .iter()
-        .filter(|bot| bot.columns.load(Ordering::Relaxed) == 0)
-        .count();
-    let mut firsts: Vec<u64> = counts
-        .bots
-        .iter()
-        .map(|bot| bot.first_millis.load(Ordering::Relaxed))
-        .filter(|millis| *millis != u64::MAX)
-        .collect();
-    firsts.sort_unstable();
-    let mut lasts: Vec<u64> = counts
-        .bots
-        .iter()
-        .filter(|bot| bot.columns.load(Ordering::Relaxed) > 0)
-        .map(|bot| bot.last_millis.load(Ordering::Relaxed))
-        .collect();
-    lasts.sort_unstable();
-    let median_seconds = |sorted: &[u64]| {
-        let median = sorted.get(sorted.len() / 2).copied().unwrap_or(0);
-        median as f64 / 1e3
-    };
-    println!(
-        "bots with no column: {starved}, first column after p50 {:.1} s (max {:.1} s), last column at p50 {:.1} s",
-        median_seconds(&firsts),
-        firsts.last().copied().unwrap_or(0) as f64 / 1e3,
-        median_seconds(&lasts),
-    );
-}
-
 async fn bot(
     address: std::net::SocketAddr,
     index: usize,
@@ -451,7 +462,7 @@ async fn bot(
     counts: &Counts,
 ) -> anyhow::Result<()> {
     let mut connection = common::join_bot(address, format!("bot{index}"), VIEW_DISTANCE).await?;
-    counts.joined.fetch_add(1, Ordering::Relaxed);
+    counts.join();
 
     let heading = match spread {
         Spread::Apart => index as f64 * 2.399_963,
@@ -466,9 +477,7 @@ async fn bot(
         while let Some(packet) = connection.try_recv()? {
             let id = VarInt(packet.id).written_size();
             let bytes = packet.payload.len().saturating_add(id);
-            if let Some(bot) = counts.bots.get(index) {
-                bot.bytes.fetch_add(bytes as u64, Ordering::Relaxed);
-            }
+            counts.received_bytes(index, bytes as u64);
             match common::answer(&mut connection, &packet)? {
                 Answered::Teleported(to) => position = Some(to),
                 Answered::Batch { columns } => counts.received(index, columns),

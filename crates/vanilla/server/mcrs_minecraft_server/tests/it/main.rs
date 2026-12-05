@@ -34,6 +34,8 @@ mod command {
     pub(crate) mod chat;
     pub(crate) mod commands;
     mod hostile_commands;
+    mod teleport_commands;
+    mod time_commands;
 }
 mod connection {
     pub(crate) mod client_join;

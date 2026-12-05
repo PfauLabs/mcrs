@@ -11,7 +11,7 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine_shared::{GameTime, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
@@ -31,20 +31,15 @@ use mcrs_minecraft_vanilla_command::{
 };
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
 use mcrs_minecraft_engine_world::world::storage::block_entity::BlockEntity;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
-use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_nbt::tag::NbtTag;
-use mcrs_minecraft_protocol::{Decode, Packet, VarLong};
+use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundCommands, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
-    ClientboundSetTime, ClockUpdate, LookAtEntity,
 };
 use mcrs_minecraft_protocol_game::text::{TextContent, TranslateArg};
-use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::{Id, ResourceLocation};
 
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;
@@ -92,10 +87,10 @@ fn run_echo(
     Ok(times)
 }
 
-const OPERATOR: Uuid = Uuid::from_u128(1);
-const GUEST: Uuid = Uuid::from_u128(2);
+pub(crate) const OPERATOR: Uuid = Uuid::from_u128(1);
+pub(crate) const GUEST: Uuid = Uuid::from_u128(2);
 
-fn start() -> PlayServer {
+pub(crate) fn start() -> PlayServer {
     with_limits(Limits::default())
 }
 
@@ -103,7 +98,7 @@ fn with_limits(limits: Limits) -> PlayServer {
     start_in(&[("minecraft:overworld", "minecraft:overworld")], limits)
 }
 
-fn start_in(dimensions: &[(&str, &str)], limits: Limits) -> PlayServer {
+pub(crate) fn start_in(dimensions: &[(&str, &str)], limits: Limits) -> PlayServer {
     PlayServer::start_in(command_host(limits), dimensions, &[(OPERATOR, 2)], 0)
 }
 
@@ -121,7 +116,7 @@ fn command_host(limits: Limits) -> bevy_app::App {
     app
 }
 
-fn command(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<PacketPayload> {
+pub(crate) fn command(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<PacketPayload> {
     server.send(
         anchor,
         &ServerboundChatCommand {
@@ -130,7 +125,7 @@ fn command(server: &mut PlayServer, anchor: Entity, line: &str) -> Vec<PacketPay
     )
 }
 
-fn suggest(server: &mut PlayServer, anchor: Entity, text: &str) -> Vec<String> {
+pub(crate) fn suggest(server: &mut PlayServer, anchor: Entity, text: &str) -> Vec<String> {
     let packets = server.send(
         anchor,
         &ServerboundCommandSuggestion {
@@ -142,12 +137,12 @@ fn suggest(server: &mut PlayServer, anchor: Entity, text: &str) -> Vec<String> {
     replies.pop().expect("every request gets a reply").1
 }
 
-fn transform(server: &mut PlayServer, anchor: Entity) -> Transform {
+pub(crate) fn transform(server: &mut PlayServer, anchor: Entity) -> Transform {
     let dim = server.dim;
     transform_in(server, dim, anchor)
 }
 
-fn transform_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> Transform {
+pub(crate) fn transform_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> Transform {
     let player = server.player_in(dim, anchor).unwrap();
     *server.world_in(dim).get::<Transform>(player).unwrap()
 }
@@ -243,7 +238,7 @@ fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
     ));
 }
 
-fn sent_tree(packets: &[PacketPayload]) -> ClientboundCommands<'_> {
+pub(crate) fn sent_tree(packets: &[PacketPayload]) -> ClientboundCommands<'_> {
     let bytes = packets
         .iter()
         .find_map(|packet| match packet {
@@ -374,75 +369,6 @@ fn error_context(before: &str, rest: &str, line: &str) -> Text {
         )
         .color(Color::GRAY)
         .on_click_suggest_command(format!("/{line}"))
-}
-
-#[test]
-fn teleport_sends_the_relative_axes_and_reports_the_resolved_position() {
-    use mcrs_minecraft_protocol_game::{PositionFlag as F, PositionFlags};
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let packets = command(&mut server, op, "tp ~1 ~ 3");
-    let position = packets
-        .iter()
-        .find_map(|packet| match packet {
-            PacketPayload::PlayerPosition(position) => Some(position),
-            _ => None,
-        })
-        .expect("the player is moved");
-    assert_eq!(position.position, DVec3::new(1.0, 0.0, 3.5));
-    assert_eq!(
-        position.flags,
-        PositionFlags::from_iter([F::DeltaX, F::DeltaY, F::X, F::XRot, F::Y, F::YRot])
-    );
-    assert_eq!(
-        chats(&packets),
-        [Text::translate(
-            "commands.teleport.success.location.single",
-            vec![
-                "Op".into_text(),
-                "9.500000".into_text(),
-                "64.000000".into_text(),
-                "3.500000".into_text()
-            ]
-        )]
-    );
-}
-
-#[test]
-fn teleport_facing_keeps_the_rotation_then_looks_at_the_target() {
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerLookAt;
-    use mcrs_minecraft_protocol_game::{PositionFlag as F, PositionFlags};
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let packets = command(&mut server, op, "tp @s 0.5 64 0.5 facing 0.5 64 10.5");
-    let moves: Vec<_> = packets
-        .iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::PlayerPosition(position) => Some(position),
-            _ => None,
-        })
-        .collect();
-    let [position] = moves[..] else {
-        panic!("{packets:?}");
-    };
-    assert_eq!((position.look.yaw, position.look.pitch), (0.0, 0.0));
-    assert_eq!(position.flags, PositionFlags::from_iter([F::XRot, F::YRot]));
-    let looks: Vec<_> = packets
-        .iter()
-        .skip_while(|packet| !matches!(packet, PacketPayload::PlayerPosition(_)))
-        .filter_map(|packet| match packet {
-            PacketPayload::PlayerLookAt(look_at) => Some(look_at),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        looks,
-        [&ClientboundPlayerLookAt {
-            from: LookAnchor::Feet,
-            target: DVec3::new(0.5, 64.0, 10.5),
-            entity: None,
-        }]
-    );
 }
 
 #[test]
@@ -622,7 +548,7 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
     assert_eq!(names, ["echo"]);
 }
 
-fn translated(key: &'static str, with: &[&str]) -> Text {
+pub(crate) fn translated(key: &'static str, with: &[&str]) -> Text {
     Text::translate(
         key,
         with.iter()
@@ -631,7 +557,7 @@ fn translated(key: &'static str, with: &[&str]) -> Text {
     )
 }
 
-fn red(text: Text) -> Text {
+pub(crate) fn red(text: Text) -> Text {
     mcrs_minecraft_protocol_game::text::IntoText::color(
         text,
         mcrs_minecraft_protocol_game::text::Color::RED,
@@ -929,9 +855,9 @@ fn execute_tests_the_saved_data_of_a_block_entity() {
     }
 }
 
-const THIRD: Uuid = Uuid::from_u128(3);
+pub(crate) const THIRD: Uuid = Uuid::from_u128(3);
 
-fn two_dimensions(limits: Limits) -> (PlayServer, Entity, Entity) {
+pub(crate) fn two_dimensions(limits: Limits) -> (PlayServer, Entity, Entity) {
     let mut server = start_in(
         &[
             ("minecraft:overworld", "minecraft:overworld"),
@@ -1073,590 +999,12 @@ type MessageArg = mcrs_minecraft_protocol_game::text::TranslateArg<
     mcrs_minecraft_item::Template<mcrs_minecraft_registries::Named>,
 >;
 
-fn said(key: &'static str, with: Vec<MessageArg>) -> Text {
+pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text {
     Text::translate_args(key, with)
 }
 
-fn name(id: &str) -> MessageArg {
+pub(crate) fn name(id: &str) -> MessageArg {
     id.to_owned().into()
-}
-
-fn set_times(packets: &[PacketPayload]) -> Vec<ClientboundSetTime> {
-    packets
-        .iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::SetTime(set_time) => Some(set_time.clone()),
-            _ => None,
-        })
-        .collect()
-}
-
-fn clock_id(server: &PlayServer, clock: &str) -> Id<WorldClock> {
-    server
-        .app
-        .world()
-        .resource::<CurrentRegistries>()
-        .registry::<WorldClock>()
-        .unwrap()
-        .iter()
-        .find(|(_, name, _)| name.as_str() == clock)
-        .map(|(id, _, _)| id)
-        .unwrap()
-}
-
-fn clock(server: &PlayServer, clock: &str) -> ClockTime {
-    *server
-        .app
-        .world()
-        .resource::<WorldClocks>()
-        .get(clock_id(server, clock))
-        .unwrap()
-}
-
-fn overworld_update(server: &PlayServer, total_ticks: i64) -> ClientboundSetTime {
-    ClientboundSetTime {
-        game_time: 0,
-        clocks: vec![ClockUpdate {
-            clock: VarInt(i32::from(clock_id(server, OVERWORLD_CLOCK).number())),
-            total_ticks: VarLong(total_ticks),
-            partial_tick: 0.0,
-            rate: 0.0,
-        }],
-    }
-}
-
-const OVERWORLD_CLOCK: &str = "minecraft:overworld";
-
-#[test]
-fn a_clock_change_reaches_the_next_stage_in_another_dimension() {
-    let (mut server, op, _) = two_dimensions(Limits::default());
-    let ow = || name(OVERWORLD_CLOCK);
-    let packets = command(
-        &mut server,
-        op,
-        "execute at @a run time of minecraft:overworld add 10",
-    );
-    let set = |total: i64| said("commands.time.set.absolute", vec![ow(), total.into()]);
-    assert_eq!(chats(&packets), [set(10), set(20), set(30)]);
-    assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, 30);
-}
-
-fn without_game_time(mut set_times: Vec<ClientboundSetTime>) -> Vec<ClientboundSetTime> {
-    for set_time in &mut set_times {
-        set_time.game_time = 0;
-    }
-    set_times
-}
-
-fn time_set_cases() -> Vec<(&'static str, Text, i64, bool)> {
-    let ow = || name(OVERWORLD_CLOCK);
-    vec![
-        (
-            "time set 1000",
-            said("commands.time.set.absolute", vec![ow(), 1000.into()]),
-            1000,
-            true,
-        ),
-        (
-            "time set 1000",
-            red(said(
-                "commands.time.set.already_at_time",
-                vec![ow(), 1000.into()],
-            )),
-            1000,
-            false,
-        ),
-        (
-            "time set 1d",
-            said("commands.time.set.absolute", vec![ow(), 24_000.into()]),
-            24_000,
-            true,
-        ),
-        (
-            "time set 5x",
-            red(said(
-                "commands.time.no_time_marker_found",
-                vec![name("minecraft:5x"), ow()],
-            )),
-            24_000,
-            false,
-        ),
-        (
-            "time set -1",
-            red(said(
-                "commands.time.no_time_marker_found",
-                vec![name("minecraft:-1"), ow()],
-            )),
-            24_000,
-            false,
-        ),
-        (
-            "time set day",
-            said(
-                "commands.time.set.time_marker",
-                vec![ow(), name("minecraft:day")],
-            ),
-            25_000,
-            true,
-        ),
-        (
-            "time set day",
-            red(said(
-                "commands.time.set.already_at_time_marker",
-                vec![ow(), name("minecraft:day")],
-            )),
-            25_000,
-            false,
-        ),
-        (
-            "time set minecraft:wake_up_from_sleep",
-            said(
-                "commands.time.set.time_marker",
-                vec![ow(), name("minecraft:wake_up_from_sleep")],
-            ),
-            48_000,
-            true,
-        ),
-        (
-            "time set 50000",
-            said("commands.time.set.absolute", vec![ow(), 50_000.into()]),
-            50_000,
-            true,
-        ),
-    ]
-}
-
-fn time_query_and_add_cases() -> Vec<(&'static str, Text, i64, bool)> {
-    let ow = || name(OVERWORLD_CLOCK);
-    vec![
-        (
-            "time query day",
-            said(
-                "commands.time.query.timeline",
-                vec![name("minecraft:day"), 2000i64.into()],
-            ),
-            50_000,
-            false,
-        ),
-        (
-            "time query day repetition",
-            said(
-                "commands.time.query.timeline.repetitions",
-                vec![name("minecraft:day"), 2i64.into()],
-            ),
-            50_000,
-            false,
-        ),
-        (
-            "time query early_game",
-            said(
-                "commands.time.query.timeline",
-                vec![name("minecraft:early_game"), 50_000i64.into()],
-            ),
-            50_000,
-            false,
-        ),
-        (
-            "time add -3d",
-            said("commands.time.set.absolute", vec![ow(), 0i64.into()]),
-            0,
-            true,
-        ),
-        (
-            "time add 0",
-            said("commands.time.set.absolute", vec![ow(), 0i64.into()]),
-            0,
-            true,
-        ),
-    ]
-}
-
-fn time_pause_and_rate_cases() -> Vec<(&'static str, Text, i64, bool)> {
-    let ow = || name(OVERWORLD_CLOCK);
-    vec![
-        (
-            "time pause",
-            said("commands.time.pause", vec![ow()]),
-            0,
-            true,
-        ),
-        (
-            "time pause",
-            red(said("commands.time.pause.already_paused", vec![ow()])),
-            0,
-            false,
-        ),
-        (
-            "time resume",
-            said("commands.time.resume", vec![ow()]),
-            0,
-            true,
-        ),
-        (
-            "time resume",
-            red(said("commands.time.pause.already_running", vec![ow()])),
-            0,
-            false,
-        ),
-        (
-            "time rate 1",
-            red(said(
-                "commands.time.rate.already_same",
-                vec![ow(), 1.0f32.into()],
-            )),
-            0,
-            false,
-        ),
-        (
-            "time rate 2",
-            said("commands.time.rate", vec![ow(), 2.0f32.into()]),
-            0,
-            true,
-        ),
-    ]
-}
-
-fn time_target_and_limit_cases() -> Vec<(&'static str, Text, i64, bool)> {
-    let ow = || name(OVERWORLD_CLOCK);
-    vec![
-        (
-            "time of minecraft:overworld query time",
-            said("commands.time.query.absolute", vec![ow(), 0i64.into()]),
-            0,
-            false,
-        ),
-        (
-            "time of minecraft:the_end query day",
-            red(said(
-                "commands.time.wrong_timeline_for_clock",
-                vec![name("minecraft:day"), name("minecraft:the_end")],
-            )),
-            0,
-            false,
-        ),
-        (
-            "time of minecraft:the_end set day",
-            red(said(
-                "commands.time.no_time_marker_found",
-                vec![name("minecraft:day"), name("minecraft:the_end")],
-            )),
-            0,
-            false,
-        ),
-        (
-            "time of minecraft:nope query time",
-            red(said(
-                "argument.resource.not_found",
-                vec![name("minecraft:nope"), name("minecraft:world_clock")],
-            )),
-            0,
-            false,
-        ),
-        (
-            "time set 100000d",
-            said("commands.time.set.absolute", vec![ow(), i32::MAX.into()]),
-            i64::from(i32::MAX),
-            true,
-        ),
-        (
-            "time add 5",
-            said(
-                "commands.time.set.absolute",
-                vec![ow(), (i64::from(i32::MAX) + 5).into()],
-            ),
-            i64::from(i32::MAX) + 5,
-            true,
-        ),
-    ]
-}
-
-#[test]
-fn time_changes_and_reads_the_overworld_clock() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let ow = || name(OVERWORLD_CLOCK);
-
-    server.queue(
-        op,
-        &ServerboundChatCommand {
-            command: Bounded("time add 10"),
-        },
-    );
-    let packets = command(&mut server, op, "time add 10");
-    assert_eq!(
-        chats(&packets),
-        [
-            said("commands.time.set.absolute", vec![ow(), 10i64.into()]),
-            said("commands.time.set.absolute", vec![ow(), 20i64.into()]),
-        ],
-        "a second command of one tick sees the change of the first"
-    );
-    assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, 20);
-
-    let cases = time_set_cases()
-        .into_iter()
-        .chain(time_query_and_add_cases())
-        .chain(time_pause_and_rate_cases())
-        .chain(time_target_and_limit_cases());
-    for (line, message, total_ticks, sends) in cases {
-        let packets = command(&mut server, op, line);
-        assert_eq!(chats(&packets).first(), Some(&message), "{line}");
-        assert_eq!(
-            clock(&server, OVERWORLD_CLOCK).total_ticks,
-            total_ticks,
-            "{line}"
-        );
-        let expected = if sends {
-            vec![overworld_update(&server, total_ticks)]
-        } else {
-            Vec::new()
-        };
-        assert_eq!(without_game_time(set_times(&packets)), expected, "{line}");
-    }
-    let state = clock(&server, OVERWORLD_CLOCK);
-    assert_eq!((state.rate, state.paused), (2.0, false));
-}
-
-fn child<'p, 'a>(
-    tree: &'p ClientboundCommands<'a>,
-    node: &'p CommandNode<'a>,
-    name: &str,
-) -> &'p CommandNode<'a> {
-    node.children
-        .iter()
-        .map(|child| &tree.nodes[child.0 as usize])
-        .find(|child| match &child.kind {
-            CommandNodeKind::Literal(literal) => literal == name,
-            CommandNodeKind::Argument { name: argument, .. } => argument == name,
-            CommandNodeKind::Root => false,
-        })
-        .unwrap_or_else(|| panic!("no child {name}"))
-}
-
-fn child_names(tree: &ClientboundCommands<'_>, node: &CommandNode<'_>) -> Vec<String> {
-    node.children
-        .iter()
-        .map(|child| match &tree.nodes[child.0 as usize].kind {
-            CommandNodeKind::Literal(name) | CommandNodeKind::Argument { name, .. } => {
-                name.to_string()
-            }
-            CommandNodeKind::Root => String::new(),
-        })
-        .collect()
-}
-
-fn argument_wire<'a>(node: &CommandNode<'a>) -> (ParserProperties<'a>, Option<String>) {
-    let CommandNodeKind::Argument {
-        parser,
-        suggestions,
-        ..
-    } = &node.kind
-    else {
-        panic!("{node:?}");
-    };
-    (
-        parser.properties.clone(),
-        suggestions.as_ref().map(ToString::to_string),
-    )
-}
-
-#[test]
-fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
-    let mut server = start();
-    let (op, packets) = server.join(OPERATOR, "Op");
-    let tree = sent_tree(&packets);
-    let root = &tree.nodes[tree.root.0 as usize];
-    let time = child(&tree, root, "time");
-    let sorted = |node| {
-        let mut names = child_names(&tree, node);
-        names.sort();
-        names
-    };
-    assert_eq!(
-        sorted(time),
-        ["add", "of", "pause", "query", "rate", "resume", "set"]
-    );
-    assert_eq!(
-        sorted(child(&tree, time, "query")),
-        ["gametime", "time", "timeline"]
-    );
-    let clock = child(&tree, child(&tree, time, "of"), "clock");
-    assert_eq!(sorted(child(&tree, clock, "query")), ["time", "timeline"]);
-    let set = child(&tree, time, "set");
-    assert_eq!(
-        child_names(&tree, set),
-        ["time", "timemarker"],
-        "a time is tried before a marker"
-    );
-    let ask_server = Some("minecraft:ask_server".to_owned());
-    let registry =
-        |id: &'static str| ParserProperties::Registry(ResourceLocation::read(id).unwrap());
-    let cases = [
-        (child(&tree, set, "time"), (ParserProperties::Time(0), None)),
-        (
-            child(&tree, set, "timemarker"),
-            (ParserProperties::None, ask_server.clone()),
-        ),
-        (
-            child(&tree, child(&tree, time, "add"), "time"),
-            (ParserProperties::Time(i32::MIN), None),
-        ),
-        (
-            child(&tree, child(&tree, time, "rate"), "rate"),
-            (
-                ParserProperties::Float(NumberRange {
-                    min: Some(1.0e-5),
-                    max: Some(1000.0),
-                }),
-                None,
-            ),
-        ),
-        (clock, (registry("minecraft:world_clock"), None)),
-        (
-            child(&tree, child(&tree, time, "query"), "timeline"),
-            (registry("minecraft:timeline"), ask_server.clone()),
-        ),
-    ];
-    for (node, expected) in cases {
-        assert_eq!(argument_wire(node), expected, "{node:?}");
-    }
-
-    let markers = [
-        "minecraft:day",
-        "minecraft:midnight",
-        "minecraft:night",
-        "minecraft:noon",
-    ];
-    let suggestions: [(&str, &[&str]); 6] = [
-        ("/time set ", &markers),
-        ("/time of minecraft:overworld set ", &markers),
-        ("/time set ni", &["minecraft:night"]),
-        ("/time set 1", &["d", "s", "t"]),
-        (
-            "/time of minecraft:overworld query ",
-            &[
-                "minecraft:day",
-                "minecraft:early_game",
-                "minecraft:moon",
-                "minecraft:villager_schedule",
-                "time",
-            ],
-        ),
-        ("/time of minecraft:the_end set ", &[]),
-    ];
-    for (text, expected) in suggestions {
-        assert_eq!(suggest(&mut server, op, text), expected, "{text}");
-    }
-}
-
-fn seen_by(
-    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
-    session: PlayerSession,
-) -> Vec<PacketPayload> {
-    packets
-        .iter()
-        .filter(|packet| match &packet.target {
-            PacketTarget::SinglePlayer(target) => *target == session,
-            PacketTarget::PlayerSet(set) => set.contains(&session),
-            PacketTarget::AllPlayers => true,
-            PacketTarget::AllInDim(_) => false,
-        })
-        .map(|packet| packet.data.clone())
-        .collect()
-}
-
-#[test]
-fn a_clock_change_in_one_dimension_reaches_every_player() {
-    let mut server = start_in(
-        &[
-            ("minecraft:the_nether", "minecraft:the_nether"),
-            ("minecraft:overworld", "minecraft:overworld"),
-        ],
-        Limits::default(),
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
-    let overworld = host_app::label_of(&server.app, "minecraft:overworld");
-    let (guest, _) = server.join_in(overworld, GUEST, "Guest");
-
-    assert_eq!(
-        chats(&command(&mut server, op, "time set day")),
-        [red(said(
-            "commands.time.no_default_clock",
-            vec![name("minecraft:the_nether")]
-        ))]
-    );
-
-    let before = server.app.world().resource::<GameTime>().0;
-    let packets = command(&mut server, op, "time query gametime");
-    let after = server.app.world().resource::<GameTime>().0;
-    let [message] = chats(&packets).try_into().unwrap();
-    let TextContent::Translate {
-        translate, with, ..
-    } = &message.content
-    else {
-        panic!("{message:?}");
-    };
-    assert_eq!(translate, "commands.time.query.gametime");
-    let [TranslateArg::Number(NbtTag::Long(game_time))] = with.as_slice() else {
-        panic!("{with:?}");
-    };
-    assert!((before..=after).contains(game_time), "{game_time}");
-
-    let total = clock(&server, OVERWORLD_CLOCK).total_ticks;
-    let cases = [
-        (
-            "execute in minecraft:overworld run time add 10",
-            said(
-                "commands.time.set.absolute",
-                vec![name(OVERWORLD_CLOCK), (total + 10).into()],
-            ),
-            total + 10,
-        ),
-        (
-            "time of minecraft:overworld set night",
-            said(
-                "commands.time.set.time_marker",
-                vec![name(OVERWORLD_CLOCK), name("minecraft:night")],
-            ),
-            13_000,
-        ),
-    ];
-    for (line, message, total_ticks) in cases {
-        server.queue(
-            op,
-            &ServerboundChatCommand {
-                command: Bounded(line),
-            },
-        );
-        let packets = server.ticks_all(3);
-        assert_eq!(
-            chats(&seen_by(&packets, server.session_of(op).unwrap())),
-            [message],
-            "{line}"
-        );
-        assert_eq!(clock(&server, OVERWORLD_CLOCK).total_ticks, total_ticks);
-        for player in [op, guest] {
-            assert_eq!(
-                without_game_time(set_times(&seen_by(
-                    &packets,
-                    server.session_of(player).unwrap()
-                ))),
-                [overworld_update(&server, total_ticks)],
-                "{line}"
-            );
-        }
-    }
-    assert_eq!(
-        chats(&command(
-            &mut server,
-            op,
-            "time of minecraft:overworld query time"
-        )),
-        [said(
-            "commands.time.query.absolute",
-            vec![name(OVERWORLD_CLOCK), 13_000i64.into()]
-        )]
-    );
 }
 
 #[test]
@@ -2147,248 +1495,6 @@ fn an_observer_that_cancels_a_command_reads_the_targets_of_the_pass() {
     assert_eq!(
         chats(&command(&mut server, op, "echo 3")),
         Vec::<Text>::new()
-    );
-}
-
-fn teleport_ids(packets: &[PacketPayload]) -> Vec<i32> {
-    packets
-        .iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::PlayerPosition(position) => Some(position.teleport_id.0),
-            _ => None,
-        })
-        .collect()
-}
-
-fn accept_teleports(server: &mut PlayServer, dim: Entity, anchor: Entity, ids: &[i32]) {
-    use mcrs_minecraft_protocol_game::serverbound::ServerboundAcceptTeleportation;
-    let at = transform_in(server, dim, anchor).translation;
-    for &id in ids {
-        server.queue(
-            anchor,
-            &ServerboundAcceptTeleportation {
-                teleport_id: VarInt(id),
-                position: at.into(),
-                look: mcrs_minecraft_core::Look::default(),
-            },
-        );
-    }
-    server.ticks(anchor, 2);
-}
-
-#[test]
-fn a_client_move_after_it_accepts_each_teleport_moves_the_player() {
-    use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
-    let mut server = start_in(
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_end", "minecraft:the_end"),
-        ],
-        Limits::default(),
-    );
-    let (op, joined) = server.join(OPERATOR, "Op");
-    server.load(op);
-    let overworld = server.dim;
-    accept_teleports(&mut server, overworld, op, &teleport_ids(&joined));
-    let end = host_app::label_of(&server.app, "minecraft:the_end");
-    let cases = [
-        ("tp @s 2 64 2", overworld, DVec3::new(3.0, 64.0, 2.0)),
-        (
-            "execute in minecraft:the_end run tp @s 0 100 0",
-            end,
-            DVec3::new(1.0, 100.0, 0.0),
-        ),
-    ];
-    for (line, dim, step) in cases {
-        let ids = teleport_ids(&command(&mut server, op, line));
-        assert_eq!(ids.len(), 1, "{line}: one position per move");
-        accept_teleports(&mut server, dim, op, &ids);
-        server.load(op);
-        let packets = server.send(
-            op,
-            &ServerboundMovePlayerPos {
-                position: step.into(),
-                flags: mcrs_minecraft_protocol_game::MoveFlags::new().with_on_ground(true),
-            },
-        );
-        assert_eq!(
-            transform_in(&mut server, dim, op).translation,
-            step,
-            "{line}"
-        );
-        assert!(
-            teleport_ids(&packets).is_empty(),
-            "{line}: the server does not echo a client move"
-        );
-    }
-}
-
-#[test]
-fn a_client_move_is_ignored_until_the_client_accepts_the_teleport() {
-    use mcrs_minecraft_protocol_game::serverbound::ServerboundMovePlayerPos;
-    let mut server = start();
-    let (op, joined) = server.join(OPERATOR, "Op");
-    server.load(op);
-    let ids = teleport_ids(&command(&mut server, op, "tp @s 2 64 2"));
-    let pending = [teleport_ids(&joined), ids].concat();
-    let step = DVec3::new(3.0, 64.0, 2.0);
-    let move_to_step = |server: &mut PlayServer| {
-        server.send(
-            op,
-            &ServerboundMovePlayerPos {
-                position: step.into(),
-                flags: mcrs_minecraft_protocol_game::MoveFlags::new().with_on_ground(true),
-            },
-        );
-        transform(server, op).translation
-    };
-    assert_eq!(
-        move_to_step(&mut server),
-        DVec3::new(2.5, 64.0, 2.5),
-        "two teleports are unconfirmed"
-    );
-    let dim = server.dim;
-    accept_teleports(&mut server, dim, op, &pending[..1]);
-    assert_eq!(
-        move_to_step(&mut server),
-        DVec3::new(2.5, 64.0, 2.5),
-        "TP-CONFIRM-ACC-002: an accept of a replaced teleport confirms nothing"
-    );
-    accept_teleports(&mut server, dim, op, &pending[1..]);
-    assert_eq!(move_to_step(&mut server), step);
-}
-
-#[test]
-fn teleport_rejects_non_finite_coordinates() {
-    let mut server = start();
-    let (op, _) = server.join(OPERATOR, "Op");
-    let before = transform(&mut server, op).translation;
-    let huge = "9".repeat(400);
-    let range_error = red(translated("commands.teleport.invalidPosition", &[]));
-    let cases = [
-        ("tp NaN 0 0".to_owned(), true),
-        ("tp inf 0 0".to_owned(), true),
-        ("tp 0 -Infinity 0".to_owned(), true),
-        (format!("tp {huge} 0 0"), false),
-        (format!("tp 0 -{huge} 0"), false),
-    ];
-    for (line, any_error) in cases {
-        let packets = command(&mut server, op, &line);
-        assert!(teleport_ids(&packets).is_empty(), "{line}");
-        assert_eq!(transform(&mut server, op).translation, before, "{line}");
-        if !any_error {
-            assert!(
-                !chats(&packets).contains(&range_error),
-                "{line}: the number is refused while parsing, before the range check"
-            );
-        }
-    }
-}
-
-#[test]
-fn login_sends_one_position_and_teleport_ids_follow_the_counter() {
-    let mut server = start();
-    let (op, joined) = server.join(OPERATOR, "Op");
-    let first = teleport_ids(&command(&mut server, op, "tp 0 100 0"));
-    let second = teleport_ids(&command(&mut server, op, "tp 0 101 0"));
-    assert_eq!(
-        (teleport_ids(&joined), first, second),
-        (vec![1], vec![2], vec![3]),
-        "TP-CONFIRM-ID-001: the first teleport of a connection has the id 1"
-    );
-}
-
-#[test]
-fn teleport_to_an_entity_takes_its_dimension_position_and_rotation() {
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerLookAt;
-    let mut server = start_in(
-        &[
-            ("minecraft:overworld", "minecraft:overworld"),
-            ("minecraft:the_nether", "minecraft:the_nether"),
-        ],
-        Limits::default(),
-    );
-    let (op, _) = server.join(OPERATOR, "Op");
-    let (_, joined) = server.join(GUEST, "Guest");
-    let guest_id = joined
-        .iter()
-        .find_map(|packet| match packet {
-            PacketPayload::PlayerLogin(login) => Some(login.player_id),
-            _ => None,
-        })
-        .unwrap();
-    let overworld = server.dim;
-    let nether = host_app::label_of(&server.app, "minecraft:the_nether");
-    server.join_in(nether, THIRD, "Nether");
-    command(&mut server, op, "tp Guest 13.5 64 8.5 -30 5");
-    command(
-        &mut server,
-        op,
-        "execute in minecraft:the_nether run tp Nether 9.5 64 8.5 90 10",
-    );
-
-    let cases = [
-        (
-            "tp @s Guest",
-            overworld,
-            (13.5, 64.0, 8.5),
-            (-30.0, 5.0),
-            "Guest",
-        ),
-        (
-            "tp @s Nether",
-            nether,
-            (9.5, 64.0, 8.5),
-            (90.0, 10.0),
-            "Nether",
-        ),
-    ];
-    for (line, dim, (x, y, z), (yaw, pitch), destination) in cases {
-        assert_eq!(
-            chats(&command(&mut server, op, line)),
-            [translated(
-                "commands.teleport.success.entity.single",
-                &["Op", destination]
-            )],
-            "{line}"
-        );
-        let at = transform_in(&mut server, dim, op);
-        assert_eq!(
-            (at.translation, at.rotation.yaw(), at.rotation.pitch()),
-            (DVec3::new(x, y, z), yaw, pitch),
-            "{line}"
-        );
-    }
-
-    command(
-        &mut server,
-        op,
-        "execute in minecraft:overworld run tp @s 0.5 64 0.5",
-    );
-    let packets = command(&mut server, op, "tp @s 0.5 64 0.5 facing entity Guest");
-    let looks: Vec<_> = packets
-        .iter()
-        .filter_map(|packet| match packet {
-            PacketPayload::PlayerLookAt(look_at) => Some(look_at),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        looks,
-        [&ClientboundPlayerLookAt {
-            from: LookAnchor::Feet,
-            target: DVec3::new(13.5, 64.0, 8.5),
-            entity: Some(LookAtEntity {
-                id: VarInt(guest_id),
-                anchor: LookAnchor::Feet,
-            }),
-        }]
-    );
-    let rotation = transform(&mut server, op).rotation;
-    let yaw = 8.0f32.atan2(13.0).to_degrees() - 90.0;
-    assert!(
-        (rotation.yaw() - yaw).abs() < 1e-3 && rotation.pitch().abs() < 1e-3,
-        "{rotation:?}"
     );
 }
 
