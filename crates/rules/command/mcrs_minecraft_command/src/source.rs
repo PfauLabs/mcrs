@@ -1,4 +1,4 @@
-use crate::permission::CommandLevel;
+use crate::command_level::CommandLevel;
 use glam::DVec3;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_resource::ResourceLocation;

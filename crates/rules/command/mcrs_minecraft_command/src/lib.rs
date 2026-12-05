@@ -1,9 +1,11 @@
+mod command_level;
 mod error;
 mod identifier;
 mod packet;
 mod permission;
 mod source;
 
+pub use command_level::CommandLevel;
 pub use error::{
     ErrorText, ResourceError, error_feedback, error_message, identifier_string, identifier_text,
     parse_error_line, snbt_text, span_text, string_text,
@@ -15,5 +17,5 @@ pub use identifier::{
 pub use packet::{
     PlayerTree, SuggestionEntry, SuggestionReply, WireArgument, player_tree, suggestion_reply,
 };
-pub use permission::{CommandLevel, PermissionCheck};
+pub use permission::PermissionCheck;
 pub use source::{Lookup, NoLookup, Source, anchored};
