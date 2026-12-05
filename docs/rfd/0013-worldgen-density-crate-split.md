@@ -822,7 +822,7 @@ needs `std`.
    keeps its signature. No crate outside this one names `JitKernels` or a JIT module. Change
    `tests/it/column_bound.rs` and `tests/it/jit.rs` of this crate.
    Add the `#[inline]` of the section "Inlining across a crate". C1 changes no crate other than
-   this one and the generator.
+   this one and the generator, and one import line each in surface and builtin.
 2. **C2, the data pack model.** Move the cold model to `mcrs_minecraft_worldgen_density_function`,
    with the open recursion. Change `owners.rs` and the callers that read only the model.
 3. **C3, the aquifer and the router accessors.** Move the aquifer to
