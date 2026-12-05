@@ -40,7 +40,7 @@ pub(crate) fn parse_line<S: CommandSet>(
     let graph = context.graph();
     let source = context.source_of(&state).ok()?;
     let parse = graph.parse(line, 0, &source, &mut scratch);
-    if let Err(error) = parse.check(graph) {
+    if let Err(error) = graph.check(&parse) {
         for message in mcrs_minecraft_command::error_feedback(line, &error) {
             outbox.packets.extend(system_message(*player, &message));
         }

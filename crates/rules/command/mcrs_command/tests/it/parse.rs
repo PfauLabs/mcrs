@@ -12,8 +12,8 @@ fn reported(
 ) -> Result<Vec<NodeId>, SyntaxError<Infallible>> {
     let mut scratch = ParseScratch::default();
     let parse = graph.parse(input, 0, &level, &mut scratch);
-    parse
-        .check(graph)
+    graph
+        .check(&parse)
         .map(|(context, _)| context.nodes().map(|(node, _)| node).collect())
 }
 
@@ -88,7 +88,7 @@ fn a_parse_to_the_end_beats_the_earlier_sibling_that_leaves_text() {
 
     let mut scratch = ParseScratch::default();
     let parse = graph.parse("tp Steve 3", 0, &0, &mut scratch);
-    let (context, _) = parse.check(&graph).unwrap();
+    let (context, _) = graph.check(&parse).unwrap();
     let (_, span) = context
         .nodes()
         .find(|&(node, _)| node == location.node())
@@ -188,7 +188,7 @@ fn a_merge_replaces_the_command_and_adds_the_children_to_the_kept_node() {
     let command = |graph: &TestGraph, input: &str| {
         let mut scratch = ParseScratch::default();
         let parse = graph.parse(input, 0, &0u8, &mut scratch);
-        parse.check(graph).map(|(_, command)| *command)
+        graph.check(&parse).map(|(_, command)| *command)
     };
     let mut b = Builder::new();
     let first = b.literal(NodeId::ROOT, "a", OPEN).unwrap();
@@ -220,7 +220,7 @@ fn each_context_of_a_chain_keeps_its_own_value_of_a_name() {
     let input = "a 1 2";
     let mut scratch = ParseScratch::default();
     let parse = graph.parse(input, 0, &0u8, &mut scratch);
-    parse.check(&graph).unwrap();
+    graph.check(&parse).unwrap();
     let mut chain = Chain::default();
     chain.copy_from(&graph, &parse);
     assert_eq!(chain.stages().len(), 2);

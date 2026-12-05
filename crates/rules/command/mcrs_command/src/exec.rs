@@ -1,6 +1,7 @@
+use crate::context_view::{Entry, contexts};
 use crate::graph::Graph;
 use crate::node_id::NodeId;
-use crate::parse::{Entry, ParseResult, contexts};
+use crate::parse::ParseResult;
 use crate::span::Span;
 use alloc::vec::Vec;
 use core::fmt;

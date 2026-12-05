@@ -1,9 +1,12 @@
-use crate::span::Span;
-use crate::whitespace::is_whitespace;
+use crate::span::{Span, StringSpan};
 
 use crate::error::{LibraryError, SyntaxError};
 
 pub const SEPARATOR: char = ' ';
+
+pub const fn is_whitespace(c: char) -> bool {
+    c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
+}
 
 const fn is_number_char(c: char) -> bool {
     matches!(c, '0'..='9' | '.' | '-')
@@ -228,12 +231,6 @@ impl<'a> Reader<'a> {
             ))
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct StringSpan {
-    pub span: Span,
-    pub quoted: bool,
 }
 
 #[derive(Clone, Copy, Debug)]

@@ -193,7 +193,7 @@ fn the_client_tree_shares_a_node_two_parents_name_and_rejects_a_child_cycle() {
     let mut scratch = ParseScratch::default();
     for line in ["a run", "b run"] {
         let parse = graph.parse(line, 0, &OP, &mut scratch);
-        assert!(parse.check(&graph).is_ok(), "{line}");
+        assert!(graph.check(&parse).is_ok(), "{line}");
     }
     let cycle = packet(vec![
         literal("a", &[3]),

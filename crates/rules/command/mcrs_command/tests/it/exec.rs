@@ -78,7 +78,7 @@ fn run(line: &str, source: i32, limits: Limits) -> (End, Vec<String>) {
     let graph = graph();
     let mut scratch = ParseScratch::default();
     let parse = graph.parse(line, 0, &0u8, &mut scratch);
-    parse.check(&graph).unwrap();
+    graph.check(&parse).unwrap();
     let mut chain = Chain::default();
     chain.copy_from(&graph, &parse);
     let mut log = Log::default();

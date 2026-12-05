@@ -73,8 +73,6 @@ long-file crates/data/worldgen/mcrs_minecraft_worldgen_builtin/src/structure/vil
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_density/src/program.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/piece.rs
 long-file crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/feature_program.rs
-module-cycle mcrs_command::argument,mcrs_command::parse
-module-cycle mcrs_command::error,mcrs_command::reader
 module-cycle mcrs_minecraft_client_gui::container_draw,mcrs_minecraft_client_gui::creative_search_index,mcrs_minecraft_client_gui::creative_tab_content,mcrs_minecraft_client_gui::menu_item_tooltip,mcrs_minecraft_client_gui::menu_screen_kind
 module-cycle mcrs_minecraft_client_widget::tab,mcrs_minecraft_client_widget::tab_bar,mcrs_minecraft_client_widget::widget,mcrs_minecraft_client_widget::widget_kind
 module-cycle mcrs_minecraft_client_widget::widgets,mcrs_minecraft_client_widget::widgets_draw,mcrs_minecraft_client_widget::widgets_edit,mcrs_minecraft_client_widget::widgets_focus
@@ -124,7 +122,6 @@ shallow-module mcrs_minecraft_render::shared_bindings
 shallow-module mcrs_minecraft_resource
 shallow-module mcrs_voxel
 tangle mcrs_command::argument_handle::ArgumentHandle,mcrs_command::node_id::NodeId
-tangle mcrs_command::graph::Graph,mcrs_command::parse::ParseResult
 tangle mcrs_minecraft_command_argument_vanilla::entity::options::read_options,mcrs_minecraft_command_argument_vanilla::entity::options::read_value,mcrs_minecraft_command_argument_vanilla::entity::scalar_option::read_scalar,mcrs_minecraft_command_argument_vanilla::entity::selector::Selector,mcrs_minecraft_command_argument_vanilla::entity::selector::State,mcrs_minecraft_command_argument_vanilla::entity::type_option::read_type,mcrs_minecraft_command_argument_vanilla::entity::type_option::type_tag_seen
 tangle mcrs_minecraft_entity_key::birth_source::BirthSource,mcrs_minecraft_entity_key::entity_uuid::EntityUuid
 tangle mcrs_minecraft_environment::operation::Argument,mcrs_minecraft_environment::operation::Operation,mcrs_minecraft_environment::operation::argb_with_rgb,mcrs_minecraft_environment::operation::boolean,mcrs_minecraft_environment::operation::float,mcrs_minecraft_environment::operation::int,mcrs_minecraft_environment::operation::interpolate_value,mcrs_minecraft_environment::operation::rgb_channels

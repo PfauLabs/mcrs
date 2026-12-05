@@ -384,7 +384,7 @@ impl CommandInput {
         let parse = cx.tree.parse(input, 1, cx.source, &mut self.scratch);
         self.cursor = parse.cursor();
         self.errors.extend(parse.errors());
-        self.reported = parse.check(cx.tree).err();
+        self.reported = cx.tree.check(&parse).err();
         self.message = has_message(cx.tree, &parse);
         if let Some(last) = parse.contexts().last() {
             let arguments = last

@@ -73,7 +73,7 @@ fn a_warm_parse_run_and_suggestion_pass_allocate_nothing() {
                    suggested: &mut usize| {
         for input in inputs {
             let parse = graph.parse(input, 0, &0u8, scratch);
-            let checked = std::hint::black_box(parse.check(&graph));
+            let checked = std::hint::black_box(graph.check(&parse));
             if checked.is_ok() {
                 chain.copy_from(&graph, &parse);
                 let stages = chain.stages();

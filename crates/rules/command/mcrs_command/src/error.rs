@@ -1,8 +1,6 @@
 use core::fmt;
 
-use crate::span::Span;
-
-use crate::reader::StringSpan;
+use crate::span::{Span, StringSpan};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]

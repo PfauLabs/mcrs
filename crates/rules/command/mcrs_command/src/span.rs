@@ -21,3 +21,9 @@ impl Span {
         input.get(self.start..self.end).unwrap_or_default()
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct StringSpan {
+    pub span: Span,
+    pub quoted: bool,
+}
