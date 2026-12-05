@@ -39,6 +39,14 @@ pub(crate) fn is_grouped_by_name(properties: &[Property]) -> bool {
     })
 }
 
+pub(crate) fn same_groups(left: &[Property], right: &[Property]) -> bool {
+    left.len() == right.len()
+        && left.iter().all(|property| {
+            let named = |other: &&Property| other.name == property.name;
+            left.iter().filter(named).eq(right.iter().filter(named))
+        })
+}
+
 pub(crate) fn check_property(property: &Property) -> Result<(), ProfileError<'_>> {
     BoundedString::<64>::check(&property.name)?;
     BoundedString::<32767>::check(&property.value)?;

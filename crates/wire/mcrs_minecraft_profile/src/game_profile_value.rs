@@ -3,7 +3,7 @@ use core::hash::Hasher;
 
 use uuid::Uuid;
 
-use crate::profile_identity::same_groups;
+use crate::property::same_groups;
 use crate::{PlayerName, Property};
 
 #[derive(Clone, Debug)]

@@ -3,6 +3,7 @@ use core::hash::Hasher;
 
 use uuid::Uuid;
 
+use crate::property::same_groups;
 use crate::{GameProfileValue, PlayerName, Property};
 
 #[derive(Clone, Debug)]
@@ -53,12 +54,4 @@ impl Hash for ProfileIdentity {
             }
         }
     }
-}
-
-pub(crate) fn same_groups(left: &[Property], right: &[Property]) -> bool {
-    left.len() == right.len()
-        && left.iter().all(|property| {
-            let named = |other: &&Property| other.name == property.name;
-            left.iter().filter(named).eq(right.iter().filter(named))
-        })
 }
