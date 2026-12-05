@@ -12,7 +12,7 @@ the density crate, the noise router, the aquifer or a caller of `NoiseRouter`.
 The maintainer approved the crate map, the ownership changes and the order of the commits. The
 text marks as "proposed" each detail that the code forced and that the maintainer did not state.
 The author read the facts on commit `5cc46dea4`, and the revision after the objections on commit
-`9ec946950`.
+`9ec946950`. The second review pass read the code on commit `11324a30c`.
 
 ## Problem
 
@@ -104,6 +104,9 @@ maintainer. They are not determinations of the maintainer:
   because it is the lattice of one chunk with its choice of rows.
 - The six commits are commits on one branch. No pull request comes from this RFD now.
 - The interpreter benchmarks run with `--config 'resolver.feature-unification="selected"'`.
+- The acceptance of the measurement uses the target `aarch64-apple-darwin`. The maintainer's
+  machine has this target, and the measurement runs on it. The lint baseline keeps
+  `x86_64-unknown-linux-gnu`, because the lint does not measure speed.
 
 ## Proposal
 
@@ -231,6 +234,10 @@ The interim states before the end:
 | C5 | the 14 emitter items only, which are `pub` behind it | turns on `dep:density_jit` and `density/jit`, for `CellGeometry` | depends on `density` with `jit` |
 | C6 | does not exist | turns on `dep:density_jit` and `dep:density_jit_emit`, for `CellGeometry` | depends on `density_jit_emit` and on `density` without features |
 
+The `bevy` feature moves in C2, with the derives. C2 changes
+`mcrs_minecraft_vanilla_worldgen/Cargo.toml:34` to turn on `density_function/bevy`, and `density`
+has no `bevy` feature after C2.
+
 The generator changes `Cargo.toml:69` in C4. These evaluator items lose
 `#[cfg(feature = "jit")]` in C5 and become public without a condition: `CELL_CORNERS`
 (`program.rs:24`), `Program::with_roots` (`241`) and `Program::cell_corners` (`608`).
@@ -302,6 +309,21 @@ The tests that fill the cell inputs use the same methods: generator
 3 places for the two `CellBounds` leaks, and only five uses are outside the crate. Nobody has
 checked that the lint then removes baseline lines 97–98. C3 runs `deslop-please` to check it.
 
+Second-pass corrections to this table:
+
+- `NoiseRouter::fill_cell_inputs` exists already (`router.rs:310`). It takes
+  `scratch: &ColumnBoundScratch`, and it tries the JIT kernel and the seeded plane before the
+  interpreter. The table names a new method with the same name and no `scratch`. The probe calls
+  `fill_nodes` today, so it uses only the interpreter.
+- `pub(crate)` does not remove lines 97–98. The lint reports the uses inside the crate too:
+  `router.rs:212`, `329`, `469` and `472` with the default features, and `router.rs:343` with
+  `jit`. Second-pass objection 1 gives the details.
+- The aquifer reads more router fields than the table shows: `router.program` (`aquifer.rs:99`),
+  `router.aquifer` (`aquifer.rs:100`, `113`, `552`; `aquifer_cells.rs:27`) and
+  `router.global_fluid` (`aquifer.rs:101`). These fields are `pub(crate)`. So in C3,
+  `FluidField::new`, `AquiferCells::cover` and `point_barrier` take the `AquiferConfig` and the
+  `GlobalFluid` from the caller, and `FluidField` keeps the router, not the `Program`.
+
 ### How the recursion is expressed
 
 This is determination 6. The shape is not built yet, so each statement in this section is
@@ -321,6 +343,21 @@ unverified until C2.
 - C2 runs `deslop-please` on `mcrs_minecraft_worldgen_density_function`. C2 removes the baseline
   line `tangle` only when the lint reports no `tangle` and no new `module-cycle`. If the lint
   still reports either, the line stays and the work stops for a new determination.
+
+Second-pass correction: a skeleton of the model clears the tangle only with three more rules.
+The section "Second review pass" gives the skeleton and its limits.
+
+- Each `impl` of `DensityFunctionHolder` that names `ProtoDensityFunction` is in the module of
+  `DensityFunctionHolder`. This includes `owned`, the inherent methods of `build.rs`, and the
+  `From` and operator impls for `Df`. With `owned` as a free function in `build.rs`, the lint
+  reports a tangle of 3 items in 2 modules. With the methods in an `impl` block in `build.rs`, it
+  reports a tangle of 2 items in 2 modules. So the fallback of the fourth item above is the plan.
+- `NoiseValue` and the constant struct beside it (`proto/mod.rs:26–103`) are in a module of their
+  own. The argument structs use them. In the module of `DensityFunctionHolder`, they make a
+  `module-cycle` of `args` and that module.
+- `default_multiple` and `is_default_multiple` (`args.rs:47–55`) name `DensityFunctionHolder`.
+  A small trait in `args.rs` replaces that name: it makes a constant and reads a constant.
+  `DensityFunctionHolder` implements it, and the serde bounds of `RoundFunctionArguments<F>` name it.
 
 ### Items that become public
 
@@ -457,7 +494,10 @@ fields of `Seed`. So each commit runs `deslop-please` on each crate that it touc
 ## Measurement after the split
 
 This is the follow-up work of item 2 of the determination. The "before" build is the parent of
-C1. The "after" build is the commit after C6.
+C1. The "after" build is the commit after C6. The measurement runs on `aarch64-apple-darwin`, by
+the decision under the standing rules. `.cargo/config.toml` sets `-Zshare-generics=y` for this
+target, so the "after" binaries can link to a generic instance of a lower crate. Objection 9
+gives the unchecked assumption about `#[inline]` instances.
 
 ### Protocol
 
@@ -587,15 +627,16 @@ The code differs from the approved map in three points.
 
 ## Open questions
 
-1. Which target does the acceptance use: `aarch64-apple-darwin`, `x86_64-unknown-linux-gnu`, or
-   both? `.cargo/config.toml` sets `-Zshare-generics=y` for `aarch64-apple-darwin` only, and the
-   lint baseline uses `x86_64-unknown-linux-gnu`. Objection 9 gives the details. This is the
-   maintainer's choice.
+1. How does the generator get the width of the cell lattice without a getter? Second-pass
+   objection 2 gives the problem and two options. **Owner decides**: the router `CellLattice` and
+   its layout methods come in C3, or `NoiseRouter::cell_inputs` stays until C4 and C4 removes
+   lines 97–98.
 
-The earlier questions have answers: `beta.rs` (decision under the standing rules), the aquifer
-(determination 5), `CellLattice` (decision under the standing rules), the tangle (determination
-6), the pull requests (decision under the standing rules), and `Tiling` and `DistanceMetric`
-(answer 6 of the section "Objections").
+The question of the first revision about the target has an answer: `aarch64-apple-darwin`, a
+decision under the standing rules. The earlier questions have answers: `beta.rs` (decision
+under the standing rules), the aquifer (determination 5), `CellLattice` (decision under the
+standing rules), the tangle (determination 6), the pull requests (decision under the standing
+rules), and `Tiling` and `DistanceMetric` (answer 6 of the section "Objections").
 
 ## What would reopen this
 
@@ -614,7 +655,8 @@ that it stands. The tag **Owner decides** marks a choice that is not the agent's
 
 Each objection now has a paragraph "Answer". The author wrote the answers after the
 maintainer's determinations 5 to 7. The revision changes the proposal, so RFD 1 requires a new
-review pass before the RFD goes to the maintainer.
+review pass before the RFD goes to the maintainer. The section "Second review pass" holds that
+pass.
 
 ### What the experiments show
 
@@ -734,7 +776,9 @@ findings: the 16 of the baseline and `field-leak Workspace::jit` (4 places), whi
    the caller and does not share it, but did not check this. **Owner decides**: the target of
    the acceptance, or both targets.
 
-   Answer: it stands. The maintainer has not chosen the target. It is open question 1.
+   Answer: closed by a decision under the standing rules. The acceptance uses
+   `aarch64-apple-darwin`, where the measurement runs. The assumption about `#[inline]` instances
+   under `-Zshare-generics=y` stays unchecked. The list of out-of-line symbols tests it.
 
 10. **The `#[inline]` list misses a per-column path.** `term_bound` (`column_bound.rs:479–487`)
     falls back to `Bounds::Declared`. It runs for each term node of each column:
@@ -853,6 +897,150 @@ questions" now holds one new question.
    evaluator has the model. The other way round, each data pack user builds the evaluator.
    `DistanceMetric::compute` and `length_squared` have `#[inline]` (`node/distance.rs:15`,
    `20`), so the move costs no call on the hot path.
+
+## Second review pass
+
+A third agent that did not write this RFD or the first objections read the revision on commit
+`11324a30c`. It checked each answer against the code, and it ran `deslop-please` 0.2.0 on the
+real tree and on a skeleton. It did not run a benchmark. The tag **Owner decides** marks a choice
+that is not the agent's to make.
+
+### Status of the first answers
+
+| Objection | Status |
+|-|-|
+| 1, the tangle | resolved with three more rules; the section "How the recursion is expressed" now gives them |
+| 2, the accessors | not resolved; see second-pass objections 1 and 2 |
+| 3, 5, 7, 10 to 16 | resolved |
+| 4, interim features | resolved; the section "Features" now says when `bevy` moves |
+| 6, `fast` | resolved for `src/`; not for the gate of `tests/it/jit.rs`, see second-pass objection 7 |
+| 8, the interpreter path | resolved in the text; nobody ran the commands |
+| 9, the target | closed by a decision under the standing rules |
+
+### What the skeleton shows
+
+The skeleton is a workspace of three small crates in a temporary directory. It is not in the
+repository. The model rows are variants of one final model crate. Each variant passed
+`cargo check`, and then `deslop-please` ran on it.
+
+| Layout | Result |
+|-|-|
+| argument and spline structs generic over `F`; `PointsForm<F>` with `try_from` and `into`; hand-written `Deserialize` of `ProtoSpline<F>`; `owned` a free function in `build.rs` | `tangle` of 3: `owned`, `DensityFunctionHolder`, `ProtoDensityFunction`, in 2 modules |
+| the same, `owned` and the builder methods in an `impl` block in `build.rs` | `tangle` of 2 in 2 modules |
+| the same, each `impl` of `DensityFunctionHolder` that names `ProtoDensityFunction` in its module | no finding |
+| the same, the constant struct in the module of `DensityFunctionHolder` and read by `ClampArguments<F>` | `module-cycle` of `args` and that module |
+| the same, the constant struct in a module of its own; `default_multiple` over a trait bound | no finding |
+| `CellBounds::{input_count, wrapper_count}` and `NoiseRouter::cell_input_count` that return the `len()` of a `[NodeId]` field, called from a second crate | no finding |
+| control: the same, and `CellBounds::inputs` that returns `&[NodeId]`, passed to a function in a second crate | `field-leak` `CellBounds::inputs`, 1 place; the three counts stay silent |
+
+The skeleton does not hold the `dispatch` attribute of `ProtoDensityFunction`, the `Validate`
+impls, the custom `Hash` and `Eq` impls, the generated `impl Registered` of `registry_keys.rs`,
+or all 17 items of the real cycle. C2 still runs the lint on the real crate.
+
+Two more facts about the lint come from its source (`src/lint/leaks.rs`). A getter that returns
+a value that the caller only reads, such as a `len()`, is no leak to the lint. A struct is no
+leak either when it keeps none of its fields to itself, or when it has no method of its own that
+uses them. So the lint does not decide whether a method is a getter.
+
+### Objections of the second pass
+
+1. **Lines 97–98 stay after C3.** `deslop-please mcrs_minecraft_worldgen_density` lists the uses
+   of `CellBounds::inputs` in the router too: `NoiseRouter::new` (`router.rs:212`, it gives the
+   inputs to `ColumnBound::new`) and `NoiseRouter::fill_cell_inputs` (`router.rs:329`, through
+   `NoiseRouter::cell_inputs`). With `--all-features` it also lists `NoiseRouter::compile_jit`
+   (`router.rs:343`). The uses of `CellBounds::wrappers` are `NoiseRouter::pin_lattice_of`
+   (`router.rs:469`, `472`). `pub(crate)` changes none of these. Proposed answer: delete the
+   accessors in place of `pub(crate)`. `CellBounds` fills its inputs, pins its wrappers, and gives
+   its inputs to `ColumnBound::new` and to `DensityJit::compile` from its own methods. It stands
+   until the section "Ownership changes" names these methods.
+
+2. **Three of the replacements are getters.** `CellBounds::input_count`,
+   `CellBounds::wrapper_count` and `NoiseRouter::cell_input_count` return the `len()` of a
+   private slice to a caller that sizes a buffer. The maintainer forbids a getter that exposes a
+   field, and the lint does not find these (skeleton). `CellBounds::same_inputs` is behaviour:
+   the type owns the comparison. `fill_inputs_of` and `fill_cell_inputs` are behaviour when they
+   size the buffer. Proposed answer, for the surface crate:
+   - `NoiseRouter::fill_inputs_of(bounds, ws, volume, out: &mut Vec<f32>)` clears and sizes
+     `out`, then fills it. This removes `input_count` from `eval.rs:1426`.
+   - `CellBounds::unbounded_corners(corners: &mut Vec<Interval>)` clears `corners` and fills one
+     `Interval::INFINITE` for each wrapper. This removes `wrapper_count` from `eval.rs:1786`.
+
+   The generator has no such small answer. It does the arithmetic of the lattice layout,
+   `k * volume.len() + index`, with the width in `lib.rs:100–115`, `229–240`, `286–293`,
+   `403–415` and `480`. `probe_lattice.rs` sizes `values` and copies columns in `place` with it.
+   Only the type that owns the width can own this layout: the router `CellLattice`. That type
+   comes in C4, but C3 removes the accessors. **Owner decides**: the router `CellLattice` and its
+   layout methods come in C3, or `NoiseRouter::cell_inputs` stays until C4 and C4 removes
+   lines 97–98. This is open question 1.
+
+3. **C1 can pass the lint with two data bags.** Lines 99–106 come from `ColumnBound` methods
+   that write the fields of `ColumnBoundScratch`: `first_air_row` (`column_bound.rs:147–159`),
+   `band_is_air` (`251–252`) and `eval` (`338`). The lint skips a struct that keeps no field to
+   itself. So if `ColumnBound` writes each field of `ColumnSeeds` and `IntervalMemo`, the lines go
+   and the leak stays. Proposed answer: the RFD names the methods that move. `IntervalMemo` owns
+   the reset of its buffers, the next epoch and the next band. `ColumnSeeds` owns the fill of the
+   frontier, its plane, `bind`, `serves`, and the lookup that `seed_of` (`column_bound.rs:227`)
+   does today.
+
+4. **`Compiler` stays a second way to build a router.** The section "Public names of each crate"
+   keeps `Compiler` public beside `RouterBuilder`. `NoiseRouter::new` and `CellBounds::new` are
+   public today, and the RFD does not change them. The surface crate calls
+   `Compiler::{compile, hashed_random, positional_random}` in the closure of
+   `build_router_with` (`compile.rs` of the surface crate). Proposed answer: `RouterBuilder`
+   offers these three calls, and `Compiler`, `NoiseRouter::new` and `CellBounds::new` become
+   `pub(crate)`. If `Compiler` stays public, the RFD gives the reason.
+
+5. **Two ways to pin a lattice.** The section "Ownership changes" says that the router pins its
+   `CellLattice` by a move, in place of the copy in `Workspace::pin_lattice`. The section "Items
+   that become public" makes `Workspace::pin_lattice` public, because `pin_lattice_of` calls it.
+   The surface veins (`eval.rs:1426–1450`) and `ProbeLattice` keep a `Vec` and pin by a copy.
+   So both paths stay. Proposed answer: the RFD names one path for the three callers. If the
+   move is only for the generator, the copy stays and the move goes.
+
+6. **The fill of the probe changes path.** The table sends `probe_lattice.rs:25` to
+   `fill_cell_inputs`. The existing method of that name tries the JIT kernel first.
+   `CellJit::serves` (`cell_jit.rs:80–101`) accepts a volume with the step of the cell, a bottom
+   on a cell row and no more rows than the kernel holds. It does not check the width. So the
+   column of the probe, 1 by `rows` by 1 at the cell step, can take the JIT path. Today the probe
+   uses only the interpreter, through `fill_nodes`. The test
+   `jit_cell_inputs_match_the_interpreter_bit_for_bit` uses lattices of whole chunks. Proposed
+   answer: the probe keeps the interpreter, through a fill that sizes its buffer (objection 2),
+   or the RFD states that the probe takes the JIT path and a test covers one column.
+
+7. **`tests/it/jit.rs` is a test of the router.** It calls `NoiseRouter::compile_jit`, it reads
+   `Workspace::take_count`, and it uses the helper `vanilla_parity::dimension_router`, which moves
+   to the router crate with `vanilla_parity.rs`. In the JIT crate it needs that helper from
+   another crate and a dev-dependency on the router. Its gate
+   `cfg(all(feature = "jit", feature = "fast"))` (`tests/it/main.rs:12`) names two features that
+   the JIT crate does not have. `tests/it/aquifer.rs` has no such fault: it uses no helper of
+   another test module. Proposed answer:
+   `jit.rs` stays in the router crate behind `density_router/jit`, and it reads
+   `FAST_PROFILE` in place of `feature = "fast"`. Then the row `eval-count` of the section
+   "Features" holds as written.
+
+8. **The list of symbols does not compare as written.** Apple `nm` 21 (llvm-nm) takes
+   `nm -C --defined-only` on darwin. The command ran on a release build of the binary `mcrs` of
+   another worktree of the same repository. Each line starts with an address, and the split changes
+   each crate path. So a sorted "before" list and a sorted "after" list differ on almost every
+   line. Proposed answer: use `nm -C -j --defined-only`, compare the count, and read each name of
+   the "after" list that has no match after the change of the crate path.
+
+### What blocks implementation
+
+The state stays `prediscussion`. Implementation starts only after two steps:
+
+1. The maintainer answers open question 1 (objection 2), and the author answers objections 1
+   and 3 to 8 in the proposal.
+2. A third review pass reads that revision, because the answers change the proposal (RFD 1).
+
+The first commit that each objection changes:
+
+| Objection | First commit |
+|-|-|
+| 3 | C1 |
+| 1, 2, 4, 5, 6 | C3 |
+| 7 | C4, where the tests move |
+| 8 | the measurement after C6 |
 
 ## References
 
