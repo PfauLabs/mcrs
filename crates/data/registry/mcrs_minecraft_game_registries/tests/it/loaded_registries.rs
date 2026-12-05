@@ -31,8 +31,8 @@ use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named
 use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 

@@ -2,18 +2,13 @@ use crate::aquifer_config::AquiferConfig;
 use crate::beta::{BetaClimateNoises, BetaTerrainNoises};
 use crate::bounds::{self, Bounds};
 use crate::density_node::{BinaryOp, Node, NodeId, RoundKind, UnaryOp, node_axes};
-use crate::distance::{DistanceMetric, DistanceParams};
+use crate::distance::DistanceParams;
 use crate::end_island::EndIslandParams;
-use crate::gradient::{GradientParams, Tiling};
+use crate::gradient::GradientParams;
 use crate::noise_node::{NoiseFunctionParams, SamplerId};
 use crate::program::{Program, drops_offset};
 use crate::program_shape_error::ProgramShapeError;
-use crate::proto::{
-    BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, FindTopSurfaceArguments,
-    GradientArguments, IntervalSelectArguments, PowFunctionArguments, ProtoDensityFunction,
-    ProtoSpline, UpscaleArguments, UpscaleAxis, UpscaleMode,
-};
-use crate::router::{Aquifers, NoiseGeneratorSettings, NoiseRouter, RouterBlocks};
+use crate::router::{NoiseRouter, RouterBlocks};
 use crate::router_key::RouterBuild;
 use crate::spline::{CompiledSpline, Multipoint, SplineValue};
 use mcrs_minecraft_noise::blended::BlendedNoise;
@@ -28,6 +23,12 @@ use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, RandomSource};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_worldgen_density_function::{
+    Aquifers, BlendedNoiseArguments, ClampArguments, DensityFunctionHolder, DistanceMetric,
+    FindTopSurfaceArguments, GradientArguments, IntervalSelectArguments, NoiseGeneratorSettings,
+    PowFunctionArguments, ProtoDensityFunction, ProtoSpline, Tiling, UpscaleArguments, UpscaleAxis,
+    UpscaleMode,
+};
 use std::collections::{BTreeMap, HashMap};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -145,7 +146,7 @@ pub struct Compiler<'a> {
     resolving: Vec<ResourceLocationBuf>,
     samplers: HashMap<NoiseHolder, SamplerId>,
     sampler_table: Vec<NoiseStack<Octave>>,
-    splines: HashMap<ProtoSpline, usize>,
+    splines: HashMap<ProtoSpline<DensityFunctionHolder>, usize>,
     beta_terrain: Option<BetaTerrainNoises>,
     beta_climate: Option<BetaClimateNoises>,
     cells: usize,
@@ -450,7 +451,10 @@ impl<'a> Compiler<'a> {
         Ok(self.leaky_relu(input, slope))
     }
 
-    fn compile_pow(&mut self, x: &PowFunctionArguments) -> Result<NodeId, CompileError> {
+    fn compile_pow(
+        &mut self,
+        x: &PowFunctionArguments<DensityFunctionHolder>,
+    ) -> Result<NodeId, CompileError> {
         let (base, exponent) = self.operands(&x.base, &x.exponent)?;
         Ok(self.pow(base, exponent))
     }
@@ -516,7 +520,10 @@ impl<'a> Compiler<'a> {
         ))
     }
 
-    fn compile_clamp(&mut self, x: &ClampArguments) -> Result<NodeId, CompileError> {
+    fn compile_clamp(
+        &mut self,
+        x: &ClampArguments<DensityFunctionHolder>,
+    ) -> Result<NodeId, CompileError> {
         let input = self.compile(&x.input)?;
         let (min, max) = (x.min.0 as f32, x.max.0 as f32);
         if let Some(value) = self.as_constant(input) {
@@ -579,7 +586,7 @@ impl<'a> Compiler<'a> {
 
     fn compile_interval_select(
         &mut self,
-        x: &IntervalSelectArguments,
+        x: &IntervalSelectArguments<DensityFunctionHolder>,
     ) -> Result<NodeId, CompileError> {
         let input = self.compile(&x.input)?;
         let mut arms = Vec::with_capacity(x.functions.len());
@@ -622,7 +629,10 @@ impl<'a> Compiler<'a> {
         ))
     }
 
-    fn compile_upscale(&mut self, upscale: &UpscaleArguments) -> Result<NodeId, CompileError> {
+    fn compile_upscale(
+        &mut self,
+        upscale: &UpscaleArguments<DensityFunctionHolder>,
+    ) -> Result<NodeId, CompileError> {
         let linear = [upscale.x, upscale.y, upscale.z]
             .iter()
             .all(|axis| axis.mode == UpscaleMode::InterpolateLinear);
@@ -653,7 +663,7 @@ impl<'a> Compiler<'a> {
 
     fn compile_find_top_surface(
         &mut self,
-        x: &FindTopSurfaceArguments,
+        x: &FindTopSurfaceArguments<DensityFunctionHolder>,
     ) -> Result<NodeId, CompileError> {
         let density = self.compile(&x.density)?;
         let upper_bound = self.compile(&x.upper_bound)?;
@@ -707,7 +717,10 @@ impl<'a> Compiler<'a> {
         Ok(self.affine(inner, 4.0, 0.0))
     }
 
-    fn compile_spline(&mut self, spline: &ProtoSpline) -> Result<NodeId, CompileError> {
+    fn compile_spline(
+        &mut self,
+        spline: &ProtoSpline<DensityFunctionHolder>,
+    ) -> Result<NodeId, CompileError> {
         if let ProtoSpline::Constant(value) = spline {
             return Ok(self.constant(*value));
         }
@@ -1172,7 +1185,10 @@ fn is_power_of_two(value: f32) -> bool {
     value != 0.0 && value.is_finite() && value.to_bits() & 0x007f_ffff == 0
 }
 
-fn spline_value(spline: &ProtoSpline, order: &[DensityFunctionHolder]) -> SplineValue {
+fn spline_value(
+    spline: &ProtoSpline<DensityFunctionHolder>,
+    order: &[DensityFunctionHolder],
+) -> SplineValue {
     match spline {
         ProtoSpline::Constant(value) => SplineValue::Constant(*value),
         ProtoSpline::Multipoint(multipoint) => {
@@ -1256,12 +1272,10 @@ pub(crate) mod tests {
     };
     use super::*;
     use crate::program::Workspace;
-    use crate::proto::ProtoSpline;
-    use crate::proto::build::Df;
-    use crate::router::{EROSION, FINAL_DENSITY};
     use glam::IVec3;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z};
+    use mcrs_minecraft_worldgen_density_function::{Df, EROSION, FINAL_DENSITY, ProtoSpline};
 
     fn no_functions() -> BTreeMap<ResourceLocationBuf, DensityFunctionHolder> {
         BTreeMap::new()

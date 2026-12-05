@@ -7,10 +7,9 @@ use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::compile::build_router;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{
-    FINAL_DENSITY, NoiseGeneratorSettings, NoiseRouter, RouterBlocks,
-};
+use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
 use mcrs_minecraft_worldgen_fixtures as corpus;
 
 const BLOCKS: RouterBlocks = RouterBlocks {

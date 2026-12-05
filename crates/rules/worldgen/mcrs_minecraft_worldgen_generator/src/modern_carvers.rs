@@ -18,9 +18,8 @@ use mcrs_minecraft_worldgen_carver::target::{Region, SingleColumn};
 use mcrs_minecraft_worldgen_carver::water::WaterMask;
 use mcrs_minecraft_worldgen_density::aquifer::{FluidField, point_barrier};
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{
-    CLIMATE_ROOTS, NoiseRouter, TEMPERATURE, VEGETATION,
-};
+use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_function::{CLIMATE_ROOTS, TEMPERATURE, VEGETATION};
 use mcrs_voxel::ColumnPos;
 use std::collections::HashMap;
 use std::hash::Hash;

@@ -6,10 +6,10 @@ use crate::density::{
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
-use mcrs_minecraft_worldgen_density::noise_settings::NoiseSettings;
-use mcrs_minecraft_worldgen_density::proto::ValueRange;
-use mcrs_minecraft_worldgen_density::proto::build::Df;
-use mcrs_minecraft_worldgen_density::router::{
+use mcrs_minecraft_worldgen_density_function::Df;
+use mcrs_minecraft_worldgen_density_function::NoiseSettings;
+use mcrs_minecraft_worldgen_density_function::ValueRange;
+use mcrs_minecraft_worldgen_density_function::{
     Aquifers, DebugFunction, NoiseGeneratorSettings, RouterFunctions, SpawnTargetPoint,
 };
 use std::collections::BTreeMap;

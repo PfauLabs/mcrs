@@ -39,10 +39,9 @@ use mcrs_minecraft_worldgen_density::cell::{CELL_BOUNDS_SLACK, corner_bounds, sa
 use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
 use mcrs_minecraft_worldgen_density::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{
-    FINAL_DENSITY, NoiseRouter, TEMPERATURE, VEGETATION,
-};
+use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use mcrs_minecraft_worldgen_density::router_key::RouterKey;
+use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, TEMPERATURE, VEGETATION};
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use std::collections::HashMap;
 use std::sync::Arc;

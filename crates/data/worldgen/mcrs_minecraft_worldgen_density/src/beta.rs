@@ -105,8 +105,10 @@ mod tests {
     const DETAIL_SCALE: f64 = 0.25 / 1.5;
 
     fn inline_noise_scales(name: &str) -> Vec<(String, f64)> {
-        use crate::proto::{DensityFunctionHolder, ProtoDensityFunction};
         use mcrs_minecraft_noise::proto::NoiseHolder;
+        use mcrs_minecraft_worldgen_density_function::{
+            DensityFunctionHolder, ProtoDensityFunction,
+        };
 
         fn walk(holder: &DensityFunctionHolder, out: &mut Vec<(String, f64)>) {
             let DensityFunctionHolder::Owned(function) = holder else {

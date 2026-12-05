@@ -2,7 +2,7 @@ use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_noise::SampleGrid;
 use mcrs_minecraft_numeric::{floor_div, inverse_sqrt_estimate};
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_worldgen_density::proto::{DensityFunctionHolder, ProtoDensityFunction};
+use mcrs_minecraft_worldgen_density_function::{DensityFunctionHolder, ProtoDensityFunction};
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_structure::TerrainAdaptation;
 use mcrs_voxel::{BlockPos, ColumnPos};
@@ -483,7 +483,7 @@ mod tests {
     use super::*;
     use glam::IVec3;
     use mcrs_minecraft_resource::rl;
-    use mcrs_minecraft_worldgen_density::proto::build::Df;
+    use mcrs_minecraft_worldgen_density_function::Df;
 
     const CHUNK: ColumnPos = ColumnPos::new(0, 0);
 
@@ -876,7 +876,7 @@ mod tests {
             mcrs_minecraft_worldgen_fixtures::registry("density_function");
         let settings: BTreeMap<
             ResourceLocationBuf,
-            mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings,
+            mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings,
         > = mcrs_minecraft_worldgen_fixtures::registry("noise_settings");
         let placements: Vec<(String, BeardifierPlacement)> = settings
             .iter()

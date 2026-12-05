@@ -6,11 +6,10 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_density::compile::build_router;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density::router::{
-    FINAL_DENSITY, NoiseGeneratorSettings, NoiseRouter, ROOT_NAMES, RouterBlocks,
-};
+use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings, ROOT_NAMES};
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;

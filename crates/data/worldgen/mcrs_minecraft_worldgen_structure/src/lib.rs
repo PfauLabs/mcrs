@@ -37,7 +37,7 @@ use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_registries::{KeySet, dispatch};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{HeightProvider, Weighted};
-use mcrs_minecraft_worldgen_density::proto::Either;
+use mcrs_minecraft_worldgen_density_function::Either;
 use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

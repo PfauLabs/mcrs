@@ -4,7 +4,7 @@ pub const OWN_LISTS: &[&str] = &[
     "mcrs_minecraft_anvil",
     "mcrs_minecraft_game_registries",
     "mcrs_minecraft_worldgen_carver",
-    "mcrs_minecraft_worldgen_density",
+    "mcrs_minecraft_worldgen_density_function",
     "mcrs_minecraft_worldgen_feature",
     "mcrs_minecraft_worldgen_structure",
     "mcrs_minecraft_worldgen_surface",
@@ -268,8 +268,8 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/density_function",
-        krate: "mcrs_minecraft_worldgen_density",
-        value: ValueType::Defined("crate::proto::DensityFunctionHolder"),
+        krate: "mcrs_minecraft_worldgen_density_function",
+        value: ValueType::Defined("crate::DensityFunctionHolder"),
     },
     Owner {
         registry: "minecraft:chunk_status",
@@ -383,7 +383,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/density_function_type",
-        krate: "mcrs_minecraft_worldgen_density",
+        krate: "mcrs_minecraft_worldgen_density_function",
         value: ValueType::Enum("DensityFunctionType"),
     },
     Owner {

@@ -1397,10 +1397,11 @@ impl Workspace {
 mod tests {
     use super::*;
     use crate::density_node::UnaryOp;
-    use crate::distance::{DistanceMetric, DistanceParams};
-    use crate::gradient::{GradientParams, Tiling};
+    use crate::distance::DistanceParams;
+    use crate::gradient::GradientParams;
     use glam::IVec3;
     use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, NO_AXES};
+    use mcrs_minecraft_worldgen_density_function::{DistanceMetric, Tiling};
 
     fn gradient(axis: Axis, from: f32, to: f32, from_value: f32, to_value: f32) -> Node {
         Node::Gradient(GradientParams {

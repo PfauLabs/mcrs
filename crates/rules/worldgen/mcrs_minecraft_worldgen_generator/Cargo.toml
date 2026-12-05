@@ -35,6 +35,7 @@ mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_worldgen = { workspace = true, features = ["fast"] }
 mcrs_minecraft_worldgen_carver.workspace = true
 mcrs_minecraft_worldgen_density.workspace = true
+mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_feature_place.workspace = true
 mcrs_minecraft_noise.workspace = true

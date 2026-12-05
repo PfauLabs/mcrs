@@ -9,9 +9,8 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::cell::CellBounds;
 use mcrs_minecraft_worldgen_density::compile::{CompileError, build_router};
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{
-    FINAL_DENSITY, NoiseGeneratorSettings, NoiseRouter, RouterBlocks,
-};
+use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density_function::{FINAL_DENSITY, NoiseGeneratorSettings};
 use mcrs_minecraft_worldgen_fixtures as corpus;
 use mcrs_minecraft_worldgen_surface::compile::{MaterialProgram, build_router_and_material};
 use mcrs_minecraft_worldgen_surface::{

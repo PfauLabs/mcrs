@@ -1,9 +1,3 @@
-#[rustfmt::skip]
-pub mod density_function_keys;
-#[rustfmt::skip]
-pub mod density_function_type_keys;
-#[rustfmt::skip]
-pub mod registry_keys;
 pub mod aquifer;
 pub mod aquifer_cells;
 pub mod aquifer_config;
@@ -53,14 +47,12 @@ mod node_graph;
 pub mod noise_node;
 #[cfg(feature = "jit")]
 mod noise_plane;
-pub mod noise_settings;
 #[cfg(feature = "jit")]
 mod octave_kernel;
 #[cfg(feature = "jit")]
 mod pointwise;
 pub mod program;
 pub mod program_shape_error;
-pub mod proto;
 pub mod router;
 pub mod router_key;
 pub mod row_count_error;
@@ -76,8 +68,3 @@ mod y_octave_table;
 pub use jit_kernels::JitKernels;
 
 pub const FAST_PROFILE: bool = cfg!(feature = "fast");
-
-mcrs_minecraft_registries::resolve_as_is!(
-    crate::proto::DensityFunctionHolder,
-    crate::router::NoiseGeneratorSettings
-);

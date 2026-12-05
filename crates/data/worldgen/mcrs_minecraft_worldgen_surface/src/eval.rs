@@ -17,7 +17,8 @@ use mcrs_minecraft_worldgen_density::cell::{
     CELL_BOUNDS_SLACK, CellBounds, corner_bounds, region_bounds, sampled_bounds,
 };
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{CHUNK_SURFACE_LEVEL, NoiseRouter};
+use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_function::CHUNK_SURFACE_LEVEL;
 
 pub const NO_WATER: i32 = i32::MIN;
 

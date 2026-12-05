@@ -22,7 +22,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_core::codec::{Bounded, NonNegativeInt, default_true, is_default, non_empty};
 use mcrs_minecraft_value_provider::{BoundedIntProvider, FloatProvider, IntProvider, Weighted};
-use mcrs_minecraft_worldgen_density::proto::Either;
+use mcrs_minecraft_worldgen_density_function::Either;
 use mcrs_minecraft_worldgen_surface::proto::CaveSurface;
 
 #[derive(Debug, Clone, PartialEq)]

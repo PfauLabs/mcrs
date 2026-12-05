@@ -16,7 +16,7 @@ use mcrs_minecraft_core::RegionPos;
 use mcrs_minecraft_heightmap::build_column_heightmaps;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{
+use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 use mcrs_minecraft_worldgen_generator::staging::FilledSnapshot;

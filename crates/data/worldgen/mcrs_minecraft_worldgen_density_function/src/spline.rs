@@ -1,27 +1,34 @@
-use crate::proto::DensityFunctionHolder;
 use serde::de::value::MapAccessDeserializer;
 use serde::de::{MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::hash::{Hash, Hasher};
+use std::marker::PhantomData;
 
 #[derive(Clone, Debug)]
-pub enum ProtoSpline {
+pub enum ProtoSpline<F> {
     Constant(f32),
-    Multipoint(Box<ProtoMultipoint>),
+    Multipoint(Box<ProtoMultipoint<F>>),
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(try_from = "PointsForm", into = "PointsForm")]
-pub struct ProtoMultipoint {
-    pub coordinate: DensityFunctionHolder,
+#[serde(
+    try_from = "PointsForm<F>",
+    into = "PointsForm<F>",
+    bound(
+        serialize = "F: Serialize + Clone",
+        deserialize = "F: Deserialize<'de>"
+    )
+)]
+pub struct ProtoMultipoint<F> {
+    pub coordinate: F,
     pub locations: Box<[f32]>,
-    pub values: Box<[ProtoSpline]>,
+    pub values: Box<[ProtoSpline<F>]>,
     pub derivatives: Box<[f32]>,
 }
 
-impl ProtoSpline {
-    pub fn visit_coordinates(&self, f: &mut impl FnMut(&DensityFunctionHolder)) {
+impl<F> ProtoSpline<F> {
+    pub fn visit_coordinates(&self, f: &mut impl FnMut(&F)) {
         if let ProtoSpline::Multipoint(m) = self {
             f(&m.coordinate);
             for value in &m.values {
@@ -31,8 +38,11 @@ impl ProtoSpline {
     }
 }
 
-impl ProtoSpline {
-    pub fn points(coordinate: &DensityFunctionHolder) -> SplinePoints {
+impl<F> ProtoSpline<F> {
+    pub fn points(coordinate: &F) -> SplinePoints<F>
+    where
+        F: Clone,
+    {
         SplinePoints {
             coordinate: coordinate.clone(),
             locations: Vec::new(),
@@ -57,15 +67,15 @@ impl ProtoSpline {
     }
 }
 
-pub struct SplinePoints {
-    coordinate: DensityFunctionHolder,
+pub struct SplinePoints<F> {
+    coordinate: F,
     locations: Vec<f32>,
-    values: Vec<ProtoSpline>,
+    values: Vec<ProtoSpline<F>>,
     derivatives: Vec<f32>,
 }
 
-impl SplinePoints {
-    fn push(mut self, location: f32, value: ProtoSpline, derivative: f32) -> Self {
+impl<F: Clone> SplinePoints<F> {
+    fn push(mut self, location: f32, value: ProtoSpline<F>, derivative: f32) -> Self {
         assert!(
             self.locations.last().is_none_or(|last| location > *last),
             "spline points are added in ascending order"
@@ -84,11 +94,11 @@ impl SplinePoints {
         self.push(location, ProtoSpline::Constant(value), derivative)
     }
 
-    pub fn spline(self, location: f32, spline: &ProtoSpline) -> Self {
+    pub fn spline(self, location: f32, spline: &ProtoSpline<F>) -> Self {
         self.push(location, spline.clone(), 0.0)
     }
 
-    pub fn build(self) -> ProtoSpline {
+    pub fn build(self) -> ProtoSpline<F> {
         assert!(
             !self.locations.is_empty(),
             "a spline has at least one point"
@@ -102,7 +112,7 @@ impl SplinePoints {
     }
 }
 
-impl PartialEq for ProtoSpline {
+impl<F: PartialEq> PartialEq for ProtoSpline<F> {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Constant(a), Self::Constant(b)) => a.to_bits() == b.to_bits(),
@@ -112,9 +122,9 @@ impl PartialEq for ProtoSpline {
     }
 }
 
-impl Eq for ProtoSpline {}
+impl<F: Eq> Eq for ProtoSpline<F> {}
 
-impl Hash for ProtoSpline {
+impl<F: Hash> Hash for ProtoSpline<F> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         match self {
             Self::Constant(v) => {
@@ -129,7 +139,7 @@ impl Hash for ProtoSpline {
     }
 }
 
-impl PartialEq for ProtoMultipoint {
+impl<F: PartialEq> PartialEq for ProtoMultipoint<F> {
     fn eq(&self, other: &Self) -> bool {
         self.coordinate == other.coordinate
             && self.values == other.values
@@ -138,9 +148,9 @@ impl PartialEq for ProtoMultipoint {
     }
 }
 
-impl Eq for ProtoMultipoint {}
+impl<F: Eq> Eq for ProtoMultipoint<F> {}
 
-impl Hash for ProtoMultipoint {
+impl<F: Hash> Hash for ProtoMultipoint<F> {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.coordinate.hash(state);
         bits(&self.locations).hash(state);
@@ -153,7 +163,7 @@ fn bits(values: &[f32]) -> Vec<u32> {
     values.iter().map(|v| v.to_bits()).collect()
 }
 
-impl Serialize for ProtoSpline {
+impl<F: Serialize + Clone> Serialize for ProtoSpline<F> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         match self {
             ProtoSpline::Constant(value) => serializer.serialize_f32(*value),
@@ -162,58 +172,70 @@ impl Serialize for ProtoSpline {
     }
 }
 
-impl<'de> Deserialize<'de> for ProtoSpline {
+impl<'de, F: Deserialize<'de>> Deserialize<'de> for ProtoSpline<F> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        struct SplineVisitor;
+        struct SplineVisitor<F>(PhantomData<F>);
 
-        impl<'de> Visitor<'de> for SplineVisitor {
-            type Value = ProtoSpline;
+        impl<'de, F: Deserialize<'de>> Visitor<'de> for SplineVisitor<F> {
+            type Value = ProtoSpline<F>;
 
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
                 f.write_str("a float or a spline object")
             }
 
-            fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<ProtoSpline, E> {
+            fn visit_f64<E: serde::de::Error>(self, value: f64) -> Result<ProtoSpline<F>, E> {
                 Ok(ProtoSpline::Constant(value as f32))
             }
 
-            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<ProtoSpline, E> {
+            fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<ProtoSpline<F>, E> {
                 Ok(ProtoSpline::Constant(value as f32))
             }
 
-            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<ProtoSpline, E> {
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<ProtoSpline<F>, E> {
                 Ok(ProtoSpline::Constant(value as f32))
             }
 
-            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<ProtoSpline, A::Error> {
-                ProtoMultipoint::deserialize(MapAccessDeserializer::new(map))
+            fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<ProtoSpline<F>, A::Error> {
+                ProtoMultipoint::<F>::deserialize(MapAccessDeserializer::new(map))
                     .map(|m| ProtoSpline::Multipoint(Box::new(m)))
             }
         }
 
-        deserializer.deserialize_any(SplineVisitor)
+        deserializer.deserialize_any(SplineVisitor(PhantomData))
     }
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PointsForm {
-    coordinate: DensityFunctionHolder,
-    points: Vec<PointForm>,
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "F: Serialize + Clone",
+        deserialize = "F: Deserialize<'de>"
+    )
+)]
+struct PointsForm<F> {
+    coordinate: F,
+    points: Vec<PointForm<F>>,
 }
 
 #[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PointForm {
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "F: Serialize + Clone",
+        deserialize = "F: Deserialize<'de>"
+    )
+)]
+struct PointForm<F> {
     location: f32,
-    value: ProtoSpline,
+    value: ProtoSpline<F>,
     derivative: f32,
 }
 
-impl TryFrom<PointsForm> for ProtoMultipoint {
+impl<F> TryFrom<PointsForm<F>> for ProtoMultipoint<F> {
     type Error = String;
 
-    fn try_from(raw: PointsForm) -> Result<Self, Self::Error> {
+    fn try_from(raw: PointsForm<F>) -> Result<Self, Self::Error> {
         if raw.points.is_empty() {
             return Err("List must have contents".to_string());
         }
@@ -234,8 +256,8 @@ impl TryFrom<PointsForm> for ProtoMultipoint {
     }
 }
 
-impl From<ProtoMultipoint> for PointsForm {
-    fn from(multipoint: ProtoMultipoint) -> Self {
+impl<F> From<ProtoMultipoint<F>> for PointsForm<F> {
+    fn from(multipoint: ProtoMultipoint<F>) -> Self {
         let ProtoMultipoint {
             coordinate,
             locations,
@@ -259,30 +281,33 @@ impl From<ProtoMultipoint> for PointsForm {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::density_function::DensityFunctionHolder;
+
+    type Spline = ProtoSpline<DensityFunctionHolder>;
 
     const NESTED: &str = r#"{"coordinate":0.5,"points":[{"location":-1.0,"value":2.0,"derivative":0.0},{"location":1.0,"value":{"coordinate":0.25,"points":[{"location":0.0,"value":3.0,"derivative":1.0}]},"derivative":0.0}]}"#;
 
     #[test]
     fn the_either_round_trips_both_shapes() {
-        let bare: ProtoSpline = serde_json::from_str("1.5").unwrap();
+        let bare: Spline = serde_json::from_str("1.5").unwrap();
         assert_eq!(serde_json::to_string(&bare).unwrap(), "1.5");
 
-        let nested: ProtoSpline = serde_json::from_str(NESTED).unwrap();
+        let nested: Spline = serde_json::from_str(NESTED).unwrap();
         assert_eq!(serde_json::to_string(&nested).unwrap(), NESTED);
     }
 
     #[test]
     fn an_empty_point_list_is_a_load_error() {
-        serde_json::from_str::<ProtoSpline>(r#"{"coordinate":0.0,"points":[]}"#).unwrap_err();
+        serde_json::from_str::<Spline>(r#"{"coordinate":0.0,"points":[]}"#).unwrap_err();
     }
 
     #[test]
     fn signed_zero_survives_structural_equality() {
-        let positive: ProtoSpline = serde_json::from_str(
+        let positive: Spline = serde_json::from_str(
             r#"{"coordinate":0.0,"points":[{"location":0.0,"value":1.0,"derivative":0.0}]}"#,
         )
         .unwrap();
-        let negative: ProtoSpline = serde_json::from_str(
+        let negative: Spline = serde_json::from_str(
             r#"{"coordinate":0.0,"points":[{"location":0.0,"value":1.0,"derivative":-0.0}]}"#,
         )
         .unwrap();
@@ -291,7 +316,7 @@ mod tests {
 
     #[test]
     fn coordinates_are_visited_pre_order() {
-        let nested: ProtoSpline = serde_json::from_str(NESTED).unwrap();
+        let nested: Spline = serde_json::from_str(NESTED).unwrap();
         let mut seen = Vec::new();
         nested.visit_coordinates(&mut |c| seen.push(c.as_constant()));
         assert_eq!(seen, vec![Some(0.5), Some(0.25)]);

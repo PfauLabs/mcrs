@@ -22,7 +22,7 @@ use crate::{ClimateBox, multi_noise_grid, multi_noise_palettes};
 use glam::IVec3;
 use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_worldgen_density::router::{
+use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
 
@@ -507,8 +507,8 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
 #[test]
 fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     use mcrs_minecraft_biome::climate::ParameterRange;
-    use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-    use mcrs_minecraft_worldgen_density::router::{NoiseGeneratorSettings, RouterFunctions};
+    use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+    use mcrs_minecraft_worldgen_density_function::{NoiseGeneratorSettings, RouterFunctions};
 
     let at = |temperature: f64| ClimateParameters {
         temperature: ParameterRange::Point(temperature),

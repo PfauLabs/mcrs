@@ -6,8 +6,8 @@ use mcrs_minecraft_worldgen_generator::ColumnCaches;
 
 use mcrs_minecraft_worldgen_builtin as builtin;
 use mcrs_minecraft_worldgen_density::compile::build_router;
-use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_generator::generate_column;
 use std::collections::BTreeMap;
 

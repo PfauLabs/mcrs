@@ -1,8 +1,8 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, ResourceLocation, rl};
 
-pub const DENSITY_FUNCTION: RegistryKey<crate::proto::DensityFunctionHolder> =
-    <crate::proto::DensityFunctionHolder as Registered>::REGISTRY;
-impl Registered for crate::proto::DensityFunctionHolder {
+pub const DENSITY_FUNCTION: RegistryKey<crate::DensityFunctionHolder> =
+    <crate::DensityFunctionHolder as Registered>::REGISTRY;
+impl Registered for crate::DensityFunctionHolder {
     const REGISTRY: RegistryKey<Self> =
         RegistryKey::new(rl!("minecraft:worldgen/density_function"));
 }

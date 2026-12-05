@@ -247,7 +247,7 @@ fn a_beta_source_runs_the_carvers_of_its_palette_biome() {
     use glam::IVec3;
     use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_minecraft_noise::sample_grid::SampleGrid;
-    use mcrs_minecraft_worldgen_density::router::{TEMPERATURE, VEGETATION};
+    use mcrs_minecraft_worldgen_density_function::{TEMPERATURE, VEGETATION};
 
     let router = crate::tests::build_beta_router();
     let (source, _) = crate::tests::beta::beta_surface::build_beta_biome_source();

@@ -1,7 +1,8 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::{EROSION, NoiseRouter};
+use mcrs_minecraft_worldgen_density::router::NoiseRouter;
+use mcrs_minecraft_worldgen_density_function::EROSION;
 
 use crate::multi_noise_biomes::BiomeGrid;
 use crate::structures::index::{EndBiomes, is_central_end_chunk};

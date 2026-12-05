@@ -18,8 +18,8 @@ use mcrs_minecraft_registries::{
 };
 use mcrs_minecraft_resource::{Registered, RegistryKey, RegistryValue, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
-use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};

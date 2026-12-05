@@ -360,10 +360,11 @@ fn term_bound(
 mod tests {
     use super::*;
     use crate::density_node::BinaryOp;
-    use crate::gradient::{GradientParams, Tiling};
+    use crate::gradient::GradientParams;
     use crate::router_key::RouterBuild;
     use mcrs_minecraft_noise::sample_grid::Axis;
     use mcrs_minecraft_noise::strata::ALL_AXES;
+    use mcrs_minecraft_worldgen_density_function::Tiling;
 
     #[test]
     fn a_top_surface_probe_is_not_bounded_by_the_band_of_its_upper_bound() {

@@ -1,0 +1,30 @@
+[package]
+name = "mcrs_minecraft_worldgen_density_function"
+description = "The data pack model of a density function and of the noise settings"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_block_predicate.workspace = true
+bevy_asset = { workspace = true, optional = true }
+bevy_reflect = { workspace = true, optional = true }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_dimension.workspace = true
+mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_numeric.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_worldgen_fixtures.workspace = true
+
+[features]
+bevy = ["dep:bevy_asset", "dep:bevy_reflect"]

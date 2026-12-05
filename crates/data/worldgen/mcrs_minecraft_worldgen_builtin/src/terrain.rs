@@ -1,6 +1,6 @@
 use mcrs_minecraft_numeric::lerp;
-use mcrs_minecraft_worldgen_density::proto::ProtoSpline;
-use mcrs_minecraft_worldgen_density::proto::build::Df;
+use mcrs_minecraft_worldgen_density_function::Df;
+use mcrs_minecraft_worldgen_density_function::{DensityFunctionHolder, ProtoSpline};
 
 pub struct Coordinates {
     pub continents: Df,
@@ -21,7 +21,11 @@ fn amplified_jaggedness(jaggedness: f32) -> f32 {
     jaggedness * 2.0
 }
 
-fn amplify(spline: ProtoSpline, amplified: bool, f: fn(f32) -> f32) -> ProtoSpline {
+fn amplify(
+    spline: ProtoSpline<DensityFunctionHolder>,
+    amplified: bool,
+    f: fn(f32) -> f32,
+) -> ProtoSpline<DensityFunctionHolder> {
     if amplified {
         spline.map_values(f)
     } else {
@@ -33,7 +37,7 @@ fn peaks_and_valleys(weirdness: f32) -> f32 {
     -((weirdness.abs() - 0.6666667).abs() - 0.33333334) * 3.0
 }
 
-pub fn offset(c: &Coordinates, amplified: bool) -> ProtoSpline {
+pub fn offset(c: &Coordinates, amplified: bool) -> ProtoSpline<DensityFunctionHolder> {
     let beach = erosion_offset(c, -0.15, 0.0, 0.0, 0.1, 0.0, -0.03, false, false);
     let low = erosion_offset(c, -0.1, 0.03, 0.1, 0.1, 0.01, -0.03, false, false);
     let mid = erosion_offset(c, -0.1, 0.03, 0.1, 0.7, 0.01, -0.03, true, true);
@@ -53,7 +57,7 @@ pub fn offset(c: &Coordinates, amplified: bool) -> ProtoSpline {
     amplify(offset, amplified, amplified_offset)
 }
 
-pub fn factor(c: &Coordinates, amplified: bool) -> ProtoSpline {
+pub fn factor(c: &Coordinates, amplified: bool) -> ProtoSpline<DensityFunctionHolder> {
     let inland = |base: f32, shattered: bool| {
         amplify(
             erosion_factor(c, base, shattered),
@@ -70,7 +74,7 @@ pub fn factor(c: &Coordinates, amplified: bool) -> ProtoSpline {
         .build()
 }
 
-pub fn jaggedness(c: &Coordinates, amplified: bool) -> ProtoSpline {
+pub fn jaggedness(c: &Coordinates, amplified: bool) -> ProtoSpline<DensityFunctionHolder> {
     let jaggedness = ProtoSpline::points(&c.continents)
         .value(-0.11, 0.0)
         .spline(0.03, &erosion_jaggedness(c, 1.0, 0.5, 0.0, 0.0))
@@ -85,7 +89,7 @@ fn erosion_jaggedness(
     peak_at_erosion_1: f32,
     high_at_erosion_0: f32,
     high_at_erosion_1: f32,
-) -> ProtoSpline {
+) -> ProtoSpline<DensityFunctionHolder> {
     let at_erosion_1 = ridge_jaggedness(c, peak_at_erosion_1, high_at_erosion_1);
     ProtoSpline::points(&c.erosion)
         .spline(
@@ -98,7 +102,11 @@ fn erosion_jaggedness(
         .build()
 }
 
-fn ridge_jaggedness(c: &Coordinates, at_peak: f32, at_high: f32) -> ProtoSpline {
+fn ridge_jaggedness(
+    c: &Coordinates,
+    at_peak: f32,
+    at_high: f32,
+) -> ProtoSpline<DensityFunctionHolder> {
     let high_start = peaks_and_valleys(0.4);
     let high_end = peaks_and_valleys(0.56666666);
     ProtoSpline::points(&c.ridges)
@@ -111,7 +119,7 @@ fn ridge_jaggedness(c: &Coordinates, at_peak: f32, at_high: f32) -> ProtoSpline 
         .build()
 }
 
-fn weirdness_jaggedness(c: &Coordinates, factor: f32) -> ProtoSpline {
+fn weirdness_jaggedness(c: &Coordinates, factor: f32) -> ProtoSpline<DensityFunctionHolder> {
     if factor <= 0.0 {
         return ProtoSpline::Constant(0.0);
     }
@@ -121,7 +129,11 @@ fn weirdness_jaggedness(c: &Coordinates, factor: f32) -> ProtoSpline {
         .build()
 }
 
-fn erosion_factor(c: &Coordinates, base: f32, shattered: bool) -> ProtoSpline {
+fn erosion_factor(
+    c: &Coordinates,
+    base: f32,
+    shattered: bool,
+) -> ProtoSpline<DensityFunctionHolder> {
     let weirdness = |from: (f32, f32), to: (f32, f32)| {
         ProtoSpline::points(&c.weirdness)
             .value(from.0, from.1)
@@ -188,7 +200,11 @@ fn mountain_ridge_zero_point(modulation: f32) -> f32 {
     ridge_intersect / (RIDGE_AMPLITUDE * ridge_slope) - RIDGE_OFFSET
 }
 
-fn mountain_ridge(c: &Coordinates, modulation: f32, saddle: bool) -> ProtoSpline {
+fn mountain_ridge(
+    c: &Coordinates,
+    modulation: f32,
+    saddle: bool,
+) -> ProtoSpline<DensityFunctionHolder> {
     let at = |ridge: f32| mountain_continentalness(ridge, modulation);
     let (min, max) = (at(-1.0), at(1.0));
     let zero_point = mountain_ridge_zero_point(modulation);
@@ -235,7 +251,7 @@ fn erosion_offset(
     swamp: f32,
     extreme_hills: bool,
     saddle: bool,
-) -> ProtoSpline {
+) -> ProtoSpline<DensityFunctionHolder> {
     let very_low_erosion_mountains = mountain_ridge(c, lerp(mountain_factor, 0.6, 1.5), saddle);
     let low_erosion_mountains = mountain_ridge(c, lerp(mountain_factor, 0.6, 1.0), saddle);
     let mountains = mountain_ridge(c, mountain_factor, saddle);
@@ -284,7 +300,7 @@ fn ridge_spline(
     high: f32,
     peaks: f32,
     min_valley_steepness: f32,
-) -> ProtoSpline {
+) -> ProtoSpline<DensityFunctionHolder> {
     let d1 = (0.5 * (low - valley)).max(min_valley_steepness);
     let d2 = 5.0 * (mid - low);
     ProtoSpline::points(&c.ridges)

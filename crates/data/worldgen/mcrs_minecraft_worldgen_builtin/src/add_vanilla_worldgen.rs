@@ -8,8 +8,8 @@ use mcrs_minecraft_registries::{
     DataDeclaration, DataValue, Declaration, RegistryAdditions, insert_entry,
 };
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
-use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::biome_domain::check_feature_domains;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
@@ -24,7 +24,7 @@ const STATIC_REGISTRIES: [&[(
 )]; 6] = [
     mcrs_minecraft_anvil::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_carver::registry_keys::STATIC_REGISTRIES,
-    mcrs_minecraft_worldgen_density::registry_keys::STATIC_REGISTRIES,
+    mcrs_minecraft_worldgen_density_function::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_feature::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_structure::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_surface::registry_keys::STATIC_REGISTRIES,

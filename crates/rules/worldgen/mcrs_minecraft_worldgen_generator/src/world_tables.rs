@@ -15,7 +15,7 @@ use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_registries::{Diagnostics, Named, Namer, Registries, Registry, Resolve, Tags};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
-use mcrs_minecraft_worldgen_density::router::NoiseGeneratorSettings;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};

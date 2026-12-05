@@ -3,8 +3,8 @@ use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::CLIMATE_ROOTS;
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_function::CLIMATE_ROOTS;
 
 #[test]
 fn one_shared_climate_plan_fills_each_root_as_its_own_plan_does() {

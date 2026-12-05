@@ -18,9 +18,10 @@ use mcrs_minecraft_worldgen_density::compile::{CompileError, Compiler};
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
 use mcrs_minecraft_worldgen_density::program::Program;
-use mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder;
-use mcrs_minecraft_worldgen_density::router::{NoiseGeneratorSettings, NoiseRouter, RouterBlocks};
+use mcrs_minecraft_worldgen_density::router::{NoiseRouter, RouterBlocks};
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
+use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
+use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use std::collections::{BTreeMap, HashMap};
 
 pub type CondId = u32;
@@ -738,7 +739,7 @@ where
 
     fn density_root(
         &mut self,
-        holder: &mcrs_minecraft_worldgen_density::proto::DensityFunctionHolder,
+        holder: &mcrs_minecraft_worldgen_density_function::DensityFunctionHolder,
     ) -> Result<usize, CompileError> {
         let node = self.compiler.compile(holder)?;
         let root = self.roots.len();

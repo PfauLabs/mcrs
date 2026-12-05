@@ -8,7 +8,7 @@ use mcrs_minecraft_worldgen_density::aquifer::point_barrier;
 use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::program::Workspace;
-use mcrs_minecraft_worldgen_density::router::FINAL_DENSITY;
+use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
 use mcrs_voxel::ColumnPos;
 
 use crate::{ColumnBlocks, NO_TOP, column_fluid_field, cover_fill_group, fill_column_dense_any};

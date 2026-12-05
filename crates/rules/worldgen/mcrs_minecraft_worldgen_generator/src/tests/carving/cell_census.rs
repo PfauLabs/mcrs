@@ -141,7 +141,7 @@ mod exhaustive {
     #[test]
     fn a_cell_bound_contains_every_density_inside_it() {
         use mcrs_minecraft_noise::sample_grid::SampleGrid;
-        use mcrs_minecraft_worldgen_density::router::FINAL_DENSITY;
+        use mcrs_minecraft_worldgen_density_function::FINAL_DENSITY;
 
         const SIDE: i32 = 64;
 

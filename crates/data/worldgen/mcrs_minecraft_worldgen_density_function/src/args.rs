@@ -1,68 +1,74 @@
-use crate::gradient::Tiling;
-use crate::proto::{ConstantValue, DensityFunctionHolder, NoiseValue};
+use crate::noise_value::NoiseValue;
+use crate::tiling::Tiling;
 use mcrs_minecraft_core::{codec::Validate, validated};
 use mcrs_minecraft_noise::sample_grid::Axis;
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroU32;
 
-validated!(
-    ClampArguments,
-    GradientArguments,
-    IntervalSelectArguments,
-    FindTopSurfaceArguments,
-    UpscaleArguments,
-);
+validated!(GradientArguments);
 
-#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SingleArgumentFunction {
-    pub input: DensityFunctionHolder,
+pub trait ConstantHolder {
+    fn from_constant(value: f64) -> Self;
+
+    fn constant_value(&self) -> Option<f32>;
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct TwoArgumentFunction {
-    pub left: DensityFunctionHolder,
-    pub right: DensityFunctionHolder,
+pub struct SingleArgumentFunction<F> {
+    pub input: F,
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PowFunctionArguments {
-    pub base: DensityFunctionHolder,
-    pub exponent: DensityFunctionHolder,
+pub struct TwoArgumentFunction<F> {
+    pub left: F,
+    pub right: F,
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RoundFunctionArguments {
-    pub input: DensityFunctionHolder,
+pub struct PowFunctionArguments<F> {
+    pub base: F,
+    pub exponent: F,
+}
+
+#[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    deny_unknown_fields,
+    bound(
+        serialize = "F: Serialize + ConstantHolder",
+        deserialize = "F: Deserialize<'de> + ConstantHolder"
+    )
+)]
+pub struct RoundFunctionArguments<F> {
+    pub input: F,
     #[serde(
         default = "default_multiple",
         skip_serializing_if = "is_default_multiple"
     )]
-    pub multiple: DensityFunctionHolder,
+    pub multiple: F,
 }
 
-fn default_multiple() -> DensityFunctionHolder {
-    DensityFunctionHolder::Value(ConstantValue::from(1.0))
+fn default_multiple<F: ConstantHolder>() -> F {
+    F::from_constant(1.0)
 }
 
-fn is_default_multiple(multiple: &DensityFunctionHolder) -> bool {
+fn is_default_multiple<F: ConstantHolder>(multiple: &F) -> bool {
     multiple
-        .as_constant()
+        .constant_value()
         .is_some_and(|v| v.to_bits() == 1.0f32.to_bits())
 }
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(remote = "Self", deny_unknown_fields)]
-pub struct ClampArguments {
-    pub input: DensityFunctionHolder,
+pub struct ClampArguments<F> {
+    pub input: F,
     pub min: NoiseValue,
     pub max: NoiseValue,
 }
 
-impl Validate for ClampArguments {
+impl<F> Validate for ClampArguments<F> {
     fn validate(&self) -> Result<(), String> {
         if self.max.0 < self.min.0 {
             return Err(format!(
@@ -101,13 +107,13 @@ impl Validate for GradientArguments {
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(remote = "Self", deny_unknown_fields)]
-pub struct IntervalSelectArguments {
-    pub input: DensityFunctionHolder,
+pub struct IntervalSelectArguments<F> {
+    pub input: F,
     pub thresholds: Vec<NoiseValue>,
-    pub functions: Vec<DensityFunctionHolder>,
+    pub functions: Vec<F>,
 }
 
-impl Validate for IntervalSelectArguments {
+impl<F> Validate for IntervalSelectArguments<F> {
     fn validate(&self) -> Result<(), String> {
         if self.functions.len() < 2 {
             return Err(format!(
@@ -140,14 +146,14 @@ pub const MAX_SURFACE_LOWER_BOUND: i32 = 4062;
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(remote = "Self", deny_unknown_fields)]
-pub struct FindTopSurfaceArguments {
-    pub density: DensityFunctionHolder,
-    pub upper_bound: DensityFunctionHolder,
+pub struct FindTopSurfaceArguments<F> {
+    pub density: F,
+    pub upper_bound: F,
     pub lower_bound: i32,
     pub cell_height: NonZeroU32,
 }
 
-impl Validate for FindTopSurfaceArguments {
+impl<F> Validate for FindTopSurfaceArguments<F> {
     fn validate(&self) -> Result<(), String> {
         if !(MIN_SURFACE_LOWER_BOUND..=MAX_SURFACE_LOWER_BOUND).contains(&self.lower_bound) {
             return Err(format!(
@@ -182,7 +188,7 @@ mcrs_minecraft_noise::bounded_float! {
 
 #[cfg(test)]
 mod tests {
-    use crate::proto::ProtoDensityFunction;
+    use crate::density_function::ProtoDensityFunction;
 
     fn rejects(json: &str) -> String {
         match serde_json::from_str::<ProtoDensityFunction>(json) {
@@ -268,14 +274,14 @@ impl UpscaleAxis {
 
 #[derive(Hash, PartialEq, Eq, Debug, Clone, Serialize, Deserialize)]
 #[serde(remote = "Self", deny_unknown_fields)]
-pub struct UpscaleArguments {
-    pub input: DensityFunctionHolder,
+pub struct UpscaleArguments<F> {
+    pub input: F,
     pub x: UpscaleAxis,
     pub y: UpscaleAxis,
     pub z: UpscaleAxis,
 }
 
-impl Validate for UpscaleArguments {
+impl<F> Validate for UpscaleArguments<F> {
     fn validate(&self) -> Result<(), String> {
         for axis in [self.x, self.y, self.z] {
             if axis.cell_size.get() > MAX_UPSCALE_CELL_SIZE {

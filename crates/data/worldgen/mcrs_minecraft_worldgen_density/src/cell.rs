@@ -363,10 +363,11 @@ fn chain_link(program: &Program, node: NodeId) -> Option<ChainLink> {
 mod tests {
     use super::*;
     use crate::density_node::{Node, UnaryOp};
-    use crate::gradient::{GradientParams, Tiling};
+    use crate::gradient::GradientParams;
     use crate::program::{Program, Workspace};
     use mcrs_minecraft_noise::sample_grid::{Axis, SampleGrid};
     use mcrs_minecraft_noise::strata::{ALL_AXES, AXIS_X, AXIS_Y, Axes};
+    use mcrs_minecraft_worldgen_density_function::Tiling;
 
     fn interpolated_program(cell: IVec3) -> Program {
         let gradient = |axis: Axis, from_value: f32, to_value: f32| {
