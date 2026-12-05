@@ -26,7 +26,7 @@ pub use block::{
     BlockVolume, BlockVolumeMut, Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut,
 };
 pub use block_entity::{BlockEntityVolume, BlockEntityVolumeMut};
-pub use bounds::{ColumnLayout, SectionBox};
+pub use bounds::{ColumnLayout, SectionBox, VisitOrder};
 pub use box_volume::BoxVolume;
 pub use columns::{BiomeVolume, HeightVolume};
 pub use cursor::Cursor;
@@ -41,5 +41,5 @@ pub use snapshot::{SharedSection, Snapshot};
 pub use sparse::SparseVolume;
 pub use tick_kind::TickKind;
 pub use tick_urgency::TickUrgency;
-pub use visit::{Missing, SectionVolume, VisitOptions, VisitOrder};
+pub use visit::{Missing, SectionVolume, VisitOptions};
 pub use voxels::{VoxelSection, VoxelSectionMut, VoxelStore, VoxelStoreMut};

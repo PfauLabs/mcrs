@@ -157,7 +157,6 @@ module-cycle mcrs_minecraft_snbt::number,mcrs_minecraft_snbt::reader
 module-cycle mcrs_minecraft_text::hover_event,mcrs_minecraft_text::into_text,mcrs_minecraft_text::style,mcrs_minecraft_text::text,mcrs_minecraft_text::text_content,mcrs_minecraft_text::text_inner,mcrs_minecraft_text::translate_arg
 module-cycle mcrs_minecraft_vanilla_command::execute,mcrs_minecraft_vanilla_command::execute_view
 module-cycle mcrs_minecraft_vanilla_worldgen::generation_dispatch,mcrs_minecraft_vanilla_worldgen::generation_stage
-module-cycle mcrs_minecraft_volume::access,mcrs_minecraft_volume::block,mcrs_minecraft_volume::bounds,mcrs_minecraft_volume::visit
 module-cycle mcrs_minecraft_wire::impls,mcrs_minecraft_wire::raw,mcrs_minecraft_wire::var_int
 module-cycle mcrs_minecraft_worldgen_carver::canyon,mcrs_minecraft_worldgen_carver::modern,mcrs_minecraft_worldgen_carver::target,mcrs_minecraft_worldgen_carver::tunnel
 module-cycle mcrs_minecraft_worldgen_feature_place::huge_mushroom,mcrs_minecraft_worldgen_feature_place::patch,mcrs_minecraft_worldgen_feature_place::simple_block,mcrs_minecraft_worldgen_feature_place::tables

@@ -10,8 +10,9 @@ use crate::access::{Access, Denied, Unavailable, Volume};
 use crate::access::{section_inside, section_meets};
 use crate::block::{BlockVolume, BlockVolumeMut};
 use crate::bounds::SectionBox;
+use crate::bounds::VisitOrder;
 use crate::paletted::{Container, PalettedSection, PalettedSectionMut};
-use crate::visit::{Missing, SectionVolume, VisitOptions, VisitOrder, walk};
+use crate::visit::{Missing, SectionVolume, VisitOptions, walk};
 
 type Key = (i32, i32, i32);
 

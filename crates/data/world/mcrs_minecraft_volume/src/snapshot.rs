@@ -6,9 +6,9 @@ use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::access::{Access, Unavailable, Volume};
 use crate::block::BlockVolume;
-use crate::bounds::{ColumnLayout, SectionBox};
+use crate::bounds::{ColumnLayout, SectionBox, VisitOrder};
 use crate::paletted::PalettedSection;
-use crate::visit::{SectionVolume, VisitOrder};
+use crate::visit::SectionVolume;
 
 pub type SharedSection = Arc<VoxelPalette<BlockStateId, { SectionPos::SIZE }>>;
 

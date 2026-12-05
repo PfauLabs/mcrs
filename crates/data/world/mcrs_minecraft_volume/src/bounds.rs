@@ -1,6 +1,12 @@
-use crate::visit::VisitOrder;
 use mcrs_minecraft_core::BoundingBox;
 use mcrs_voxel::SectionPos;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum VisitOrder {
+    SectionMajor,
+    ColumnMajor,
+    Any,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct SectionBox {

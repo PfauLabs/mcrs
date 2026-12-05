@@ -4,14 +4,7 @@ use mcrs_voxel::SectionPos;
 
 use crate::access::Unavailable;
 use crate::block::BlockVolume;
-use crate::bounds::SectionBox;
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum VisitOrder {
-    SectionMajor,
-    ColumnMajor,
-    Any,
-}
+use crate::bounds::{SectionBox, VisitOrder};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Missing {
