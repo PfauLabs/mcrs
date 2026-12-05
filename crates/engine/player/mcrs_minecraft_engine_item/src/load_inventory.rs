@@ -9,6 +9,7 @@ use crate::InSlot;
 use crate::SlotChanged;
 use crate::SlotRef;
 use crate::Slots;
+use crate::placement::Placement;
 use crate::slot_changed::write_slot_changed;
 use crate::spawn_stack::spawn_stack;
 
@@ -39,8 +40,6 @@ pub(crate) fn load_inventory(world: &mut World, holder: Entity, values: Vec<Opti
         let entity = world.spawn_empty();
         let stack = entity.id();
         spawn_stack(entity, value);
-        if let Ok(mut stack) = world.get_entity_mut(stack) {
-            stack.insert(InSlot::new(holder, index));
-        }
+        Placement::Slot(InSlot::new(holder, index)).apply(world, stack);
     }
 }

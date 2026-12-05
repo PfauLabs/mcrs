@@ -37,6 +37,9 @@ impl Placement {
                 if entity.get::<InSlot>() != Some(&slot) {
                     entity.insert(slot);
                 }
+                if entity.get::<InSlot>() == Some(&slot) {
+                    entity.remove::<Dropped>();
+                }
             }
             Self::World(dropped) => {
                 entity.insert(dropped);

@@ -6,7 +6,6 @@ use bevy_ecs::world::DeferredWorld;
 use bevy_ecs::world::EntityWorldMut;
 use bevy_ecs::world::World;
 
-use crate::Dropped;
 use crate::SlotChanged;
 use crate::SlotRef;
 use crate::Slots;
@@ -59,13 +58,10 @@ fn occupy(mut world: DeferredWorld, context: HookContext) {
         None => Some(stack),
         Some(evicted) => evicted.filter(|evicted| *evicted != stack),
     };
-    let dropped = world.entity(stack).contains::<Dropped>();
-    let mut commands = world.commands();
     if let Some(detached) = detached {
-        commands.queue(move |world: &mut World| detach(world, detached, slot));
-    }
-    if dropped {
-        commands.queue(move |world: &mut World| leave_world(world, stack, slot));
+        world
+            .commands()
+            .queue(move |world: &mut World| detach(world, detached, slot));
     }
 }
 
@@ -97,14 +93,6 @@ fn detach(world: &mut World, stack: Entity, slot: InSlot) {
         && entity.get::<InSlot>() == Some(&slot)
     {
         entity.remove::<InSlot>();
-    }
-}
-
-fn leave_world(world: &mut World, stack: Entity, slot: InSlot) {
-    if let Ok(mut entity) = world.get_entity_mut(stack)
-        && entity.get::<InSlot>() == Some(&slot)
-    {
-        entity.remove::<Dropped>();
     }
 }
 
