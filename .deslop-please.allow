@@ -62,8 +62,6 @@ field-leak mcrs_minecraft_model::block_entity_model::BlockEntityModels::errors
 field-leak mcrs_minecraft_model_file::block_state_file::BlockStateFile::errors
 field-leak mcrs_minecraft_model_file::model_resolver::ModelResolver::errors
 field-leak mcrs_minecraft_nbt::deserializer::NbtReadHelper::reader
-field-leak mcrs_minecraft_pack_file::field_compiler::FieldCompiler::diagnostics
-field-leak mcrs_minecraft_pack_file::field_compiler::FieldCompiler::registry
 field-leak mcrs_minecraft_probe::run::Clients::early_terminals
 field-leak mcrs_minecraft_probe::run::Clients::packet_evidence
 field-leak mcrs_minecraft_probe::run::Clients::sink

@@ -120,7 +120,7 @@ impl Channel {
 
     pub(crate) fn compile(
         json: &Json,
-        compiler: &mut FieldCompiler,
+        compiler: &mut FieldCompiler<'_>,
         context: &str,
     ) -> Option<Self> {
         let Json::Object(object) = json else {
@@ -174,7 +174,7 @@ fn catmull_rom([p0, p1, p2, p3]: [f32; 4], alpha: f32) -> f32 {
 fn keyframe(
     time: f32,
     json: &Json,
-    compiler: &mut FieldCompiler,
+    compiler: &mut FieldCompiler<'_>,
     context: &str,
 ) -> Option<Keyframe> {
     let Json::Object(object) = json else {
@@ -225,7 +225,7 @@ fn keyframe(
     })
 }
 
-fn vector(json: &Json, compiler: &mut FieldCompiler, context: &str) -> Option<[Expression; 3]> {
+fn vector(json: &Json, compiler: &mut FieldCompiler<'_>, context: &str) -> Option<[Expression; 3]> {
     let elements = match json {
         Json::Array(elements) => elements.as_slice(),
         single => core::slice::from_ref(single),

@@ -42,7 +42,9 @@ impl RenderControllers {
         for (id, (short, _)) in (0u32..).zip(&entity.materials) {
             resources.insert(ResourceKind::Material, short, id);
         }
-        let mut compiler = FieldCompiler::new(registry());
+        let mut queries = registry();
+        let mut layout = VariableLayout::new();
+        let mut compiler = FieldCompiler::new(&mut queries, &mut layout, diagnostics);
         let mut layers = Vec::new();
         for entry in &entity.render_controllers {
             let context = format!("{}/{}", entity.identifier, entry.identifier);
@@ -105,11 +107,10 @@ impl RenderControllers {
                 part_visibility,
             });
         }
-        let slots = compiler
-            .registry
+        let slots = queries
             .slots()
             .map(|(_, key)| {
-                let declaration = compiler.registry.declaration(key.declaration)?;
+                let declaration = queries.declaration(key.declaration)?;
                 if declaration.name.as_ref() == EQUIPMENT_TEXTURE {
                     let [LiteralKey::String(slot), LiteralKey::String(layer)] =
                         key.arguments.as_slice()
@@ -125,11 +126,10 @@ impl RenderControllers {
                     .map(RenderQuery::Entity)
             })
             .collect();
-        diagnostics.append(&mut compiler.diagnostics);
         Self {
             layers,
             slots,
-            layout: compiler.layout,
+            layout,
         }
     }
 

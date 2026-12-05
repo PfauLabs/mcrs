@@ -43,14 +43,14 @@ impl Clip {
     pub(crate) fn compile(
         identifier: &str,
         object: &JsonObject,
-        compiler: &mut FieldCompiler,
+        compiler: &mut FieldCompiler<'_>,
         mut bone: impl FnMut(&str) -> usize,
     ) -> Self {
-        let field = |name: &str, default: f32, compiler: &mut FieldCompiler| match object.get(name)
-        {
-            Some(json) => compiler.compile(json, &format!("{identifier}/{name}")),
-            None => FieldCompiler::constant(default),
-        };
+        let field =
+            |name: &str, default: f32, compiler: &mut FieldCompiler<'_>| match object.get(name) {
+                Some(json) => compiler.compile(json, &format!("{identifier}/{name}")),
+                None => FieldCompiler::constant(default),
+            };
         let blend_weight = field("blend_weight", 1.0, compiler);
         let start_delay = field("start_delay", 0.0, compiler);
         let loop_delay = field("loop_delay", 0.0, compiler);
@@ -133,7 +133,7 @@ impl Clip {
 fn bones(
     identifier: &str,
     clip: &JsonObject,
-    compiler: &mut FieldCompiler,
+    compiler: &mut FieldCompiler<'_>,
     bone: &mut impl FnMut(&str) -> usize,
 ) -> Vec<ClipBone> {
     let Some(object) = clip.get("bones").and_then(Json::as_object) else {
@@ -149,7 +149,7 @@ fn bones(
             content_error(compiler, &context, "a bone is not an object");
             continue;
         };
-        let channel = |kind: &str, compiler: &mut FieldCompiler| {
+        let channel = |kind: &str, compiler: &mut FieldCompiler<'_>| {
             channels
                 .get(kind)
                 .and_then(|json| Channel::compile(json, compiler, &format!("{context}/{kind}")))
@@ -187,6 +187,6 @@ fn bones(
     bones
 }
 
-fn content_error(compiler: &mut FieldCompiler, context: &str, message: &str) {
+fn content_error(compiler: &mut FieldCompiler<'_>, context: &str, message: &str) {
     compiler.report(DiagnosticKind::ContentError, context, message);
 }

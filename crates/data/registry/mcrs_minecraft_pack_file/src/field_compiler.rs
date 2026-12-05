@@ -9,21 +9,25 @@ use crate::json::Json;
 use crate::pack_diagnostic::{DiagnosticKind, PackDiagnostic};
 
 #[derive(Debug)]
-pub struct FieldCompiler {
-    pub registry: QueryRegistry,
-    pub layout: VariableLayout,
-    pub diagnostics: Vec<PackDiagnostic>,
+pub struct FieldCompiler<'a> {
+    registry: &'a mut QueryRegistry,
+    layout: &'a mut VariableLayout,
+    diagnostics: &'a mut Vec<PackDiagnostic>,
     writers: HashMap<VariableSlot, u32>,
     warned: HashSet<String>,
 }
 
-impl FieldCompiler {
+impl<'a> FieldCompiler<'a> {
     #[must_use]
-    pub fn new(registry: QueryRegistry) -> Self {
+    pub fn new(
+        registry: &'a mut QueryRegistry,
+        layout: &'a mut VariableLayout,
+        diagnostics: &'a mut Vec<PackDiagnostic>,
+    ) -> Self {
         Self {
             registry,
-            layout: VariableLayout::new(),
-            diagnostics: Vec::new(),
+            layout,
+            diagnostics,
             writers: HashMap::new(),
             warned: HashSet::new(),
         }
@@ -92,7 +96,7 @@ impl FieldCompiler {
             resources,
             ..CompileOptions::default()
         };
-        match mcrs_molang::compile(source, &mut self.layout, &mut self.registry, &options) {
+        match mcrs_molang::compile(source, self.layout, self.registry, &options) {
             Ok(compiled) => {
                 for warning in &compiled.warnings {
                     let first = match warning.kind {

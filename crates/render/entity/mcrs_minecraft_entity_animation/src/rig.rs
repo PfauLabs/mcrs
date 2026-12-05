@@ -69,7 +69,9 @@ impl Rig {
         library: &ClipLibrary,
         diagnostics: &mut Vec<PackDiagnostic>,
     ) -> Self {
-        let mut compiler = FieldCompiler::new(EntityQuery::registry());
+        let mut registry = EntityQuery::registry();
+        let mut layout = VariableLayout::new();
+        let mut compiler = FieldCompiler::new(&mut registry, &mut layout, diagnostics);
         let identifier = definition.identifier.as_str();
         let scripts = &definition.scripts;
         let initialize = (!scripts.initialize.is_empty()).then(|| {
@@ -119,11 +121,10 @@ impl Rig {
                 target,
             });
         }
-        let queries = bindings(&compiler.registry);
         let pre_animation =
             pre_animation.map(|expression| Script::new(&compiler, vec![expression]));
         let scale = Script::new(&compiler, scale);
-        diagnostics.append(&mut compiler.diagnostics);
+        let queries = bindings(&registry);
         Self {
             identifier: identifier.into(),
             bones,
@@ -132,7 +133,7 @@ impl Rig {
             initialize,
             pre_animation,
             scale,
-            layout: compiler.layout,
+            layout,
             queries,
         }
     }
@@ -167,7 +168,7 @@ fn resolve(
     library: &ClipLibrary,
     short_name: &str,
     resolved: Resolved<'_>,
-    compiler: &mut FieldCompiler,
+    compiler: &mut FieldCompiler<'_>,
     context: &str,
 ) -> Option<AnimateTarget> {
     let Resolved { clips, bones } = resolved;
@@ -231,7 +232,7 @@ fn bindings(registry: &QueryRegistry) -> QueryBindings {
 }
 
 impl Script {
-    fn new(compiler: &FieldCompiler, expressions: Vec<Expression>) -> Self {
+    fn new(compiler: &FieldCompiler<'_>, expressions: Vec<Expression>) -> Self {
         let mut accesses = Accesses::default();
         for expression in &expressions {
             accesses.merge(expression.accesses());
