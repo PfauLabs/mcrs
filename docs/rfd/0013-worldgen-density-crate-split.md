@@ -394,18 +394,22 @@ The names below are the maintainer's, except `ChunkLattice`, which is a decision
 standing rules. What each type holds is proposed from the code.
 
 - **`RouterBuilder`** replaces `build_router` and `build_router_with`. It holds the `Compiler`,
-  the roots, the settings, the seed, the `RouterBuild` and the `RouterBlocks`. Proposed, under
+  the roots, the settings, the seed and the `RouterBuild`. Proposed, under
   the rule "one way to do one thing": `RouterBuilder` is the only way to build a router. In C3,
   `Compiler`, `NoiseRouter::new` and `CellBounds::new` become `pub(crate)`. Its methods:
-  - `new(settings, registry, noises, seed, build, blocks)` adds the roots of the settings and
-    gives a `Result` with the builder. The parameters are those of `build_router` today;
+  - `new(settings, registry, noises, seed, build)` adds the roots of the settings and
+    gives a `Result` with the builder. The parameters are those of `build_router` today,
+    without the `RouterBlocks`;
   - `add_root(holder)` compiles a function, adds it as a root and gives the index of the root
     as a `Result<usize, CompileError>`. It replaces the pair of `Compiler::compile` and a push
     in the surface crate (`compile.rs:744–746`);
   - `noise_sampler(holder)`, `hashed_random(name)` and `positional_random()` give what the
     surface crate takes from `Compiler` today (`compile.rs:444`, `720`, `734`, `760`);
-  - `build()` takes the builder by value. It adds the six roots of the aquifer when the
-    settings have one, makes the `Program` and gives a `Result<NoiseTerrain, CompileError>`.
+  - `build(blocks)` takes the builder by value and the `RouterBlocks`. It adds the six roots
+    of the aquifer when the settings have one, makes the `Program` and gives a
+    `Result<NoiseTerrain, CompileError>`. No step of the compile reads a block, so the builder
+    does not hold the `RouterBlocks`. A caller that finds the default block during the compile
+    gives it here, and the router gets each block one time.
 
   The builder gives no `CellBounds`. `CellBounds::new` reads the `Program`, and only `build`
   makes the `Program`, after it removes the nodes that no root reads. So the bounds of a root
@@ -2411,7 +2415,8 @@ The trial has these limits:
 
 ## The router build and the aquifer state of C3
 
-The implementer of C3 stopped on three gaps of the earlier text. This section closes them. It
+The implementer of C3 stopped on three gaps of the earlier text. This section closes them.
+The lint of the finished C3 then gave a fourth finding, and this section closes it too. It
 changes the sections "Public names of each crate", "Ownership changes" and "Caller impact".
 It also changes "Migration", "Corrections to the approved map" and answer 1 of "Answers to
 the open questions". Where a review pass says something else about these items, this section
@@ -2435,6 +2440,18 @@ The findings are from commit `afc001d34`, after C1 and C2.
    It also adds a parameter to each function on a fluid path. `apply_beta_surface` has seven
    parameters, which is the limit. `fill_blocks`, `fill_column_dense_any` and `base_height`
    are above the limit already.
+4. The first text of this section kept two writes after the build in
+   `build_router_and_material`. The first write put the fallback block of the material in
+   `default_block_state` of the router. The second write put `vein_bounds` and `vein_grids` in
+   the `MaterialProgram`. With that text, the lint baseline of C3 gets three new `field-leak`
+   lines: `NoiseRouter::default_block_state`, `MaterialProgram::vein_bounds` and
+   `MaterialProgram::vein_grids`. The two writes are older than C3, and the lint did not see
+   them. Before C3, `build_router_with` gave a generic pair, and the caller took the router and
+   the material from it with a tuple pattern. The lint reads syntax only, and it gives no type
+   to a name from such a pattern. In C3 each name comes from a function with a plain result
+   type, so the lint sees each write. A small test crate shows the two cases. The
+   finding is correct: each write changes a value after its constructor gave it, from a
+   function that is not a method of its type.
 
 ### The shape
 
@@ -2449,7 +2466,8 @@ Each user keeps the record whole or takes the field `router`:
 - The surface crate makes the builder, adds its roots, and calls `build`.
   `build_router_and_material` keeps its seven parameters. It gives the pair of a
   `NoiseTerrain` and a `MaterialProgram`: the pair of today, with the terrain in place of
-  the router. It sets `default_block_state` on the field `router`, as today.
+  the router. It writes no field of the router and no field of the `MaterialProgram`. The
+  text after this list gives the order of its steps.
 - `build_dimension_router` and the generator function `routers::build_router` give the same
   pair. They keep their parameters.
 - The generator puts the terrain in the `Arc` that holds the router today. The section
@@ -2458,24 +2476,41 @@ Each user keeps the record whole or takes the field `router`:
 - The aquifer functions take the terrain. `FluidField::new` makes the `GlobalFluid` from
   three values of the router. That is four integers for each `FluidField`, so no type keeps
   the value.
-- The builder of the surface crate (`compile.rs:462–463`) holds one `&mut RouterBuilder` in
-  place of its `Compiler` and its root list.
+- The builder of the surface crate (`Builder` in `compile.rs`) holds the `RouterBuilder` by
+  value, in place of its `Compiler` and its root list.
 
 Gap 1 has its own answer. `NoiseRouter::root_cell_bounds(root)` gives the `CellBounds` of a
-root after the build. The surface crate has a step after the build already: it fills
-`vein_bounds` and `vein_grids` there (`compile.rs:356–368`). So that step calls the router in
-place of `CellBounds::new`, and its order does not change.
+root after the build.
+
+Finding 4 has one answer for the two writes: each product gets all of its inputs before its
+constructor runs, and no code changes it after that. The two products need each other in a
+fixed order, and the builder of the surface crate holds that order:
+
+1. `build_router_and_material` makes the `RouterBuilder` and gives it to the builder of the
+   surface crate. That builder compiles the rule to the tape. It adds the roots of each vein
+   and the noise samplers to the `RouterBuilder`.
+2. When the settings name no default block, the builder of the surface crate reads the
+   fallback block from its tape. It puts that block in the `RouterBlocks` of the caller.
+3. Its method `finish` takes the builder by value. It calls `RouterBuilder::build` with the
+   `RouterBlocks`. So the router gets its default block in its constructor.
+4. `finish` then reads the `CellBounds` of each vein from the router and makes the vein grids.
+   It makes the `MaterialProgram` one time, with each field.
+
+So the `RouterBlocks` go to `build`, and `RouterBuilder::new` does not take them. The fallback
+scan reads a tape, so it is a private function of `compile.rs`. `MaterialProgram` loses its
+public method `fallback_block`, which had no other caller. No `MaterialProgram` exists
+before the router does, and no code holds a `MaterialProgram` without its vein tables.
 
 These are the public items that C3 adds or changes:
 
 | Item | Signature |
 |-|-|
-| `RouterBuilder::new` | `(settings, registry, noises, seed: u64, build: RouterBuild, blocks: RouterBlocks) -> Result<RouterBuilder<'a>, CompileError>` |
+| `RouterBuilder::new` | `(settings, registry, noises, seed: u64, build: RouterBuild) -> Result<RouterBuilder<'a>, CompileError>` |
 | `RouterBuilder::add_root` | `(&mut self, holder: &DensityFunctionHolder) -> Result<usize, CompileError>` |
 | `RouterBuilder::noise_sampler` | `(&mut self, holder: &NoiseHolder) -> Result<SamplerId, CompileError>` |
 | `RouterBuilder::hashed_random` | `(&self, name: &str) -> RandomSource` |
 | `RouterBuilder::positional_random` | `(&self) -> RandomSource` |
-| `RouterBuilder::build` | `(self) -> Result<NoiseTerrain, CompileError>` |
+| `RouterBuilder::build` | `(self, blocks: RouterBlocks) -> Result<NoiseTerrain, CompileError>` |
 | `NoiseTerrain` | `{ pub router: NoiseRouter, pub aquifer: Option<AquiferConfig>, pub beta: Option<BetaTerrainNoises> }` |
 | `NoiseRouter::root_cell_bounds` | `(&self, root: usize) -> CellBounds` |
 | `NoiseRouter::cell_bounds_of` | `(&self, bounds: &CellBounds, corners: &[Interval], min: IVec3, max: IVec3, terms: &mut Vec<Interval>) -> Option<Interval>` |
@@ -2485,6 +2520,7 @@ These are the public items that C3 adds or changes:
 | `point_barrier` | `(terrain: &'a NoiseTerrain, ws: &'a mut Workspace) -> impl FnMut(i32, i32, i32) -> f64 + 'a` |
 | `MaterialProgram::noise`, `MaterialProgram::surface_noise_sampler` | `router: &'p NoiseRouter` in place of `density: &'p Program`; the other parameters and the result of today |
 | `build_router_and_material`, `build_dimension_router` | the parameters of today; `Result<(NoiseTerrain, MaterialProgram), CompileError>` |
+| `MaterialProgram::fallback_block` | removed |
 
 These generator functions take the terrain in place of the router: `base_column`,
 `base_height`, `generate_column`, `fill_column_dense_any`, `column_fluid_field`,
@@ -2496,7 +2532,7 @@ The private functions `eroded_badlands`, `frozen_ocean` and `noise_2d` of genera
 `surface.rs` take `&NoiseRouter` in place of `&Program`.
 
 These callers call `build_router` or `build_router_with` today. Each changes to
-`RouterBuilder::new` and `build`:
+`RouterBuilder::new` and `build`, and gives its `RouterBlocks` to `build`:
 
 - `tests/it/aquifer.rs:31` and `tests/it/vanilla_parity.rs:123` of the density crate;
 - surface `compile.rs:342` and `tests/it/cell_bounds.rs:34`;
@@ -2523,8 +2559,10 @@ record does not:
 
 - No code outside the router names `Program`. Each read goes through a router method.
 - No type holds a `GlobalFluid`. `FluidField` makes it and is its only reader.
-- `NoiseRouter` holds only state that its own methods read. It has no field for the aquifer
-  and none for the Beta surface.
+- `NoiseRouter` has no field for the aquifer and none for the Beta surface. Its public fields
+  are values of the settings, the seed and the blocks of the `RouterBlocks`. Other code reads
+  them and does not write them.
+- No code writes a field of a `NoiseRouter` or of a `MaterialProgram` after its constructor.
 - The `AquiferConfig` has two readers: the aquifer crate, and `volume_barrier` of the
   generator for the barrier root. The beta noises have one reader, `apply_beta_surface`.
 - `NoiseTerrain` has no private state, so it has no state that a field can leak.
@@ -2544,6 +2582,19 @@ record does not:
   method.
 - **Bounds from the builder, asked before the build.** The builder then keeps a list of
   the roots that need bounds, and `build` gives one more value.
+- **A write after the build.** This is the first text of this section. Finding 4 gives the
+  result.
+- **A method that sets the default block or the vein tables.** It is the same write under a
+  name. The value still has a state before the call and a state after it, and the lint counts
+  a setter as a use of the field.
+- **A method of `RouterBuilder` that sets the default block before the build.** The builder
+  then holds the `RouterBlocks` only to give them to the router, and a second path changes
+  one of them. The parameter of `build` has no such state.
+- **A second record of the material without its vein tables.** It copies twelve fields of
+  the `MaterialProgram` to move them one time. The builder of the surface crate holds those
+  fields already.
+- **Vein tables outside the `MaterialProgram`.** `build_router_and_material` then gives three
+  values, and each reader of a vein gets one more parameter.
 - **The compile of the aquifer roots in the aquifer crate.** The surface crate builds the
   router, and it is a `data` crate. It cannot call a `rules` crate.
 - **A `GlobalFluid` that the generator makes and keeps.** It is a derived value, and its
@@ -2592,10 +2643,21 @@ crate. The lint commands ran at the root of the workspace.
 | `cargo check -p mcrs_minecraft_worldgen_density --lib`, with the lint driver, with and without `--all-features` | builds, and no diagnostic |
 | control: the field `aquifer` of `NoiseRouter` becomes `pub`, and nothing else changes | the three `field-leak` lines stay |
 
+A second trial ran on the whole of C3, with each crate and each test changed. Its base is
+commit `f1f7a0ffc`.
+
+| Command | Result |
+|-|-|
+| the first command of the table above, at the base | 162 entries |
+| the same, on C3 with the two writes after the build | 162 entries: the three lines of `NoiseRouter` go, and the three lines of finding 4 come |
+| the same, on C3 with the shape of this section | 159 entries; the one difference from the base is that the three lines of `NoiseRouter` go |
+| the three commands with `--all-features` | 170, 170 and 167 entries, with the same differences |
+| a test crate with one guarded type: a write through a field of a record, and a write through a name from a tuple pattern over a generic result | the lint reports the first write and not the second |
+
 The trial has these limits:
 
-- The trial built only the library of the density crate. Nobody built the surface crate, the
-  generator or the tests. In the generator, the trial gave the terrain to `volume_barrier`
+- The first trial built only the library of the density crate. Nobody built the surface crate,
+  the generator or the tests. So it did not see finding 4. In the generator, the trial gave the terrain to `volume_barrier`
   and `apply_beta_surface`, so the lint saw a read of each public field from a second crate.
   The trial removed each call of `NoiseRouter::program` outside the density crate as text.
 - The readers of the `AquiferConfig` and of the beta noises are the same before and after.
@@ -2607,10 +2669,14 @@ The trial has these limits:
 - The trial ran `deslop-please` with the flags of `cargo run -p xtask -- lint-baseline`, and
   not that command. Nobody counted `.lint-expectations`. The shape adds no `expect`.
 - `deslop-please` does not count parameters. The driver does, and it ran on the density crate
-  only. By count, the largest new function is `RouterBuilder::new` with six parameters, and
+  only. By count, the largest new function is `RouterBuilder::new` with five parameters, and
   no function of another crate gets a parameter.
 - In the trial, `root_cell_bounds` gave an `Option`. The shape above gives the `CellBounds`.
-- Nobody ran a test or a benchmark.
+- In the first trial, nobody ran a test. Nobody ran a benchmark in either trial.
+- The lint does not see a write through a name from a tuple pattern. So the absence of a
+  finding does not show that no such write exists. A search of the surface crate and of the
+  density crate for an assignment to a field of the router or of the material finds none
+  outside a constructor.
 
 ## References
 
