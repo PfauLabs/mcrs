@@ -52,8 +52,8 @@ Each number comes from the command in its row, run at the root of the repository
 | entries of `src/` with all features | 46: 44 files, `node/`, `proto/` | `deslop-please mcrs_minecraft_worldgen_density --all-features` |
 | lines of `src/program.rs` | 2080: production code 1–1521, tests 1523–2080 | `wc -l`, `grep -n 'mod tests'` |
 | packages that depend on the crate | 11: 10 crates and the example `worldgen_preview` | the `Cargo.toml` files under `crates/` and `examples/` |
-| files of the generator that name the crate | 36 | `grep -rl mcrs_minecraft_worldgen_density crates/rules/worldgen/mcrs_minecraft_worldgen_generator` |
-| files outside the crate that import `program::Workspace` | 24 | `grep -rl 'program::Workspace' crates` |
+| files of the generator that name the crate | 37: 36 Rust files and `Cargo.toml` | `grep -rl mcrs_minecraft_worldgen_density crates/rules/worldgen/mcrs_minecraft_worldgen_generator` |
+| files outside the crate that import `program::Workspace` | 24 | `grep -rl 'program::Workspace' crates \| grep -v worldgen_density/`; without the filter the command gives 31 |
 | entries of the generator `src/` | 37, already in the baseline as `wide-directory` | `ls crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src` |
 
 These facts come from reading the code on the same commit:
@@ -281,7 +281,7 @@ fill costs more than the call. The measurement tests this assumption.
 | `mcrs_minecraft_worldgen_feature`, `mcrs_minecraft_worldgen_structure` | 2, 1 | imports from `density_function` only |
 | `mcrs_minecraft_worldgen_surface` | 4 | `RouterBuilder`, router methods in place of `Program` |
 | `mcrs_minecraft_worldgen` | 3 | `RouterBuilder`, imports from the router |
-| `mcrs_minecraft_worldgen_generator` | 36 | gets the aquifer and the beta noises, uses `RouterScratch` and `CellLattice` |
+| `mcrs_minecraft_worldgen_generator` | 37 | gets the aquifer and the beta noises, uses `RouterScratch` and `CellLattice` |
 | `mcrs_minecraft_vanilla_worldgen` | 3 | `AquiferCells` from the generator, `RouterScratch` |
 | `mcrs_minecraft_server` | 1 test | `RouterBuilder`, imports |
 | `worldgen_preview` | 2 | `RouterScratch`, imports |
@@ -296,7 +296,9 @@ The tools change too:
   into this crate. They move to the router crate with the tests that read them.
 - `xtask/src/checks.rs:184` lists this crate in `NO_BEVY_PACKAGES`. Each new crate joins that list.
 - `docs/crates.md:108` and `docs-site/src/content/docs/en/crates/overview.mdx:198`, `447`
-  describe this crate. Each new crate gets a line, and the `ru` page follows.
+  describe this crate. `docs/crates.md` is generated from the `description` of each crate:
+  run `cargo run -p xtask -- crate-map`, and do not edit it. The site page gets a line for each
+  new crate, and the `ru` page follows.
 - `docs/registry-graph.md:79–81` names this crate as the owner of `worldgen/density_function`
   and `worldgen/noise_settings`. The owner becomes `density_function`.
 - `docs/structures.md:502` names `src/compile.rs` of this crate. The path changes to the router
@@ -447,8 +449,9 @@ The code differs from the approved map in three points. Each resolution is propo
 5. Are the six commits six pull requests? C3 and C4 change imports outside the `worldgen` group:
    in `mcrs_minecraft_vanilla_worldgen`, `mcrs_minecraft_server` and the registries crates.
 6. The evaluator depends on `density_function` only for `Tiling` and `DistanceMetric`. That
-   brings `serde`, `serde_json` and the registry crates into each build of the evaluator. Do the
-   two enums stay in the evaluator instead, with their serde derives?
+   brings `mcrs_minecraft_block_predicate` and `mcrs_minecraft_dimension` into each build of the
+   evaluator. `mcrs_minecraft_noise` already brings `serde`, `serde_json` and the registry crates.
+   Do the two enums stay in the evaluator instead, with their serde derives?
 
 ## What would reopen this
 
@@ -460,8 +463,178 @@ The code differs from the approved map in three points. Each resolution is propo
 
 ## Objections
 
-The review pass of RFD 1 has not run on this text. A second agent that did not write it must read
-it before the state moves to discussion. Its objections go here.
+A second agent that did not write this RFD read it and checked its claims against the code on
+commit `afe6346df`. These are its strongest objections. Each has a proposed answer, or a note
+that it stands. The tag **Owner decides** marks a choice that is not the agent's to make.
+
+### What the experiments show
+
+The reviewer applied parts of the split to a throwaway worktree and ran `deslop-please` 0.2.0
+on it. Nothing in it compiled. Each run used the default features. These results are facts
+about the lint, not about the build:
+
+| Layout | Result |
+|-|-|
+| `proto/` as four sibling modules | the tangle stays, and a new `module-cycle` of `args`, `build`, `proto` and `spline` appears |
+| `proto/`, `args` and `spline` in one module, `build` apart | the tangle stays, with 16 members in 2 modules |
+| `proto/`, `args`, `spline` and `build` in one module of 1 329 lines | the tangle stays, with 16 members "all in" that module |
+| evaluator, router, aquifer crate, JIT driver and emitter as separate crates, `program.rs` split in three | no new finding in any crate; the 13 field leaks keep their count under the new paths; `long-file` goes |
+
+The last run with `--allow .deslop-please.allow` on the whole workspace gave 13 errors. Each was
+a baseline leak under a new crate path, and 14 baseline lines were fixed. The run does not cover
+the code of the router behind `jit`, or `density_function` as a crate of its own.
+`deslop-please mcrs_minecraft_worldgen_density --all-features` on the real tree gives 17
+findings: the 16 of the baseline and `field-leak Workspace::jit` (4 places), which
+`RouterScratch` removes.
+
+### Objections to the proposal
+
+1. **The tangle does not end in one file.** `src/lint/tangles.rs` of `deslop-please` reports a
+   tangle when its members are in more than one module, or when there are more than 7 of them
+   (`HELD_IN_MIND`). The cycle has 16 or 17 members, so one file keeps the finding. Flat
+   sibling files add a `module-cycle`. `xtask/src/debt.rs:266` (`growth`) counts findings per
+   kind, so that commit fails the debt check. Item 3 of "Corrections to the approved map" does
+   not hold. Proposed answer: put the cycle in one module, `density_function.rs`, about 1 330
+   lines. The baseline line then changes its path and keeps its count. An end to the tangle
+   needs a change of the types: the argument and spline structs become generic over the
+   function type, so that they do not know `DensityFunctionHolder`. Nobody tested this. The
+   recursion comes from the data pack format. **Owner decides**: keep the tangle with a stated
+   reason, or make the generic change in its own item.
+2. **C1 is not inside the crate.** The fields of `CellBounds` (`cell.rs:121–130`) and of
+   `ColumnBoundScratch` (`column_bound.rs:457–467`) are private already. The leaks come
+   through the accessors `CellBounds::inputs` and `CellBounds::wrappers` (`cell.rs:205`, `209`)
+   and `NoiseRouter::cell_inputs` (`router.rs:484`). Five uses are outside the crate:
+   `mcrs_minecraft_worldgen_surface` `eval.rs:1426`, `1432`, `1786`, and the generator
+   `lib.rs:155` and `probe_lattice.rs:25`. The RFD names no replacement for them, so baseline
+   lines 97–98 have no plan. Proposed answer: name one router method for each use, and let C1
+   touch the surface crate and the generator. It stands until the RFD names the methods.
+3. **The fallback makes a dependency cycle.** The emitter calls `node_bounds` too
+   (`cell_lowering.rs:1`, `94`). If `bounds.rs` moves to the router crate, the emitter needs
+   the router, and the router needs the emitter through the JIT. Proposed answer: the emitter
+   reads the declared ranges that `Program` keeps (`program.rs:46`). Nobody checked that these
+   ranges are equal to what `cell_lowering.rs:94` computes. The fallback must say so.
+4. **C5 and C6 need interim features.** Before C5, the router crate calls `DensityJit` in
+   `density`, so `density` keeps `jit` and the router forwards it. Between C5 and C6, the JIT
+   crate calls the 14 emitter items in `density`, so they are `pub` behind `density/jit`. The
+   other order is a cycle: the JIT, still in `density`, calls the emitter, which depends on
+   `density`. The feature table gives only the end state. Proposed answer: merge C5 and C6 into
+   one commit, or add the interim rows to the table.
+5. **The evaluator keeps code behind `jit`.** `CELL_CORNERS` (`program.rs:24`), `with_roots`
+   (`241`), `cell_corners` (`608`), `Workspace::jit_scratch` (`1449`) and `seed_of`
+   (`column_bound.rs:227`) have `#[cfg(feature = "jit")]`. In the end state the evaluator has
+   no `jit` feature. Proposed answer: the commit that moves the JIT removes these `cfg`
+   attributes, and the items become public without a condition.
+6. **Two `fast` features can disagree.** `block_jit.rs:26` and `cell_jit.rs:54` read
+   `crate::FAST_PROFILE`, which is `cfg!(feature = "fast")` of `density` (`lib.rs:71`). If
+   `density_jit` gets its own `fast`, the workspace can turn on `density/fast` and leave
+   `density_jit/fast` off. Then the JIT and the interpreter use different noise. Proposed
+   answer: the JIT and the router read `mcrs_minecraft_worldgen_density::FAST_PROFILE` and have
+   no `fast` feature. The tests that move with `cfg(feature = "fast")` (`tests/it/main.rs:12`,
+   `vanilla_parity.rs:19–21`) read the same constant.
+7. **The router forwards `bevy` for nothing.** The router has no Bevy derive. Only
+   `mcrs_minecraft_vanilla_worldgen` turns `bevy` on (`Cargo.toml:34`). Proposed answer: that
+   crate turns on `density_function/bevy`, and the router has no `bevy` feature. The router
+   tests turn on `eval-count` through a dev-dependency, as `Cargo.toml:39` does today.
+8. **The interpreter path cannot be measured as written.** With
+   `resolver.feature-unification = "workspace"` (`.cargo/config.toml`), the command of the
+   section "Commands" still turns `jit` on. `cargo tree -p mcrs_minecraft_worldgen_generator
+   --no-default-features --features bevy -e features -i mcrs_minecraft_worldgen_density` shows
+   `feature "jit"` through `mcrs_minecraft_vanilla_worldgen feature "default"`. The same command
+   with `cargo --config 'resolver.feature-unification="selected"'` shows only `feature "fast"`.
+   Proposed answer: run each bench of both paths with that `--config`, in both trees. The check
+   names `mcrs_minecraft_worldgen_density_router`, which does not exist in the "before" tree,
+   so it names `mcrs_minecraft_worldgen_density` there.
+9. **The measurement has no target.** `.cargo/config.toml` sets `-Zshare-generics=y` for
+   `aarch64-apple-darwin` only, and for each profile. The lint baseline uses
+   `x86_64-unknown-linux-gnu`. A crate on darwin can link to a generic instance of a crate below
+   it and not inline it. The reviewer assumes that rustc copies each `#[inline]` instance into
+   the caller and does not share it, but did not check this. **Owner decides**: the target of
+   the acceptance, or both targets.
+10. **The `#[inline]` list misses a per-column path.** `term_bound` (`column_bound.rs:479–487`)
+    falls back to `Bounds::Declared`. It runs for each term node of each column:
+    `band_is_air`, `column`, `eval`, `term_bound` (`column_bound.rs:257`, `326`, `366`). That
+    path reaches `declared_leaf`, which calls `NoiseFunctionParams::range` (`node/noise.rs:64`)
+    and `CompiledSpline::range` (`node/spline.rs:36`). The list has `end_island::range` but not
+    these two. Proposed answer: add the two, or state why they are left out. `declared_leaf`
+    also collects a `Vec` for each spline (`bounds.rs:193`). This is an allocation on a
+    per-column path today, and the split does not change it.
+11. **Kernels in the `data` layer.** `CLAUDE.md` puts kernels in the `rules` crates beside
+    `data`. The evaluator, the JIT and the router are kernels. `crates/data/` cannot hold them
+    and depend on nothing else: `mcrs_minecraft_worldgen_surface` (data) uses them
+    (`compile.rs:15–20`, `eval.rs:17`), and `mcrs_minecraft_worldgen_builtin` and
+    `mcrs_minecraft_worldgen_feature` (data) depend on the surface crate. The check in
+    `xtask/src/layer_dependencies.rs:46–52` rejects a dependency from `data` on `rules`.
+    Proposed answer: keep the four crates in `data` now. A later move changes only a directory
+    and keeps each crate name. The split of the surface crate comes first. **Owner decides.**
+12. **`rust-style` forbids a split by topic.** `.agents/skills/rust-style/SKILL.md:33–36` splits a
+    crate "only when a dependency forces the split". Cranelift forces the JIT out, and the
+    data pack users force the model out. Nothing forces the cut between the evaluator and the
+    router, the cut between the emitter and the JIT driver, or an aquifer crate. Those cuts come
+    from the limit of 15 entries. **Owner decides**: record that limit as a determination of
+    this RFD that overrides the rule, as RFD 5 does in its determination 12.
+13. **The RFD does not name the public paths.** `rust-style` allows one public path for each
+    item and prefers private modules with re-exports at the root. The callers change their
+    imports in each commit anyway, so the new crates can take that form at no extra cost. The
+    key modules are the exception: `tools/mcrs_minecraft_update/src/keys.rs:378–381` requires
+    `pub mod <name>_keys;` in `lib.rs`. `router_functions.rs` holds five primary items, and
+    `rust-style` names a file after its primary item. Proposed answer:
+    `noise_generator_settings.rs`.
+14. **The update tool writes a literal path.** `owners.rs:272` holds
+    `crate::proto::DensityFunctionHolder`, and the key files take the path from it. C2 changes
+    the literal, `OWN_LISTS` (`owners.rs:7`) and the two owners, and runs
+    `cargo run -p mcrs_minecraft_update` to write the key files. Nobody edits them by hand. The
+    macro `resolve_as_is!` in `lib.rs:73` names `crate::router::NoiseGeneratorSettings` and
+    moves with it.
+15. **Fixtures in `src/`.** `src/beta/fixtures/` holds two JSON files that `beta.rs:170` and
+    `224` read with `include_str!`. The RFD does not move them. Proposed answer: they go to
+    `tests/fixtures/` of the crate that keeps `beta.rs`.
+16. **Small items.** Each new crate needs an entry in `[workspace.dependencies]` with
+    `default-features = false`, like `Cargo.toml:272`. `NO_BEVY_PACKAGES` is an array with a
+    fixed length (`xtask/src/checks.rs:54`). An aquifer crate needs a `[profile.dev.package]`
+    entry too, because it runs for each point. Each commit regenerates `.deslop-please.allow`
+    with `cargo run -p xtask -- lint-baseline`, because the moved findings change their paths.
+    Each commit message names `mcrs_minecraft_noise` as the dependency that needs `std`.
+
+### Answers to the open questions
+
+1. **`beta.rs`**: it stays in the router crate, as proposed. `compile.rs:1097–1120` builds the
+   `mcrs:beta/*` noises from it at compile time. A builder parameter makes each caller of
+   `RouterBuilder` carry a Beta concern. `beta.rs` needs only `noise` and `random`. The generator
+   makes its `BetaTerrainNoises` once for each router, beside its plan of the dimension, and
+   not in `apply_beta_surface` (generator `lib.rs:1181`), which runs for each chunk.
+2. **Aquifer**: give it a crate, `mcrs_minecraft_worldgen_aquifer`, in `crates/rules/worldgen/`.
+   It holds `lib`, `aquifer`, `aquifer_cells`, `aquifer_memory`, `fluid_status` and
+   `global_fluid`, and depends on the router, the evaluator, `noise`, `numeric`, `chunk` and
+   `glam`. Its users are the generator and `mcrs_minecraft_vanilla_worldgen`, so `rules` is
+   allowed. Five files in the generator take its `src/` from 37 to 42 entries. The experiment
+   above found no new finding for this crate. `FluidField` (generator `lib.rs:35`,
+   `modern_carvers.rs:19`) is one more public name of it. **Owner decides**, because it is a
+   new crate.
+3. **`CellLattice`**: two types with one name for one concept is a defect. The generator type
+   has `volume`, `cell`, `cell_rows`, `values` and `width` (`lib.rs:50–56`). `cell` and `width`
+   come from the router (`cell_size`, `cell_inputs`). Proposed answer: the router type holds
+   the volume and the values, and the router pins it by a move, in place of the copy in
+   `Workspace::pin_lattice` (`program.rs:1496–1508`). The generator type holds a router
+   `CellLattice` and `cell_rows`, and keeps the beard rows and `LatticePlanes`. It gets a new
+   name. **Owner decides** the name.
+4. **The tangle**: no. See objection 1.
+5. **Pull requests**: one pull request for each commit, under one umbrella issue. `CLAUDE.md`
+   asks for a split across more than one crate group. Here the lines outside the `worldgen`
+   group are imports that the move forces, and a commit without them does not build. Each
+   pull request deletes the old path of its move, so no migration stays open. Each body says
+   why it touches other groups. **Owner decides**, because the rule says otherwise.
+6. **`Tiling` and `DistanceMetric`**: they go to `density_function`, as proposed. The premise
+   was wrong, and the text above is corrected. With
+   `cargo --config 'resolver.feature-unification="selected"' tree -e normal --prefix none`,
+   `mcrs_minecraft_noise` has 73 packages. `mcrs_minecraft_block_predicate` and
+   `mcrs_minecraft_dimension` add 11: `mcrs_minecraft_biome`, `mcrs_minecraft_block`,
+   `mcrs_minecraft_sound`, `mcrs_minecraft_value_provider`, `mcrs_molang`, the two crates
+   themselves, `bitflags`, `cpufeatures`, `libc`, `rustc-hash` and `sha2`. Only
+   `NoiseGeneratorSettings` needs them (`router.rs:20`, `144`). This cost does not reach a real
+   user. A program comes only from the compiler, which reads the model, so each user of the
+   evaluator has the model. The other way round, each data pack user builds the evaluator.
+   `DistanceMetric::compute` and `length_squared` have `#[inline]` (`node/distance.rs:15`,
+   `20`), so the move costs no call on the hot path.
 
 ## References
 
