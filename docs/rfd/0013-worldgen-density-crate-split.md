@@ -17,7 +17,8 @@ answers to the second pass on commit `71028b3fd`. The third review pass read the
 `91f8a0939`. The author wrote the answers to the third pass on commit `0803e7e69`. The fourth
 review pass read the code on commit `6398df09c`. The author wrote the new ownership of the router
 scratch on the same commit. The fifth review pass read the code on commit `834b6b782`, and the
-author wrote the answers on the same commit.
+author wrote the answers on the same commit. The trial of the module cycle of C1 ran on commit
+`112527664`.
 
 ## Problem
 
@@ -326,7 +327,8 @@ so each item has one public path. The key modules are the exception:
 
 `mcrs_minecraft_worldgen_density_router` holds `lib`, `router`, `router_builder`, `compile`,
 `router_key`, `row_count_error`, `cell`, `cell_lattice`, `column_bound`, `column_seeds`,
-`interval_memo`, `climate_plan`, `jit_kernels`, `aquifer_config` and `beta`. `beta.rs` stays
+`interval_memo`, `jit_kernels`, `aquifer_config` and `beta`: 14 files. `climate_plan.rs` does
+not come here, because C1 deletes it. `beta.rs` stays
 here, by the decision above. The section "Corrections to the approved map" gives the reason.
 `jit_kernels.rs` holds `JitKernels`, the result of `NoiseRouter::compile_jit`, behind `jit`.
 
@@ -532,7 +534,9 @@ standing rules. What each type holds is proposed from the code.
   lattice is the owner. A lattice that no kernel fills, such as a vein, keeps an empty
   `JitScratch`. The generator has two lattices that a kernel fills for each thread, and the
   probe has one. Until C4, the `JitScratch` stays in `Workspace::jit`, because the
-  `CellLattice` comes in C4.
+  `CellLattice` comes in C4. Until then `program.rs` names `jit_scratch.rs`, so the
+  `JitScratch` names no item of the evaluator and no kernel. The item `JitScratch` below gives
+  its state in C1 to C3.
 
   The width is a private field that `CellBounds::reset_lattice` sets. Proposed: the router
   pins it by a copy, through `Workspace::pin_lattice` (`program.rs:1496–1508`). That method
@@ -602,7 +606,8 @@ standing rules. What each type holds is proposed from the code.
     volume, places the columns, fills the horizontal inputs, runs each kernel and copies its
     rows into `out`. It does these steps in this order for one volume, so the `JitScratch`
     holds the data of that volume when a kernel runs.
-  - `CellKernel` is one compiled kernel: the lowered code, its vertical inputs and the count
+  - `CellKernel` comes in C4. It is one compiled kernel: the lowered code, its vertical inputs
+    and the count
     of the horizontal planes that the code reads. It is `pub(crate)` in `cell_kernel.rs`, and
     its fields are private. `cell_jit.rs` and `jit_scratch.rs` both name it, so a file of its
     own keeps each edge one way: from `cell_jit` to `jit_scratch`, and from both to
@@ -616,7 +621,8 @@ standing rules. What each type holds is proposed from the code.
     - `copy_rows(padded, rows, out)` copies the rows of each column from the padded rows.
   - `BlockJit::fill(program, ws, volume, out)` reads the corners through `Program::cell_corners`.
     It takes no `JitScratch`.
-  - `JitScratch` holds `xz`, `scratch`, `out` and `column_xz`. Its methods are `pub(crate)` in
+  - From C4, `JitScratch` holds `plane`, `xz`, `scratch`, `out` and `column_xz`. `plane` is the
+    horizontal plane of the volume that `place_columns` keeps. Its methods are `pub(crate)` in
     the JIT crate, and `CellJit::fill` is their only caller:
     - `place_columns(volume, geometry)` keeps the plane of the volume, clears the horizontal
       inputs and writes the two positions of each column. So one method sets the count of
@@ -629,7 +635,32 @@ standing rules. What each type holds is proposed from the code.
     - `run(kernel, groups)` lends its four buffers to `CellKernel::call`. `groups` is a
       `Range<usize>` of row groups.
 
-    `xz_inputs`, `corners_mut`, `buffers` and the struct `KernelBuffers` go.
+    `corners_mut` goes in C1. `xz_inputs`, `buffers` and the struct `KernelBuffers` go in C4.
+
+    In C1 to C3, `Workspace` holds the `JitScratch`, so `program.rs` names `jit_scratch.rs`. A
+    method of `JitScratch` that names `Program`, `Workspace`, `Gather` or `CellKernel` closes a
+    circle of modules. So `jit_scratch.rs` stays a leaf until C4: its one import from this
+    crate is `cell_geometry`. C1 deletes the field `corners` and the method `corners_mut` from
+    it. C1 adds no field, no method and no parameter to `JitScratch`.
+
+    `xz_inputs`, `buffers` and `KernelBuffers` are items of today. They stay until C4, and
+    only `cell_jit.rs` calls them. In C1 to C3, `CellJit` does the work that `fill_xz`, `run`
+    and `CellKernel` do from C4:
+    - `CellJit` holds its kernels, the count of the horizontal planes that their code reads,
+      its `Option<Gather>` and the geometry. The count is the field `xz_count` of today. The
+      kernel type stays private in `cell_jit.rs`, as today (`cell_jit.rs:14–17`).
+    - `CellJit::fill` checks that the kernel serves the volume and places the columns. Then it
+      makes the plane of the volume and takes the horizontal inputs through `xz_inputs`. It
+      sizes them with the count that it holds. It fills one row for each node of the `Gather`
+      through `seed`. When `seed` gives `None` for a row, it fills each row through
+      `Program::fill_gathered`. A `CellJit` without a `Gather` fills no row.
+    - `CellJit::fill` then takes the buffers through `buffers`, checks the length of the
+      horizontal inputs, calls each kernel and copies its rows, as today
+      (`cell_jit.rs:113–173`). The check of the rows and the check of that length stay in
+      the function that holds the `unsafe` call.
+
+    C4 moves the `JitScratch` into `CellLattice`. Then no module below the JIT names
+    `jit_scratch.rs`, and the same commit adds `plane`, `fill_xz`, `run` and `cell_kernel.rs`.
   - `NoiseRouter::compile_jit` compiles the block kernel first and the cell kernel second. So
     each read of the program comes before the gather, as today (`density_jit.rs:43–52`).
     `JitKernels` moves to `jit_kernels.rs` of the router, because the router makes it from its
@@ -645,14 +676,17 @@ standing rules. What each type holds is proposed from the code.
     `climate_plan.rs:25`);
   - `Program::seeded_plan(target, given)` takes the `Gather`;
   - `Gather::reset_rows(columns, out)` clears `out: &mut Vec<f32>` and sizes it to one row
-    for each node. `ColumnSeeds::fill` and `JitScratch::fill_xz` use it. So no caller
+    for each node. `ColumnSeeds::fill` uses it, and `JitScratch::fill_xz` uses it from C4. So
+    no caller
     multiplies a count, and `Gather` gives no count. This follows the decision on counts
     under the standing rules;
   - `Gather::position(node)` gives the row of a node, and `Gather::iter()` gives each node in
     row order. `Gather` gives no slice of its nodes.
 
-  `ClimatePlan` holds a `Gather` in place of its pair. It is no longer `Copy`, so
-  `NoiseRouter::fill_climate` reads it by reference.
+  `ClimatePlan` and `climate_plan.rs` go in C1. With a `Gather` in place of its pair,
+  `ClimatePlan` has one field, and its one method only calls `Program::fill_gathered`. So the
+  router holds an `Option<Gather>` for the climate roots. `NoiseRouter::new` makes it through
+  `Program::gather`, and `NoiseRouter::fill_climate` gives it to `Program::fill_gathered`.
 - **The corner buffer** of the block kernel moves into `Workspace`. This is a decision of the
   maintainer. `Program::cell_corners(ws, volume, target, cells)` fills it and gives
   `Option<&[f32]>`: the eight corners of each cell, or `None` (`program.rs:608–647`).
@@ -911,15 +945,26 @@ needs `std`.
    and `top_surface_inputs`, by owner. Make `node/` flat. Replace `ColumnBoundScratch` with `ColumnSeeds`, which
    owns an `IntervalMemo`, with the methods of the section "Ownership changes". `ColumnBound`
    holds its `RouterKey` and writes no field of either type. Move the corner buffer into
-   `Workspace`. Add `Gather`. Merge `XzGather` into `CellJit`, delete `DensityJit`, add
-   `jit_kernels.rs` and `cell_kernel.rs`, and give `JitScratch` the methods `fill_xz` and
-   `run`. The `JitScratch` stays in `Workspace::jit` in C1: the router takes it out for the
-   call of `CellJit::fill` and puts it back, as today (`router.rs:374`, `383`). The commit
+   `Workspace`. Add `Gather`. Merge `XzGather` into `CellJit`, delete `DensityJit` and add
+   `jit_kernels.rs`. Delete `ClimatePlan` and `climate_plan.rs`: the router holds the `Gather`
+   of the climate roots. The `JitScratch` stays in `Workspace::jit` in C1: the router takes it
+   out for the call of `CellJit::fill` and puts it back, as today (`router.rs:374`, `383`).
+   `jit_scratch.rs` stays a leaf: C1 deletes `corners` and `corners_mut` from it and adds
+   nothing. `CellJit::fill` fills the horizontal inputs through `xz_inputs` and calls the
+   kernels through `buffers`, by the item `JitScratch` of the section "Ownership changes".
+   `cell_kernel.rs`, `JitScratch::fill_xz` and `JitScratch::run` come in C4. The commit
    message states that `CellJit::compile` can give no kernel where it gave one that serves no
    volume. Change the generator (`lib.rs:39`, `380`, `439`) to hold a `ColumnSeeds`. No call of
    the generator changes: `fill_cell_inputs` takes `&ColumnSeeds`, and `fill_final_density`
    keeps its signature. No crate outside this one names `JitKernels` or a JIT module. Change
    `tests/it/column_bound.rs` and `tests/it/jit.rs` of this crate.
+   Add one test to `tests/it/column_bound.rs`. One `ColumnSeeds` serves a first router and
+   then a second router that has another world seed, for the same lattice. The first air row
+   and the cell inputs of the second router are equal to its results with a new `ColumnSeeds`.
+   No fill resets the memo, so this test is the guard of the stamps of the `IntervalMemo`.
+   This part of C1 adds `column_seeds.rs`, `interval_memo.rs` and `jit_kernels.rs`, and it
+   deletes `density_jit.rs` and `climate_plan.rs`. So `src/` goes from 53 entries to 54. The
+   section "The module cycle of C1 under `jit`" gives the reason and the commit that ends it.
    Add the `#[inline]` of the section "Inlining across a crate". C1 changes no crate other than
    this one and the generator, and one import line each in surface and builtin.
 2. **C2, the data pack model.** Move the cold model to `mcrs_minecraft_worldgen_density_function`,
@@ -937,7 +982,9 @@ needs `std`.
    generator reads the width of the lattice through `cell_inputs` until C4.
 4. **C4, the router.** Move the router files to `mcrs_minecraft_worldgen_density_router`. Add
    `CellLattice` with its layout methods. Move the `JitScratch` from `Workspace::jit` into
-   `CellLattice`, and delete `Workspace::jit` and `Workspace::jit_scratch`. Rename the
+   `CellLattice`, and delete `Workspace::jit` and `Workspace::jit_scratch`. In the same
+   commit, add `cell_kernel.rs`, give `JitScratch` the field `plane` and the methods
+   `fill_xz` and `run`, and delete `xz_inputs`, `buffers` and `KernelBuffers`. Rename the
    generator type to
    `ChunkLattice`, and move the five layout sites of the generator and `ProbeLattice` to
    `CellLattice`. Replace the free functions `corner_bounds`, `region_bounds` and
@@ -1085,6 +1132,7 @@ The code differs from the approved map in four points.
 4. **The files of the JIT crate.** The approved map gives four files to
    `mcrs_minecraft_worldgen_density_jit`. The fifth review pass adds `cell_kernel.rs`, because
    `cell_jit.rs` and `jit_scratch.rs` both name `CellKernel`. The crate has five files.
+   `cell_kernel.rs` comes in C4, with the methods of `JitScratch` that name `CellKernel`.
 
 ## Options not chosen
 
@@ -2218,6 +2266,87 @@ The first commit that each answer changes:
 |-|-|
 | 1, 2 | C1 |
 | 3 | C1; C4 for the seam of `CellLattice::fill_jit` |
+
+## The module cycle of C1 under `jit`
+
+The fifth review pass put `CellKernel`, `JitScratch::fill_xz` and `JitScratch::run` in C1. A
+build of that shape on the real crate gave two new findings with `--all-features`. This
+section moves these three items to C4 and changes each section that named them in C1.
+
+### The finding
+
+The trial ran on commit `112527664` with the C1 shape of the fifth pass. With the default
+features, the lint gave no new finding. With `--all-features`, it gave these two:
+
+- a `module-cycle` of `cell_kernel`, `cell_lowering`, `cell_plan`, `jit_scratch`, `node_graph`
+  and `program`;
+- a `tangle` of 13 items of these modules.
+
+The cause is one edge. `Workspace` holds the `JitScratch` until C4, so `program.rs` names
+`jit_scratch.rs`. `fill_xz` names `Program`, `Workspace` and `Gather`. `run` names
+`CellKernel`, and `cell_kernel.rs` names `Program` and the lowering. Each of the two methods
+closes the circle.
+
+### The shape
+
+The two methods need an owner of the `JitScratch` that is above the kernels. That owner is
+`CellLattice`, and it comes in C4. So the methods come in C4, in the commit that takes the
+`JitScratch` out of `Workspace`. The same commit adds the field `plane`, which only `fill_xz`
+reads, and `cell_kernel.rs`, which exists because `jit_scratch.rs` names the kernel.
+
+C1 keeps `jit_scratch.rs` a leaf and only deletes from it. `CellJit::fill` has its C1
+parameters, and it does the work over `xz_inputs` and `buffers`, which are items of today.
+The section "Ownership changes" gives the steps. C1 adds no method that lends a buffer: it
+keeps two, and C4 deletes them. The fifth pass deleted them in C1.
+
+These shapes were examined and rejected:
+
+- The `JitScratch` leaves `Workspace` in C1. No owner exists before `CellLattice`. A new
+  parameter of `fill_cell_inputs` has a `cfg`, and the generator changes its scratch twice.
+- `Gather` in a file of its own and a closure in `fill_xz` that hides `Program`. The
+  dependency stays and only its name goes, and `run` still names the kernel.
+- `CellKernel::call` takes the `JitScratch`. Then the kernel reads four fields of another
+  type, or the `JitScratch` gets a getter for each.
+
+### The count of files
+
+`src/` of the density crate has 53 entries at `112527664`, and the limit of determination 7
+is 15. A commit that adds a file to such a crate removes one too. This part of C1 adds
+`column_seeds.rs`, `interval_memo.rs` and `jit_kernels.rs`. It deletes `density_jit.rs`, and
+it deletes `climate_plan.rs`, because `ClimatePlan` only forwards one call after it holds a
+`Gather`. `cell_kernel.rs` waits for C4. So C1 ends with 54 entries: one more than before.
+
+No design change of C1 makes another file empty, and a merge of two files only to keep the
+count is not allowed. A different order of the commits does not help: `ColumnSeeds` and
+`IntervalMemo` are router files, and only C4 gives them a crate of their own. Determination
+9 puts `ColumnSeeds` in C1. So the one entry stays for C2 and C3, and C4 moves both files
+out. This is the one rule that C1 does not meet. Only the maintainer can accept it, or move
+`ColumnSeeds` to C4 by a change of determination 9.
+
+### The trial
+
+The trial ran on a copy of the real crate at `112527664` with the whole of C1 and the shape
+of this section. The lint commands ran at the root of the workspace.
+
+| Command | Result |
+|-|-|
+| `deslop-please --lang rust --target x86_64-unknown-linux-gnu --update-allow <file>`, before C1 and after | 171 entries before, 163 after; the one difference is that the eight `field-leak` lines of `ColumnBoundScratch` go |
+| the same with `--all-features` | 179 entries before, 171 after; the same one difference |
+| control: the same with `--all-features` on the shape of the fifth pass | 173 entries: the eight lines go, and the `module-cycle` and the `tangle` come |
+| `cargo check -p mcrs_minecraft_worldgen_density --tests --all-features --config 'build.warnings="deny"'` | builds |
+| `cargo check -p mcrs_minecraft_worldgen_density --tests --config 'resolver.feature-unification="selected"'` | builds without `jit`, and the crate gives no warning |
+| `RUSTC_WORKSPACE_WRAPPER=<driver> cargo check -p mcrs_minecraft_worldgen_density --all-targets --locked --config 'build.warnings="deny"'`, with and without `--all-features` | no diagnostic |
+| `cargo nextest run -p mcrs_minecraft_worldgen_density --all-features` | 112 tests, 112 passed |
+| `cargo nextest run -p mcrs_minecraft_worldgen_density --config 'resolver.feature-unification="selected"'` | 110 tests, 110 passed |
+| `cargo nextest run -p mcrs_minecraft_worldgen_generator --all-features` | 117 tests, 117 passed |
+
+The trial has these limits:
+
+- With `--all-features`, the finding `field-leak` `Workspace::jit` stays until C4, as before.
+- The lint gives no finding for `xz_inputs` and `buffers`, before and after. So the lint does
+  not guard the rule that C1 adds no such method. Review keeps it.
+- The trial does not hold the new test of `ColumnSeeds` over two routers. C1 adds it.
+- Nobody ran a benchmark.
 
 ## References
 
