@@ -44,14 +44,25 @@ pub enum StreamNeed {
 }
 
 impl<C> ChunkStream<C> {
-    #[must_use]
-    pub fn holders(&self) -> &[ViewerId] {
-        &self.holders
+    pub fn holders_except(&self, except: Option<ViewerId>) -> impl Iterator<Item = ViewerId> {
+        self.holders
+            .iter()
+            .copied()
+            .filter(move |&holder| Some(holder) != except)
     }
 
     #[must_use]
-    pub fn version(&self) -> Option<&StreamVersion<C>> {
-        self.version.as_ref()
+    pub fn is_ready(&self) -> bool {
+        self.version.is_some()
+    }
+
+    pub fn hand_over(&mut self, viewer: ViewerId, send: impl FnOnce(&StreamVersion<C>)) -> bool {
+        let Some(version) = &self.version else {
+            return false;
+        };
+        send(version);
+        self.hold(viewer);
+        true
     }
 
     pub fn wait(&mut self, viewer: ViewerId) -> StreamNeed {
@@ -131,6 +142,6 @@ mod tests {
         }
 
         assert_eq!(stream.log(&MAX_LOGGED_CHANGES), StreamNeed::Version);
-        assert!(stream.version().is_none());
+        assert!(!stream.is_ready());
     }
 }

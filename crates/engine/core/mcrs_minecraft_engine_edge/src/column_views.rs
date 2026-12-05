@@ -287,10 +287,8 @@ impl ColumnViews {
         };
         let players = &self.players;
         let recipients: SmallVec<[PlayerSession; 8]> = feed
-            .holders()
-            .iter()
+            .holders_except(change.except.map(viewer))
             .map(|holder| PlayerSession(holder.0))
-            .filter(|&session| Some(session) != change.except)
             .filter(|session| {
                 near.is_none_or(|pos| {
                     players
@@ -421,7 +419,7 @@ impl ColumnViews {
                     dim,
                     column: *column,
                 })
-                .is_some_and(|feed| feed.version().is_some())
+                .is_some_and(ChunkStream::is_ready)
         }));
         keep_nearest(nearest, player.center(), allowed);
         picked.extend(nearest.drain(..).map(|column| Picked {
@@ -445,28 +443,29 @@ impl ColumnViews {
                 let Some(feed) = self.feeds.get_mut(&picked.at) else {
                     continue;
                 };
-                let Some(version) = feed.version() else {
-                    continue;
-                };
-                let packet = &version.bytes;
-                if sends == 0 {
+                let handed = feed.hand_over(viewer(session), |version| {
+                    let packet = &version.bytes;
+                    if sends == 0 {
+                        out.push(to(
+                            session,
+                            PacketPayload::ChunkBatchStart(ClientboundChunkBatchStart),
+                        ));
+                    }
+                    batch_bytes = batch_bytes.saturating_add(packet.len());
                     out.push(to(
                         session,
-                        PacketPayload::ChunkBatchStart(ClientboundChunkBatchStart),
+                        PacketPayload::ChunkLoad {
+                            column: picked.at.column,
+                            packet: packet.clone(),
+                        },
                     ));
+                    for change in &version.changes {
+                        out.push(to(session, change.payload.clone()));
+                    }
+                });
+                if !handed {
+                    continue;
                 }
-                batch_bytes = batch_bytes.saturating_add(packet.len());
-                out.push(to(
-                    session,
-                    PacketPayload::ChunkLoad {
-                        column: picked.at.column,
-                        packet: packet.clone(),
-                    },
-                ));
-                for change in &version.changes {
-                    out.push(to(session, change.payload.clone()));
-                }
-                feed.hold(viewer(session));
                 if let Some(player) = self.players.get_mut(&session) {
                     player.set(picked.at.column, Some(ColumnState::Sent));
                 }
