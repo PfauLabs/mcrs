@@ -1,7 +1,7 @@
 use std::fs;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_creative_content::CreativeContent;
+use mcrs_minecraft_creative_content::BuiltCreativeContent;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
@@ -44,7 +44,7 @@ pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
     let vanilla = [ResourceLocation::read("minecraft:vanilla")
         .expect("a valid feature id")
         .to_buf()];
-    let content = CreativeContent::build(
+    let built = BuiltCreativeContent::build(
         &report,
         SessionInputs {
             names: &RegistryNames::new(registries, &TABLE),
@@ -54,7 +54,7 @@ pub static SEARCH: LazyLock<Vec<ItemStack>> = LazyLock::new(|| {
             operator: OperatorCondition::Met,
         },
     );
-    content.search_list().to_vec()
+    built.search_stacks
 });
 
 pub const GUI: ItemModelContext = ItemModelContext::new(DisplayContext::Gui);

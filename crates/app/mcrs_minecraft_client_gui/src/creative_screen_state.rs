@@ -174,7 +174,7 @@ impl CreativeScreenState {
         match self.selected_tab().kind {
             CreativeTabKind::Items => CreativeTabView::Stacks(content.tab_list(self.selected)),
             CreativeTabKind::Search => CreativeTabView::Search {
-                list: content.search_list(),
+                content,
                 result: &self.result,
             },
             CreativeTabKind::SavedHotbars | CreativeTabKind::SurvivalInventory => {

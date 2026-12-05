@@ -1,4 +1,5 @@
 use bevy::prelude::Resource;
+use mcrs_minecraft_creative_content::BuiltCreativeContent;
 use mcrs_minecraft_creative_content::CreativeContent;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SearchQuery;
@@ -57,8 +58,11 @@ impl CreativeTabContent {
     pub fn build(inputs: CreativeInputs<'_>) -> Self {
         let enabled_features = [rl!("minecraft:vanilla").to_buf()];
         let names = RegistryNames::new(inputs.registries, inputs.items);
-        let lists = match inputs.report {
-            Some(report) => CreativeContent::build(
+        let BuiltCreativeContent {
+            content: lists,
+            search_stacks: search_list,
+        } = match inputs.report {
+            Some(report) => BuiltCreativeContent::build(
                 report,
                 SessionInputs {
                     names: &names,
@@ -68,10 +72,10 @@ impl CreativeTabContent {
                     operator: inputs.operator,
                 },
             ),
-            None => CreativeContent::default(),
+            None => BuiltCreativeContent::default(),
         };
         let search = CreativeSearchIndex::build(
-            lists.search_list(),
+            search_list,
             inputs.items,
             inputs.registries,
             inputs.language,
@@ -116,8 +120,8 @@ impl CreativeTabContent {
     }
 
     #[must_use]
-    pub fn search_list(&self) -> &[ItemStack] {
-        self.lists.search_list()
+    pub fn search_stack(&self, at: usize) -> Option<&ItemStack> {
+        self.search.stack(at)
     }
 
     pub fn search_hits<'a>(&'a self, query: &'a SearchQuery) -> impl Iterator<Item = usize> + 'a {

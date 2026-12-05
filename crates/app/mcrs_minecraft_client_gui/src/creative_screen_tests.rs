@@ -467,7 +467,12 @@ fn a_search_key_keeps_the_caret_in_view_and_copies_only_a_selection() {
                 .or(copied.take());
             });
         }
-        assert_eq!(state.search_text(), row.text, "{}: the search text", row.name);
+        assert_eq!(
+            state.search_text(),
+            row.text,
+            "{}: the search text",
+            row.name
+        );
         assert_eq!(
             copied.as_deref(),
             row.copied,
@@ -604,7 +609,7 @@ fn the_search_finds_a_player_head_by_the_name_of_its_player() {
         &*TABLE,
     );
     let index = CreativeSearchIndex::build(
-        &[named, head],
+        vec![named, head],
         &TABLE,
         test_registries(),
         Some(corpus_language()),
@@ -663,7 +668,7 @@ fn the_plugin_shows_the_operator_tab_only_with_the_permission_and_the_option() {
         !content.visible_tabs().contains(OP_BLOCKS),
         "the option off hides the tab from an operator"
     );
-    let search_without_operator = content.search_list().len();
+    let search_without_operator = content.search_hits(&SearchQuery::new("")).count();
 
     app.world_mut()
         .resource_mut::<ClientOptions>()
@@ -676,7 +681,7 @@ fn the_plugin_shows_the_operator_tab_only_with_the_permission_and_the_option() {
         "an operator in creative with the option on sees the tab"
     );
     assert!(
-        content.search_list().len() > search_without_operator,
+        content.search_hits(&SearchQuery::new("")).count() > search_without_operator,
         "the search list holds the operator stacks only with the condition"
     );
     select(&mut app, OP_BLOCKS);

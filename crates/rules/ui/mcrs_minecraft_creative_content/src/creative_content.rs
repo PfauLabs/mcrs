@@ -18,7 +18,6 @@ use crate::same_stacks;
 #[derive(Clone, Debug, Default)]
 pub struct CreativeContent {
     tabs: Vec<TabList>,
-    search_list: Vec<ItemStack>,
 }
 
 #[derive(Clone, Debug)]
@@ -29,8 +28,10 @@ struct TabList {
 }
 
 impl CreativeContent {
-    #[must_use]
-    pub fn build<L: NameLookup>(report: &CreativeReport, session: SessionInputs<'_, L>) -> Self {
+    pub(crate) fn collect<L: NameLookup>(
+        report: &CreativeReport,
+        session: SessionInputs<'_, L>,
+    ) -> (Self, Vec<ItemStack>) {
         let mut tabs: Vec<TabList> = Vec::with_capacity(report.tabs().len());
         let mut search_list: Vec<ItemStack> = Vec::new();
         for tab in report.tabs() {
@@ -45,7 +46,7 @@ impl CreativeContent {
             });
         }
         same_stacks::remove_same_stacks(&mut search_list);
-        Self { tabs, search_list }
+        (Self { tabs }, search_list)
     }
 
     #[must_use]
@@ -64,11 +65,6 @@ impl CreativeContent {
             .find(|list| list.tab == tab)
             .map(|list| list.search.as_slice())
             .unwrap_or_default()
-    }
-
-    #[must_use]
-    pub fn search_list(&self) -> &[ItemStack] {
-        &self.search_list
     }
 }
 

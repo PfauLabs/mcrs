@@ -24,6 +24,7 @@ use mcrs_minecraft_font::ClientLanguage;
 
 #[derive(Clone, Debug, Default)]
 pub struct CreativeSearchIndex {
+    stacks: Vec<ItemStack>,
     entries: Vec<SearchEntry>,
     parts: Vec<String>,
     tags: Vec<usize>,
@@ -40,7 +41,7 @@ struct SearchEntry {
 impl CreativeSearchIndex {
     #[must_use]
     pub fn build(
-        search_list: &[ItemStack],
+        search_list: Vec<ItemStack>,
         items: &ItemTable,
         registries: &Registries,
         language: Option<&ClientLanguage>,
@@ -61,7 +62,7 @@ impl CreativeSearchIndex {
         let names = RegistryNames::new(registries, items);
         let attack = AttackBases::of(None, attribute_bases(EntityType::Player));
         let mut tooltip = Vec::new();
-        for stack in search_list {
+        for stack in &search_list {
             let parts_start = index.parts.len();
             if let Some(language) = language {
                 let sources = PartSources {
@@ -88,7 +89,13 @@ impl CreativeSearchIndex {
                 tags: tags_start..index.tags.len(),
             });
         }
+        index.stacks = search_list;
         index
+    }
+
+    #[must_use]
+    pub fn stack(&self, at: usize) -> Option<&ItemStack> {
+        self.stacks.get(at)
     }
 
     #[must_use]

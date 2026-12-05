@@ -2,7 +2,7 @@ use std::fs;
 use std::ops::RangeInclusive;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_creative_content::CreativeContent;
+use mcrs_minecraft_creative_content::BuiltCreativeContent;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
@@ -437,7 +437,7 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
             .iter()
             .map(|flag| location(flag).to_buf())
             .collect();
-        let content = CreativeContent::build(
+        let built = BuiltCreativeContent::build(
             &HAND_MADE,
             SessionInputs {
                 names: &names,
@@ -448,8 +448,8 @@ fn the_tab_lists_and_the_search_list_come_from_the_report_and_the_session() {
             },
         );
         let built = match row.target {
-            Target::Tab(id) => content.tab_list(location(id)),
-            Target::Search => content.search_list(),
+            Target::Tab(id) => built.content.tab_list(location(id)),
+            Target::Search => built.search_stacks.as_slice(),
         };
         let expected = expected_stacks(row.expected, &names);
         assert_eq!(built.len(), expected.len(), "{}: the length", row.name);
