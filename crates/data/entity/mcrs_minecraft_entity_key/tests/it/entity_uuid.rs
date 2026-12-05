@@ -6,32 +6,21 @@ use mcrs_voxel::BlockPos;
 const OVERWORLD: &str = "minecraft:overworld";
 
 fn from_block(x: i32, y: i32, z: i32) -> EntityUuid {
-    EntityUuid::born(
-        7,
-        OVERWORLD,
-        3,
-        &BirthSource::Block(BlockPos::new(x, y, z)),
-        0,
-    )
+    BirthSource::Block(BlockPos::new(x, y, z)).uuid(7, OVERWORLD, 3, 0)
 }
 
 fn command(spawn: BlockPos, source: BlockPos) -> EntityUuid {
-    EntityUuid::born(7, OVERWORLD, 3, &BirthSource::Command { spawn, source }, 0)
+    BirthSource::Command { spawn, source }.uuid(7, OVERWORLD, 3, 0)
 }
 
 #[test]
 fn cmp_013_a_new_uuid_is_a_random_uuid_of_rfc_9562() {
     for order in 0_u32..64 {
-        let uuid = EntityUuid::born(
-            order.into(),
-            OVERWORLD,
-            9,
-            &BirthSource::Command {
-                spawn: BlockPos::new(order.cast_signed(), 0, 0),
-                source: BlockPos::new(0, 0, 0),
-            },
-            order,
-        )
+        let uuid = BirthSource::Command {
+            spawn: BlockPos::new(order.cast_signed(), 0, 0),
+            source: BlockPos::new(0, 0, 0),
+        }
+        .uuid(order.into(), OVERWORLD, 9, order)
         .as_u128();
         assert_eq!((uuid >> 76) & 0xF, 4, "version 4");
         assert_eq!((uuid >> 62) & 0x3, 2, "the variant of RFC 9562");
@@ -41,37 +30,19 @@ fn cmp_013_a_new_uuid_is_a_random_uuid_of_rfc_9562() {
 #[test]
 fn cmp_013_each_birth_input_changes_the_new_uuid() {
     let parent = from_block(0, 0, 0);
-    let child = EntityUuid::born(7, OVERWORLD, 3, &BirthSource::Entity(parent), 0);
+    let child = BirthSource::Entity(parent).uuid(7, OVERWORLD, 3, 0);
     assert_eq!(
         child,
-        EntityUuid::born(7, OVERWORLD, 3, &BirthSource::Entity(parent), 0),
+        BirthSource::Entity(parent).uuid(7, OVERWORLD, 3, 0),
         "the same inputs give the same UUID"
     );
     let others = [
-        EntityUuid::born(8, OVERWORLD, 3, &BirthSource::Entity(parent), 0),
-        EntityUuid::born(7, OVERWORLD, 4, &BirthSource::Entity(parent), 0),
-        EntityUuid::born(
-            7,
-            OVERWORLD,
-            3,
-            &BirthSource::Entity(from_block(1, 0, 0)),
-            0,
-        ),
-        EntityUuid::born(7, OVERWORLD, 3, &BirthSource::Entity(parent), 1),
-        EntityUuid::born(
-            7,
-            "minecraft:the_nether",
-            3,
-            &BirthSource::Entity(parent),
-            0,
-        ),
-        EntityUuid::born(
-            7,
-            "minecraft:overworld2",
-            3,
-            &BirthSource::Entity(parent),
-            0,
-        ),
+        BirthSource::Entity(parent).uuid(8, OVERWORLD, 3, 0),
+        BirthSource::Entity(parent).uuid(7, OVERWORLD, 4, 0),
+        BirthSource::Entity(from_block(1, 0, 0)).uuid(7, OVERWORLD, 3, 0),
+        BirthSource::Entity(parent).uuid(7, OVERWORLD, 3, 1),
+        BirthSource::Entity(parent).uuid(7, "minecraft:the_nether", 3, 0),
+        BirthSource::Entity(parent).uuid(7, "minecraft:overworld2", 3, 0),
         command(BlockPos::new(0, 0, 0), BlockPos::new(0, 0, 0)),
         command(BlockPos::new(0, 0, 0), BlockPos::new(1, 0, 0)),
         command(BlockPos::new(1, 0, 0), BlockPos::new(0, 0, 0)),
@@ -92,16 +63,11 @@ fn cmp_013_each_birth_input_changes_the_new_uuid() {
 fn cmp_016_the_phase_offset_of_new_uuids_covers_zero_to_three() {
     let mut seen = [false; 4];
     for order in 0_u32..64 {
-        let uuid = EntityUuid::born(
-            0,
-            OVERWORLD,
-            0,
-            &BirthSource::Command {
-                spawn: BlockPos::new(order.cast_signed(), 0, 0),
-                source: BlockPos::new(0, 0, 0),
-            },
-            0,
-        );
+        let uuid = BirthSource::Command {
+            spawn: BlockPos::new(order.cast_signed(), 0, 0),
+            source: BlockPos::new(0, 0, 0),
+        }
+        .uuid(0, OVERWORLD, 0, 0);
         seen[usize::from(uuid.phase_offset())] = true;
     }
     assert_eq!(seen, [true; 4]);

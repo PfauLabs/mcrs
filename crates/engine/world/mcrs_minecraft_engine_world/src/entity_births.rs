@@ -25,7 +25,7 @@ impl EntityBirths<'_, '_> {
     pub fn born(&self, source: &BirthSource, sequence: u32) -> EntityUuid {
         let dimension = self.dimensions.single().map_or("", |key| key.as_str());
         let seed = self.seed.as_deref().map_or(0, |seed| seed.0);
-        EntityUuid::born(seed, dimension, self.clock.0, source, sequence)
+        source.uuid(seed, dimension, self.clock.0, sequence)
     }
 }
 
