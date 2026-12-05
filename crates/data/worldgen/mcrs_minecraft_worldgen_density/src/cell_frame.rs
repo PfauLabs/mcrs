@@ -1,21 +1,21 @@
 use std::mem;
 
 #[repr(C)]
-pub(crate) struct CellFrame {
-    pub(crate) perms: *const u8,
-    pub(crate) offsets: *const f64,
-    pub(crate) gradients: *const f32,
-    pub(crate) y_inputs: *const f32,
-    pub(crate) xz_inputs: *const f32,
-    pub(crate) scratch: *mut f32,
-    pub(crate) out: *mut f32,
-    pub(crate) y_octaves: *const u32,
-    pub(crate) columns: i64,
-    pub(crate) first_group: i64,
-    pub(crate) end_group: i64,
-    pub(crate) column_xz: *const f64,
-    pub(crate) pitch: i64,
-    pub(crate) octaves: *const u64,
+pub struct CellFrame {
+    pub perms: *const u8,
+    pub offsets: *const f64,
+    pub gradients: *const f32,
+    pub y_inputs: *const f32,
+    pub xz_inputs: *const f32,
+    pub scratch: *mut f32,
+    pub out: *mut f32,
+    pub y_octaves: *const u32,
+    pub columns: i64,
+    pub first_group: i64,
+    pub end_group: i64,
+    pub column_xz: *const f64,
+    pub pitch: i64,
+    pub octaves: *const u64,
 }
 
 impl CellFrame {

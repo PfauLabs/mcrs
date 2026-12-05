@@ -9,7 +9,7 @@ use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::program::Program;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 #[cfg(feature = "jit")]
-use mcrs_minecraft_worldgen_density::{CellJit, JitScratch};
+use mcrs_minecraft_worldgen_density_jit::{CellJit, JitScratch};
 
 pub struct CellLattice {
     volume: SampleGrid,

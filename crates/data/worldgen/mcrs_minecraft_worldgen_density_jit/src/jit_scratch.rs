@@ -1,11 +1,11 @@
-use crate::cell_geometry::CellGeometry;
 use crate::cell_kernel::CellKernel;
-use crate::density_node::NodeId;
-use crate::program::{Gather, Program, Workspace};
 use core::num::NonZeroUsize;
 use core::ops::Range;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::CellGeometry;
+use mcrs_minecraft_worldgen_density::density_node::NodeId;
+use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
 
 #[derive(Default)]
 pub struct JitScratch {

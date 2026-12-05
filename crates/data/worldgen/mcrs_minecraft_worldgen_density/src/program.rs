@@ -90,7 +90,6 @@ pub struct Workspace {
     blended: BlendedScratch,
     #[cfg(any(test, feature = "eval-count"))]
     count: EvalCount,
-    #[cfg(feature = "jit")]
     corners: Vec<f32>,
 }
 
@@ -213,8 +212,7 @@ impl Program {
         self.nodes.is_empty()
     }
 
-    #[cfg(feature = "jit")]
-    pub(crate) fn with_roots(&self, roots: Vec<NodeId>) -> Program {
+    pub fn with_roots(&self, roots: Vec<NodeId>) -> Program {
         Program::assemble(
             self.nodes.to_vec(),
             self.axes.to_vec(),
@@ -489,8 +487,7 @@ impl Program {
         coverage
     }
 
-    #[cfg(feature = "jit")]
-    pub(crate) fn cell_corners<'w>(
+    pub fn cell_corners<'w>(
         &self,
         ws: &'w mut Workspace,
         volume: &SampleGrid,
@@ -922,12 +919,10 @@ impl Gather {
         out.resize(self.nodes.len().saturating_mul(columns), 0.0);
     }
 
-    #[cfg(feature = "jit")]
     pub fn position(&self, node: NodeId) -> Option<usize> {
         self.nodes.iter().position(|&id| id == node)
     }
 
-    #[cfg(feature = "jit")]
     pub fn iter(&self) -> impl Iterator<Item = NodeId> {
         self.nodes.iter().copied()
     }

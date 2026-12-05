@@ -8206,6 +8206,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_worldgen_density_jit"
+version = "0.5.8"
+dependencies = [
+ "cranelift-codegen",
+ "cranelift-frontend",
+ "cranelift-module",
+ "glam",
+ "mcrs_minecraft_noise",
+ "mcrs_minecraft_worldgen_density",
+]
+
+[[package]]
 name = "mcrs_minecraft_worldgen_density_router"
 version = "0.5.8"
 dependencies = [
@@ -8218,6 +8230,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_worldgen_density",
  "mcrs_minecraft_worldgen_density_function",
+ "mcrs_minecraft_worldgen_density_jit",
  "mcrs_minecraft_worldgen_fixtures",
  "serde",
  "serde_json",

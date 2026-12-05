@@ -11,14 +11,16 @@ use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 #[cfg(feature = "jit")]
+use mcrs_minecraft_worldgen_density::CellGeometry;
+#[cfg(feature = "jit")]
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::noise_node::SamplerId;
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
-#[cfg(feature = "jit")]
-use mcrs_minecraft_worldgen_density::{BlockJit, CellGeometry, CellJit};
 use mcrs_minecraft_worldgen_density_function::{
     CLIMATE_ROOTS, FINAL_DENSITY, NoiseGeneratorSettings, NoiseSettings, TEMPERATURE, VEGETATION,
 };
+#[cfg(feature = "jit")]
+use mcrs_minecraft_worldgen_density_jit::{BlockJit, CellJit};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RouterBlocks {

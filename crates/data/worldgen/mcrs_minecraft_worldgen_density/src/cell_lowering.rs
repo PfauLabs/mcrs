@@ -21,27 +21,27 @@ use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::perlin::SmearedPerlinNoise;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use std::collections::HashMap;
-use std::ptr;
+use std::{mem, ptr};
 
 pub(crate) type ColumnFn = unsafe extern "C" fn(*const CellFrame);
 
 const PERM_STRIDE: usize = 512;
 const NOISE_OFFSET_BYTES: usize = 24;
 
-pub(crate) struct InputLayout {
-    pub(crate) constants: HashMap<NodeId, f32>,
-    pub(crate) vertical: HashMap<NodeId, usize>,
-    pub(crate) horizontal: HashMap<NodeId, usize>,
+pub struct InputLayout {
+    pub constants: HashMap<NodeId, f32>,
+    pub vertical: HashMap<NodeId, usize>,
+    pub horizontal: HashMap<NodeId, usize>,
 }
 
-pub(crate) struct LoweredCell {
-    pub(crate) code: JitCode<ColumnFn>,
-    pub(crate) perms: Vec<u8>,
-    pub(crate) offsets: Vec<f64>,
-    pub(crate) records: Vec<u64>,
-    pub(crate) y_octaves: Vec<u32>,
-    pub(crate) scratch_len: usize,
-    pub(crate) padded_rows: usize,
+pub struct LoweredCell {
+    pub code: JitCode<ColumnFn>,
+    pub perms: Vec<u8>,
+    pub offsets: Vec<f64>,
+    pub records: Vec<u64>,
+    pub y_octaves: Vec<u32>,
+    pub scratch_len: usize,
+    pub padded_rows: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -61,7 +61,7 @@ struct OctaveSpec {
     fudge: f64,
 }
 
-pub(crate) struct CellLowering<'g, 'a> {
+pub struct CellLowering<'g, 'a> {
     graph: &'g NodeGraph<'a>,
     geometry: CellGeometry,
     padded_rows: usize,
@@ -81,7 +81,7 @@ pub(crate) struct CellLowering<'g, 'a> {
 }
 
 impl<'g, 'a> CellLowering<'g, 'a> {
-    pub(crate) fn new(
+    pub fn new(
         graph: &'g NodeGraph<'a>,
         geometry: CellGeometry,
         layout: &InputLayout,
@@ -146,7 +146,7 @@ impl<'g, 'a> CellLowering<'g, 'a> {
         })
     }
 
-    pub(crate) fn compile(mut self, target: NodeId) -> Option<LoweredCell> {
+    pub fn compile(mut self, target: NodeId) -> Option<LoweredCell> {
         let mut module = jit_module(OptLevel::None)?;
         let target_config = module.target_config();
         let mut context = module.make_context();
@@ -177,9 +177,12 @@ impl<'g, 'a> CellLowering<'g, 'a> {
         emitter.finish(target_config);
         module.define_function(octave_id, &mut context).ok()?;
         module.clear_context(&mut context);
-        // SAFETY: `column_id` was declared above with one pointer parameter and no result, which is
-        // the signature of `ColumnFn`.
-        let code = unsafe { JitCode::<ColumnFn>::finalize(module, column_id) }?;
+        module.finalize_definitions().ok()?;
+        let column = module.get_finalized_function(column_id);
+        // SAFETY: `column` is the address of the finalized function `column_id`, which was
+        // declared above with one pointer parameter and no result: the signature of `ColumnFn`.
+        let column = unsafe { mem::transmute::<*const u8, ColumnFn>(column) };
+        let code = JitCode::new(module, column);
         let groups = self.padded_rows / LANES;
         let lowered_slots = self.slots.len() + self.blended_slots;
         let masks = self.plan_masks + self.blended_slots;

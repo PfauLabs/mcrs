@@ -1,5 +1,3 @@
-#[cfg(feature = "jit")]
-mod block_jit;
 pub mod bounds;
 mod branch;
 #[cfg(feature = "jit")]
@@ -12,10 +10,6 @@ mod cell_geometry;
 mod cell_group;
 mod cell_interpolation;
 #[cfg(feature = "jit")]
-mod cell_jit;
-#[cfg(feature = "jit")]
-mod cell_kernel;
-#[cfg(feature = "jit")]
 mod cell_lowering;
 #[cfg(feature = "jit")]
 mod cell_plan;
@@ -25,8 +19,6 @@ pub mod end_island;
 pub mod gradient;
 #[cfg(feature = "jit")]
 mod jit_code;
-#[cfg(feature = "jit")]
-mod jit_scratch;
 #[cfg(feature = "jit")]
 mod lane_emitter;
 mod lattice;
@@ -50,12 +42,16 @@ mod window;
 mod y_octave_table;
 
 #[cfg(feature = "jit")]
-pub use block_jit::BlockJit;
+pub use cell_frame::CellFrame;
 #[cfg(feature = "jit")]
 pub use cell_geometry::CellGeometry;
 #[cfg(feature = "jit")]
-pub use cell_jit::CellJit;
+pub use cell_lowering::{CellLowering, InputLayout, LoweredCell};
 #[cfg(feature = "jit")]
-pub use jit_scratch::JitScratch;
+pub use jit_code::{JitCode, OptLevel, jit_module};
+#[cfg(feature = "jit")]
+pub use lane_emitter::{GRADIENTS, LANES, LaneEmitter};
+#[cfg(feature = "jit")]
+pub use node_graph::{NodeGraph, Variation, resolve};
 
 pub const FAST_PROFILE: bool = cfg!(feature = "fast");

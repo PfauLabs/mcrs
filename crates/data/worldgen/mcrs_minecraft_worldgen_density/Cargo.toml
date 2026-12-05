@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_worldgen_density"
-description = "Density functions, their evaluator and the JIT that compiles them"
+description = "Density functions, their evaluator and the emitter that lowers them to machine code"
 version.workspace = true
 edition.workspace = true
 

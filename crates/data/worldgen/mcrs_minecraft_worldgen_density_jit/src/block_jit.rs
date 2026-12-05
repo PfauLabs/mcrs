@@ -1,14 +1,15 @@
-use crate::cell_geometry::CellGeometry;
-use crate::density_node::{BinaryOp, Node, NodeId, UnaryOp};
-use crate::jit_code::{JitCode, OptLevel, jit_module};
-use crate::lane_emitter::{LANES, LaneEmitter};
-use crate::program::{Program, Workspace};
 use cranelift_codegen::ir::types::{F32, I64};
 use cranelift_codegen::ir::{AbiParam, InstBuilder, MachMemFlags, MemFlagsData, Value};
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{Linkage, Module};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, NodeId, UnaryOp};
+use mcrs_minecraft_worldgen_density::program::{Program, Workspace};
+use mcrs_minecraft_worldgen_density::{
+    CellGeometry, FAST_PROFILE, JitCode, LANES, LaneEmitter, OptLevel, jit_module,
+};
 use std::collections::{HashMap, HashSet};
+use std::mem;
 
 type BlockFn = unsafe extern "C" fn(*const f32, *mut f32);
 
@@ -22,7 +23,7 @@ pub struct BlockJit {
 impl BlockJit {
     pub fn compile(program: &Program, root: NodeId, geometry: CellGeometry) -> Option<Self> {
         let lanes = i32::try_from(LANES).ok()?;
-        if !crate::FAST_PROFILE || geometry.cell_xz != lanes {
+        if !FAST_PROFILE || geometry.cell_xz != lanes {
             return None;
         }
         let order = block_order(program, root, geometry)?;
@@ -65,9 +66,12 @@ impl BlockJit {
             .ok()?;
         module.define_function(id, &mut context).ok()?;
         module.clear_context(&mut context);
-        // SAFETY: `id` was declared above with two pointer parameters and no result, which is the
-        // signature of `BlockFn`.
-        let code = unsafe { JitCode::<BlockFn>::finalize(module, id) }?;
+        module.finalize_definitions().ok()?;
+        let block = module.get_finalized_function(id);
+        // SAFETY: `block` is the address of the finalized function `id`, which was declared
+        // above with two pointer parameters and no result: the signature of `BlockFn`.
+        let block = unsafe { mem::transmute::<*const u8, BlockFn>(block) };
+        let code = JitCode::new(module, block);
         Some(Self {
             code,
             root,

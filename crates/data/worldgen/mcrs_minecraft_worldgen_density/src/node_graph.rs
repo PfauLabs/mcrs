@@ -3,14 +3,14 @@ use crate::program::Program;
 use mcrs_minecraft_noise::strata::{AXIS_X, AXIS_Y, AXIS_Z, Axes, NO_AXES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum Variation {
+pub enum Variation {
     Constant,
     Vertical,
     Horizontal,
     Volume,
 }
 
-pub(crate) struct NodeGraph<'a> {
+pub struct NodeGraph<'a> {
     program: &'a Program,
     target: NodeId,
     sorted: Vec<NodeId>,
@@ -18,7 +18,7 @@ pub(crate) struct NodeGraph<'a> {
 }
 
 impl<'a> NodeGraph<'a> {
-    pub(crate) fn new(program: &'a Program, target: NodeId) -> Self {
+    pub fn new(program: &'a Program, target: NodeId) -> Self {
         let mut graph = Self {
             program,
             target,
@@ -44,7 +44,7 @@ impl<'a> NodeGraph<'a> {
         self.sorted.push(id);
     }
 
-    pub(crate) fn program(&self) -> &'a Program {
+    pub fn program(&self) -> &'a Program {
         self.program
     }
 
@@ -52,15 +52,15 @@ impl<'a> NodeGraph<'a> {
         self.target
     }
 
-    pub(crate) fn nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.sorted.iter().copied()
     }
 
-    pub(crate) fn node(&self, id: NodeId) -> &'a Node {
+    pub fn node(&self, id: NodeId) -> &'a Node {
         self.program.node(id)
     }
 
-    pub(crate) fn variation(&self, id: NodeId) -> Variation {
+    pub fn variation(&self, id: NodeId) -> Variation {
         let axes = self.axes.get(id as usize).copied().unwrap_or(NO_AXES);
         let horizontal = axes & (AXIS_X | AXIS_Z) != 0;
         let vertical = axes & AXIS_Y != 0;
@@ -77,7 +77,7 @@ impl<'a> NodeGraph<'a> {
     }
 }
 
-pub(crate) fn resolve(program: &Program, id: NodeId) -> NodeId {
+pub fn resolve(program: &Program, id: NodeId) -> NodeId {
     let mut id = id;
     while let Node::Interpolated { input, .. } = program.node(id) {
         id = *input;

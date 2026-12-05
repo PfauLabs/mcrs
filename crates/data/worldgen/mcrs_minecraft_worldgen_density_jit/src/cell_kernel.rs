@@ -1,8 +1,6 @@
-use crate::cell_frame::CellFrame;
-use crate::cell_lowering::LoweredCell;
-use crate::lane_emitter::{GRADIENTS, LANES};
 use core::ops::Range;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::{CellFrame, GRADIENTS, LANES, LoweredCell};
 
 pub(crate) struct CellKernel {
     lowered: LoweredCell,

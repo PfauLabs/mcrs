@@ -5,7 +5,6 @@ use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::strata::{AXIS_Y, Axes};
 use mcrs_minecraft_numeric as numeric;
 
-#[cfg(feature = "jit")]
 const CELL_CORNERS: [IVec3; 8] = [
     IVec3::new(0, 0, 0),
     IVec3::new(0, 0, 1),
@@ -89,7 +88,6 @@ impl Lattice {
         }
     }
 
-    #[cfg(feature = "jit")]
     pub(crate) fn corners(&self, min: IVec3) -> Option<[f32; 8]> {
         let lattice = self.volume.filter(|_| !self.direct)?;
         let step = lattice.step_block();

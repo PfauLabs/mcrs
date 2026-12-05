@@ -1,14 +1,13 @@
-use crate::cell_geometry::CellGeometry;
 use crate::cell_kernel::CellKernel;
-use crate::cell_lowering::{CellLowering, InputLayout};
-use crate::density_node::{Node, NodeId};
 use crate::jit_scratch::JitScratch;
-use crate::lane_emitter::LANES;
-use crate::node_graph::{NodeGraph, Variation, resolve};
-use crate::program::{Gather, Program, Workspace};
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
+use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
+use mcrs_minecraft_worldgen_density::{
+    CellGeometry, CellLowering, FAST_PROFILE, InputLayout, LANES, NodeGraph, Variation, resolve,
+};
 use std::collections::HashMap;
 
 pub struct CellJit {
@@ -45,7 +44,7 @@ impl CellJit {
         targets: &[NodeId],
         geometry: CellGeometry,
     ) -> Option<Self> {
-        if !crate::FAST_PROFILE {
+        if !FAST_PROFILE {
             return None;
         }
         let xz_nodes = Self::xz_nodes(program, targets);

@@ -1,10 +1,8 @@
 use cranelift_codegen::settings::{self, Configurable};
 use cranelift_jit::{JITBuilder, JITModule};
-use cranelift_module::FuncId;
-use std::mem;
 
 #[derive(Clone, Copy)]
-pub(crate) enum OptLevel {
+pub enum OptLevel {
     None,
     Speed,
 }
@@ -18,7 +16,7 @@ impl OptLevel {
     }
 }
 
-pub(crate) fn jit_module(opt_level: OptLevel) -> Option<JITModule> {
+pub fn jit_module(opt_level: OptLevel) -> Option<JITModule> {
     let mut flags = settings::builder();
     flags.set("opt_level", opt_level.name()).ok()?;
     flags.set("enable_verifier", "false").ok()?;
@@ -40,28 +38,20 @@ pub(crate) fn jit_module(opt_level: OptLevel) -> Option<JITModule> {
     )))
 }
 
-pub(crate) struct JitCode<F> {
+pub struct JitCode<F> {
     module: Option<JITModule>,
     entry: F,
 }
 
 impl<F: Copy> JitCode<F> {
-    pub(crate) unsafe fn finalize(mut module: JITModule, entry: FuncId) -> Option<Self> {
-        module.finalize_definitions().ok()?;
-        let address = module.get_finalized_function(entry);
-        if mem::size_of::<F>() != mem::size_of::<*const u8>() {
-            return None;
-        }
-        // SAFETY: the caller names in `F` the function pointer type of the signature that `entry`
-        // was defined with, and the check above makes the sizes equal.
-        let entry = unsafe { mem::transmute_copy::<*const u8, F>(&address) };
-        Some(Self {
+    pub fn new(module: JITModule, entry: F) -> Self {
+        Self {
             module: Some(module),
             entry,
-        })
+        }
     }
 
-    pub(crate) fn entry(&self) -> F {
+    pub fn entry(&self) -> F {
         self.entry
     }
 }
@@ -69,8 +59,8 @@ impl<F: Copy> JitCode<F> {
 impl<F> Drop for JitCode<F> {
     fn drop(&mut self) {
         if let Some(module) = self.module.take() {
-            // SAFETY: `entry` is the only way to reach the code, it is private to this value and
-            // dies with it, so nothing calls into the memory after it is freed here.
+            // SAFETY: safe code gets the code of a module only as a raw address. A call of that
+            // code is an unsafe operation, and its author keeps this value alive for the call.
             unsafe { module.free_memory() };
         }
     }

@@ -7,13 +7,13 @@ use cranelift_codegen::ir::{
 use cranelift_codegen::isa::TargetFrontendConfig;
 use cranelift_frontend::{FuncInstBuilder, FunctionBuilder};
 
-pub(crate) const LANES: usize = 4;
+pub const LANES: usize = 4;
 
 const WRAP_HALF: f64 = 1.6777216E7;
 const WRAP_PERIOD: f64 = 3.3554432E7;
 
 #[rustfmt::skip]
-pub(crate) const GRADIENTS: [f32; 64] = [
+pub const GRADIENTS: [f32; 64] = [
     1.0, 1.0, 0.0, 0.0, -1.0, 1.0, 0.0, 0.0, 1.0, -1.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0,
     1.0, 0.0, 1.0, 0.0, -1.0, 0.0, 1.0, 0.0, 1.0, 0.0, -1.0, 0.0, -1.0, 0.0, -1.0, 0.0,
     0.0, 1.0, 1.0, 0.0, 0.0, -1.0, 1.0, 0.0, 0.0, 1.0, -1.0, 0.0, 0.0, -1.0, -1.0, 0.0,
@@ -27,7 +27,7 @@ pub(crate) struct UniformAxis {
     pub(crate) fade: Value,
 }
 
-pub(crate) struct LaneEmitter<'f> {
+pub struct LaneEmitter<'f> {
     function_builder: FunctionBuilder<'f>,
     flags: MemFlagsData,
     lane_flags: MemFlagsData,
@@ -35,7 +35,7 @@ pub(crate) struct LaneEmitter<'f> {
 }
 
 impl<'f> LaneEmitter<'f> {
-    pub(crate) fn new(builder: FunctionBuilder<'f>) -> Self {
+    pub fn new(builder: FunctionBuilder<'f>) -> Self {
         let trusted: MemFlagsData = MachMemFlags::trusted().into();
         let read_flags = if cfg!(target_arch = "x86_64") {
             trusted
@@ -55,11 +55,11 @@ impl<'f> LaneEmitter<'f> {
         }
     }
 
-    pub(crate) fn ins(&mut self) -> FuncInstBuilder<'_, 'f> {
+    pub fn ins(&mut self) -> FuncInstBuilder<'_, 'f> {
         self.function_builder.ins()
     }
 
-    pub(crate) fn finish(mut self, target: TargetFrontendConfig) {
+    pub fn finish(mut self, target: TargetFrontendConfig) {
         self.ins().return_(&[]);
         self.function_builder.finalize(target);
     }
@@ -107,19 +107,19 @@ impl<'f> LaneEmitter<'f> {
         self.read_flags
     }
 
-    pub(crate) fn param(&self, block: Block, index: usize) -> Option<Value> {
+    pub fn param(&self, block: Block, index: usize) -> Option<Value> {
         self.function_builder
             .block_params(block)
             .get(index)
             .copied()
     }
 
-    pub(crate) fn enter(&mut self, block: Block) {
+    pub fn enter(&mut self, block: Block) {
         self.function_builder.switch_to_block(block);
         self.function_builder.seal_block(block);
     }
 
-    pub(crate) fn splat(&mut self, value: f32) -> Value {
+    pub fn splat(&mut self, value: f32) -> Value {
         let scalar = self.ins().f32const(value);
         self.ins().splat(F32X4, scalar)
     }
@@ -143,23 +143,23 @@ impl<'f> LaneEmitter<'f> {
         self.ins().fcmp(FloatCC::LessThan, a, b)
     }
 
-    pub(crate) fn add(&mut self, a: Value, b: Value) -> Value {
+    pub fn add(&mut self, a: Value, b: Value) -> Value {
         self.ins().fadd(a, b)
     }
 
-    pub(crate) fn sub(&mut self, a: Value, b: Value) -> Value {
+    pub fn sub(&mut self, a: Value, b: Value) -> Value {
         self.ins().fsub(a, b)
     }
 
-    pub(crate) fn mul(&mut self, a: Value, b: Value) -> Value {
+    pub fn mul(&mut self, a: Value, b: Value) -> Value {
         self.ins().fmul(a, b)
     }
 
-    pub(crate) fn mul_add(&mut self, a: Value, b: Value, c: Value) -> Value {
+    pub fn mul_add(&mut self, a: Value, b: Value, c: Value) -> Value {
         self.ins().fma(a, b, c)
     }
 
-    pub(crate) fn lerp(&mut self, t: Value, a: Value, b: Value) -> Value {
+    pub fn lerp(&mut self, t: Value, a: Value, b: Value) -> Value {
         let delta = self.sub(b, a);
         self.mul_add(t, delta, a)
     }
@@ -216,7 +216,7 @@ impl<'f> LaneEmitter<'f> {
         self.ordered_min(high, raised)
     }
 
-    pub(crate) fn vector(&mut self, lanes: [Value; LANES]) -> Value {
+    pub fn vector(&mut self, lanes: [Value; LANES]) -> Value {
         let [first, second, third, fourth] = lanes;
         let vector = self.ins().scalar_to_vector(F32X4, first);
         let vector = self.ins().insertlane(vector, second, 1);

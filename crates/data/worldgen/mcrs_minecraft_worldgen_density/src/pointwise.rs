@@ -5,7 +5,7 @@ use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::{InstBuilder, Value};
 
 impl LaneEmitter<'_> {
-    pub(crate) fn pointwise(&mut self, node: &Node, inputs: &[Value]) -> Option<Value> {
+    pub fn pointwise(&mut self, node: &Node, inputs: &[Value]) -> Option<Value> {
         match (node, inputs) {
             (Node::Affine { scale, offset, .. }, &[input]) => {
                 let scale = self.splat(*scale);
