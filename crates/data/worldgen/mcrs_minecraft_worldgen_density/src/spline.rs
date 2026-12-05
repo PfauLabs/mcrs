@@ -33,6 +33,7 @@ impl CompiledSpline {
         });
     }
 
+    #[inline]
     pub fn range(&self, coord_ranges: &[Interval]) -> Interval {
         value_range(&self.root, coord_ranges)
     }

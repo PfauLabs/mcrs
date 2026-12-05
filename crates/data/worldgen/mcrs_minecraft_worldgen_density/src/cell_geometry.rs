@@ -22,10 +22,12 @@ impl CellGeometry {
         })
     }
 
+    #[inline]
     pub(crate) fn step(self) -> IVec3 {
         IVec3::new(self.cell_xz, self.cell_y, self.cell_xz)
     }
 
+    #[inline]
     pub(crate) fn row_y(self, row: i32) -> i32 {
         self.min_y + self.cell_y * row
     }

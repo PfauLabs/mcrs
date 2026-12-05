@@ -7,6 +7,7 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 
 const ISLAND_THRESHOLD: f32 = -0.9;
 
+#[inline]
 pub fn range() -> mcrs_minecraft_noise::interval::Interval {
     mcrs_minecraft_noise::interval::Interval::of(-0.84375, 0.5625)
 }

@@ -1,9 +1,7 @@
 use crate::cell_geometry::CellGeometry;
 use crate::density_node::{BinaryOp, Node, NodeId, UnaryOp};
 use crate::jit_code::{JitCode, OptLevel, jit_module};
-use crate::jit_scratch::JitScratch;
 use crate::lane_emitter::{LANES, LaneEmitter};
-use crate::lattice::CELL_CORNERS;
 use crate::program::{Program, Workspace};
 use cranelift_codegen::ir::types::{F32, I64};
 use cranelift_codegen::ir::{AbiParam, InstBuilder, MachMemFlags, MemFlagsData, Value};
@@ -82,7 +80,6 @@ impl BlockJit {
         &self,
         program: &Program,
         ws: &mut Workspace,
-        jit: &mut JitScratch,
         volume: &SampleGrid,
         out: &mut [f32],
     ) -> bool {
@@ -96,12 +93,11 @@ impl BlockJit {
         if !one_cell || out.len() != volume.len() {
             return false;
         }
-        let corners = jit.corners_mut(self.cells.len() * CELL_CORNERS.len());
-        if !program.cell_corners(ws, volume, self.root, &self.cells, corners) {
+        let Some(corners) = program.cell_corners(ws, volume, self.root, &self.cells) else {
             return false;
-        }
-        // SAFETY: the kernel reads the eight corners of each lattice in `cells`, which is the
-        // length of `corners`, and writes the `cell_xz * cell_y * cell_xz` floats of one cell,
+        };
+        // SAFETY: the kernel reads the eight corners of each lattice in `cells`, which
+        // `cell_corners` gives for each cell or gives no corners at all, and writes the `cell_xz * cell_y * cell_xz` floats of one cell,
         // which is the length of `out` as checked above.
         unsafe { (self.code.entry())(corners.as_ptr(), out.as_mut_ptr()) };
         true

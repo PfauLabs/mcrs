@@ -66,6 +66,11 @@ struct Descent<'a> {
     seeded: Option<SeededPlan>,
 }
 
+pub(crate) struct Gather {
+    root: NodeId,
+    nodes: Box<[NodeId]>,
+}
+
 pub(crate) struct Seed<'a> {
     pub plane: &'a SampleGrid,
     pub values: &'a [f32],
@@ -87,6 +92,8 @@ pub struct Workspace {
     count: EvalCount,
     #[cfg(feature = "jit")]
     jit: crate::jit_scratch::JitScratch,
+    #[cfg(feature = "jit")]
+    corners: Vec<f32>,
 }
 
 #[cfg(any(test, feature = "eval-count"))]
@@ -262,7 +269,7 @@ impl Program {
         }
     }
 
-    pub(crate) fn gather(&mut self, targets: &[NodeId]) -> Option<NodeId> {
+    pub(crate) fn gather(&mut self, targets: &[NodeId]) -> Option<Gather> {
         let (&first, rest) = targets.split_first()?;
         let mut nodes = std::mem::take(&mut self.nodes).into_vec();
         let mut axes = std::mem::take(&mut self.axes).into_vec();
@@ -294,11 +301,21 @@ impl Program {
         plans.push(plan);
         self.plan_of = plan_of.into_boxed_slice();
         self.plans = plans.into_boxed_slice();
-        Some(sum)
+        Some(Gather {
+            root: sum,
+            nodes: targets.into(),
+        })
     }
 
-    pub(crate) fn seeded_plan(&mut self, target: NodeId, given: &[NodeId]) -> Option<SeededPlan> {
-        let plan = Plan::new(&self.nodes, &self.axes, &self.ranges, target, given, &[]);
+    pub(crate) fn seeded_plan(&mut self, target: NodeId, given: &Gather) -> Option<SeededPlan> {
+        let plan = Plan::new(
+            &self.nodes,
+            &self.axes,
+            &self.ranges,
+            target,
+            &given.nodes,
+            &[],
+        );
         let id = SeededPlan {
             plan: u32::try_from(self.plans.len()).ok()?,
             target,
@@ -336,8 +353,7 @@ impl Program {
         &self,
         ws: &mut Workspace,
         volume: &SampleGrid,
-        gather: NodeId,
-        targets: &[NodeId],
+        gather: &Gather,
         out: &mut [f32],
     ) {
         let Some(n) = NonZeroUsize::new(volume.len()) else {
@@ -345,13 +361,13 @@ impl Program {
         };
         debug_assert_eq!(
             Some(out.len()),
-            targets.len().checked_mul(n.get()),
+            gather.nodes.len().checked_mul(n.get()),
             "one row per target"
         );
-        if !self.run_plan(ws, volume, gather) {
+        if !self.run_plan(ws, volume, gather.root) {
             return;
         }
-        for (&target, out) in targets.iter().zip(out.chunks_exact_mut(n.get())) {
+        for (&target, out) in gather.nodes.iter().zip(out.chunks_exact_mut(n.get())) {
             self.copy_node(ws, volume, target, out);
         }
     }
@@ -476,34 +492,25 @@ impl Program {
     }
 
     #[cfg(feature = "jit")]
-    pub(crate) fn cell_corners(
+    pub(crate) fn cell_corners<'w>(
         &self,
-        ws: &mut Workspace,
+        ws: &'w mut Workspace,
         volume: &SampleGrid,
         target: NodeId,
         cells: &[usize],
-        corners: &mut [f32],
-    ) -> bool {
-        let Some(plan) = self.plan_of(target) else {
-            return false;
-        };
+    ) -> Option<&'w [f32]> {
+        let plan = self.plan_of(target)?;
         if ws.lattices.len() < self.cell_count {
             ws.lattices.resize_with(self.cell_count, Lattice::default);
         }
         plan.fill_lattices(self, ws, volume);
         let min = volume.min_block();
-        let (corners, _) = corners.as_chunks_mut::<8>();
-        for (&cell, out) in cells.iter().zip(corners) {
-            let Some(found) = ws
-                .lattices
-                .get(cell)
-                .and_then(|lattice| lattice.corners(min))
-            else {
-                return false;
-            };
-            *out = found;
+        ws.corners.clear();
+        for &cell in cells {
+            let found = ws.lattices.get(cell)?.corners(min)?;
+            ws.corners.extend_from_slice(&found);
         }
-        true
+        Some(&ws.corners)
     }
 
     fn plan_of(&self, target: NodeId) -> Option<&Plan> {
@@ -909,6 +916,23 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
         Axis::Z => (size.z, min.z) = (1, coordinate),
     }
     SampleGrid::new(size, min, ext.step_block())
+}
+
+impl Gather {
+    pub(crate) fn reset_rows(&self, columns: usize, out: &mut Vec<f32>) {
+        out.clear();
+        out.resize(self.nodes.len().saturating_mul(columns), 0.0);
+    }
+
+    #[cfg(feature = "jit")]
+    pub(crate) fn position(&self, node: NodeId) -> Option<usize> {
+        self.nodes.iter().position(|&id| id == node)
+    }
+
+    #[cfg(feature = "jit")]
+    pub(crate) fn iter(&self) -> impl Iterator<Item = NodeId> {
+        self.nodes.iter().copied()
+    }
 }
 
 impl Plan {
@@ -1820,11 +1844,10 @@ mod tests {
             gradient(Axis::Y, 0.0, 8.0, 4.0, 4.0),
         ];
         let mut p = program(nodes, vec![ALL_AXES; 3], vec![0]);
-        let targets = [0, 1, 2];
-        let gather = p.gather(&targets).unwrap();
+        let gather = p.gather(&[0, 1, 2]).unwrap();
         let v = SampleGrid::point(IVec3::ZERO);
         let mut out = [0.0; 3];
-        p.fill_gathered(&mut Workspace::new(), &v, gather, &targets, &mut out);
+        p.fill_gathered(&mut Workspace::new(), &v, &gather, &mut out);
         assert_eq!(out, [1.0, 2.0, 4.0]);
     }
 

@@ -36,7 +36,7 @@ use mcrs_minecraft_worldgen_density::aquifer::FluidField;
 use mcrs_minecraft_worldgen_density::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_density::aquifer_memory::AquiferMemory;
 use mcrs_minecraft_worldgen_density::cell::{CELL_BOUNDS_SLACK, corner_bounds, sampled_bounds};
-use mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch;
+use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
 use mcrs_minecraft_worldgen_density::fluid_status::FluidStatus;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::{
@@ -377,7 +377,7 @@ struct LatticeBlocks<'a> {
     noise_router: &'a NoiseRouter,
     volume: SampleGrid,
     width: usize,
-    columns: &'a ColumnBoundScratch,
+    columns: &'a ColumnSeeds,
 }
 
 impl LatticeBlocks<'_> {
@@ -436,7 +436,7 @@ struct FillBuffers {
     barrier: Vec<f32>,
     corners: Vec<Interval>,
     cell_terms: Vec<Interval>,
-    columns: ColumnBoundScratch,
+    columns: ColumnSeeds,
     block_values: Vec<f32>,
     beard_scratch: BeardScratch,
 }

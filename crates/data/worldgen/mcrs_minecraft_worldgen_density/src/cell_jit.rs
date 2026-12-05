@@ -5,7 +5,7 @@ use crate::density_node::{Node, NodeId};
 use crate::jit_scratch::JitScratch;
 use crate::lane_emitter::{GRADIENTS, LANES};
 use crate::node_graph::{NodeGraph, Variation, resolve};
-use crate::program::{Program, Workspace};
+use crate::program::{Gather, Program, Workspace};
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -19,11 +19,12 @@ struct CellKernel {
 pub(crate) struct CellJit {
     kernels: Vec<CellKernel>,
     xz_count: usize,
+    gather: Option<Gather>,
     geometry: CellGeometry,
 }
 
 impl CellJit {
-    pub(crate) fn xz_nodes(program: &Program, targets: &[NodeId]) -> Vec<NodeId> {
+    fn xz_nodes(program: &Program, targets: &[NodeId]) -> Vec<NodeId> {
         let mut nodes = Vec::new();
         for &target in targets {
             let graph = NodeGraph::new(program, target);
@@ -46,14 +47,14 @@ impl CellJit {
     }
 
     pub(crate) fn compile(
-        program: &Program,
+        program: &mut Program,
         targets: &[NodeId],
-        xz_nodes: &[NodeId],
         geometry: CellGeometry,
     ) -> Option<Self> {
         if !crate::FAST_PROFILE {
             return None;
         }
+        let xz_nodes = Self::xz_nodes(program, targets);
         let horizontal: HashMap<NodeId, usize> = xz_nodes
             .iter()
             .enumerate()
@@ -70,15 +71,17 @@ impl CellJit {
             let y_inputs = vertical_inputs(&graph, &layout, geometry, lowered.padded_rows)?;
             kernels.push(CellKernel { lowered, y_inputs });
         }
+        let gather = if xz_nodes.is_empty() {
+            None
+        } else {
+            Some(program.gather(&xz_nodes)?)
+        };
         Some(Self {
             kernels,
             xz_count: xz_nodes.len(),
+            gather,
             geometry,
         })
-    }
-
-    pub(crate) fn serves(&self, volume: &SampleGrid) -> bool {
-        self.first_row(volume).is_some()
     }
 
     fn first_row(&self, volume: &SampleGrid) -> Option<usize> {
@@ -103,17 +106,53 @@ impl CellJit {
 
     pub(crate) fn fill(
         &self,
+        program: &Program,
+        ws: &mut Workspace,
         scratch: &mut JitScratch,
         volume: &SampleGrid,
+        seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
         out: &mut [f32],
     ) -> bool {
-        self.try_fill(scratch, volume, out).is_some()
+        self.try_fill(program, ws, scratch, volume, seed, out)
+            .is_some()
+    }
+
+    fn fill_xz(
+        &self,
+        program: &Program,
+        ws: &mut Workspace,
+        scratch: &mut JitScratch,
+        volume: &SampleGrid,
+        seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
+    ) -> Option<()> {
+        let size = volume.size();
+        let plane = SampleGrid::new(
+            IVec3::new(size.x, 1, size.z),
+            volume.min_block(),
+            volume.step_block(),
+        );
+        let columns = NonZeroUsize::new(plane.len())?;
+        let xz = scratch.xz_inputs(self.xz_count.checked_mul(columns.get())?);
+        let Some(gather) = &self.gather else {
+            return Some(());
+        };
+        let seeded = gather
+            .iter()
+            .zip(xz.chunks_exact_mut(columns.get()))
+            .all(|(node, row)| seed(node, &plane, row).is_some());
+        if !seeded {
+            program.fill_gathered(ws, &plane, gather, xz);
+        }
+        Some(())
     }
 
     fn try_fill(
         &self,
+        program: &Program,
+        ws: &mut Workspace,
         scratch: &mut JitScratch,
         volume: &SampleGrid,
+        seed: impl Fn(NodeId, &SampleGrid, &mut [f32]) -> Option<()>,
         out: &mut [f32],
     ) -> Option<()> {
         let first_row = self.first_row(volume)?;
@@ -126,6 +165,7 @@ impl CellJit {
             return None;
         }
         scratch.place_columns(volume, self.geometry);
+        self.fill_xz(program, ws, scratch, volume, seed)?;
         let first_group = first_row / LANES;
         let end_group = (first_row + rows).div_ceil(LANES);
         for (kernel, out) in self.kernels.iter().zip(out.chunks_exact_mut(count.get())) {

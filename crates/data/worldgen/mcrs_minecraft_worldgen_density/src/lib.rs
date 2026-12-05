@@ -29,19 +29,20 @@ mod cell_jit;
 mod cell_lowering;
 #[cfg(feature = "jit")]
 mod cell_plan;
-mod climate_plan;
 pub mod column_bound;
+pub mod column_seeds;
 pub mod compile;
-#[cfg(feature = "jit")]
-mod density_jit;
 pub mod density_node;
 pub mod distance;
 pub mod end_island;
 pub mod fluid_status;
 pub mod global_fluid;
 pub mod gradient;
+mod interval_memo;
 #[cfg(feature = "jit")]
 mod jit_code;
+#[cfg(feature = "jit")]
+mod jit_kernels;
 #[cfg(feature = "jit")]
 mod jit_scratch;
 #[cfg(feature = "jit")]
@@ -72,7 +73,7 @@ mod window;
 mod y_octave_table;
 
 #[cfg(feature = "jit")]
-pub use density_jit::JitKernels;
+pub use jit_kernels::JitKernels;
 
 pub const FAST_PROFILE: bool = cfg!(feature = "fast");
 

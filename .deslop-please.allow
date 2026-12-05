@@ -10,14 +10,6 @@ field-leak mcrs_minecraft_registries::registry::Names::names
 field-leak mcrs_minecraft_registries::tags::TagTable::index
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::band
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::columns
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::epoch
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::frontier
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::owner
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::plane
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::stamps
-field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::values
 field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::aquifer
 field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::beta
 field-leak mcrs_minecraft_worldgen_density::router::NoiseRouter::program

@@ -61,6 +61,7 @@ impl NoiseFunctionParams {
         self.y_scale
     }
 
+    #[inline]
     pub fn range(&self) -> Interval {
         self.range
     }

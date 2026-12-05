@@ -2,7 +2,7 @@ use crate::vanilla_parity::dimension_router;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch;
+use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::{FINAL_DENSITY, NoiseRouter};
 use mcrs_minecraft_worldgen_density::router_key::RouterBuild;
@@ -52,9 +52,9 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
             let full = lattice(&plain, chunk_x, chunk_z);
             let size = full.size();
             let cell = full.step_block();
-            let mut seeded = ColumnBoundScratch::default();
+            let mut seeded = ColumnSeeds::default();
             plain.final_density_first_air_row(&mut ws, &full, None, &mut seeded);
-            let mut jit_seeded = ColumnBoundScratch::default();
+            let mut jit_seeded = ColumnSeeds::default();
             jitted.final_density_first_air_row(&mut ws, &full, None, &mut jit_seeded);
             let parts = [
                 (size, IVec3::ZERO),
@@ -72,7 +72,7 @@ fn jit_cell_inputs_match_the_interpreter_bit_for_bit() {
                     .fill_nodes(&mut ws, &volume, inputs, &mut want)
                     .expect("one row per node");
                 let interpreted = ws.take_count().evaluated;
-                for scratch in [&ColumnBoundScratch::default(), &jit_seeded] {
+                for scratch in [&ColumnSeeds::default(), &jit_seeded] {
                     let mut got = vec![f32::NAN; want.len()];
                     jitted
                         .fill_cell_inputs(&mut ws, &volume, scratch, &mut got)
@@ -110,7 +110,7 @@ fn jit_final_density_matches_the_interpreter_bit_for_bit() {
             let cell = lattice.step_block();
             let mut values = vec![0.0f32; width * lattice.len()];
             let mut pinned = Workspace::new();
-            let scratch = ColumnBoundScratch::default();
+            let scratch = ColumnSeeds::default();
             plain
                 .fill_cell_inputs(&mut pinned, &lattice, &scratch, &mut values)
                 .expect("one row per node");

@@ -1,9 +1,10 @@
 use crate::bounds::{Bounds, node_bounds};
 use crate::cell::{CELL_BOUNDS_SLACK, CellBounds, interpolation_hull};
+use crate::column_seeds::ColumnSeeds;
 use crate::density_node::{Node, NodeId};
-use crate::program::{Program, Seed, SeededPlan, Workspace};
+use crate::interval_memo::{DoneIntervals, Lifetime};
+use crate::program::{Gather, Program, SeededPlan, Workspace};
 use crate::router_key::RouterKey;
-use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
@@ -19,34 +20,22 @@ enum Term {
 }
 
 pub(crate) struct ColumnBound {
+    key: RouterKey,
     target: NodeId,
-    gather: Option<NodeId>,
-    frontier: Box<[NodeId]>,
+    gather: Option<Gather>,
     seeded: Box<[SeededPlan]>,
-    terms: Box<[Term]>,
-    fixed: Box<[Interval]>,
+    lifetimes: Box<[Lifetime]>,
 }
 
 impl ColumnBound {
-    pub(crate) fn new(program: &mut Program, target: NodeId, inputs: &[NodeId]) -> Option<Self> {
+    pub(crate) fn new(
+        program: &mut Program,
+        key: RouterKey,
+        target: NodeId,
+        inputs: &[NodeId],
+    ) -> Option<Self> {
         let len = program.len();
-        let mut reached = vec![false; len];
-        *reached.get_mut(target as usize)? = true;
-        for id in (0..=target).rev() {
-            if reached.get(id as usize) != Some(&true) {
-                continue;
-            }
-            let node = program.node(id);
-            if matches!(node, Node::Interpolated { .. } | Node::Slice { .. }) {
-                return None;
-            }
-            node.visit_inputs(&mut |dep| {
-                if let Some(reached) = reached.get_mut(dep as usize) {
-                    *reached = true;
-                }
-            });
-        }
-
+        let reached = Self::reached(program, target)?;
         let mut terms = vec![Term::Unused; len];
         let mut fixed = vec![Interval::NAI; len];
         for id in 0..=target {
@@ -101,30 +90,59 @@ impl ColumnBound {
                 }
             });
         }
-        let frontier: Vec<NodeId> = (0..len as NodeId)
-            .filter(|&id| {
-                needed.get(id as usize) == Some(&true)
-                    && terms.get(id as usize) == Some(&Term::Exact)
-            })
-            .collect();
+        let mut frontier = Vec::new();
+        let mut lifetimes = Vec::with_capacity(len);
+        for (id, ((term, &bound), &needed)) in terms.iter().zip(&fixed).zip(&needed).enumerate() {
+            let lifetime = match term {
+                Term::Fixed => Lifetime::Fixed(bound),
+                Term::Exact if needed => {
+                    frontier.push(NodeId::try_from(id).ok()?);
+                    Lifetime::Seeded(frontier.len() - 1)
+                }
+                Term::Exact | Term::Unused => Lifetime::Fixed(Interval::NAI),
+                Term::Banded => Lifetime::Band,
+                Term::Varying => Lifetime::Evaluation,
+            };
+            lifetimes.push(lifetime);
+        }
 
         let (gather, seeded) = if frontier.is_empty() {
             (None, Vec::new())
         } else {
+            let gather = program.gather(&frontier)?;
             let seeded: Option<Vec<SeededPlan>> = inputs
                 .iter()
-                .map(|&input| program.seeded_plan(input, &frontier))
+                .map(|&input| program.seeded_plan(input, &gather))
                 .collect();
-            (Some(program.gather(&frontier)?), seeded?)
+            (Some(gather), seeded?)
         };
         Some(Self {
+            key,
             target,
             gather,
-            frontier: frontier.into_boxed_slice(),
             seeded: seeded.into_boxed_slice(),
-            terms: terms.into_boxed_slice(),
-            fixed: fixed.into_boxed_slice(),
+            lifetimes: lifetimes.into_boxed_slice(),
         })
+    }
+
+    fn reached(program: &Program, target: NodeId) -> Option<Vec<bool>> {
+        let mut reached = vec![false; program.len()];
+        *reached.get_mut(target as usize)? = true;
+        for id in (0..=target).rev() {
+            if reached.get(id as usize) != Some(&true) {
+                continue;
+            }
+            let node = program.node(id);
+            if matches!(node, Node::Interpolated { .. } | Node::Slice { .. }) {
+                return None;
+            }
+            node.visit_inputs(&mut |dep| {
+                if let Some(reached) = reached.get_mut(dep as usize) {
+                    *reached = true;
+                }
+            });
+        }
+        Some(reached)
     }
 
     pub fn first_air_row(
@@ -134,7 +152,7 @@ impl ColumnBound {
         ws: &mut Workspace,
         lattice: &SampleGrid,
         hint: Option<i32>,
-        scratch: &mut ColumnBoundScratch,
+        seeds: &mut ColumnSeeds,
     ) -> i32 {
         let size = lattice.size();
         let top = size.y - 1;
@@ -143,23 +161,10 @@ impl ColumnBound {
             lattice.min_block(),
             lattice.step_block(),
         );
-        let columns = plane.len();
-        scratch.frontier.clear();
-        scratch.frontier.resize(self.frontier.len() * columns, 0.0);
-        scratch.plane = None;
-        if let Some(gather) = self.gather {
-            program.fill_gathered(ws, &plane, gather, &self.frontier, &mut scratch.frontier);
-            scratch.plane = Some(plane);
-        }
-        scratch.values.clear();
-        scratch.values.extend_from_slice(&self.fixed);
-        scratch.stamps.clear();
-        scratch.stamps.resize(self.fixed.len(), 0);
-        scratch.columns.clear();
-        scratch.columns.resize(columns, Interval::NAI);
+        seeds.fill(self.key, program, ws, plane, self.gather.as_ref());
 
         let mut is_air =
-            |bottom: i32| self.band_is_air(program, cells, lattice, &plane, bottom, scratch);
+            |bottom: i32| self.band_is_air(program, cells, lattice, &plane, bottom, seeds);
         let (mut low, mut high) = (0, top);
         if let Some(hint) = hint.map(|hint| hint.clamp(0, top)) {
             let mut step = 1;
@@ -202,38 +207,23 @@ impl ColumnBound {
         &self,
         program: &Program,
         ws: &mut Workspace,
+        seeds: &ColumnSeeds,
         volume: &SampleGrid,
-        scratch: &ColumnBoundScratch,
         out: &mut [f32],
     ) -> bool {
-        let Some(plane) = scratch.plane.as_ref().filter(|_| !self.seeded.is_empty()) else {
-            return false;
-        };
-        let seed = Seed {
-            plane,
-            values: &scratch.frontier,
-        };
-        let Some(count) = NonZeroUsize::new(volume.len()) else {
-            return false;
-        };
-        Some(out.len()) == self.seeded.len().checked_mul(count.get())
-            && self
-                .seeded
-                .iter()
-                .zip(out.chunks_exact_mut(count.get()))
-                .all(|(&seeded, row)| program.fill_seeded(ws, volume, seeded, &seed, row))
+        seeds.fill_inputs(self.key, program, ws, &self.seeded, volume, out)
     }
 
     #[cfg(feature = "jit")]
-    pub(crate) fn seed_of<'a>(
+    pub(crate) fn copy_row(
         &self,
-        scratch: &'a ColumnBoundScratch,
+        seeds: &ColumnSeeds,
         node: NodeId,
-    ) -> Option<(&'a SampleGrid, &'a [f32])> {
-        let plane = scratch.plane.as_ref()?;
-        let k = self.frontier.iter().position(|&id| id == node)?;
-        let count = plane.len();
-        Some((plane, scratch.frontier.get(k * count..(k + 1) * count)?))
+        volume: &SampleGrid,
+        row: &mut [f32],
+    ) -> Option<()> {
+        let k = self.gather.as_ref()?.position(node)?;
+        seeds.copy_row(self.key, k, volume, row)
     }
 
     fn band_is_air(
@@ -243,27 +233,20 @@ impl ColumnBound {
         lattice: &SampleGrid,
         plane: &SampleGrid,
         bottom: i32,
-        scratch: &mut ColumnBoundScratch,
+        seeds: &mut ColumnSeeds,
     ) -> bool {
         let size = lattice.size();
         let (low, high) = (lattice.block_y(bottom), lattice.block_y(size.y - 1));
-        scratch.columns.fill(Interval::NAI);
-        scratch.epoch = scratch.epoch.wrapping_add(1);
-        scratch.band = scratch.epoch;
+        seeds.next_band();
         for cell_z in 0..size.z - 1 {
             for cell_x in 0..size.x - 1 {
                 let mut hull = Interval::NAI;
                 for (dx, dz) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                    let Some(column) = self.column(
-                        program,
-                        lattice,
-                        plane,
-                        cell_x + dx,
-                        cell_z + dz,
-                        low,
-                        high,
-                        scratch,
-                    ) else {
+                    let (x, z) = (cell_x + dx, cell_z + dz);
+                    let min = IVec3::new(lattice.block_x(x), low, lattice.block_z(z));
+                    let max = IVec3::new(min.x, high, min.z);
+                    let at = plane.index_unchecked(x, 0, z);
+                    let Some(column) = self.column(program, seeds, at, min, max) else {
                         return false;
                     };
                     hull = hull.union(column);
@@ -290,189 +273,75 @@ impl ColumnBound {
         true
     }
 
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "one column of one band of the lattice"
-        )
-    )]
     fn column(
         &self,
         program: &Program,
-        lattice: &SampleGrid,
-        plane: &SampleGrid,
-        x: i32,
-        z: i32,
-        low: i32,
-        high: i32,
-        scratch: &mut ColumnBoundScratch,
-    ) -> Option<Interval> {
-        let at = plane.index_unchecked(x, 0, z);
-        let cached = scratch.columns.get(at).copied()?;
-        if !cached.is_nai() {
-            return Some(cached);
-        }
-        let count = plane.len();
-        for (k, &id) in self.frontier.iter().enumerate() {
-            let value = scratch.frontier.get(k * count + at).copied()?;
-            if value.is_nan() {
-                return None;
-            }
-            *scratch.values.get_mut(id as usize)? = Interval::exact(value);
-        }
-        let min = IVec3::new(lattice.block_x(x), low, lattice.block_z(z));
-        let max = IVec3::new(min.x, high, min.z);
-        let bound = self.eval(program, min, max, scratch)?;
-        *scratch.columns.get_mut(at)? = bound;
-        Some(bound)
-    }
-
-    fn eval(
-        &self,
-        program: &Program,
+        seeds: &mut ColumnSeeds,
+        at: usize,
         min: IVec3,
         max: IVec3,
-        scratch: &mut ColumnBoundScratch,
     ) -> Option<Interval> {
-        scratch.epoch = scratch.epoch.wrapping_add(1);
-        let ColumnBoundScratch {
-            values,
-            stamps,
-            stack,
-            epoch,
-            band,
-            ..
-        } = scratch;
-        let state = Evaluation {
-            terms: &self.terms,
-            stamps,
-            epoch: *epoch,
-            band: *band,
-        };
-        stack.clear();
-        stack.push(self.target);
-        while let Some(&id) = stack.last() {
-            if state.done(id) {
-                stack.pop();
-                continue;
+        seeds.column(
+            at,
+            self.target,
+            &self.lifetimes,
+            |id, done| next_input(program.node(id), done),
+            |id, done| {
+                let at = |dep: NodeId| done.get(dep).unwrap_or(Interval::INFINITE);
+                term_bound(program.node(id), min, max, at)
+            },
+        )
+    }
+}
+
+fn next_input(node: &Node, done: &DoneIntervals<'_>) -> Option<NodeId> {
+    let value = |id: NodeId| done.get(id).unwrap_or(Interval::INFINITE);
+    let pending = |id: NodeId| done.get(id).is_none();
+    match *node {
+        Node::RangeChoice {
+            input,
+            min_inclusive,
+            max_exclusive,
+            when_in,
+            when_out,
+        } => {
+            if pending(input) {
+                return Some(input);
             }
-            let node = program.node(id);
-            if let Some(next) = state.pending(node, values) {
-                stack.push(next);
-                continue;
-            }
-            let at = |dep: NodeId| state.value(dep, values);
-            let bound = term_bound(node, min, max, at)?;
-            *values.get_mut(id as usize)? = bound;
-            *state.stamps.get_mut(id as usize)? = state.epoch;
-            stack.pop();
+            let input = value(input);
+            let only_in = input.min() >= min_inclusive && input.max() < max_exclusive;
+            let only_out = input.max() < min_inclusive || input.min() >= max_exclusive;
+            [(when_in, !only_out), (when_out, !only_in)]
+                .into_iter()
+                .find(|&(arm, wanted)| wanted && pending(arm))
+                .map(|(arm, _)| arm)
         }
-        Some(state.value(self.target, values))
-    }
-}
-
-struct Evaluation<'a> {
-    terms: &'a [Term],
-    stamps: &'a mut [u64],
-    epoch: u64,
-    band: u64,
-}
-
-impl Evaluation<'_> {
-    fn done(&self, id: NodeId) -> bool {
-        let since = match self.terms.get(id as usize) {
-            Some(Term::Varying) => self.epoch,
-            Some(Term::Banded) => self.band,
-            _ => return true,
-        };
-        self.stamps
-            .get(id as usize)
-            .is_some_and(|&stamp| stamp >= since)
-    }
-
-    fn value(&self, id: NodeId, values: &[Interval]) -> Interval {
-        if self.done(id) {
-            values
-                .get(id as usize)
+        Node::IntervalSelect {
+            input,
+            ref thresholds,
+            ref arms,
+        } => {
+            if pending(input) {
+                return Some(input);
+            }
+            let input = value(input);
+            let last = arms.len().saturating_sub(1);
+            let position = |bound: f32| thresholds.iter().position(|&t| bound < t).unwrap_or(last);
+            arms.get(position(input.min())..=position(input.max()))
+                .unwrap_or_default()
+                .iter()
                 .copied()
-                .unwrap_or(Interval::INFINITE)
-        } else {
-            Interval::INFINITE
+                .find(|&arm| pending(arm))
         }
-    }
-
-    fn pending(&self, node: &Node, values: &[Interval]) -> Option<NodeId> {
-        match *node {
-            Node::RangeChoice {
-                input,
-                min_inclusive,
-                max_exclusive,
-                when_in,
-                when_out,
-            } => {
-                if !self.done(input) {
-                    return Some(input);
+        _ => {
+            let mut next = None;
+            node.visit_inputs(&mut |dep| {
+                if next.is_none() && pending(dep) {
+                    next = Some(dep);
                 }
-                let input = self.value(input, values);
-                let only_in = input.min() >= min_inclusive && input.max() < max_exclusive;
-                let only_out = input.max() < min_inclusive || input.min() >= max_exclusive;
-                [(when_in, !only_out), (when_out, !only_in)]
-                    .into_iter()
-                    .find(|&(arm, wanted)| wanted && !self.done(arm))
-                    .map(|(arm, _)| arm)
-            }
-            Node::IntervalSelect {
-                input,
-                ref thresholds,
-                ref arms,
-            } => {
-                if !self.done(input) {
-                    return Some(input);
-                }
-                let input = self.value(input, values);
-                let last = arms.len().saturating_sub(1);
-                let position =
-                    |bound: f32| thresholds.iter().position(|&t| bound < t).unwrap_or(last);
-                arms.get(position(input.min())..=position(input.max()))
-                    .unwrap_or_default()
-                    .iter()
-                    .copied()
-                    .find(|&arm| !self.done(arm))
-            }
-            _ => {
-                let mut next = None;
-                node.visit_inputs(&mut |dep| {
-                    if next.is_none() && !self.done(dep) {
-                        next = Some(dep);
-                    }
-                });
-                next
-            }
+            });
+            next
         }
-    }
-}
-
-#[derive(Default)]
-pub struct ColumnBoundScratch {
-    frontier: Vec<f32>,
-    values: Vec<Interval>,
-    stamps: Vec<u64>,
-    stack: Vec<NodeId>,
-    columns: Vec<Interval>,
-    plane: Option<SampleGrid>,
-    owner: Option<RouterKey>,
-    epoch: u64,
-    band: u64,
-}
-
-impl ColumnBoundScratch {
-    pub(crate) fn bind(&mut self, owner: RouterKey) {
-        self.owner = Some(owner);
-    }
-
-    pub(crate) fn serves(&self, owner: RouterKey) -> bool {
-        self.owner == Some(owner)
     }
 }
 
@@ -492,6 +361,7 @@ mod tests {
     use super::*;
     use crate::density_node::BinaryOp;
     use crate::gradient::{GradientParams, Tiling};
+    use crate::router_key::RouterBuild;
     use mcrs_minecraft_noise::sample_grid::Axis;
     use mcrs_minecraft_noise::strata::ALL_AXES;
 
@@ -541,7 +411,10 @@ mod tests {
         let top = lattice.size().y - 1;
         let first_air = cells
             .chain_input()
-            .and_then(|input| ColumnBound::new(&mut program, input, cells.inputs()))
+            .and_then(|input| {
+                let key = RouterKey::new(RouterBuild::new(0), 0);
+                ColumnBound::new(&mut program, key, input, cells.inputs())
+            })
             .map_or(top, |bound| {
                 bound.first_air_row(
                     &program,
@@ -549,7 +422,7 @@ mod tests {
                     &mut Workspace::new(),
                     &lattice,
                     None,
-                    &mut ColumnBoundScratch::default(),
+                    &mut ColumnSeeds::default(),
                 )
             });
         assert_eq!(

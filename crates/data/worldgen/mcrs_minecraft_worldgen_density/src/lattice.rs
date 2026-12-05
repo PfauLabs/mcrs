@@ -6,7 +6,7 @@ use mcrs_minecraft_noise::strata::{AXIS_Y, Axes};
 use mcrs_minecraft_numeric as numeric;
 
 #[cfg(feature = "jit")]
-pub(crate) const CELL_CORNERS: [IVec3; 8] = [
+const CELL_CORNERS: [IVec3; 8] = [
     IVec3::new(0, 0, 0),
     IVec3::new(0, 0, 1),
     IVec3::new(1, 0, 0),

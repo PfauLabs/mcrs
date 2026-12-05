@@ -7,7 +7,6 @@ pub(crate) struct JitScratch {
     scratch: Vec<f32>,
     out: Vec<f32>,
     column_xz: Vec<f64>,
-    corners: Vec<f32>,
 }
 
 pub(crate) struct KernelBuffers<'s> {
@@ -22,12 +21,6 @@ impl JitScratch {
         self.xz.clear();
         self.xz.resize(len, 0.0);
         &mut self.xz
-    }
-
-    pub(crate) fn corners_mut(&mut self, len: usize) -> &mut [f32] {
-        self.corners.clear();
-        self.corners.resize(len, 0.0);
-        &mut self.corners
     }
 
     pub(crate) fn place_columns(&mut self, volume: &SampleGrid, geometry: CellGeometry) {

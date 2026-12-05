@@ -33,6 +33,7 @@ impl GradientParams {
         self.fill(out, |i| coordinate(ext, i as i32));
     }
 
+    #[inline]
     pub fn eval_coordinates<const N: usize>(&self, out: &mut [f32; N], coordinates: [i32; N]) {
         self.fill(out, |i| coordinates.get(i).copied().unwrap_or_default());
     }

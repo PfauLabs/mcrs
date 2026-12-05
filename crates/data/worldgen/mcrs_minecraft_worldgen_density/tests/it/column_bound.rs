@@ -2,7 +2,7 @@ use crate::vanilla_parity::overworld_router;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::cell::CELL_BOUNDS_SLACK;
-use mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch;
+use mcrs_minecraft_worldgen_density::column_seeds::ColumnSeeds;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density::router::NoiseRouter;
 use std::sync::LazyLock;
@@ -14,7 +14,7 @@ fn assert_rows_above_first_air_are_air(chunks: impl Iterator<Item = (i32, i32)>)
     let cell = router.cell_size().unwrap();
     let noise = router.noise;
     let mut ws = Workspace::new();
-    let mut scratch = ColumnBoundScratch::default();
+    let mut scratch = ColumnSeeds::default();
     let mut skipped = 0;
     for (chunk_x, chunk_z) in chunks {
         let lattice = SampleGrid::new(
@@ -101,7 +101,7 @@ fn the_cell_inputs_seeded_by_the_column_bound_match_an_unseeded_fill() {
     let noise = router.noise;
     let inputs = router.cell_inputs();
     let mut ws = Workspace::new();
-    let mut scratch = ColumnBoundScratch::default();
+    let mut scratch = ColumnSeeds::default();
     for (chunk_x, chunk_z) in [(0, 0), (-7, 3), (35, 0)] {
         let min = IVec3::new(chunk_x * 16, noise.min_y, chunk_z * 16);
         let size = IVec3::new(
@@ -158,7 +158,7 @@ fn a_seed_prepared_by_another_router_is_not_used() {
     );
     let inputs = router.cell_inputs();
     let mut ws = Workspace::new();
-    let mut scratch = ColumnBoundScratch::default();
+    let mut scratch = ColumnSeeds::default();
     prepared_by.final_density_first_air_row(&mut ws, &lattice, None, &mut scratch);
     let mut expected = vec![0.0f32; inputs.len() * lattice.len()];
     router
@@ -170,4 +170,42 @@ fn a_seed_prepared_by_another_router_is_not_used() {
         .expect("one row per node");
     let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
     assert_eq!(bits(&filled), bits(&expected));
+}
+
+#[test]
+fn one_column_seeds_serves_two_routers_like_a_fresh_one_each() {
+    let first = overworld_router(846);
+    let second = &*ROUTER;
+    let cell = second.cell_size().unwrap();
+    let noise = second.noise;
+    let lattice = SampleGrid::new(
+        IVec3::new(
+            16 / cell.x + 1,
+            noise.height.get() as i32 / cell.y + 1,
+            16 / cell.z + 1,
+        ),
+        IVec3::new(0, noise.min_y, 0),
+        cell,
+    );
+    let inputs = second.cell_inputs();
+    let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    let mut ws = Workspace::new();
+
+    let mut reused = ColumnSeeds::default();
+    first.final_density_first_air_row(&mut ws, &lattice, None, &mut reused);
+    let reused_row = second.final_density_first_air_row(&mut ws, &lattice, None, &mut reused);
+    let mut reused_inputs = vec![0.0f32; inputs.len() * lattice.len()];
+    second
+        .fill_cell_inputs(&mut ws, &lattice, &reused, &mut reused_inputs)
+        .expect("one row per node");
+
+    let mut fresh = ColumnSeeds::default();
+    let fresh_row = second.final_density_first_air_row(&mut ws, &lattice, None, &mut fresh);
+    let mut fresh_inputs = vec![0.0f32; reused_inputs.len()];
+    second
+        .fill_cell_inputs(&mut ws, &lattice, &fresh, &mut fresh_inputs)
+        .expect("one row per node");
+
+    assert_eq!(reused_row, fresh_row);
+    assert_eq!(bits(&reused_inputs), bits(&fresh_inputs));
 }

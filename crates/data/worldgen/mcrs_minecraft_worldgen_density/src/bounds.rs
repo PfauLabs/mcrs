@@ -118,6 +118,7 @@ pub fn node_bounds(node: &Node, mode: Bounds, at: impl Fn(NodeId) -> Interval) -
     })
 }
 
+#[inline]
 fn affine_bounds(input: Interval, scale: f32, offset: f32) -> Interval {
     Interval::encapsulating(
         mul_add(input.min(), scale, offset),
@@ -125,6 +126,7 @@ fn affine_bounds(input: Interval, scale: f32, offset: f32) -> Interval {
     )
 }
 
+#[inline]
 fn const_binary_bounds(op: BinaryOp, input: Interval, value: f32, swapped: bool) -> Interval {
     let value = Interval::exact(value);
     let (a, b) = if swapped {
@@ -135,6 +137,7 @@ fn const_binary_bounds(op: BinaryOp, input: Interval, value: f32, swapped: bool)
     binary_bounds(op, a, b)
 }
 
+#[inline]
 fn piecewise_affine_bounds(
     input: Interval,
     neg_scale: f32,
@@ -156,6 +159,7 @@ fn piecewise_affine_bounds(
     }
 }
 
+#[inline]
 fn interval_select_bounds(
     mode: Bounds,
     input: NodeId,
@@ -182,6 +186,7 @@ fn interval_select_bounds(
         .fold(Interval::NAI, |acc, &arm| acc.union(at(arm)))
 }
 
+#[inline]
 fn declared_leaf(node: &Node, at: impl Fn(NodeId) -> Interval) -> Option<Interval> {
     Some(match node {
         Node::Noise { params } | Node::ShiftedNoise { params, .. } => params.range(),
@@ -205,6 +210,7 @@ fn declared_leaf(node: &Node, at: impl Fn(NodeId) -> Interval) -> Option<Interva
     })
 }
 
+#[inline]
 fn gradient_over(g: &GradientParams, min: IVec3, max: IVec3) -> Interval {
     if g.tiling != Tiling::ClampToEdge {
         return Interval::encapsulating(g.from_value, g.to_value);
@@ -219,10 +225,12 @@ fn gradient_over(g: &GradientParams, min: IVec3, max: IVec3) -> Interval {
     Interval::encapsulating(ends[0], ends[1])
 }
 
+#[inline]
 pub(crate) fn round_range(value: Interval, multiple: Interval, kind: RoundKind) -> Interval {
     (value / multiple).map_monotonic(|v| kind.apply(v)) * multiple
 }
 
+#[inline]
 fn unary_bounds(op: UnaryOp, input: Interval) -> Interval {
     match op {
         UnaryOp::Abs => input.abs(),
@@ -238,6 +246,7 @@ fn unary_bounds(op: UnaryOp, input: Interval) -> Interval {
     }
 }
 
+#[inline]
 fn binary_bounds(op: BinaryOp, a: Interval, b: Interval) -> Interval {
     match op {
         BinaryOp::Add => a + b,
@@ -250,6 +259,7 @@ fn binary_bounds(op: BinaryOp, a: Interval, b: Interval) -> Interval {
     }
 }
 
+#[inline]
 fn range_choice_bounds(
     mode: Bounds,
     input: Interval,
