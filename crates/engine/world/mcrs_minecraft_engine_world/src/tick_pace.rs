@@ -26,6 +26,17 @@ struct Sprint {
     frozen_after: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PaceEdit {
+    StartSprint { ticks: u64 },
+    StopSprint,
+    TickRate { rate: f32 },
+    Freeze,
+    Unfreeze,
+    Step { ticks: u64 },
+    StopStep,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SprintReport {
     pub ticks: u64,
@@ -86,7 +97,7 @@ impl TickPace {
         (1.0e9 / f64::from(self.rate)) as u64
     }
 
-    pub fn set_rate(&mut self, rate: f32) {
+    fn set_rate(&mut self, rate: f32) {
         self.rate = rate;
         self.state_changed = true;
     }
@@ -126,7 +137,19 @@ impl TickPace {
         self.runs_normally
     }
 
-    pub fn start_sprint(&mut self, ticks: u64) {
+    pub fn edit(&mut self, edit: PaceEdit) {
+        match edit {
+            PaceEdit::StartSprint { ticks } => self.start_sprint(ticks),
+            PaceEdit::StopSprint => self.stop_sprint(),
+            PaceEdit::TickRate { rate } => self.set_rate(rate),
+            PaceEdit::Freeze => self.freeze(),
+            PaceEdit::Unfreeze => self.unfreeze(),
+            PaceEdit::Step { ticks } => self.step(ticks),
+            PaceEdit::StopStep => self.stop_step(),
+        }
+    }
+
+    fn start_sprint(&mut self, ticks: u64) {
         let frozen_after = self.frozen;
         self.frozen = false;
         self.state_changed = true;
@@ -138,7 +161,7 @@ impl TickPace {
         });
     }
 
-    pub fn stop_sprint(&mut self) {
+    fn stop_sprint(&mut self) {
         let Some(sprint) = self.sprint.take() else {
             return;
         };
@@ -150,14 +173,14 @@ impl TickPace {
         self.state_changed = true;
     }
 
-    pub fn freeze(&mut self) {
+    fn freeze(&mut self) {
         self.stop_sprint();
         self.stop_step();
         self.frozen = true;
         self.state_changed = true;
     }
 
-    pub fn unfreeze(&mut self) {
+    fn unfreeze(&mut self) {
         self.frozen = false;
         if let Some(sprint) = &mut self.sprint {
             sprint.frozen_after = false;
@@ -165,12 +188,12 @@ impl TickPace {
         self.state_changed = true;
     }
 
-    pub fn step(&mut self, ticks: u64) {
+    fn step(&mut self, ticks: u64) {
         self.steps = ticks;
         self.announced_steps = Some(ticks);
     }
 
-    pub fn stop_step(&mut self) {
+    fn stop_step(&mut self) {
         if self.steps > 0 {
             self.steps = 0;
             self.announced_steps = Some(0);

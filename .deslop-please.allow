@@ -17,9 +17,6 @@ field-leak mcrs_minecraft_engine_block::block_simulation::RandomTicking::seed
 field-leak mcrs_minecraft_engine_columns::column_store::ColumnStoreLink::viewed
 field-leak mcrs_minecraft_engine_edge::probes::Probes::guard
 field-leak mcrs_minecraft_engine_edge::probes::Probes::pings
-field-leak mcrs_minecraft_engine_world::tick_pace::TickPace::announced_steps
-field-leak mcrs_minecraft_engine_world::tick_pace::TickPace::steps
-field-leak mcrs_minecraft_engine_world::world::dimension_list::DimensionList::keys
 field-leak mcrs_minecraft_entity_model::reader::Reader::diagnostics
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::equipment_textures
 field-leak mcrs_minecraft_entity_render::entity_assets::EntityAssets::generation

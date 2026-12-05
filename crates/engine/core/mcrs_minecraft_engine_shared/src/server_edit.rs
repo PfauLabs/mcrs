@@ -1,5 +1,5 @@
 use bevy_ecs::prelude::*;
-use mcrs_minecraft_engine_world::tick_pace::TickPace;
+use mcrs_minecraft_engine_world::tick_pace::{PaceEdit, TickPace};
 use mcrs_minecraft_game_rule::GameRule;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, ClientboundTickingStep};
@@ -12,13 +12,7 @@ use crate::bus::PacketPayload;
 pub enum ServerEdit {
     GameRule { rule: GameRule, value: i32 },
     ClearWeather { ticks: u32 },
-    StartSprint { ticks: u64 },
-    StopSprint,
-    TickRate { rate: f32 },
-    Freeze,
-    Unfreeze,
-    Step { ticks: u64 },
-    StopStep,
+    Pace(PaceEdit),
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -45,30 +39,11 @@ pub fn apply_edit(world: &mut World, edit: ServerEdit) {
                 });
             }
         }
-        ServerEdit::StartSprint { .. }
-        | ServerEdit::StopSprint
-        | ServerEdit::TickRate { .. }
-        | ServerEdit::Freeze
-        | ServerEdit::Unfreeze
-        | ServerEdit::Step { .. }
-        | ServerEdit::StopStep => {
+        ServerEdit::Pace(edit) => {
             if let Some(mut pace) = world.get_resource_mut::<TickPace>() {
-                edit_pace(&mut pace, edit);
+                pace.edit(edit);
             }
         }
-    }
-}
-
-fn edit_pace(pace: &mut TickPace, edit: ServerEdit) {
-    match edit {
-        ServerEdit::StartSprint { ticks } => pace.start_sprint(ticks),
-        ServerEdit::StopSprint => pace.stop_sprint(),
-        ServerEdit::TickRate { rate } => pace.set_rate(rate),
-        ServerEdit::Freeze => pace.freeze(),
-        ServerEdit::Unfreeze => pace.unfreeze(),
-        ServerEdit::Step { ticks } => pace.step(ticks),
-        ServerEdit::StopStep => pace.stop_step(),
-        ServerEdit::GameRule { .. } | ServerEdit::ClearWeather { .. } => {}
     }
 }
 

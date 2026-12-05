@@ -7,7 +7,7 @@ use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
 };
 use mcrs_minecraft_engine_shared::ServerEdit;
-use mcrs_minecraft_engine_world::tick_pace::{SprintReport, TICK_SAMPLES, TickPace};
+use mcrs_minecraft_engine_world::tick_pace::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace};
 use mcrs_minecraft_text::{IntoText, Text};
 
 use super::server_change::ServerChange;
@@ -189,9 +189,9 @@ fn change(
 ) -> Result<Change, CommandFailure> {
     let fail = |key: &'static str| Err(CommandFailure::translate(key, vec![]));
     let step = |ticks: i32| Change {
-        edit: ServerEdit::Step {
+        edit: ServerEdit::Pace(PaceEdit::Step {
             ticks: u64::try_from(ticks).unwrap_or_default(),
-        },
+        }),
         message: Text::translate_args("commands.tick.step.success", vec![ticks.into()]),
         result: 1,
     };
@@ -199,7 +199,7 @@ fn change(
         ChangeBranch::Rate => {
             let rate = context.arg(&call.invocation, call.command.rate)?;
             Ok(Change {
-                edit: ServerEdit::TickRate { rate },
+                edit: ServerEdit::Pace(PaceEdit::TickRate { rate }),
                 message: Text::translate(
                     "commands.tick.rate.success",
                     vec![rate_text(rate).into_text()],
@@ -208,12 +208,12 @@ fn change(
             })
         }
         ChangeBranch::Freeze => Ok(Change::new(
-            ServerEdit::Freeze,
+            ServerEdit::Pace(PaceEdit::Freeze),
             "commands.tick.status.frozen",
             1,
         )),
         ChangeBranch::Unfreeze => Ok(Change::new(
-            ServerEdit::Unfreeze,
+            ServerEdit::Pace(PaceEdit::Unfreeze),
             "commands.tick.status.running",
             0,
         )),
@@ -225,23 +225,23 @@ fn change(
         )),
         ChangeBranch::StepStop if pace.steps() == 0 => fail("commands.tick.step.stop.fail"),
         ChangeBranch::StepStop => Ok(Change::new(
-            ServerEdit::StopStep,
+            ServerEdit::Pace(PaceEdit::StopStep),
             "commands.tick.step.stop.success",
             1,
         )),
         ChangeBranch::Sprint => {
             let ticks = context.arg(&call.invocation, call.command.sprint)?;
             Ok(Change::new(
-                ServerEdit::StartSprint {
+                ServerEdit::Pace(PaceEdit::StartSprint {
                     ticks: u64::try_from(ticks).unwrap_or_default(),
-                },
+                }),
                 "commands.tick.status.sprinting",
                 1,
             ))
         }
         ChangeBranch::SprintStop if !pace.is_sprinting() => fail("commands.tick.sprint.stop.fail"),
         ChangeBranch::SprintStop => Ok(Change::new(
-            ServerEdit::StopSprint,
+            ServerEdit::Pace(PaceEdit::StopSprint),
             "commands.tick.sprint.stop.success",
             1,
         )),

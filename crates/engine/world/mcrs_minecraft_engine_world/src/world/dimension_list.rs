@@ -26,6 +26,11 @@ impl DimensionList {
         &self.keys
     }
 
+    #[must_use]
+    pub fn index_of(&self, key: &ResourceKeyBuf<Dimension>) -> Option<usize> {
+        self.keys.iter().position(|candidate| candidate == key)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (&ResourceKeyBuf<Dimension>, Id<DimensionType>)> {
         self.keys.iter().zip(self.types.iter().copied())
     }

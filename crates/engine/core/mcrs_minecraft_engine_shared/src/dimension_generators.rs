@@ -12,7 +12,7 @@ impl DimensionGenerators {
         &'a self,
         dimensions: &'a DimensionList,
     ) -> impl Iterator<Item = (&'a ResourceKeyBuf<Dimension>, &'a ChunkGenerator)> {
-        dimensions.keys().iter().zip(&self.0)
+        dimensions.iter().map(|(key, _)| key).zip(&self.0)
     }
 
     pub fn get(
@@ -20,7 +20,6 @@ impl DimensionGenerators {
         dimensions: &DimensionList,
         dimension: &ResourceKeyBuf<Dimension>,
     ) -> Option<&ChunkGenerator> {
-        let index = dimensions.keys().iter().position(|key| key == dimension)?;
-        self.0.get(index)
+        self.0.get(dimensions.index_of(dimension)?)
     }
 }
