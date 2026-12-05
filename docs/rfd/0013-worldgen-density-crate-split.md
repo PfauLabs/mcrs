@@ -922,6 +922,11 @@ The JIT crate calls these items of the emitter: `CellFrame`, `CellGeometry`, `Ce
 `LaneEmitter`, `NodeGraph`, `Variation` and `resolve`. The router also uses `CellGeometry`
 (`router.rs:336`), so after C6 it depends on the emitter behind `jit`.
 
+No public item of the emitter is an `unsafe fn`. `JitCode<F>` has the safe constructor
+`new(module, entry: F)` and the method `entry`. The code that declares the signature of a
+kernel casts the address of the kernel to its function pointer type. The section "The entry
+cast of C5" gives the rule and the reason.
+
 The router calls these items of the JIT crate, which are `pub(crate)` today:
 `CellJit::{compile, fill}`, `BlockJit::{compile, fill}`, and `JitScratch`, which `CellLattice`
 holds. `DensityJit` and `XzGather` go in C1, so no method of them is in this list.
@@ -1077,7 +1082,8 @@ needs `std`.
    `jit_cell_inputs_match_the_interpreter_bit_for_bit`. Move the beta fixtures.
 5. **C5, the JIT.** Move `block_jit`, `cell_jit`, `cell_kernel` and `jit_scratch` to
    `mcrs_minecraft_worldgen_density_jit`. The field of `CellLattice` that holds the
-   `JitScratch` changes its crate path, and no caller changes.
+   `JitScratch` changes its crate path, and no caller changes. Replace `JitCode::finalize`
+   with the safe `JitCode::new`, by the section "The entry cast of C5".
 6. **C6, the emitter.** Move the Cranelift lowering to `mcrs_minecraft_worldgen_density_jit_emit`.
 
 The section "Features" gives the features of each interim state. With `--all-features`, the
@@ -2844,6 +2850,98 @@ The trial has these limits:
   `chunk_cells` gives a plain `Option<SampleGrid>`.
 - The tests of the generator read the field `inputs` of `ChunkLattice` to compare values. The
   lint does not read test code.
+
+## The entry cast of C5
+
+The finished move of C5 did not pass the lint, and one line of the C4 trial was wrong. This
+section closes both. It changes the sections "Items that become public" and "Migration".
+
+### The finding
+
+The findings are from the work tree of C5 on commit `bc4709c55`, after C4.
+
+1. `JitCode::finalize` was an `unsafe fn`. It took a module and the id of a function, and it
+   cast the address of that function to the type parameter `F`. The caller promised that `F`
+   was the function pointer type of the signature. `BlockJit::compile` calls it from the JIT
+   crate, so it became public. The lint `clippy::missing_safety_doc` rejects a public
+   `unsafe fn` without a documentation section, and this repository has no documentation
+   comments. The cause is not the missing text. The function made a promise for a signature
+   that it did not declare, so the proof of the cast was in a different function, and after
+   C5 in a different crate.
+2. The limits of the C4 trial say that the `wide-directory` line of the density crate stays
+   with `--all-features` until C5. It stays until C6. After C5 the density crate has 29 files
+   with `jit`, because the 14 emitter files are there until C6.
+
+### The shape
+
+One rule decides where a cast is: the function that declares the Cranelift signature of a
+kernel names the function pointer type and casts the address. The declaration and the cast
+are in one function body, and one `// SAFETY:` line there gives the full proof.
+
+| Item | Crate | Shape |
+|-|-|-|
+| `JitCode<F>` | emitter | `{ module, entry: F }`; it owns the memory of the module and frees it on drop |
+| `JitCode::new` | emitter | `(module: JITModule, entry: F) -> Self`, safe |
+| `JitCode::entry` | emitter | `(&self) -> F`, as before |
+| `ColumnFn` | emitter, private | `unsafe extern "C" fn(*const CellFrame)` |
+| `BlockFn` | JIT crate, private | `unsafe extern "C" fn(*const f32, *mut f32)` |
+
+- `CellLowering::compile` declares the signature of the column kernel with one pointer
+  parameter. It finalizes the module, reads the address and casts it to `ColumnFn`.
+- `BlockJit::compile` declares the signature of the block kernel with two pointer
+  parameters. It finalizes the module, reads the address and casts it to `BlockFn`.
+- `JitCode::new` is safe, because it does no cast and gives no access to the code. Safe code
+  gets the code of a module only as a raw address. A call of the code needs an unsafe cast
+  and a call of an unsafe function pointer. The author of that unsafe code keeps the
+  `JitCode` alive for the call.
+- `LoweredCell`, `CellKernel::call` and `BlockJit::fill` do not change. Each call site keeps
+  its `// SAFETY:` line for the buffers that it gives to the kernel.
+- `JitCode<F>` keeps `Send` from its fields and keeps its one `unsafe impl Sync`.
+
+The set of the public names does not change. The emitter has the same 14 items, and the JIT
+crate has `CellJit`, `BlockJit` and `JitScratch`. `JitCode::new` replaces `JitCode::finalize`.
+
+### Rejected shapes
+
+- **A `# Safety` section, an `#[allow]` or an `#[expect]` on `finalize`.** Each one keeps a
+  promise between two crates and hides the lint that found it.
+- **A typed block handle in the emitter.** The emitter then names `BlockFn` and casts to it,
+  but `block_jit.rs` declares the block signature and emits the body. The emitter cannot
+  prove a signature that a different crate declares.
+- **A safe function of the emitter that takes the count of the pointer parameters and gives a
+  typed handle.** Each kernel shape then needs one function pointer type in the emitter. The
+  emitter must change for each new kernel of a different crate.
+- **A `JitCode` without a type parameter that gives a raw address.** A raw pointer field
+  removes `Send`, so the type needs a second `unsafe impl`. For the column kernel, the cast
+  then goes to `cell_kernel.rs` in the JIT crate, away from the declaration of the signature.
+- **`finalize` that gives the `JitCode` and the address as a tuple.** The pair is not a pair
+  by nature.
+- **The call of the column kernel in the emitter.** The emitter is cold, and the call is on
+  the hot path. The hot code stays in the JIT crate.
+
+### The trial
+
+The trial ran on the real crates, on the work tree of C5 with this shape. Its base is commit
+`bc4709c55`. The four crates are the density crate, the JIT crate, the router crate and the
+generator crate.
+
+| Command | Result |
+|-|-|
+| `cargo clippy --all-targets -- -D warnings` on the four crates, with and without `--all-features` | no diagnostic |
+| `cargo nextest run` on the four crates | 209 tests, 209 passed |
+| `cargo nextest run` on the density crate and the router crate with `--config 'resolver.feature-unification="selected"'` | builds without `jit`; 90 tests, 90 passed |
+| `deslop-please --lang rust --target x86_64-unknown-linux-gnu --update-allow <file>`, at the base and on C5 with this shape | 156 entries and 156 entries, with no difference |
+| the same with `--all-features`, at the base and on C5 with this shape | 164 entries and 164 entries, with no difference |
+| `cargo run -p xtask -- lint-baseline` on C5 with this shape | 439 lint expectations and 156 findings, as at the base |
+
+The trial has these limits:
+
+- The lint gives no `field-leak` for the public fields of `LoweredCell` and of `CellFrame`,
+  which the JIT crate reads. The trial does not show whether the lint follows a read into a
+  second crate. C6 does not change these fields.
+- With `--all-features`, the `wide-directory` line of the density crate stays until C6.
+- Nobody ran a benchmark. The shape changes no call on the hot path: each cast runs one time,
+  in a compile. The section "Measurement after the split" measures the fill after C6.
 
 ## References
 
