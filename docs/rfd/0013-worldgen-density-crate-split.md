@@ -16,7 +16,8 @@ The author read the facts on commit `5cc46dea4`, and the revision after the obje
 answers to the second pass on commit `71028b3fd`. The third review pass read the code on commit
 `91f8a0939`. The author wrote the answers to the third pass on commit `0803e7e69`. The fourth
 review pass read the code on commit `6398df09c`. The author wrote the new ownership of the router
-scratch on the same commit.
+scratch on the same commit. The fifth review pass read the code on commit `834b6b782`, and the
+author wrote the answers on the same commit.
 
 ## Problem
 
@@ -100,17 +101,16 @@ The maintainer decided the following.
 8. `CellLattice` fills its rows in bulk through `fill_rows`, pins them through `pin`, and gives
    the hull of one row to the chain bound. The JIT path fills the lattice through
    `CellLattice::fill_jit`, which runs the cell kernel over the values of the lattice. `fill_all`
-   with a row check is not used. This answers objection 2 of the third review pass. The fourth
-   review pass changes the parameters of `fill_jit`, not its shape. Proposed: the method is
-   `fill_jit(cell, program, ws, seed)`. The lattice owns the `JitScratch`, so the method takes
-   no scratch.
+   with a row check is not used. This answers objection 2 of the third review pass.
 9. `ColumnSeeds` comes in C1, in `mcrs_minecraft_worldgen_density`, the crate that holds the
    router at that time. It is the one scratch of the column bound, and it replaces
    `ColumnBoundScratch`. C1 changes the generator and the tests to hold it, and the generator
    does not change its scratch twice. C4 moves `ColumnSeeds` to the router crate with the
-   router. This answers objection 3 of the third review pass. The fourth review pass removed
-   `RouterScratch` from this determination. Proposed: the `JitScratch` stays in
-   `Workspace::jit` until C4, because the `CellLattice` that owns it comes in C4.
+   router. This answers objection 3 of the third review pass.
+
+The fifth review pass moved each parameter list and each proposed detail out of determinations
+8 and 9. The section "Ownership changes" holds them. The maintainer confirms the two
+determinations again in this wording.
 
 These decisions were taken by the coordinating agent under the standing rules of the
 maintainer. They are not determinations of the maintainer:
@@ -167,7 +167,7 @@ in `crates/rules/worldgen/`, in the `rules` layer. Each crate stays `std`, becau
 | `mcrs_minecraft_worldgen_density_function` | cold | 13 | `noise`, `resource`, `registries`, `core`, `block_predicate`, `dimension`, `serde`, `serde_json`; `bevy_asset` and `bevy_reflect` behind `bevy` |
 | `mcrs_minecraft_worldgen_density` | hot | 15 | `density_function`, `noise`, `numeric`, `random`, `glam`, `thiserror` |
 | `mcrs_minecraft_worldgen_density_jit_emit` | cold | 15 | `density`, `noise`, `glam`, the five Cranelift crates |
-| `mcrs_minecraft_worldgen_density_jit` | cold build, hot run | 4 | `density_jit_emit`, `density`, `noise`, `glam`, Cranelift |
+| `mcrs_minecraft_worldgen_density_jit` | cold build, hot run | 5 | `density_jit_emit`, `density`, `noise`, `glam`, Cranelift |
 | `mcrs_minecraft_worldgen_density_router` | hot, per volume | 15 | `density`, `density_function`, `chunk`, `noise`, `numeric`, `random`, `resource`, `glam`, `tracing`, `thiserror`; `density_jit` and `density_jit_emit` behind `jit` |
 | `mcrs_minecraft_worldgen_aquifer` | hot, per point | 6 | `density_router`, `density`, `noise`, `numeric`, `chunk`, `glam` |
 
@@ -196,8 +196,8 @@ no other item of it. `DistanceMetric::compute` runs for each element and keeps i
 
 `program.rs` splits in three files:
 
-- `plan.rs` gets `Plan`, `SeededPlan`, `Seed`, `Program::{gather, seeded_plan, fill_seeded,
-  fill_gathered}` and `write_seed` (`program.rs:295–424`), and `impl Plan`
+- `plan.rs` gets `Plan`, `SeededPlan`, `Seed`, `Gather`, `Program::{gather, seeded_plan,
+  fill_seeded, fill_gathered}` and `write_seed` (`program.rs:295–424`), and `impl Plan`
   (`program.rs:1339–1442`).
 - `top_surface.rs` gets `Descent` and `Program::{fill_top_surface, find_top_surface,
   apply_fallback}` (`program.rs:722–914`).
@@ -208,15 +208,15 @@ no other item of it. `DistanceMetric::compute` runs for each element and keeps i
 `lane_emitter`, `node_graph`, `noise_plane`, `octave_kernel`, `pointwise`, `skip_guard` and
 `y_octave_table`, with `lib`.
 
-`mcrs_minecraft_worldgen_density_jit` holds `block_jit`, `cell_jit` and `jit_scratch`, with
-`lib`.
+`mcrs_minecraft_worldgen_density_jit` holds `block_jit`, `cell_jit`, `cell_kernel` and
+`jit_scratch`, with `lib`.
 
 ### Public names of each crate
 
 | Crate | Public names |
 |-|-|
 | `density_function` | `DensityFunctionHolder`, `ProtoDensityFunction` and its argument structs, `ProtoSpline`, `ValueRange`, `Either`, `Df`, `Functions`, `MAX_REASONABLE_NOISE_VALUE`, `NoiseSettings`, `Tiling`, `DistanceMetric`, `RouterFunctions`, `Aquifers`, `DebugFunction`, `NoiseGeneratorSettings`, the root indices, the key modules |
-| `density` | `Node`, `NodeId`, `Program`, `Workspace`, `EvalCount`, `ProgramShapeError`, `Bounds`, `node_bounds`, the parameter types of the nodes, `SamplerId`, and the 12 items of the section "Items that become public" |
+| `density` | `Node`, `NodeId`, `Program`, `Workspace`, `EvalCount`, `ProgramShapeError`, `Bounds`, `node_bounds`, the parameter types of the nodes, `SamplerId`, and the 13 items of the section "Items that become public" |
 | `density_jit_emit` | the 14 items of the section "Items that become public" |
 | `density_jit` | `CellJit`, `BlockJit`, `JitScratch` |
 | `density_router` | `NoiseRouter`, `RouterBuilder`, `RouterBlocks`, `RouterKey`, `RouterBuild`, `RowCountError`, `CompileError`, `CellBounds`, `CellLattice`, `ColumnSeeds`, `JitKernels`, `AquiferConfig`, `BetaTerrainNoises`, `BetaClimateNoises`, `CELL_BOUNDS_SLACK`, `sampled_range` |
@@ -296,8 +296,27 @@ standing rules. What each type holds is proposed from the code.
   `pub(crate)`.
 - **`ColumnBound`** is the plan of the column bound of one router. The router holds it and
   lends it by `&self` to each thread, so it owns no buffer. Proposed: it holds the `RouterKey`
-  of its router, the target, the gather of the frontier, the frontier, the seeded plans and one
-  `Lifetime` for each node. The `Lifetime` slice replaces the fields `terms` and `fixed`.
+  of its router, the target, the `Gather` of the frontier, the seeded plans and one `Lifetime`
+  for each node. The `Gather` owns the frontier, so the field `frontier` goes. The `Lifetime`
+  slice replaces the fields `terms` and `fixed`.
+
+  `ColumnBound::new` keeps the enum `Term` as a private type of the build
+  (`column_bound.rs:12–19`). The pass that makes the frontier also makes the lifetimes:
+
+  | `Term` | `Lifetime` |
+  |-|-|
+  | `Fixed` | `Fixed` with the bound of the node |
+  | `Exact`, in the frontier | `Seeded(k)`, where `k` is the index of the node in the frontier |
+  | `Exact`, outside the frontier | `Fixed(Interval::NAI)` |
+  | `Unused` | `Fixed(Interval::NAI)` |
+  | `Banded` | `Band` |
+  | `Varying` | `Evaluation` |
+
+  So only a frontier node is seeded. A node of the last two `Fixed` rows holds no interval,
+  as today: `first_air_row` copies `fixed` into the values, and `fixed` holds
+  `Interval::NAI` for such a node (`column_bound.rs:52`, `154–155`). `new` makes the gather
+  before the seeded plans, because `Program::seeded_plan` takes the `Gather`. The gather adds
+  its nodes above each input, so no plan of an input reads them.
 
   `ColumnBound` is the only caller of `ColumnSeeds`, and it gives its key to each call. So the
   router gives no key and reads no part of the scratch. Its methods:
@@ -305,8 +324,14 @@ standing rules. What each type holds is proposed from the code.
     search over the bands, as today (`column_bound.rs:130–199`);
   - `fill_inputs(program, ws, seeds, lattice)` gives its key and its seeded plans to
     `ColumnSeeds::fill_inputs`. Until C4, the last parameter is `volume` and `out: &mut [f32]`;
-  - `copy_row(seeds, node, volume, row)`, behind `jit`, finds the node in its frontier and calls
-    `ColumnSeeds::copy_row`. It replaces `seed_of`.
+  - `copy_row(seeds, node, volume, row)`, behind `jit`, finds the node through
+    `Gather::position` and calls `ColumnSeeds::copy_row`. It replaces `seed_of`.
+
+  `fill_inputs` and `copy_row` add only the key, the seeded plans and the frontier index to
+  the call. The other shape gives the `ColumnBound` to `ColumnSeeds` as a plan. The fifth
+  review pass tried it in a copy of the skeleton, and the lint reports a `module-cycle` and a
+  `tangle` of `column_bound` and `column_seeds`. So the two methods stay on `ColumnBound`, and
+  each edge between the two modules goes from `column_bound` to `column_seeds`.
 
   The private method `column` takes the index of the column in the plane and the two corners of
   the band. It has `self` and five parameters, so C1 removes its `expect` of
@@ -319,15 +344,18 @@ standing rules. What each type holds is proposed from the code.
   Each link is valid only for the link before it, so one type owns the chain. The
   `IntervalMemo` is a private field. Proposed: these methods are `pub(crate)`, and
   `ColumnBound` reads and writes no field of the type:
-  - `fill(key, program, ws, plane, gather, nodes)` sets the owner and the plane, sizes the
-    frontier values and the column bounds, and fills the values through
-    `Program::fill_gathered` (`column_bound.rs:147–153`, `158–159`). `bind` goes;
+  - `fill(key, program, ws, plane, gather)` sets the owner and the plane, and sizes the column
+    bounds. It sizes the frontier values through `Gather::reset_rows` and fills them through
+    `Program::fill_gathered` (`column_bound.rs:147–153`, `158–159`). `gather` is an `Option<&Gather>`: without one, the
+    values are empty and the scratch has no plane. `fill` starts a new band in the memo, so no
+    value of an earlier fill is valid after it. `bind` goes;
   - `next_band` clears the column bounds and starts a new band in the memo
     (`column_bound.rs:250–252`);
-  - `column(at, nodes, target, lifetimes, next_input, bound)` gives the bound of one column
+  - `column(at, target, lifetimes, next_input, bound)` gives the bound of one column
     (`column_bound.rs:311–328`). It gives the bound that it holds for the band. Without one, it
-    gives the frontier values of that column and the walk to `IntervalMemo::evaluate`, and it
-    keeps the result. `next_input` and `bound` are closures (`impl Fn`) of `ColumnBound`;
+    gives a `SeedColumn` of that column and the walk to `IntervalMemo::evaluate`, and it
+    keeps the result. `next_input` and `bound` are closures (`impl Fn`) of `ColumnBound`. The
+    method has `self` and five parameters;
   - `fill_inputs(key, program, ws, seeded, lattice)` fills the seeded plans from the plane,
     through `CellLattice::fill_rows` (`column_bound.rs:208–223`). It gives `false` when the key
     is not the owner. Until C4, it takes `volume` and `out: &mut [f32]` in place of the lattice,
@@ -341,18 +369,29 @@ standing rules. What each type holds is proposed from the code.
   owner. A user makes a `ColumnSeeds` only through `Default`, which allocates nothing.
 - **`IntervalMemo`** holds `values`, `stamps`, `stack`, `epoch` and `band`: the interval of each
   node, stamped for each band. It is `pub(crate)`, and only `ColumnSeeds` holds one.
-  `interval_memo.rs` defines the enum `Lifetime` of a node: fixed with its interval, seeded, one
-  band, or one evaluation. Proposed: the memo has two methods:
+  `interval_memo.rs` defines the enum `Lifetime` of a node: `Fixed` with its interval,
+  `Seeded` with the index of the node in the frontier, `Band`, or `Evaluation`. It also defines
+  `SeedColumn`, a read view of the frontier values of one column. `ColumnSeeds::column` makes
+  the view from its values, the count of columns and the index of the column. The view has no
+  type parameter, and it is not a `&dyn`. Proposed: the memo has two methods:
   - `next_band` starts a new band;
-  - `evaluate(target, lifetimes, seeds, next_input, bound)` sizes its buffers for the nodes,
-    writes each seed as an exact interval, starts a new epoch and runs the stack walk of
-    `ColumnBound::eval` (`column_bound.rs:338–371`). It gives `None` for a `NaN` seed. The memo
-    owns the test that a node is done, because that test reads the lifetime of the node, its
-    stamp, and the epoch or the band.
+  - `evaluate(target, lifetimes, seeds, next_input, bound)` gives `None` when the `SeedColumn`
+    holds a `NaN`. Then it sizes its buffers for the nodes, starts a new epoch and runs the
+    stack walk of `ColumnBound::eval` (`column_bound.rs:338–371`). The memo owns the test that
+    a node is done, because that test reads the lifetime of the node, its stamp, and the epoch
+    or the band.
+
+  The memo holds no value of a seeded node. The test that a node is done reads the seed of a
+  `Seeded(k)` node from the `SeedColumn`, as an exact interval. That read never gives "not
+  done": a view without the seed `k` gives `Interval::NAI`. So the loop that copies each seed
+  into the values goes (`column_bound.rs:317–323`), and only its `NaN` check stays, as a read
+  before the walk.
 
   `reset`, `column` and `seed` of the earlier revision go. A fixed node carries its interval in
-  its `Lifetime`, so the memo copies no fixed intervals. The stamps need no reset, because each
-  band and each evaluation starts above each earlier stamp.
+  its `Lifetime`, so the memo copies no fixed intervals. The memo needs no reset between two
+  columns or two routers. Each band and each evaluation starts above each earlier stamp, so
+  no `Band` or `Evaluation` node reads an old value. A `Fixed` or `Seeded` node reads no slot
+  of the memo.
 
   `next_input` gives the next input of a node that is not done, or `None` when its inputs are
   done. It holds the arm choice of `RangeChoice` and `IntervalSelect`
@@ -360,22 +399,18 @@ standing rules. What each type holds is proposed from the code.
 
   Both closures read the intervals of the inputs through `DoneIntervals`, a read view that
   `interval_memo.rs` defines. Its one method gives the interval of a node that is done, or
-  `None`. The view borrows the memo and the lifetimes. It has no type parameter, and it is not
-  a `&dyn`.
+  `None`. The view borrows the memo, the lifetimes and the `SeedColumn`. It has no type
+  parameter, and it is not a `&dyn`.
 
   `interval_memo.rs` names no item of `column_seeds.rs` or `column_bound.rs`. So each edge goes
   one way: from `column_bound` to `column_seeds`, and from `column_seeds` to `interval_memo`.
-
-  Unverified until C1: a seeded node outside the frontier keeps an old value in the memo. Today
-  it holds no interval. Proposed reason that this is safe: only a node that changes for each
-  column reads a seeded node, and each such input is in the frontier
-  (`column_bound.rs:90–109`). The tests of the column bound check it.
 - **`CellBounds`** loses `inputs` and `wrappers` in C4. Proposed: these methods move into it.
   Each is in `cell.rs` and names no item of `column_bound.rs`. So the edge from `column_bound`
   to `cell` stays the only edge between the two modules. The methods that take a `Program` are
   `pub(crate)`, so a user fills and pins only through the `NoiseRouter` methods.
-  - `seeded_plans(program, frontier)` makes one `SeededPlan` for each input. `ColumnBound::new`
-    takes the `CellBounds` in place of the inputs and calls it. This replaces `router.rs:212`.
+  - `seeded_plans(program, frontier)` makes one `SeededPlan` for each input. `frontier` is the
+    `Gather` of the frontier. `ColumnBound::new` takes the `CellBounds` in place of the inputs
+    and calls it. This replaces `router.rs:212`.
   - `reset_lattice(lattice, volume)` sets the volume and the width of a `CellLattice` and sizes
     its values. It allocates only when the lattice grows.
   - `fill_inputs(program, ws, volume, lattice)` resets a `CellLattice` and fills it with the
@@ -397,7 +432,8 @@ standing rules. What each type holds is proposed from the code.
   it. Each buffer of the `JitScratch` holds its data for each column of the lattice, so the
   lattice is the owner. A lattice that no kernel fills, such as a vein, keeps an empty
   `JitScratch`. The generator has two lattices that a kernel fills for each thread, and the
-  probe has one.
+  probe has one. Until C4, the `JitScratch` stays in `Workspace::jit`, because the
+  `CellLattice` comes in C4.
 
   The width is a private field that `CellBounds::reset_lattice` sets. Proposed: the router
   pins it by a copy, through `Workspace::pin_lattice` (`program.rs:1496–1508`). That method
@@ -430,11 +466,16 @@ standing rules. What each type holds is proposed from the code.
   - `row_hull(row, at)` gives the hull of one row over the cell at a corner, for
     `CellBounds::chain_bound`;
   - `fill_jit(cell, program, ws, seed)`, behind `density_router/jit`, runs the `CellJit` kernel
-    over the values. It lends its `JitScratch`, its volume and its values to `CellJit::fill`.
+    over the values. The lattice owns the `JitScratch`, so the method takes no scratch. It
+    lends its `JitScratch`, its volume and its values to `CellJit::fill`.
     `seed` is a closure (`impl Fn`) that fills the row of one horizontal input from the seeds,
     or gives `None`. The router makes it from `ColumnBound::copy_row`. The method replaces
     `fill_cell_inputs_jit`, `seed_jit_xz` and `fill_jit_xz` (`router.rs:364–453`).
     `cell_lattice.rs` then names `CellJit` and `JitScratch` of the JIT crate.
+
+    `CellLattice::fill_jit` and `CellJit::fill` are the seam between the router crate and the
+    JIT crate. The lattice and its `JitScratch` are on the router side. The kernels and their
+    gather are on the JIT side. No other call of the cell kernel crosses that boundary.
 
   The bodies of these functions and `interpolation_hull` move from `cell.rs` to
   `cell_lattice.rs`. `cell.rs` and `column_bound.rs` name `CellLattice`, and `cell_lattice.rs`
@@ -452,28 +493,67 @@ standing rules. What each type holds is proposed from the code.
   Proposed: `DensityJit` and `XzGather` go. The router holds an `Option<CellJit>` and an
   `Option<BlockJit>` behind `jit`, as it holds its `Option<ColumnBound>`. So no getter gives a
   kernel out.
-  - `CellJit` takes the gather and the nodes of its horizontal inputs from `XzGather`.
+  - `CellJit` holds its kernels, the `Gather` of its horizontal inputs and the geometry. The
+    `Gather` replaces `XzGather`. A `CellJit` without horizontal inputs holds no `Gather`.
     `CellJit::compile(program, targets, geometry)` takes `&mut Program`, because it adds that
     gather. It gives no kernel when the gather fails. Today that case gives a kernel that serves
-    no volume.
+    no volume. `JitKernels::cell_inputs` shows the result. The generator logs it
+    (`dimension_plan.rs:230–231`), and `tests/it/jit.rs:47` asserts it for each dimension.
   - `CellJit::fill(program, ws, scratch, volume, seed, out)` checks that the kernel serves the
-    volume, fills the horizontal inputs, runs each kernel and copies its rows into `out`.
+    volume, places the columns, fills the horizontal inputs, runs each kernel and copies its
+    rows into `out`. It does these steps in this order for one volume, so the `JitScratch`
+    holds the data of that volume when a kernel runs.
+  - `CellKernel` is one compiled kernel: the lowered code, its vertical inputs and the count
+    of the horizontal planes that the code reads. It is `pub(crate)` in `cell_kernel.rs`, and
+    its fields are private. `cell_jit.rs` and `jit_scratch.rs` both name it, so a file of its
+    own keeps each edge one way: from `cell_jit` to `jit_scratch`, and from both to
+    `cell_kernel`. Its methods:
+    - `holds(rows)` tells whether the padded rows of the kernel cover a row count;
+    - `call(xz, column_xz, scratch, out, groups)` sizes the two work buffers, makes the
+      `CellFrame`, calls the kernel and gives its padded rows. It takes the count of columns
+      from `column_xz`. It gives `None` when `xz` does not hold each plane that the code reads.
+      That check is the proof of the `unsafe` call (`cell_jit.rs:154–161`), so it stays beside
+      the call. It reads no parameter of a caller;
+    - `copy_rows(padded, rows, out)` copies the rows of each column from the padded rows.
   - `BlockJit::fill(program, ws, volume, out)` reads the corners through `Program::cell_corners`.
     It takes no `JitScratch`.
   - `JitScratch` holds `xz`, `scratch`, `out` and `column_xz`. Its methods are `pub(crate)` in
     the JIT crate, and `CellJit::fill` is their only caller:
-    - `fill_xz(program, ws, volume, gather, nodes, seed)` sizes the horizontal inputs and fills
-      each row through `seed`. When `seed` gives `None` for a row, it fills each row through
-      `Program::fill_gathered`;
-    - `place_columns` stays;
-    - `run(lowered, y_inputs, xz_count, columns, first_group, end_group)` sizes the buffers of
-      the kernel, makes the `CellFrame`, calls the kernel and gives its output rows.
+    - `place_columns(volume, geometry)` keeps the plane of the volume, clears the horizontal
+      inputs and writes the two positions of each column. So one method sets the count of
+      columns for one volume. `fill_xz` reads it from the plane, and `CellKernel::call` reads
+      it from the positions;
+    - `fill_xz(program, ws, gather, seed)` sizes the horizontal inputs through
+      `Gather::reset_rows` and fills one row for each node of the `Gather` through `seed`. When `seed` gives `None` for a row, it fills each row through
+      `Program::fill_gathered`. A `CellJit` without a `Gather` does not call it, so no call
+      can give nodes without a gather;
+    - `run(kernel, groups)` lends its four buffers to `CellKernel::call`. `groups` is a
+      `Range<usize>` of row groups.
 
     `xz_inputs`, `corners_mut`, `buffers` and the struct `KernelBuffers` go.
   - `NoiseRouter::compile_jit` compiles the block kernel first and the cell kernel second. So
     each read of the program comes before the gather, as today (`density_jit.rs:43–52`).
     `JitKernels` moves to `jit_kernels.rs` of the router, because the router makes it from its
     two kernels.
+- **`Gather`** is the value that `Program::gather` gives: the root of the gather and its
+  nodes, in the order of their rows. It replaces the pair of a `NodeId` and a slice that
+  `ColumnBound`, `XzGather` and `ClimatePlan` hold today, and that `fill_gathered` takes.
+  Proposed:
+  - `Program::gather(nodes)` gives `Option<Gather>`, and `None` for no node, as today
+    (`program.rs:295–296`);
+  - `Program::fill_gathered(ws, plane, gather, out)` keeps `out: &mut [f32]`, because
+    `NoiseRouter::fill_climate` fills a slice of its caller (`router.rs:280`,
+    `climate_plan.rs:25`);
+  - `Program::seeded_plan(target, given)` takes the `Gather`;
+  - `Gather::reset_rows(columns, out)` clears `out: &mut Vec<f32>` and sizes it to one row
+    for each node. `ColumnSeeds::fill` and `JitScratch::fill_xz` use it. So no caller
+    multiplies a count, and `Gather` gives no count. This follows the decision on counts
+    under the standing rules;
+  - `Gather::position(node)` gives the row of a node, and `Gather::iter()` gives each node in
+    row order. `Gather` gives no slice of its nodes.
+
+  `ClimatePlan` holds a `Gather` in place of its pair. It is no longer `Copy`, so
+  `NoiseRouter::fill_climate` reads it by reference.
 - **The corner buffer** of the block kernel moves into `Workspace`. This is a decision of the
   maintainer. `Program::cell_corners(ws, volume, target, cells)` fills it and gives
   `Option<&[f32]>`: the eight corners of each cell, or `None` (`program.rs:608–647`).
@@ -618,10 +698,11 @@ The section "Second review pass" gives the skeleton and its limits.
 
 ### Items that become public
 
-The router and JIT crates call 12 items of the evaluator that are `pub(crate)` today:
+The router and JIT crates call 13 items of the evaluator. 12 are `pub(crate)` today, and
+`Gather` is new in C1:
 
 - `Node::visit_inputs_mut`;
-- `drops_offset`, `SeededPlan` and `Seed`;
+- `drops_offset`, `SeededPlan`, `Seed` and `Gather`;
 - `Program::{with_roots, axes_of, gather, seeded_plan, fill_seeded, fill_gathered, cell_corners}`;
 - `Workspace::pin_lattice`.
 
@@ -731,9 +812,12 @@ needs `std`.
    and `top_surface`. Make `node/` flat. Replace `ColumnBoundScratch` with `ColumnSeeds`, which
    owns an `IntervalMemo`, with the methods of the section "Ownership changes". `ColumnBound`
    holds its `RouterKey` and writes no field of either type. Move the corner buffer into
-   `Workspace`. Merge `XzGather` into `CellJit`, delete `DensityJit`, add `jit_kernels.rs`, and
-   give `JitScratch` the methods `fill_xz` and `run`. The `JitScratch` stays in `Workspace::jit`
-   in C1. Change the generator (`lib.rs:39`, `380`, `439`) to hold a `ColumnSeeds`. No call of
+   `Workspace`. Add `Gather`. Merge `XzGather` into `CellJit`, delete `DensityJit`, add
+   `jit_kernels.rs` and `cell_kernel.rs`, and give `JitScratch` the methods `fill_xz` and
+   `run`. The `JitScratch` stays in `Workspace::jit` in C1: the router takes it out for the
+   call of `CellJit::fill` and puts it back, as today (`router.rs:374`, `383`). The commit
+   message states that `CellJit::compile` can give no kernel where it gave one that serves no
+   volume. Change the generator (`lib.rs:39`, `380`, `439`) to hold a `ColumnSeeds`. No call of
    the generator changes: `fill_cell_inputs` takes `&ColumnSeeds`, and `fill_final_density`
    keeps its signature. No crate outside this one names `JitKernels` or a JIT module. Change
    `tests/it/column_bound.rs` and `tests/it/jit.rs` of this crate.
@@ -763,14 +847,14 @@ needs `std`.
    `NoiseRouter::fill_nodes`, and remove baseline lines 97–98. Change the dependency of the
    aquifer crate to `density_router`. Add the column of the probe to
    `jit_cell_inputs_match_the_interpreter_bit_for_bit`. Move the beta fixtures.
-5. **C5, the JIT.** Move `block_jit`, `cell_jit` and `jit_scratch` to
+5. **C5, the JIT.** Move `block_jit`, `cell_jit`, `cell_kernel` and `jit_scratch` to
    `mcrs_minecraft_worldgen_density_jit`. The field of `CellLattice` that holds the
    `JitScratch` changes its crate path, and no caller changes.
 6. **C6, the emitter.** Move the Cranelift lowering to `mcrs_minecraft_worldgen_density_jit_emit`.
 
 The section "Features" gives the features of each interim state. With `--all-features`, the
-finding `field-leak` `Workspace::jit` stays until C4. It is not in the baseline, which uses the
-default features.
+finding `field-leak` `Workspace::jit` stays until C4. C4 removes `Workspace::jit`, and the
+finding goes with it.
 
 The target after C6 is zero lines of the density crates in the baseline. If the `tangle` line
 stays after C2, the work stops there, by determination 6. Nothing proves yet that the split adds
@@ -884,7 +968,7 @@ goes to the maintainer for a determination.
 
 ## Corrections to the approved map
 
-The code differs from the approved map in three points.
+The code differs from the approved map in four points.
 
 1. **The beta noises.** `compile.rs:2` and `compile.rs:1097–1120` read `BetaTerrainNoises` and
    `BetaClimateNoises` to make the noises `mcrs:beta/*`. So `beta.rs` cannot move above the
@@ -899,6 +983,9 @@ The code differs from the approved map in three points.
    when they are more than 7. So neither flat files nor one file end the tangle (objection 1).
    By determination 6, the recursion becomes open. The section "How the recursion is expressed"
    gives the shape, and C2 checks it.
+4. **The files of the JIT crate.** The approved map gives four files to
+   `mcrs_minecraft_worldgen_density_jit`. The fifth review pass adds `cell_kernel.rs`, because
+   `cell_jit.rs` and `jit_scratch.rs` both name `CellKernel`. The crate has five files.
 
 ## Options not chosen
 
@@ -1851,6 +1938,187 @@ The first commit that each answer changes:
 | 1 | C1 for `ColumnSeeds`; C4 for the `JitScratch` in `CellLattice` |
 | 2, 3, 5 | C1 |
 | 4 | C4 |
+
+## Fifth review pass
+
+The fifth review pass read the ownership of the fourth pass on commit `834b6b782`. It found two
+faults that block the work, and it named smaller changes. The author changed the design and
+ran each new shape in the skeleton. Nobody ran a benchmark, and nobody compiled the real crate
+with the new shape.
+
+### Objections of the fifth pass
+
+1. **A seeded node outside the frontier reads an old value.** In the skeleton of the fourth
+   pass, the test that a node is done gives the memo slot of a seeded node without a stamp
+   check, and nothing resets the memo. So such a node reads the value of an earlier column or
+   of an earlier router. Today it reads `Interval::NAI`, because each fill copies `fixed` into
+   the values. The pass adds: `Term` has five variants, `Lifetime` has four, and the text does
+   not say where `Unused` goes.
+
+   Answer: only a frontier node is seeded. `ColumnBound::new` makes the lifetimes in the pass
+   that makes the frontier. A frontier node gets `Seeded(k)`. An `Exact` node outside the
+   frontier and an `Unused` node get `Fixed(Interval::NAI)`, which is the value of today. The
+   table of `ColumnBound` in the section "Ownership changes" gives each `Term`. The test that
+   a node is done reads the seed `k` from the `SeedColumn` of the column. So the memo holds no
+   value of a seeded node, and the loop that copies the seeds goes. Its `NaN` check stays as
+   a read before the walk. `ColumnSeeds::column` loses its parameter `nodes`. The item "a
+   seeded node outside the frontier keeps an old value" of the fourth pass is closed: no such
+   node exists.
+
+2. **Three functions with seven parameters hide value types.**
+   - The gather root and its nodes go together through `ColumnSeeds::fill`,
+     `JitScratch::fill_xz`, `CellJit` and `ColumnBound`. A call with nodes and without a
+     gather fills the horizontal inputs with zeros.
+   - `JitScratch::run` takes two group indices, two counts that its own state holds, and two
+     parts of one kernel.
+   - `ColumnSeeds::column` takes the frontier only to copy the seeds.
+
+   Answer:
+   - `Gather` owns the root and the nodes. `Program::gather` gives `Option<Gather>`, and
+     `Program::fill_gathered` takes the `Gather`. `ColumnBound` and `CellJit` hold an
+     `Option<Gather>` in place of the pair, and `ClimatePlan` holds a `Gather`. `JitScratch::fill_xz` takes a
+     `&Gather`, and a `CellJit` without one does not call it. So no call can give nodes
+     without a gather.
+   - `JitScratch::run(kernel, groups)` takes a `&CellKernel` and a `Range<usize>`. The count
+     of columns comes from the state that `place_columns` writes. The count of horizontal
+     planes is a field of the `CellKernel`. `CellKernel` is a type with private fields and
+     methods in a file of its own, not only a parameter.
+   - `ColumnSeeds::column` has `self` and five parameters, by the answer to objection 1.
+
+   The pass proposed that the length check of the horizontal inputs goes. It stays, in
+   `CellKernel::call`. In the real crate the kernel is `unsafe` code that reads one slot of
+   each horizontal plane for each column (`cell_jit.rs:154–161`). The check is the proof of
+   that call. It now reads the state of the scratch and of the kernel, and no parameter of a
+   caller. When it fails, the fill takes the interpreter.
+
+   The pass proposed `Gather::len`. It is not added. `Gather::reset_rows` sizes the buffer
+   of a caller, and `SeedColumn` needs no count. So the decision on counts under the standing
+   rules holds for `Gather` too.
+
+3. **Smaller changes.** Each is applied.
+   - The parameter lists and the proposed details leave determinations 8 and 9. The section
+     "Ownership changes" holds them, and the maintainer confirms the two determinations again.
+   - `ColumnSeeds::fill` starts a new band itself.
+   - `CellLattice::fill_jit` and `CellJit::fill` have the name of the seam between the router
+     crate and the JIT crate.
+   - The pass asked for a trial of a second shape for `ColumnBound::fill_inputs`, in its two
+     forms, and `copy_row`: the router gives the `ColumnBound` to methods of `ColumnSeeds` as
+     a plan. The section "What the skeleton shows after the fifth pass" gives the result. The
+     two methods stay on `ColumnBound`.
+   - C1 states in its commit message that `CellJit::compile` can give no kernel.
+     `JitKernels::cell_inputs` shows that result, the generator logs it, and
+     `tests/it/jit.rs:47` asserts it.
+   - The section "Migration" now says that C4 removes `Workspace::jit` and its finding.
+   - The skeleton has a model of the C1 form of the JIT fill.
+
+### What the skeleton shows after the fifth pass
+
+The skeleton is a new copy of the one of the fourth pass, with the same six crates and one
+more crate, `c1`. It is not in the repository. It adds:
+
+- `Gather` in `ev`, with `reset_rows`, `position` and `iter`, and `Program::{gather,
+  seeded_plan, fill_gathered}` that use it;
+- `ColumnBound::new` with the passes of the real one: the reached nodes, the terms, the fixed
+  bounds, the needed nodes, and the frontier with the lifetimes;
+- `SeedColumn`, `Lifetime::Seeded(k)` and the new `IntervalMemo::evaluate`;
+- `CellKernel` in a file of its own, with private fields and the methods `compile`, `holds`,
+  `call` and `copy_rows`;
+- `JitScratch::{place_columns, fill_xz, run}` with their new parameters;
+- `c1`, one crate that holds the evaluator stub and the JIT files together. Its `Workspace`
+  holds the `JitScratch`, and its router takes the scratch out for the call of
+  `CellJit::fill` and puts it back.
+
+Two tests are in `rtr`:
+
+- `a_node_without_a_seed_holds_no_interval_after_another_plan_wrote_its_slot` runs one memo
+  with two plans. The first plan writes slot 0. In the second plan, node 0 is outside the
+  frontier. The test checks that node 0 holds `Interval::NAI`, and that each of two columns
+  reads its own seed. The same test on the memo of the fourth pass fails: node 0 reads the
+  value 7 of the first plan.
+- `only_a_frontier_node_is_seeded` checks the lifetimes that `ColumnBound::new` gives for a
+  program with an exact node outside the frontier and an unused node.
+
+Four functions have seven parameters with `self`, which is the limit of the lint:
+`ColumnBound::first_air_row`, `ColumnBound::band_is_air`, `ColumnSeeds::fill_inputs` in its C1
+form, and `CellJit::fill`. The list of the fourth pass did not name the first two.
+`ColumnSeeds::fill`, `ColumnSeeds::column`, `IntervalMemo::evaluate` and `CellKernel::call`
+have six. `JitScratch::fill_xz` has five, and `JitScratch::run` has three.
+
+No file has an `allow` or an `expect`. Each command ran at the root of the skeleton, with
+`deslop-please` 0.2.0 and the lint driver `lints/target/release/mcrs-lint-driver` of this
+repository.
+
+| Command | Result |
+|-|-|
+| `RUSTC_WORKSPACE_WRAPPER=<driver> cargo check --workspace --all-targets --config 'build.warnings="deny"'` | no diagnostic |
+| the same with `--features gen/jit,c1/jit` | no diagnostic |
+| `cargo nextest run --workspace --features gen/jit,c1/jit` | 2 tests, 2 passed |
+| `deslop-please --lang rust` | no finding in `rtr`, `jit`, `emit`, `gen` and `surf`; one `shallow-module` in the stub `ev` |
+| `deslop-please --lang rust --all-features` | the same |
+| control: `Gather` in a module of its own that keeps its root, with `position` and `iter` only | no `field-leak` |
+| the same control with a method `nodes` that gives `&[NodeId]`, read in `rtr` | `field-leak` `Gather::nodes`: 1 place in 1 module |
+| the same control with a second method that gives the root, read in the module of `Program` | no finding |
+| control: a method of `CellBounds` that gives `&[NodeId]` of its inputs, read in `surf` | `field-leak` `CellBounds::inputs`: 1 place in 1 module |
+| control: the same kind of method on the router of `c1`, read in a second module of `c1` | no finding |
+| trial: `ColumnSeeds::fill_inputs`, in its two forms, and `copy_row` take `&ColumnBound` as a plan | `module-cycle` of `column_bound` and `column_seeds`, and a `tangle` of `ColumnBound` and `ColumnSeeds` |
+
+The controls show one rule of the lint that the earlier passes did not state. The lint
+reports a `field-leak` only for a type that keeps one field or more. When code outside the
+`impl` of a type reads each of its fields, the lint gives no finding for that type. That code
+can be in the same module. Three results follow:
+
+- The lint cannot judge the `Gather` of the real crate. `Program::gather` and
+  `Program::fill_gathered` are in `plan.rs` with `Gather`, and they read both of its fields.
+  So the rule "`Gather` gives no slice of its nodes" has no guard from the lint, and C1 keeps
+  it by review.
+- The first shape of `CellKernel` had three `pub(crate)` fields and no method. The lint gave
+  no finding, and that result was no evidence. So `CellKernel` got private fields and the
+  methods above. The lint can judge that shape, and it gives no finding.
+- The stub `Workspace` of `c1` keeps no field, so the lint cannot report `Workspace::jit`
+  there. The real crate has that finding with `--all-features` until C4.
+
+The lint also gives no finding for a leak that the author put into `c1` on purpose. The
+author did not find the cause. So no result of `deslop-please` is evidence for `c1`. The
+evidence for `c1` is the lint driver only.
+
+Limits of the skeleton, beside the limits of the fourth pass:
+
+- `ColumnBound::new` has the passes of the real one over a stub of seven node kinds. It does
+  not have the two cases that give no plan (`column_bound.rs:41–43`, `73–82`).
+- `c1` shows that the C1 call of `CellJit::fill` compiles and passes the lint driver. It
+  takes the JIT files of the skeleton by path, and it has its own copy of the evaluator stub.
+- `JitScratch::run` makes one call that lends its four buffers to `CellKernel::call`. The
+  work needs the buffers of the scratch and the fields of the kernel, so one type lends to
+  the other. No caller gets a field back. The lint cannot tell such a call from a forward.
+
+### Unverified after the fifth pass
+
+- `CellJit::compile` gives no kernel when the gather of its horizontal inputs fails. No fill
+  changes its values. C1 states this change in its commit message.
+- `ColumnBound::new` makes the gather before the seeded plans. The author read the code: the
+  gather adds its nodes above each input, and the plan of an input reads no node above it
+  (`program.rs:295–340`). The tests of the column bound check it in C1.
+- `ClimatePlan` holds a `Gather`, and the unit test of `fill_gathered` (`program.rs:1975–1978`)
+  takes one. The skeleton has no climate plan. Nobody has built that change in the real crate.
+- Each lattice that a kernel fills keeps its own `JitScratch`. Nobody measured the memory. The
+  measurement after the split covers it.
+
+### What blocks implementation after the fifth pass
+
+The state stays `prediscussion`. No question is open. The maintainer confirms determinations
+8 and 9 in their new wording. The answers change the sections "Determination", "Crate map",
+"Ownership changes", "Items that become public", "Migration" and "Corrections to the approved
+map". So RFD 1 requires a new
+pass. It can be limited to this section and to the types `ColumnBound`, `ColumnSeeds`,
+`IntervalMemo`, `Gather`, `ClimatePlan`, `CellJit`, `CellKernel` and `JitScratch` of the
+section "Ownership changes".
+
+The first commit that each answer changes:
+
+| Objection | First commit |
+|-|-|
+| 1, 2 | C1 |
+| 3 | C1; C4 for the seam of `CellLattice::fill_jit` |
 
 ## References
 
