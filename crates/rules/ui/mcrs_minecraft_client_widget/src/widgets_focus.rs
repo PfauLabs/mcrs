@@ -20,6 +20,12 @@ pub(crate) enum FocusEntry {
     Browse,
 }
 
+#[derive(Clone, Copy)]
+enum RevealTarget {
+    Row(GuiRect),
+    Widget(GuiRect),
+}
+
 impl Widgets {
     pub fn focus_initial(
         &mut self,
@@ -387,21 +393,22 @@ impl Widgets {
         let Some(member) = self.member(widget) else {
             return;
         };
-        let offset = match &member.widget.kind {
+        let target = match &member.widget.kind {
             WidgetKind::WidgetList(list) => list
                 .row_rect(member.area.rect, member.row)
-                .map(|row| member.area.revealed_row(row.y, row.bottom(), keyboard)),
-            _ => Some(
-                member
-                    .area
-                    .revealed_widget(widget.rect.y, widget.rect.bottom(), keyboard),
-            ),
+                .map(RevealTarget::Row),
+            _ => Some(RevealTarget::Widget(widget.rect)),
         };
         let area = member.index;
-        if let Some(offset) = offset
+        if let Some(target) = target
             && let Some(area) = self.widgets.get_mut(area)
         {
-            area.kind.scroll(area.rect, |_| offset);
+            area.kind.scroll(area.rect, |scroll| match target {
+                RevealTarget::Row(row) => scroll.revealed_row(row.y, row.bottom(), keyboard),
+                RevealTarget::Widget(rect) => {
+                    scroll.revealed_widget(rect.y, rect.bottom(), keyboard)
+                }
+            });
         }
     }
 
