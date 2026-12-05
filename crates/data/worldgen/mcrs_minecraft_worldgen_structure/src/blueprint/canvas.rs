@@ -1,5 +1,6 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ops::RangeInclusive;
 
 use glam::IVec3;
 use mcrs_minecraft_core::{Axis, Direction, Mirror, Rotation, VERSION};
@@ -354,8 +355,13 @@ impl Canvas {
         });
     }
 
-    pub fn painted(&self) -> &HashMap<Pos, Cell> {
-        &self.world
+    pub fn void_air(&mut self, ys: RangeInclusive<i32>, kept: &[[i32; 3]]) {
+        let air = Cell::Exact(rules::block(Block::Air.location()));
+        for (&(x, y, z), cell) in &mut self.world {
+            if ys.contains(&y) && *cell == air && !kept.contains(&[x, y, z]) {
+                *cell = Cell::Void;
+            }
+        }
     }
 
     pub fn cells(&self) -> Result<BTreeMap<Pos, PaletteState>, BlueprintError> {

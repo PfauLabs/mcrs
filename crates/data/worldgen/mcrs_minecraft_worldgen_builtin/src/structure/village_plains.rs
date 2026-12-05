@@ -482,7 +482,7 @@ fn plains_animal_pen_1(c: &mut Canvas) {
     c.scatter(&S.short_grass, 1, &[[2, 2], [3, 3]]);
     c.spot([2, 0, 1], ANIMALS, GRASS);
     c.spot([3, 0, 4], TREES, GRASS);
-    open(c, 1..=7, &[]);
+    c.void_air(1..=7, &[]);
 }
 
 fn plains_animal_pen_2(c: &mut Canvas) {
@@ -496,7 +496,7 @@ fn plains_animal_pen_2(c: &mut Canvas) {
     c.place(&K.hay, 3, 1, 7);
     spots(c, ANIMALS, DIRT, &[[2, 0, 3], [4, 0, 7]]);
     c.spot([4, 0, 2], TREES, DIRT);
-    open(c, 1..=6, &[[4, 1, 1], [4, 1, 4], [5, 1, 4], [5, 1, 6]]);
+    c.void_air(1..=6, &[[4, 1, 1], [4, 1, 4], [5, 1, 4], [5, 1, 6]]);
 }
 
 fn animal_pen_3(c: &mut Canvas, v: Village) {
@@ -513,8 +513,8 @@ fn animal_pen_3(c: &mut Canvas, v: Village) {
     c.fill(&S.torch, 0, 2, [4, 6]);
     spots(c, ANIMALS, v.turf(), &[[2, 0, 5], [4, 0, 1], [5, 0, 5]]);
     decorations(c, v, v.turf(), &[[0, 0], [1, 10], [3, 7], [4, 3]]);
-    open(c, 0..=0, &[]);
-    open(c, 3..=5, &[]);
+    c.void_air(0..=0, &[]);
+    c.void_air(3..=5, &[]);
 }
 
 fn small_house_6(c: &mut Canvas, v: Village) {
@@ -614,7 +614,7 @@ fn small_house_8(c: &mut Canvas, v: Village) {
         [6, 1, 0],
         [7, 1, 0],
     ];
-    open(c, 0..=1, &kept);
+    c.void_air(0..=1, &kept);
 }
 
 fn medium_house_2(c: &mut Canvas, v: Village) {
@@ -723,7 +723,7 @@ fn plains_cartographer_1(c: &mut Canvas) {
     table(c, [3, 1, 2]);
     chest(c, [3, 1, 4], North, "village_cartographer");
     c.fill(&S.wall_torch, [1, 3, 7], 4, 3);
-    open(c, 0..=0, &[]);
+    c.void_air(0..=0, &[]);
 }
 
 fn plains_masons_house_1(c: &mut Canvas) {
@@ -794,7 +794,7 @@ fn plains_fisher_cottage_1(c: &mut Canvas) {
         c.barrel(at, Direction::Up);
     }
     c.fill(&S.wall_torch, [0, 6], 5, 5);
-    open(c, 0..=1, &[[10, 1, 1]]);
+    c.void_air(0..=1, &[[10, 1, 1]]);
 }
 
 fn plains_temple_3(c: &mut Canvas) {
@@ -890,7 +890,7 @@ fn small_house_5(c: &mut Canvas, v: Village) {
     }
     villagers(c, v, PLANKS, &[[3, 1, 2], [3, 1, 5]]);
     decorations(c, v, DIRT, &[[0, 1], [1, 7], [8, 3]]);
-    open(c, 0..=0, &[[8, 0, 7]]);
+    c.void_air(0..=0, &[[8, 0, 7]]);
 }
 
 fn plains_library_2(c: &mut Canvas) {
@@ -945,7 +945,7 @@ fn plains_library_2(c: &mut Canvas) {
     c.lectern([3, 1, 2], South);
     c.fill(&S.wall_torch, [3, 7], 2, 4);
     c.fill(&S.wall_torch, [5, 7], 6, 4);
-    open(c, 0..=0, &[]);
+    c.void_air(0..=0, &[]);
     c.void([7, 1, 8], [7, 1, 8]);
 }
 
@@ -994,7 +994,7 @@ fn big_house_1(c: &mut Canvas, v: Village) {
     c.place(&S.wall_torch, 4, 6, 5);
     villagers(c, v, COBBLE, &[[3, 0, 3], [3, 0, 8]]);
     villagers(c, v, PLANKS, &[[3, 4, 2], [3, 4, 8]]);
-    open(c, 0..=0, &[]);
+    c.void_air(0..=0, &[]);
 }
 
 fn plains_butcher_shop_1(c: &mut Canvas) {
@@ -1108,7 +1108,7 @@ fn butcher_shop_2(c: &mut Canvas, v: Village) {
     decorations(c, v, DIRT, &[[5, 6]]);
     decorations(c, v, v.turf(), &[[14, 0]]);
     if !v.zombie {
-        open(c, 0..=0, &[]);
+        c.void_air(0..=0, &[]);
     }
 }
 
@@ -1153,7 +1153,7 @@ fn stable_1(c: &mut Canvas, v: Village) {
     spots(c, CATS, GRASS, &[[edge, 0, edge], [edge, 0, 14]]);
     decorations(c, v, v.turf(), &[[6, 1], [0, 11], [0, 15]]);
     if !v.zombie {
-        open(c, 0..=0, &[]);
+        c.void_air(0..=0, &[]);
     }
 }
 
@@ -1271,7 +1271,7 @@ fn fletcher_house_1(c: &mut Canvas, v: Village) {
         c.fill(&S.wall_torch, 6, 4, [4, 6]);
     }
     decorations(c, v, DIRT, &[[1, 1]]);
-    open(c, 0..=0, &[]);
+    c.void_air(0..=0, &[]);
 }
 
 fn shepherds_house_1(c: &mut Canvas, v: Village) {
@@ -1322,7 +1322,7 @@ fn shepherds_house_1(c: &mut Canvas, v: Village) {
     c.place(&S.wall_torch, 6, 3, middle);
     c.spot([7, 0, 5], SHEEP, DIRT);
     decorations(c, v, DIRT, &[[0, 0], [8, 1]]);
-    open(c, 0..=0, &[]);
+    c.void_air(0..=0, &[]);
     c.void([3, 1, 12], [3, 1, 12]);
 }
 
@@ -1480,7 +1480,7 @@ fn medium_house_1(c: &mut Canvas, v: Village) {
     c.each(&S.wall_torch, &[[2, 4, 3], [6, 4, 8]]);
     villagers(c, v, PLANKS, &[[6, 1, 6], [4, 1, 7]]);
     decorations(c, v, DIRT, &[[10, 0]]);
-    open(c, 0..=0, &[]);
+    c.void_air(0..=0, &[]);
 }
 
 fn plains_weaponsmith_1(c: &mut Canvas) {
@@ -1767,7 +1767,7 @@ fn fountain_01(c: &mut Canvas, v: Village) {
     for y in 1..=3 {
         kept.extend([2, 3, 5, 6].map(|z| [0, y, z]));
     }
-    open(c, 1..=c.size()[1] - 1, &kept);
+    c.void_air(1..=c.size()[1] - 1, &kept);
 }
 
 fn meeting_point_1(c: &mut Canvas, v: Village) {
@@ -1790,7 +1790,7 @@ fn meeting_point_1(c: &mut Canvas, v: Village) {
         c.spot([1, 0, 6], IRON_GOLEM, PATH);
         villagers(c, v, PATH, &[[1, 0, 1], [1, 0, 8]]);
     }
-    open(c, 0..=6, &[]);
+    c.void_air(0..=6, &[]);
 }
 
 fn meeting_point_2(c: &mut Canvas, v: Village) {
@@ -1886,11 +1886,11 @@ fn meeting_point_3(c: &mut Canvas, v: Village) {
         c.walls(&S.grass, &S.grass, [4, 0, 4], [6, 0, 6]);
         c.place(&S.grass, 2, 0, 7);
         c.scatter(&S.path, 0, &[[1, 2], [2, 6]]);
-        open(c, 1..=8, &[]);
+        c.void_air(1..=8, &[]);
     } else {
         c.spot([2, 0, 7], IRON_GOLEM, GRASS);
         villagers(c, v, PATH, &[[1, 0, 2], [2, 0, 6]]);
-        open(c, 1..=8, &[[2, 1, 7], [2, 2, 7]]);
+        c.void_air(1..=8, &[[2, 1, 7], [2, 2, 7]]);
     }
 }
 

@@ -114,7 +114,6 @@ field-leak mcrs_minecraft_worldgen_generator::feature_program::Resolver::blocks
 field-leak mcrs_minecraft_worldgen_generator::feature_program::Resolver::climate
 field-leak mcrs_minecraft_worldgen_generator::feature_program::Resolver::world
 field-leak mcrs_minecraft_worldgen_generator::structures::index::StructureIndex::tables
-field-leak mcrs_minecraft_worldgen_structure::blueprint::canvas::Canvas::world
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::biome_sets
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::clay_bands
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::conditions

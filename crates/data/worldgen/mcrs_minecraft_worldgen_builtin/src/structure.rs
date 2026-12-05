@@ -207,20 +207,6 @@ impl Village {
     }
 }
 
-fn open(c: &mut Canvas, ys: std::ops::RangeInclusive<i32>, kept: &[[i32; 3]]) {
-    let air = block(AIR);
-    let absent: Vec<[i32; 3]> = c
-        .painted()
-        .iter()
-        .filter(|((_, y, _), cell)| ys.contains(y) && **cell == air)
-        .map(|(&(x, y, z), _)| [x, y, z])
-        .filter(|at| !kept.contains(at))
-        .collect();
-    for at in absent {
-        c.void(at, at);
-    }
-}
-
 fn spots(c: &mut Canvas, pool: &str, floor: &str, cells: &[[i32; 3]]) {
     for at in cells {
         c.spot(*at, pool, floor);

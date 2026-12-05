@@ -1463,7 +1463,7 @@ fn meeting_point_1(c: &mut Canvas, v: Village) {
     if v.zombie {
         let bare = [[6, 0], [9, 3], [11, 3], [2, 6], [5, 6], [7, 6], [11, 6]];
         c.scatter(&S.dirt, 0, &bare);
-        open(c, 1..=5, &[[3, 1, 3], [4, 1, 3], [5, 1, 3]]);
+        c.void_air(1..=5, &[[3, 1, 3], [4, 1, 3], [5, 1, 3]]);
     } else {
         villagers(c, v, PATH, &[[2, 0, 4], [7, 0, 2], [9, 0, 5]]);
         c.spot([6, 0, 4], IRON_GOLEM, PATH);
@@ -1523,7 +1523,7 @@ fn meeting_point_2(c: &mut Canvas, v: Village) {
         c.bell([4, 5, 4], "ceiling", North);
         villagers(c, v, PATH, &[[1, 1, 1], [0, 1, 3], [8, 1, 5]]);
         c.spot([1, 1, 8], IRON_GOLEM, GRASS);
-        open(c, 0..=1, &[[0, 1, 8], [6, 1, 8]]);
+        c.void_air(0..=1, &[[0, 1, 8], [6, 1, 8]]);
     }
 }
 
