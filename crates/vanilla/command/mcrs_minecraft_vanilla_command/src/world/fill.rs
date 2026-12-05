@@ -47,9 +47,9 @@ pub(crate) fn build(
         .requires(PermissionCheck::Require(CommandLevel::Gamemasters))
         .id()?;
     let from = registrar.arg(fill, "from", BlockPosArgument).id()?;
-    let to = registrar.arg(from, "to", BlockPosArgument).id()?;
+    let to = registrar.arg(from.node(), "to", BlockPosArgument).id()?;
     let block = registrar
-        .arg(to, "block", BlockStateArgument)
+        .arg(to.node(), "block", BlockStateArgument)
         .runs(Mode::Plain)
         .id()?;
     for (name, mode) in [
@@ -57,7 +57,7 @@ pub(crate) fn build(
         ("hollow", Mode::Hollow),
         ("replace", Mode::Plain),
     ] {
-        let _ = registrar.literal(block, name).runs(mode).id()?;
+        let _ = registrar.literal(block.node(), name).runs(mode).id()?;
     }
     Ok(FillCommand { from, to, block })
 }

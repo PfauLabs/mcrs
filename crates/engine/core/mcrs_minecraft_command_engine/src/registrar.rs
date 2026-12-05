@@ -2,7 +2,6 @@ use crate::command_set::CommandSet;
 use crate::handlers::HandlerKey;
 use mcrs_command::{ArgumentHandle, BuildError, ForkMode, GraphBuilder, NodeId};
 use mcrs_minecraft_command::PermissionCheck;
-use std::marker::PhantomData;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Handler {
@@ -69,19 +68,19 @@ pub struct CommandRegistrar<'a, S: CommandSet, B> {
 impl<'a, S: CommandSet, B: Copy + PartialEq> CommandRegistrar<'a, S, B> {
     pub fn literal<'r>(
         &'r mut self,
-        parent: impl Into<NodeId>,
+        parent: NodeId,
         name: &'r str,
-    ) -> NodeRef<'r, 'a, S, B, NodeId> {
-        NodeRef::new(self, parent.into(), name, None)
+    ) -> NodeRef<'r, 'a, S, B, LiteralNode> {
+        NodeRef::new(self, parent, name, LiteralNode)
     }
 
     pub fn arg<'r, T: Into<S::Argument>>(
         &'r mut self,
-        parent: impl Into<NodeId>,
+        parent: NodeId,
         name: &'r str,
         argument: T,
-    ) -> NodeRef<'r, 'a, S, B, ArgumentHandle<T>> {
-        NodeRef::new(self, parent.into(), name, Some(argument.into()))
+    ) -> NodeRef<'r, 'a, S, B, ArgumentNode<T>> {
+        NodeRef::new(self, parent, name, ArgumentNode(argument))
     }
 
     fn handler(&mut self, branch: B, table: Table, world: HandlerWorld) -> Option<Handler> {
@@ -124,38 +123,90 @@ struct Modifier<B> {
     mode: ForkMode,
 }
 
+pub struct LiteralNode;
+
+pub struct ArgumentNode<T>(T);
+
+pub trait Placement<S: CommandSet> {
+    type Handle: Copy;
+
+    fn add(
+        self,
+        builder: &mut GraphBuilder<S::Argument, PermissionCheck, Handler>,
+        parent: NodeId,
+        name: &str,
+        check: PermissionCheck,
+    ) -> Result<Self::Handle, BuildError>;
+
+    fn node(handle: Self::Handle) -> NodeId;
+}
+
+impl<S: CommandSet> Placement<S> for LiteralNode {
+    type Handle = NodeId;
+
+    fn add(
+        self,
+        builder: &mut GraphBuilder<S::Argument, PermissionCheck, Handler>,
+        parent: NodeId,
+        name: &str,
+        check: PermissionCheck,
+    ) -> Result<NodeId, BuildError> {
+        builder.literal(parent, name, check)
+    }
+
+    fn node(handle: NodeId) -> NodeId {
+        handle
+    }
+}
+
+impl<S: CommandSet, T: Into<S::Argument>> Placement<S> for ArgumentNode<T> {
+    type Handle = ArgumentHandle<T>;
+
+    fn add(
+        self,
+        builder: &mut GraphBuilder<S::Argument, PermissionCheck, Handler>,
+        parent: NodeId,
+        name: &str,
+        check: PermissionCheck,
+    ) -> Result<ArgumentHandle<T>, BuildError> {
+        builder.argument(parent, name, self.0, check)
+    }
+
+    fn node(handle: ArgumentHandle<T>) -> NodeId {
+        handle.node()
+    }
+}
+
 #[must_use]
-pub struct NodeRef<'r, 'a, S: CommandSet, B, K> {
+pub struct NodeRef<'r, 'a, S: CommandSet, B, P> {
     registrar: &'r mut CommandRegistrar<'a, S, B>,
     parent: NodeId,
     name: &'r str,
-    argument: Option<S::Argument>,
+    placement: P,
     check: PermissionCheck,
     branch: Option<B>,
     redirect: Option<NodeId>,
     modifier: Option<Modifier<B>>,
     world: HandlerWorld,
-    handle: PhantomData<fn() -> K>,
 }
 
-impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, K: From<NodeId>> NodeRef<'r, 'a, S, B, K> {
+impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, P: Placement<S>> NodeRef<'r, 'a, S, B, P> {
     fn new(
         registrar: &'r mut CommandRegistrar<'a, S, B>,
         parent: NodeId,
         name: &'r str,
-        argument: Option<S::Argument>,
+        placement: P,
     ) -> Self {
         Self {
             registrar,
             parent,
             name,
-            argument,
+            placement,
             check: PermissionCheck::AlwaysPass,
             branch: None,
             redirect: None,
             modifier: None,
             world: HandlerWorld::SourceDimension,
-            handle: PhantomData,
         }
     }
 
@@ -169,13 +220,13 @@ impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, K: From<NodeId>> NodeRef<'r, 'a
         self
     }
 
-    pub fn redirect(mut self, target: impl Into<NodeId>) -> Self {
-        self.redirect = Some(target.into());
+    pub fn redirect(mut self, target: NodeId) -> Self {
+        self.redirect = Some(target);
         self
     }
 
-    pub fn modify(mut self, target: impl Into<NodeId>, branch: B) -> Self {
-        self.redirect = Some(target.into());
+    pub fn modify(mut self, target: NodeId, branch: B) -> Self {
+        self.redirect = Some(target);
         self.modifier = Some(Modifier {
             branch,
             mode: ForkMode::Single,
@@ -183,8 +234,8 @@ impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, K: From<NodeId>> NodeRef<'r, 'a
         self
     }
 
-    pub fn fork(mut self, target: impl Into<NodeId>, branch: B) -> Self {
-        self.redirect = Some(target.into());
+    pub fn fork(mut self, target: NodeId, branch: B) -> Self {
+        self.redirect = Some(target);
         self.modifier = Some(Modifier {
             branch,
             mode: ForkMode::Fork,
@@ -197,15 +248,13 @@ impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, K: From<NodeId>> NodeRef<'r, 'a
         self
     }
 
-    pub fn id(self) -> Result<K, BuildError> {
+    pub fn id(self) -> Result<P::Handle, BuildError> {
         let registrar = self.registrar;
         let builder = &mut *registrar.builder;
-        let node = match self.argument {
-            Some(argument) => builder
-                .argument(self.parent, self.name, argument, self.check)
-                .map(ArgumentHandle::node),
-            None => builder.literal(self.parent, self.name, self.check),
-        }?;
+        let handle = self
+            .placement
+            .add(builder, self.parent, self.name, self.check)?;
+        let node = P::node(handle);
         if let Some(branch) = self.branch {
             let handler = registrar
                 .handler(branch, Table::Run, self.world)
@@ -221,6 +270,6 @@ impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, K: From<NodeId>> NodeRef<'r, 'a
                 .ok_or(BuildError::TooManyNodes)?;
             registrar.builder.modifies(node, handler, mode)?;
         }
-        Ok(K::from(node))
+        Ok(handle)
     }
 }

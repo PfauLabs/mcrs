@@ -56,19 +56,22 @@ pub(crate) fn build(
         .id()?;
     let attribute = registrar
         .arg(
-            target,
+            target.node(),
             "attribute",
             ResourceArgument {
                 registry: rl!("minecraft:attribute"),
             },
         )
         .id()?;
-    let get = registrar.literal(attribute, "get").runs(Branch::Get).id()?;
+    let get = registrar
+        .literal(attribute.node(), "get")
+        .runs(Branch::Get)
+        .id()?;
     let scale = registrar
         .arg(get, "scale", DoubleArgument::ANY)
         .runs(Branch::Get)
         .id()?;
-    let base = registrar.literal(attribute, "base").id()?;
+    let base = registrar.literal(attribute.node(), "base").id()?;
     let set = registrar.literal(base, "set").id()?;
     let value = registrar
         .arg(set, "value", DoubleArgument::ANY)

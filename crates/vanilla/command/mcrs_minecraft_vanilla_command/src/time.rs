@@ -111,7 +111,7 @@ fn subtree(
         .runs(runs(Action::QueryTimeline))
         .id()?;
     let _ = registrar
-        .literal(timeline, "repetition")
+        .literal(timeline.node(), "repetition")
         .runs(runs(Action::QueryRepetition))
         .id()?;
     Ok(Subtree {

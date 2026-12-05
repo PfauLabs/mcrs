@@ -77,11 +77,11 @@ fn arguments<T: Copy + Into<VanillaArgument>>(
 ) -> Result<Arguments<T>, BuildError> {
     let target = registrar.arg(parent, "target", argument).runs(form).id()?;
     let path = registrar
-        .arg(target, "path", NbtPathArgument)
+        .arg(target.node(), "path", NbtPathArgument)
         .runs(form)
         .id()?;
     let scale = registrar
-        .arg(path, "scale", DoubleArgument::ANY)
+        .arg(path.node(), "scale", DoubleArgument::ANY)
         .runs(form)
         .id()?;
     Ok(Arguments {

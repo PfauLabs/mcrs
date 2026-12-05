@@ -95,16 +95,16 @@ pub(crate) fn build(
         .arg(teleport, "targets", EntityArgument::ENTITIES)
         .id()?;
     let target_location = registrar
-        .arg(targets, "location", Vec3Argument)
+        .arg(targets.node(), "location", Vec3Argument)
         .runs(Branch::TargetsToLocation)
         .in_any_world()
         .id()?;
     let rotation = registrar
-        .arg(target_location, "rotation", RotationArgument)
+        .arg(target_location.node(), "rotation", RotationArgument)
         .runs(Branch::TargetsToLocationRotated)
         .in_any_world()
         .id()?;
-    let facing = registrar.literal(target_location, "facing").id()?;
+    let facing = registrar.literal(target_location.node(), "facing").id()?;
     let entity = registrar.literal(facing, "entity").id()?;
     let facing_entity = registrar
         .arg(entity, "facingEntity", EntityArgument::ONE_ENTITY)
@@ -112,7 +112,7 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let facing_anchor = registrar
-        .arg(facing_entity, "facingAnchor", EntityAnchorArgument)
+        .arg(facing_entity.node(), "facingAnchor", EntityAnchorArgument)
         .runs(Branch::TargetsFacingEntity)
         .in_any_world()
         .id()?;
@@ -122,7 +122,7 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let target_destination = registrar
-        .arg(targets, "destination", EntityArgument::ONE_ENTITY)
+        .arg(targets.node(), "destination", EntityArgument::ONE_ENTITY)
         .runs(Branch::TargetsToEntity)
         .in_any_world()
         .id()?;

@@ -46,7 +46,7 @@ pub(crate) fn build(
         .runs(Branch::Add)
         .id()?;
     let add_to = registrar
-        .arg(add_from, "to", ColumnPosArgument)
+        .arg(add_from.node(), "to", ColumnPosArgument)
         .runs(Branch::Add)
         .id()?;
     let remove = registrar.literal(forceload, "remove").id()?;
@@ -55,7 +55,7 @@ pub(crate) fn build(
         .runs(Branch::Remove)
         .id()?;
     let remove_to = registrar
-        .arg(remove_from, "to", ColumnPosArgument)
+        .arg(remove_from.node(), "to", ColumnPosArgument)
         .runs(Branch::Remove)
         .id()?;
     let _ = registrar

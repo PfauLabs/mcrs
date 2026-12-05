@@ -36,7 +36,7 @@ pub(crate) fn build(
         .id()?;
     let amount = registrar
         .arg(
-            target,
+            target.node(),
             "amount",
             FloatArgument {
                 min: 0.0,
@@ -47,7 +47,7 @@ pub(crate) fn build(
         .id()?;
     let damage_type = registrar
         .arg(
-            amount,
+            amount.node(),
             "damageType",
             ResourceArgument {
                 registry: DAMAGE_TYPE,

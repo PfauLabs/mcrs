@@ -13,21 +13,6 @@ impl<T> ArgumentHandle<T> {
     }
 }
 
-impl<T> From<NodeId> for ArgumentHandle<T> {
-    fn from(node: NodeId) -> Self {
-        Self {
-            node,
-            argument: PhantomData,
-        }
-    }
-}
-
-impl<T> From<ArgumentHandle<T>> for NodeId {
-    fn from(arg: ArgumentHandle<T>) -> Self {
-        arg.node
-    }
-}
-
 impl<T> Clone for ArgumentHandle<T> {
     fn clone(&self) -> Self {
         *self

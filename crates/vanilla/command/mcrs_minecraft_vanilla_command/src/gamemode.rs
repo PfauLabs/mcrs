@@ -37,7 +37,7 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let target = registrar
-        .arg(mode, "target", EntityArgument::PLAYERS)
+        .arg(mode.node(), "target", EntityArgument::PLAYERS)
         .runs(())
         .in_any_world()
         .id()?;

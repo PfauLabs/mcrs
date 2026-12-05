@@ -119,7 +119,7 @@ fn conditions(
     let block = registrar.literal(parent, "block").id()?;
     let block_pos = registrar.arg(block, "pos", BlockPosArgument).id()?;
     let block = registrar
-        .arg(block_pos, "block", BlockPredicateArgument)
+        .arg(block_pos.node(), "block", BlockPredicateArgument)
         .runs(branch(Test::Block))
         .fork(execute, branch(Test::Block))
         .id()?;
@@ -212,7 +212,7 @@ fn facing(
         .arg(entity, "targets", EntityArgument::ENTITIES)
         .id()?;
     let anchor = registrar
-        .arg(targets, "anchor", EntityAnchorArgument)
+        .arg(targets.node(), "anchor", EntityAnchorArgument)
         .fork(execute, Branch::FacingEntity)
         .in_any_world()
         .id()?;

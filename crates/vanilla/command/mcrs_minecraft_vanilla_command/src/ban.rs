@@ -42,7 +42,7 @@ pub(crate) fn build(
         .runs(Branch::Ban)
         .id()?;
     let reason = registrar
-        .arg(ban, "reason", StringArgument::Greedy)
+        .arg(ban.node(), "reason", StringArgument::Greedy)
         .runs(Branch::BanWithReason)
         .id()?;
     let pardon = registrar

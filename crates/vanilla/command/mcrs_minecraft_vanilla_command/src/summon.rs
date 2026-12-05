@@ -61,9 +61,12 @@ pub(crate) fn build(
         )
         .runs(())
         .id()?;
-    let pos = registrar.arg(entity, "pos", Vec3Argument).runs(()).id()?;
+    let pos = registrar
+        .arg(entity.node(), "pos", Vec3Argument)
+        .runs(())
+        .id()?;
     let nbt = registrar
-        .arg(pos, "nbt", NbtCompoundArgument)
+        .arg(pos.node(), "nbt", NbtCompoundArgument)
         .runs(())
         .id()?;
     Ok(SummonCommand { entity, pos, nbt })
