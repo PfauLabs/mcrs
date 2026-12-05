@@ -7,8 +7,8 @@ use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
-use crate::tests::write::{Named, assert_same_chunk, root};
-use crate::{ChunkStatus, PaletteNames, RetroGen, parse_chunk, write_chunk};
+use crate::write::{Named, assert_same_chunk, root};
+use mcrs_minecraft_anvil::{ChunkStatus, PaletteNames, RetroGen, parse_chunk, write_chunk};
 
 static FULL: LazyLock<Vec<u8>> =
     LazyLock::new(|| fixture("vanilla_chunk").file("chunk_full.nbt").bytes());
@@ -36,7 +36,7 @@ fn biome(loaded: &Named, name: &str) -> u8 {
     loaded.biomes.intern(name, std::iter::empty()).unwrap()
 }
 
-fn section(loaded: &Named, y: i8) -> &crate::Section {
+fn section(loaded: &Named, y: i8) -> &mcrs_minecraft_anvil::Section {
     loaded.chunk.sections.iter().find(|s| s.y == y).unwrap()
 }
 

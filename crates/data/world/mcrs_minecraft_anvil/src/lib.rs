@@ -31,11 +31,6 @@ mod unforced;
 mod write;
 mod written_batch;
 
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod vanilla_files;
-
 pub use atomic::write_atomic;
 pub use chunk::{Chunk, ChunkDecodeReport, LIGHT_BYTES, Light, Section, parse as parse_chunk};
 pub use chunk_read::ChunkRead;

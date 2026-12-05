@@ -509,6 +509,31 @@ mod tests {
     }
 
     #[test]
+    fn an_in_place_write_to_an_opened_file_holds_only_the_header() {
+        let dir = temp_dir("inplace_held");
+        let path = dir.join("r.0.0.mca");
+        let (first, second) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
+        let mut created = RegionFile::create(RegionPos::new(0, 0), &path);
+        for (pos, seed) in [(first, 1), (second, 2)] {
+            created
+                .write_record(pos, &deflated(&noise(6_000, seed)), SynchronousWrites::On)
+                .unwrap();
+        }
+
+        let mut region = RegionFile::open(&path).unwrap();
+        region
+            .write_record(first, &deflated(&noise(5_000, 3)), SynchronousWrites::On)
+            .unwrap();
+        assert_eq!(region.bytes_held(), 2 * SECTOR_BYTES);
+
+        let reopened = RegionFile::open(&path).unwrap();
+        assert_eq!(reopened.bytes_held(), 2 * SECTOR_BYTES);
+        assert_eq!(reopened.read_nbt(first).unwrap(), Some(noise(5_000, 3)));
+        assert_eq!(reopened.read_nbt(second).unwrap(), Some(noise(6_000, 2)));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn a_record_takes_the_first_free_run_and_reuses_sectors_freed_by_a_header() {
         let dir = temp_dir("first-fit");
         let path = dir.join("r.0.0.mca");

@@ -24,6 +24,7 @@ flate2.workspace = true
 lz4-java-wrc = "0.2.0"
 
 [dev-dependencies]
+mcrs_minecraft_anvil = { workspace = true, features = ["bench-helpers"] }
 criterion = { workspace = true }
 mcrs_minecraft_fixtures.workspace = true
 
