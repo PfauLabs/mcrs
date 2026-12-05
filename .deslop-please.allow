@@ -21,10 +21,6 @@ field-leak mcrs_minecraft_model::atlas::SpriteRegistry::table
 field-leak mcrs_minecraft_model::block_entity_model::BlockEntityModels::errors
 field-leak mcrs_minecraft_model_file::model_resolver::ModelResolver::errors
 field-leak mcrs_minecraft_nbt::deserializer::NbtReadHelper::reader
-field-leak mcrs_minecraft_probe::run::Clients::early_terminals
-field-leak mcrs_minecraft_probe::run::Clients::packet_evidence
-field-leak mcrs_minecraft_probe::run::Clients::sink
-field-leak mcrs_minecraft_probe::run::Clients::step_start
 field-leak mcrs_minecraft_protocol::decode::PacketDecoder::threshold
 field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
 field-leak mcrs_minecraft_protocol::frame::Deflate::scratch
@@ -85,7 +81,6 @@ module-cycle mcrs_minecraft_physics::open_air,mcrs_minecraft_physics::tick_entit
 module-cycle mcrs_minecraft_physics::push_out,mcrs_minecraft_physics::tick_player
 module-cycle mcrs_minecraft_predicate::baked_location_predicate,mcrs_minecraft_predicate::location_predicate
 module-cycle mcrs_minecraft_predicate::entity_predicate,mcrs_minecraft_predicate::player_predicate,mcrs_minecraft_predicate::type_specific_predicate
-module-cycle mcrs_minecraft_probe::client,mcrs_minecraft_probe::run,mcrs_minecraft_probe::scenario,mcrs_minecraft_probe::trace
 module-cycle mcrs_minecraft_registries::declaration,mcrs_minecraft_registries::registries
 module-cycle mcrs_minecraft_registries::load,mcrs_minecraft_registries::tag_file
 module-cycle mcrs_minecraft_registries::refs,mcrs_minecraft_registries::registry,mcrs_minecraft_registries::tags,mcrs_minecraft_registries::wire

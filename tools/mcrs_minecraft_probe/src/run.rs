@@ -3,7 +3,7 @@ use crate::swing::CapturedSwing;
 use crate::{
     Action, AnimateObserved, ChatMessage, Checkpoint, CommandTree, ConnectionState, Direction,
     Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PacketKind, PacketObserved,
-    Scenario, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion,
+    Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion,
 };
 use anyhow::Context;
 use mcrs_minecraft_core::VERSION;
@@ -123,18 +123,6 @@ impl SettleClock for LiveClock<'_> {
     }
 }
 
-pub(crate) fn is_sequence_step(action: &Action) -> bool {
-    order_of(action).is_some()
-        || matches!(
-            action,
-            Action::Wait { .. }
-                | Action::Console { .. }
-                | Action::AwaitPacket { .. }
-                | Action::AdvanceTicks { .. }
-                | Action::AwaitPlayerTicks { .. }
-        )
-}
-
 pub async fn run<H: Host>(
     scenario: &Scenario,
     address: SocketAddr,
@@ -142,7 +130,7 @@ pub async fn run<H: Host>(
     host: &mut H,
 ) -> anyhow::Result<Trace> {
     let tracks_pose =
-        client::needs_world_acks(&scenario.observe) || crate::scenario::needs_pose(&scenario.steps);
+        scenario.observe.needs_world_acks() || crate::scenario::needs_pose(&scenario.steps);
     let mut clients = Clients::new(
         tracks_pose,
         collect_players(scenario),
@@ -151,72 +139,7 @@ pub async fn run<H: Host>(
     );
     let mut steps = Vec::with_capacity(scenario.steps.len());
     for step in &scenario.steps {
-        clients.step_start = time::Instant::now();
-        clients.packet_evidence.clear();
-        clients.early_terminals.clear();
-        clients.sink.packet_sample_start =
-            (scenario.observe.packet_order && step.packet_order).then_some(clients.step_start);
-        let observed = clients
-            .act(&step.action, address, host)
-            .await
-            .with_context(|| format!("step {}", step.id))?;
-        let player_bans = if step.read_player_bans {
-            let mut bans = host.read_player_bans()?;
-            bans.sort_by(|left, right| left.name.cmp(&right.name));
-            Some(bans)
-        } else {
-            None
-        };
-        let player_file = match &step.read_player_file {
-            Some(read) => {
-                let file = host.read_player_file(&read.client).with_context(|| {
-                    format!("step {}: the player file of {}", step.id, read.client)
-                })?;
-                let fields = read
-                    .fields
-                    .iter()
-                    .map(|field| {
-                        (
-                            field.clone(),
-                            file.get(field).map(mcrs_minecraft_snbt::write),
-                        )
-                    })
-                    .collect();
-                Some(fields)
-            }
-            None => None,
-        };
-        let menu = mem::take(&mut clients.sink.menu);
-        let sounds = mem::take(&mut clients.sink.sounds);
-        let trees = mem::take(&mut clients.sink.trees);
-        let captured_swings = mem::take(&mut clients.sink.swings);
-        let swing_bytes = scenario
-            .observe
-            .swing
-            .then(|| compute_swing_bytes(&captured_swings))
-            .flatten();
-        let swings: Vec<SwingObserved> = captured_swings
-            .into_iter()
-            .map(|entry| entry.observed)
-            .collect();
-        let animates = mem::take(&mut clients.sink.animates);
-        let packets = mem::take(&mut clients.sink.packets);
-        let mut step_trace = StepTrace {
-            id: step.id.clone(),
-            observed,
-            player_bans,
-            inventory: scenario.observe.inventory.then_some(menu),
-            sounds: scenario.observe.sound.then_some(sounds),
-            command_trees: (!scenario.observe.commands.is_empty()).then_some(trees),
-            swings: scenario.observe.swing.then_some(swings),
-            swing_bytes,
-            animates: scenario.observe.animate.then_some(animates),
-            packets: (scenario.observe.packet_order && step.packet_order).then_some(packets),
-            checkpoints: mem::take(&mut clients.sink.checkpoints),
-            player_file,
-        };
-        step_trace.normalize_per_client();
-        steps.push(step_trace);
+        steps.push(clients.step(step, &scenario.observe, address, host).await?);
     }
     Ok(Trace {
         version: TraceVersion {
@@ -260,6 +183,80 @@ pub(crate) fn compute_swing_bytes(captured: &[CapturedSwing]) -> Option<SwingWir
 }
 
 impl Clients {
+    async fn step<H: Host>(
+        &mut self,
+        step: &Step,
+        observe: &Observe,
+        address: SocketAddr,
+        host: &mut H,
+    ) -> anyhow::Result<StepTrace> {
+        self.step_start = time::Instant::now();
+        self.packet_evidence.clear();
+        self.early_terminals.clear();
+        self.sink.packet_sample_start =
+            (observe.packet_order && step.packet_order).then_some(self.step_start);
+        let observed = self
+            .act(&step.action, address, host)
+            .await
+            .with_context(|| format!("step {}", step.id))?;
+        let player_bans = if step.read_player_bans {
+            let mut bans = host.read_player_bans()?;
+            bans.sort_by(|left, right| left.name.cmp(&right.name));
+            Some(bans)
+        } else {
+            None
+        };
+        let player_file = match &step.read_player_file {
+            Some(read) => {
+                let file = host.read_player_file(&read.client).with_context(|| {
+                    format!("step {}: the player file of {}", step.id, read.client)
+                })?;
+                let fields = read
+                    .fields
+                    .iter()
+                    .map(|field| {
+                        (
+                            field.clone(),
+                            file.get(field).map(mcrs_minecraft_snbt::write),
+                        )
+                    })
+                    .collect();
+                Some(fields)
+            }
+            None => None,
+        };
+        let menu = mem::take(&mut self.sink.menu);
+        let sounds = mem::take(&mut self.sink.sounds);
+        let trees = mem::take(&mut self.sink.trees);
+        let captured_swings = mem::take(&mut self.sink.swings);
+        let swing_bytes = observe
+            .swing
+            .then(|| compute_swing_bytes(&captured_swings))
+            .flatten();
+        let swings: Vec<SwingObserved> = captured_swings
+            .into_iter()
+            .map(|entry| entry.observed)
+            .collect();
+        let animates = mem::take(&mut self.sink.animates);
+        let packets = mem::take(&mut self.sink.packets);
+        let mut step_trace = StepTrace {
+            id: step.id.clone(),
+            observed,
+            player_bans,
+            inventory: observe.inventory.then_some(menu),
+            sounds: observe.sound.then_some(sounds),
+            command_trees: (!observe.commands.is_empty()).then_some(trees),
+            swings: observe.swing.then_some(swings),
+            swing_bytes,
+            animates: observe.animate.then_some(animates),
+            packets: (observe.packet_order && step.packet_order).then_some(packets),
+            checkpoints: mem::take(&mut self.sink.checkpoints),
+            player_file,
+        };
+        step_trace.normalize_per_client();
+        Ok(step_trace)
+    }
+
     async fn act<H: Host>(
         &mut self,
         action: &Action,

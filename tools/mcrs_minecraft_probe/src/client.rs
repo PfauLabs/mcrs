@@ -283,10 +283,6 @@ async fn acknowledge_login(
     Ok(())
 }
 
-pub(crate) fn needs_world_acks(observe: &Observe) -> bool {
-    observe.inventory || observe.swing || observe.animate || observe.packet_order
-}
-
 fn client_information(main_arm: MainArm) -> ClientInformation<'static> {
     ClientInformation {
         locale: "en_us",
@@ -323,7 +319,7 @@ pub(crate) async fn session(
         load_signal,
     } = config;
     if load_signal == LoadSignal::Send
-        && needs_world_acks(&observe)
+        && observe.needs_world_acks()
         && let Err(error) = automatic_reply(&mut io, &ServerboundPlayerLoaded).await
     {
         let signal = failure(&client, &error);
@@ -811,7 +807,7 @@ async fn read_game_packet(
         state.awaiting_respawn_pos = state.tracks_pose;
     } else if state.tracks_pose && id == ClientboundPlayerPosition::ID {
         return accept_position(io, state, body).await.map(Some);
-    } else if needs_world_acks(state.observe) && id == ClientboundChunkBatchFinished::ID {
+    } else if state.observe.needs_world_acks() && id == ClientboundChunkBatchFinished::ID {
         automatic_reply(
             io,
             &ServerboundChunkBatchReceived {

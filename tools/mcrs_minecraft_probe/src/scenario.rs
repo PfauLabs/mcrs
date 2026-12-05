@@ -1,4 +1,3 @@
-use crate::run::is_sequence_step;
 use crate::{Click, Direction, PlayerActionStatus, PlayerBan, PredictedStack, ProbeHand};
 use mcrs_minecraft_protocol::setting::MainArm;
 use serde::{Deserialize, Serialize};
@@ -77,7 +76,7 @@ fn validate_action(
             step: step_id.to_owned(),
         });
     }
-    if !crate::client::needs_world_acks(observe) && matches!(action, Action::SyncPosition(_)) {
+    if !observe.needs_world_acks() && matches!(action, Action::SyncPosition(_)) {
         return Err(ScenarioError::WorldAcksNeeded {
             step: step_id.to_owned(),
         });
@@ -107,7 +106,7 @@ fn validate_action(
             }
             Ok(())
         }
-        _ if scope == ActionScope::SequenceChild && !is_sequence_step(action) => {
+        _ if scope == ActionScope::SequenceChild && !action.is_sequence_step() => {
             Err(ScenarioError::UnsupportedSequenceStep {
                 step: step_id.to_owned(),
             })
@@ -198,6 +197,10 @@ pub struct Observe {
 impl Observe {
     fn is_default(&self) -> bool {
         *self == Self::default()
+    }
+
+    pub(crate) fn needs_world_acks(&self) -> bool {
+        self.inventory || self.swing || self.animate || self.packet_order
     }
 }
 
@@ -336,6 +339,41 @@ pub enum Action {
         steps: Vec<Action>,
     },
     RestartServer {},
+}
+
+impl Action {
+    pub(crate) fn is_sequence_step(&self) -> bool {
+        match self {
+            Action::Join(_)
+            | Action::JoinDeferred(_)
+            | Action::Leave(_)
+            | Action::Command { .. }
+            | Action::Suggest { .. }
+            | Action::Sequence { .. }
+            | Action::RestartServer {} => false,
+            Action::SendLoaded(_)
+            | Action::SyncPosition(_)
+            | Action::ClientMainArm { .. }
+            | Action::PunchExtraByte { .. }
+            | Action::Console { .. }
+            | Action::Click(_)
+            | Action::Close { .. }
+            | Action::SelectSlot { .. }
+            | Action::PlayerAction { .. }
+            | Action::CreativeSlot { .. }
+            | Action::UseBlock { .. }
+            | Action::Punch { .. }
+            | Action::PunchBurst { .. }
+            | Action::UseItem { .. }
+            | Action::UseItemOn { .. }
+            | Action::Attack { .. }
+            | Action::Interact { .. }
+            | Action::Wait { .. }
+            | Action::AwaitPacket { .. }
+            | Action::AdvanceTicks { .. }
+            | Action::AwaitPlayerTicks { .. } => true,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
