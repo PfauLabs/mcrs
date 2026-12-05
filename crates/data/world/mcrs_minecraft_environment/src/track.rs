@@ -152,13 +152,10 @@ impl Track {
             return Some(to.clone());
         }
         let x = (at - segment.start) as f32 / (segment.end - segment.start) as f32;
-        Some(Argument::interpolate(
-            self.modifier,
-            info(self.attribute).kind,
-            segment.ease.ease(x),
-            from,
-            to,
-        ))
+        Some(
+            self.modifier
+                .interpolate(info(self.attribute).kind, segment.ease.ease(x), from, to),
+        )
     }
 
     #[must_use]

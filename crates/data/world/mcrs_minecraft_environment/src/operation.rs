@@ -108,16 +108,14 @@ impl Operation {
         use Operation::{AlphaBlend, Append, BlendToGray, Multiply, Overlay, Override};
         Some(match (self, subject, argument) {
             (Override, _, Argument::Value(value)) => value.clone(),
-            (_, V::Float(s), Argument::Value(V::Float(a))) => V::Float(float(self, *s, *a)?),
+            (_, V::Float(s), Argument::Value(V::Float(a))) => V::Float(self.float(*s, *a)?),
             (AlphaBlend, V::Float(s), Argument::FloatBlend { value, alpha }) => {
                 V::Float(lerp(*alpha, *s, *value))
             }
-            (_, V::Integer(s), Argument::Value(V::Integer(a))) => V::Integer(int(self, *s, *a)?),
-            (_, V::Boolean(s), Argument::Value(V::Boolean(a))) => {
-                V::Boolean(boolean(self, *s, *a)?)
-            }
-            (_, V::Rgb(s), Argument::Value(V::Rgb(a))) => V::Rgb(rgb_channels(self, *s, *a)?),
-            (_, V::Argb(s), Argument::Value(V::Rgb(a))) => V::Argb(argb_with_rgb(self, *s, *a)?),
+            (_, V::Integer(s), Argument::Value(V::Integer(a))) => V::Integer(self.int(*s, *a)?),
+            (_, V::Boolean(s), Argument::Value(V::Boolean(a))) => V::Boolean(self.boolean(*s, *a)?),
+            (_, V::Rgb(s), Argument::Value(V::Rgb(a))) => V::Rgb(self.rgb_channels(*s, *a)?),
+            (_, V::Argb(s), Argument::Value(V::Rgb(a))) => V::Argb(self.argb_with_rgb(*s, *a)?),
             (AlphaBlend, V::Rgb(s), Argument::Value(V::Argb(a))) => V::Rgb(rgb_alpha_blend(*s, *a)),
             (Multiply, V::Argb(s), Argument::Value(V::Argb(a))) => {
                 V::Argb([s[0] * a[0], s[1] * a[1], s[2] * a[2], s[3] * a[3]])
@@ -142,6 +140,119 @@ impl Operation {
             }
             _ => return None,
         })
+    }
+
+    #[must_use]
+    pub fn interpolate(
+        self,
+        kind: AttributeType,
+        t: f32,
+        from: &Argument,
+        to: &Argument,
+    ) -> Argument {
+        match (from, to) {
+            (
+                Argument::FloatBlend { value, alpha },
+                Argument::FloatBlend {
+                    value: to_value,
+                    alpha: to_alpha,
+                },
+            ) => Argument::FloatBlend {
+                value: lerp(t, *value, *to_value),
+                alpha: lerp(t, *alpha, *to_alpha),
+            },
+            (
+                Argument::Gray { brightness, factor },
+                Argument::Gray {
+                    brightness: to_brightness,
+                    factor: to_factor,
+                },
+            ) => Argument::Gray {
+                brightness: lerp(t, *brightness, *to_brightness),
+                factor: lerp(t, *factor, *to_factor),
+            },
+            (Argument::Value(a), Argument::Value(b)) => {
+                Argument::Value(self.interpolate_value(kind, t, a, b))
+            }
+            _ if t >= 1.0 => to.clone(),
+            _ => from.clone(),
+        }
+    }
+
+    fn interpolate_value(
+        self,
+        kind: AttributeType,
+        t: f32,
+        a: &AttributeValue,
+        b: &AttributeValue,
+    ) -> AttributeValue {
+        use AttributeValue as V;
+        match (self, a, b) {
+            (Operation::Override | Operation::Append, _, _) => {
+                AttributeValue::interpolate(kind, Interpolation::Keyframe, t, a, b)
+            }
+            (_, V::Float(a), V::Float(b)) => V::Float(lerp(t, *a, *b)),
+            (_, V::Integer(a), V::Integer(b)) => V::Integer(lerp_i32(t, *a, *b)),
+            (_, V::Rgb(a), V::Rgb(b)) => V::Rgb(channels(t, *a, *b)),
+            (_, V::Argb(a), V::Argb(b)) => V::Argb(channels(t, *a, *b)),
+            _ if t >= 1.0 => b.clone(),
+            _ => a.clone(),
+        }
+    }
+
+    fn float(self, s: f32, a: f32) -> Option<f32> {
+        Some(match self {
+            Operation::Add => s + a,
+            Operation::Subtract => s - a,
+            Operation::Multiply => s * a,
+            Operation::Minimum => minimum(s, a),
+            Operation::Maximum => maximum(s, a),
+            _ => return None,
+        })
+    }
+
+    fn int(self, s: i32, a: i32) -> Option<i32> {
+        Some(match self {
+            Operation::Add => s.wrapping_add(a),
+            Operation::Subtract => s.wrapping_sub(a),
+            Operation::Multiply => s.wrapping_mul(a),
+            Operation::Minimum => s.min(a),
+            Operation::Maximum => s.max(a),
+            _ => return None,
+        })
+    }
+
+    fn boolean(self, s: bool, a: bool) -> Option<bool> {
+        Some(match self {
+            Operation::And => s && a,
+            Operation::Nand => !(s && a),
+            Operation::Or => s || a,
+            Operation::Nor => !(s || a),
+            Operation::Xor => s != a,
+            Operation::Xnor => s == a,
+            _ => return None,
+        })
+    }
+
+    fn rgb_channels(self, s: [f32; 3], a: [f32; 3]) -> Option<[f32; 3]> {
+        let mut out = s;
+        for (slot, a) in out.iter_mut().zip(a) {
+            *slot = match self {
+                Operation::Add => (*slot + a).min(1.0),
+                Operation::Subtract => (*slot - a).max(0.0),
+                Operation::Multiply => *slot * a,
+                _ => return None,
+            };
+        }
+        Some(out)
+    }
+
+    fn argb_with_rgb(self, s: [f32; 4], a: [f32; 3]) -> Option<[f32; 4]> {
+        if !matches!(self, Operation::Add | Operation::Subtract) {
+            return None;
+        }
+        let [red, green, blue] = self.rgb_channels([s[0], s[1], s[2]], a)?;
+        Some([red, green, blue, s[3]])
     }
 }
 
@@ -210,64 +321,6 @@ impl Argument {
             (ArgumentKind::Gray, _) => Err("expected `brightness` and `factor`".to_owned()),
         }
     }
-
-    #[must_use]
-    pub fn interpolate(
-        operation: Operation,
-        kind: AttributeType,
-        t: f32,
-        from: &Argument,
-        to: &Argument,
-    ) -> Argument {
-        match (from, to) {
-            (
-                Argument::FloatBlend { value, alpha },
-                Argument::FloatBlend {
-                    value: to_value,
-                    alpha: to_alpha,
-                },
-            ) => Argument::FloatBlend {
-                value: lerp(t, *value, *to_value),
-                alpha: lerp(t, *alpha, *to_alpha),
-            },
-            (
-                Argument::Gray { brightness, factor },
-                Argument::Gray {
-                    brightness: to_brightness,
-                    factor: to_factor,
-                },
-            ) => Argument::Gray {
-                brightness: lerp(t, *brightness, *to_brightness),
-                factor: lerp(t, *factor, *to_factor),
-            },
-            (Argument::Value(a), Argument::Value(b)) => {
-                Argument::Value(interpolate_value(operation, kind, t, a, b))
-            }
-            _ if t >= 1.0 => to.clone(),
-            _ => from.clone(),
-        }
-    }
-}
-
-fn interpolate_value(
-    operation: Operation,
-    kind: AttributeType,
-    t: f32,
-    a: &AttributeValue,
-    b: &AttributeValue,
-) -> AttributeValue {
-    use AttributeValue as V;
-    match (operation, a, b) {
-        (Operation::Override | Operation::Append, _, _) => {
-            AttributeValue::interpolate(kind, Interpolation::Keyframe, t, a, b)
-        }
-        (_, V::Float(a), V::Float(b)) => V::Float(lerp(t, *a, *b)),
-        (_, V::Integer(a), V::Integer(b)) => V::Integer(lerp_i32(t, *a, *b)),
-        (_, V::Rgb(a), V::Rgb(b)) => V::Rgb(channels(t, *a, *b)),
-        (_, V::Argb(a), V::Argb(b)) => V::Argb(channels(t, *a, *b)),
-        _ if t >= 1.0 => b.clone(),
-        _ => a.clone(),
-    }
 }
 
 impl Serialize for Argument {
@@ -291,17 +344,6 @@ impl Serialize for Argument {
             }
         }
     }
-}
-
-fn float(operation: Operation, s: f32, a: f32) -> Option<f32> {
-    Some(match operation {
-        Operation::Add => s + a,
-        Operation::Subtract => s - a,
-        Operation::Multiply => s * a,
-        Operation::Minimum => minimum(s, a),
-        Operation::Maximum => maximum(s, a),
-        _ => return None,
-    })
 }
 
 fn minimum(a: f32, b: f32) -> f32 {
@@ -330,50 +372,6 @@ fn maximum(a: f32, b: f32) -> f32 {
     } else {
         b
     }
-}
-
-fn int(operation: Operation, s: i32, a: i32) -> Option<i32> {
-    Some(match operation {
-        Operation::Add => s.wrapping_add(a),
-        Operation::Subtract => s.wrapping_sub(a),
-        Operation::Multiply => s.wrapping_mul(a),
-        Operation::Minimum => s.min(a),
-        Operation::Maximum => s.max(a),
-        _ => return None,
-    })
-}
-
-fn boolean(operation: Operation, s: bool, a: bool) -> Option<bool> {
-    Some(match operation {
-        Operation::And => s && a,
-        Operation::Nand => !(s && a),
-        Operation::Or => s || a,
-        Operation::Nor => !(s || a),
-        Operation::Xor => s != a,
-        Operation::Xnor => s == a,
-        _ => return None,
-    })
-}
-
-fn rgb_channels(operation: Operation, s: [f32; 3], a: [f32; 3]) -> Option<[f32; 3]> {
-    let mut out = s;
-    for (slot, a) in out.iter_mut().zip(a) {
-        *slot = match operation {
-            Operation::Add => (*slot + a).min(1.0),
-            Operation::Subtract => (*slot - a).max(0.0),
-            Operation::Multiply => *slot * a,
-            _ => return None,
-        };
-    }
-    Some(out)
-}
-
-fn argb_with_rgb(operation: Operation, s: [f32; 4], a: [f32; 3]) -> Option<[f32; 4]> {
-    if !matches!(operation, Operation::Add | Operation::Subtract) {
-        return None;
-    }
-    let [red, green, blue] = rgb_channels(operation, [s[0], s[1], s[2]], a)?;
-    Some([red, green, blue, s[3]])
 }
 
 fn rgb_alpha_blend(s: [f32; 3], a: [f32; 4]) -> [f32; 3] {
