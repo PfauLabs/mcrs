@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::{ResourceLocation, rl};
 use std::fmt;
 
 use serde::de::{self, Visitor};
@@ -20,12 +20,8 @@ impl Preset {
 
     pub fn name(self) -> ResourceLocation<'static> {
         match self {
-            Preset::Overworld => {
-                crate::multi_noise_biome_source_parameter_list_keys::OVERWORLD.location()
-            }
-            Preset::Nether => {
-                crate::multi_noise_biome_source_parameter_list_keys::NETHER.location()
-            }
+            Preset::Overworld => rl!("minecraft:overworld"),
+            Preset::Nether => rl!("minecraft:nether"),
         }
     }
 
