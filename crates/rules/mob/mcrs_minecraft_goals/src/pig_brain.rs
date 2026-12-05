@@ -156,13 +156,13 @@ impl<A: FarmAnimal, W: GoalWorld + ?Sized> MobBrain<W> for FarmAnimalBrain<A> {
         let (eligible, changed) = (goals.eligible, goals.changed);
         let ineligible = |goal: usize| eligible & (1 << goal) == 0;
         if ineligible(STROLL) {
-            self.goals.stroll.gate_mut().end();
+            self.goals.stroll.end_wait();
         }
         if ineligible(LOOK_AT_PLAYER) {
-            self.goals.look_at_player.gate_mut().end();
+            self.goals.look_at_player.end_wait();
         }
         if ineligible(LOOK_AROUND) {
-            self.goals.look_around.gate_mut().end();
+            self.goals.look_around.end_wait();
         }
         let panic = if self.selector.is_running(PANIC) {
             Panic::Panicking

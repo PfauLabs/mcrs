@@ -52,7 +52,7 @@ impl LookAroundGoal {
         self.gate
     }
 
-    pub fn gate_mut(&mut self) -> &mut Gate {
-        &mut self.gate
+    pub fn end_wait(&mut self) {
+        self.gate.end();
     }
 }

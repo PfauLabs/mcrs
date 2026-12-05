@@ -66,8 +66,8 @@ impl LookAtPlayerGoal {
         self.gate
     }
 
-    pub fn gate_mut(&mut self) -> &mut Gate {
-        &mut self.gate
+    pub fn end_wait(&mut self) {
+        self.gate.end();
     }
 
     fn row<'a, W: ?Sized>(&self, turn: &Turn<'a, W>) -> Option<&'a PlayerRow> {
