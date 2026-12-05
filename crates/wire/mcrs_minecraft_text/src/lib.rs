@@ -45,7 +45,7 @@ pub use raw_text::RawText;
 pub use scoreboard_value_content::ScoreboardValueContent;
 pub use style::{ResolvedStyle, Style};
 pub use text::Text;
-pub use text_content::TextContent;
+pub use text_content::{ContentField, TextContent};
 pub use text_inner::TextInner;
 pub use text_types::{Serde, TextMap, TextSerde, TextTypes, Value};
 pub use translate_arg::TranslateArg;

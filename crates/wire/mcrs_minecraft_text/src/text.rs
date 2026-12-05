@@ -8,8 +8,8 @@ use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
 use crate::{
-    DataSource, IntoText, ItemHover, ScoreboardValueContent, TextContent, TextInner, TextMap,
-    TextSerde, TextTypes, TranslateArg,
+    ContentField, DataSource, IntoText, ItemHover, ScoreboardValueContent, TextContent, TextInner,
+    TextMap, TextSerde, TextTypes, TranslateArg,
 };
 
 #[derive(Clone, PartialEq)]
@@ -49,7 +49,7 @@ impl<I: TextTypes> Text<I> {
 
     pub fn translate_args(
         key: impl Into<Cow<'static, str>>,
-        with: impl Into<Vec<TranslateArg<I>>>,
+        with: impl Into<Vec<TranslateArg<Text<I>>>>,
     ) -> Self {
         Self(Box::new(TextInner {
             content: TextContent::Translate {
@@ -127,10 +127,25 @@ impl<A: TextTypes> Text<A> {
             })
             .collect::<Result<_, _>>()?;
         Ok(Text(Box::new(TextInner {
-            content: self.0.content.map(map)?,
+            content: self.0.content.map(|field, child| {
+                child
+                    .map(map)
+                    .map_err(|error| at_content_field::<A, B, T>(error, field))
+            })?,
             extra,
             style: self.0.style.map(map)?,
         })))
+    }
+}
+
+fn at_content_field<A: TextTypes, B: TextTypes, T: TextMap<A, B>>(
+    error: T::Error,
+    field: ContentField,
+) -> T::Error {
+    match field {
+        ContentField::With(index) => T::at(T::at_index(error, index), "with"),
+        ContentField::Separator => T::at(error, "separator"),
+        ContentField::Fallback => T::at(error, "fallback"),
     }
 }
 

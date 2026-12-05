@@ -8,7 +8,7 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_engine_world::tick_pace::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace};
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 
 use super::server_change::ServerChange;
 
@@ -143,9 +143,9 @@ pub(crate) fn query_messages(pace: &TickPace) -> [Text; 3] {
     let percentiles = Text::translate_args(
         "commands.tick.query.percentiles",
         vec![
-            entry(50).into_text().into(),
-            entry(95).into_text().into(),
-            entry(99).into_text().into(),
+            TranslateArg::Text(entry(50).into_text()),
+            TranslateArg::Text(entry(95).into_text()),
+            TranslateArg::Text(entry(99).into_text()),
             i32::try_from(TICK_SAMPLES).unwrap_or(i32::MAX).into(),
         ],
     );
@@ -158,9 +158,7 @@ pub(crate) fn report_message(report: SprintReport, pace: &TickPace) -> Text {
         "commands.tick.sprint.report",
         vec![
             report.ticks_per_second().into(),
-            format!("{:.2}", report.millis_per_tick(target_millis))
-                .into_text()
-                .into(),
+            TranslateArg::Text(format!("{:.2}", report.millis_per_tick(target_millis)).into_text()),
         ],
     )
 }
@@ -285,12 +283,10 @@ pub(crate) fn run(
 mod tests {
     use super::*;
 
-    fn texts(
-        values: &[&str],
-    ) -> Vec<mcrs_minecraft_text::TranslateArg<mcrs_minecraft_text::ItemHover>> {
+    fn texts(values: &[&str]) -> Vec<mcrs_minecraft_text::TranslateArg<mcrs_minecraft_text::Text>> {
         values
             .iter()
-            .map(|value| value.to_string().into_text().into())
+            .map(|value| TranslateArg::Text(value.to_string().into_text()))
             .collect()
     }
 

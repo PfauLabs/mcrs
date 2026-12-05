@@ -76,7 +76,7 @@ pub fn to_bedrock_rawtext<I: TextTypes, R: BedrockServerResolver>(
     (BedrockRawtext { rawtext }, drops)
 }
 
-fn primitive_arg<I: TextTypes>(arg: &TranslateArg<I>) -> Option<String> {
+fn primitive_arg<I: TextTypes>(arg: &TranslateArg<Text<I>>) -> Option<String> {
     match arg {
         TranslateArg::Bool(b) => Some(b.to_string()),
         TranslateArg::Number(number) => Some(primitive_text(number)),
@@ -86,7 +86,7 @@ fn primitive_arg<I: TextTypes>(arg: &TranslateArg<I>) -> Option<String> {
 
 fn dynamic_text<I: TextTypes, R: BedrockServerResolver>(
     resolver: &R,
-    content: &TextContent<I>,
+    content: &TextContent<Text<I>>,
 ) -> Option<String> {
     match content {
         TextContent::Keybind { keybind } => Some(
@@ -144,7 +144,7 @@ impl<R: BedrockServerResolver> StringWalk<'_, R> {
     fn translated<'a, I: TextTypes>(
         &mut self,
         template: &str,
-        with: &'a [TranslateArg<I>],
+        with: &'a [TranslateArg<Text<I>>],
         view: ResolvedStyle<'a, I>,
         style: BedrockStyle,
     ) {
@@ -211,7 +211,11 @@ impl<R: BedrockServerResolver> StringWalk<'_, R> {
         }
     }
 
-    fn arg<'a, I: TextTypes>(&mut self, arg: &'a TranslateArg<I>, view: ResolvedStyle<'a, I>) {
+    fn arg<'a, I: TextTypes>(
+        &mut self,
+        arg: &'a TranslateArg<Text<I>>,
+        view: ResolvedStyle<'a, I>,
+    ) {
         match arg {
             TranslateArg::Text(text) => self.walk_text(text, view),
             primitive => {
@@ -300,7 +304,7 @@ impl<R: BedrockServerResolver> RawtextWalk<'_, R> {
 
     fn translate_args<'a, I: TextTypes>(
         &mut self,
-        with: &'a [TranslateArg<I>],
+        with: &'a [TranslateArg<Text<I>>],
         view: ResolvedStyle<'a, I>,
     ) -> Option<BedrockRawtextWith> {
         if with.is_empty() {

@@ -8,7 +8,7 @@ use mcrs_minecraft_command_engine::{
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_game_rule::{GameRule, GameRuleValueType};
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 
 use super::server_change::ServerChange;
 
@@ -144,8 +144,8 @@ pub(crate) fn run(
         Branch::Set(rule) => {
             let value = given_value(&context, &call, rule)?;
             let args = vec![
-                short_name(rule).into_text().into(),
-                value_text(rule, value).into_text().into(),
+                TranslateArg::Text(short_name(rule).into_text()),
+                TranslateArg::Text(value_text(rule, value).into_text()),
             ];
             if rules.get(rule) == value {
                 return Err(CommandFailure::translate("commands.gamerule.not_set", args));

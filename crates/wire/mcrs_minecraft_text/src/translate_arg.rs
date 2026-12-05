@@ -2,49 +2,42 @@ use std::fmt;
 use std::marker::PhantomData;
 
 use mcrs_minecraft_nbt::tag::NbtTag;
+use serde::de::DeserializeOwned;
 use serde::de::{IntoDeserializer, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use crate::{Text, TextSerde, TextTypes};
-
 #[derive(Clone, PartialEq, Debug)]
-pub enum TranslateArg<I: TextTypes> {
+pub enum TranslateArg<T> {
     Bool(bool),
     Number(NbtTag),
-    Text(Text<I>),
+    Text(T),
 }
 
-impl<I: TextTypes> From<Text<I>> for TranslateArg<I> {
-    fn from(text: Text<I>) -> Self {
-        TranslateArg::Text(text)
-    }
-}
-
-impl<I: TextTypes> From<i32> for TranslateArg<I> {
+impl<T> From<i32> for TranslateArg<T> {
     fn from(value: i32) -> Self {
         TranslateArg::Number(NbtTag::Int(value))
     }
 }
 
-impl<I: TextTypes> From<i64> for TranslateArg<I> {
+impl<T> From<i64> for TranslateArg<T> {
     fn from(value: i64) -> Self {
         TranslateArg::Number(NbtTag::Long(value))
     }
 }
 
-impl<I: TextTypes> From<f32> for TranslateArg<I> {
+impl<T> From<f32> for TranslateArg<T> {
     fn from(value: f32) -> Self {
         TranslateArg::Number(NbtTag::Float(value))
     }
 }
 
-impl<I: TextTypes> From<String> for TranslateArg<I> {
+impl<T: From<String>> From<String> for TranslateArg<T> {
     fn from(value: String) -> Self {
-        TranslateArg::Text(Text::text(value))
+        TranslateArg::Text(T::from(value))
     }
 }
 
-impl<I: TextSerde> Serialize for TranslateArg<I> {
+impl<T: Serialize> Serialize for TranslateArg<T> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         match self {
             TranslateArg::Bool(v) => s.serialize_bool(*v),
@@ -54,18 +47,18 @@ impl<I: TextSerde> Serialize for TranslateArg<I> {
     }
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for TranslateArg<I> {
+impl<'de, T: DeserializeOwned + From<String>> Deserialize<'de> for TranslateArg<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        struct ArgVisitor<I>(PhantomData<I>);
+        struct ArgVisitor<T>(PhantomData<T>);
 
-        fn number<'de, I: TextTypes, E: de::Error>(
+        fn number<'de, T, E: de::Error>(
             d: impl Deserializer<'de, Error = E>,
-        ) -> Result<TranslateArg<I>, E> {
+        ) -> Result<TranslateArg<T>, E> {
             <NbtTag as Deserialize>::deserialize(d).map(TranslateArg::Number)
         }
 
-        impl<'de, I: TextSerde> Visitor<'de> for ArgVisitor<I> {
-            type Value = TranslateArg<I>;
+        impl<'de, T: DeserializeOwned + From<String>> Visitor<'de> for ArgVisitor<T> {
+            type Value = TranslateArg<T>;
 
             fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
                 f.write_str("a number, a boolean, a string or a text component")
@@ -104,17 +97,15 @@ impl<'de, I: TextSerde> Deserialize<'de> for TranslateArg<I> {
             }
 
             fn visit_str<E: de::Error>(self, v: &str) -> Result<Self::Value, E> {
-                Ok(TranslateArg::Text(Text::text(v.to_owned())))
+                Ok(TranslateArg::Text(T::from(v.to_owned())))
             }
 
             fn visit_seq<A: de::SeqAccess<'de>>(self, seq: A) -> Result<Self::Value, A::Error> {
-                Text::deserialize(de::value::SeqAccessDeserializer::new(seq))
-                    .map(TranslateArg::Text)
+                T::deserialize(de::value::SeqAccessDeserializer::new(seq)).map(TranslateArg::Text)
             }
 
             fn visit_map<A: de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
-                Text::deserialize(de::value::MapAccessDeserializer::new(map))
-                    .map(TranslateArg::Text)
+                T::deserialize(de::value::MapAccessDeserializer::new(map)).map(TranslateArg::Text)
             }
         }
 

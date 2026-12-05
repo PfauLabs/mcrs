@@ -7,7 +7,6 @@ use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
-use mcrs_minecraft_text::ItemHover;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
 
@@ -43,6 +42,6 @@ pub(crate) fn map_parts<N: NameLookup>(
     }
 }
 
-fn gray(key: &'static str, with: Vec<TranslateArg<ItemHover>>) -> Text {
+fn gray(key: &'static str, with: Vec<TranslateArg<Text>>) -> Text {
     Text::translate_args(key, with).color(Color::GRAY)
 }

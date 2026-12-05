@@ -1,5 +1,6 @@
 use mcrs_minecraft_text::{
     ClickEvent, Color, DataSource, HoverEvent, IntoText, ItemHover, ObjectInfo, Text, TextContent,
+    TranslateArg,
 };
 use mcrs_minecraft_text_bedrock::{
     BedrockServerResolver, BedrockText, DefaultServerResolver, has_translate, to_bedrock,
@@ -111,7 +112,7 @@ fn drop_click_hover_and_font() {
 #[test]
 fn string_translation_fills_its_fallback() {
     let mut text: Text<ItemHover> =
-        Text::translate_args("mcrs:greeting", vec![Text::text("Bob").into()]);
+        Text::translate_args("mcrs:greeting", vec![TranslateArg::Text(Text::text("Bob"))]);
     if let TextContent::Translate { fallback, .. } = &mut text.content {
         *fallback = Some("Hello %s!".into());
     }
@@ -124,10 +125,8 @@ fn rawtext_output() {
     let nested = Text::translate_args(
         "chat.type.announcement",
         vec![
-            Text::text("Server").into(),
-            Text::translate("item.apple.name", no_args())
-                .add_child(" pie")
-                .into(),
+            TranslateArg::Text(Text::text("Server")),
+            TranslateArg::Text(Text::translate("item.apple.name", no_args()).add_child(" pie")),
         ],
     );
     let cases: [(Text<ItemHover>, &str); 5] = [
@@ -145,8 +144,8 @@ fn rawtext_output() {
             Text::translate_args(
                 "chat.type.text",
                 vec![
-                    Text::text("Steve").color(Color::GREEN).into(),
-                    Text::text("Hello world!").into(),
+                    TranslateArg::Text(Text::text("Steve").color(Color::GREEN)),
+                    TranslateArg::Text(Text::text("Hello world!")),
                 ],
             ),
             r#"{"rawtext":[{"translate":"chat.type.text","with":["§aSteve§r","Hello world!"]}]}"#,
@@ -154,7 +153,7 @@ fn rawtext_output() {
         (
             Text::translate_args(
                 "chat.type.text",
-                vec![Text::text("Steve").color(Color::GREEN).into()],
+                vec![TranslateArg::Text(Text::text("Steve").color(Color::GREEN))],
             )
             .color(Color::YELLOW),
             r#"{"rawtext":[{"text":"§e"},{"translate":"chat.type.text","with":["§aSteve§e"]},{"text":"§r"}]}"#,
@@ -175,8 +174,8 @@ fn rawtext_serialization_round_trip() {
     let text: Text<ItemHover> = Text::translate_args(
         "chat.type.announcement",
         vec![
-            Text::text("Server").into(),
-            Text::translate("gui.done", no_args()).add_child("!").into(),
+            TranslateArg::Text(Text::text("Server")),
+            TranslateArg::Text(Text::translate("gui.done", no_args()).add_child("!")),
         ],
     );
     let (rawtext, _) = to_bedrock_rawtext(&text, &DefaultServerResolver);

@@ -213,8 +213,8 @@ const CASES: [Case; 13] = [
             Text::translate_args(
                 "commands.attribute.value.get.success",
                 vec![
-                    Text::translate("attribute.name.max_health", vec![]).into(),
-                    "Dead".into_text().into(),
+                    TranslateArg::Text(Text::translate("attribute.name.max_health", vec![])),
+                    TranslateArg::Text("Dead".into_text()),
                     TranslateArg::Number(NbtTag::Double(20.0)),
                 ],
             )

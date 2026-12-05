@@ -13,7 +13,7 @@ use mcrs_minecraft_environment::registry_keys::WORLD_CLOCK;
 use mcrs_minecraft_environment::{ClockEdit, ClockTime, ClockTimeMarker, WorldClock, WorldClocks};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocation;
-use mcrs_minecraft_text::{ItemHover, Text, TranslateArg};
+use mcrs_minecraft_text::{Text, TranslateArg};
 
 const MIN_RATE: f32 = 1.0e-5;
 const MAX_RATE: f32 = 1000.0;
@@ -155,7 +155,7 @@ fn wrapped(value: i64) -> i32 {
     i32::try_from(value % WRAP).unwrap_or_default()
 }
 
-type MessageArg = TranslateArg<ItemHover>;
+type MessageArg = TranslateArg<Text>;
 
 struct Outcome {
     edit: Option<ClockEdit>,

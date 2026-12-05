@@ -17,7 +17,7 @@ mod tests {
     use std::str::FromStr;
 
     use mcrs_minecraft_lang::Language;
-    use mcrs_minecraft_text::ItemHover;
+    use mcrs_minecraft_text::{ItemHover, TranslateArg};
 
     use super::*;
     use crate::MAX_UNITS;
@@ -47,7 +47,7 @@ mod tests {
         let language = Language::from_json(br#"{"grow":"%1$s%1$s%1$s%1$s"}"#).expect("valid JSON");
         let mut text: Text<ItemHover> = Text::text("a".repeat(30_000));
         for _ in 0..3 {
-            text = Text::translate_args("grow", vec![text.into()]);
+            text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
         }
         assert_eq!(
             plain_text(&language, &text).encode_utf16().count(),
@@ -63,11 +63,20 @@ mod tests {
         .expect("valid JSON");
         let cases: [(Text<ItemHover>, &str); 3] = [
             (
-                Text::translate_args("sprint", vec![4000.into(), Text::text("0.25").into()]),
+                Text::translate_args(
+                    "sprint",
+                    vec![4000.into(), TranslateArg::Text(Text::text("0.25"))],
+                ),
                 "Sprint completed with 4000 ticks per second, or 0.25 ms per tick",
             ),
             (
-                Text::translate_args("swap", vec![Text::text("a").into(), Text::text("b").into()]),
+                Text::translate_args(
+                    "swap",
+                    vec![
+                        TranslateArg::Text(Text::text("a")),
+                        TranslateArg::Text(Text::text("b")),
+                    ],
+                ),
                 "b then a, 100%",
             ),
             (

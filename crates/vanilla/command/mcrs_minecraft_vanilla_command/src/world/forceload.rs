@@ -8,7 +8,7 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_engine_player::MAX_XZ_BLOCKS;
 use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_text::{IntoText, ItemHover, Text, TranslateArg};
+use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use super::forced_columns::ForcedColumns;
@@ -127,8 +127,8 @@ impl ColumnRange {
     }
 }
 
-fn chunk_text(column: ColumnPos) -> TranslateArg<ItemHover> {
-    format!("[{}, {}]", column.x, column.z).into_text().into()
+fn chunk_text(column: ColumnPos) -> TranslateArg<Text> {
+    TranslateArg::Text(format!("[{}, {}]", column.x, column.z).into_text())
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -146,13 +146,14 @@ pub(crate) fn run(
 ) -> CommandResult {
     let command = call.command;
     let source = context.source(&call.invocation)?;
-    let dimension: TranslateArg<_> = context
-        .targets()
-        .dimension_labelled(call.invocation.source.dimension)
-        .map(|entry| entry.key.location().to_string())
-        .unwrap_or_default()
-        .into_text()
-        .into();
+    let dimension = TranslateArg::Text(
+        context
+            .targets()
+            .dimension_labelled(call.invocation.source.dimension)
+            .map(|entry| entry.key.location().to_string())
+            .unwrap_or_default()
+            .into_text(),
+    );
     let block_of = |handle| -> Result<Option<[i32; 2]>, CommandFailure> {
         Ok(context
             .opt(&call.invocation, handle)?
@@ -207,7 +208,7 @@ pub(crate) fn run(
     Ok(changed)
 }
 
-fn list_message(forced: &ForcedColumns, dimension: TranslateArg<ItemHover>) -> (Text, i32) {
+fn list_message(forced: &ForcedColumns, dimension: TranslateArg<Text>) -> (Text, i32) {
     let count = i32::try_from(forced.len()).unwrap_or(i32::MAX);
     let list = forced
         .iter()
@@ -218,11 +219,15 @@ fn list_message(forced: &ForcedColumns, dimension: TranslateArg<ItemHover>) -> (
         0 => Text::translate_args("commands.forceload.added.none", vec![dimension]),
         1 => Text::translate_args(
             "commands.forceload.list.single",
-            vec![dimension, list.into_text().into()],
+            vec![dimension, TranslateArg::Text(list.into_text())],
         ),
         _ => Text::translate_args(
             "commands.forceload.list.multiple",
-            vec![count.into(), dimension, list.into_text().into()],
+            vec![
+                count.into(),
+                dimension,
+                TranslateArg::Text(list.into_text()),
+            ],
         ),
     };
     (message, count)
@@ -259,7 +264,7 @@ fn range_message(
     changed: i32,
     last: ColumnPos,
     range: ColumnRange,
-    dimension: TranslateArg<ItemHover>,
+    dimension: TranslateArg<Text>,
 ) -> Result<Text, CommandFailure> {
     let (single, multiple, failure) = match change {
         Change::Add => (

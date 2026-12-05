@@ -19,7 +19,7 @@ use mcrs_minecraft_core::codec::{ArgbInt, optional_flag};
 #[serde(bound(serialize = "I: TextSerde"))]
 pub struct TextInner<I: TextTypes> {
     #[serde(flatten)]
-    pub content: TextContent<I>,
+    pub content: TextContent<Text<I>>,
 
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub extra: Vec<Text<I>>,
@@ -68,7 +68,7 @@ impl<'de, I: TextSerde> Deserialize<'de> for TextInner<I> {
             fn visit_map<A: de::MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
                 let mut inner = TextInner::default();
                 let mut content = NbtCompound::new();
-                let mut with: Option<Vec<TranslateArg<I>>> = None;
+                let mut with: Option<Vec<TranslateArg<Text<I>>>> = None;
                 macro_rules! style {
                     ($($field:ident).+, $ty:ty, $get:expr) => {{
                         let value: $ty = map.next_value()?;

@@ -32,7 +32,6 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;
-use mcrs_minecraft_text::ItemHover;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_text::TranslateArg;
 
@@ -77,7 +76,7 @@ fn key(key: &'static str) -> Text {
     Text::translate(key, Vec::new())
 }
 
-fn args(key: &'static str, with: Vec<TranslateArg<ItemHover>>) -> Text {
+fn args(key: &'static str, with: Vec<TranslateArg<Text>>) -> Text {
     Text::translate_args(key, with)
 }
 

@@ -995,9 +995,7 @@ fn a_forked_chain_keeps_its_fork_and_its_cost_in_the_dimension_it_moves_to() {
     );
 }
 
-type MessageArg = mcrs_minecraft_protocol_game::text::TranslateArg<
-    mcrs_minecraft_item::Template<mcrs_minecraft_registries::Named>,
->;
+type MessageArg = mcrs_minecraft_protocol_game::text::TranslateArg<Text>;
 
 pub(crate) fn said(key: &'static str, with: Vec<MessageArg>) -> Text {
     Text::translate_args(key, with)
@@ -1732,7 +1730,11 @@ fn list_names_every_player_in_join_order_with_the_configured_limit() {
     let players = |list: Text| {
         Text::translate_args(
             "commands.list.players",
-            vec![TranslateArg::from(2), TranslateArg::from(7), list.into()],
+            vec![
+                TranslateArg::from(2),
+                TranslateArg::from(7),
+                TranslateArg::Text(list),
+            ],
         )
     };
     let separator = || ", ".into_text().color(Color::GRAY);

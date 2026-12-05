@@ -13,7 +13,7 @@ use mcrs_minecraft_damage::{
     DamageSource, DamageTypeRules, Defence, Hit, HitOutcome, HurtRules, Vitals, preview,
 };
 use mcrs_minecraft_resource::{ResourceLocation, rl};
-use mcrs_minecraft_text::Text;
+use mcrs_minecraft_text::{Text, TranslateArg};
 
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 
@@ -136,7 +136,7 @@ pub(crate) fn run(
             &call.invocation,
             Text::translate_args(
                 "commands.damage.success",
-                vec![amount.into(), view.display_name().into()],
+                vec![amount.into(), TranslateArg::Text(view.display_name())],
             ),
             Feedback::SourceAndOperators,
         );

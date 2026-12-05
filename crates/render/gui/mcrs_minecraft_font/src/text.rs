@@ -178,7 +178,7 @@ pub fn row_texts(rows: &[Vec<Span>]) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::font::corpus_font;
-    use mcrs_minecraft_text::IntoText;
+    use mcrs_minecraft_text::{IntoText, TranslateArg};
     use mcrs_minecraft_text_flatten::MAX_UNITS;
 
     #[test]
@@ -186,7 +186,7 @@ mod tests {
         let language = ClientLanguage::from_json(br#"{"grow":"%1$s%1$s%1$s%1$s"}"#);
         let mut text = Text::text("a".repeat(30_000));
         for _ in 0..3 {
-            text = Text::translate_args("grow", vec![text.into()]);
+            text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
         }
         let spans = text_spans(&text, &language, 0xFFFF_FFFF);
         let units: usize = spans

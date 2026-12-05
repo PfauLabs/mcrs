@@ -3,18 +3,15 @@ use std::borrow::Cow;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::tag::NbtTag;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
-use crate::text::map_text;
-use crate::{
-    DataSource, ObjectInfo, ScoreboardValueContent, Text, TextMap, TextSerde, TextTypes,
-    TranslateArg,
-};
+use crate::{DataSource, ObjectInfo, ScoreboardValueContent, TranslateArg};
 use mcrs_minecraft_core::codec::lenient;
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
-#[serde(untagged, bound(serialize = "I: TextSerde"))]
-pub enum TextContent<I: TextTypes> {
+#[serde(untagged)]
+pub enum TextContent<T> {
     Text {
         text: Cow<'static, str>,
     },
@@ -23,7 +20,7 @@ pub enum TextContent<I: TextTypes> {
         #[serde(skip_serializing_if = "Option::is_none")]
         fallback: Option<Cow<'static, str>>,
         #[serde(skip_serializing_if = "Vec::is_empty")]
-        with: Vec<TranslateArg<I>>,
+        with: Vec<TranslateArg<T>>,
     },
     Keybind {
         keybind: Cow<'static, str>,
@@ -34,7 +31,7 @@ pub enum TextContent<I: TextTypes> {
     EntityNames {
         selector: Cow<'static, str>,
         #[serde(skip_serializing_if = "Option::is_none")]
-        separator: Option<Text<I>>,
+        separator: Option<T>,
     },
     Nbt {
         nbt: Cow<'static, str>,
@@ -43,7 +40,7 @@ pub enum TextContent<I: TextTypes> {
         #[serde(skip_serializing_if = "std::ops::Not::not")]
         plain: bool,
         #[serde(skip_serializing_if = "Option::is_none")]
-        separator: Option<Text<I>>,
+        separator: Option<T>,
         #[serde(flatten)]
         source: DataSource,
     },
@@ -51,7 +48,7 @@ pub enum TextContent<I: TextTypes> {
         #[serde(flatten)]
         object: ObjectInfo,
         #[serde(skip_serializing_if = "Option::is_none")]
-        fallback: Option<Text<I>>,
+        fallback: Option<T>,
     },
 }
 
@@ -61,13 +58,13 @@ struct TextRepr {
 }
 
 #[derive(Deserialize)]
-#[serde(bound = "I: TextSerde")]
-struct TranslateRepr<I: TextTypes> {
+#[serde(bound = "T: DeserializeOwned + From<String>")]
+struct TranslateRepr<T> {
     translate: String,
     #[serde(default, deserialize_with = "lenient")]
     fallback: Option<String>,
     #[serde(default)]
-    with: Vec<TranslateArg<I>>,
+    with: Vec<TranslateArg<T>>,
 }
 
 #[derive(Deserialize)]
@@ -81,34 +78,34 @@ struct ScoreRepr {
 }
 
 #[derive(Deserialize)]
-#[serde(bound = "I: TextSerde")]
-struct SelectorRepr<I: TextTypes> {
+#[serde(bound = "T: DeserializeOwned + From<String>")]
+struct SelectorRepr<T> {
     selector: String,
     #[serde(default)]
-    separator: Option<Text<I>>,
+    separator: Option<T>,
 }
 
 #[derive(Deserialize)]
-#[serde(bound = "I: TextSerde")]
-struct NbtRepr<I: TextTypes> {
+#[serde(bound = "T: DeserializeOwned + From<String>")]
+struct NbtRepr<T> {
     nbt: String,
     #[serde(default, deserialize_with = "lenient")]
     interpret: bool,
     #[serde(default, deserialize_with = "lenient")]
     plain: bool,
     #[serde(default, deserialize_with = "lenient")]
-    separator: Option<Text<I>>,
+    separator: Option<T>,
     #[serde(flatten)]
     source: DataSource,
 }
 
 #[derive(Deserialize)]
-#[serde(bound = "I: TextSerde")]
-struct ObjectRepr<I: TextTypes> {
+#[serde(bound = "T: DeserializeOwned + From<String>")]
+struct ObjectRepr<T> {
     #[serde(flatten)]
     object: ObjectInfo,
     #[serde(default)]
-    fallback: Option<Text<I>>,
+    fallback: Option<T>,
 }
 
 const TYPES: [&str; 7] = [
@@ -121,7 +118,7 @@ const TYPES: [&str; 7] = [
     "object",
 ];
 
-impl<I: TextSerde> TextContent<I> {
+impl<T: DeserializeOwned + From<String>> TextContent<T> {
     fn read<E: de::Error>(name: &str, compound: &NbtCompound) -> Result<Self, E> {
         let tag = || NbtTag::Compound(compound.clone());
         let content = match name {
@@ -130,7 +127,7 @@ impl<I: TextSerde> TextContent<I> {
                 TextContent::Text { text: text.into() }
             }
             "translatable" => {
-                let TranslateRepr::<I> {
+                let TranslateRepr::<T> {
                     translate,
                     fallback,
                     with,
@@ -152,7 +149,7 @@ impl<I: TextSerde> TextContent<I> {
                 TextContent::ScoreboardValue { score }
             }
             "selector" => {
-                let SelectorRepr::<I> {
+                let SelectorRepr::<T> {
                     selector,
                     separator,
                 } = from_tag(tag()).map_err(E::custom)?;
@@ -162,7 +159,7 @@ impl<I: TextSerde> TextContent<I> {
                 }
             }
             "nbt" => {
-                let NbtRepr::<I> {
+                let NbtRepr::<T> {
                     nbt,
                     interpret,
                     plain,
@@ -181,7 +178,7 @@ impl<I: TextSerde> TextContent<I> {
                 }
             }
             "object" => {
-                let ObjectRepr::<I> { object, fallback } = from_tag(tag()).map_err(E::custom)?;
+                let ObjectRepr::<T> { object, fallback } = from_tag(tag()).map_err(E::custom)?;
                 TextContent::Object { object, fallback }
             }
             other => {
@@ -192,7 +189,7 @@ impl<I: TextSerde> TextContent<I> {
     }
 }
 
-impl<'de, I: TextSerde> Deserialize<'de> for TextContent<I> {
+impl<'de, T: DeserializeOwned + From<String>> Deserialize<'de> for TextContent<T> {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         let compound = NbtCompound::deserialize(d)?;
         match compound.get("type") {
@@ -208,11 +205,18 @@ impl<'de, I: TextSerde> Deserialize<'de> for TextContent<I> {
     }
 }
 
-impl<A: TextTypes> TextContent<A> {
-    pub(crate) fn map<B: TextTypes, T: TextMap<A, B>>(
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum ContentField {
+    With(usize),
+    Separator,
+    Fallback,
+}
+
+impl<T> TextContent<T> {
+    pub fn map<U, E>(
         &self,
-        map: &T,
-    ) -> Result<TextContent<B>, T::Error> {
+        mut map: impl FnMut(ContentField, &T) -> Result<U, E>,
+    ) -> Result<TextContent<U>, E> {
         Ok(match self {
             TextContent::Text { text } => TextContent::Text { text: text.clone() },
             TextContent::Translate {
@@ -229,10 +233,9 @@ impl<A: TextTypes> TextContent<A> {
                         Ok(match arg {
                             TranslateArg::Bool(v) => TranslateArg::Bool(*v),
                             TranslateArg::Number(tag) => TranslateArg::Number(tag.clone()),
-                            TranslateArg::Text(text) => TranslateArg::Text(
-                                text.map(map)
-                                    .map_err(|e| T::at(T::at_index(e, at), "with"))?,
-                            ),
+                            TranslateArg::Text(text) => {
+                                TranslateArg::Text(map(ContentField::With(at), text)?)
+                            }
                         })
                     })
                     .collect::<Result<_, _>>()?,
@@ -248,7 +251,10 @@ impl<A: TextTypes> TextContent<A> {
                 separator,
             } => TextContent::EntityNames {
                 selector: selector.clone(),
-                separator: map_text(separator, map, "separator")?,
+                separator: separator
+                    .as_ref()
+                    .map(|text| map(ContentField::Separator, text))
+                    .transpose()?,
             },
             TextContent::Nbt {
                 nbt,
@@ -260,18 +266,24 @@ impl<A: TextTypes> TextContent<A> {
                 nbt: nbt.clone(),
                 interpret: *interpret,
                 plain: *plain,
-                separator: map_text(separator, map, "separator")?,
+                separator: separator
+                    .as_ref()
+                    .map(|text| map(ContentField::Separator, text))
+                    .transpose()?,
                 source: source.clone(),
             },
             TextContent::Object { object, fallback } => TextContent::Object {
                 object: object.clone(),
-                fallback: map_text(fallback, map, "fallback")?,
+                fallback: fallback
+                    .as_ref()
+                    .map(|text| map(ContentField::Fallback, text))
+                    .transpose()?,
             },
         })
     }
 }
 
-impl<I: TextTypes> Default for TextContent<I> {
+impl<T> Default for TextContent<T> {
     fn default() -> Self {
         Self::Text { text: "".into() }
     }

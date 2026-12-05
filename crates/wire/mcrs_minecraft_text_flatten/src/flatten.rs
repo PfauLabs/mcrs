@@ -97,7 +97,7 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         &mut self,
         key: &'a str,
         fallback: Option<&'a str>,
-        with: &'a [TranslateArg<I>],
+        with: &'a [TranslateArg<Text<I>>],
         style: ResolvedStyle<'a, I>,
     ) where
         F: FnMut(&str, ResolvedStyle<'a, I>),
@@ -125,7 +125,7 @@ impl<H: TextHost, F> Walk<'_, H, F> {
         }
     }
 
-    fn arg<'a, I: TextTypes>(&mut self, arg: &'a TranslateArg<I>, style: ResolvedStyle<'a, I>)
+    fn arg<'a, I: TextTypes>(&mut self, arg: &'a TranslateArg<Text<I>>, style: ResolvedStyle<'a, I>)
     where
         F: FnMut(&str, ResolvedStyle<'a, I>),
     {
@@ -252,7 +252,7 @@ mod tests {
         for (leaf, expected) in [("ab", MAX_PIECES), ("", 0)] {
             let mut text: Text<ItemHover> = Text::text(leaf);
             for _ in 0..16 {
-                text = Text::translate_args("grow", vec![text.into()]);
+                text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
             }
             let mut pieces = 0;
             flatten(&language, &text, Projection::Plain, |_, _| pieces += 1);
@@ -267,7 +267,7 @@ mod tests {
         let language = Language::from_json(json.as_bytes()).expect("valid JSON");
         let inner: Text<ItemHover> =
             Text::from_str(r#"{"translate":"inner","with":[true]}"#).expect("valid text");
-        let text: Text<ItemHover> = Text::translate_args("outer", vec![inner.into()]);
+        let text: Text<ItemHover> = Text::translate_args("outer", vec![TranslateArg::Text(inner)]);
         let mut pieces = 0;
         flatten(&language, &text, Projection::Plain, |_, _| pieces += 1);
         assert_eq!(pieces, MAX_PIECES);
@@ -281,7 +281,7 @@ mod tests {
         for (levels, expected) in [(5, "!"), (6, "")] {
             let mut text: Text<ItemHover> = Text::translate_args("none", Vec::new());
             for _ in 0..levels {
-                text = Text::translate_args("grow", vec![text.into()]);
+                text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
             }
             text.extra.push(Text::text("!"));
             let mut out = String::new();
@@ -298,7 +298,7 @@ mod tests {
         for (leaf, expected) in [("\"\"", ""), (r#"{"text":"","bold":true}"#, "!")] {
             let mut text: Text<ItemHover> = Text::from_str(leaf).expect(leaf);
             for _ in 0..8 {
-                text = Text::translate_args("grow", vec![text.into()]);
+                text = Text::translate_args("grow", vec![TranslateArg::Text(text)]);
             }
             text.extra.push(Text::text("!"));
             let mut out = String::new();

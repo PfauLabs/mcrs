@@ -121,7 +121,7 @@ pub(crate) fn run(
         let Some(holder) = holder(view, &mobs, &players) else {
             return Err(CommandFailure::translate(
                 "commands.attribute.failed.entity",
-                vec![name.into()],
+                vec![TranslateArg::Text(name)],
             ));
         };
         let attribute_name = Text::translate(
@@ -135,7 +135,7 @@ pub(crate) fn run(
         ) else {
             return Err(CommandFailure::translate(
                 "commands.attribute.failed.no_attribute",
-                vec![name.into(), attribute_name.into()],
+                vec![TranslateArg::Text(name), TranslateArg::Text(attribute_name)],
             ));
         };
         let (key, shown, result) = match call.branch {
@@ -166,8 +166,8 @@ pub(crate) fn run(
             Text::translate_args(
                 key,
                 vec![
-                    attribute_name.into(),
-                    name.into(),
+                    TranslateArg::Text(attribute_name),
+                    TranslateArg::Text(name),
                     TranslateArg::Number(NbtTag::Double(shown)),
                 ],
             ),

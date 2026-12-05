@@ -21,7 +21,7 @@ use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::text_form;
-use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Form {
@@ -200,7 +200,7 @@ impl Holder {
             Self::Entity(name) => Text::translate("commands.data.entity.query", vec![name, data]),
             Self::Block([x, y, z]) => Text::translate_args(
                 "commands.data.block.query",
-                vec![x.into(), y.into(), z.into(), data.into()],
+                vec![x.into(), y.into(), z.into(), TranslateArg::Text(data)],
             ),
         }
     }
@@ -209,7 +209,12 @@ impl Holder {
         match self {
             Self::Entity(name) => Text::translate_args(
                 "commands.data.entity.get",
-                vec![path.into(), name.into(), scale.into(), result.into()],
+                vec![
+                    path.into(),
+                    TranslateArg::Text(name),
+                    scale.into(),
+                    result.into(),
+                ],
             ),
             Self::Block([x, y, z]) => Text::translate_args(
                 "commands.data.block.get",
