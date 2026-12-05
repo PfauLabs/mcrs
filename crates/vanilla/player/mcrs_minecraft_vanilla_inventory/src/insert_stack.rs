@@ -8,7 +8,15 @@ use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
 
-use crate::close_place::Place;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Place {
+    Refuses,
+    Permits { limit: u8 },
+}
+
+impl Place {
+    pub(crate) const OPEN: Self = Self::Permits { limit: u8::MAX };
+}
 
 pub(crate) fn insert_stack(
     inventory: &[Option<ItemStack>],

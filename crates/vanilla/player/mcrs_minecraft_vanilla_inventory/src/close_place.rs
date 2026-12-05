@@ -8,12 +8,7 @@ use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::close_inventory_menu::Carried;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Place {
-    Refuses,
-    Permits { limit: u8 },
-}
+use crate::insert_stack::Place;
 
 pub(crate) fn close_place(
     world: &World,
@@ -47,8 +42,4 @@ pub(crate) fn close_place(
         },
         Filter::Refuses => Place::Refuses,
     }
-}
-
-impl Place {
-    pub(crate) const OPEN: Self = Self::Permits { limit: u8::MAX };
 }

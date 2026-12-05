@@ -32,10 +32,10 @@ use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;
 use crate::carried_codec::has_carried;
 use crate::close_inventory_menu::apply_close_moves;
 use crate::close_inventory_menu::close_inventory_menu;
-use crate::close_place::Place;
 use crate::close_place::close_place;
 use crate::from_holders::from_holders;
 use crate::hand_launch::hand_launch;
+use crate::insert_stack::Place;
 use crate::launch_drops::eye_height_of;
 
 type DepartingPlayer = (

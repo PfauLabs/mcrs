@@ -156,7 +156,6 @@ module-cycle mcrs_minecraft_simulation::behaviour,mcrs_minecraft_simulation::cha
 module-cycle mcrs_minecraft_snbt::number,mcrs_minecraft_snbt::reader
 module-cycle mcrs_minecraft_text::hover_event,mcrs_minecraft_text::into_text,mcrs_minecraft_text::style,mcrs_minecraft_text::text,mcrs_minecraft_text::text_content,mcrs_minecraft_text::text_inner,mcrs_minecraft_text::translate_arg
 module-cycle mcrs_minecraft_vanilla_command::execute,mcrs_minecraft_vanilla_command::execute_view
-module-cycle mcrs_minecraft_vanilla_inventory::close_inventory_menu,mcrs_minecraft_vanilla_inventory::close_place,mcrs_minecraft_vanilla_inventory::insert_stack
 module-cycle mcrs_minecraft_vanilla_worldgen::generation_dispatch,mcrs_minecraft_vanilla_worldgen::generation_stage
 module-cycle mcrs_minecraft_volume::access,mcrs_minecraft_volume::block,mcrs_minecraft_volume::bounds,mcrs_minecraft_volume::visit
 module-cycle mcrs_minecraft_wire::impls,mcrs_minecraft_wire::raw,mcrs_minecraft_wire::var_int

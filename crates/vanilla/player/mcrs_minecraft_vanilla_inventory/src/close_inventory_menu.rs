@@ -3,7 +3,7 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 
-use crate::close_place::Place;
+use crate::insert_stack::Place;
 use crate::insert_stack::insert_stack;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
