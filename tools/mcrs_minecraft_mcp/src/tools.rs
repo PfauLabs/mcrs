@@ -2,7 +2,6 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use base64::Engine;
 use mcrs_minecraft_client_control::Reply;
 use regex::Regex;
 use serde_json::Value;
@@ -19,31 +18,10 @@ use crate::launch::ClientOptions;
 use crate::launch::ServerOptions;
 use crate::log_file;
 use crate::log_file::Waited;
+use crate::output::Output;
 use crate::screenshot;
 
 const DEFAULT_OFFSCREEN: &str = "1280x720";
-
-pub enum Output {
-    Text(String),
-    Image {
-        path: PathBuf,
-        png: Vec<u8>,
-        caption: String,
-    },
-}
-
-pub fn to_mcp(result: Result<Output, String>) -> Value {
-    let is_error = result.is_err();
-    let content = match result {
-        Ok(Output::Text(text)) | Err(text) => json!([{ "type": "text", "text": text }]),
-        Ok(Output::Image { path, png, caption }) => json!([
-            { "type": "image", "mimeType": "image/png",
-              "data": base64::engine::general_purpose::STANDARD.encode(png) },
-            { "type": "text", "text": format!("{}\n{caption}", path.display()) },
-        ]),
-    };
-    json!({ "content": content, "isError": is_error })
-}
 
 pub fn list() -> Value {
     let workdir = json!({ "type": "string", "description": "absolute path of the worktree; default: where the MCP server started" });

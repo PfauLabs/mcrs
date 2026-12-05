@@ -10,6 +10,7 @@ mod handle;
 mod launch;
 mod log_file;
 mod operators;
+mod output;
 mod rpc;
 mod screenshot;
 mod tools;
@@ -19,7 +20,7 @@ use std::process::ExitCode;
 use serde_json::Value;
 
 use crate::handle::Supervisor;
-use crate::tools::Output;
+use crate::output::Output;
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1).peekable();
@@ -42,7 +43,7 @@ fn main() -> ExitCode {
             }
         };
         rpc::serve(&tools::list(), |name, arguments| {
-            tools::to_mcp(tools::call(&mut supervisor, name, arguments))
+            output::to_mcp(tools::call(&mut supervisor, name, arguments))
         });
         return ExitCode::SUCCESS;
     };
