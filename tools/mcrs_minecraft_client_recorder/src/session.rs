@@ -80,7 +80,7 @@ impl Snapshot {
 }
 
 pub(crate) struct Session {
-    pub(crate) console: Console,
+    console: Console,
     scenario: Scenario,
     out: PathBuf,
     input: Option<PathBuf>,
@@ -112,10 +112,6 @@ impl Session {
 
     pub(crate) fn is_done(&self) -> bool {
         matches!(self.phase, Phase::Done)
-    }
-
-    pub(crate) fn is_scripted(&self) -> bool {
-        self.input.is_some()
     }
 
     pub(crate) fn may_disconnect(&self) -> bool {
@@ -202,7 +198,19 @@ impl Session {
         Ok(())
     }
 
-    pub(crate) fn enter(&mut self) -> anyhow::Result<()> {
+    pub(crate) fn idle(&mut self, entered: bool) -> anyhow::Result<()> {
+        self.console.echo();
+        if entered || self.input.is_some() {
+            self.enter()?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn close(self) -> anyhow::Result<()> {
+        self.console.stop()
+    }
+
+    fn enter(&mut self) -> anyhow::Result<()> {
         let Phase::Prompt(step) = self.phase else {
             return Ok(());
         };

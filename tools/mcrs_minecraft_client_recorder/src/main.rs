@@ -111,12 +111,9 @@ fn main() -> anyhow::Result<()> {
                 connection = None;
             }
         }
-        session.console.echo();
-        if terminal.try_iter().count() > 0 || session.is_scripted() {
-            session.enter()?;
-        }
+        session.idle(terminal.try_iter().count() > 0)?;
     }
-    session.console.stop()
+    session.close()
 }
 
 fn accept(
