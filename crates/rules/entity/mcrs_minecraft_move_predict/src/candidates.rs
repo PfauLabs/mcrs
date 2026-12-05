@@ -15,7 +15,6 @@ use mcrs_minecraft_physics::Scratch;
 use mcrs_minecraft_physics::Side;
 use mcrs_minecraft_physics::SourcedCollider;
 use mcrs_minecraft_physics::View;
-use mcrs_minecraft_physics::dimensions_of;
 use mcrs_minecraft_physics::query_colliders;
 use mcrs_minecraft_physics::tick_player;
 use mcrs_voxel::BlockPos;
@@ -210,7 +209,7 @@ fn run_trial<W: CollisionWorld, B: BodyView>(
     };
     step(&input, &mut candidate.state)?;
     if let Some(rollback) = rollback {
-        let dimensions = dimensions_of(start.pose, &start.attributes);
+        let dimensions = start.attributes.player_dimensions(start.pose);
         let grown = Aabb::of_body(start.body.position, dimensions.width, dimensions.height)
             .expand_towards(candidate.state.body.position - start.body.position)
             .inflate(DVec3::splat(CONTACT));
@@ -259,7 +258,7 @@ fn push_bound<W, B>(
     if facts.spectator || facts.passenger {
         return Ok(PushBound::default());
     }
-    let dimensions = dimensions_of(start.pose, &start.attributes);
+    let dimensions = start.attributes.player_dimensions(start.pose);
     let player = Aabb::of_body(start.body.position, dimensions.width, dimensions.height);
     let near = player
         .expand_towards(start.body.velocity)
@@ -339,7 +338,7 @@ fn add_moves_back<W: CollisionWorld, B: BodyView>(
         };
         let view = View::new(&world, context.view.bodies, context.view.tables);
         let state = &from.state;
-        let dimensions = dimensions_of(state.pose, &state.attributes);
+        let dimensions = state.attributes.player_dimensions(state.pose);
         let bounds = Aabb::of_body(state.body.position, dimensions.width, dimensions.height);
         let entity = QueryEntity {
             key: state.key,

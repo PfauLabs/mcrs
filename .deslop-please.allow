@@ -76,8 +76,6 @@ module-cycle mcrs_minecraft_loot_table::baker,mcrs_minecraft_loot_table::modifie
 module-cycle mcrs_minecraft_loot_table::loot_scratch,mcrs_minecraft_loot_table::modifier,mcrs_minecraft_loot_table::set_attribute,mcrs_minecraft_loot_table::table
 module-cycle mcrs_minecraft_loot_table::loot_table_file,mcrs_minecraft_loot_table::modifier_file
 module-cycle mcrs_minecraft_nbt::compound,mcrs_minecraft_nbt::deserializer,mcrs_minecraft_nbt::nbt,mcrs_minecraft_nbt::serializer,mcrs_minecraft_nbt::tag,mcrs_minecraft_nbt::tag_deserializer,mcrs_minecraft_nbt::tag_serializer
-module-cycle mcrs_minecraft_physics::open_air,mcrs_minecraft_physics::tick_entity
-module-cycle mcrs_minecraft_physics::push_out,mcrs_minecraft_physics::tick_player
 module-cycle mcrs_minecraft_predicate::baked_location_predicate,mcrs_minecraft_predicate::location_predicate
 module-cycle mcrs_minecraft_predicate::entity_predicate,mcrs_minecraft_predicate::player_predicate,mcrs_minecraft_predicate::type_specific_predicate
 module-cycle mcrs_minecraft_registries::declaration,mcrs_minecraft_registries::registries

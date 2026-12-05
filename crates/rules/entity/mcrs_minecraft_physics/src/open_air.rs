@@ -15,7 +15,6 @@ use crate::SectionLookup;
 use crate::View;
 use crate::block_scan::floor_block;
 use crate::query;
-use crate::tick_entity::read_zone;
 
 #[must_use]
 pub fn in_open_air<W: CollisionWorld, B: BodyView>(
@@ -35,7 +34,7 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
     let gravity = if entity.no_gravity { 0.0 } else { row.gravity };
     let d = DVec3::new(body.velocity.x, body.velocity.y - gravity, body.velocity.z);
     let bounds = Aabb::of_body(body.position, row.dimensions.width, row.dimensions.height);
-    let zone = read_zone(bounds, d, 0.0);
+    let zone = bounds.read_zone(d, 0.0);
     if !air_only(view.world, &zone) {
         return false;
     }

@@ -93,13 +93,6 @@ pub fn tick_entity<W: CollisionWorld, B: BodyView>(
     outcome
 }
 
-#[must_use]
-pub fn read_zone(bounds: Aabb, displacement: DVec3, step_height: f32) -> Aabb {
-    let moved = bounds.translate(displacement);
-    let union = Aabb::new(bounds.min.min(moved.min), bounds.max.max(moved.max));
-    union.inflate(DVec3::new(1.0, 1.0 + f64::from(step_height), 1.0))
-}
-
 fn is_idle(living: &Living) -> bool {
     living.input.length_squared() < 1.0e-7
         && !living.jump

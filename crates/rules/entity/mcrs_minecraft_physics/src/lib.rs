@@ -205,11 +205,9 @@ pub use test_fixture::TestRng;
 pub use test_world::TestBlocks;
 #[cfg(feature = "testing")]
 pub use test_world::TestWorld;
-pub use tick_entity::read_zone;
 pub use tick_entity::tick_entity;
 pub use tick_outcome::TickOutcome;
 pub use tick_player::PlayerInput;
-pub use tick_player::dimensions_of;
 pub use tick_player::tick_player;
 pub use tile_bodies::TileBodies;
 pub use view::View;

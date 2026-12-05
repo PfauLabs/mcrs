@@ -1,3 +1,6 @@
+use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_pose::Pose;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MotionAttributes {
     pub gravity: f64,
@@ -10,6 +13,13 @@ pub struct MotionAttributes {
     pub bounciness: f64,
     pub friction_modifier: f64,
     pub air_drag_modifier: f64,
+}
+
+impl MotionAttributes {
+    #[must_use]
+    pub fn player_dimensions(&self, pose: Pose) -> Dimensions {
+        pose.player_dimensions().scaled(self.scale as f32)
+    }
 }
 
 impl Default for MotionAttributes {

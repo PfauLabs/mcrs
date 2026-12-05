@@ -55,6 +55,13 @@ impl Aabb {
     }
 
     #[must_use]
+    pub fn read_zone(self, displacement: DVec3, step_height: f32) -> Self {
+        let moved = self.translate(displacement);
+        let union = Self::new(self.min.min(moved.min), self.max.max(moved.max));
+        union.inflate(DVec3::new(1.0, 1.0 + f64::from(step_height), 1.0))
+    }
+
+    #[must_use]
     pub fn translate(self, by: DVec3) -> Self {
         Self {
             min: self.min + by,

@@ -1,14 +1,12 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_numeric as numeric;
-use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_pose::Pose;
 
 use crate::BlockAction;
 use crate::BodyView;
 use crate::CollisionWorld;
 use crate::Keys;
-use crate::MotionAttributes;
 use crate::MoveInput;
 use crate::MovePath;
 use crate::Mover;
@@ -186,7 +184,7 @@ pub(crate) fn player_mover(key: EntityUuid, side: Side, state: &PlayerState) -> 
         gravity: attributes.gravity,
         vertical_drag: travel::modifier(DRAG, attributes.air_drag_modifier as f32),
         movement_efficiency: Some(attributes.movement_efficiency as f32),
-        ..Mover::new(key, dimensions_of(state.pose, attributes), side)
+        ..Mover::new(key, attributes.player_dimensions(state.pose), side)
     }
 }
 
@@ -252,11 +250,6 @@ fn air_speed(flight: bool, sprint: bool, flight_speed: f32) -> f32 {
     } else {
         0.02
     }
-}
-
-#[must_use]
-pub fn dimensions_of(pose: Pose, attributes: &MotionAttributes) -> Dimensions {
-    pose.player_dimensions().scaled(attributes.scale as f32)
 }
 
 fn movement_speed(state: &PlayerState, sprint: bool) -> f32 {
@@ -404,6 +397,6 @@ fn collides_in<W: CollisionWorld, B: BodyView>(
     pose: Pose,
     scratch: &mut Scratch,
 ) -> bool {
-    let dimensions = dimensions_of(pose, &state.attributes);
+    let dimensions = state.attributes.player_dimensions(pose);
     pose_box_collides(view, &state.query_entity(), dimensions, scratch)
 }

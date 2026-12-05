@@ -13,7 +13,6 @@ use crate::block_scan::block_at;
 use crate::block_scan::entity_shape;
 use crate::block_scan::floor_block;
 use crate::block_scan::state_at;
-use crate::tick_player::dimensions_of;
 use crate::tolerance::COLLISION;
 
 const PUSH_SPEED: f64 = 0.1;
@@ -62,7 +61,7 @@ pub(crate) fn push_out_of_blocks<W: CollisionWorld>(
     table: &CollisionTable,
     state: &mut PlayerState,
 ) {
-    let dimensions = dimensions_of(state.pose, &state.attributes);
+    let dimensions = state.attributes.player_dimensions(state.pose);
     let bounds = Aabb::of_body(state.body.position, dimensions.width, dimensions.height);
     let reach = f64::from(dimensions.width) * 0.35;
     let position = state.body.position;
