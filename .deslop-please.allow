@@ -28,7 +28,6 @@ field-leak mcrs_minecraft_registries::tags::TagTable::index
 field-leak mcrs_minecraft_render::arenas::Geometry::words
 field-leak mcrs_minecraft_render::cull::Cull::hiz
 field-leak mcrs_minecraft_render::hiz::Hiz::view
-field-leak mcrs_minecraft_replication::mob_tracker::MobTracker::latest
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::inputs
 field-leak mcrs_minecraft_worldgen_density::cell::CellBounds::wrappers
 field-leak mcrs_minecraft_worldgen_density::column_bound::ColumnBoundScratch::band

@@ -78,8 +78,8 @@ impl MobTracker {
         }
     }
 
-    pub(crate) fn latest(&self) -> &MobState {
-        &self.latest
+    pub(crate) fn position(&self) -> [f64; 3] {
+        self.latest.position.to_array()
     }
 
     pub(crate) fn spawn_extras(

@@ -197,7 +197,7 @@ impl MobTrackers {
 
     pub(crate) fn position(&self, subject: EntityId) -> Option<[f64; 3]> {
         let mob = self.mobs.get(&subject)?;
-        Some(mob.tracker.latest().position.to_array())
+        Some(mob.tracker.position())
     }
 
     pub(crate) fn gain(
