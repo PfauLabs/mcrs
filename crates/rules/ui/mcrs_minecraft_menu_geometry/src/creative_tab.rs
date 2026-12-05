@@ -3,7 +3,7 @@ use mcrs_minecraft_client_widget::GuiRect;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 
-use crate::CreativeGeometry;
+use crate::CreativeBackground;
 use crate::CreativeTabAlignment;
 use crate::CreativeTabKind;
 use crate::CreativeTabRow;
@@ -77,7 +77,9 @@ impl CreativeTab {
         let column = self.column as i32;
         match self.alignment {
             CreativeTabAlignment::Left => PITCH * column,
-            CreativeTabAlignment::Right => CreativeGeometry::WIDTH - PITCH * (COLUMNS - column) + 1,
+            CreativeTabAlignment::Right => {
+                CreativeBackground::WIDTH - PITCH * (COLUMNS - column) + 1
+            }
         }
     }
 
@@ -103,7 +105,7 @@ impl CreativeTab {
     pub const fn click_rect(&self) -> GuiRect {
         let y = match self.row {
             CreativeTabRow::Top => -32,
-            CreativeTabRow::Bottom => CreativeGeometry::HEIGHT,
+            CreativeTabRow::Bottom => CreativeBackground::HEIGHT,
         };
         GuiRect::new(self.x(), y, CLICK_WIDTH, CLICK_HEIGHT)
     }

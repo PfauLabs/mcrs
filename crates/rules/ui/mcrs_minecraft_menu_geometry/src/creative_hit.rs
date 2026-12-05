@@ -1,5 +1,6 @@
 use crate::CreativeTabIndex;
-use crate::creative_geometry::HOTBAR_MENU_START;
+
+pub(crate) const HOTBAR_MENU_START: u16 = 36;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CreativeHit {

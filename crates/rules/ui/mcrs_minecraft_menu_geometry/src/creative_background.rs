@@ -3,7 +3,6 @@ use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 
 use crate::BackgroundPart;
-use crate::CreativeGeometry;
 use crate::TextureRect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -14,6 +13,9 @@ pub enum CreativeBackground {
 }
 
 impl CreativeBackground {
+    pub const WIDTH: i32 = 195;
+    pub const HEIGHT: i32 = 136;
+
     #[must_use]
     pub const fn texture(self) -> ResourceLocation<'static> {
         match self {
@@ -31,7 +33,7 @@ impl CreativeBackground {
     pub const fn part(self) -> BackgroundPart {
         BackgroundPart::new(
             self.texture(),
-            TextureRect::new(0, 0, CreativeGeometry::WIDTH, CreativeGeometry::HEIGHT),
+            TextureRect::new(0, 0, Self::WIDTH, Self::HEIGHT),
             GuiPoint::new(0, 0),
         )
     }

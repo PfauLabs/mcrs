@@ -3,18 +3,19 @@ use mcrs_minecraft_client_widget::GuiRect;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 
+use crate::CreativeBackground;
 use crate::CreativeHit;
 use crate::CreativeTab;
 use crate::CreativeTabIndex;
 use crate::CreativeTabKind;
 use crate::VisibleTabs;
+use crate::creative_hit::HOTBAR_MENU_START;
 use crate::grid::Grid;
 
 const ENTRY_SIZE: i32 = 16;
 const GRID_COLUMNS: u16 = 9;
 const GRID_ROWS: u16 = 5;
 const GRID_SLOTS: u16 = GRID_COLUMNS * GRID_ROWS;
-pub(crate) const HOTBAR_MENU_START: u16 = 36;
 const HEAD_MENU_INDEX: u16 = 5;
 const CHEST_MENU_INDEX: u16 = 6;
 const LEGS_MENU_INDEX: u16 = 7;
@@ -45,8 +46,6 @@ const MAIN_INVENTORY: Grid = Grid {
 pub struct CreativeGeometry;
 
 impl CreativeGeometry {
-    pub const WIDTH: i32 = 195;
-    pub const HEIGHT: i32 = 136;
     pub const TITLE: GuiPoint = GuiPoint::new(8, 6);
     pub const SEARCH_BOX: GuiRect = GuiRect::new(82, 6, 80, 9);
     pub const DESTROY_SLOT: GuiPoint = GuiPoint::new(173, 112);
@@ -59,8 +58,12 @@ impl CreativeGeometry {
     #[must_use]
     pub const fn window(screen_width: i32, screen_height: i32) -> GuiPoint {
         GuiPoint::new(
-            screen_width.saturating_sub(Self::WIDTH).div_euclid(2),
-            screen_height.saturating_sub(Self::HEIGHT).div_euclid(2),
+            screen_width
+                .saturating_sub(CreativeBackground::WIDTH)
+                .div_euclid(2),
+            screen_height
+                .saturating_sub(CreativeBackground::HEIGHT)
+                .div_euclid(2),
         )
     }
 
@@ -160,7 +163,9 @@ impl CreativeGeometry {
         if let Some(index) = tab_at(local, visible, CreativeTab::click_rect) {
             return CreativeHit::Tab(index);
         }
-        if !GuiRect::new(0, 0, Self::WIDTH, Self::HEIGHT).contains_point(local) {
+        if !GuiRect::new(0, 0, CreativeBackground::WIDTH, CreativeBackground::HEIGHT)
+            .contains_point(local)
+        {
             return CreativeHit::Outside;
         }
         match selected {
