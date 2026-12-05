@@ -105,6 +105,10 @@ impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
         Ok(len)
     }
 
+    pub(crate) fn read_list_length(&mut self) -> Result<usize> {
+        E::read_collection_length(&mut self.reader)
+    }
+
     #[inline]
     pub fn get_i8(&mut self) -> Result<i8> {
         let mut buf = [0u8; 1];

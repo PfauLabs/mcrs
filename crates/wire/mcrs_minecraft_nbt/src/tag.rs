@@ -211,11 +211,11 @@ impl NbtTag {
                 reader.skip_bytes(len as i64)
             }
             INT_ID => {
-                E::read_i32(&mut reader.reader)?;
+                reader.get_i32()?;
                 Ok(())
             }
             LONG_ID => {
-                E::read_i64(&mut reader.reader)?;
+                reader.get_i64()?;
                 Ok(())
             }
             LIST_ID => {
@@ -244,7 +244,7 @@ impl NbtTag {
                     reader.skip_bytes(len as i64 * size)
                 } else {
                     for _ in 0..len {
-                        E::read_i32(&mut reader.reader)?;
+                        reader.get_i32()?;
                     }
                     Ok(())
                 }
@@ -255,7 +255,7 @@ impl NbtTag {
                     reader.skip_bytes(len as i64 * size)
                 } else {
                     for _ in 0..len {
-                        E::read_i64(&mut reader.reader)?;
+                        reader.get_i64()?;
                     }
                     Ok(())
                 }
@@ -410,7 +410,7 @@ pub(crate) fn read_list_header<R: Read + Seek, E: NbtEncoding>(
     reader: &mut NbtReadHelper<R, E>,
 ) -> Result<(u8, usize), Error> {
     let element_type = reader.get_u8()?;
-    let len = E::read_collection_length(&mut reader.reader)?;
+    let len = reader.read_list_length()?;
     let count = len as u64;
     let element = 4 + crate::budget::value_charge(element_type);
     crate::budget::charge(element.saturating_mul(count).saturating_add(5), count)?;
