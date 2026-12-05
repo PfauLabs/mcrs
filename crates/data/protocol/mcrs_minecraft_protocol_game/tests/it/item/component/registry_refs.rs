@@ -5,6 +5,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_protocol_game::item::{ItemComponentValue, hash_ops};
 
 use mcrs_minecraft_item::enchantment::Enchantment;
@@ -198,10 +199,13 @@ fn out_of_range_wire_ids_read_as_the_first_entry() {
     assert_eq!(wire[0], 4);
     wire[0] = 9;
     let decoded = decode_component(DataComponentType::Equippable, &lookup, &mut &wire[..]).unwrap();
-    let ItemComponentValue::Equippable(Equippable { slot, .. }) = decoded else {
-        unreachable!()
-    };
-    assert_eq!(slot, EquipmentSlot::MainHand);
+    assert!(matches!(
+        decoded,
+        ItemComponentValue::Equippable(Equippable {
+            slot: EquipmentSlot::MainHand,
+            ..
+        })
+    ));
 
     let entry = try_from_json(
         DataComponentType::AttributeModifiers,
@@ -222,7 +226,7 @@ fn out_of_range_wire_ids_read_as_the_first_entry() {
     )
     .unwrap();
     let ItemComponentValue::AttributeModifiers(modifiers) = decoded else {
-        unreachable!()
+        panic!("attribute modifiers decode as attribute modifiers")
     };
     assert_eq!(
         modifiers.0[0].modifier.operation,
@@ -265,7 +269,7 @@ fn a_stack_with_several_enchantments_survives_the_registry_free_pass() {
     assert_eq!(ProtoStack::from_wire(unchecked, &lookup).unwrap(), slot);
 
     let ItemComponentValue::Enchantments(expected) = &slot.components.added[0] else {
-        unreachable!()
+        panic!("the first added component is the enchantments")
     };
     let reversed = Enchantments(expected.0.iter().rev().cloned().collect());
     assert_eq!(&reversed, expected);
@@ -304,32 +308,28 @@ fn wire_enchantment_levels_follow_the_constructor_not_the_codec() {
     );
 }
 
-#[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "builds one tag per float-bearing component through a shared helper"
-)]
-fn nbt_floats_keep_vanillas_number_semantics() {
-    use mcrs_minecraft_nbt::tag::NbtTag;
+fn from_tag(kind: DataComponentType, tag: NbtTag) -> Result<String, String> {
+    let mut bytes = Vec::new();
+    mcrs_minecraft_nbt::to_bytes_unnamed(&tag, &mut bytes).unwrap();
+    let mut cursor = std::io::Cursor::new(&bytes[..]);
+    let value = {
+        let mut d = mcrs_minecraft_nbt::deserializer::Deserializer::new(&mut cursor, false);
+        ItemComponentValue::deserialize_value(kind, &mut d).map_err(|e| e.to_string())?
+    };
+    resolved(value).map(|value| persistent_json(&value))
+}
 
-    fn from_tag(kind: DataComponentType, tag: NbtTag) -> Result<String, String> {
-        let mut bytes = Vec::new();
-        mcrs_minecraft_nbt::to_bytes_unnamed(&tag, &mut bytes).unwrap();
-        let mut cursor = std::io::Cursor::new(&bytes[..]);
-        let value = {
-            let mut d = mcrs_minecraft_nbt::deserializer::Deserializer::new(&mut cursor, false);
-            ItemComponentValue::deserialize_value(kind, &mut d).map_err(|e| e.to_string())?
-        };
-        resolved(value).map(|value| persistent_json(&value))
-    }
-    fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
-        NbtTag::Compound(NbtCompound {
-            child_tags: entries
-                .into_iter()
-                .map(|(k, v)| (k.to_owned(), v))
-                .collect(),
-        })
-    }
+fn compound(entries: Vec<(&str, NbtTag)>) -> NbtTag {
+    NbtTag::Compound(NbtCompound {
+        child_tags: entries
+            .into_iter()
+            .map(|(k, v)| (k.to_owned(), v))
+            .collect(),
+    })
+}
+
+#[test]
+fn nbt_tool_speed_rejects_non_positive_and_non_finite_floats() {
     let tool = |speed: f32| {
         compound(vec![(
             "rules",
@@ -348,7 +348,10 @@ fn nbt_floats_keep_vanillas_number_semantics() {
             .unwrap()
             .contains(r#""speed":3.4028235e"#)
     );
+}
 
+#[test]
+fn nbt_mob_visibility_normalizes_negative_zero_and_rejects_nan() {
     let visibility = |value: f32| {
         compound(vec![
             (
@@ -372,7 +375,10 @@ fn nbt_floats_keep_vanillas_number_semantics() {
         .unwrap_err()
         .starts_with("Value must be within range [0.0;10.0]: -0.0")
     );
+}
 
+#[test]
+fn nbt_potion_color_coerces_wider_numbers_to_an_int() {
     let color = |tag: NbtTag| compound(vec![("custom_color", tag)]);
     assert_eq!(
         from_tag(DataComponentType::PotionContents, color(NbtTag::Float(1.9))).unwrap(),
@@ -394,7 +400,10 @@ fn nbt_floats_keep_vanillas_number_semantics() {
         .unwrap(),
         r#"{"custom_color":2147483647}"#
     );
+}
 
+#[test]
+fn nbt_stew_duration_coerces_numbers_and_skips_a_non_number() {
     let stew = |tag: NbtTag| {
         NbtTag::List(vec![compound(vec![
             ("id", NbtTag::String("minecraft:speed".into())),
@@ -528,8 +537,8 @@ fn a_one_entry_list_is_the_bare_entry() {
     let decoded =
         decode_component(DataComponentType::DamageResistant, &lookup, &mut &wire[..]).unwrap();
     assert_eq!(decoded, bare);
-    let ItemComponentValue::DamageResistant(DamageResistant { types }) = decoded else {
-        unreachable!()
-    };
-    assert!(matches!(types, IdSet::List(ref ids) if ids.len() == 1));
+    assert!(matches!(
+        decoded,
+        ItemComponentValue::DamageResistant(DamageResistant { types: IdSet::List(ref ids) }) if ids.len() == 1
+    ));
 }

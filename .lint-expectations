@@ -12,8 +12,8 @@ clippy::len_without_is_empty 2
 clippy::panic 20
 clippy::self_named_constructors 1
 clippy::should_implement_trait 1
-clippy::too_many_lines 85
-clippy::unreachable 2
+clippy::too_many_lines 79
+clippy::unreachable 1
 clippy::unwrap_used 24
 mcrs::alloc_in_tick 68
 mcrs::blocking_in_system 27

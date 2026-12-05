@@ -117,14 +117,8 @@ fn plain(f: &Fixture, path: &str, n: i32) -> ProtoStack<Wire> {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table of the game's bytes for every container packet, so each packet reads against its capture"
-)]
-fn container_packets_are_the_games_bytes() {
+fn clientbound_container_packets_are_the_games_bytes() {
     let f = &fixture();
-    let items = test_item_table();
-    let names = RegistryNames::new(test_registries(), &items);
     check(
         f,
         "container_set_slot",
@@ -143,60 +137,6 @@ fn container_packets_are_the_games_bytes() {
             state_seqno: VarInt(1),
             slot: -1,
             item: ProtoStack::default(),
-        },
-    );
-    check(
-        f,
-        "set_cursor_item",
-        ClientboundSetCursorItem {
-            contents: plain(f, "stone", 64),
-        },
-    );
-    check(
-        f,
-        "set_player_inventory",
-        ClientboundSetPlayerInventory {
-            slot: VarInt(36),
-            contents: plain(f, "apple", 3),
-        },
-    );
-    check(
-        f,
-        "open_screen",
-        ClientboundOpenScreen {
-            container_id: VarInt(1),
-            menu_type: MenuType::Generic9x3,
-            title: RawText::from_text(&Text::text("Chest")).unwrap(),
-        },
-    );
-    check(
-        f,
-        "container_close",
-        ClientboundContainerClose {
-            container_id: VarInt(2),
-        },
-    );
-    check(
-        f,
-        "container_set_data",
-        ClientboundContainerSetData {
-            container_id: VarInt(1),
-            id: 2,
-            value: 300,
-        },
-    );
-    check(
-        f,
-        "set_held_slot",
-        ClientboundSetHeldSlot { slot: VarInt(4) },
-    );
-    check(
-        f,
-        "take_item_entity",
-        ClientboundTakeItemEntity {
-            item_id: VarInt(10),
-            player_id: VarInt(20),
-            amount: VarInt(3),
         },
     );
     let mut player = vec![ProtoStack::default(); 46];
@@ -228,6 +168,72 @@ fn container_packets_are_the_games_bytes() {
             carried_item: ProtoStack::default(),
         },
     );
+    check(
+        f,
+        "open_screen",
+        ClientboundOpenScreen {
+            container_id: VarInt(1),
+            menu_type: MenuType::Generic9x3,
+            title: RawText::from_text(&Text::text("Chest")).unwrap(),
+        },
+    );
+    check(
+        f,
+        "container_close",
+        ClientboundContainerClose {
+            container_id: VarInt(2),
+        },
+    );
+    check(
+        f,
+        "container_set_data",
+        ClientboundContainerSetData {
+            container_id: VarInt(1),
+            id: 2,
+            value: 300,
+        },
+    );
+}
+
+#[test]
+fn clientbound_player_inventory_packets_are_the_games_bytes() {
+    let f = &fixture();
+    check(
+        f,
+        "set_cursor_item",
+        ClientboundSetCursorItem {
+            contents: plain(f, "stone", 64),
+        },
+    );
+    check(
+        f,
+        "set_player_inventory",
+        ClientboundSetPlayerInventory {
+            slot: VarInt(36),
+            contents: plain(f, "apple", 3),
+        },
+    );
+    check(
+        f,
+        "set_held_slot",
+        ClientboundSetHeldSlot { slot: VarInt(4) },
+    );
+    check(
+        f,
+        "take_item_entity",
+        ClientboundTakeItemEntity {
+            item_id: VarInt(10),
+            player_id: VarInt(20),
+            amount: VarInt(3),
+        },
+    );
+}
+
+#[test]
+fn serverbound_container_packets_are_the_games_bytes() {
+    let f = &fixture();
+    let items = test_item_table();
+    let names = RegistryNames::new(test_registries(), &items);
     let (packet, bytes) = decode::<ServerboundSetCreativeModeSlot>(f, "set_creative_mode_slot");
     assert_eq!(encoded(&packet), bytes);
     assert_eq!(packet.slot, 36);

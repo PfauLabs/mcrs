@@ -78,11 +78,17 @@ fn list(paths: &[&str]) -> IdSet<Item> {
     list_set(paths)
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "builds the recipe book entries of one captured packet in the game's order"
-)]
 fn expected_entries() -> Vec<RecipeBookEntry> {
+    vec![
+        crafting_shapeless_entry(),
+        crafting_shaped_entry(),
+        furnace_entry(),
+        stonecutter_entry(),
+        smithing_entry(),
+    ]
+}
+
+fn crafting_shapeless_entry() -> RecipeBookEntry {
     let sword = Template::new(
         key("diamond_sword"),
         2,
@@ -92,106 +98,116 @@ fn expected_entries() -> Vec<RecipeBookEntry> {
         },
     )
     .unwrap();
-    vec![
-        RecipeBookEntry {
-            id: VarInt(0),
-            display: RecipeDisplay::CraftingShapeless {
-                ingredients: vec![
-                    item("stone"),
-                    SlotDisplay::Tag { tag: planks() },
-                    SlotDisplay::Tag {
-                        tag: list(&["stone", "apple"]),
-                    },
-                ],
-                result: SlotDisplay::ItemStack { item: sword },
-                crafting_station: item("crafting_table"),
-            },
-            group: Some(5),
-            category: RecipeBookCategory::CraftingMisc,
-            crafting_requirements: Some(vec![Ingredient(one("stone")), Ingredient(planks())]),
-            flags: RecipeBookEntry::FLAG_NOTIFICATION | RecipeBookEntry::FLAG_HIGHLIGHT,
+    RecipeBookEntry {
+        id: VarInt(0),
+        display: RecipeDisplay::CraftingShapeless {
+            ingredients: vec![
+                item("stone"),
+                SlotDisplay::Tag { tag: planks() },
+                SlotDisplay::Tag {
+                    tag: list(&["stone", "apple"]),
+                },
+            ],
+            result: SlotDisplay::ItemStack { item: sword },
+            crafting_station: item("crafting_table"),
         },
-        RecipeBookEntry {
-            id: VarInt(1),
-            display: RecipeDisplay::CraftingShaped {
-                width: 2,
-                height: 1,
-                ingredients: vec![SlotDisplay::Empty, SlotDisplay::AnyFuel],
-                result: SlotDisplay::WithRemainder {
-                    input: Box::new(item("water_bucket")),
-                    remainder: Box::new(item("bucket")),
-                },
-                crafting_station: SlotDisplay::Composite {
-                    contents: vec![item("crafting_table"), item("stone")],
-                },
+        group: Some(5),
+        category: RecipeBookCategory::CraftingMisc,
+        crafting_requirements: Some(vec![Ingredient(one("stone")), Ingredient(planks())]),
+        flags: RecipeBookEntry::FLAG_NOTIFICATION | RecipeBookEntry::FLAG_HIGHLIGHT,
+    }
+}
+
+fn crafting_shaped_entry() -> RecipeBookEntry {
+    RecipeBookEntry {
+        id: VarInt(1),
+        display: RecipeDisplay::CraftingShaped {
+            width: 2,
+            height: 1,
+            ingredients: vec![SlotDisplay::Empty, SlotDisplay::AnyFuel],
+            result: SlotDisplay::WithRemainder {
+                input: Box::new(item("water_bucket")),
+                remainder: Box::new(item("bucket")),
             },
-            group: None,
-            category: RecipeBookCategory::CraftingBuildingBlocks,
-            crafting_requirements: None,
-            flags: 0,
-        },
-        RecipeBookEntry {
-            id: VarInt(2),
-            display: RecipeDisplay::Furnace {
-                ingredient: SlotDisplay::WithAnyPotion {
-                    contents: Box::new(item("potion")),
-                },
-                fuel: SlotDisplay::AnyFuel,
-                result: SlotDisplay::OnlyWithComponent {
-                    contents: Box::new(item("diamond_sword")),
-                    component: DataComponentType::Damage,
-                },
-                crafting_station: item("furnace"),
-                duration: 200,
-                experience: 0.35,
+            crafting_station: SlotDisplay::Composite {
+                contents: vec![item("crafting_table"), item("stone")],
             },
-            group: Some(0),
-            category: RecipeBookCategory::FurnaceFood,
-            crafting_requirements: Some(vec![]),
-            flags: RecipeBookEntry::FLAG_NOTIFICATION,
         },
-        RecipeBookEntry {
-            id: VarInt(300),
-            display: RecipeDisplay::Stonecutter {
-                input: SlotDisplay::Dyed {
-                    dye: Box::new(item("red_dye")),
-                    target: Box::new(item("leather_helmet")),
-                },
-                result: SlotDisplay::SmithingTrim {
-                    base: Box::new(item("iron_chestplate")),
-                    material: Box::new(item("stone")),
-                    pattern: coast(),
-                },
-                crafting_station: SlotDisplay::Empty,
+        group: None,
+        category: RecipeBookCategory::CraftingBuildingBlocks,
+        crafting_requirements: None,
+        flags: 0,
+    }
+}
+
+fn furnace_entry() -> RecipeBookEntry {
+    RecipeBookEntry {
+        id: VarInt(2),
+        display: RecipeDisplay::Furnace {
+            ingredient: SlotDisplay::WithAnyPotion {
+                contents: Box::new(item("potion")),
             },
-            group: None,
-            category: RecipeBookCategory::Stonecutter,
-            crafting_requirements: None,
-            flags: RecipeBookEntry::FLAG_HIGHLIGHT,
-        },
-        RecipeBookEntry {
-            id: VarInt(4),
-            display: RecipeDisplay::Smithing {
-                template: item("netherite_upgrade_smithing_template"),
-                base: item("iron_chestplate"),
-                addition: item("netherite_ingot"),
-                result: SlotDisplay::SmithingTrim {
-                    base: Box::new(item("iron_chestplate")),
-                    material: Box::new(item("netherite_ingot")),
-                    pattern: Ref::Inline(Arc::new(TrimPattern {
-                        asset_id: rl!("mcrs:wave").to_buf(),
-                        description: Text::text("Wave"),
-                        decal: true,
-                    })),
-                },
-                crafting_station: item("smithing_table"),
+            fuel: SlotDisplay::AnyFuel,
+            result: SlotDisplay::OnlyWithComponent {
+                contents: Box::new(item("diamond_sword")),
+                component: DataComponentType::Damage,
             },
-            group: None,
-            category: RecipeBookCategory::Smithing,
-            crafting_requirements: None,
-            flags: 0,
+            crafting_station: item("furnace"),
+            duration: 200,
+            experience: 0.35,
         },
-    ]
+        group: Some(0),
+        category: RecipeBookCategory::FurnaceFood,
+        crafting_requirements: Some(vec![]),
+        flags: RecipeBookEntry::FLAG_NOTIFICATION,
+    }
+}
+
+fn stonecutter_entry() -> RecipeBookEntry {
+    RecipeBookEntry {
+        id: VarInt(300),
+        display: RecipeDisplay::Stonecutter {
+            input: SlotDisplay::Dyed {
+                dye: Box::new(item("red_dye")),
+                target: Box::new(item("leather_helmet")),
+            },
+            result: SlotDisplay::SmithingTrim {
+                base: Box::new(item("iron_chestplate")),
+                material: Box::new(item("stone")),
+                pattern: coast(),
+            },
+            crafting_station: SlotDisplay::Empty,
+        },
+        group: None,
+        category: RecipeBookCategory::Stonecutter,
+        crafting_requirements: None,
+        flags: RecipeBookEntry::FLAG_HIGHLIGHT,
+    }
+}
+
+fn smithing_entry() -> RecipeBookEntry {
+    RecipeBookEntry {
+        id: VarInt(4),
+        display: RecipeDisplay::Smithing {
+            template: item("netherite_upgrade_smithing_template"),
+            base: item("iron_chestplate"),
+            addition: item("netherite_ingot"),
+            result: SlotDisplay::SmithingTrim {
+                base: Box::new(item("iron_chestplate")),
+                material: Box::new(item("netherite_ingot")),
+                pattern: Ref::Inline(Arc::new(TrimPattern {
+                    asset_id: rl!("mcrs:wave").to_buf(),
+                    description: Text::text("Wave"),
+                    decal: true,
+                })),
+            },
+            crafting_station: item("smithing_table"),
+        },
+        group: None,
+        category: RecipeBookCategory::Smithing,
+        crafting_requirements: None,
+        flags: 0,
+    }
 }
 
 fn check<'a, P: Encode + Decode<'a> + PartialEq + std::fmt::Debug>(wire: &'a [u8], expected: &P) {

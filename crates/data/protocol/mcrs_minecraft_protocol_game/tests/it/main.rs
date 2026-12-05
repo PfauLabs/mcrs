@@ -1,5 +1,4 @@
 #![cfg(test)]
-#![expect(clippy::unreachable, reason = "a test reports a failure by panicking")]
 #![expect(clippy::disallowed_types, reason = "test input is written as JSON")]
 
 mod codec {

@@ -289,11 +289,7 @@ fn vanilla_nbt_bytes_decode_to_the_same_json_and_re_encode_to_the_same_tags() {
 }
 
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table of inputs and the JSON the reference jar produced for each"
-)]
-fn vanilla_json_edge_cases() {
+fn vanilla_json_edge_cases_read_like_vanilla() {
     for (input, json) in [
         (
             r#"{"text":"x","shadow_color":[2.0,0.5,-0.5,1.0]}"#,
@@ -323,6 +319,10 @@ fn vanilla_json_edge_cases() {
             "{input}"
         );
     }
+}
+
+#[test]
+fn open_url_accepts_the_urls_vanilla_accepts() {
     for url in [
         "https://example.com/a?b=[1]#c[d]",
         "https://user@[::1]:8080/p;a/b?q",
@@ -334,6 +334,10 @@ fn vanilla_json_edge_cases() {
             format!(r#"{{"text":"x","click_event":{{"action":"open_url","url":"{url}"}}}}"#);
         Text::from_str(&input).unwrap_or_else(|e| panic!("{url}: {e}"));
     }
+}
+
+#[test]
+fn vanilla_json_edge_cases_are_refused_like_vanilla() {
     for (input, message) in [
         (
             r#"{"text":"x","hover_event":{"action":"show_entity","id":"pig","uuid":"1-2-3-4-5"}}"#,
@@ -375,6 +379,10 @@ fn vanilla_json_edge_cases() {
         let err = Text::from_str(input).unwrap_err().to_string();
         assert!(err.contains(message), "{input}: {err}");
     }
+}
+
+#[test]
+fn open_url_refuses_the_urls_vanilla_refuses() {
     for (url, message) in [
         (
             "https://ex ample.com/",

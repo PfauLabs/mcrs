@@ -56,19 +56,16 @@ fn predicates_match_the_vanilla_codecs() {
     }
 }
 
+fn predicate_error(kind: DataComponentType, json: &str) -> String {
+    let mut d = serde_json::Deserializer::from_str(json);
+    ItemComponentValue::deserialize_value(kind, &mut d)
+        .err()
+        .unwrap_or_else(|| panic!("{json} was accepted"))
+        .to_string()
+}
+
 #[test]
-#[expect(
-    clippy::too_many_lines,
-    reason = "one table of malformed predicates and the message the game raises for each"
-)]
-fn predicate_errors_read_like_vanilla() {
-    let error = |kind: DataComponentType, json: &str| -> String {
-        let mut d = serde_json::Deserializer::from_str(json);
-        ItemComponentValue::deserialize_value(kind, &mut d)
-            .err()
-            .unwrap_or_else(|| panic!("{json} was accepted"))
-            .to_string()
-    };
+fn block_predicate_field_errors_read_like_vanilla() {
     for (json, expected) in [
         ("[]", "List must have contents"),
         (
@@ -80,20 +77,58 @@ fn predicate_errors_read_like_vanilla() {
             "'minecraft:creative_slot_lock' is not a persistent component",
         ),
         (
-            "{\"predicates\":{\"minecraft:nope\":{}}}",
-            "Unknown registry key in ResourceKey[minecraft:root / minecraft:data_component_predicate_type]: minecraft:nope",
-        ),
-        (
-            "{\"predicates\":{\"minecraft:max_stack_size\":\"junk\"}}",
-            "invalid type: string \"junk\", expected a map",
-        ),
-        (
             "{\"state\":{\"lit\":\"true\",\"lit\":\"false\"}}",
             "Duplicate key 'lit'",
         ),
         (
             "{\"blocks\":\"stone\",\"blocks\":\"dirt\"}",
             "duplicate field `blocks`",
+        ),
+    ] {
+        let message = predicate_error(DataComponentType::CanBreak, json);
+        assert!(message.starts_with(expected), "{json}: {message}");
+    }
+}
+
+#[test]
+fn component_predicate_ranges_refuse_swapped_bounds() {
+    for (json, expected) in [
+        (
+            "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":5,\"max\":2}}}}",
+            "Swapped bounds in range: Optional[5] is higher than Optional[2]",
+        ),
+        (
+            "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"amount\":{\"min\":3,\"max\":1}}]}}}}",
+            "Swapped bounds in range: Optional[3.0] is higher than Optional[1.0]",
+        ),
+        (
+            "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"amount\":{\"min\":0.0,\"max\":-0.0}}]}}}}",
+            "Swapped bounds in range: Optional[0.0] is higher than Optional[-0.0]",
+        ),
+        (
+            "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"amount\":{\"min\":1e300,\"max\":1e-300}}]}}}}",
+            "Swapped bounds in range: Optional[1.0E300] is higher than Optional[1.0E-300]",
+        ),
+        (
+            "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":5.1,\"max\":4.9}}}}",
+            "Swapped bounds in range: Optional[5] is higher than Optional[4]",
+        ),
+    ] {
+        let message = predicate_error(DataComponentType::CanBreak, json);
+        assert!(message.starts_with(expected), "{json}: {message}");
+    }
+}
+
+#[test]
+fn component_predicate_shape_errors_read_like_vanilla() {
+    for (json, expected) in [
+        (
+            "{\"predicates\":{\"minecraft:nope\":{}}}",
+            "Unknown registry key in ResourceKey[minecraft:root / minecraft:data_component_predicate_type]: minecraft:nope",
+        ),
+        (
+            "{\"predicates\":{\"minecraft:max_stack_size\":\"junk\"}}",
+            "invalid type: string \"junk\", expected a map",
         ),
         (
             "{\"predicates\":{\"minecraft:damage\":\"junk\"}}",
@@ -106,10 +141,6 @@ fn predicate_errors_read_like_vanilla() {
         (
             "{\"predicates\":{\"minecraft:damage\":true}}",
             "invalid type: boolean `true`, expected a map",
-        ),
-        (
-            "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":5,\"max\":2}}}}",
-            "Swapped bounds in range: Optional[5] is higher than Optional[2]",
         ),
         (
             "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":\"x\"}}}}",
@@ -128,24 +159,8 @@ fn predicate_errors_read_like_vanilla() {
             "invalid type: map, expected",
         ),
         (
-            "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"amount\":{\"min\":3,\"max\":1}}]}}}}",
-            "Swapped bounds in range: Optional[3.0] is higher than Optional[1.0]",
-        ),
-        (
-            "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"amount\":{\"min\":0.0,\"max\":-0.0}}]}}}}",
-            "Swapped bounds in range: Optional[0.0] is higher than Optional[-0.0]",
-        ),
-        (
-            "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"amount\":{\"min\":1e300,\"max\":1e-300}}]}}}}",
-            "Swapped bounds in range: Optional[1.0E300] is higher than Optional[1.0E-300]",
-        ),
-        (
             "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[[]]}}}}",
             "invalid type: sequence, expected a map",
-        ),
-        (
-            "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":5.1,\"max\":4.9}}}}",
-            "Swapped bounds in range: Optional[5] is higher than Optional[4]",
         ),
         (
             "{\"predicates\":{\"minecraft:firework_explosion\":{\"has_twinkle\":0,\"has_trail\":1}}}",
@@ -184,9 +199,13 @@ fn predicate_errors_read_like_vanilla() {
             "Duplicate key 'minecraft:speed'",
         ),
     ] {
-        let message = error(DataComponentType::CanBreak, json);
+        let message = predicate_error(DataComponentType::CanBreak, json);
         assert!(message.starts_with(expected), "{json}: {message}");
     }
+}
+
+#[test]
+fn item_predicate_errors_read_like_vanilla() {
     for (json, expected) in [
         (
             "{\"predicates\":{\"minecraft:damage\":{},\"damage\":{}}}",
@@ -205,7 +224,7 @@ fn predicate_errors_read_like_vanilla() {
             "invalid type: boolean `true`, expected a number",
         ),
     ] {
-        let message = error(DataComponentType::Lock, json);
+        let message = predicate_error(DataComponentType::Lock, json);
         assert!(message.starts_with(expected), "{json}: {message}");
     }
 }
