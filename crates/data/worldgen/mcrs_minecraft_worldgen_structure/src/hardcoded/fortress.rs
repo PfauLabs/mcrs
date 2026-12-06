@@ -20,7 +20,7 @@ pub fn site(
 ) -> Option<(IVec3, Stub)> {
     let chunk = ctx.chunk;
     Some((
-        IVec3::new(chunk.min_block_x(), START_Y, chunk.min_block_z()),
+        IVec3::new(chunk.min_block(0).x, START_Y, chunk.min_block(0).z),
         Stub::Plain,
     ))
 }
@@ -100,9 +100,9 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piec
     ];
     let rng = &mut site.rng;
     let origin = IVec3::new(
-        ctx.chunk.min_block_x() + 2,
+        ctx.chunk.min_block(0).x + 2,
         START_Y,
-        ctx.chunk.min_block_z() + 2,
+        ctx.chunk.min_block(0).z + 2,
     );
     let orientation = Orientation::random(rng);
     let start = FortressPiece {

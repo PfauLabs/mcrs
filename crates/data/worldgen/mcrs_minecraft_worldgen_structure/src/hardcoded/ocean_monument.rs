@@ -20,9 +20,9 @@ pub fn site(
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
     let centre = IVec3::new(
-        ctx.chunk.min_block_x() + 9,
+        ctx.chunk.min_block(0).x + 9,
         ctx.height.sea_level,
-        ctx.chunk.min_block_z() + 9,
+        ctx.chunk.min_block(0).z + 9,
     );
     if !ctx
         .world
@@ -48,8 +48,8 @@ pub fn rebuild(seed: i64, chunk: ColumnPos) -> Option<OceanMonumentPiece> {
 }
 
 fn start_piece(rng: &mut LegacyRandom, chunk: ColumnPos) -> Option<OceanMonumentPiece> {
-    let west = chunk.min_block_x() - BIOME_RANGE_CHECK;
-    let north = chunk.min_block_z() - BIOME_RANGE_CHECK;
+    let west = chunk.min_block(0).x - BIOME_RANGE_CHECK;
+    let north = chunk.min_block(0).z - BIOME_RANGE_CHECK;
     let orientation = Orientation::random(rng);
     building(rng, west, north, orientation)
 }

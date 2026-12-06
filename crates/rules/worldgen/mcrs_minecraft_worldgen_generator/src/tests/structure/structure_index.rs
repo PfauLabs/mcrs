@@ -111,8 +111,8 @@ fn the_nearest_village_cell_yields_a_start(index: &StructureIndex) {
     let site = index.site(chunk, structure).unwrap();
     assert!(site.biome_ok);
     assert_eq!(index.site(chunk, structure).unwrap(), site);
-    assert!((site.position.x - chunk.min_block_x()).abs() <= 16);
-    assert!((site.position.z - chunk.min_block_z()).abs() <= 16);
+    assert!((site.position.x - chunk.min_block(0).x).abs() <= 16);
+    assert!((site.position.z - chunk.min_block(0).z).abs() <= 16);
     let Stub::Jigsaw { centre, .. } = &site.stub else {
         panic!("a village site is a jigsaw site");
     };
@@ -132,7 +132,7 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) {
     assert_eq!(structure, stronghold);
 
     let distance = |chunk: &ColumnPos| {
-        let centre = IVec3::new(chunk.middle_block_x(), 32, chunk.middle_block_z());
+        let centre = IVec3::new(chunk.middle_block(0).x, 32, chunk.middle_block(0).z);
         centre.as_dvec3().distance_squared(origin.as_dvec3())
     };
     let expected = index
@@ -155,7 +155,7 @@ fn locate_answers_the_nearest_stronghold_ring_position(index: &StructureIndex) {
     assert_eq!(index.selected(strongholds, expected), Some(stronghold));
     assert_eq!(
         index.site(expected, stronghold).unwrap().position,
-        IVec3::new(expected.min_block_x(), 0, expected.min_block_z())
+        IVec3::new(expected.min_block(0).x, 0, expected.min_block(0).z)
     );
 }
 
@@ -271,8 +271,8 @@ fn reaching_leaves_out_a_start_more_than_eight_chunks_away() {
                 structure,
                 pieces: Vec::new(),
                 bounds: BoundingBox {
-                    min: BlockPos::new(column.min_block_x(), 0, column.min_block_z()),
-                    max: BlockPos::new(chunk.min_block_x(), 0, column.min_block_z()),
+                    min: BlockPos::new(column.min_block(0).x, 0, column.min_block(0).z),
+                    max: BlockPos::new(chunk.min_block(0).x, 0, column.min_block(0).z),
                 },
             },
         )

@@ -52,9 +52,9 @@ pub(crate) fn stir_changed_blocks(
     let tiles = changes.read().filter_map(|change| match change {
         ColumnChange::Reblocked(at, _) => Some(TileKey::at(at.as_dvec3())),
         ColumnChange::Arrived(column, _) => Some(TileKey::at(DVec3::new(
-            f64::from(column.min_block_x()),
+            f64::from(column.min_block(0).x),
             0.0,
-            f64::from(column.min_block_z()),
+            f64::from(column.min_block(0).z),
         ))),
         _ => None,
     });

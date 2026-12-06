@@ -92,9 +92,9 @@ pub fn layout(
 ) -> Vec<Piece> {
     let rng = &mut site.rng;
     let position = IVec3::new(
-        ctx.chunk.min_block_x(),
+        ctx.chunk.min_block(0).x,
         OceanRuinPiece::LAYOUT_FLOOR,
-        ctx.chunk.min_block_z(),
+        ctx.chunk.min_block(0).z,
     );
     let rotation = random_rotation(rng);
     let mut pieces = Vec::new();

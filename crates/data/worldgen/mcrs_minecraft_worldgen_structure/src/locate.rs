@@ -33,7 +33,7 @@ pub fn locate<'r>(
                 let mut closest = None;
                 let mut closest_sqr = f64::MAX;
                 for &chunk in positions {
-                    let centre = IVec3::new(chunk.middle_block_x(), 32, chunk.middle_block_z());
+                    let centre = IVec3::new(chunk.middle_block(0).x, 32, chunk.middle_block(0).z);
                     let d = centre.as_dvec3().distance_squared(origin.as_dvec3());
                     if (closest.is_none() || d < closest_sqr)
                         && let Some(hit) = generating_at(entry, chunk, &mut present)
@@ -127,9 +127,9 @@ pub fn locate_pos(placement: &StructurePlacement, chunk: ColumnPos) -> IVec3 {
         StructurePlacement::DimensionOrigin {} => [0; 3],
     };
     IVec3::new(
-        chunk.min_block_x().wrapping_add(offset[0]),
+        chunk.min_block(0).x.wrapping_add(offset[0]),
         offset[1],
-        chunk.min_block_z().wrapping_add(offset[2]),
+        chunk.min_block(0).z.wrapping_add(offset[2]),
     )
 }
 

@@ -429,7 +429,7 @@ pub(crate) fn jigsaw_site(
     let structure = ctx.structure;
     let chunk = ctx.chunk;
     let start_y = config.start_height.sample(rng, ctx.height);
-    let start_pos = IVec3::new(chunk.min_block_x(), start_y, chunk.min_block_z());
+    let start_pos = IVec3::new(chunk.min_block(0).x, start_y, chunk.min_block(0).z);
 
     let mut aliases = BTreeMap::new();
     if !config.pool_aliases.is_empty() {

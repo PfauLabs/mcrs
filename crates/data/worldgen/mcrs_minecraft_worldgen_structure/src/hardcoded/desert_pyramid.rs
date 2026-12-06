@@ -17,9 +17,9 @@ pub fn site(
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     let orientation = Orientation::random(&mut site.rng);
     let origin = IVec3::new(
-        ctx.chunk.min_block_x(),
+        ctx.chunk.min_block(0).x,
         DesertPyramidPiece::LAYOUT_FLOOR,
-        ctx.chunk.min_block_z(),
+        ctx.chunk.min_block(0).z,
     );
     let bounds = orient_box(
         orientation,

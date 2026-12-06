@@ -28,9 +28,9 @@ pub fn site(
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     let start = IVec3::new(
-        ctx.chunk.min_block_x(),
+        ctx.chunk.min_block(0).x,
         LAYOUT_HEIGHT,
-        ctx.chunk.min_block_z(),
+        ctx.chunk.min_block(0).z,
     );
     let rotation = random_rotation(&mut site.rng);
     let entrance = start

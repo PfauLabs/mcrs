@@ -43,20 +43,18 @@ impl ColumnPos {
             })
     }
 
-    pub const fn min_block_x(self) -> i32 {
-        self.x << SectionPos::BITS
+    #[must_use]
+    pub const fn min_block(self, y: i32) -> BlockPos {
+        BlockPos::new(self.x << SectionPos::BITS, y, self.z << SectionPos::BITS)
     }
 
-    pub const fn min_block_z(self) -> i32 {
-        self.z << SectionPos::BITS
-    }
-
-    pub const fn middle_block_x(self) -> i32 {
-        self.min_block_x() + 8
-    }
-
-    pub const fn middle_block_z(self) -> i32 {
-        self.min_block_z() + 8
+    #[must_use]
+    pub const fn middle_block(self, y: i32) -> BlockPos {
+        BlockPos::new(
+            (self.x << SectionPos::BITS) + 8,
+            y,
+            (self.z << SectionPos::BITS) + 8,
+        )
     }
 }
 

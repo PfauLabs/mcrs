@@ -84,9 +84,9 @@ pub fn layout(
         return Vec::new();
     };
     let position = IVec3::new(
-        ctx.chunk.min_block_x(),
+        ctx.chunk.min_block(0).x,
         ShipwreckPiece::LAYOUT_FLOOR,
-        ctx.chunk.min_block_z(),
+        ctx.chunk.min_block(0).z,
     );
     let [size_x, size_y, size_z] = manifest.size.map(i32::from);
     let bounds = bounding_box(

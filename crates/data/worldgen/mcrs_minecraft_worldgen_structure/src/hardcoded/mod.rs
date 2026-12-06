@@ -101,7 +101,7 @@ pub(crate) fn on_top_of_chunk_centre(
     ctx: &mut Context<'_, impl SiteWorld>,
     heightmap: HeightmapName,
 ) -> Option<(IVec3, Stub)> {
-    let (x, z) = (ctx.chunk.middle_block_x(), ctx.chunk.middle_block_z());
+    let (x, z) = (ctx.chunk.middle_block(0).x, ctx.chunk.middle_block(0).z);
     terrain_column_admits(ctx, x, z)
         .then(|| on_top_of_chunk_centre_without_biome_check(ctx, heightmap))
 }
@@ -110,7 +110,7 @@ pub(crate) fn on_top_of_chunk_centre_without_biome_check(
     ctx: &mut Context<'_, impl SiteWorld>,
     heightmap: HeightmapName,
 ) -> (IVec3, Stub) {
-    let (x, z) = (ctx.chunk.middle_block_x(), ctx.chunk.middle_block_z());
+    let (x, z) = (ctx.chunk.middle_block(0).x, ctx.chunk.middle_block(0).z);
     let y = first_occupied_height(ctx, x, z, heightmap);
     (IVec3::new(x, y, z), Stub::Plain)
 }
@@ -162,11 +162,11 @@ pub(crate) fn single_piece_site(
     width: i32,
     depth: i32,
 ) -> Option<(IVec3, Stub)> {
-    let (x, z) = (ctx.chunk.middle_block_x(), ctx.chunk.middle_block_z());
+    let (x, z) = (ctx.chunk.middle_block(0).x, ctx.chunk.middle_block(0).z);
     if !terrain_column_admits(ctx, x, z) {
         return None;
     }
-    let (min_x, min_z) = (ctx.chunk.min_block_x(), ctx.chunk.min_block_z());
+    let (min_x, min_z) = (ctx.chunk.min_block(0).x, ctx.chunk.min_block(0).z);
     if lowest_y(ctx, min_x, min_z, width, depth) < ctx.height.sea_level {
         return None;
     }
@@ -180,7 +180,7 @@ pub(crate) fn lowest_corner_site(
     ctx: &mut Context<'_, impl SiteWorld>,
     rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    let (x, z) = (ctx.chunk.min_block_x() + 7, ctx.chunk.min_block_z() + 7);
+    let (x, z) = (ctx.chunk.min_block(0).x + 7, ctx.chunk.min_block(0).z + 7);
     if !terrain_column_admits(ctx, x, z) {
         return None;
     }
