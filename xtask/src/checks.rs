@@ -61,7 +61,7 @@ const NO_STD_PACKAGES: [&str; 28] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 181] = [
+const NO_BEVY_PACKAGES: [&str; 182] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
