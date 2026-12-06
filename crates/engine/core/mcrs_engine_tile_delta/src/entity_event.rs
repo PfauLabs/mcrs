@@ -1,7 +1,6 @@
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
 
-#[non_exhaustive]
 #[derive(Clone, Debug, PartialEq)]
 pub enum EntityEvent<D> {
     Spawn(D),

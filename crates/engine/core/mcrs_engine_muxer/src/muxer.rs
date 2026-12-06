@@ -256,7 +256,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                 EntityEvent::Leave { .. } | EntityEvent::Despawn => stream
                     .range_of(subject)
                     .or_else(|| self.ranges.get(&subject).copied()),
-                _ => stream.range_of(subject),
+                EntityEvent::Move(_) | EntityEvent::Data(_) => stream.range_of(subject),
             };
             if let Some(range) = range {
                 match event {
@@ -287,7 +287,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                         touch.crossed.push(subject);
                     }
                     EntityEvent::Move(_) => touch.moved.push(subject),
-                    _ => {}
+                    EntityEvent::Data(_) => {}
                 }
                 continue;
             }
@@ -305,7 +305,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                         self.homes.remove(&subject);
                     }
                 }
-                _ => continue,
+                EntityEvent::Move(_) | EntityEvent::Data(_) => continue,
             }
             crossed.push(subject);
         }

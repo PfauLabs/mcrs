@@ -124,7 +124,6 @@ fn tick(app: &mut App) -> Vec<&'static str> {
                 EntityEvent::Enter { .. } => "enter",
                 EntityEvent::Leave { .. } => "leave",
                 EntityEvent::Despawn => "despawn",
-                _ => "other",
             });
         }
     }
