@@ -34,7 +34,6 @@ field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::conditions
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::noise_bands
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::tape
 field-leak mcrs_minecraft_worldgen_surface::compile::MaterialProgram::veins
-long-file crates/data/variant/mcrs_minecraft_loot/src/loot_table_keys.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_builtin/src/structure/village_savanna.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_density/src/program.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/piece.rs

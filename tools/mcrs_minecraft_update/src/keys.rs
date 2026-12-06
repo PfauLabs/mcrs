@@ -12,6 +12,10 @@ pub type Files = BTreeMap<String, String>;
 
 const NAMESPACE: &str = "minecraft:";
 const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"];
+const UNNAMED_ENTRIES: [(&str, &str); 2] = [
+    ("minecraft:loot_table", "minecraft:blocks/"),
+    ("minecraft:loot_table", "minecraft:entities/"),
+];
 const PREFIXES: [(&str, &str); 2] = [("minecraft", ""), ("brigadier", "BRIGADIER_")];
 const WORDS: [(&str, &str); 3] = [("5", "FIVE"), ("11", "ELEVEN"), ("13", "THIRTEEN")];
 
@@ -206,10 +210,13 @@ pub fn generate(
                     Some(static_names_module(registry, report)?)
                 }
             }
-            (None, Some(entries))
-                if !entries.is_empty() && !NO_CONSTANTS.contains(&registry.as_str()) =>
-            {
-                Some(named_constants(registry, value, "ResourceKey", entries)?)
+            (None, Some(entries)) if !NO_CONSTANTS.contains(&registry.as_str()) => {
+                let named = nameable(registry, entries);
+                if named.is_empty() {
+                    None
+                } else {
+                    Some(named_constants(registry, value, "ResourceKey", &named)?)
+                }
             }
             _ => None,
         };
@@ -629,6 +636,18 @@ pub fn variant(constant: &str) -> String {
                 .map(|first| first.to_string() + &chars.as_str().to_ascii_lowercase())
                 .unwrap_or_default()
         })
+        .collect()
+}
+
+fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {
+    entries
+        .iter()
+        .filter(|name| {
+            !UNNAMED_ENTRIES
+                .iter()
+                .any(|&(unnamed, prefix)| unnamed == registry && name.starts_with(prefix))
+        })
+        .cloned()
         .collect()
 }
 
@@ -1075,6 +1094,40 @@ mod tests {
             "    (\n        mcrs_minecraft_keys::BLOCK,\n        mcrs_minecraft_keys::block::ENTRIES,\n    ),\n"
         ));
         assert!(!files.contains_key("src/none.rs"));
+    }
+
+    #[test]
+    fn loot_tables_of_blocks_and_entities_get_no_constants() {
+        let files = generated(
+            &[],
+            &[(
+                "minecraft:loot_table",
+                &[
+                    "minecraft:blocks/stone",
+                    "minecraft:chests/simple_dungeon",
+                    "minecraft:entities/zombie",
+                    "minecraft:gameplay/fishing",
+                ],
+            )],
+        )
+        .unwrap();
+
+        assert_eq!(
+            constants(&files, "src/loot_table.rs"),
+            ["CHESTS_SIMPLE_DUNGEON", "GAMEPLAY_FISHING"]
+        );
+    }
+
+    #[test]
+    fn loot_tables_of_only_blocks_get_no_module() {
+        let files = generated(
+            &[],
+            &[("minecraft:loot_table", &["minecraft:blocks/stone"])],
+        )
+        .unwrap();
+
+        assert!(!files.contains_key("src/loot_table.rs"));
+        assert!(!files["src/lib.rs"].contains("loot_table"));
     }
 
     #[test]
