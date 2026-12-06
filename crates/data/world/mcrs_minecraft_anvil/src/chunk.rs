@@ -4,7 +4,7 @@ use std::hash::Hash;
 use std::io::Cursor;
 
 use mcrs_minecraft_chunk::section::{Biomes, Blocks, NoiseBiomes};
-use mcrs_minecraft_chunk::{PalettedContainer, RemapError, SectionKind, VoxelId};
+use mcrs_minecraft_chunk::{PackedArray, PalettedContainer, RemapError, SectionKind, VoxelId};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::{ArrayKind, ArrayVisitor};
 use serde::de::IgnoredAny;
@@ -347,20 +347,16 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
         return Err(ErrorKind::MissingData { y, field, bits });
     };
     let data = data.0;
-    mcrs_minecraft_chunk::check_len(bits, &data, K::ENTRY_COUNT).map_err(|e| {
-        ErrorKind::DataLength {
+    let packed =
+        PackedArray::new(bits, &data, K::ENTRY_COUNT).map_err(|e| ErrorKind::DataLength {
             y,
             field,
             found: e.found,
             expected: e.expected,
             bits,
-        }
-    })?;
+        })?;
 
-    if mcrs_minecraft_chunk::any_entry_past(bits, &data, K::ENTRY_COUNT, len)
-        && let Some(index) =
-            mcrs_minecraft_chunk::first_entry_past(bits, &data, K::ENTRY_COUNT, len)
-    {
+    if let Some(index) = packed.first_entry_past(len) {
         return Err(ErrorKind::PaletteIndex {
             y,
             field,
@@ -374,7 +370,7 @@ fn unpack<K: SectionKind, V: Hash + Eq + Copy + Default, const DIM: usize>(
         .collect::<Result<Vec<V>, _>>()?;
     let mut cube = Box::new([[[V::default(); DIM]; DIM]; DIM]);
     let cells = cube.as_flattened_mut().as_flattened_mut();
-    mcrs_minecraft_chunk::remap_into(bits, &data, &entries, cells).map_err(|e| match e {
+    packed.remap_into(&entries, cells).map_err(|e| match e {
         RemapError::DataLength(e) => ErrorKind::DataLength {
             y,
             field,

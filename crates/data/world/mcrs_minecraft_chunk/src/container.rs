@@ -1,4 +1,4 @@
-use crate::ceillog2;
+use crate::PackedArray;
 use mcrs_voxel::{LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 use std::hash::Hash;
@@ -110,6 +110,28 @@ impl<V: Hash + Eq + Copy, const DIM: usize> HeterogeneousPaletteData<V, DIM> {
             Some(vi) => self.acquire_at(vi),
             None => *value_idx = Some(self.acquire(value)),
         }
+    }
+
+    pub fn packed_indices(&self, bits: u32) -> Box<[i64]> {
+        debug_assert!(
+            bits >= PackedArray::bits_for(self.counts.len()),
+            "{bits} bits do not index a palette of {} entries",
+            self.counts.len()
+        );
+        debug_assert!(bits <= 15, "a palette index is at most 15 bits wide");
+
+        let cells = self.cube.as_flattened().as_flattened();
+        let mut last: Option<(V, u32)> = None;
+        PackedArray::pack_from(bits, cells, |key| {
+            if let Some((value, index)) = last
+                && value == *key
+            {
+                return index;
+            }
+            let index = self.palette_index(key).map_or(0, |index| index as u32);
+            last = Some((*key, index));
+            index
+        })
     }
 
     fn sole_value(&self) -> Option<V> {
@@ -224,31 +246,6 @@ impl<V: Hash + Eq + Copy, const DIM: usize> PalettedContainer<V, DIM> {
             return None;
         };
         Some(Self::from_cube(Box::new(*cube)))
-    }
-
-    pub fn to_palette_and_packed_data(&self, bits_per_entry: u8) -> (Box<[V]>, Box<[i64]>) {
-        match self {
-            Self::Homogeneous(registry_id) => (Box::new([*registry_id]), Box::new([])),
-            Self::Heterogeneous(data) => {
-                debug_assert!(u32::from(bits_per_entry) >= ceillog2(data.counts.len()));
-                debug_assert!(bits_per_entry <= 15);
-
-                let cells = data.cube.as_flattened().as_flattened();
-                let mut last: Option<(V, u32)> = None;
-                let packed = crate::pack_from(u32::from(bits_per_entry), cells, |key| {
-                    if let Some((value, index)) = last
-                        && value == *key
-                    {
-                        return index;
-                    }
-                    let index = data.palette_index(key).map_or(0, |index| index as u32);
-                    last = Some((*key, index));
-                    index
-                });
-
-                (data.palette.clone().into_boxed_slice(), packed)
-            }
-        }
     }
 
     pub fn get(&self, x: usize, y: usize, z: usize) -> Option<V> {

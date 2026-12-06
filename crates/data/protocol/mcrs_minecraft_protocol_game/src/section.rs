@@ -1,4 +1,4 @@
-use mcrs_minecraft_chunk::{SectionKind, VoxelId, ceillog2};
+use mcrs_minecraft_chunk::{PackedArray, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol::wire::Context;
 use mcrs_voxel::BlockStateId;
@@ -6,7 +6,7 @@ use mcrs_voxel::BlockStateId;
 pub use mcrs_minecraft_chunk::section::{Biomes, Blocks};
 
 pub fn direct_bits(registry_len: usize) -> u32 {
-    ceillog2(registry_len)
+    PackedArray::bits_for(registry_len)
 }
 
 pub use self::direct_bits as biome_direct_bits;
@@ -24,7 +24,7 @@ pub trait NetworkSectionKind: SectionKind {
 
     #[inline]
     fn network_form(palette_len: usize, direct_bits: u32) -> PaletteForm {
-        match ceillog2(palette_len) {
+        match PackedArray::bits_for(palette_len) {
             0 => PaletteForm::Single,
             bits if bits <= Self::MAX_INDIRECT_BITS => PaletteForm::Indirect {
                 bits: bits.max(Self::MIN_INDIRECT_BITS),

@@ -330,7 +330,7 @@ fn light_change(column: ColumnPos, light_data: LightData<'static>) -> ColumnChan
         reason = "allocates only for a column that is ready in this tick: the section data buffer, the block entity, heightmap and light vectors and the packet buffer of the column encoder, and the encoded packet moves into the outbound column message"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(26))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(23))]
 pub(crate) fn land_viewed_columns(
     mut store: ResMut<ColumnStoreLink>,
     dims: Single<(&mut ColumnStreams, &ColumnLoading, Has<HasSkyLight>)>,
@@ -644,7 +644,7 @@ fn encode_ready(
         reason = "allocates only for a column that is ready in this tick: the section data buffer, the block entity, heightmap and light vectors and the packet buffer of the column encoder, and the encoded packet moves into the outbound column message"
     )
 )]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(29))]
+#[cfg_attr(mcrs_lint, mcrs::alloc_sites(26))]
 fn publish_ready_columns(
     mut dims: Query<(&ColumnIndex, &mut ColumnStreams, Has<HasSkyLight>)>,
     snapshots: ColumnSnapshots,

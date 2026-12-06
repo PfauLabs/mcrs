@@ -205,19 +205,22 @@ fn pack<K: SectionKind, V: PaletteId + Hash + Eq + Default, const DIM: usize>(
     field: &'static str,
 ) -> Result<RawPalettedContainer, ErrorKind> {
     const { assert!(DIM == K::SIZE) };
-    let len = match container {
-        PalettedContainer::Homogeneous(_) => 1,
-        PalettedContainer::Heterogeneous(data) => data.palette.len(),
+    let sole;
+    let (ids, data) = match container {
+        PalettedContainer::Homogeneous(value) => {
+            sole = [*value];
+            (sole.as_slice(), None)
+        }
+        PalettedContainer::Heterogeneous(data) => {
+            let bits = K::storage_bits(data.palette.len());
+            let packed = (bits > 0).then(|| PackedData(data.packed_indices(bits)));
+            (data.palette.as_slice(), packed)
+        }
     };
-    let bits = K::storage_bits(len);
-    let (ids, data) = container.to_palette_and_packed_data(bits as u8);
-    let palette = names.list(&ids).map_err(|id| ErrorKind::UnnamedPaletteId {
+    let palette = names.list(ids).map_err(|id| ErrorKind::UnnamedPaletteId {
         y,
         field,
         id: id.index() as u16,
     })?;
-    Ok(RawPalettedContainer {
-        palette,
-        data: (bits > 0).then_some(PackedData(data)),
-    })
+    Ok(RawPalettedContainer { palette, data })
 }

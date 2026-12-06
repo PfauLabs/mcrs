@@ -58,12 +58,13 @@ fn section(y: i8, palette: Vec<NbtTag>) -> NbtTag {
     let mut states = NbtCompound::new();
     states.put_list("palette", palette);
     if len > 1 {
-        let bits = mcrs_minecraft_chunk::ceillog2(len).max(4);
+        let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(4);
         let indices: Vec<u16> = (0..4096).map(|i| (i % len) as u16).collect();
         states.put(
             "data",
             NbtTag::LongArray(
-                mcrs_minecraft_chunk::pack_from(bits, &indices, |&i| u32::from(i)).into_vec(),
+                mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
+                    .into_vec(),
             ),
         );
     }

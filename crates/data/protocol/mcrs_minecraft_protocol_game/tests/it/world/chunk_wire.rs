@@ -1,4 +1,4 @@
-use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId, pack_from, packed_len};
+use mcrs_minecraft_chunk::{PackedArray, PalettedContainer, SectionKind, VoxelId};
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_protocol_game::chunk::{
     ChunkData, ChunkSection, decode_container, encode_container, encode_section,
@@ -93,7 +93,7 @@ fn the_three_forms_are_the_ones_under_test() {
     assert_eq!(indirect[..2], [4, 9], "four bits, then a palette of nine");
     assert_eq!(
         indirect.len(),
-        2 + 9 + 8 * packed_len(4, Blocks::ENTRY_COUNT)
+        2 + 9 + 8 * PackedArray::packed_len(4, Blocks::ENTRY_COUNT)
     );
 
     let direct = encoded_blocks(&blocks(&block_ids(400)));
@@ -103,7 +103,7 @@ fn the_three_forms_are_the_ones_under_test() {
     );
     assert_eq!(
         direct.len(),
-        1 + 8 * packed_len(16, Blocks::ENTRY_COUNT),
+        1 + 8 * PackedArray::packed_len(16, Blocks::ENTRY_COUNT),
         "no palette list"
     );
 
@@ -115,7 +115,7 @@ fn the_three_forms_are_the_ones_under_test() {
     );
     assert_eq!(
         biome_indirect.len(),
-        2 + 40 + 8 * packed_len(6, Biomes::ENTRY_COUNT)
+        2 + 40 + 8 * PackedArray::packed_len(6, Biomes::ENTRY_COUNT)
     );
 }
 
@@ -146,7 +146,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
     for id in [2, 0, 1] {
         VarInt(id).encode(&mut bytes).unwrap();
     }
-    for word in &pack_from(4, &indices, |&index| u32::from(index)) {
+    for word in &PackedArray::pack_from(4, &indices, |&index| u32::from(index)) {
         word.encode(&mut bytes).unwrap();
     }
     assert!(decoded_blocks(&mut bytes.as_slice()).is_err());
@@ -155,7 +155,7 @@ fn a_palette_index_past_the_palette_is_an_error() {
 fn a_hand_built_direct_biome_container(declared_bits: u8) -> Vec<u8> {
     let mut bytes = Vec::new();
     declared_bits.encode(&mut bytes).unwrap();
-    for _ in 0..packed_len(u32::from(declared_bits), Biomes::ENTRY_COUNT) {
+    for _ in 0..PackedArray::packed_len(u32::from(declared_bits), Biomes::ENTRY_COUNT) {
         0i64.encode(&mut bytes).unwrap();
     }
     bytes

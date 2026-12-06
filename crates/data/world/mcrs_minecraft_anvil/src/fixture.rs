@@ -111,12 +111,13 @@ fn container(
     let mut c = NbtCompound::new();
     c.put_list("palette", (0..len).map(entry).collect());
     if len > 1 {
-        let bits = mcrs_minecraft_chunk::ceillog2(len).max(min_bits);
+        let bits = mcrs_minecraft_chunk::PackedArray::bits_for(len).max(min_bits);
         let indices: Vec<u16> = (0..cells).map(|_| rng.below(len) as u16).collect();
         c.put(
             "data",
             NbtTag::LongArray(
-                mcrs_minecraft_chunk::pack_from(bits, &indices, |&i| u32::from(i)).into_vec(),
+                mcrs_minecraft_chunk::PackedArray::pack_from(bits, &indices, |&i| u32::from(i))
+                    .into_vec(),
             ),
         );
     }

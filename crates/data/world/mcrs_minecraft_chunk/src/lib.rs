@@ -3,6 +3,7 @@ pub mod container;
 pub mod light;
 pub mod light_storage;
 pub mod nibbles;
+mod packed_array;
 pub mod palette;
 pub mod section;
 pub mod voxel_palette;
@@ -12,6 +13,7 @@ pub use container::{AbstractCube, HeterogeneousPaletteData, PalettedContainer};
 pub use light::{BlockLight, LightLayer, SkyLight};
 pub use light_storage::LightStorage;
 pub use nibbles::SectionNibbles;
+pub use packed_array::{DataLength, PackedArray, RemapError};
 pub use voxel_palette::{SharedVoxelPalette, VoxelPalette};
 
 pub type ChunkBlocks =
@@ -50,14 +52,6 @@ impl std::ops::Deref for VoxelId {
     }
 }
 
-#[inline]
-pub const fn ceillog2(count: usize) -> u32 {
-    match count {
-        0 | 1 => 0,
-        n => usize::BITS - (n - 1).leading_zeros(),
-    }
-}
-
 pub trait SectionKind {
     const AXIS_BITS: u32;
     const MIN_INDIRECT_BITS: u32;
@@ -72,165 +66,11 @@ pub trait SectionKind {
 
     #[inline]
     fn storage_bits(palette_len: usize) -> u32 {
-        match ceillog2(palette_len) {
+        match PackedArray::bits_for(palette_len) {
             0 => 0,
             bits => bits.max(Self::MIN_INDIRECT_BITS),
         }
     }
-}
-
-#[inline]
-pub const fn entries_per_long(bits: u32) -> usize {
-    64 / bits as usize
-}
-
-#[inline]
-pub const fn packed_len(bits: u32, entry_count: usize) -> usize {
-    entry_count.div_ceil(entries_per_long(bits))
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct DataLength {
-    pub found: usize,
-    pub expected: usize,
-}
-
-pub fn check_len(bits: u32, data: &[i64], entry_count: usize) -> Result<(), DataLength> {
-    let expected = packed_len(bits, entry_count);
-    if data.len() == expected {
-        Ok(())
-    } else {
-        Err(DataLength {
-            found: data.len(),
-            expected,
-        })
-    }
-}
-
-pub fn unpack_into(bits: u32, data: &[i64], out: &mut [u16]) -> Result<(), DataLength> {
-    debug_assert!((1..=16).contains(&bits));
-    check_len(bits, data, out.len())?;
-    let per_long = entries_per_long(bits);
-    let mask = (1u64 << bits) - 1;
-    for (cells, &word) in out.chunks_mut(per_long).zip(data) {
-        let mut word = word as u64;
-        for cell in cells {
-            *cell = (word & mask) as u16;
-            word >>= bits;
-        }
-    }
-    Ok(())
-}
-
-fn even_lanes(bits: u32, lane_limit: usize, limit: u64) -> (u64, u64, u64) {
-    let lane_mask = (1u64 << bits) - 1;
-    let bump = (1u64 << bits) - limit;
-    let (mut lanes, mut carries, mut addend) = (0u64, 0u64, 0u64);
-    let mut lane = 0usize;
-    while lane < lane_limit && (lane as u32 + 1) * bits <= 64 {
-        let shift = lane as u32 * bits;
-        lanes |= lane_mask << shift;
-        carries |= 1u64 << (shift + bits);
-        addend |= bump << shift;
-        lane += 2;
-    }
-    (lanes, carries, addend)
-}
-
-pub fn any_entry_past(bits: u32, data: &[i64], entry_count: usize, limit: usize) -> bool {
-    debug_assert!((1..=16).contains(&bits));
-    if limit >= 1usize << bits {
-        return false;
-    }
-    let per_long = entries_per_long(bits);
-    let full = entry_count / per_long;
-    let (lo_lanes, lo_carries, lo_addend) = even_lanes(bits, per_long, limit as u64);
-    let (hi_lanes, hi_carries, hi_addend) = even_lanes(bits, per_long - 1, limit as u64);
-
-    for &word in data.iter().take(full) {
-        let word = word as u64;
-        let lo = (word & lo_lanes) + lo_addend;
-        let hi = ((word >> bits) & hi_lanes) + hi_addend;
-        if lo & lo_carries != 0 || hi & hi_carries != 0 {
-            return true;
-        }
-    }
-
-    let tail = entry_count % per_long;
-    if tail == 0 {
-        return false;
-    }
-    let Some(&word) = data.get(full) else {
-        return false;
-    };
-    let mask = (1u64 << bits) - 1;
-    let mut word = word as u64;
-    (0..tail).any(|_| {
-        let lane = word & mask;
-        word >>= bits;
-        lane as usize >= limit
-    })
-}
-
-pub fn first_entry_past(bits: u32, data: &[i64], entry_count: usize, limit: usize) -> Option<u16> {
-    let per_long = entries_per_long(bits);
-    let mask = (1u64 << bits) - 1;
-    data.iter()
-        .flat_map(|&word| {
-            (0..per_long).map(move |slot| ((word as u64 >> (slot as u32 * bits)) & mask) as u16)
-        })
-        .take(entry_count)
-        .find(|&e| e as usize >= limit)
-}
-
-pub fn pack_from<T>(bits: u32, cells: &[T], mut id: impl FnMut(&T) -> u32) -> Box<[i64]> {
-    debug_assert!((1..=32).contains(&bits));
-    let per_long = entries_per_long(bits);
-    cells
-        .chunks(per_long)
-        .map(|chunk| {
-            chunk.iter().enumerate().fold(0i64, |word, (slot, cell)| {
-                let value = u64::from(id(cell));
-                debug_assert!(value >> bits == 0);
-                word | (value << (slot as u32 * bits)) as i64
-            })
-        })
-        .collect()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum RemapError {
-    DataLength(DataLength),
-    PaletteIndex(u16),
-}
-
-impl From<DataLength> for RemapError {
-    fn from(e: DataLength) -> Self {
-        Self::DataLength(e)
-    }
-}
-
-pub fn remap_into<T: Copy>(
-    bits: u32,
-    data: &[i64],
-    table: &[T],
-    out: &mut [T],
-) -> Result<(), RemapError> {
-    check_len(bits, data, out.len())?;
-    let per_long = entries_per_long(bits);
-    let mask = (1u64 << bits) - 1;
-    for (cells, &word) in out.chunks_mut(per_long).zip(data) {
-        let mut word = word as u64;
-        for cell in cells {
-            let entry = word & mask;
-            let Some(&value) = table.get(entry as usize) else {
-                return Err(RemapError::PaletteIndex(entry as u16));
-            };
-            *cell = value;
-            word >>= bits;
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
