@@ -6,7 +6,7 @@ pub use mcrs_minecraft_biome::DecorationStep;
 
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
-use mcrs_minecraft_core::codec::{Bounded, PositiveInt, default_true, is_default, non_empty};
+use mcrs_minecraft_codec::{Bounded, PositiveInt, default_true, is_default, non_empty};
 use mcrs_minecraft_value_provider::{BoundedIntProvider, HeightProvider};
 use std::ops::RangeInclusive;
 

@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::Validate;
+use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -20,7 +20,7 @@ pub struct RetroGen {
     pub missing_bedrock: Vec<i64>,
 }
 
-mcrs_minecraft_core::validated!(RetroGen);
+mcrs_minecraft_codec::validated!(RetroGen);
 
 impl Validate for RetroGen {
     fn validate(&self) -> Result<(), String> {

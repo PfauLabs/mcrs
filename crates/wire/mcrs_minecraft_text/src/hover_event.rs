@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::tagged_compound::{tagged_compound, variant};
 use crate::{TextMap, TextSerde, TextTypes};
-use mcrs_minecraft_core::codec::IntArray;
+use mcrs_minecraft_codec::IntArray;
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
 #[serde(

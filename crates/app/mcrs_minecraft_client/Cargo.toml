@@ -86,6 +86,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
 flate2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true

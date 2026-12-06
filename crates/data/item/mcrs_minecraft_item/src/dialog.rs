@@ -3,10 +3,8 @@ use std::fmt;
 
 use crate::component::consume::positive_float;
 use crate::{Template, Text};
-use mcrs_minecraft_core::codec::{
-    self, Bounded, CompactList, Validate, default_true, is_default, is_true,
-};
-use mcrs_minecraft_core::validated;
+use mcrs_minecraft_codec::validated;
+use mcrs_minecraft_codec::{Bounded, CompactList, Validate, default_true, is_default, is_true};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{from_tag, to_nbt_compound};
@@ -249,7 +247,7 @@ pub struct SingleOptionInput<M: Refs = Resolved> {
     #[serde(default, skip_serializing_if = "is_default")]
     pub width: ControlWidth,
     #[serde(
-        deserialize_with = "codec::non_empty",
+        deserialize_with = "mcrs_minecraft_codec::non_empty",
         bound(deserialize = "OptionEntry<M>: Deserialize<'de>")
     )]
     pub options: Vec<OptionEntry<M>>,
@@ -552,7 +550,7 @@ dialog_type!(Confirmation {
 
 dialog_type!(MultiAction {
     #[serde(
-        deserialize_with = "codec::non_empty",
+        deserialize_with = "mcrs_minecraft_codec::non_empty",
         bound(deserialize = "ActionButton<M>: Deserialize<'de>")
     )]
     pub actions: Vec<ActionButton<M>>,

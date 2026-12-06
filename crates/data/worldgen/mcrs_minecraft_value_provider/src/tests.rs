@@ -2,7 +2,7 @@ use crate::{
     BoundedIntProvider, DispatchedFloatProvider, DispatchedHeightProvider, DispatchedIntProvider,
     FloatProvider, HeightContext, HeightProvider, IntProvider, VerticalAnchor, Weighted,
 };
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;

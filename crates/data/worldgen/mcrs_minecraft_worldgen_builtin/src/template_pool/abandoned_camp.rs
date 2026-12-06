@@ -1,5 +1,5 @@
 use mcrs_minecraft_biome_file::PlacedFeatureKey;
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, SingleElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::template::Projection::Rigid;

@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::{PositiveFloat, non_empty};
+use mcrs_minecraft_codec::{PositiveFloat, non_empty};
 use std::fmt;
 use std::marker::PhantomData;
 use std::str::FromStr;

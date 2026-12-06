@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::NonNegativeInt;
+use mcrs_minecraft_codec::NonNegativeInt;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_value_provider::IntProvider;
 use serde::{Deserialize, Serialize};

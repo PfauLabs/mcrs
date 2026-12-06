@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::is_default;
+use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_sound::Sound;

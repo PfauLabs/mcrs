@@ -10,7 +10,7 @@ pub use generation::DecorationStep;
 
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_core::codec::{HexRgb, is_default};
+use mcrs_minecraft_codec::{HexRgb, is_default};
 use mcrs_minecraft_resource::RegistryValue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

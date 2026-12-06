@@ -2,7 +2,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_core::codec::{Bounded, is_default};
+use mcrs_minecraft_codec::{Bounded, is_default};
 use mcrs_minecraft_dimension::{CardinalLight, DimensionType, Skybox};
 use mcrs_minecraft_environment::ModifierMap;
 use mcrs_minecraft_environment_key::registry_keys::{Timeline, WorldClock};

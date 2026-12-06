@@ -26,6 +26,7 @@ mcrs_minecraft_worldgen_structure.workspace = true
 glam = { workspace = true, features = ["std"] }
 fixedbitset.workspace = true
 mcrs_minecraft_chunk.workspace = true
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true

@@ -6,7 +6,7 @@ use crate::component::{
     StoredEnchantments, SuspiciousStewEffects, Tool, ToolRule,
 };
 use crate::harness::{Sample, entry, list_set, one_set, tag_set};
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_nbt::{COMPOUND_ID, FLOAT_ID, INT_ID, LIST_ID, STRING_ID};
 use mcrs_minecraft_registries::IdSet;
 

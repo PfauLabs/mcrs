@@ -1,6 +1,5 @@
 use std::io::Write;
 
-use mcrs_minecraft_core::codec;
 use mcrs_minecraft_item::component::RgbInt;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, VarInt};
@@ -81,7 +80,7 @@ impl Encode for GeyserParticle {
 impl Decode<'_> for GeyserParticle {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(GeyserParticle {
-            water_blocks: codec::Bounded(i32::decode(r)?),
+            water_blocks: mcrs_minecraft_codec::Bounded(i32::decode(r)?),
         })
     }
 }
@@ -96,7 +95,7 @@ impl Encode for GeyserBaseParticle {
 impl Decode<'_> for GeyserBaseParticle {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(GeyserBaseParticle {
-            water_blocks: codec::Bounded(i32::decode(r)?),
+            water_blocks: mcrs_minecraft_codec::Bounded(i32::decode(r)?),
             burst_impulse_base: f32::decode(r)?,
         })
     }
@@ -194,7 +193,7 @@ impl Decode<'_> for TrailParticle {
         Ok(TrailParticle {
             target: <[f64; 3]>::decode(r)?,
             color: RgbInt::decode(r)?,
-            duration: codec::Bounded(VarInt::decode(r)?.0),
+            duration: mcrs_minecraft_codec::Bounded(VarInt::decode(r)?.0),
         })
     }
 }

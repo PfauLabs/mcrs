@@ -3,8 +3,8 @@ use std::fmt;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::registry_keys::BlockTransformer;
-use mcrs_minecraft_core::codec::{Bounded, NonNegativeInt, Validate, int_value};
-use mcrs_minecraft_core::validated;
+use mcrs_minecraft_codec::validated;
+use mcrs_minecraft_codec::{Bounded, NonNegativeInt, Validate, int_value};
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -247,7 +247,7 @@ pub struct Tool<M: Refs = Resolved> {
     )]
     pub damage_per_block: NonNegativeInt,
     #[serde(
-        default = "mcrs_minecraft_core::codec::default_true",
+        default = "mcrs_minecraft_codec::default_true",
         deserialize_with = "creative_or_default",
         skip_serializing_if = "std::clone::Clone::clone"
     )]

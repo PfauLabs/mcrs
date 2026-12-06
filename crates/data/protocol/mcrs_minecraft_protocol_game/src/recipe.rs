@@ -5,7 +5,7 @@ use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use std::io::Write;
 
-use mcrs_minecraft_core::codec::Validate;
+use mcrs_minecraft_codec::Validate;
 use mcrs_minecraft_item::component::trim::TrimPatternRef;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire};

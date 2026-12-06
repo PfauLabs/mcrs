@@ -1,9 +1,8 @@
 use std::io::Write;
 
-use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_core::codec;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::{FromWire, Refs, Resolved, Wire, registry_value};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::item::Template;
@@ -40,8 +39,7 @@ impl Decode<'_> for AdvancementType {
 }
 
 #[registry_value]
-#[derive(FromWire)]
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DisplayInfo<M: Refs = Resolved> {
     pub icon: Template<M>,
@@ -49,11 +47,17 @@ pub struct DisplayInfo<M: Refs = Resolved> {
     pub description: Text<M::Nbt>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub background: Option<ResourceLocationBuf>,
-    #[serde(default, skip_serializing_if = "codec::is_default")]
+    #[serde(default, skip_serializing_if = "mcrs_minecraft_codec::is_default")]
     pub frame: AdvancementType,
-    #[serde(default = "codec::default_true", skip_serializing_if = "Clone::clone")]
+    #[serde(
+        default = "mcrs_minecraft_codec::default_true",
+        skip_serializing_if = "Clone::clone"
+    )]
     pub show_toast: bool,
-    #[serde(default = "codec::default_true", skip_serializing_if = "Clone::clone")]
+    #[serde(
+        default = "mcrs_minecraft_codec::default_true",
+        skip_serializing_if = "Clone::clone"
+    )]
     pub announce_to_chat: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,

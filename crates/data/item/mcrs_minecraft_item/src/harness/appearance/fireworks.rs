@@ -1,7 +1,7 @@
 use crate::component::{FireworkExplosion, FireworkShape, Fireworks};
 use crate::harness::Sample;
-use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, LIST_ID, STRING_ID};
+use mcrs_minecraft_wire::Bounded;
 
 impl Sample for FireworkExplosion {
     fn nbt_tags(&self) -> Vec<(&'static str, u8)> {

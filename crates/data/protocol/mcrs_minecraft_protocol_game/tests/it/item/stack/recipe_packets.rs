@@ -2,7 +2,7 @@ use mcrs_minecraft_fixtures::fixture;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
-use mcrs_minecraft_core::codec::{Bounded, Validate};
+use mcrs_minecraft_codec::{Bounded, Validate};
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_protocol::wire::MAX_NESTING;

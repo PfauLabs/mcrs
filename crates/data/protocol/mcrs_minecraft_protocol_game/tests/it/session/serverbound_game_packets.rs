@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, OnceLock};
 
 use glam::DVec3;
-use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -18,6 +17,7 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::serverbound::*;
 use mcrs_minecraft_protocol_game::{Hand, LpVec3, Position};
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_wire::Bounded;
 use uuid::Uuid;
 
 static GOLDEN: LazyLock<String> = LazyLock::new(|| fixture("serverbound_game_packets").text());

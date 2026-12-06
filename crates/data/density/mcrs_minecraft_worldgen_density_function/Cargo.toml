@@ -16,7 +16,7 @@ mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
 bevy_asset = { workspace = true, optional = true }
 bevy_reflect = { workspace = true, optional = true }
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_numeric.workspace = true

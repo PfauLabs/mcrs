@@ -20,7 +20,7 @@ mcrs_minecraft_particle.workspace = true
 mcrs_minecraft_entity.workspace = true
 bevy_app = { workspace = true, optional = true }
 bevy_ecs = { workspace = true, optional = true }
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_nbt.workspace = true
@@ -34,7 +34,7 @@ default = []
 bevy = [
     "dep:bevy_app",
     "dep:bevy_ecs",
-    "mcrs_minecraft_core/bevy",
+    "mcrs_minecraft_resource/bevy",
     "mcrs_minecraft_registries/bevy",
 ]
 

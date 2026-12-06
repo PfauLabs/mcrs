@@ -1,7 +1,7 @@
 use crate::constant_or_dispatch::ConstantOrDispatch;
 use crate::sample::next_int_guarded;
 use crate::{HeightContext, VerticalAnchor};
-use mcrs_minecraft_core::codec::{Bounded, is_default};
+use mcrs_minecraft_codec::{Bounded, is_default};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::dispatch;
 use serde::{Deserialize, Deserializer, Serialize};

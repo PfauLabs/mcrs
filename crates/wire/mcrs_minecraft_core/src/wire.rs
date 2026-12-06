@@ -1,11 +1,7 @@
 use std::io::Write;
 
-use mcrs_minecraft_resource::ResolveError;
-use mcrs_minecraft_wire::{
-    Bounded, Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireNames,
-};
+use mcrs_minecraft_wire::{Context, Decode, Encode, ErrorKind, Result, VarInt};
 
-use crate::codec::{BoundedString, CompactList};
 use crate::{BlockStateNumber, Direction};
 
 impl Encode for BlockStateNumber {
@@ -21,32 +17,6 @@ impl Decode<'_> for BlockStateNumber {
             .map(BlockStateNumber)
             .ok()
             .with_context(|| format!("block state {raw} is outside 0..=65535"))
-    }
-}
-
-impl<const MAX_CHARS: usize> Encode for BoundedString<MAX_CHARS> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        Bounded::<&str, MAX_CHARS>(&self.0).encode(w)
-    }
-}
-
-impl<const MAX_CHARS: usize> Decode<'_> for BoundedString<MAX_CHARS> {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        Ok(BoundedString(
-            Bounded::<&str, MAX_CHARS>::decode(r)?.0.into(),
-        ))
-    }
-}
-
-impl<T: Encode> Encode for CompactList<T> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        self.0.encode(w)
-    }
-}
-
-impl<'a, T: Decode<'a>> Decode<'a> for CompactList<T> {
-    fn decode(r: &mut &'a [u8]) -> Result<Self> {
-        Vec::decode(r).map(CompactList)
     }
 }
 
@@ -70,20 +40,5 @@ impl Decode<'_> for Direction {
                 return Err(ErrorKind::UnknownTag { ty, tag }.into());
             }
         })
-    }
-}
-
-impl<T: FromWire> FromWire for CompactList<T> {
-    type Wire = CompactList<T::Wire>;
-
-    fn from_wire<C: WireNames>(
-        wire: Self::Wire,
-        ctx: &C,
-    ) -> std::result::Result<Self, ResolveError> {
-        Vec::from_wire(wire.0, ctx).map(CompactList)
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> std::result::Result<Self::Wire, ResolveError> {
-        self.0.to_wire(ctx).map(CompactList)
     }
 }

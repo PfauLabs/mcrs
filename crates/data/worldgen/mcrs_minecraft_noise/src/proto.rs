@@ -1,5 +1,5 @@
 use crate::interval::Interval;
-use mcrs_minecraft_core::{codec::Validate, validated};
+use mcrs_minecraft_codec::{Validate, validated};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 

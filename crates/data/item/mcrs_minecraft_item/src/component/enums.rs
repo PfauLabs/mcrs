@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::{Bounded, is_default};
+use mcrs_minecraft_codec::{Bounded, is_default};
 use serde::{Deserialize, Serialize};
 
 use crate::component::common::{ordinal_enum, transparent_newtype};

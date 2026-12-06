@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::{self, NonNegativeInt, default_true, is_default};
+use mcrs_minecraft_codec::{NonNegativeInt, default_true, is_default};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
@@ -211,7 +211,7 @@ pub struct KineticWeapon<M: Refs = Resolved> {
 }
 
 fn ten() -> NonNegativeInt {
-    codec::Bounded(10)
+    mcrs_minecraft_codec::Bounded(10)
 }
 
 pub(crate) fn is_ten(ticks: &NonNegativeInt) -> bool {
@@ -222,7 +222,7 @@ impl<M: Refs> Default for KineticWeapon<M> {
     fn default() -> Self {
         KineticWeapon {
             contact_cooldown_ticks: ten(),
-            delay_ticks: codec::Bounded(0),
+            delay_ticks: mcrs_minecraft_codec::Bounded(0),
             dismount_conditions: None,
             knockback_conditions: None,
             damage_conditions: None,
@@ -261,8 +261,8 @@ impl Encode for KineticWeapon<Wire> {
 impl Decode<'_> for KineticWeapon<Wire> {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(KineticWeapon {
-            contact_cooldown_ticks: codec::Bounded(VarInt::decode(r)?.0),
-            delay_ticks: codec::Bounded(VarInt::decode(r)?.0),
+            contact_cooldown_ticks: mcrs_minecraft_codec::Bounded(VarInt::decode(r)?.0),
+            delay_ticks: mcrs_minecraft_codec::Bounded(VarInt::decode(r)?.0),
             dismount_conditions: Option::decode(r)?,
             knockback_conditions: Option::decode(r)?,
             damage_conditions: Option::decode(r)?,
@@ -285,7 +285,7 @@ impl Encode for KineticCondition {
 impl Decode<'_> for KineticCondition {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(KineticCondition {
-            max_duration_ticks: codec::Bounded(VarInt::decode(r)?.0),
+            max_duration_ticks: mcrs_minecraft_codec::Bounded(VarInt::decode(r)?.0),
             min_speed: f32::decode(r)?,
             min_relative_speed: f32::decode(r)?,
         })

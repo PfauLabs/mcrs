@@ -3,7 +3,7 @@ use std::fmt;
 use serde::de::{Error as _, MapAccess, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use mcrs_minecraft_core::codec::BoundedString;
+use mcrs_minecraft_codec::BoundedString;
 
 use crate::ProfileError;
 

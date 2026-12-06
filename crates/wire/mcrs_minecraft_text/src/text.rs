@@ -5,7 +5,7 @@ use std::ops::{Deref, DerefMut};
 use std::str::FromStr;
 use std::{fmt, ops};
 
-use mcrs_minecraft_core::codec::{ArgbInt, non_empty, optional_flag};
+use mcrs_minecraft_codec::{ArgbInt, non_empty, optional_flag};
 use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

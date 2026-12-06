@@ -1,7 +1,7 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_core::codec::NonNegativeInt;
+use mcrs_minecraft_codec::NonNegativeInt;
 use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_value_provider::IntProvider;
 use serde::de::{Error as _, MapAccess, Visitor};

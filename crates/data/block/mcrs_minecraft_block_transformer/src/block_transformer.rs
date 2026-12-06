@@ -1,8 +1,6 @@
 use mcrs_minecraft_block_predicate::provider::BlockStateProvider;
+use mcrs_minecraft_codec::{NonNegativeInt, Validate, default_true, is_default, is_true};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::codec::{
-    self, NonNegativeInt, Validate, default_true, is_default, is_true,
-};
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_sound::Sound;
@@ -17,11 +15,25 @@ impl RegistryValue for BlockTransformer {
     type Registry = mcrs_minecraft_block_key::registry_keys::BlockTransformer;
 }
 
-mcrs_minecraft_core::validated!(BlockTransformer<Named>);
+mcrs_minecraft_codec::validated!(BlockTransformer<Named>);
+
+fn list_size<const MIN: usize, const MAX: usize>(size: usize) -> Result<(), String> {
+    if size < MIN {
+        return Err(format!(
+            "List is too short: {size}, expected range [{MIN}-{MAX}]"
+        ));
+    }
+    if size > MAX {
+        return Err(format!(
+            "List is too long: {size}, expected range [{MIN}-{MAX}]"
+        ));
+    }
+    Ok(())
+}
 
 impl<M: Refs> Validate for BlockTransformer<M> {
     fn validate(&self) -> Result<(), String> {
-        codec::list_size::<1, 200>(self.0.len())
+        list_size::<1, 200>(self.0.len())
     }
 }
 

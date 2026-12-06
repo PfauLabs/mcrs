@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::default_true;
+use mcrs_minecraft_codec::default_true;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_flag;
 use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
@@ -15,7 +15,7 @@ use std::io::Write;
 macro_rules! checked_float {
     ($($vis:vis $name:ident: $value:ident in $min:literal $op:tt $max:expr => $message:literal),* $(,)?) => {$(
         $vis fn $name<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
-            let $value = ::mcrs_minecraft_core::codec::float_value(d)?;
+            let $value = ::mcrs_minecraft_codec::float_value(d)?;
             if $value.total_cmp(&$min).$op() && $value.total_cmp(&$max).is_le() {
                 Ok($value)
             } else {

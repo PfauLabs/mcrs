@@ -1,7 +1,7 @@
 use core::hash::Hash;
 use core::hash::Hasher;
 
-use mcrs_minecraft_core::codec::lenient_float;
+use mcrs_minecraft_codec::lenient_float;
 #[cfg(feature = "registry")]
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::ResourceLocationBuf;

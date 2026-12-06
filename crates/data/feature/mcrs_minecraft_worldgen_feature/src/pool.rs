@@ -1,5 +1,5 @@
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_function::Either;

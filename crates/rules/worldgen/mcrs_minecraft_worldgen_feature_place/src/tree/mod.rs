@@ -320,7 +320,7 @@ fn update_leaves<W: WorldGenVolume>(
 mod tests {
     use super::*;
     use crate::tree::decorator::NoMoss;
-    use mcrs_minecraft_core::codec::Bounded;
+    use mcrs_minecraft_codec::Bounded;
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
     use mcrs_minecraft_worldgen_feature::placer::mask_of;

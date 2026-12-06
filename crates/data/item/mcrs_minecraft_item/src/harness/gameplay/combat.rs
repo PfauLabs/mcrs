@@ -4,7 +4,6 @@ use crate::component::{
     PiercingWeapon, is_zero,
 };
 use crate::harness::{Sample, entry, list_set, one_set, tag_set};
-use mcrs_minecraft_core::codec;
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::{Sound, SoundEventValue};
@@ -118,20 +117,20 @@ impl Sample for KineticWeapon {
         vec![
             KineticWeapon::default(),
             KineticWeapon {
-                contact_cooldown_ticks: codec::Bounded(5),
-                delay_ticks: codec::Bounded(2),
+                contact_cooldown_ticks: mcrs_minecraft_codec::Bounded(5),
+                delay_ticks: mcrs_minecraft_codec::Bounded(2),
                 dismount_conditions: Some(KineticCondition {
-                    max_duration_ticks: codec::Bounded(10),
+                    max_duration_ticks: mcrs_minecraft_codec::Bounded(10),
                     min_speed: 0.0,
                     min_relative_speed: 0.0,
                 }),
                 knockback_conditions: Some(KineticCondition {
-                    max_duration_ticks: codec::Bounded(20),
+                    max_duration_ticks: mcrs_minecraft_codec::Bounded(20),
                     min_speed: 1.5,
                     min_relative_speed: 0.0,
                 }),
                 damage_conditions: Some(KineticCondition {
-                    max_duration_ticks: codec::Bounded(30),
+                    max_duration_ticks: mcrs_minecraft_codec::Bounded(30),
                     min_speed: 0.5,
                     min_relative_speed: 2.0,
                 }),

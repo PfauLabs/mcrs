@@ -1,5 +1,5 @@
 use crate::HeightContext;
-use mcrs_minecraft_core::codec::Validate;
+use mcrs_minecraft_codec::Validate;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -11,7 +11,7 @@ pub enum VerticalAnchor {
     RelativeToSeaLevel(i32),
 }
 
-mcrs_minecraft_core::validated!(VerticalAnchor);
+mcrs_minecraft_codec::validated!(VerticalAnchor);
 
 impl Validate for VerticalAnchor {
     fn validate(&self) -> Result<(), String> {

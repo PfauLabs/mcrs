@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::definition::FluidState;
-use mcrs_minecraft_core::codec::unique_entries;
+use mcrs_minecraft_codec::unique_entries;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

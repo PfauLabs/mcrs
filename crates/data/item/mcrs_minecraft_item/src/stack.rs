@@ -1,7 +1,7 @@
 use std::fmt;
 
 use anyhow::ensure;
-use mcrs_minecraft_core::codec::{self, Validate, is_default};
+use mcrs_minecraft_codec::{Validate, is_default};
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, WireId};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 use serde::de::{Error as _, MapAccess, Visitor, value};
@@ -18,7 +18,7 @@ use std::io::Write;
 #[derive(Clone, Debug, PartialEq, Resolve, mcrs_minecraft_registries::FromWire)]
 pub struct ItemStackValue<M: Refs = Resolved> {
     pub item: M::Id<Item>,
-    pub count: codec::Bounded<1, 99, 1>,
+    pub count: mcrs_minecraft_codec::Bounded<1, 99, 1>,
     pub components: ComponentPatch<M>,
 }
 
@@ -61,7 +61,7 @@ where
 struct StackRepr {
     id: ResourceKeyBuf<Item>,
     #[serde(default)]
-    count: codec::Bounded<1, 99, 1>,
+    count: mcrs_minecraft_codec::Bounded<1, 99, 1>,
     #[serde(default, skip_serializing_if = "ComponentPatch::is_empty")]
     components: ComponentPatch<Named>,
 }
@@ -97,7 +97,7 @@ pub struct Template<M: Refs = Resolved>(pub ItemStackValue<M>);
 struct TemplateRepr {
     id: ResourceKeyBuf<Item>,
     #[serde(default, skip_serializing_if = "is_default")]
-    count: codec::Bounded<1, 99, 1>,
+    count: mcrs_minecraft_codec::Bounded<1, 99, 1>,
     #[serde(default, skip_serializing_if = "ComponentPatch::is_empty")]
     components: ComponentPatch<Named>,
 }
@@ -153,7 +153,7 @@ where
         }
         let stack = ItemStackValue {
             item,
-            count: codec::Bounded(count),
+            count: mcrs_minecraft_codec::Bounded(count),
             components,
         };
         stack.validate()?;
@@ -215,7 +215,7 @@ impl ProtoStack {
         ensure!(!self.is_empty(), "an empty stack has no persistent form");
         let value = ItemStackValue {
             item: self.id,
-            count: codec::Bounded(self.count),
+            count: mcrs_minecraft_codec::Bounded(self.count),
             components: self.components.clone(),
         };
         ensure!(
@@ -251,11 +251,15 @@ impl Serialize for ItemStackWithSlot<Named> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SlotRepr {
-    #[serde(rename = "Slot", default, deserialize_with = "codec::int_value")]
+    #[serde(
+        rename = "Slot",
+        default,
+        deserialize_with = "mcrs_minecraft_codec::int_value"
+    )]
     slot: i32,
     id: ResourceKeyBuf<Item>,
     #[serde(default)]
-    count: codec::Bounded<1, 99, 1>,
+    count: mcrs_minecraft_codec::Bounded<1, 99, 1>,
     #[serde(default)]
     components: ComponentPatch<Named>,
 }

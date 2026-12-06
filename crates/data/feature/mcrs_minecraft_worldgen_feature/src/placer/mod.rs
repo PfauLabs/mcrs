@@ -219,7 +219,7 @@ mod tests {
     use crate::placement::VerticalDirection;
     use glam::IVec3;
     use mcrs_minecraft_block_predicate::provider::UnitFloat;
-    use mcrs_minecraft_core::codec::Bounded;
+    use mcrs_minecraft_codec::Bounded;
     use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
     const AIR: VoxelId = VoxelId(0);

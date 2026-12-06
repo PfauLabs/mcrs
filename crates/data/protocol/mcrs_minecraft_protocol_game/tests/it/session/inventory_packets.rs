@@ -2,8 +2,8 @@ use crate::common::encoded;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+use mcrs_minecraft_codec::Bounded as Range;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
-use mcrs_minecraft_core::codec::Bounded as Range;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;

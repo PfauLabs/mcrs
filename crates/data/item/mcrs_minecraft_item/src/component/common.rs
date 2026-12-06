@@ -1,8 +1,8 @@
 use std::fmt;
 use std::marker::PhantomData;
 
-pub use mcrs_minecraft_core::codec::CompactList;
-use mcrs_minecraft_core::codec::{
+pub use mcrs_minecraft_codec::CompactList;
+use mcrs_minecraft_codec::{
     Bounded, NonNegativeInt, default_true, float_value, int_value, is_default, optional_flag,
 };
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
@@ -20,9 +20,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
-pub use mcrs_minecraft_core::codec::{
-    ArgbInt, BoundedString, IntArray, Number, RgbInt, compound_or_snbt, lenient, lenient_float,
-    unsigned_byte,
+pub use mcrs_minecraft_codec::{
+    ArgbInt, BoundedString, IntArray, Number, RgbInt, lenient, lenient_float,
 };
 
 use crate::wire::ordinal_enum_wire;
@@ -32,6 +31,37 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_wire::nested;
 use mcrs_minecraft_wire::{Context, Decode, Encode, Result, VarInt, ensure};
 use std::io::Write;
+
+pub(crate) fn unsigned_byte<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<i8, D::Error> {
+    int_value(d).map(|v| v as i8)
+}
+
+pub(crate) fn compound_or_snbt<'de, D: Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<NbtCompound, D::Error> {
+    struct CompoundVisitor;
+
+    impl<'de> Visitor<'de> for CompoundVisitor {
+        type Value = NbtCompound;
+
+        fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+            f.write_str("a compound or its SNBT text")
+        }
+
+        fn visit_str<E: serde::de::Error>(self, text: &str) -> std::result::Result<NbtCompound, E> {
+            mcrs_minecraft_snbt::parse_compound(text).map_err(E::custom)
+        }
+
+        fn visit_map<A: MapAccess<'de>>(
+            self,
+            map: A,
+        ) -> std::result::Result<NbtCompound, A::Error> {
+            NbtCompound::deserialize(value::MapAccessDeserializer::new(map))
+        }
+    }
+
+    d.deserialize_any(CompoundVisitor)
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]

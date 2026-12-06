@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::component::book::size_limited;
 use crate::component::common::lenient;
 use crate::component::enums::DyeColor;
-use mcrs_minecraft_core::Bounded;
+use mcrs_minecraft_wire::Bounded;
 
 use crate::Text;
 use mcrs_minecraft_registries::Wire;

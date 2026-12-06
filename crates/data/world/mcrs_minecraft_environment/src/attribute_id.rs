@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use mcrs_minecraft_core::codec::HexRgb;
+use mcrs_minecraft_codec::HexRgb;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::mob_spawns::MobSpawnSettings;

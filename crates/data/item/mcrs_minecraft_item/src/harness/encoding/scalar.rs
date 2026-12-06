@@ -5,7 +5,6 @@ use crate::component::{
     RepairCost, VillagerFood,
 };
 use crate::harness::Sample;
-use mcrs_minecraft_core::codec;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, INT_ID};
 
 impl Sample for AdditionalTradeCost {
@@ -46,11 +45,11 @@ macro_rules! var_int_newtype_samples {
 }
 
 var_int_newtype_samples! {
-    MaxStackSize [codec::Bounded(64), codec::Bounded(1), codec::Bounded(99)],
-    MaxDamage [codec::Bounded(1), codec::Bounded(1561), codec::Bounded(i32::MAX)],
-    Damage [codec::Bounded(0), codec::Bounded(300)],
-    RepairCost [codec::Bounded(0), codec::Bounded(5), codec::Bounded(i32::MAX)],
-    OminousBottleAmplifier [codec::Bounded(0), codec::Bounded(4)],
+    MaxStackSize [mcrs_minecraft_codec::Bounded(64), mcrs_minecraft_codec::Bounded(1), mcrs_minecraft_codec::Bounded(99)],
+    MaxDamage [mcrs_minecraft_codec::Bounded(1), mcrs_minecraft_codec::Bounded(1561), mcrs_minecraft_codec::Bounded(i32::MAX)],
+    Damage [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(300)],
+    RepairCost [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(5), mcrs_minecraft_codec::Bounded(i32::MAX)],
+    OminousBottleAmplifier [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(4)],
     MapId [0, 12345, -1],
     DyedColor [RgbInt(0), RgbInt(0xFF0000), RgbInt(-6265536)],
 }
@@ -64,9 +63,9 @@ macro_rules! var_int_record_samples {
 
             fn samples() -> Vec<Self> {
                 vec![
-                    $ty { $field: codec::Bounded(1) },
-                    $ty { $field: codec::Bounded(15) },
-                    $ty { $field: codec::Bounded(i32::MAX) },
+                    $ty { $field: mcrs_minecraft_codec::Bounded(1) },
+                    $ty { $field: mcrs_minecraft_codec::Bounded(15) },
+                    $ty { $field: mcrs_minecraft_codec::Bounded(i32::MAX) },
                 ]
             }
         }

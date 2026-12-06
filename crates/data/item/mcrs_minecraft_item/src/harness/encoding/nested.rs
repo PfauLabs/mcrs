@@ -7,7 +7,6 @@ use crate::data_component_type_keys::DataComponentType;
 use crate::harness::{Sample, entry};
 use crate::patch::ComponentPatch;
 use crate::stack::Template;
-use mcrs_minecraft_core::codec;
 use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, LIST_ID, STRING_ID};
 
 impl Sample for UseRemainder {
@@ -124,8 +123,8 @@ fn plain(path: &str, count: i32) -> Template {
 
 fn patched_sword() -> Template {
     let mut patch = ComponentPatch::EMPTY;
-    patch.set(MaxStackSize(codec::Bounded(16)));
-    patch.set(Damage(codec::Bounded(7)));
+    patch.set(MaxStackSize(mcrs_minecraft_codec::Bounded(16)));
+    patch.set(Damage(mcrs_minecraft_codec::Bounded(7)));
     patch.set(CustomName(Text::text("named")));
     patch.set(Unbreakable);
     patch.remove(DataComponentType::RepairCost);

@@ -1,15 +1,15 @@
 use std::fmt;
 
 use anyhow::ensure;
-use mcrs_minecraft_core::codec::int_value;
+use mcrs_minecraft_codec::int_value;
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use serde::de::{Error as _, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::book::size_limited;
 use crate::stack::Template;
-use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_registries::Wire;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::{Decode, Encode, Result};
 use std::io::Write;
 

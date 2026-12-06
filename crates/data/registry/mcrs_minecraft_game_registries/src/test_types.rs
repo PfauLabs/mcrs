@@ -2,8 +2,8 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::collections::BTreeMap;
 use std::fmt;
 
+use mcrs_minecraft_codec::{Bounded, default_true, int_value, is_default, is_true};
 use mcrs_minecraft_core::Rotation;
-use mcrs_minecraft_core::codec::{Bounded, default_true, int_value, is_default, is_true};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;

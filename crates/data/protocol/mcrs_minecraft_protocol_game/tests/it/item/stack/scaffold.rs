@@ -1,7 +1,7 @@
 use crate::common::encoded;
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::Kind;

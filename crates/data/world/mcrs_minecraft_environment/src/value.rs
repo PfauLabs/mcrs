@@ -1,6 +1,6 @@
 use std::fmt;
 
-use mcrs_minecraft_core::codec::{NonNegativeInt, int_value, is_default};
+use mcrs_minecraft_codec::{NonNegativeInt, int_value, is_default};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
@@ -185,7 +185,7 @@ pub struct AmbientSounds {
     pub mood: Option<AmbientMood>,
     #[serde(
         default,
-        with = "mcrs_minecraft_core::codec::compact_list",
+        with = "mcrs_minecraft_codec::compact_list",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub additions: Vec<AmbientAdditions>,

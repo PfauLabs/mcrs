@@ -1,6 +1,6 @@
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_core::codec::{NonNegativeInt, PositiveInt, is_default};
+use mcrs_minecraft_codec::{NonNegativeInt, PositiveInt, is_default};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};

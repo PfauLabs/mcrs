@@ -3,7 +3,7 @@ use std::cmp::Ordering;
 use std::fmt;
 use std::hash::Hash;
 
-use mcrs_minecraft_core::codec::{ArgbInt, optional_flag};
+use mcrs_minecraft_codec::{ArgbInt, optional_flag};
 use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
 use mcrs_minecraft_wire::wire_as_named;
 use serde::de::{DeserializeOwned, Visitor};

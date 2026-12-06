@@ -4,9 +4,9 @@ use mcrs_minecraft_registries::{KeySet, Named, dispatch};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
+use mcrs_minecraft_codec::{Bounded, is_default, non_empty};
+use mcrs_minecraft_codec::{Validate, validated};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::codec::{Bounded, is_default, non_empty};
-use mcrs_minecraft_core::{codec::Validate, validated};
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

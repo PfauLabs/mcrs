@@ -121,7 +121,7 @@ enforce and what the model would not do by default.
 Search these crates before you write a helper. One line: need, crate, item.
 
 - Math (`lerp`, floor division, clamp): `mcrs_minecraft_numeric`; `lerp`, `floor_div`, `clamp_f32`.
-- Default check for serde: `mcrs_minecraft_core`; `is_default`.
+- Default check for serde: `mcrs_minecraft_codec`; `is_default`.
 - Directions and axes: `mcrs_minecraft_core`; `Direction`, `Axis`.
 - Block, section, local and column positions: `mcrs_voxel`; `BlockPos`, `SectionPos`, `LocalPos`, `ColumnPos`. The chunk position type is `ColumnPos`.
 - Resource location parsing: `mcrs_minecraft_resource`; `ResourceLocation::read`.

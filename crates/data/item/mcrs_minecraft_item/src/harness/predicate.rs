@@ -255,7 +255,7 @@ fn sample_matcher_tags() -> Vec<(&'static str, u8)> {
 )]
 fn sample_matchers(depth: u32) -> DataComponentMatchers {
     use crate::component::{CustomData, Damage, MaxStackSize};
-    use mcrs_minecraft_core::codec::Bounded;
+    use mcrs_minecraft_codec::Bounded;
 
     let mut custom = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
     custom.put_int("x", 100_000);

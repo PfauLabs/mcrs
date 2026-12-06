@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_core::codec::int_value;
+use mcrs_minecraft_codec::int_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
 use mcrs_minecraft_wire::wire_as_named;

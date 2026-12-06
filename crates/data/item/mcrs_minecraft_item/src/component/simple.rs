@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 use std::ops::Not;
 
-use mcrs_minecraft_core::codec::{Bounded, NonNegativeInt, default_true};
+use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 

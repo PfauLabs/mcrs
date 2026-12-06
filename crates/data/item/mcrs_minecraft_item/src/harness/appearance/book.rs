@@ -2,10 +2,9 @@ use crate::Text;
 use crate::component::common::{BoundedString, Filterable};
 use crate::component::{WritableBookContent, WrittenBookContent};
 use crate::harness::Sample;
-use mcrs_minecraft_core::Bounded;
-use mcrs_minecraft_core::codec;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, INT_ID, LIST_ID, STRING_ID};
 use mcrs_minecraft_text::IntoText;
+use mcrs_minecraft_wire::Bounded;
 
 impl Sample for WritableBookContent {
     fn nbt_tags(&self) -> Vec<(&'static str, u8)> {
@@ -55,7 +54,7 @@ impl Sample for WrittenBookContent {
             WrittenBookContent {
                 title: Filterable::pass_through(BoundedString("T".into())),
                 author: "me".into(),
-                generation: codec::Bounded(0),
+                generation: mcrs_minecraft_codec::Bounded(0),
                 pages: Vec::new(),
                 resolved: false,
             },
@@ -65,7 +64,7 @@ impl Sample for WrittenBookContent {
                     filtered: Some(BoundedString("Filt".into())),
                 },
                 author: "author".into(),
-                generation: codec::Bounded(2),
+                generation: mcrs_minecraft_codec::Bounded(2),
                 pages: vec![
                     Filterable::pass_through(Text::text("page")),
                     Filterable {

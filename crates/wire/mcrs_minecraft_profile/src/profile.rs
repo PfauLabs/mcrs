@@ -5,7 +5,7 @@ use serde::de::{Error as _, MapAccess, Visitor, value};
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use mcrs_minecraft_core::codec::IntArray;
+use mcrs_minecraft_codec::IntArray;
 
 use crate::player_name::{check_player_name, player_name};
 use crate::property::{check_property, is_grouped_by_name, properties};

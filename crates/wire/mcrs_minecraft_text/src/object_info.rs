@@ -3,7 +3,7 @@ use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 use serde::{Deserialize, Serialize};
 
 use crate::discriminator::{object_atlas, object_player};
-use mcrs_minecraft_core::codec::default_true;
+use mcrs_minecraft_codec::default_true;
 use mcrs_minecraft_profile::{Profile, ProfileIdentity};
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

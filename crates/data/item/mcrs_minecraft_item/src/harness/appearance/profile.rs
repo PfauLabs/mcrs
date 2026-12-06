@@ -1,5 +1,5 @@
 use crate::harness::Sample;
-use mcrs_minecraft_core::codec::IntArray;
+use mcrs_minecraft_codec::IntArray;
 use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ARRAY_ID, LIST_ID, STRING_ID};
 use mcrs_minecraft_profile::{
     GameProfileValue, PlayerModelType, PlayerName, Profile, ProfileIdentity, Property, SkinPatch,

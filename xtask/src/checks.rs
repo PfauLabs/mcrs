@@ -112,6 +112,7 @@ const NO_BEVY_PACKAGES: [&str; 181] = [
     "mcrs_minecraft_command_coordinate",
     "mcrs_minecraft_command_registry",
     "mcrs_minecraft_command_tree",
+    "mcrs_minecraft_codec",
     "mcrs_minecraft_core",
     "mcrs_minecraft_attack_cooldown",
     "mcrs_minecraft_attribute_key",

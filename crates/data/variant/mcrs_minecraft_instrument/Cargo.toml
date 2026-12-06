@@ -12,7 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_core.workspace = true
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_text.workspace = true

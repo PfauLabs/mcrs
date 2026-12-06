@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::{self, NonNegativeInt, is_default};
+use mcrs_minecraft_codec::{NonNegativeInt, is_default};
 use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
 use mcrs_minecraft_resource::RegistryValue;
 use serde::{Deserialize, Serialize};
@@ -57,7 +57,7 @@ pub struct JukeboxSong<M: Refs = Resolved> {
     pub description: Text<M::Nbt>,
     #[serde(deserialize_with = "positive_float")]
     pub length_in_seconds: f32,
-    pub comparator_output: codec::Bounded<0, 15>,
+    pub comparator_output: mcrs_minecraft_codec::Bounded<0, 15>,
 }
 
 impl RegistryValue for JukeboxSong {
@@ -96,7 +96,7 @@ impl Decode<'_> for InstrumentValue<Wire> {
             sound_event: Decode::decode(r)?,
             use_duration: f32::decode(r)?,
             range: f32::decode(r)?,
-            durability_damage: codec::Bounded(VarInt::decode(r)?.0),
+            durability_damage: mcrs_minecraft_codec::Bounded(VarInt::decode(r)?.0),
             description: Decode::decode(r)?,
         })
     }
@@ -117,7 +117,7 @@ impl Decode<'_> for JukeboxSong<Wire> {
             sound_event: Decode::decode(r)?,
             description: Decode::decode(r)?,
             length_in_seconds: f32::decode(r)?,
-            comparator_output: codec::Bounded(VarInt::decode(r)?.0),
+            comparator_output: mcrs_minecraft_codec::Bounded(VarInt::decode(r)?.0),
         })
     }
 }

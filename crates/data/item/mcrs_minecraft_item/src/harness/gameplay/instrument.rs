@@ -2,7 +2,7 @@ use crate::Text;
 use crate::component::common::WireRef;
 use crate::component::{Instrument, InstrumentValue, JukeboxPlayable};
 use crate::harness::{Sample, entry};
-use mcrs_minecraft_core::codec::{self, is_default};
+use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::SoundEventValue;
@@ -34,7 +34,7 @@ impl Sample for Instrument {
                 sound_event: Ref::Id(entry("entity.item.break")),
                 use_duration: 7.0,
                 range: 256.0,
-                durability_damage: codec::Bounded(0),
+                durability_damage: mcrs_minecraft_codec::Bounded(0),
                 description: Text::text("Horn"),
             }))),
             Instrument(Ref::Inline(Arc::new(InstrumentValue {
@@ -44,7 +44,7 @@ impl Sample for Instrument {
                 })),
                 use_duration: 0.0,
                 range: 1.5,
-                durability_damage: codec::Bounded(3),
+                durability_damage: mcrs_minecraft_codec::Bounded(3),
                 description: Text::translate("instrument.mcrs.toot", Vec::new()),
             }))),
         ]

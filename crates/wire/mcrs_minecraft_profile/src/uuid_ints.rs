@@ -1,6 +1,6 @@
 use uuid::Uuid;
 
-use mcrs_minecraft_core::codec::IntArray;
+use mcrs_minecraft_codec::IntArray;
 
 pub fn uuid_ints(id: Uuid) -> IntArray<4> {
     let (msb, lsb) = id.as_u64_pair();

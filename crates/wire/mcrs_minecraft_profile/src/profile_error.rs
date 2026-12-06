@@ -1,7 +1,7 @@
 use core::error::Error;
 use core::fmt;
 
-use mcrs_minecraft_core::codec::StringTooLong;
+use mcrs_minecraft_codec::StringTooLong;
 
 use crate::MAX_PROPERTIES;
 

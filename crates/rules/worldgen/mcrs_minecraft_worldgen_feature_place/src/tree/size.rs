@@ -47,7 +47,7 @@ pub fn min_clipped_height(size: &FeatureSize) -> Option<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_core::codec::Bounded;
+    use mcrs_minecraft_codec::Bounded;
 
     #[test]
     fn the_layers_switch_at_their_limits() {

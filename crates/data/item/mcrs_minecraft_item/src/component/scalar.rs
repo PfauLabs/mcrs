@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::{self, NonNegativeInt, PositiveInt, float_value, int_value};
+use mcrs_minecraft_codec::{NonNegativeInt, PositiveInt, float_value, int_value};
 use serde::de::Error as _;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -19,11 +19,11 @@ macro_rules! var_int_newtype {
 
 var_int_newtype! {
     #[derive(Default)]
-    MaxStackSize(codec::Bounded<1, 99, 64>),
+    MaxStackSize(mcrs_minecraft_codec::Bounded<1, 99, 64>),
     MaxDamage(PositiveInt),
     Damage(NonNegativeInt),
     RepairCost(NonNegativeInt),
-    OminousBottleAmplifier(codec::Bounded<0, 4, 0>),
+    OminousBottleAmplifier(mcrs_minecraft_codec::Bounded<0, 4, 0>),
     #[derive(Default)]
     MapId(#[serde(deserialize_with = "int_value")] i32),
     #[derive(Default, Encode, Decode)]
@@ -193,7 +193,7 @@ macro_rules! var_int_record_wire {
             fn decode(r: &mut &[u8]) -> Result<Self> {
                 let $field = VarInt::decode(r)?.0;
                 $($guard;)?
-                Ok($ty { $field: codec::Bounded($field) })
+                Ok($ty { $field: mcrs_minecraft_codec::Bounded($field) })
             }
         }
     )*};

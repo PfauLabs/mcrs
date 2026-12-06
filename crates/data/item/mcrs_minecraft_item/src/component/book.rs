@@ -1,12 +1,12 @@
 use std::ops::Not;
 
-use mcrs_minecraft_core::codec::{self, is_default};
+use mcrs_minecraft_codec::is_default;
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::component::common::{BoundedString, Filterable};
-use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
+use mcrs_minecraft_wire::Bounded;
 
 use crate::Text;
 use mcrs_minecraft_registries::Wire;
@@ -54,7 +54,7 @@ pub struct WrittenBookContent<M: Refs = Resolved> {
     pub title: Filterable<BoundedString<TITLE_CHARS>>,
     pub author: String,
     #[serde(default, skip_serializing_if = "is_default")]
-    pub generation: codec::Bounded<0, 3, 0>,
+    pub generation: mcrs_minecraft_codec::Bounded<0, 3, 0>,
     #[serde(
         default,
         deserialize_with = "restricted_pages",
@@ -109,7 +109,7 @@ impl Decode<'_> for WrittenBookContent<Wire> {
         Ok(WrittenBookContent {
             title,
             author,
-            generation: codec::Bounded(generation),
+            generation: mcrs_minecraft_codec::Bounded(generation),
             pages: Vec::decode(r)?,
             resolved: bool::decode(r)?,
         })

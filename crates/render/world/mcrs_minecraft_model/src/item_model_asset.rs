@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocation
 use std::fmt;
 use std::marker::PhantomData;
 
-use mcrs_minecraft_core::codec::{Validate, default_true, is_default};
+use mcrs_minecraft_codec::{Validate, default_true, is_default};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::TrimMaterial;

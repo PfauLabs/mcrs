@@ -15,8 +15,6 @@ bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
-mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["serde", "voxel", "resource"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true

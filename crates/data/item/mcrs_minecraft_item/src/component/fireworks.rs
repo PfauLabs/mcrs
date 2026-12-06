@@ -1,13 +1,13 @@
 use std::ops::Not;
 
-use mcrs_minecraft_core::codec::{self, is_default};
+use mcrs_minecraft_codec::is_default;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::book::size_limited;
 use crate::component::common::{ordinal_enum, unsigned_byte};
 use crate::wire::ordinal_enum_wire;
-use mcrs_minecraft_core::Bounded;
+use mcrs_minecraft_wire::Bounded;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt};
 use std::io::Write;
 
@@ -17,7 +17,7 @@ ordinal_enum! {
 
 fn int_list<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<i32>, D::Error> {
     Ok(
-        Vec::<codec::Bounded<{ i32::MIN }, { i32::MAX }>>::deserialize(d)?
+        Vec::<mcrs_minecraft_codec::Bounded<{ i32::MIN }, { i32::MAX }>>::deserialize(d)?
             .into_iter()
             .map(|v| v.0)
             .collect(),

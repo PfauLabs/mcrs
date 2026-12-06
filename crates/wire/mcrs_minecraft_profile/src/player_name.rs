@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::BoundedString;
+use mcrs_minecraft_codec::BoundedString;
 
 use crate::ProfileError;
 

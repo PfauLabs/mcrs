@@ -1,7 +1,7 @@
-use mcrs_minecraft_core::codec::NonNegativeFloat;
-use mcrs_minecraft_core::codec::NonNegativeInt;
-use mcrs_minecraft_core::codec::PositiveFloat;
-use mcrs_minecraft_core::codec::is_default;
+use mcrs_minecraft_codec::NonNegativeFloat;
+use mcrs_minecraft_codec::NonNegativeInt;
+use mcrs_minecraft_codec::PositiveFloat;
+use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_registries::{Refs, Resolved};
 use mcrs_minecraft_sound::Sound;
 use mcrs_minecraft_text::{Text, TextSerde, TextTypes};

@@ -1,7 +1,7 @@
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::fmt;
 
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use serde::de::{MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

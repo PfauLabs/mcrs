@@ -1,5 +1,5 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_core::codec::int_value;
+use mcrs_minecraft_codec::int_value;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use serde::{Deserialize, Serialize};
 

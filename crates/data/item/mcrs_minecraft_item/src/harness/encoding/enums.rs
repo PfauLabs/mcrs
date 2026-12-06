@@ -4,7 +4,7 @@ use crate::component::{
     SwingAnimationKind, TropicalFishPattern,
 };
 use crate::harness::Sample;
-use mcrs_minecraft_core::codec::{Bounded, is_default};
+use mcrs_minecraft_codec::{Bounded, is_default};
 use mcrs_minecraft_nbt::{COMPOUND_ID, INT_ID, STRING_ID};
 
 impl Sample for SwingAnimation {

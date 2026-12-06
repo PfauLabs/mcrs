@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
 
-use mcrs_minecraft_core::codec::lenient;
+use mcrs_minecraft_codec::lenient;
 use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

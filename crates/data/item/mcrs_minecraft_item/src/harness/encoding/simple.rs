@@ -4,7 +4,7 @@ use crate::component::{
 };
 use crate::data_component_type_keys::DataComponentType;
 use crate::harness::Sample;
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, INT_ID, LIST_ID, STRING_ID};
 use std::collections::BTreeMap;

@@ -12,7 +12,7 @@ mod village_snowy;
 mod village_taiga;
 
 use mcrs_minecraft_biome_file::PlacedFeatureKey;
-use mcrs_minecraft_core::codec::Bounded;
+use mcrs_minecraft_codec::Bounded;
 use mcrs_minecraft_resource::{
     InvalidResourceLocation, ResourceKey, ResourceLocation, ResourceLocationBuf, rl,
 };

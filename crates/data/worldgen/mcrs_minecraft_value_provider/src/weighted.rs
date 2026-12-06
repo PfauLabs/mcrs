@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::NonNegativeInt;
+use mcrs_minecraft_codec::NonNegativeInt;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

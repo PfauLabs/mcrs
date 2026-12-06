@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::codec::is_default;
+use mcrs_minecraft_codec::is_default;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
