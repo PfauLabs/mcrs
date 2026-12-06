@@ -1,7 +1,6 @@
 use crate::holds;
 
 use glam::IVec3;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_volume::{PendingTick, TickUrgency};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
@@ -12,29 +11,6 @@ use std::sync::Arc;
 use crate::mossy_carpet::place_mossy_carpet;
 use crate::tables::BlockTables;
 use crate::tree::provider::StateProvider;
-
-#[derive(Clone, Debug)]
-pub struct DoublePlant {
-    pub lower: VoxelId,
-    pub upper: VoxelId,
-    pub waterlogged: Option<(VoxelId, VoxelId)>,
-}
-
-impl DoublePlant {
-    fn half(&self, upper: bool, waterlogged: bool) -> VoxelId {
-        match (waterlogged, self.waterlogged) {
-            (true, Some((wet_lower, wet_upper))) => {
-                if upper {
-                    wet_upper
-                } else {
-                    wet_lower
-                }
-            }
-            _ if upper => self.upper,
-            _ => self.lower,
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub struct CompiledSimpleBlock {
@@ -116,7 +92,9 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
+    use crate::tables::DoublePlant;
     use crate::tree::provider::fake::{AIR, FakeVolume};
+    use mcrs_minecraft_chunk::VoxelId;
 
     const FLOWER: VoxelId = VoxelId(5);
     const TALL_LOWER: VoxelId = VoxelId(6);

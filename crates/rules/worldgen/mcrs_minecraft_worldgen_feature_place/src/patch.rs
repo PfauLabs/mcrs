@@ -1,7 +1,4 @@
-use rustc_hash::FxHashMap as HashMap;
-
 use glam::IVec3;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
@@ -15,12 +12,6 @@ use crate::holds;
 use crate::tables::BlockTables;
 use crate::tree::decorator::java_set_order;
 use crate::tree::provider::StateProvider;
-
-#[derive(Clone, Debug, Default)]
-pub struct Waterlogging {
-    pub water: VoxelId,
-    pub flooded: HashMap<u16, VoxelId>,
-}
 
 #[derive(Clone, Debug)]
 pub struct CompiledVegetationPatch {
@@ -208,7 +199,10 @@ mod tests {
     use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     use super::*;
+    use crate::tables::Waterlogging;
     use crate::tree::provider::fake::FakeVolume;
+    use mcrs_minecraft_chunk::VoxelId;
+    use rustc_hash::FxHashMap as HashMap;
 
     const STONE: VoxelId = VoxelId(1);
     const MOSS: VoxelId = VoxelId(2);

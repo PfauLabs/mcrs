@@ -24,14 +24,13 @@ use mcrs_minecraft_worldgen_feature::compile::{
 use mcrs_minecraft_worldgen_feature::placer::{
     BiomeMask, BlockLayout, PropertyLayout, StateCount, StateMask, WorldStates,
 };
-use mcrs_minecraft_worldgen_feature_place::huge_mushroom::MushroomFaces;
 use mcrs_minecraft_worldgen_feature_place::mossy_carpet::{
     CarpetShape, MossyCarpetStates, SHAPE_COUNT, WallSide,
 };
 use mcrs_minecraft_worldgen_feature_place::multiface_growth::MultifaceStates;
-use mcrs_minecraft_worldgen_feature_place::patch::Waterlogging;
-use mcrs_minecraft_worldgen_feature_place::simple_block::DoublePlant;
-use mcrs_minecraft_worldgen_feature_place::tables::BlockTables;
+use mcrs_minecraft_worldgen_feature_place::tables::{
+    BlockTables, DoublePlant, MushroomFaces, Waterlogging,
+};
 use mcrs_minecraft_worldgen_feature_place::template::block_mask;
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
