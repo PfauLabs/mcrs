@@ -14,7 +14,7 @@ This RFD holds no cut of a crate. Each group RFD holds the cuts of its crates.
 The maintainer stated the rule, refused each exception to it, and approved the crate map. On
 2026-12-06 the maintainer also accepted the sub-group directories and settled the open questions.
 Later on the same day the maintainer made the meaning test strict and decided the placement
-rules. Section "Determination" lists these points. The text marks each other detail as
+rules. A third determination the same day settled the witness, placement and leaf rules. Section "Determination" lists these points. The text marks each other detail as
 "proposed". The author read the facts on the branch `deslop` at commit `83cd776d5`.
 
 ## Problem
@@ -137,10 +137,38 @@ The maintainer decided these points.
     The lower part is the part that the other part depends on. Thus an upper part with no
     dependency of its own can pass.
 
+The third determination of 2026-12-06 settles open questions 7 to 11.
+
+14. **Two parts with no edge between them: a witness on one side is enough.** A witness is a
+    production crate that builds with one part and without the other. The split lets that user
+    build without the other part. This settles open question 7.
+15. **A cut into three parts or more: each pair of parts needs a witness.** One side of the pair
+    is enough, as in determination 14. Thus a part is not tested only against the remainder.
+    This settles open question 8.
+16. **An own dependency of the upper part does not count when no crate takes the lower part
+    alone.** No build of a user changes, so the cut spares nothing. The dependency test needs
+    one production crate that builds with the lower part and without the upper part. This
+    settles open question 10.
+17. **The placement rule of determination 9 runs one pass, and it counts only types that a file
+    uses as a parameter or as a result.** A type that a file only holds in a field or in a body
+    does not count as a name. The rule does not run again on the new files. This settles open
+    question 11.
+18. **A leaf crate has no user.** A binary and a top plugin are leaf crates. A binary that is
+    over the count splits into separate programs. Each program is a crate with its own
+    dependency set. For the update tool, the key generator is a second program. This settles
+    open question 9 for binaries.
+19. **A test scene or a fixture in `src/` leaves `src/`.** It moves to the `tests/` directory of
+    its crate when one crate uses it. Otherwise it moves to the canonical fixtures crate that
+    `docs/crates.md` names.
+
+The maintainer also gave a correction to the check command. The command is
+`cargo tree -i <crate> -e normal --prefix none`. A plain `cargo tree -p` prints the whole
+workspace, because `feature-unification = "workspace"` is set.
+
 The author proposes the rest of this RFD: the commands of the two tests, the texts of section
 "Proposal", the migration and the order. The author also counted the directories again with the
-crates of RFD 12 and RFD 13, which the approved table does not have. Open questions 6 to 11
-stay open.
+crates of RFD 12 and RFD 13, which the approved table does not have. Open question 6
+stays open.
 
 ## Proposal
 
@@ -175,15 +203,16 @@ Proposed details of the meaning tests:
   through a dev-dependency does not hold the remainder.
 - A user that names only the part in its manifest fails the test when one of its dependencies
   uses the remainder. The name in the manifest decides nothing.
-- A production crate is a crate under `crates/` that is not a fixture crate. Open question 9
-  asks for the exact limit.
+- A production crate is a crate under `crates/` that is not a fixture crate. A leaf crate has
+  no user (determination 18). Open question 9 stays open for the crates of `tools/` and
+  `examples/`.
 - Proposed: an upper part that passes by the opposite test also has one production user, at
   minimum. A part that no production crate uses spares no build.
 - **The command.** `cargo tree -i <crate> -e normal --prefix none | cut -d' ' -f1 | sort -u`
   lists each crate whose build holds `<crate>`. This RFD calls that list the crates above
-  `<crate>`. Do not omit `-e normal`: without it the list holds the dev-dependencies. Do not use
-  `cargo tree -p <user>`: the workspace unifies the features (`.cargo/config.toml`), and that
-  command prints the tree of the full workspace.
+  `<crate>`. Do not omit `-e normal`: without it the list holds the dev-dependencies. Do not use a
+  plain `cargo tree -p <user>`: `.cargo/config.toml` sets `feature-unification = "workspace"`,
+  and that command prints the tree of the full workspace.
 - **The check after the cut.** The user is in the list of the part and is not in the list of the
   remainder. For the dependency test, the remainder is not in the list of the dependency.
 - **The check before the cut.** The part is not a crate yet, so the cut table of the RFD uses
@@ -421,23 +450,14 @@ needs an RFD with a new design. This RFD does not order those RFDs.
 5. Settled by determinations 8 and 13: the tests read the full normal dependency tree. A part
    that depends on its remainder passes when a production crate takes the remainder without it.
 6. **The order of the 35 crates outside the groups.** No RFD orders them yet.
-7. **Two parts with no edge between them.** Determination 13 names a lower part and an upper
-   part. When no part depends on the other part, is the cut valid if a production crate takes
-   only one of the two? Or must each of the two have a production crate that takes it alone?
-8. **A cut into three crates or more.** Is each part tested only against the remainder? Or is
-   each pair of crates of the cut tested? With the first reading, two parts can pass that no
-   crate takes one without the other.
-9. **The limit of "production crate".** Is a crate in `tools/` or `examples/` a valid user? Is a
-   binary a valid user?
-10. **A dependency of its own on an upper part with no user of the lower part.** The upper part
-    needs a dependency that the build of the lower part does not pull, and each production crate
-    that takes the lower part also takes the upper part. Determination 8 passes this cut by its
-    words, and no build of a user changes. Does the dependency test also need one production
-    crate that builds without the part?
-11. **How often the rule of determination 9 applies.** A file takes a type with one reader. Then
-    a second type can have one reader, because two of its readers are now one file. Does the
-    rule apply one time to the files of today, or again until no type has one reader? The second
-    reading can put a chain of types into one file.
+7. Settled by determination 14: a witness on one side is enough.
+8. Settled by determination 15: each pair of parts needs a witness.
+9. Settled for binaries by determination 18: a leaf crate has no user. The limit for the crates
+   of `tools/` and `examples/` as users stays open.
+10. Settled by determination 16: the own dependency of an upper part needs a user that builds
+    with the lower part alone.
+11. Settled by determination 17: the placement rule runs one pass and counts only parameters
+    and results.
 
 ## What would reopen this
 
@@ -476,3 +496,8 @@ rule". Determinations 9 to 11 give the placement rules for a type with one reade
 generated key files. Determination 12 orders the work on `mcrs_minecraft_registries`.
 Determination 13 gives the test of an upper part. Open question 5 is settled. Open questions 7
 to 11 are new, and open questions 6 to 11 stay open.
+
+2026-12-06, third determination: the maintainer made determinations 14 to 19 and the correction
+of the check command. They settle open questions 7, 8, 10 and 11, and open question 9 for
+binaries. Determination 19 moves each test scene and fixture out of `src/`. Open questions 6 and
+9 stay open.
