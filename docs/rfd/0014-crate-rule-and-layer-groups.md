@@ -14,7 +14,9 @@ This RFD holds no cut of a crate. Each group RFD holds the cuts of its crates.
 The maintainer stated the rule, refused each exception to it, and approved the crate map. On
 2026-12-06 the maintainer also accepted the sub-group directories and settled the open questions.
 Later on the same day the maintainer made the meaning test strict and decided the placement
-rules. A third determination the same day settled the witness, placement and leaf rules. Section "Determination" lists these points. The text marks each other detail as
+rules. A third determination the same day settled the witness, placement and leaf rules. A
+determination from RFD 22 settled the crates of `tools/` as witnesses. Section "Determination"
+lists these points. The text marks each other detail as
 "proposed". The author read the facts on the branch `deslop` at commit `83cd776d5`.
 
 ## Problem
@@ -180,6 +182,13 @@ maintainer, who delegated the design decisions.
     code, passes when two or more crates share it. A crate for one helper function is not
     allowed. The helper stays with its owner.
 
+A determination of 2026-12-06 comes from RFD 22. The coordinator decided it for the maintainer,
+who delegated the design decisions.
+
+25. **A crate of `tools/` is not a witness.** The crates of `tools/` are outside the layers. A
+    tool does not give a meaning to a cut of a library. This settles open question 9 for
+    `tools/`. The question stays open for `examples/`.
+
 The maintainer also gave a correction to the check command. The command is
 `cargo tree -i <crate> -e normal --prefix none`. A plain `cargo tree -p` prints the whole
 workspace, because `feature-unification = "workspace"` is set.
@@ -187,7 +196,7 @@ workspace, because `feature-unification = "workspace"` is set.
 The author proposes the rest of this RFD: the commands of the two tests, the texts of section
 "Proposal", the migration and the order. The author also counted the directories again with the
 crates of RFD 12 and RFD 13, which the approved table does not have. Open question 6
-stays open.
+stays open. Open question 9 stays open for `examples/`.
 
 ## Proposal
 
@@ -223,8 +232,8 @@ Proposed details of the meaning tests:
 - A user that names only the part in its manifest fails the test when one of its dependencies
   uses the remainder. The name in the manifest decides nothing.
 - A production crate is a crate under `crates/` that is not a fixture crate. A leaf crate has
-  no user (determination 18). Open question 9 stays open for the crates of `tools/` and
-  `examples/`.
+  no user (determination 18). A crate of `tools/` is not a witness (determination 25). Open
+  question 9 stays open for the crates of `examples/`.
 - Proposed: an upper part that passes by the opposite test also has one production user, at
   minimum. A part that no production crate uses spares no build.
 - **The command.** `cargo tree -i <crate> -e normal --prefix none | cut -d' ' -f1 | sort -u`
@@ -471,8 +480,9 @@ needs an RFD with a new design. This RFD does not order those RFDs.
 6. **The order of the 35 crates outside the groups.** No RFD orders them yet.
 7. Settled by determination 14: a witness on one side is enough.
 8. Settled by determination 15: each pair of parts needs a witness.
-9. Settled for binaries by determination 18: a leaf crate has no user. The limit for the crates
-   of `tools/` and `examples/` as users stays open.
+9. Settled for binaries by determination 18: a leaf crate has no user. Settled for `tools/` by
+   determination 25: a crate of `tools/` is not a witness. The limit for the crates of
+   `examples/` as users stays open.
 10. Settled by determination 16: the own dependency of an upper part needs a user that builds
     with the lower part alone.
 11. Settled by determination 17: the placement rule runs one pass and counts only parameters
@@ -523,3 +533,7 @@ binaries. Determination 19 moves each test scene and fixture out of `src/`. Open
 
 2026-12-06, fourth determination: RFD 21 adds determinations 20 to 24. They give the four readings
 of the placement rule and the rule on small crates.
+
+2026-12-06, determination from RFD 22: the coordinator made determination 25 for the maintainer.
+A crate of `tools/` is not a witness. Open question 9 is settled for `tools/` and stays open for
+`examples/`. Open question 6 stays open.
