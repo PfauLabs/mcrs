@@ -10,7 +10,7 @@ crates/data/registry/mcrs_minecraft_client_jar/src/release.json linguist-generat
 crates/data/registry/mcrs_minecraft_client_jar/src/font_hint.json linguist-generated
 tools/captures.json linguist-generated
 /Cargo.lock linguist-generated
-crates/data/worldgen/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla/overworld_s*_c*.bin linguist-generated
+crates/data/density/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla/overworld_s*_c*.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/surface_s*_c*.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/biome_containers.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/templates.bin linguist-generated
@@ -19,7 +19,7 @@ crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/struc
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/template_placement.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/structure_pieces.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/structure_geometry.bin linguist-generated
-crates/data/worldgen/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla/feature_steps.bin linguist-generated
+crates/data/feature/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla/feature_steps.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla/ore_vein.bin linguist-generated
 crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/fixtures/vanilla/tree_geometry.bin linguist-generated
 crates/data/worldgen/mcrs_minecraft_worldgen_structure/tests/fixtures/vanilla/structure_cells.bin linguist-generated

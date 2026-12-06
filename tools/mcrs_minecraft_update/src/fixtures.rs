@@ -265,7 +265,7 @@ mod tests {
         let copied = store(&root, fixture, &out).unwrap();
         assert_eq!(copied.len(), 2);
         let to = root.join(
-            "crates/data/worldgen/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
+            "crates/data/density/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
         );
         assert_eq!(fs::read(to.join("overworld_s1_c0_0.bin")).unwrap(), b"a");
         assert_eq!(
@@ -344,7 +344,7 @@ mod tests {
         assert!(error.contains("notes.txt"), "{error}");
         assert!(error.contains("overworld_s*_c*.bin"), "{error}");
         let to = root.join(
-            "crates/data/worldgen/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
+            "crates/data/density/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
         );
         assert_eq!(fs::read_dir(to).unwrap().count(), 0);
     }
@@ -358,7 +358,7 @@ mod tests {
         ]);
         assert!(store(&root, fixture, &out).is_err());
         let to = root.join(
-            "crates/data/worldgen/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
+            "crates/data/density/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla",
         );
         assert_eq!(fs::read_dir(to).unwrap().count(), 0);
     }

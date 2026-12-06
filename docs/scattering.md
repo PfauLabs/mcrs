@@ -431,7 +431,7 @@ types (the corpus uses fifteen,
 `heightmap` 111).
 
 Nested shapes the two registries pull in, each a serde type under
-`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/`:
+`crates/data/feature/mcrs_minecraft_worldgen_feature/src/`:
 
 | Shape |
 | --- |
@@ -592,7 +592,7 @@ configuration hash (Q3).
 
 Objects see the window through one reader and one writer (Wn2, Wn5), with
 world-absolute coordinates, the same shape the ore port already takes
-(`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/placer/mod.rs`, `WorldGenVolume`). Beyond blocks a
+(`crates/data/feature/mcrs_minecraft_worldgen_feature/src/placer/mod.rs`, `WorldGenVolume`). Beyond blocks a
 generator needs: the six maps of Wn3, the block-resolution biome (Wn4), the
 dimension extent, the block tag registry
 (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/ids.rs`, `block_tags`, which reaches the actor in the fill context) resolved to masks at freeze, and
@@ -706,7 +706,7 @@ world — each fixture is a dump from `tools/vanilla-oracle` and carries
 `WORLD_VERSION` 5124:
 
 - the sort, per shipped biome source
-  (`crates/data/worldgen/mcrs_minecraft_worldgen_feature/tests/it/feature_sort.rs`);
+  (`crates/data/feature/mcrs_minecraft_worldgen_feature/tests/it/feature_sort.rs`);
 - ore geometry over a flat all-stone array
   (`crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/tests/it/ore_vein_parity.rs`);
 - tree geometry, through the oracle's stub level

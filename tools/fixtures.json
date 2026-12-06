@@ -5,7 +5,7 @@
     "outputs": [
       {
         "pattern": "overworld_s*_c*.bin",
-        "to": "crates/data/worldgen/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla"
+        "to": "crates/data/density/mcrs_minecraft_worldgen_density_router/tests/fixtures/vanilla"
       }
     ]
   },
@@ -35,7 +35,7 @@
     "outputs": [
       {
         "file": "feature_steps.bin",
-        "to": "crates/data/worldgen/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla"
+        "to": "crates/data/feature/mcrs_minecraft_worldgen_feature/tests/fixtures/vanilla"
       }
     ]
   },

@@ -40,7 +40,7 @@ wide-directory crates/data/world/mcrs_minecraft_anvil/src/
 wide-directory crates/data/world/mcrs_minecraft_environment/src/
 wide-directory crates/data/world/mcrs_minecraft_volume/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_value_provider/src/
-wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/
+wide-directory crates/data/feature/mcrs_minecraft_worldgen_feature/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/hardcoded/
 wide-directory crates/engine/client/mcrs_minecraft_client_entity/src/

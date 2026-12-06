@@ -424,9 +424,9 @@ block's rules, in rule order, `input → location → position` short-circuited;
 `block_rot` and `block_age` from the settings' positional random; `capped`
 from a positional fork of the world seed at the piece position. Ten rule tests and three position tests are
 `predicate_type`-dispatched enums, of which `RuleTest` already exists as a
-serde type (`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/rule_test.rs`, `RuleTest`), as
+serde type (`crates/data/feature/mcrs_minecraft_worldgen_feature/src/rule_test.rs`, `RuleTest`), as
 does the processor list itself, reached today only through the fossil and
-template features (`crates/data/worldgen/mcrs_minecraft_worldgen_feature/src/proto.rs`, `GeodeLayerSettings`, `StructureProcessor`). A `location_predicate`,
+template features (`crates/data/feature/mcrs_minecraft_worldgen_feature/src/proto.rs`, `GeodeLayerSettings`, `StructureProcessor`). A `location_predicate`,
 `protected_blocks` and `lava_submerged_block` read the *world* block at the
 target position: under Wn2 that is the filled window plus the column's own
 writes, and §7 says what that means for a piece placed from several columns.
@@ -499,7 +499,7 @@ corners puts the term inside the squeeze and trilerps it.
 
 **A4. The term is added after the graph, not bound inside it.** The compiler
 folds `minecraft:beardifier` to a declared constant zero with the infinite
-interval (`crates/data/worldgen/mcrs_minecraft_worldgen_density_router/src/compile.rs`, `compile`), and the fold
+interval (`crates/data/density/mcrs_minecraft_worldgen_density_router/src/compile.rs`, `compile`), and the fold
 stays. Because the beardifier is the outermost `add` of `final_density` in
 every shipped router (A3), a fill evaluates the graph over its volume and then
 adds A2 into the density of every block of the volume the affected box
