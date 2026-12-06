@@ -4,6 +4,7 @@ extern crate alloc;
 
 mod argument;
 mod argument_handle;
+mod argument_set;
 mod build_error;
 mod contains;
 mod context_view;
@@ -23,10 +24,11 @@ mod suggest;
 mod usage;
 
 pub use argument::{
-    Argument, ArgumentSet, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument,
-    LongArgument, NumberArgument, StringArgument,
+    Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument,
+    NumberArgument, StringArgument,
 };
 pub use argument_handle::ArgumentHandle;
+pub use argument_set::ArgumentSet;
 pub use build_error::BuildError;
 pub use contains::Contains;
 pub use context_view::{ContextView, SuggestionParent};

@@ -26,10 +26,6 @@ impl<A, R, H> Node<A, R, H> {
         }
     }
 
-    pub(crate) fn is_literal(&self) -> bool {
-        matches!(self.kind, NodeKind::Literal(_))
-    }
-
     pub fn parent(&self) -> Option<NodeId> {
         self.parent
     }

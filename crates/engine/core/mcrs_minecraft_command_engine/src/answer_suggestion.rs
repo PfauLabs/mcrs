@@ -53,9 +53,9 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
     };
     let scratch = &mut *scratch;
     let start = usize::from(text.starts_with('/'));
-    let parse = graph.parse(text, start, &source, &mut scratch.parse);
+    let parse = scratch.parse.parse(graph, text, start, &source);
     let mut suggestions = mcrs_command::recycle(std::mem::take(&mut scratch.suggestions));
-    graph.suggest(&parse, &source, &mut suggestions);
+    parse.suggest(graph, &source, &mut suggestions);
     let list = SuggestionList::build(text, &mut suggestions);
     let reply = mcrs_minecraft_command::suggestion_reply(text, &list);
     let packet = ClientboundCommandSuggestions {

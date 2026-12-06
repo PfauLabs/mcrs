@@ -381,10 +381,10 @@ impl CommandInput {
         suggest: Suggest,
     ) -> Option<Request> {
         let input = self.input.as_str();
-        let parse = cx.tree.parse(input, 1, cx.source, &mut self.scratch);
+        let parse = self.scratch.parse(cx.tree, input, 1, cx.source);
         self.cursor = parse.cursor();
         self.errors.extend(parse.errors());
-        self.reported = cx.tree.check(&parse).err();
+        self.reported = parse.command(cx.tree).err();
         self.message = has_message(cx.tree, &parse);
         if let Some(last) = parse.contexts().last() {
             let arguments = last
@@ -621,7 +621,7 @@ impl CommandInput {
     }
 
     pub fn line_has_message<L: VanillaLookup>(&mut self, line: &str, cx: &Context<'_, L>) -> bool {
-        let parse = cx.tree.parse(line, 0, cx.source, &mut self.scratch);
+        let parse = self.scratch.parse(cx.tree, line, 0, cx.source);
         has_message(cx.tree, &parse)
     }
 }

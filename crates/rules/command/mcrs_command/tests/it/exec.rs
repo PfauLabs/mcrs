@@ -77,8 +77,8 @@ impl Executor<i32, u32> for Log {
 fn run(line: &str, source: i32, limits: Limits) -> (End, Vec<String>) {
     let graph = graph();
     let mut scratch = ParseScratch::default();
-    let parse = graph.parse(line, 0, &0u8, &mut scratch);
-    graph.check(&parse).unwrap();
+    let parse = scratch.parse(&graph, line, 0, &0u8);
+    parse.command(&graph).unwrap();
     let mut chain = Chain::default();
     chain.copy_from(&graph, &parse);
     let mut log = Log::default();

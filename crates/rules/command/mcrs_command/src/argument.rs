@@ -1,4 +1,3 @@
-use crate::context_view::ContextView;
 use crate::error::{LibraryError, SyntaxError};
 use crate::reader::{Reader, StringValue};
 use crate::span::StringSpan;
@@ -14,20 +13,6 @@ pub trait Argument<S> {
         reader: &mut Reader<'a>,
         source: &S,
     ) -> Result<Self::Value<'a>, SyntaxError<Self::Error>>;
-}
-
-pub trait ArgumentSet<S> {
-    type Error: Copy;
-    type Tooltip: PartialEq;
-
-    fn check(&self, reader: &mut Reader<'_>, source: &S) -> Result<(), SyntaxError<Self::Error>>;
-
-    fn suggest<'t>(
-        &'t self,
-        source: &'t S,
-        context: &ContextView<'_>,
-        builder: &mut SuggestionBuilder<'t, '_, Self::Tooltip>,
-    );
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

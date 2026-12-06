@@ -11,9 +11,9 @@ fn reported(
     level: u8,
 ) -> Result<Vec<NodeId>, SyntaxError<Infallible>> {
     let mut scratch = ParseScratch::default();
-    let parse = graph.parse(input, 0, &level, &mut scratch);
-    graph
-        .check(&parse)
+    let parse = scratch.parse(graph, input, 0, &level);
+    parse
+        .command(graph)
         .map(|(context, _)| context.nodes().map(|(node, _)| node).collect())
 }
 
@@ -87,13 +87,14 @@ fn a_parse_to_the_end_beats_the_earlier_sibling_that_leaves_text() {
     );
 
     let mut scratch = ParseScratch::default();
-    let parse = graph.parse("tp Steve 3", 0, &0, &mut scratch);
-    let (context, _) = graph.check(&parse).unwrap();
+    let parse = scratch.parse(&graph, "tp Steve 3", 0, &0);
+    let (context, _) = parse.command(&graph).unwrap();
     let (_, span) = context
         .nodes()
         .find(|&(node, _)| node == location.node())
         .unwrap();
-    let value = graph.value("tp Steve 3", span, location, &0u8).unwrap();
+    let mut reader = Reader::at("tp Steve 3", span.start);
+    let value = graph.argument(location).unwrap().parse(&mut reader, &0u8);
     assert_eq!(value, Ok(3));
 }
 
@@ -187,8 +188,8 @@ fn an_integer_out_of_range_fails_at_its_start_with_the_bound() {
 fn a_merge_replaces_the_command_and_adds_the_children_to_the_kept_node() {
     let command = |graph: &TestGraph, input: &str| {
         let mut scratch = ParseScratch::default();
-        let parse = graph.parse(input, 0, &0u8, &mut scratch);
-        graph.check(&parse).map(|(_, command)| *command)
+        let parse = scratch.parse(graph, input, 0, &0u8);
+        parse.command(graph).map(|(_, command)| *command)
     };
     let mut b = Builder::new();
     let first = b.literal(NodeId::ROOT, "a", OPEN).unwrap();
@@ -219,14 +220,15 @@ fn each_context_of_a_chain_keeps_its_own_value_of_a_name() {
 
     let input = "a 1 2";
     let mut scratch = ParseScratch::default();
-    let parse = graph.parse(input, 0, &0u8, &mut scratch);
-    graph.check(&parse).unwrap();
+    let parse = scratch.parse(&graph, input, 0, &0u8);
+    parse.command(&graph).unwrap();
     let mut chain = Chain::default();
     chain.copy_from(&graph, &parse);
     assert_eq!(chain.stages().len(), 2);
     let value = |stage| {
         let span = chain.span(stage, n.node()).unwrap();
-        graph.value(input, span, n, &0u8).unwrap()
+        let mut reader = Reader::at(input, span.start);
+        graph.argument(n).unwrap().parse(&mut reader, &0u8)
     };
     assert_eq!((value(0), value(1)), (Ok(1), Ok(2)));
 }

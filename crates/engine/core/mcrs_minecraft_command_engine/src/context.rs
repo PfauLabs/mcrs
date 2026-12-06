@@ -7,7 +7,7 @@ use crate::running_command::RunningCommand;
 use crate::source_state::SourceState;
 use bevy_ecs::prelude::Res;
 use bevy_ecs::system::{StaticSystemParam, SystemParam};
-use mcrs_command::{Argument, ArgumentHandle, Contains};
+use mcrs_command::{Argument, ArgumentHandle, Contains, Reader};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_pose::Pose;
 
@@ -97,10 +97,11 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
         let graph = self.tree.graph();
         let source = self.source(call)?;
         let line = self.line();
-        match graph.value(line, span, arg, &source) {
-            None => Err(CommandFailure::failed()),
-            Some(Ok(value)) => Ok(Some(value)),
-            Some(Err(error)) => Err(CommandFailure(mcrs_minecraft_command::error_message(
+        let argument = graph.argument(arg).ok_or_else(CommandFailure::failed)?;
+        let mut reader = Reader::at(line, span.start);
+        match argument.parse(&mut reader, &source) {
+            Ok(value) => Ok(Some(value)),
+            Err(error) => Err(CommandFailure(mcrs_minecraft_command::error_message(
                 line,
                 &error.map_into::<S::Error>(),
             ))),

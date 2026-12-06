@@ -1,6 +1,4 @@
-use crate::argument::{Argument, ArgumentSet};
-use crate::argument_handle::ArgumentHandle;
-use crate::contains::Contains;
+use crate::argument_set::ArgumentSet;
 use crate::context_view::{ContextView, Entry, SuggestionParent, contexts};
 use crate::error::{LibraryError, SyntaxError};
 use crate::graph::Graph;
@@ -30,6 +28,33 @@ impl<E> Default for ParseScratch<E> {
 }
 
 impl<E> ParseScratch<E> {
+    pub fn parse<'a, 's, A, R, H, S>(
+        &'s mut self,
+        graph: &Graph<A, R, H>,
+        input: &'a str,
+        start: usize,
+        source: &S,
+    ) -> ParseResult<'a, 's, E>
+    where
+        A: ArgumentSet<S, Error = E>,
+        R: Requirement<S>,
+    {
+        self.entries.clear();
+        self.errors.clear();
+        let start = start.min(input.len());
+        self.entries.push(Entry::Context {
+            root: NodeId::ROOT,
+            start,
+        });
+        let cursor = level(graph, NodeId::ROOT, input, start, source, self, 0);
+        ParseResult {
+            input,
+            cursor,
+            entries: &self.entries,
+            errors: &self.errors,
+        }
+    }
+
     fn keep(&mut self, entry_base: usize, entry: usize, error_base: usize, error: usize) {
         move_down(&mut self.entries, entry_base, entry);
         move_down(&mut self.errors, error_base, error);
@@ -123,172 +148,29 @@ impl<'a, 's, E: Copy> ParseResult<'a, 's, E> {
         }
         SuggestionParent::root(cursor)
     }
-}
 
-impl<A, R, H> Graph<A, R, H> {
-    pub fn check<'s, E: Copy>(
+    pub fn command<'g, A, R, H>(
         &self,
-        parse: &ParseResult<'_, 's, E>,
-    ) -> Result<(ContextView<'s>, &H), SyntaxError<E>> {
-        let context = parse.command_context()?;
+        graph: &'g Graph<A, R, H>,
+    ) -> Result<(ContextView<'s>, &'g H), SyntaxError<E>> {
+        let context = self.command_context()?;
         context
             .last()
-            .and_then(|(node, _)| self.node(node)?.command())
+            .and_then(|(node, _)| graph.node(node)?.command())
             .map(|command| (context, command))
             .ok_or(SyntaxError::library(
                 LibraryError::UnknownCommand,
-                parse.cursor(),
+                self.cursor(),
             ))
     }
 
-    pub fn parse<'a, 's, S>(
+    pub fn suggest<'t, A, R, H, S>(
         &self,
-        input: &'a str,
-        start: usize,
-        source: &S,
-        scratch: &'s mut ParseScratch<A::Error>,
-    ) -> ParseResult<'a, 's, A::Error>
-    where
-        A: ArgumentSet<S>,
-        R: Requirement<S>,
-    {
-        scratch.entries.clear();
-        scratch.errors.clear();
-        let start = start.min(input.len());
-        scratch.entries.push(Entry::Context {
-            root: NodeId::ROOT,
-            start,
-        });
-        let cursor = self.level(NodeId::ROOT, input, start, source, scratch, 0);
-        ParseResult {
-            input,
-            cursor,
-            entries: &scratch.entries,
-            errors: &scratch.errors,
-        }
-    }
-
-    fn level<S>(
-        &self,
-        node: NodeId,
-        input: &str,
-        cursor: usize,
-        source: &S,
-        scratch: &mut ParseScratch<A::Error>,
-        depth: usize,
-    ) -> usize
-    where
-        A: ArgumentSet<S>,
-        R: Requirement<S>,
-    {
-        let Some(parent) = self.node(node).filter(|_| depth < MAX_DEPTH) else {
-            return cursor;
-        };
-        let entry_base = scratch.entries.len();
-        let error_base = scratch.errors.len();
-        let rest = input.get(cursor..).unwrap_or_default();
-        let token = rest.split(SEPARATOR).next().unwrap_or_default();
-        let literal = parent.children().iter().copied().find(|&child| {
-            self.node(child).is_some_and(|child| {
-                matches!(child.kind(), NodeKind::Literal(name) if **name == *token)
-                    && child.requirement().test(source)
-            })
-        });
-        let only_literal = literal.as_slice();
-        let candidates = if literal.is_some() {
-            only_literal
-        } else {
-            parent.children()
-        };
-
-        let mut best: Option<Best> = None;
-        for &child in candidates {
-            let Some(child_node) = self.node(child) else {
-                continue;
-            };
-            if literal.is_none()
-                && (child_node.is_literal() || !child_node.requirement().test(source))
-            {
-                continue;
-            }
-            let entry_start = scratch.entries.len();
-            let error_start = scratch.errors.len();
-            let mut reader = Reader::at(input, cursor);
-            let parsed = match child_node.kind() {
-                NodeKind::Root => continue,
-                NodeKind::Literal(name) => {
-                    reader.set_cursor(cursor + name.len());
-                    Ok(())
-                }
-                NodeKind::Argument { argument, .. } => argument.check(&mut reader, source),
-            }
-            .and_then(|()| {
-                if reader.at_end() || reader.peek_is(SEPARATOR) {
-                    Ok(())
-                } else {
-                    Err(SyntaxError::library(
-                        LibraryError::ExpectedSeparator,
-                        reader.cursor(),
-                    ))
-                }
-            });
-            if let Err(error) = parsed {
-                if best.is_none() {
-                    scratch.errors.push(error);
-                }
-                continue;
-            }
-
-            let end = reader.cursor();
-            scratch.entries.push(Entry::Node {
-                node: child,
-                span: Span::new(cursor, end),
-            });
-            let remaining = input.len() - end;
-            if let Some(target) = self
-                .followed_redirect(child, source)
-                .filter(|_| remaining >= 1)
-            {
-                scratch.entries.push(Entry::Context {
-                    root: target,
-                    start: end + 1,
-                });
-                let nested = self.level(target, input, end + 1, source, scratch, depth + 1);
-                scratch.keep(entry_base, entry_start, error_base, error_start);
-                return nested;
-            }
-            let nested = if remaining >= 2 {
-                self.level(child, input, end + 1, source, scratch, depth + 1)
-            } else {
-                end
-            };
-            let rank = Rank {
-                complete: nested >= input.len(),
-                clean: scratch.errors.len() == error_start,
-            };
-            match best {
-                Some(best) if rank <= best.rank => {
-                    scratch.entries.truncate(entry_start);
-                    scratch.errors.truncate(error_start);
-                }
-                _ => {
-                    scratch.keep(entry_base, entry_start, error_base, error_start);
-                    best = Some(Best { rank, end: nested });
-                }
-            }
-            if rank == Rank::BEST {
-                break;
-            }
-        }
-        best.map_or(cursor, |best| best.end)
-    }
-
-    pub fn suggest<'t, S, E: Copy>(
-        &'t self,
-        parse: &ParseResult<'t, '_, E>,
+        graph: &'t Graph<A, R, H>,
         source: &'t S,
         out: &mut Vec<Suggestion<'t, A::Tooltip>>,
     ) where
+        'a: 't,
         A: ArgumentSet<S>,
         R: Requirement<S>,
     {
@@ -296,13 +178,13 @@ impl<A, R, H> Graph<A, R, H> {
             node,
             start,
             context,
-        } = parse.suggestion_parent_at(parse.input().len());
-        let Some(parent) = self.node(node) else {
+        } = self.suggestion_parent_at(self.input().len());
+        let Some(parent) = graph.node(node) else {
             return;
         };
-        let mut builder = SuggestionBuilder::new(parse.input(), start, out);
+        let mut builder = SuggestionBuilder::new(self.input(), start, out);
         for &child in parent.children() {
-            let Some(child) = self
+            let Some(child) = graph
                 .node(child)
                 .filter(|child| child.requirement().test(source))
             else {
@@ -319,20 +201,120 @@ impl<A, R, H> Graph<A, R, H> {
             }
         }
     }
+}
 
-    pub fn value<'a, S, T>(
-        &self,
-        input: &'a str,
-        span: Span,
-        arg: ArgumentHandle<T>,
-        source: &S,
-    ) -> Option<Result<T::Value<'a>, SyntaxError<T::Error>>>
-    where
-        A: Contains<T>,
-        T: Argument<S>,
-    {
-        let argument = self.node(arg.node())?.argument()?.get()?;
-        let mut reader = Reader::at(input, span.start);
-        Some(argument.parse(&mut reader, source))
+fn level<A, R, H, S>(
+    graph: &Graph<A, R, H>,
+    node: NodeId,
+    input: &str,
+    cursor: usize,
+    source: &S,
+    scratch: &mut ParseScratch<A::Error>,
+    depth: usize,
+) -> usize
+where
+    A: ArgumentSet<S>,
+    R: Requirement<S>,
+{
+    let Some(parent) = graph.node(node).filter(|_| depth < MAX_DEPTH) else {
+        return cursor;
+    };
+    let entry_base = scratch.entries.len();
+    let error_base = scratch.errors.len();
+    let rest = input.get(cursor..).unwrap_or_default();
+    let token = rest.split(SEPARATOR).next().unwrap_or_default();
+    let literal = parent.children().iter().copied().find(|&child| {
+        graph.node(child).is_some_and(|child| {
+            matches!(child.kind(), NodeKind::Literal(name) if **name == *token)
+                && child.requirement().test(source)
+        })
+    });
+    let only_literal = literal.as_slice();
+    let candidates = if literal.is_some() {
+        only_literal
+    } else {
+        parent.children()
+    };
+
+    let mut best: Option<Best> = None;
+    for &child in candidates {
+        let Some(child_node) = graph.node(child) else {
+            continue;
+        };
+        if literal.is_none()
+            && (matches!(child_node.kind(), NodeKind::Literal(_))
+                || !child_node.requirement().test(source))
+        {
+            continue;
+        }
+        let entry_start = scratch.entries.len();
+        let error_start = scratch.errors.len();
+        let mut reader = Reader::at(input, cursor);
+        let parsed = match child_node.kind() {
+            NodeKind::Root => continue,
+            NodeKind::Literal(name) => {
+                reader.set_cursor(cursor + name.len());
+                Ok(())
+            }
+            NodeKind::Argument { argument, .. } => argument.check(&mut reader, source),
+        }
+        .and_then(|()| {
+            if reader.at_end() || reader.peek_is(SEPARATOR) {
+                Ok(())
+            } else {
+                Err(SyntaxError::library(
+                    LibraryError::ExpectedSeparator,
+                    reader.cursor(),
+                ))
+            }
+        });
+        if let Err(error) = parsed {
+            if best.is_none() {
+                scratch.errors.push(error);
+            }
+            continue;
+        }
+
+        let end = reader.cursor();
+        scratch.entries.push(Entry::Node {
+            node: child,
+            span: Span::new(cursor, end),
+        });
+        let remaining = input.len() - end;
+        if let Some(target) = graph
+            .followed_redirect(child, source)
+            .filter(|_| remaining >= 1)
+        {
+            scratch.entries.push(Entry::Context {
+                root: target,
+                start: end + 1,
+            });
+            let nested = level(graph, target, input, end + 1, source, scratch, depth + 1);
+            scratch.keep(entry_base, entry_start, error_base, error_start);
+            return nested;
+        }
+        let nested = if remaining >= 2 {
+            level(graph, child, input, end + 1, source, scratch, depth + 1)
+        } else {
+            end
+        };
+        let rank = Rank {
+            complete: nested >= input.len(),
+            clean: scratch.errors.len() == error_start,
+        };
+        match best {
+            Some(best) if rank <= best.rank => {
+                scratch.entries.truncate(entry_start);
+                scratch.errors.truncate(error_start);
+            }
+            _ => {
+                scratch.keep(entry_base, entry_start, error_base, error_start);
+                best = Some(Best { rank, end: nested });
+            }
+        }
+        if rank == Rank::BEST {
+            break;
+        }
     }
+    best.map_or(cursor, |best| best.end)
 }

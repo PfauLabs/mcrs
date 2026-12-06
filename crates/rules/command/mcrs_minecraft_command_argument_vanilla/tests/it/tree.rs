@@ -116,9 +116,9 @@ fn a_player_sees_only_the_nodes_it_can_use() {
 
 fn reply(graph: &VanillaGraph<u32>, text: &str) -> (VarInt, VarInt, Vec<String>) {
     let mut scratch = ParseScratch::default();
-    let parse = graph.parse(text, 1, &OP, &mut scratch);
+    let parse = scratch.parse(graph, text, 1, &OP);
     let mut out = Vec::new();
-    graph.suggest(&parse, &OP, &mut out);
+    parse.suggest(graph, &OP, &mut out);
     let list = SuggestionList::build(text, &mut out);
     let reply = suggestion_reply(text, &list);
     let texts = reply
@@ -192,8 +192,8 @@ fn the_client_tree_shares_a_node_two_parents_name_and_rejects_a_child_cycle() {
     let graph = client_tree(&shared.nodes, shared.root, &[]).unwrap();
     let mut scratch = ParseScratch::default();
     for line in ["a run", "b run"] {
-        let parse = graph.parse(line, 0, &OP, &mut scratch);
-        assert!(graph.check(&parse).is_ok(), "{line}");
+        let parse = scratch.parse(&graph, line, 0, &OP);
+        assert!(parse.command(&graph).is_ok(), "{line}");
     }
     let cycle = packet(vec![
         literal("a", &[3]),

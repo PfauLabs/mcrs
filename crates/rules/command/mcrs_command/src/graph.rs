@@ -1,3 +1,5 @@
+use crate::argument_handle::ArgumentHandle;
+use crate::contains::Contains;
 use crate::node::Node;
 use crate::node_id::NodeId;
 use crate::requirement::Requirement;
@@ -58,5 +60,12 @@ impl<A, R, H> Graph<A, R, H> {
         self.node(id)?
             .redirect
             .filter(|&target| self.usable(target, source))
+    }
+
+    pub fn argument<T>(&self, handle: ArgumentHandle<T>) -> Option<&T>
+    where
+        A: Contains<T>,
+    {
+        self.node(handle.node())?.argument()?.get()
     }
 }

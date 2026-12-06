@@ -6,9 +6,9 @@ use mcrs_command::{
 
 fn suggestions(graph: &TestGraph, input: &str, level: u8) -> (Span, Vec<String>) {
     let mut scratch = ParseScratch::default();
-    let parse = graph.parse(input, 0, &level, &mut scratch);
+    let parse = scratch.parse(graph, input, 0, &level);
     let mut out = Vec::new();
-    graph.suggest(&parse, &level, &mut out);
+    parse.suggest(graph, &level, &mut out);
     let list = SuggestionList::build(input, &mut out);
     let texts = list
         .iter()
