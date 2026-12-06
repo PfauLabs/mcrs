@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_item_entity::can_pick_up;
+use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::pickup_box;
 use mcrs_minecraft_physics::Aabb;
 
@@ -40,7 +40,7 @@ fn ien_pck_002_only_the_owner_picks_up_and_only_after_the_delay() {
     ];
     for (delay, owner, picked) in cases {
         assert_eq!(
-            can_pick_up(delay, owner, player),
+            ItemEntity::with_pickup_delay(delay).can_be_picked_up_by(owner, player),
             picked,
             "{delay} {owner:?}"
         );

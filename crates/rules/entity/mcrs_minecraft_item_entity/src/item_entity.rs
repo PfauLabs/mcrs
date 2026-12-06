@@ -70,6 +70,11 @@ impl ItemEntity {
             && count < max
     }
 
+    #[must_use]
+    pub fn can_be_picked_up_by(&self, owner: Option<u128>, collector: u128) -> bool {
+        self.pickup_delay == 0 && owner.is_none_or(|owner| owner == collector)
+    }
+
     pub fn absorb(&mut self, other: Self) {
         self.pickup_delay = self.pickup_delay.max(other.pickup_delay);
         self.age = self.age.min(other.age);

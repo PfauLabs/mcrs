@@ -12,7 +12,6 @@ shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
 shallow-module mcrs_minecraft_gui_primitives
 shallow-module mcrs_minecraft_gui_scene
-shallow-module mcrs_minecraft_item_entity
 shallow-module mcrs_minecraft_menu_geometry
 shallow-module mcrs_minecraft_numeric
 shallow-module mcrs_minecraft_render::shared_bindings

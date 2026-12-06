@@ -20,6 +20,5 @@ pub use merge::Target;
 pub use merge::merge_box;
 pub use merge::merge_due;
 pub use merge::merge_target;
-pub use pickup::can_pick_up;
 pub use pickup::pickup_box;
 pub use start::Start;

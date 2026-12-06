@@ -29,7 +29,6 @@ use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_item_entity::can_pick_up;
 use mcrs_minecraft_item_entity::pickup_box;
 use mcrs_minecraft_physics::Aabb;
 
@@ -69,7 +68,7 @@ pub(crate) fn collect_items(
         let bounds = Aabb::of_body(stepped.position, ITEM_SIZE, ITEM_SIZE);
         let owner = owner.map(|owner| owner.0);
         for &(uuid, collector, reach) in &sorted {
-            if can_pick_up(item.pickup_delay, owner, uuid) && reach.intersects(&bounds) {
+            if item.can_be_picked_up_by(owner, uuid) && reach.intersects(&bounds) {
                 let stack = stepped.stack;
                 commands.queue(move |world: &mut World| {
                     if world.resource::<Claimed>().0.contains(&stack) {

@@ -9,8 +9,3 @@ pub fn pickup_box(player: Aabb, vehicle: Option<Aabb>) -> Aabb {
         None => player.inflate(DVec3::new(1.0, 0.5, 1.0)),
     }
 }
-
-#[must_use]
-pub fn can_pick_up(pickup_delay: i16, owner: Option<u128>, collector: u128) -> bool {
-    pickup_delay == 0 && owner.is_none_or(|owner| owner == collector)
-}
