@@ -9,7 +9,7 @@ paths:
   - "crates/render/world/mcrs_minecraft_model/**"
   - "crates/app/mcrs_minecraft_client/**"
   - "crates/app/mcrs_minecraft_client_gui/**"
-  - "crates/base/math/mcrs_molang/src/wgsl.rs"
+  - "crates/base/math/mcrs_molang_gpu/**"
 ---
 
 # Rendering: what the CPU does, what the GPU does
