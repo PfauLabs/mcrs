@@ -1,14 +1,11 @@
-use crate::bounds::{Bounds, node_bounds};
 use crate::cell_emitter::CellEmitter;
 use crate::cell_frame::CellFrame;
 use crate::cell_geometry::CellGeometry;
 use crate::cell_group::FlagSlot;
 use crate::cell_plan::{Step, plan_cell};
-use crate::density_node::{Node, NodeId};
 use crate::jit_code::{JitCode, OptLevel, jit_module};
 use crate::lane_emitter::LANES;
 use crate::node_graph::{NodeGraph, Variation};
-use crate::noise_node::NoiseFunctionParams;
 use crate::octave_kernel::{OctaveRecord, Y_ROW_WORDS};
 use crate::skip_guard::SkipGuard;
 use crate::y_octave_table::{YOctave, y_octave_table};
@@ -20,6 +17,9 @@ use mcrs_minecraft_noise::gradient::GradientNoise;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::perlin::SmearedPerlinNoise;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
+use mcrs_minecraft_worldgen_density::bounds::{Bounds, node_bounds};
+use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
+use mcrs_minecraft_worldgen_density::noise_node::NoiseFunctionParams;
 use std::collections::HashMap;
 use std::{mem, ptr};
 

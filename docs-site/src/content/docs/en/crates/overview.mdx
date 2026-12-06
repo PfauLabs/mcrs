@@ -198,6 +198,7 @@ sources:
   - crates/data/worldgen/mcrs_minecraft_worldgen_density/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_density_function/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_density_jit/Cargo.toml
+  - crates/data/worldgen/mcrs_minecraft_worldgen_density_jit_emit/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_density_router/Cargo.toml
   - crates/data/worldgen/mcrs_minecraft_worldgen_feature/Cargo.toml
   - crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/Cargo.toml
@@ -448,9 +449,10 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_worldgen_aquifer` | The aquifer: the fluid level and the fluid of a point, and the caches that serve a column | yes | - | - |
 | `mcrs_minecraft_worldgen_builtin` | The worldgen registry entries the game and the beta preset define, built by code | yes | - | - |
 | `mcrs_minecraft_worldgen_carver` | Cave and canyon carvers | yes | - | - |
-| `mcrs_minecraft_worldgen_density` | Density functions, their evaluator and the emitter that lowers them to machine code | yes | - | - |
+| `mcrs_minecraft_worldgen_density` | Density functions and their evaluator | yes | - | - |
 | `mcrs_minecraft_worldgen_density_function` | The data pack model of a density function and of the noise settings | yes | - | - |
 | `mcrs_minecraft_worldgen_density_jit` | The JIT kernels of the density evaluator: the cell kernel, the block kernel and their scratch | yes | - | - |
+| `mcrs_minecraft_worldgen_density_jit_emit` | The Cranelift lowering of the density evaluator: the emitter that turns a program into machine code | yes | - | - |
 | `mcrs_minecraft_worldgen_density_router` | The noise router: its build from the noise settings, the cell bounds, the cell lattice and the column bound | yes | - | - |
 | `mcrs_minecraft_worldgen_feature` | Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place | yes | - | - |
 | `mcrs_minecraft_worldgen_feature_place` | The feature generators: trees, ores, geodes, templates and the rest of what a placed feature writes | yes | - | - |

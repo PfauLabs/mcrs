@@ -1,6 +1,6 @@
 use core::ops::Range;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_worldgen_density::{CellFrame, GRADIENTS, LANES, LoweredCell};
+use mcrs_minecraft_worldgen_density_jit_emit::{CellFrame, GRADIENTS, LANES, LoweredCell};
 
 pub(crate) struct CellKernel {
     lowered: LoweredCell,

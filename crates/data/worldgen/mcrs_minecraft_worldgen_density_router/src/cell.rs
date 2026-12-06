@@ -2,13 +2,13 @@ use crate::cell_lattice::CellLattice;
 use glam::IVec3;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-#[cfg(feature = "jit")]
-use mcrs_minecraft_worldgen_density::CellGeometry;
 use mcrs_minecraft_worldgen_density::bounds::{Bounds, node_bounds};
 use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, NodeId, UnaryOp};
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, SeededPlan, Workspace};
 #[cfg(feature = "jit")]
 use mcrs_minecraft_worldgen_density_jit::CellJit;
+#[cfg(feature = "jit")]
+use mcrs_minecraft_worldgen_density_jit_emit::CellGeometry;
 
 const DEFAULT_CELL: IVec3 = IVec3::new(4, 8, 4);
 

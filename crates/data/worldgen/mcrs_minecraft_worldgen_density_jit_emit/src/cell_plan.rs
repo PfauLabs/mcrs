@@ -1,7 +1,7 @@
-use crate::density_node::{BinaryOp, Node, NodeId};
 use crate::node_graph::NodeGraph;
 use crate::skip_guard::{CheapSide, Choice, SkipGuard, SkipRule, choice_arms};
 use mcrs_minecraft_noise::interval::Interval;
+use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, NodeId};
 use std::collections::{HashMap, HashSet};
 
 const MIN_GUARDED_OCTAVES: usize = 8;

@@ -3,10 +3,11 @@ use cranelift_codegen::ir::{AbiParam, InstBuilder, MachMemFlags, MemFlagsData, V
 use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{Linkage, Module};
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, NodeId, UnaryOp};
 use mcrs_minecraft_worldgen_density::program::{Program, Workspace};
-use mcrs_minecraft_worldgen_density::{
-    CellGeometry, FAST_PROFILE, JitCode, LANES, LaneEmitter, OptLevel, jit_module,
+use mcrs_minecraft_worldgen_density_jit_emit::{
+    CellGeometry, JitCode, LANES, LaneEmitter, OptLevel, jit_module,
 };
 use std::collections::{HashMap, HashSet};
 use std::mem;

@@ -1,8 +1,8 @@
-use crate::density_node::{BinaryOp, Node, UnaryOp};
 use crate::lane_emitter::LaneEmitter;
-use crate::spline::{Multipoint, SplineValue};
 use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::{InstBuilder, Value};
+use mcrs_minecraft_worldgen_density::density_node::{BinaryOp, Node, UnaryOp};
+use mcrs_minecraft_worldgen_density::spline::{Multipoint, SplineValue};
 
 impl LaneEmitter<'_> {
     pub fn pointwise(&mut self, node: &Node, inputs: &[Value]) -> Option<Value> {

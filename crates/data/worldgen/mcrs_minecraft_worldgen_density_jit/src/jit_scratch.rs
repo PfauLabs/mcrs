@@ -3,9 +3,9 @@ use core::num::NonZeroUsize;
 use core::ops::Range;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_worldgen_density::CellGeometry;
 use mcrs_minecraft_worldgen_density::density_node::NodeId;
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
+use mcrs_minecraft_worldgen_density_jit_emit::CellGeometry;
 
 #[derive(Default)]
 pub struct JitScratch {

@@ -1,0 +1,21 @@
+[package]
+name = "mcrs_minecraft_worldgen_density_jit_emit"
+description = "The Cranelift lowering of the density evaluator: the emitter that turns a program into machine code"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_worldgen_density.workspace = true
+cranelift-codegen = "0.138"
+cranelift-frontend = "0.138"
+cranelift-jit = "0.138"
+cranelift-module = "0.138"
+cranelift-native = "0.138"

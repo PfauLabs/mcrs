@@ -1,8 +1,8 @@
 use crate::cell_emitter::CellEmitter;
-use crate::density_node::Node;
 use crate::skip_guard::SkipGuard;
 use cranelift_codegen::ir::condcodes::FloatCC;
 use cranelift_codegen::ir::{InstBuilder, Value};
+use mcrs_minecraft_worldgen_density::density_node::Node;
 
 #[derive(Clone, Copy)]
 pub(crate) struct FlagSlot {

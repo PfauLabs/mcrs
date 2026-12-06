@@ -3,10 +3,11 @@ use crate::jit_scratch::JitScratch;
 use core::num::NonZeroUsize;
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_worldgen_density::FAST_PROFILE;
 use mcrs_minecraft_worldgen_density::density_node::{Node, NodeId};
 use mcrs_minecraft_worldgen_density::program::{Gather, Program, Workspace};
-use mcrs_minecraft_worldgen_density::{
-    CellGeometry, CellLowering, FAST_PROFILE, InputLayout, LANES, NodeGraph, Variation, resolve,
+use mcrs_minecraft_worldgen_density_jit_emit::{
+    CellGeometry, CellLowering, InputLayout, LANES, NodeGraph, Variation, resolve,
 };
 use std::collections::HashMap;
 

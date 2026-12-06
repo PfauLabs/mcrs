@@ -8174,11 +8174,6 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_density"
 version = "0.5.8"
 dependencies = [
- "cranelift-codegen",
- "cranelift-frontend",
- "cranelift-jit",
- "cranelift-module",
- "cranelift-native",
  "glam",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_numeric",
@@ -8215,6 +8210,21 @@ dependencies = [
  "glam",
  "mcrs_minecraft_noise",
  "mcrs_minecraft_worldgen_density",
+ "mcrs_minecraft_worldgen_density_jit_emit",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_density_jit_emit"
+version = "0.5.8"
+dependencies = [
+ "cranelift-codegen",
+ "cranelift-frontend",
+ "cranelift-jit",
+ "cranelift-module",
+ "cranelift-native",
+ "glam",
+ "mcrs_minecraft_noise",
+ "mcrs_minecraft_worldgen_density",
 ]
 
 [[package]]
@@ -8231,6 +8241,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_jit",
+ "mcrs_minecraft_worldgen_density_jit_emit",
  "mcrs_minecraft_worldgen_fixtures",
  "serde",
  "serde_json",

@@ -13,7 +13,8 @@ workspace = true
 [dependencies]
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_noise.workspace = true
-mcrs_minecraft_worldgen_density = { workspace = true, features = ["jit"] }
+mcrs_minecraft_worldgen_density.workspace = true
+mcrs_minecraft_worldgen_density_jit_emit.workspace = true
 cranelift-codegen = "0.138"
 cranelift-frontend = "0.138"
 cranelift-module = "0.138"
