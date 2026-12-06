@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_host::DimCells;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_shared::DimensionGenerators;
 use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
-use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_worldgen::DimensionPlans;

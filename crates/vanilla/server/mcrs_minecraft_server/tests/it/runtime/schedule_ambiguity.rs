@@ -7,8 +7,8 @@ use bevy_ecs::system::System;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_host::DimSubAppHandle;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
+use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions};
-use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 

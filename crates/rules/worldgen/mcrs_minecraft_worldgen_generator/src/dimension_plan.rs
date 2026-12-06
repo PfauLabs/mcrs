@@ -6,9 +6,7 @@ use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_game_registries::worldgen::chunk_generator::{
-    ChunkGenerator, NoiseChunkGenerator,
-};
+use mcrs_minecraft_game_registries::chunk_generator::{ChunkGenerator, NoiseChunkGenerator};
 use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_registries::{Diagnostics, IdSet, Namer, Registries, Tags};
 use mcrs_minecraft_resource::ResourceLocationBuf;

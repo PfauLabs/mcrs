@@ -79,7 +79,7 @@ pub fn baked(
 }
 
 pub fn dimension_list_with_extra() -> DimensionList {
-    use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;
+    use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 
     let mut dimensions = preset(mcrs_minecraft_game_registries::world_preset_keys::NORMAL);
     dimensions.insert(

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::worldgen::chunk_generator::ChunkGenerator;
+use crate::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;

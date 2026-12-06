@@ -1,5 +1,6 @@
 #![recursion_limit = "256"]
 pub mod chat_type;
+pub mod chunk_generator;
 #[rustfmt::skip]
 pub mod registry_keys;
 #[rustfmt::skip]
