@@ -188,7 +188,7 @@ fn unknown_fields_are_rejected_at_load() {
 
 #[test]
 fn out_of_range_wire_ids_read_as_the_first_entry() {
-    use mcrs_minecraft_entity_attribute::ModifierOperation;
+    use mcrs_minecraft_attribute_key::ModifierOperation;
     use mcrs_minecraft_protocol_game::entity::EquipmentSlot;
     use mcrs_minecraft_protocol_game::item::{AttributeDisplay, Equippable};
 

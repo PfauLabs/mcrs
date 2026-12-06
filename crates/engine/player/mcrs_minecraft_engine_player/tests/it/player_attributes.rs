@@ -1,8 +1,8 @@
 use bevy_app::App;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_player::PlayerAttributesPlugin;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 
 #[test]
 fn a_spawned_player_has_the_instances_of_the_type_player() {

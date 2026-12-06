@@ -1,7 +1,7 @@
 use std::io::Cursor;
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;

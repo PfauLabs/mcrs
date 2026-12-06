@@ -361,12 +361,11 @@ fn resend_missed(
 mod tests {
     use glam::DVec3;
     use mcrs_engine_tile_delta::ViewerBytes;
+    use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+    use mcrs_minecraft_attribute_key::{AttributeModifier, ModifierOperation};
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-    use mcrs_minecraft_entity_attribute::{
-        AttributeModifier, AttributeSet, InstanceModifier, ModifierKind, ModifierOperation,
-    };
+    use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceModifier, ModifierKind};
     use mcrs_minecraft_protocol_game::block::BlockStateNumber;
     use mcrs_minecraft_protocol_game::clientbound::{
         AttributeSnapshot, ClientboundAddEntity, ClientboundEntityPositionSync,

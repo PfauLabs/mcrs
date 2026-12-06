@@ -3,6 +3,8 @@ use crate::select::{DeadPlayers, SelectionBuffers, select};
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command::{ArgumentHandle, BuildError, DoubleArgument, NodeId};
+use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
@@ -11,10 +13,7 @@ use mcrs_minecraft_command_engine::{
     Worlds,
 };
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, MobAttributes};
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-use mcrs_minecraft_entity_attribute::{
-    AttributeBases, AttributeInstances, AttributeSet, InstanceEdit,
-};
+use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSet, InstanceEdit};
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::{Text, TranslateArg};

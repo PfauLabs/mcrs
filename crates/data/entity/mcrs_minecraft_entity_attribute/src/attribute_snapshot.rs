@@ -2,11 +2,11 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_wire::{Decode, Encode};
 
-use crate::attribute_bases::AttributeBases;
-use crate::attribute_id::AttributeId;
-use crate::attribute_keys::Attribute;
-use crate::attribute_modifier::AttributeModifier;
 use crate::instance::Instance;
+use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_attribute_key::AttributeId;
+use mcrs_minecraft_attribute_key::AttributeModifier;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 #[derive(Clone, Debug, PartialEq, Encode, Decode)]
 pub struct AttributeSnapshot<'a> {

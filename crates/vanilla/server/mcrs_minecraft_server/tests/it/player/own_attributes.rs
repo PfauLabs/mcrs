@@ -7,6 +7,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_player::PlayerSprinting;
 use mcrs_minecraft_engine_player::player_network_id;
@@ -17,9 +19,8 @@ use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::ChangeDimensionRequest;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_engine_world::world::world_save::WorldSave;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind, ModifierOperation,
+    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_nbt::tag::NbtTag;

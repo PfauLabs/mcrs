@@ -1,5 +1,5 @@
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::Instance;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct AttributeState {

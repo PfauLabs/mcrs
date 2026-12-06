@@ -1,6 +1,6 @@
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item::enchantment::Enchantment;

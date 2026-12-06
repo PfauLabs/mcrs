@@ -4,8 +4,8 @@ use alloc::vec::Vec;
 use core::mem;
 use core::num::NonZeroU8;
 
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_banner_pattern::BannerPattern;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
 use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttackRange;

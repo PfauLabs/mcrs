@@ -1,10 +1,10 @@
-use mcrs_minecraft_entity_attribute::AttributeBases;
+use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::AttributeError;
 use mcrs_minecraft_entity_attribute::AttributeSet;
 use mcrs_minecraft_entity_attribute::InstanceModifier;
 use mcrs_minecraft_entity_attribute::ModifierKind;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;

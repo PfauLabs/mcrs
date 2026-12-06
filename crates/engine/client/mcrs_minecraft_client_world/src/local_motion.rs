@@ -1,12 +1,11 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{AttributeModifier, HomeSlot, Modifier, fold};
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity::{EntityTypeData, SPRINT_MODIFIER};
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, AttributeModifier, HomeSlot, Instance, InstanceModifier, Modifier, fold,
-};
+use mcrs_minecraft_entity_attribute::{AttributeInstances, Instance, InstanceModifier};
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{Abilities, GameMode};
 use mcrs_minecraft_network::event::Received;
@@ -231,7 +230,7 @@ mod tests {
     use crate::movement_input::MovementInput;
     use crate::test_session::{FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info};
     use bevy::math::DVec3;
-    use mcrs_minecraft_entity_attribute::AttributeModifier;
+    use mcrs_minecraft_attribute_key::AttributeModifier;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_game::clientbound::{
         AttributeSnapshot, ClientboundPlayerAbilities, ClientboundUpdateAttributes,

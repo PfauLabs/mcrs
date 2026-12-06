@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_attribute"
-description = "The entity attributes, their modifier operations and the computation of an attribute value from its base value and its modifiers"
+description = "The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot"
 version.workspace = true
 edition.workspace = true
 
@@ -12,17 +12,17 @@ workspace = true
 
 [dependencies]
 bevy_ecs = { workspace = true, optional = true }
+mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_static_registry.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["resource"], optional = true }
 serde = { workspace = true, optional = true }
 
 [features]
 default = []
 bevy = ["dep:bevy_ecs"]
-serde = ["dep:serde", "std"]
-std = ["mcrs_minecraft_static_registry/std"]
-wire = ["dep:mcrs_minecraft_wire"]
+serde = ["dep:serde", "mcrs_minecraft_attribute_key/serde"]
+std = ["mcrs_minecraft_attribute_key/std"]
+wire = ["dep:mcrs_minecraft_wire", "mcrs_minecraft_attribute_key/wire"]
 
 [dev-dependencies]
 mcrs_minecraft_entity_attribute = { path = ".", features = ["serde", "wire"] }

@@ -14,7 +14,7 @@ use crate::component::{
 };
 use crate::data_component_type_keys::DataComponentType;
 use crate::patch::ComponentMap;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::IntoText;
 

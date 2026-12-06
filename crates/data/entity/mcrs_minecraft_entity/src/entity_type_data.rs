@@ -4,7 +4,7 @@ use crate::life::Life;
 use crate::mob_data::MobData;
 use crate::precise_sync::PreciseSync;
 use crate::variant_indices::VariantIndices;
-use mcrs_minecraft_entity_attribute::AttributeBases;
+use mcrs_minecraft_attribute_key::AttributeBases;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]

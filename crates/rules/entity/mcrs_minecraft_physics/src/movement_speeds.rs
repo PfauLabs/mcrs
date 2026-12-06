@@ -1,7 +1,7 @@
 use core::iter;
 
+use mcrs_minecraft_attribute_key::{AttributeModifier, Modifier, ValueRange, fold};
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::{AttributeModifier, Modifier, ValueRange, fold};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct MovementSpeeds {
@@ -28,7 +28,7 @@ where
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_entity_attribute::ModifierOperation;
+    use mcrs_minecraft_attribute_key::ModifierOperation;
     use mcrs_minecraft_resource::ResourceLocation;
 
     use super::*;

@@ -163,8 +163,8 @@ fn a_world_registry_id_writes_its_number_without_a_registry() {
 
 #[test]
 fn an_attribute_id_outside_the_registry_decodes_and_encodes_to_the_same_bytes() {
-    use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-    use mcrs_minecraft_entity_attribute::{AttributeId, AttributeModifier, ModifierOperation};
+    use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+    use mcrs_minecraft_attribute_key::{AttributeId, AttributeModifier, ModifierOperation};
     use mcrs_minecraft_protocol_game::clientbound::{
         AttributeSnapshot, ClientboundUpdateAttributes,
     };

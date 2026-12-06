@@ -5,6 +5,8 @@ use bevy_ecs::query::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_math::{DVec3, IVec3};
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::Direction;
@@ -28,9 +30,8 @@ use mcrs_minecraft_engine_world::world::storage::block_entity::{
 };
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind, ModifierOperation,
+    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;

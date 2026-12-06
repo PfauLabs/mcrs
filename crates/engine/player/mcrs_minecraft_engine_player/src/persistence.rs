@@ -1280,10 +1280,9 @@ mod tests {
 
     #[test]
     fn a_dimension_change_keeps_a_health_above_the_base_maximum_from_a_transient_modifier() {
-        use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-        use mcrs_minecraft_entity_attribute::{
-            InstanceEdit, InstanceModifier, ModifierKind, ModifierOperation,
-        };
+        use mcrs_minecraft_attribute_key::ModifierOperation;
+        use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+        use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
         use mcrs_minecraft_resource::ResourceLocationBuf;
 
         let mut app = persistence_test_app(&temp_world_dir());

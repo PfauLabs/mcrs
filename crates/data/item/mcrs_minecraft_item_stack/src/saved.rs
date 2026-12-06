@@ -137,7 +137,7 @@ use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
 use crate::value_range::POSITIVE;
 use crate::value_range::STACK_SIZE;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 const ID: &str = "id";

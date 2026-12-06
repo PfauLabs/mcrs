@@ -3,8 +3,8 @@ use std::iter;
 use std::sync::LazyLock;
 
 use glam::DVec3;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{

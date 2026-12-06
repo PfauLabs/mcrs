@@ -1,5 +1,5 @@
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_registries::Registries;

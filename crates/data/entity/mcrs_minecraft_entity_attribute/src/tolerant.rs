@@ -6,8 +6,8 @@ use core::str::FromStr;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::{Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 
-use crate::attribute_keys::Attribute;
-use crate::modifier_operation::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 pub(crate) trait Tolerant: Sized {
     fn from_number(_number: f64) -> Option<Self> {

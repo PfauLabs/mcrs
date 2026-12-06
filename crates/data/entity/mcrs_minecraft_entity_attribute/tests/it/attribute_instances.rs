@@ -1,8 +1,11 @@
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{
+    AttributeBases, AttributeId, AttributeMask, AttributeModifier, ModifierOperation,
+    UnknownAttribute,
+};
 use mcrs_minecraft_entity_attribute::{
-    AttributeBases, AttributeId, AttributeInstances, AttributeMask, AttributeModifier,
-    AttributeSnapshot, InstanceChange, InstanceEdit, InstanceModifier, ModifierKind,
-    ModifierOperation, UnknownAttribute,
+    AttributeInstances, AttributeSnapshot, InstanceChange, InstanceEdit, InstanceModifier,
+    ModifierKind,
 };
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 

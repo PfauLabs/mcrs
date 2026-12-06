@@ -3,10 +3,10 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::query::Changed;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Populated;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceChange, InstanceEdit, InstanceModifier, ModifierKind,
-    ModifierOperation,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_resource::{ResourceLocation, rl};

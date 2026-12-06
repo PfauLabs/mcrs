@@ -2,15 +2,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{Changed, With};
 use bevy_ecs::system::Query;
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{AttributeId, AttributeModifier, ModifierOperation};
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_dimension::dimension_keys::OVERWORLD;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
-use mcrs_minecraft_entity_attribute::{
-    AttributeId, AttributeInstances, AttributeModifier, ModifierOperation,
-};
+use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{

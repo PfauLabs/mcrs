@@ -4,9 +4,9 @@ use alloc::vec::Vec;
 use serde::Serialize;
 use serde::de::{Error as _, MapAccess};
 
-use crate::attribute_keys::Attribute;
 use crate::saved_modifier::SavedModifier;
 use crate::tolerant::{Lenient, Tolerant};
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SavedAttribute {

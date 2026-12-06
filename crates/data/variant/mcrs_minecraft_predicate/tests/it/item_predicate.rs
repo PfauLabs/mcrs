@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_component::AttackAnimation;

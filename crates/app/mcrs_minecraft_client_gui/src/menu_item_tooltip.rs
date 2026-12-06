@@ -355,10 +355,10 @@ pub(crate) fn request_menu_item_tooltip(
 mod tests {
     use std::time::Duration;
 
+    use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt};
     use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, StackCommandsExt};
     use mcrs_minecraft_entity_attribute::InstanceEdit;
-    use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
     use mcrs_minecraft_game_registries::registry_load::test_registries;
     use mcrs_minecraft_game_registries::test_corpus::test_item_table;
     use mcrs_minecraft_inventory_file::PlayerItems;

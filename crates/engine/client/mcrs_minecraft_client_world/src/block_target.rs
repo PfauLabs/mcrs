@@ -1,9 +1,9 @@
 use bevy::ecs::entity::Entity;
 use bevy::math::{DVec3, IVec3};
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -209,8 +209,8 @@ fn facing_against(direction: DVec3, axis: usize) -> Direction {
 mod tests {
     use super::*;
     use bevy::math::Vec3;
+    use mcrs_minecraft_attribute_key::{AttributeModifier, ModifierOperation};
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
-    use mcrs_minecraft_entity_attribute::{AttributeModifier, ModifierOperation};
     use mcrs_minecraft_protocol_game::clientbound::AttributeSnapshot;
     use mcrs_minecraft_resource::rl;
 

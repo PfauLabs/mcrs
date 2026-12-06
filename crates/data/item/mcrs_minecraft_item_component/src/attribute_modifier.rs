@@ -4,7 +4,7 @@ use core::hash::Hasher;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 
 use crate::AttributeId;
 use crate::ModifierDisplay;

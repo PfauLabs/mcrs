@@ -1,7 +1,7 @@
 use bytes::Buf;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity::variant::{CatSoundVariant, CatVariant};
 use mcrs_minecraft_entity::villager_profession_keys::VillagerProfession;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_worldgen_fixtures::dump_string;

@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_physics::MotionAttributes;
 
 pub(crate) fn motion_field(attribute: Attribute) -> Option<fn(&mut MotionAttributes) -> &mut f64> {

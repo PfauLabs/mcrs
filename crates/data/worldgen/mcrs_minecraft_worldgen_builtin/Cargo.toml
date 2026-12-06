@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_value_provider.workspace = true
 mcrs_minecraft_block.workspace = true
@@ -21,7 +22,6 @@ mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_entity.workspace = true
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_numeric.workspace = true

@@ -98,6 +98,7 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_world/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_animation/Cargo.toml
+  - crates/data/entity/mcrs_minecraft_attribute_key/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity_attribute/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity_key/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_model/Cargo.toml
@@ -361,6 +362,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 |---|---|---|---|---|
 | `mcrs_minecraft_anvil` | Anvil region files and chunk records: RegionFile, parse_chunk, write_chunk, and the saved ticks, structure starts and retrogen data | yes | - | yes |
 | `mcrs_minecraft_assets` | Data pack loading: JSON loaders, the registry access and the load state | - | - | - |
+| `mcrs_minecraft_attribute_key` | The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers | yes | - | - |
 | `mcrs_minecraft_banner_pattern` | The banner pattern registry value, its keys and its tag keys | yes | - | - |
 | `mcrs_minecraft_bedrock_protocol_game` | Bedrock Edition game packets: StartGame, Text, MovePlayer, PlayerAuthInput, SetTime, UpdateBlock, ChunkColumn | yes | - | - |
 | `mcrs_minecraft_biome` | Biomes, climate parameters and biome sources | yes | - | - |
@@ -390,7 +392,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_dimension` | The dimension and dimension type registry values | yes | - | - |
 | `mcrs_minecraft_enchantment` | The enchantment file and the keys of the enchantment registries | yes | - | yes |
 | `mcrs_minecraft_entity` | Plain identity types of the entity domain registries and the type data table of the entity types | yes | - | - |
-| `mcrs_minecraft_entity_attribute` | The entity attributes, their modifier operations and the computation of an attribute value from its base value and its modifiers | yes | - | - |
+| `mcrs_minecraft_entity_attribute` | The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot | yes | - | - |
 | `mcrs_minecraft_entity_key` | The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it | yes | yes | - |
 | `mcrs_minecraft_environment` | Environment attributes, timelines and world clocks | yes | - | - |
 | `mcrs_minecraft_falling_block` | The rules of a falling block: which blocks fall, the start, the tick and the landing | yes | - | - |

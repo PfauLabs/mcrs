@@ -20,7 +20,7 @@ bitflags = "2"
 rustc-hash.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_entity = { workspace = true, optional = true }
-mcrs_minecraft_entity_attribute = { workspace = true, optional = true }
+mcrs_minecraft_attribute_key = { workspace = true, optional = true }
 mcrs_minecraft_resource = { workspace = true, optional = true }
 
 [dev-dependencies]
@@ -34,7 +34,7 @@ default = []
 bevy = ["dep:bevy_ecs"]
 testing = [
     "dep:mcrs_minecraft_entity",
-    "dep:mcrs_minecraft_entity_attribute",
+    "dep:mcrs_minecraft_attribute_key",
     "dep:mcrs_minecraft_resource",
 ]
 

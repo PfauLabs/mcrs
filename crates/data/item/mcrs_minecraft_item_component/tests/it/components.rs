@@ -3,7 +3,7 @@ use std::hash::Hash;
 use std::hash::Hasher;
 use std::num::NonZeroU8;
 
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_component::AttributeId;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::BlockSet;

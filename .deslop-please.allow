@@ -75,7 +75,6 @@ wide-directory crates/app/mcrs_minecraft_client_gui/src/
 wide-directory crates/base/math/mcrs_molang/src/
 wide-directory crates/data/block/mcrs_minecraft_block_entity/src/
 wide-directory crates/data/entity/mcrs_minecraft_entity/src/
-wide-directory crates/data/entity/mcrs_minecraft_entity_attribute/src/
 wide-directory crates/data/item/mcrs_minecraft_item/src/
 wide-directory crates/data/item/mcrs_minecraft_item/src/component/
 wide-directory crates/data/item/mcrs_minecraft_item_component/src/

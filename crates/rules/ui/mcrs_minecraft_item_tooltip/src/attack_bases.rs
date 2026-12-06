@@ -1,6 +1,6 @@
-use mcrs_minecraft_entity_attribute::AttributeBases;
+use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AttackBases {

@@ -194,6 +194,7 @@ mcrs_minecraft_lang = { path = "crates/wire/mcrs_minecraft_lang" }
 mcrs_minecraft_text_flatten = { path = "crates/wire/mcrs_minecraft_text_flatten" }
 mcrs_minecraft_server_settings = { path = "crates/app/mcrs_minecraft_server_settings" }
 mcrs_minecraft_entity = { path = "crates/data/entity/mcrs_minecraft_entity" }
+mcrs_minecraft_attribute_key = { path = "crates/data/entity/mcrs_minecraft_attribute_key" }
 mcrs_minecraft_entity_attribute = { path = "crates/data/entity/mcrs_minecraft_entity_attribute" }
 mcrs_minecraft_entity_model = { path = "crates/render/entity/mcrs_minecraft_entity_model" }
 mcrs_minecraft_pack_file = { path = "crates/data/registry/mcrs_minecraft_pack_file" }

@@ -1,6 +1,6 @@
 use glam::DVec3;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_physics::Body;
 use mcrs_minecraft_physics::EntityState;

@@ -1,9 +1,9 @@
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_physics::TestScene;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_registries::CurrentRegistries;
 

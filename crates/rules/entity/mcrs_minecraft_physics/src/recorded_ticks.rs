@@ -1,7 +1,7 @@
-use mcrs_minecraft_entity_attribute::AttributeModifier;
-use mcrs_minecraft_entity_attribute::Modifier;
-use mcrs_minecraft_entity_attribute::ValueRange;
-use mcrs_minecraft_entity_attribute::fold;
+use mcrs_minecraft_attribute_key::AttributeModifier;
+use mcrs_minecraft_attribute_key::Modifier;
+use mcrs_minecraft_attribute_key::ValueRange;
+use mcrs_minecraft_attribute_key::fold;
 use mcrs_voxel::BlockStateId;
 
 use crate::MotionAttributes;

@@ -1,5 +1,5 @@
-use mcrs_minecraft_entity_attribute::AttributeModifier;
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::AttributeModifier;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_resource::rl;
 
 pub const SPRINT_MODIFIER: AttributeModifier<'static> = AttributeModifier {

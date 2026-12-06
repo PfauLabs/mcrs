@@ -1,7 +1,7 @@
-use crate::attribute_modifier::AttributeModifier;
-use crate::home_slot::HomeSlot;
-use crate::modifier::Modifier;
-use crate::modifier_operation::ModifierOperation;
+use mcrs_minecraft_attribute_key::AttributeModifier;
+use mcrs_minecraft_attribute_key::HomeSlot;
+use mcrs_minecraft_attribute_key::Modifier;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

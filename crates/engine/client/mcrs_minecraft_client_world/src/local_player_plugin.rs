@@ -1,9 +1,9 @@
 use bevy::prelude::*;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_world::entity::physics::{
     Rotation, Transform as PhysicsTransform, Velocity,
 };
 use mcrs_minecraft_entity::SPRINT_MODIFIER;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceChange, InstanceEdit, InstanceModifier,
 };

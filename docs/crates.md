@@ -80,7 +80,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### entity
 
 - `mcrs_minecraft_entity`: Plain identity types of the entity domain registries and the type data table of the entity types
-- `mcrs_minecraft_entity_attribute`: The entity attributes, their modifier operations and the computation of an attribute value from its base value and its modifiers
+- `mcrs_minecraft_entity_attribute`: The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot
 - `mcrs_minecraft_entity_key`: The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it
 
 ### game
@@ -119,6 +119,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### Other
 
 - `mcrs_minecraft_anvil`: Anvil region files and chunk records: RegionFile, parse_chunk, write_chunk, and the saved ticks, structure starts and retrogen data
+- `mcrs_minecraft_attribute_key`: The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers
 - `mcrs_minecraft_banner_pattern`: The banner pattern registry value, its keys and its tag keys
 - `mcrs_minecraft_bedrock_protocol_game`: Bedrock Edition game packets: StartGame, Text, MovePlayer, PlayerAuthInput, SetTime, UpdateBlock, ChunkColumn
 - `mcrs_minecraft_chunk`: Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys

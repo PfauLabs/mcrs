@@ -2,13 +2,13 @@ use alloc::vec::Vec;
 
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::attribute_bases::AttributeBases;
 use crate::attribute_instances::AttributeInstances;
 use crate::attribute_set::AttributeSet;
 use crate::instance::Instance;
 use crate::saved_attribute::SavedAttribute;
 use crate::saved_modifier::SavedModifier;
 use crate::tolerant::Lenient;
+use mcrs_minecraft_attribute_key::AttributeBases;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
 #[serde(transparent)]

@@ -51,7 +51,7 @@ const NO_STD_PACKAGES: [&str; 20] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 148] = [
+const NO_BEVY_PACKAGES: [&str; 149] = [
     "mcrs_command",
     "mcrs_engine_cell",
     "mcrs_engine_link",
@@ -94,6 +94,7 @@ const NO_BEVY_PACKAGES: [&str; 148] = [
     "mcrs_minecraft_command_tree",
     "mcrs_minecraft_core",
     "mcrs_minecraft_attack_cooldown",
+    "mcrs_minecraft_attribute_key",
     "mcrs_minecraft_damage",
     "mcrs_minecraft_decorated_pot_pattern",
     "mcrs_minecraft_dimension",

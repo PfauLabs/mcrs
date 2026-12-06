@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_component::{
     AttributeId, AttributeModifier, AttributeModifiers, SlotGroup,
 };

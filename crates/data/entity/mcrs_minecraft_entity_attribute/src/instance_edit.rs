@@ -1,10 +1,10 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use crate::attribute_bases::AttributeBases;
-use crate::attribute_keys::Attribute;
 use crate::attribute_set::AttributeSet;
 use crate::instance_change::InstanceChange;
 use crate::instance_modifier::InstanceModifier;
+use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]

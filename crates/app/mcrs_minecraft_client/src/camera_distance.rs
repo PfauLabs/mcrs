@@ -1,6 +1,7 @@
 use bevy::ecs::system::SystemParam;
 use bevy::math::{DVec3, Vec3};
 use bevy::prelude::*;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_client_world::block_target::{Reach, Target, target};
 use mcrs_minecraft_client_world::column_store::ColumnStore;
@@ -8,7 +9,6 @@ use mcrs_minecraft_client_world::section::AIR;
 use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 

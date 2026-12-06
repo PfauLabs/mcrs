@@ -1,12 +1,12 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::food_level::FoodLevel;
 use mcrs_minecraft_client_world::hardcore_mode::HardcoreMode;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 
 use mcrs_minecraft_gui_scene::GuiBand;

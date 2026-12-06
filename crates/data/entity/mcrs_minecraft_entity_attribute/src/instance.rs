@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 
-use crate::attribute_keys::Attribute;
 use crate::instance_modifier::InstanceModifier;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Instance {

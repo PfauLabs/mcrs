@@ -2,8 +2,8 @@ use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use mcrs_minecraft_entity_attribute::ModifierOperation;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_item_component::AttributeModifier;
 use mcrs_minecraft_item_component::ModifierDisplay;
 use mcrs_minecraft_item_component::SlotGroup;

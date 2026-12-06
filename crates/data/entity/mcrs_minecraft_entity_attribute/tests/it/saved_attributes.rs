@@ -1,7 +1,8 @@
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_attribute_key::{AttributeBases, ModifierOperation, TypeBase};
 use mcrs_minecraft_entity_attribute::{
-    AttributeBases, AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
-    ModifierOperation, SavedAttribute, SavedAttributes, SavedModifier, TypeBase,
+    AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind, SavedAttribute,
+    SavedAttributes, SavedModifier,
 };
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;

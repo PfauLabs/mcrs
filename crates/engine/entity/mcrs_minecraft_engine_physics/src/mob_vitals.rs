@@ -1,6 +1,6 @@
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 
 #[must_use]
 pub fn mob_vitals(kind: &EntityTypeData) -> Vitals {

@@ -6,8 +6,8 @@ use serde::de::{Error as _, MapAccess};
 
 use crate::instance_modifier::InstanceModifier;
 use crate::modifier_kind::ModifierKind;
-use crate::modifier_operation::ModifierOperation;
 use crate::tolerant::{Lenient, Tolerant};
+use mcrs_minecraft_attribute_key::ModifierOperation;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct SavedModifier {

@@ -11,6 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 bevy_app.workspace = true
@@ -24,7 +25,6 @@ mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_physics.workspace = true
 mcrs_minecraft_protocol_game.workspace = true

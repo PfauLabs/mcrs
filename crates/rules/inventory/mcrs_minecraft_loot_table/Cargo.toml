@@ -11,9 +11,9 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_enchantment.workspace = true
-mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_stack.workspace = true

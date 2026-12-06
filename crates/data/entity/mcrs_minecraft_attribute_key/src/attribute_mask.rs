@@ -42,7 +42,7 @@ impl AttributeMask {
     }
 
     #[must_use]
-    pub(crate) const fn with(self, attribute: Attribute) -> Self {
+    pub const fn with(self, attribute: Attribute) -> Self {
         Self(self.0 | Self::bit(attribute))
     }
 

@@ -1,7 +1,8 @@
+use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{
-    AttributeInstances, AttributeSet, InstanceModifier, ModifierKind, ModifierOperation,
+    AttributeInstances, AttributeSet, InstanceModifier, ModifierKind,
 };
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};

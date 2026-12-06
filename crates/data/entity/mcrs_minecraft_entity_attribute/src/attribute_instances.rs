@@ -1,8 +1,5 @@
 use core::mem;
 
-use crate::attribute_bases::AttributeBases;
-use crate::attribute_keys::Attribute;
-use crate::attribute_mask::AttributeMask;
 use crate::attribute_set::AttributeSet;
 #[cfg(feature = "wire")]
 use crate::attribute_snapshot::AttributeSnapshot;
@@ -12,8 +9,11 @@ use crate::instance_edit::InstanceEdit;
 use crate::instance_modifier::InstanceModifier;
 #[cfg(feature = "wire")]
 use crate::modifier_kind::ModifierKind;
+use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_attribute_key::AttributeMask;
 #[cfg(feature = "wire")]
-use crate::unknown_attribute::UnknownAttribute;
+use mcrs_minecraft_attribute_key::UnknownAttribute;
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]

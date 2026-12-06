@@ -4,7 +4,7 @@ use crate::component::{
     AttributeDisplay, AttributeEntry, AttributeModifierValue, AttributeModifiers,
 };
 use crate::harness::{Sample, entry};
-use mcrs_minecraft_entity_attribute::ModifierOperation;
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_nbt::LIST_ID;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::IntoText;

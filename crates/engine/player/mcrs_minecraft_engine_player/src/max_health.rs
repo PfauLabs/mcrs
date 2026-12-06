@@ -1,6 +1,6 @@
+use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
-use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 
 #[must_use]
 pub fn max_health(attributes: Option<&AttributeInstances>) -> f32 {

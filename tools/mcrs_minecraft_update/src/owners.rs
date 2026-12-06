@@ -543,7 +543,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:attribute",
-        krate: "mcrs_minecraft_entity_attribute",
+        krate: "mcrs_minecraft_attribute_key",
         value: ValueType::NoStdEnum("Attribute"),
     },
     Owner {
