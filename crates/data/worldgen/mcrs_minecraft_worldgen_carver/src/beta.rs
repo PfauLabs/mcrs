@@ -1,7 +1,6 @@
 use crate::CarveShape;
 use crate::mask::CarvingMask;
-use crate::modern::SOURCE_RADIUS;
-use crate::target::SingleColumn;
+use crate::target::{SOURCE_RADIUS, SingleColumn};
 use crate::tunnel::{SplitSeeding, TrigIndex, TunnelShape, walk_tunnel_into};
 use crate::water::WaterMask;
 use mcrs_minecraft_random::Random;

@@ -1,6 +1,6 @@
 use crate::CarveShape;
 use crate::canyon::carve_canyon_into;
-use crate::config::CarverConfig;
+use crate::config::{CarverConfig, RANGE};
 use crate::mask::CarvingMask;
 use crate::target::{CarveTarget, SingleColumn};
 use crate::tunnel::{SplitSeeding, TrigIndex, TunnelShape, walk_tunnel_into};
@@ -9,10 +9,6 @@ use mcrs_minecraft_numeric::sin_truncated;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_value_provider::{FloatProvider, HeightContext};
-
-pub const RANGE: i32 = 4;
-
-pub const SOURCE_RADIUS: i32 = 8;
 
 const fn tunnel_length() -> i32 {
     (RANGE * 2 - 1) * 16

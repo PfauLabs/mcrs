@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_value_provider::{FloatProvider, HeightProvider, IntProvider};
 
+pub const RANGE: i32 = 4;
+
 fn one() -> FloatProvider {
     FloatProvider::Constant(1.0)
 }

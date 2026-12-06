@@ -42,22 +42,6 @@ pub enum SplitSeeding {
     FromParent,
 }
 
-pub fn can_reach(
-    chunk_x: i32,
-    chunk_z: i32,
-    x: f64,
-    z: f64,
-    step: i32,
-    total_steps: i32,
-    thickness: f32,
-) -> bool {
-    let dx = x - (f64::from(chunk_x) * 16.0 + 8.0);
-    let dz = z - (f64::from(chunk_z) * 16.0 + 8.0);
-    let remaining = f64::from(total_steps - step);
-    let reach = f64::from(thickness) + 2.0 + 16.0;
-    dx * dx + dz * dz - remaining * remaining <= reach * reach
-}
-
 #[cfg_attr(
     mcrs_lint,
     expect(
