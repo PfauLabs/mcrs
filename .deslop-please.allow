@@ -5,9 +5,6 @@ field-leak mcrs_minecraft_loot_condition::condition_baker::ConditionBaker::longe
 field-leak mcrs_minecraft_loot_table::work_stack::WorkStack::count
 field-leak mcrs_minecraft_protocol::decode::PacketDecoder::threshold
 field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
-field-leak mcrs_minecraft_registries::registries::Registries::tables
-field-leak mcrs_minecraft_registries::registry::Names::names
-field-leak mcrs_minecraft_registries::tags::TagTable::index
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_builtin/src/structure/village_savanna.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/piece.rs
 module-cycle mcrs_minecraft_engine_columns::advance_production,mcrs_minecraft_engine_columns::cold_columns,mcrs_minecraft_engine_columns::column_asks,mcrs_minecraft_engine_columns::column_production,mcrs_minecraft_engine_columns::column_store,mcrs_minecraft_engine_columns::column_store_mail,mcrs_minecraft_engine_columns::column_streams,mcrs_minecraft_engine_columns::stored_columns_landing,mcrs_minecraft_engine_columns::wanted_column
@@ -19,7 +16,6 @@ module-cycle mcrs_minecraft_loot_table::loot_table_file,mcrs_minecraft_loot_tabl
 module-cycle mcrs_minecraft_nbt::compound,mcrs_minecraft_nbt::deserializer,mcrs_minecraft_nbt::nbt,mcrs_minecraft_nbt::serializer,mcrs_minecraft_nbt::tag,mcrs_minecraft_nbt::tag_deserializer,mcrs_minecraft_nbt::tag_serializer
 module-cycle mcrs_minecraft_predicate::baked_location_predicate,mcrs_minecraft_predicate::location_predicate
 module-cycle mcrs_minecraft_predicate::entity_predicate,mcrs_minecraft_predicate::player_predicate,mcrs_minecraft_predicate::type_specific_predicate
-module-cycle mcrs_minecraft_registries::declaration,mcrs_minecraft_registries::registries
 module-cycle mcrs_minecraft_vanilla_command::execute,mcrs_minecraft_vanilla_command::execute_view
 module-cycle mcrs_minecraft_vanilla_worldgen::generation_dispatch,mcrs_minecraft_vanilla_worldgen::generation_stage
 module-cycle mcrs_minecraft_worldgen_carver::canyon,mcrs_minecraft_worldgen_carver::modern,mcrs_minecraft_worldgen_carver::target,mcrs_minecraft_worldgen_carver::tunnel
@@ -43,8 +39,6 @@ tangle mcrs_minecraft_loot_table::modifier::CountIncrease,mcrs_minecraft_loot_ta
 tangle mcrs_minecraft_model::item_model_asset::Case,mcrs_minecraft_model::item_model_asset::CaseSeed,mcrs_minecraft_model::item_model_asset::Cases,mcrs_minecraft_model::item_model_asset::CasesSeed,mcrs_minecraft_model::item_model_asset::ComponentSwitch,mcrs_minecraft_model::item_model_asset::RangeEntry,mcrs_minecraft_model::item_model_asset::SelectSwitch,mcrs_minecraft_model::item_model_asset::UnbakedItemModel,mcrs_minecraft_model::item_model_asset::models,mcrs_minecraft_model::item_model_asset::validate_cases
 tangle mcrs_minecraft_nbt::compound::CompoundVisitor,mcrs_minecraft_nbt::compound::NbtCompound,mcrs_minecraft_nbt::compound::fold_duplicate_keys,mcrs_minecraft_nbt::nbt::Nbt,mcrs_minecraft_nbt::tag::NbtTag,mcrs_minecraft_nbt::tag::NbtTagVisitor,mcrs_minecraft_nbt::tag::deserialize_compound,mcrs_minecraft_nbt::tag::deserialize_list,mcrs_minecraft_nbt::tag::is_wrapped_list_element,mcrs_minecraft_nbt::tag::is_wrapper,mcrs_minecraft_nbt::tag::list_depth,mcrs_minecraft_nbt::tag::list_element_id,mcrs_minecraft_nbt::tag::list_element_type,mcrs_minecraft_nbt::tag::serialize_list,mcrs_minecraft_nbt::tag::unwrap_element,mcrs_minecraft_nbt::tag::write_wrapper_header,mcrs_minecraft_nbt::tag_deserializer::ArrayAccess
 tangle mcrs_minecraft_predicate::entity_predicate::EntityPredicate,mcrs_minecraft_predicate::entity_predicate::EntityPredicateVisitor,mcrs_minecraft_predicate::entity_predicate::push,mcrs_minecraft_predicate::player_predicate::PlayerPredicate,mcrs_minecraft_predicate::type_specific_predicate::LightningPredicate,mcrs_minecraft_predicate::type_specific_predicate::TypeSpecificPredicate
-tangle mcrs_minecraft_registries::declaration::Codec,mcrs_minecraft_registries::registries::Kind,mcrs_minecraft_registries::registries::Registries,mcrs_minecraft_registries::registries::Table,mcrs_minecraft_registries::registries::miss
-tangle mcrs_minecraft_registries::dispatch::ArrayVariant,mcrs_minecraft_registries::dispatch::Buffered,mcrs_minecraft_registries::dispatch::BufferedDeserializer,mcrs_minecraft_registries::dispatch::Capture,mcrs_minecraft_registries::dispatch::Entries,mcrs_minecraft_registries::dispatch::EntryValue,mcrs_minecraft_registries::dispatch::EntryVariant,mcrs_minecraft_registries::dispatch::Items,mcrs_minecraft_registries::dispatch::elements
 tangle mcrs_minecraft_vanilla_worldgen::generation_dispatch::Dispatcher,mcrs_minecraft_vanilla_worldgen::generation_stage::GenerationStage
 wide-directory crates/app/mcrs_minecraft_client/src/
 wide-directory crates/app/mcrs_minecraft_client_gui/src/
