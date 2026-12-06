@@ -1,7 +1,7 @@
 # RFD 18: Registry identities apart from registry value types
 
 - Authors: andreypfau
-- State: discussion
+- State: committed
 - Labels: registries, crate, keys
 
 This RFD applies the design of RFD 16 to each data registry of the workspace. The key generator
@@ -431,9 +431,10 @@ Each of the pull requests 2 to 7 does these steps:
 5. Run `cargo nextest run` for each changed crate, and print `cargo tree -i` for each witness of
    the group in the pull request.
 
-**The check of the model.** Proposed: the commit check of `xtask` rejects each `impl Registered`
+**The check of the model.** The check `registry-model` of `xtask` rejects each `impl Registered`
 in a file that the generator did not write. It skips test code. It accepts an impl in the file
-that defines the type with `static_registry!`; one such file exists. The check is not a test,
+that defines the type with `static_registry!`; one such file exists. The triggers `commit`,
+`push` and `lint` run it. The check is not a test,
 because `AGENTS.md` allows no test that reads source text.
 
 **Caller impact.** The change is one of import paths.
@@ -449,6 +450,25 @@ because `AGENTS.md` allows no test that reads source text.
 - No `pub` item that a person writes is new. Removed `pub` items: 9 empty types and the blanket
   impl.
 - A file that names the identity and the value of one registry imports one of them by its path.
+
+## Status
+
+The migration is complete. Each step of section "Migration" has its commits on the branch
+`deslop-rfd18`:
+
+| Step | Commits |
+|-|-|
+| 1. The generator | `ec6728510`, `0390a7c07`, `343810523` |
+| 2. Entity | `29662618b` |
+| 3. Item | `fcfca1b75` |
+| 4. Block and sound | `d60ca20d3` |
+| 5. World | `53bb51769` |
+| 6. Worldgen | `c3d817bb8`, `35fb235db`, `e6a251608` |
+| 7. The other registries | `c59181f52` |
+| 8. The end | `f2bc8d29b` (the blanket impl), `3823645ce` (`ValueType::Defined`), `feat(xtask): reject a registry identity written by hand` (the check of the model) |
+
+Each value type that a loader reads implements `RegistryValue`, and no value type implements
+`Registered`. The check `registry-model` keeps it so.
 
 ## Options not chosen
 
