@@ -2,6 +2,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::accesses::Accesses;
 use crate::bytecode::Program;
 use crate::diagnostic::{Diagnostic, ErrorKind, Span, Warning, WarningKind};
 use crate::emit;
@@ -17,6 +18,12 @@ use crate::subject::Subject;
 use crate::value::{Milestone, Rate, Value, ValueType};
 
 const MODERN_MOLANG_VERSION: f64 = 7.0;
+
+static NO_ACCESSES: Accesses = Accesses {
+    variables_read: Vec::new(),
+    variables_written: Vec::new(),
+    queries_read: Vec::new(),
+};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CompileOptions<'a> {
@@ -85,6 +92,14 @@ impl Expression {
             Self::Program(program) => program.output(),
         }
     }
+
+    #[must_use]
+    pub fn accesses(&self) -> &Accesses {
+        match self {
+            Self::Constant(_) => &NO_ACCESSES,
+            Self::Program(program) => program.accesses(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -148,7 +163,7 @@ pub fn compile_text<H: QueryHost>(
     options: &CompileOptions<'_>,
 ) -> Result<Compiled, Vec<Diagnostic>> {
     let syntax = parse::parse(text)?;
-    let lowered = lower::lower(&syntax, layout, host, options)?;
+    let lowered = lower::lower(&syntax, layout, host, options.milestone, options.resources)?;
     let mut function = lowered.function;
     if options.optimize {
         pass::optimize(&mut function);

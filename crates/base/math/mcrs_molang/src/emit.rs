@@ -5,7 +5,8 @@ use crate::accesses::Accesses;
 use crate::bytecode::{Instr, Program, Reg};
 use crate::diagnostic::Span;
 use crate::ir::{Function, Op, Region, ValueId};
-use crate::layout::Bank;
+use crate::layout::{Bank, VariableSlot};
+use crate::query::QuerySlot;
 use crate::value::{Rate, ValueType};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -377,7 +378,7 @@ pub(crate) fn emit(function: &Function) -> Program {
     };
     emitter.walk(&function.body);
     let [number_registers, bits_registers] = emitter.counts;
-    let accesses = Accesses::of(&emitter.code);
+    let accesses = accesses_of(&emitter.code);
     Program {
         accesses,
         code: emitter.code,
@@ -388,4 +389,36 @@ pub(crate) fn emit(function: &Function) -> Program {
         output: function.output,
         rate: reached_rate(function, &function.body),
     }
+}
+
+fn accesses_of(code: &[Instr]) -> Accesses {
+    let mut accesses = Accesses::default();
+    for instr in code {
+        match *instr {
+            Instr::Query { slot, .. }
+            | Instr::QueryBits { slot, .. }
+            | Instr::QueryMissing { slot, .. } => accesses.queries_read.push(QuerySlot(slot)),
+            Instr::LoadVar { slot, .. } | Instr::VarMissing { slot, .. } => {
+                accesses.variables_read.push(variable(slot, Bank::Number));
+            }
+            Instr::LoadVarBits { slot, .. } | Instr::VarMissingBits { slot, .. } => {
+                accesses.variables_read.push(variable(slot, Bank::Bits));
+            }
+            Instr::StoreVar { slot, .. } => {
+                accesses
+                    .variables_written
+                    .push(variable(slot, Bank::Number));
+            }
+            Instr::StoreVarBits { slot, .. } => {
+                accesses.variables_written.push(variable(slot, Bank::Bits));
+            }
+            _ => {}
+        }
+    }
+    accesses.normalize();
+    accesses
+}
+
+fn variable(index: u16, bank: Bank) -> VariableSlot {
+    VariableSlot { index, bank }
 }

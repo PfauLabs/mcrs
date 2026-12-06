@@ -1,60 +1,29 @@
 use alloc::boxed::Box;
 use alloc::format;
 use alloc::vec::Vec;
+use core::ops::ControlFlow;
 
 use crate::diagnostic::{ErrorKind, Span, Warning, WarningKind};
 use crate::ir::{Op, ValueId};
-use crate::lower::{Lowered, Lowering};
+use crate::lowering::{Lowered, Lowering};
 use crate::math::{BinaryFn, MathName, TernaryFn};
-use crate::query::{Argument, Literal, QueryBinding, QueryHost, Resolution, UseContext};
-use crate::syntax::{Expr, ExprKind};
+use crate::query::{Argument, QueryHost, Resolution, UseContext};
 use crate::value::{Milestone, Rate, ValueType};
 
-impl<H: QueryHost> Lowering<'_, H> {
-    pub(crate) fn bound_query(&mut self, binding: QueryBinding, span: Span) -> Lowered {
-        let value = self.push(
-            Op::Query(binding.slot),
-            binding.value_type,
-            binding.rate,
-            span,
-        );
-        let missing = self.push(
-            Op::QueryMissing(binding.slot),
-            ValueType::Number,
-            binding.rate,
-            span,
-        );
-        self.check_missing(missing, span);
-        Lowered {
-            value,
-            value_type: binding.value_type,
-            missing: Some(missing),
-            binding: Some(binding),
-            poisoned: false,
-        }
-    }
+pub(crate) struct ArrayElements {
+    raw: Vec<u64>,
+    value_type: ValueType,
+}
 
-    pub(crate) fn query(
+impl<H: QueryHost> Lowering<'_, H> {
+    pub(crate) fn resolved_query(
         &mut self,
         name: &str,
-        arguments: Option<&[Expr]>,
+        given: Option<&[Argument<'_>]>,
         path: &[Box<str>],
         span: Span,
     ) -> Lowered {
-        if let Some(pure) = PureQuery::lookup(name) {
-            return self.pure_query(pure, name, arguments, path, span);
-        }
-        let mut lowered_arguments = Vec::new();
-        for argument in arguments.unwrap_or_default() {
-            lowered_arguments.push(if let Some(literal) = literal_of(argument) {
-                Argument::Literal(literal)
-            } else {
-                self.expr(argument);
-                Argument::Dynamic
-            });
-        }
-        let given = arguments.map(|_| lowered_arguments.as_slice());
-        let resolution = match self.host.resolve_query(name, given, self.options.milestone) {
+        let resolution = match self.host.resolve_query(name, given, self.milestone) {
             Ok(resolution) => resolution,
             Err(error) => return self.error(error.kind, span, error.message),
         };
@@ -96,44 +65,44 @@ impl<H: QueryHost> Lowering<'_, H> {
         }
     }
 
-    fn pure_query(
+    pub(crate) fn pure_query_check(
         &mut self,
         pure: PureQuery,
         name: &str,
-        arguments: Option<&[Expr]>,
+        argument_count: usize,
         path: &[Box<str>],
         span: Span,
-    ) -> Lowered {
-        if self.options.milestone < Milestone::Two {
-            return self.error(
+    ) -> ControlFlow<Lowered> {
+        if self.milestone < Milestone::Two {
+            return ControlFlow::Break(self.error(
                 ErrorKind::Unsupported,
                 span,
                 format!("`query.{name}` belongs to a later milestone"),
-            );
+            ));
         }
-        let arguments = arguments.unwrap_or_default();
-        if !pure.accepts(arguments.len()) {
-            return self.error(
+        if !pure.accepts(argument_count) {
+            return ControlFlow::Break(self.error(
                 ErrorKind::Arity,
                 span,
-                format!("`query.{name}` does not take {} arguments", arguments.len()),
-            );
+                format!("`query.{name}` does not take {argument_count} arguments"),
+            ));
         }
         if !path.is_empty() {
-            return self.error(
+            return ControlFlow::Break(self.error(
                 ErrorKind::StaticType,
                 span,
                 format!("`query.{name}` has no members"),
-            );
+            ));
         }
-        let mut values = Vec::with_capacity(arguments.len());
-        for argument in arguments {
-            let lowered = self.expr(argument);
-            match self.expect_number(lowered, argument.span) {
-                Some(value) => values.push(value),
-                None => return self.poisoned_zero(span),
-            }
-        }
+        ControlFlow::Continue(())
+    }
+
+    pub(crate) fn pure_query_op(
+        &mut self,
+        pure: PureQuery,
+        values: &[ValueId],
+        span: Span,
+    ) -> Lowered {
         let Some((&subject, rest)) = values.split_first() else {
             return self.poisoned_zero(span);
         };
@@ -172,61 +141,71 @@ impl<H: QueryHost> Lowering<'_, H> {
         self.plain(id, ValueType::Number)
     }
 
-    pub(crate) fn math(&mut self, name: &str, arguments: Option<&[Expr]>, span: Span) -> Lowered {
+    pub(crate) fn math_callee(
+        &mut self,
+        name: &str,
+        argument_count: Option<usize>,
+        span: Span,
+    ) -> ControlFlow<Lowered, MathName> {
         let Some(function) = MathName::lookup(name) else {
-            return self.error(
+            return ControlFlow::Break(self.error(
                 ErrorKind::UnknownFunction,
                 span,
                 format!("no function `math.{name}`"),
-            );
+            ));
         };
         if function == MathName::Pi {
-            if arguments.is_some() {
-                return self.error(ErrorKind::Arity, span, "`math.pi` has no argument list");
+            if argument_count.is_some() {
+                return ControlFlow::Break(self.error(
+                    ErrorKind::Arity,
+                    span,
+                    "`math.pi` has no argument list",
+                ));
             }
-            return self.number(core::f32::consts::PI, span);
+            return ControlFlow::Break(self.number(core::f32::consts::PI, span));
         }
-        let Some(arguments) = arguments else {
-            return self.error(
+        let Some(argument_count) = argument_count else {
+            return ControlFlow::Break(self.error(
                 ErrorKind::Arity,
                 span,
                 format!("`math.{name}` needs an argument list"),
-            );
+            ));
         };
-        if arguments.len() != function.arity() {
-            return self.error(
+        if argument_count != function.arity() {
+            return ControlFlow::Break(self.error(
                 ErrorKind::Arity,
                 span,
                 format!(
                     "`math.{name}` takes {} arguments, not {}",
                     function.arity(),
-                    arguments.len()
+                    argument_count
                 ),
-            );
+            ));
         }
         if matches!(function, MathName::Random(_)) {
-            return self.error(
+            return ControlFlow::Break(self.error(
                 ErrorKind::Unsupported,
                 span,
                 format!("`math.{name}` belongs to a later milestone"),
-            );
+            ));
         }
-        if function.milestone() > self.options.milestone {
-            return self.error(
+        if function.milestone() > self.milestone {
+            return ControlFlow::Break(self.error(
                 ErrorKind::Unsupported,
                 span,
                 format!("`math.{name}` belongs to a later milestone"),
-            );
+            ));
         }
-        let mut values = Vec::with_capacity(arguments.len());
-        for argument in arguments {
-            let lowered = self.expr(argument);
-            match self.expect_number(lowered, argument.span) {
-                Some(value) => values.push(value),
-                None => return self.poisoned_zero(span),
-            }
-        }
-        let op = match (function, values.as_slice()) {
+        ControlFlow::Continue(function)
+    }
+
+    pub(crate) fn math_op(
+        &mut self,
+        function: MathName,
+        values: &[ValueId],
+        span: Span,
+    ) -> Lowered {
+        let op = match (function, values) {
             (MathName::Unary(function), [a]) => Op::Unary(function, *a),
             (MathName::Binary(function), [a, b]) => Op::Binary(function, *a, *b),
             (MathName::Ternary(function), [a, b, c]) => Op::Ternary(function, *a, *b, *c),
@@ -236,37 +215,44 @@ impl<H: QueryHost> Lowering<'_, H> {
         self.plain(id, ValueType::Number)
     }
 
-    pub(crate) fn index(&mut self, array: &Expr, index: &Expr, span: Span) -> Lowered {
-        let ExprKind::Array(name) = &array.kind else {
-            return self.error(ErrorKind::StaticType, span, "only an array takes an index");
-        };
-        let Some(resources) = self.options.resources else {
-            return self.error(
+    pub(crate) fn array_elements(
+        &mut self,
+        name: &str,
+        span: Span,
+    ) -> ControlFlow<Lowered, ArrayElements> {
+        let Some(resources) = self.resources else {
+            return ControlFlow::Break(self.error(
                 ErrorKind::Misplaced,
                 span,
                 "an array outside a render controller",
-            );
+            ));
         };
         let Some(elements) = resources.array(name) else {
-            return self.error(
+            return ControlFlow::Break(self.error(
                 ErrorKind::Misplaced,
                 span,
                 format!("no array `array.{name}`"),
-            );
+            ));
         };
         let raw = elements.raw();
         let value_type = elements.element_type();
         if raw.is_empty() {
-            return self.error(
+            return ControlFlow::Break(self.error(
                 ErrorKind::StaticType,
                 span,
                 format!("`array.{name}` is empty"),
-            );
+            ));
         }
-        let index = self.expr(index);
-        let Some(index) = self.expect_number(index, span) else {
-            return self.poisoned_zero(span);
-        };
+        ControlFlow::Continue(ArrayElements { raw, value_type })
+    }
+
+    pub(crate) fn table_lookup(
+        &mut self,
+        elements: ArrayElements,
+        index: ValueId,
+        span: Span,
+    ) -> Lowered {
+        let ArrayElements { raw, value_type } = elements;
         let table = match u16::try_from(self.tables.len()) {
             Ok(table) => table,
             Err(_) => return self.error(ErrorKind::StaticType, span, "too many arrays"),
@@ -284,17 +270,8 @@ impl<H: QueryHost> Lowering<'_, H> {
     }
 }
 
-pub(crate) fn literal_of(expr: &Expr) -> Option<Literal<'_>> {
-    match &expr.kind {
-        ExprKind::Number(value) => Some(Literal::Number(*value)),
-        ExprKind::Bool(value) => Some(Literal::Bool(*value)),
-        ExprKind::String(text) => Some(Literal::String(text)),
-        _ => None,
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PureQuery {
+pub(crate) enum PureQuery {
     InRange,
     ApproxEq,
     All,
@@ -302,7 +279,7 @@ enum PureQuery {
 }
 
 impl PureQuery {
-    fn lookup(name: &str) -> Option<Self> {
+    pub(crate) fn lookup(name: &str) -> Option<Self> {
         match name {
             "in_range" => Some(Self::InRange),
             "approx_eq" => Some(Self::ApproxEq),

@@ -1,37 +1,22 @@
 use alloc::boxed::Box;
 use alloc::format;
-use alloc::string::String;
 use alloc::vec::Vec;
+use core::ops::ControlFlow;
 
 use hashbrown::HashMap;
 
-use crate::compile::CompileOptions;
 use crate::diagnostic::{Diagnostic, ErrorKind, Span, Warning};
-use crate::ir::{Function, Op, Region, ValueData, ValueId};
+use crate::ir::{Function, Op, Region, ValueId};
 use crate::layout::VariableLayout;
-use crate::lower_call::literal_of;
+use crate::lower_call::PureQuery;
+use crate::lowering::{Lowered, Lowering, Temp};
 use crate::math::{BinaryFn, UnaryFn};
-use crate::query::{QueryBinding, QueryHost};
+use crate::query::{Argument, Literal, QueryHost};
+use crate::resource::ResourceSet;
 use crate::syntax::{
     BinaryOp, Body, Expr, ExprKind, Stmt, StmtKind, Syntax, UnaryOp, VariableSpace,
 };
-use crate::value::{Rate, ValueType};
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Lowered {
-    pub(crate) value: ValueId,
-    pub(crate) value_type: ValueType,
-    pub(crate) missing: Option<ValueId>,
-    pub(crate) binding: Option<QueryBinding>,
-    pub(crate) poisoned: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Temp {
-    pub(crate) value: ValueId,
-    pub(crate) value_type: ValueType,
-    pub(crate) missing: ValueId,
-}
+use crate::value::{Milestone, Rate, ValueType};
 
 pub(crate) struct LowerOutput {
     pub function: Function,
@@ -42,12 +27,14 @@ pub(crate) fn lower<H: QueryHost>(
     syntax: &Syntax,
     layout: &mut VariableLayout,
     host: &mut H,
-    options: &CompileOptions<'_>,
+    milestone: Milestone,
+    resources: Option<&ResourceSet>,
 ) -> Result<LowerOutput, Vec<Diagnostic>> {
     let mut lowering = Lowering {
         host,
         layout,
-        options,
+        milestone,
+        resources,
         values: Vec::new(),
         regions: alloc::vec![Region::default()],
         tables: Vec::new(),
@@ -87,131 +74,8 @@ pub(crate) fn lower<H: QueryHost>(
     })
 }
 
-pub(crate) struct Lowering<'a, H> {
-    pub(crate) host: &'a mut H,
-    pub(crate) layout: &'a mut VariableLayout,
-    pub(crate) options: &'a CompileOptions<'a>,
-    pub(crate) values: Vec<ValueData>,
-    pub(crate) regions: Vec<Region>,
-    pub(crate) tables: Vec<Vec<u64>>,
-    pub(crate) diagnostics: Vec<Diagnostic>,
-    pub(crate) warnings: Vec<Warning>,
-    pub(crate) temps: HashMap<Box<str>, Temp>,
-    pub(crate) coalesce_depth: u32,
-    pub(crate) miss_checks: u32,
-    pub(crate) output: Option<ValueType>,
-    pub(crate) terminated: bool,
-}
-
 impl<H: QueryHost> Lowering<'_, H> {
-    pub(crate) fn error(
-        &mut self,
-        kind: ErrorKind,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Lowered {
-        self.diagnostics.push(Diagnostic::new(kind, span, message));
-        let mut zero = self.number(0.0, span);
-        zero.poisoned = true;
-        zero
-    }
-
-    fn rate_of(&self, op: &Op) -> Rate {
-        op.operands()
-            .as_slice()
-            .iter()
-            .filter_map(|id| self.values.get(id.index()))
-            .map(|data| data.rate)
-            .max()
-            .unwrap_or(Rate::Constant)
-    }
-
-    pub(crate) fn push(
-        &mut self,
-        op: Op,
-        value_type: ValueType,
-        rate: Rate,
-        span: Span,
-    ) -> ValueId {
-        let id = ValueId(u32::try_from(self.values.len()).unwrap_or(u32::MAX));
-        self.values.push(ValueData {
-            op,
-            value_type,
-            rate,
-            span,
-        });
-        if let Some(region) = self.regions.last_mut() {
-            region.insts.push(id);
-        }
-        id
-    }
-
-    pub(crate) fn emit(&mut self, op: Op, value_type: ValueType, span: Span) -> ValueId {
-        let rate = self.rate_of(&op);
-        self.push(op, value_type, rate, span)
-    }
-
-    pub(crate) fn plain(&self, value: ValueId, value_type: ValueType) -> Lowered {
-        Lowered {
-            value,
-            value_type,
-            missing: None,
-            binding: None,
-            poisoned: false,
-        }
-    }
-
-    pub(crate) fn number(&mut self, value: f32, span: Span) -> Lowered {
-        let id = self.push(Op::Const(value), ValueType::Number, Rate::Constant, span);
-        self.plain(id, ValueType::Number)
-    }
-
-    pub(crate) fn constant_id(&mut self, value: f32) -> ValueId {
-        self.push(
-            Op::Const(value),
-            ValueType::Number,
-            Rate::Constant,
-            Span::default(),
-        )
-    }
-
-    pub(crate) fn zero_of(&mut self, value_type: ValueType) -> ValueId {
-        if value_type.is_bits() {
-            self.push(
-                Op::ConstBits(0),
-                value_type,
-                Rate::Constant,
-                Span::default(),
-            )
-        } else {
-            self.constant_id(0.0)
-        }
-    }
-
-    fn ret(&mut self, result: Lowered, span: Span) {
-        self.unify_output(result, span);
-        self.emit(Op::Return(result.value), result.value_type, span);
-        self.terminated = true;
-    }
-
-    fn unify_output(&mut self, result: Lowered, span: Span) {
-        if result.poisoned {
-            return;
-        }
-        match self.output {
-            None => self.output = Some(result.value_type),
-            Some(output) if output == result.value_type => {}
-            Some(_) => {
-                self.error(
-                    ErrorKind::StaticType,
-                    span,
-                    "the results of the expression have different types",
-                );
-            }
-        }
-    }
-
-    pub(crate) fn statements(&mut self, statements: &[Stmt]) {
+    fn statements(&mut self, statements: &[Stmt]) {
         for statement in statements {
             if self.terminated {
                 self.discarded(|this| this.statement(statement));
@@ -219,19 +83,6 @@ impl<H: QueryHost> Lowering<'_, H> {
                 self.statement(statement);
             }
         }
-    }
-
-    pub(crate) fn discarded(&mut self, lower: impl FnOnce(&mut Self)) {
-        let temps = self.temps.clone();
-        let terminated = self.terminated;
-        let output = self.output;
-        self.regions.push(Region::default());
-        self.terminated = false;
-        lower(self);
-        self.regions.pop();
-        self.temps = temps;
-        self.terminated = terminated;
-        self.output = output.or(self.output);
     }
 
     fn statement(&mut self, statement: &Stmt) {
@@ -270,7 +121,7 @@ impl<H: QueryHost> Lowering<'_, H> {
         }
     }
 
-    pub(crate) fn assign(&mut self, target: &Expr, value: &Expr, span: Span) {
+    fn assign(&mut self, target: &Expr, value: &Expr, span: Span) {
         match &target.kind {
             ExprKind::Variable {
                 space: VariableSpace::Variable,
@@ -366,7 +217,7 @@ impl<H: QueryHost> Lowering<'_, H> {
         }
     }
 
-    pub(crate) fn expr(&mut self, expr: &Expr) -> Lowered {
+    fn expr(&mut self, expr: &Expr) -> Lowered {
         let span = expr.span;
         match &expr.kind {
             ExprKind::Number(value) => self.number(*value, span),
@@ -421,7 +272,7 @@ impl<H: QueryHost> Lowering<'_, H> {
             ExprKind::Math { name, arguments } => self.math(name, arguments.as_deref(), span),
             ExprKind::Variable { space, path } => self.variable(*space, path, span),
             ExprKind::Resource { kind, name } => {
-                let Some(resources) = self.options.resources else {
+                let Some(resources) = self.resources else {
                     return self.error(
                         ErrorKind::Misplaced,
                         span,
@@ -451,27 +302,6 @@ impl<H: QueryHost> Lowering<'_, H> {
                 self.error(ErrorKind::Unsupported, span, "`->` is not supported")
             }
         }
-    }
-
-    pub(crate) fn poisoned_zero(&mut self, span: Span) -> Lowered {
-        let mut zero = self.number(0.0, span);
-        zero.poisoned = true;
-        zero
-    }
-
-    pub(crate) fn expect_number(&mut self, operand: Lowered, span: Span) -> Option<ValueId> {
-        if operand.poisoned {
-            return None;
-        }
-        if operand.value_type == ValueType::Number {
-            return Some(operand.value);
-        }
-        self.error(
-            ErrorKind::StaticType,
-            span,
-            "the operator takes numbers only",
-        );
-        None
     }
 
     fn binary(&mut self, op: BinaryOp, left_expr: &Expr, right_expr: &Expr, span: Span) -> Lowered {
@@ -564,30 +394,6 @@ impl<H: QueryHost> Lowering<'_, H> {
         self.plain(id, ValueType::Number)
     }
 
-    pub(crate) fn check_missing(&mut self, missing: ValueId, span: Span) {
-        let never = matches!(
-            self.values.get(missing.index()).map(|data| &data.op),
-            Some(Op::Const(value)) if value.to_bits() == 0
-        );
-        if self.coalesce_depth > 0 && !never {
-            self.miss_checks += 1;
-            self.emit(Op::MissOr(missing), ValueType::Number, span);
-        }
-    }
-
-    pub(crate) fn missing_value(&mut self, span: Span) -> Lowered {
-        let value = self.constant_id(0.0);
-        let missing = self.constant_id(1.0);
-        self.check_missing(missing, span);
-        Lowered {
-            value,
-            value_type: ValueType::Number,
-            missing: Some(missing),
-            binding: None,
-            poisoned: false,
-        }
-    }
-
     fn variable(&mut self, space: VariableSpace, path: &[Box<str>], span: Span) -> Lowered {
         match space {
             VariableSpace::Variable => {
@@ -656,5 +462,178 @@ impl<H: QueryHost> Lowering<'_, H> {
                 }
             }
         }
+    }
+
+    fn and(&mut self, left: &Expr, right: &Expr, span: Span) -> Lowered {
+        let condition = self.expr(left);
+        let Some(condition) = self.expect_number(condition, left.span) else {
+            return self.poisoned_zero(span);
+        };
+        self.branches(
+            condition,
+            span,
+            |this| {
+                let operand = this.expr(right);
+                let Some(operand) = this.expect_number(operand, right.span) else {
+                    return this.poisoned_zero(span);
+                };
+                let id = this.emit(Op::Unary(UnaryFn::Truthy, operand), ValueType::Number, span);
+                this.plain(id, ValueType::Number)
+            },
+            |this| this.number(0.0, span),
+        )
+    }
+
+    fn or(&mut self, left: &Expr, right: &Expr, span: Span) -> Lowered {
+        let condition = self.expr(left);
+        let Some(condition) = self.expect_number(condition, left.span) else {
+            return self.poisoned_zero(span);
+        };
+        self.branches(
+            condition,
+            span,
+            |this| this.number(1.0, span),
+            |this| {
+                let operand = this.expr(right);
+                let Some(operand) = this.expect_number(operand, right.span) else {
+                    return this.poisoned_zero(span);
+                };
+                let id = this.emit(Op::Unary(UnaryFn::Truthy, operand), ValueType::Number, span);
+                this.plain(id, ValueType::Number)
+            },
+        )
+    }
+
+    fn conditional(
+        &mut self,
+        condition: &Expr,
+        then: &Expr,
+        otherwise: Option<&Expr>,
+        span: Span,
+    ) -> Lowered {
+        let test = self.expr(condition);
+        let Some(test) = self.expect_number(test, condition.span) else {
+            return self.poisoned_zero(span);
+        };
+        self.branches(
+            test,
+            span,
+            |this| this.expr(then),
+            |this| match otherwise {
+                Some(otherwise) => this.expr(otherwise),
+                None => this.number(0.0, span),
+            },
+        )
+    }
+
+    fn coalesce(&mut self, left: &Expr, right: &Expr, span: Span) -> Lowered {
+        let outer = self.coalesce_depth > 0;
+        let saved = outer.then(|| self.emit(Op::MissTake, ValueType::Number, span));
+        let checks = self.miss_checks;
+        self.coalesce_depth += 1;
+        let value = self.expr(left);
+        self.coalesce_depth -= 1;
+        if value.value_type == ValueType::Resource && !value.poisoned {
+            return self.error(
+                ErrorKind::StaticType,
+                span,
+                "`??` does not apply to a resource",
+            );
+        }
+        if self.miss_checks == checks {
+            if let Some(saved) = saved
+                && let Some(region) = self.regions.last_mut()
+            {
+                region.insts.retain(|id| *id != saved);
+            }
+            self.discarded(|this| {
+                this.expr(right);
+            });
+            return value;
+        }
+        let missing = self.emit(Op::MissTake, ValueType::Number, span);
+        if let Some(saved) = saved {
+            self.emit(Op::MissOr(saved), ValueType::Number, span);
+        }
+        let mut chosen_left = value;
+        chosen_left.missing = None;
+        chosen_left.binding = None;
+        self.branches(missing, span, |this| this.expr(right), |_| chosen_left)
+    }
+
+    fn numbers(&mut self, arguments: &[Expr]) -> Option<Vec<ValueId>> {
+        let mut values = Vec::with_capacity(arguments.len());
+        for argument in arguments {
+            let lowered = self.expr(argument);
+            values.push(self.expect_number(lowered, argument.span)?);
+        }
+        Some(values)
+    }
+
+    fn query(
+        &mut self,
+        name: &str,
+        arguments: Option<&[Expr]>,
+        path: &[Box<str>],
+        span: Span,
+    ) -> Lowered {
+        if let Some(pure) = PureQuery::lookup(name) {
+            let arguments = arguments.unwrap_or_default();
+            if let ControlFlow::Break(refused) =
+                self.pure_query_check(pure, name, arguments.len(), path, span)
+            {
+                return refused;
+            }
+            let Some(values) = self.numbers(arguments) else {
+                return self.poisoned_zero(span);
+            };
+            return self.pure_query_op(pure, &values, span);
+        }
+        let mut lowered_arguments = Vec::new();
+        for argument in arguments.unwrap_or_default() {
+            lowered_arguments.push(if let Some(literal) = literal_of(argument) {
+                Argument::Literal(literal)
+            } else {
+                self.expr(argument);
+                Argument::Dynamic
+            });
+        }
+        let given = arguments.map(|_| lowered_arguments.as_slice());
+        self.resolved_query(name, given, path, span)
+    }
+
+    fn math(&mut self, name: &str, arguments: Option<&[Expr]>, span: Span) -> Lowered {
+        let function = match self.math_callee(name, arguments.map(<[Expr]>::len), span) {
+            ControlFlow::Continue(function) => function,
+            ControlFlow::Break(done) => return done,
+        };
+        let Some(values) = self.numbers(arguments.unwrap_or_default()) else {
+            return self.poisoned_zero(span);
+        };
+        self.math_op(function, &values, span)
+    }
+
+    fn index(&mut self, array: &Expr, index: &Expr, span: Span) -> Lowered {
+        let ExprKind::Array(name) = &array.kind else {
+            return self.error(ErrorKind::StaticType, span, "only an array takes an index");
+        };
+        let elements = match self.array_elements(name, span) {
+            ControlFlow::Continue(elements) => elements,
+            ControlFlow::Break(refused) => return refused,
+        };
+        let index = self.expr(index);
+        let Some(index) = self.expect_number(index, span) else {
+            return self.poisoned_zero(span);
+        };
+        self.table_lookup(elements, index, span)
+    }
+}
+
+fn literal_of(expr: &Expr) -> Option<Literal<'_>> {
+    match &expr.kind {
+        ExprKind::Number(value) => Some(Literal::Number(*value)),
+        ExprKind::Bool(value) => Some(Literal::Bool(*value)),
+        ExprKind::String(text) => Some(Literal::String(text)),
+        _ => None,
     }
 }

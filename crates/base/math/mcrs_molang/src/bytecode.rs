@@ -206,4 +206,9 @@ impl Program {
     pub fn is_empty(&self) -> bool {
         self.code.is_empty()
     }
+
+    #[must_use]
+    pub fn accesses(&self) -> &Accesses {
+        &self.accesses
+    }
 }
