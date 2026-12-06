@@ -48,6 +48,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
+- `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers and the default checks
 - `mcrs_minecraft_core`: Directions and axes, bounding boxes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
