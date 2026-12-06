@@ -2,7 +2,8 @@ use std::mem;
 
 use bevy_ecs::resource::Resource;
 use bevy_tasks::ComputeTaskPool;
-use mcrs_engine_muxer::{EntityEvent, EntityId, SubjectEvent, TileDelta, TileDeltas, TileKey};
+use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent, TileDelta, TileDeltas};
+use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_replication::ReplicationData;
 use rustc_hash::FxHashMap;
 

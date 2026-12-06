@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-mcrs_engine_muxer.workspace = true
+mcrs_engine_tile_delta.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_player.workspace = true

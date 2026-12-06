@@ -46,7 +46,7 @@ impl EntityIdRanges {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_engine_muxer::EntityId;
+    use mcrs_minecraft_entity_key::EntityId;
 
     use super::*;
     use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;

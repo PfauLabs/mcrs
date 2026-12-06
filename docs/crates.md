@@ -242,6 +242,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_engine_link`: The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline or on a thread of its own
 - `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: tiles and tile streams for entities, version streams for chunks, and bytes encoded once and shared
 - `mcrs_engine_store`: The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link
+- `mcrs_engine_tile_delta`: The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer
 - `mcrs_minecraft_engine_block`: The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels
 - `mcrs_minecraft_engine_brain`: The AI stage of the mobs of a dimension world: the snapshot of the mob entities, the stage run per tile beside the entity pass, the decisions applied through the mob controls
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column streams, the light codec, hot tickets, the column tick exchange and heightmap upkeep

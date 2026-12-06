@@ -133,6 +133,7 @@ mcrs_minecraft_move_predict = { path = "crates/rules/entity/mcrs_minecraft_move_
 mcrs_engine_link = { path = "crates/engine/core/mcrs_engine_link" }
 mcrs_minecraft_replication = { path = "crates/engine/entity/mcrs_minecraft_replication" }
 mcrs_engine_muxer = { path = "crates/engine/core/mcrs_engine_muxer" }
+mcrs_engine_tile_delta = { path = "crates/engine/core/mcrs_engine_tile_delta" }
 mcrs_engine_cell = { path = "crates/engine/core/mcrs_engine_cell" }
 mcrs_engine_store = { path = "crates/engine/core/mcrs_engine_store" }
 mcrs_minecraft_region_disk = { path = "crates/engine/world/mcrs_minecraft_region_disk" }

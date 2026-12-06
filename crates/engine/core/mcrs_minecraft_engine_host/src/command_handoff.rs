@@ -1,11 +1,11 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use bevy_math::DVec3;
-use mcrs_engine_muxer::EntityId;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_core::{Look, LookAnchor};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_entity_key::EntityId;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SourceState {

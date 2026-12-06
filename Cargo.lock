@@ -4240,6 +4240,7 @@ name = "mcrs_engine_muxer"
 version = "0.5.8"
 dependencies = [
  "bytes",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_entity_key",
 ]
 
@@ -4251,6 +4252,14 @@ dependencies = [
  "mcrs_engine_link",
  "rustc-hash 2.1.1",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_engine_tile_delta"
+version = "0.5.8"
+dependencies = [
+ "bytes",
+ "mcrs_minecraft_entity_key",
 ]
 
 [[package]]
@@ -5318,6 +5327,7 @@ dependencies = [
  "flume",
  "mcrs_engine_link",
  "mcrs_engine_muxer",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_player",
  "mcrs_minecraft_engine_shared",
@@ -5361,7 +5371,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_tasks",
  "glam",
- "mcrs_engine_muxer",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity_motion",
@@ -5408,8 +5418,8 @@ dependencies = [
  "bevy_tasks",
  "bytes",
  "mcrs_engine_cell",
- "mcrs_engine_muxer",
  "mcrs_engine_store",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_block",
@@ -5521,7 +5531,6 @@ dependencies = [
  "bevy_tasks",
  "criterion",
  "glam",
- "mcrs_engine_muxer",
  "mcrs_minecraft_block",
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_damage",
@@ -5560,7 +5569,7 @@ dependencies = [
  "bevy_tasks",
  "bevy_time",
  "bytes",
- "mcrs_engine_muxer",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_core",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_dimension",
@@ -5711,9 +5720,10 @@ dependencies = [
  "bevy_tasks",
  "bytes",
  "derive_more",
- "mcrs_engine_muxer",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_engine_world",
+ "mcrs_minecraft_entity_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
@@ -7277,10 +7287,11 @@ version = "0.5.8"
 dependencies = [
  "bytes",
  "glam",
- "mcrs_engine_muxer",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_entity_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_profile",
@@ -7356,7 +7367,6 @@ dependencies = [
  "libc",
  "mcrs_command",
  "mcrs_engine_link",
- "mcrs_engine_muxer",
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_assets",
@@ -7863,7 +7873,7 @@ dependencies = [
  "bevy_ecs",
  "bevy_tasks",
  "glam",
- "mcrs_engine_muxer",
+ "mcrs_engine_tile_delta",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_item",

@@ -1,8 +1,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use bytes::{Bytes, BytesMut};
-use mcrs_engine_muxer::{EntityId, ViewerId};
+use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_entity::EntityTypeData;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSwingAnimation;
 use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
@@ -359,7 +360,7 @@ fn resend_missed(
 #[cfg(test)]
 mod tests {
     use glam::DVec3;
-    use mcrs_engine_muxer::ViewerBytes;
+    use mcrs_engine_tile_delta::ViewerBytes;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;

@@ -3,19 +3,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use std::num::NonZeroU32;
 
-use crate::entity_event::{EntityEvent, SubjectEvent};
-use crate::entity_id::ViewerId;
 use crate::planner::{BUDGET, SubscriptionChange, TileHeader};
-use crate::replication_codec::{BlobKind, Hold, ReplicationCodec};
 use crate::subscription::{LAYERS, layer_ranks};
-use crate::tier::Tier;
-use crate::tile_blob::TileBlob;
-use crate::tile_delta::{TileDelta, TileDeltas};
 use crate::tile_reach::{MAX_RANGE, Place, TileReach};
 use crate::tile_stream::TileStream;
 use crate::view::View;
 use crate::viewer::{Gain, HoldChange, Viewer};
-use crate::viewer_bytes::ViewerBytes;
+use mcrs_engine_tile_delta::{
+    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, Tier, TileBlob, TileDelta,
+    TileDeltas, ViewerBytes, ViewerId,
+};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::TileKey;
 
@@ -259,7 +256,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                 EntityEvent::Leave { .. } | EntityEvent::Despawn => stream
                     .range_of(subject)
                     .or_else(|| self.ranges.get(&subject).copied()),
-                EntityEvent::Move(_) | EntityEvent::Data(_) => stream.range_of(subject),
+                _ => stream.range_of(subject),
             };
             if let Some(range) = range {
                 match event {
@@ -290,7 +287,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                         touch.crossed.push(subject);
                     }
                     EntityEvent::Move(_) => touch.moved.push(subject),
-                    EntityEvent::Data(_) => {}
+                    _ => {}
                 }
                 continue;
             }
@@ -308,7 +305,7 @@ impl<C: ReplicationCodec> Muxer<C> {
                         self.homes.remove(&subject);
                     }
                 }
-                EntityEvent::Move(_) | EntityEvent::Data(_) => continue,
+                _ => continue,
             }
             crossed.push(subject);
         }
@@ -667,8 +664,8 @@ mod tests {
     use super::*;
     use bytes::Bytes;
 
-    use crate::tile_blob::SubjectRange;
     use crate::tile_radius::TileRadius;
+    use mcrs_engine_tile_delta::SubjectRange;
 
     #[derive(Default)]
     struct TextCodec {

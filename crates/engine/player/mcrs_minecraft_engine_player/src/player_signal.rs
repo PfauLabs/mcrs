@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageReader};
 use bevy_ecs::system::{Query, ResMut};
-use mcrs_engine_muxer::EntityEvent;
+use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_replication::{MobSignal, PlayerData};
 
 use mcrs_minecraft_engine_shared::{Replicated, TileEvents};

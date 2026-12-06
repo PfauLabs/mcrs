@@ -6,7 +6,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Query, Res, ResMut};
-use mcrs_engine_muxer::EntityEvent;
+use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::player::Player;
@@ -228,7 +228,7 @@ mod tests {
     use bevy_app::App;
     use bevy_ecs::change_detection::DetectChangesMut;
     use bevy_time::{TimePlugin, TimeUpdateStrategy};
-    use mcrs_engine_muxer::{EntityId, TileKey};
+    use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_replication::ReplicationData;
 
     use crate::dimension_change::DimensionChangeError;

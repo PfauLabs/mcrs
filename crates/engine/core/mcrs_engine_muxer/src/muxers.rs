@@ -1,12 +1,9 @@
 use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
-use crate::entity_id::{ViewerId, WorldId};
 use crate::muxer::Muxer;
-use crate::replication_codec::ReplicationCodec;
-use crate::tile_delta::TileDeltas;
 use crate::view::View;
-use crate::viewer_bytes::ViewerBytes;
+use mcrs_engine_tile_delta::{ReplicationCodec, TileDeltas, ViewerBytes, ViewerId, WorldId};
 
 #[non_exhaustive]
 pub enum MuxerInput<C: ReplicationCodec> {

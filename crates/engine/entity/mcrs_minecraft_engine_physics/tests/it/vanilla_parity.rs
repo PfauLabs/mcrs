@@ -1,7 +1,6 @@
 use bevy_ecs::entity::Entity;
-use mcrs_engine_muxer::EntityId;
 use mcrs_minecraft_engine_physics::TestScene;
-use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
 use mcrs_minecraft_physics::Tables;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;

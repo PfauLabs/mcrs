@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use mcrs_engine_muxer::{EntityId, ViewerId};
+use mcrs_engine_tile_delta::ViewerId;
+use mcrs_minecraft_entity_key::EntityId;
 
 #[derive(Debug, Default)]
 pub(crate) struct HoldSet {

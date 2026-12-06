@@ -3,7 +3,7 @@ use bevy_ecs::component::Component;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Changed, Or};
 use bevy_ecs::system::{Populated, ResMut};
-use mcrs_engine_muxer::EntityEvent;
+use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_pose::Pose;

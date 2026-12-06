@@ -51,12 +51,13 @@ const NO_STD_PACKAGES: [&str; 20] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 147] = [
+const NO_BEVY_PACKAGES: [&str; 148] = [
     "mcrs_command",
     "mcrs_engine_cell",
     "mcrs_engine_link",
     "mcrs_engine_muxer",
     "mcrs_engine_store",
+    "mcrs_engine_tile_delta",
     "mcrs_minecraft_anvil",
     "mcrs_minecraft_banner_pattern",
     "mcrs_minecraft_bedrock_protocol",

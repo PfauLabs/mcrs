@@ -5,13 +5,14 @@ use bevy_ecs::prelude::{
     Commands, DetectChanges, Entity, Has, Populated, Query, Ref, ResMut, With, Without,
 };
 use bytes::Bytes;
-use mcrs_engine_muxer::{EntityEvent, EntityId, TileKey, ViewerId};
+use mcrs_engine_tile_delta::{EntityEvent, ViewerId};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::entity::player::Player;
 use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::world::dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_replication::{AttributeState, PlayerData, PlayerSpawn, Pose};

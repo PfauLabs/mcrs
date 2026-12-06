@@ -1,5 +1,5 @@
 use bevy_ecs::component::Component;
-use mcrs_engine_muxer::{EntityId, TileKey};
+use mcrs_minecraft_entity_key::{EntityId, TileKey};
 use mcrs_minecraft_game_mode::GameMode;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]

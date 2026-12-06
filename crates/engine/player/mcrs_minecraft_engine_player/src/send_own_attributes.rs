@@ -4,7 +4,7 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::Changed;
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Local, Populated, Query, ResMut};
-use mcrs_engine_muxer::EntityEvent;
+use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_entity_attribute::attribute_keys::Attribute;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};

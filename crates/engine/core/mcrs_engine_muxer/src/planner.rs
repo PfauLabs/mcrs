@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::num::NonZeroU32;
 
 use crate::subscription::{LAYERS, LayerState, Subscription, layer_ranks};
-use crate::tier::Tier;
+use mcrs_engine_tile_delta::Tier;
 use mcrs_minecraft_entity_key::TileKey;
 
 const REACH: [f64; 3] = [32.0, 64.0, 128.0];

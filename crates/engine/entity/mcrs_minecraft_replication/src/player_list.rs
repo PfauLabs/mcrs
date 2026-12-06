@@ -3,7 +3,7 @@ use crate::list_packets::{
 };
 use bytes::Bytes;
 use glam::DVec3;
-use mcrs_engine_muxer::EntityId;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_protocol_game::player_list::PlayerListEntry;

@@ -4,7 +4,7 @@ use bevy_ecs::prelude::{Query, ResMut, Resource};
 use bevy_ecs::world::{FromWorld, Mut, World};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{Link, Placement};
-use mcrs_engine_muxer::{EntityEvent, TileDeltas, ViewerBytes};
+use mcrs_engine_tile_delta::{EntityEvent, TileDeltas, ViewerBytes};
 use mcrs_minecraft_engine_world::session::{
     PlayerSession, Session, SessionAnchors, SessionPlacement,
 };

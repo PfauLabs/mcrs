@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::tier::Tier;
+use mcrs_engine_tile_delta::Tier;
 
 pub(crate) const LAYERS: usize = 3;
 

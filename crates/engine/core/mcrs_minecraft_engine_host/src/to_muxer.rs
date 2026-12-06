@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
-use mcrs_engine_muxer::TileDeltas;
+use mcrs_engine_tile_delta::TileDeltas;
 use mcrs_minecraft_dimension::{Dimension as DimensionKey, DimensionType};
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_replication::ReplicationData;

@@ -2,7 +2,8 @@ use std::mem;
 
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
-use mcrs_engine_muxer::{ChunkStream, StreamNeed, ViewerId};
+use mcrs_engine_muxer::{ChunkStream, StreamNeed};
+use mcrs_engine_tile_delta::ViewerId;
 use mcrs_minecraft_engine_world::entity::player::chunk_view::{ChunkTrackingView, VIEW_MARGIN};
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_engine_world::world::lifecycle::ticket::MAX_SPAWNS_PER_TICK;

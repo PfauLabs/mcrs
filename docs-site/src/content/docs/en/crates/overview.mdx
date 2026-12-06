@@ -38,6 +38,7 @@ sources:
   - crates/engine/core/mcrs_engine_link/Cargo.toml
   - crates/engine/core/mcrs_engine_muxer/Cargo.toml
   - crates/engine/core/mcrs_engine_store/Cargo.toml
+  - crates/engine/core/mcrs_engine_tile_delta/Cargo.toml
   - crates/data/world/mcrs_minecraft_anvil/Cargo.toml
   - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
   - crates/data/variant/mcrs_minecraft_banner_pattern/Cargo.toml
@@ -472,6 +473,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_engine_link` | The link between two parts of the engine: owned messages in, owned messages out, with the far end placed inline or on a thread of its own | yes | - | - |
 | `mcrs_engine_muxer` | Fans the changes of a world out to its viewers: tiles and tile streams for entities, version streams for chunks, and bytes encoded once and shared | yes | - | - |
 | `mcrs_engine_store` | The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link | yes | - | - |
+| `mcrs_engine_tile_delta` | The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer | yes | - | - |
 | `mcrs_minecraft_chat_server` | The chat handling of the server as a plugin that a user can replace | - | - | - |
 | `mcrs_minecraft_command_engine` | The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world | - | - | - |
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension | yes | - | - |

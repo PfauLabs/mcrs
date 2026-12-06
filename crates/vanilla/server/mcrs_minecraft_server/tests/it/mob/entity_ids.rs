@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
 use bevy_ecs::entity::Entity;
-use mcrs_engine_muxer::EntityId;
 use mcrs_minecraft_engine_player::MinecraftEntity;
 use mcrs_minecraft_engine_world::entity_ids::{ENTITY_ID_RANGE_LEN, GlobalEntityId};
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_replication::wire_id;
 
 use crate::host_app::{self, PlayServer};

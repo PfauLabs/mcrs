@@ -3,7 +3,8 @@ use std::mem;
 
 use bevy_ecs::entity::Entity;
 use mcrs_engine_link::{Stage, Step};
-use mcrs_engine_muxer::{MuxerInput, Muxers, ViewerBytes};
+use mcrs_engine_muxer::{MuxerInput, Muxers};
+use mcrs_engine_tile_delta::ViewerBytes;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_replication::EntityCodec;
 use rustc_hash::FxHashSet;
@@ -122,12 +123,12 @@ mod tests {
     use bevy_tasks::block_on;
     use bytes::Bytes;
     use mcrs_engine_link::{Link, Placement};
-    use mcrs_engine_muxer::{
-        EntityEvent, EntityId, SubjectEvent, TileDelta, TileDeltas, TileRadius, View, ViewerId,
-        WorldId,
+    use mcrs_engine_muxer::{TileRadius, View};
+    use mcrs_engine_tile_delta::{
+        EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, WorldId,
     };
     use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
-    use mcrs_minecraft_entity_key::TileKey;
+    use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockUpdate;

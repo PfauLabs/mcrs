@@ -1,6 +1,6 @@
 use bytes::Bytes;
 
-use crate::entity_id::ViewerId;
+use mcrs_engine_tile_delta::ViewerId;
 
 const MAX_LOGGED_CHANGES: usize = 256;
 

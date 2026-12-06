@@ -18,11 +18,12 @@ use crate::swing_recipients::SwingRecipients;
 use crate::wire_id::wire_id;
 use bytes::{Bytes, BytesMut};
 use glam::DVec3;
-use mcrs_engine_muxer::{
-    BlobKind, EntityEvent, EntityId, Hold, ReplicationCodec, SubjectEvent, SubjectRange, Tier,
-    TileBlob, TileDelta, ViewerBytes, ViewerId,
+use mcrs_engine_tile_delta::{
+    BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, SubjectRange, Tier, TileBlob,
+    TileDelta, ViewerBytes, ViewerId,
 };
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
@@ -793,9 +794,9 @@ fn add_player(id: VarInt, uuid: Uuid, base: &DeltaBase) -> Result<Bytes> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_engine_muxer::TileKey;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity::EntityTypeData;
+    use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_protocol_game::ByteAngle;
     use mcrs_minecraft_protocol_game::ProtoStack;
     use mcrs_minecraft_protocol_game::clientbound::{

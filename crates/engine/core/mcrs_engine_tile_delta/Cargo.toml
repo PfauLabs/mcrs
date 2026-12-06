@@ -1,0 +1,15 @@
+[package]
+name = "mcrs_engine_tile_delta"
+description = "The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_entity_key.workspace = true
+bytes.workspace = true

@@ -6,7 +6,6 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
-use mcrs_engine_muxer::EntityId;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_damage::HitOutcome;
@@ -32,8 +31,7 @@ use mcrs_minecraft_engine_physics::mob_vitals;
 use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
 use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_physics::MoveInput;
 use mcrs_minecraft_physics::Steering;
 

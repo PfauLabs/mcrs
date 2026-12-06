@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
-use crate::entity_id::ViewerId;
 use crate::subscription::layer_ranks;
-use crate::tier::Tier;
+use mcrs_engine_tile_delta::{Tier, ViewerId};
 use mcrs_minecraft_entity_key::EntityId;
 
 #[derive(Debug, Default)]

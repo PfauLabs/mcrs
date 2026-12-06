@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 
 use bytes::{Bytes, BytesMut};
-use mcrs_engine_muxer::Tier;
+use mcrs_engine_tile_delta::Tier;
 use mcrs_minecraft_protocol::{Result, VarInt};
 
 use crate::delta_base::{DeltaBase, Path, Pose, Waypoint};

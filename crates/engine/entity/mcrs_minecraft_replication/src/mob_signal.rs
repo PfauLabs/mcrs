@@ -1,5 +1,5 @@
 use bytes::Bytes;
-use mcrs_engine_muxer::EntityId;
+use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSwingAnimation,

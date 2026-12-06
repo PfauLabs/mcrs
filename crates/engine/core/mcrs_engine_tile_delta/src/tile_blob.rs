@@ -17,7 +17,7 @@ pub struct SubjectRange {
 }
 
 impl TileBlob {
-    pub(crate) fn append_kept(&self, chunks: &mut Vec<Bytes>, keep: impl Fn(EntityId) -> bool) {
+    pub fn append_kept(&self, chunks: &mut Vec<Bytes>, keep: impl Fn(EntityId) -> bool) {
         let len = self.bytes.len();
         let mut checked = 0;
         let mut run: Option<Range<usize>> = None;

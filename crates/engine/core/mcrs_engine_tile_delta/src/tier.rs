@@ -14,17 +14,17 @@ impl Tier {
     }
 
     #[must_use]
-    pub(crate) fn interval(self) -> u64 {
+    pub fn interval(self) -> u64 {
         Self::INTERVALS.get(self.index()).copied().unwrap_or(1)
     }
 
     #[must_use]
-    pub(crate) fn lowered(self, steps: u8) -> Self {
+    pub fn lowered(self, steps: u8) -> Self {
         Self(self.0.saturating_add(steps).min(Self::FARTHEST.0))
     }
 
     #[must_use]
-    pub(crate) fn raised(self) -> Self {
+    pub fn raised(self) -> Self {
         Self(self.0.saturating_sub(1))
     }
 }
