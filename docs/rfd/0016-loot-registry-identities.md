@@ -176,11 +176,11 @@ The type names stay, except the name of determination 6. Only the module path ch
 |-|-|
 | `mcrs_minecraft_item` | `component/nbt_wire.rs` 12, `component/common.rs` 21 and 22, `harness/encoding/nbt_wire.rs` 7 |
 | `mcrs_minecraft_worldgen_structure_place` | `template_piece.rs` 31 and 53, `canvas.rs` 264 and 295 |
-| `mcrs_minecraft_loot_table`, `src` | `loot_tables.rs` 4, `baker.rs` 7, `roll_error.rs` 3, `keyed_seed.rs` 1, `loot_table_file.rs` 20, `modifier_bake.rs` 9 and 66, `modifier_file.rs` 32 |
+| `mcrs_minecraft_loot_table`, `src` | `loot_tables.rs` 4, `baker.rs` 13 and 572, `roll_error.rs` 3, `keyed_seed.rs` 1, `loot_table_file.rs` 37 and 43 |
 | `mcrs_minecraft_loot_table`, `tests/it` | `fixture.rs` 16, `item_modifiers.rs` 16, `loot_tables.rs` 400 |
-| `mcrs_minecraft_loot_condition` | `int_provider_file.rs` 20, `float_provider_file.rs` 22, `provider_baker.rs` 3, `condition_baker.rs` 9, `condition_file.rs` 5 and 33 |
+| `mcrs_minecraft_loot_condition` | `condition_baker.rs` 12, `condition_file.rs` 31, 145 and 230 |
 
-`modifier_bake.rs` line 66 changes only for the new name of determination 6.
+`baker.rs` line 572 changes only for the new name of determination 6.
 
 New `pub` items that a person writes: none. Removed `pub` items: the three structs and their
 fields, and the three inline modules.
