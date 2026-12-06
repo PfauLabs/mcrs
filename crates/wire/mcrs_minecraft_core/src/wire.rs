@@ -1,6 +1,9 @@
 use std::io::Write;
 
-use mcrs_minecraft_wire::{Bounded, Context, Decode, Encode, ErrorKind, Result, VarInt};
+use mcrs_minecraft_resource::ResolveError;
+use mcrs_minecraft_wire::{
+    Bounded, Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireNames,
+};
 
 use crate::codec::{BoundedString, CompactList};
 use crate::{BlockStateNumber, Direction};
@@ -67,5 +70,20 @@ impl Decode<'_> for Direction {
                 return Err(ErrorKind::UnknownTag { ty, tag }.into());
             }
         })
+    }
+}
+
+impl<T: FromWire> FromWire for CompactList<T> {
+    type Wire = CompactList<T::Wire>;
+
+    fn from_wire<C: WireNames>(
+        wire: Self::Wire,
+        ctx: &C,
+    ) -> std::result::Result<Self, ResolveError> {
+        Vec::from_wire(wire.0, ctx).map(CompactList)
+    }
+
+    fn to_wire<C: WireNames>(&self, ctx: &C) -> std::result::Result<Self::Wire, ResolveError> {
+        self.0.to_wire(ctx).map(CompactList)
     }
 }

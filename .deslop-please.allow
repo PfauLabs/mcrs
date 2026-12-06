@@ -36,7 +36,6 @@ module-cycle mcrs_minecraft_predicate::baked_location_predicate,mcrs_minecraft_p
 module-cycle mcrs_minecraft_predicate::entity_predicate,mcrs_minecraft_predicate::player_predicate,mcrs_minecraft_predicate::type_specific_predicate
 module-cycle mcrs_minecraft_registries::declaration,mcrs_minecraft_registries::registries
 module-cycle mcrs_minecraft_registries::load,mcrs_minecraft_registries::tag_file
-module-cycle mcrs_minecraft_registries::refs,mcrs_minecraft_registries::registry,mcrs_minecraft_registries::tags,mcrs_minecraft_registries::wire
 module-cycle mcrs_minecraft_simulation::behaviour,mcrs_minecraft_simulation::chain,mcrs_minecraft_simulation::cx,mcrs_minecraft_simulation::overlay,mcrs_minecraft_simulation::random_tick,mcrs_minecraft_simulation::shard,mcrs_minecraft_simulation::ticking_positions,mcrs_minecraft_simulation::tile_task
 module-cycle mcrs_minecraft_vanilla_command::execute,mcrs_minecraft_vanilla_command::execute_view
 module-cycle mcrs_minecraft_vanilla_worldgen::generation_dispatch,mcrs_minecraft_vanilla_worldgen::generation_stage
@@ -85,7 +84,6 @@ wide-directory crates/data/protocol/mcrs_minecraft_bedrock_protocol_game/src/
 wide-directory crates/data/protocol/mcrs_minecraft_protocol_game/src/
 wide-directory crates/data/registry/mcrs_minecraft_game_registries/src/
 wide-directory crates/data/registry/mcrs_minecraft_keys/src/
-wide-directory crates/data/registry/mcrs_minecraft_registries/src/
 wide-directory crates/data/variant/mcrs_minecraft_predicate/src/
 wide-directory crates/data/world/mcrs_minecraft_anvil/src/
 wide-directory crates/data/world/mcrs_minecraft_environment/src/

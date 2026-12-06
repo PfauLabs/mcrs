@@ -1,17 +1,13 @@
-use std::fmt;
 use std::io::Write;
-use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_core::Bounded;
-use mcrs_minecraft_core::codec::CompactList;
-use mcrs_minecraft_resource::{Id, Registered, ResourceLocationBuf, TagKeyBuf};
-use mcrs_minecraft_static_registry::{decode_registry_id, encode_registry_id};
-use mcrs_minecraft_wire::{Context, Decode, Encode, ErrorKind, Result, VarInt};
+use mcrs_minecraft_resource::{Id, Registered, ResolveError, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_wire::{
+    Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireId, WireNames,
+};
 
-use crate::Namer;
-use crate::refs::{Checked, Named, Ref, Refs, ResolveError, Resolved, Resolver};
+use crate::refs::{Checked, Named, Ref, Refs, Resolved};
 use crate::static_key::StaticEntry;
 use crate::tags::IdSet;
 
@@ -29,86 +25,10 @@ impl Refs for Wire {
     }
 }
 
-#[derive_where(Clone, Copy, PartialEq, Eq, Hash)]
-pub struct WireId<R> {
-    number: u16,
-    registry: PhantomData<fn() -> R>,
-}
-
-impl<R> WireId<R> {
-    pub const fn new(number: u16) -> Self {
-        WireId {
-            number,
-            registry: PhantomData,
-        }
-    }
-
-    pub const fn number(self) -> u16 {
-        self.number
-    }
-}
-
-impl<R> From<Id<R>> for WireId<R> {
-    fn from(id: Id<R>) -> Self {
-        WireId::new(id.number())
-    }
-}
-
-impl<R> fmt::Debug for WireId<R> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "#{}", self.number)
-    }
-}
-
 #[derive_where(Clone, PartialEq, Eq, Debug)]
 pub enum WireSet<R> {
     Tag(TagKeyBuf<R>),
     List(Box<[WireId<R>]>),
-}
-
-pub trait BlockStates {
-    fn block_state(
-        &self,
-        id: u16,
-    ) -> Result<(ResourceLocationBuf, Vec<(String, String)>), ResolveError>;
-
-    fn block_state_id(
-        &self,
-        block: &ResourceLocationBuf,
-        properties: &[(&str, &str)],
-    ) -> Result<u16, ResolveError>;
-}
-
-pub trait WireNames: Resolver + Namer + BlockStates {}
-
-impl<C: Resolver + Namer + BlockStates> WireNames for C {}
-
-pub trait FromWire: Sized {
-    type Wire;
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError>;
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError>;
-}
-
-impl<R: Registered> FromWire for Id<R> {
-    type Wire = WireId<R>;
-
-    fn from_wire<C: WireNames>(wire: WireId<R>, ctx: &C) -> Result<Self, ResolveError> {
-        Id::checked(wire.number, usize::from(u16::MAX) + 1)
-            .filter(|&id| ctx.name(id).is_some())
-            .ok_or_else(|| {
-                ResolveError::new(format!(
-                    "registry {} has no id {}",
-                    R::REGISTRY,
-                    wire.number
-                ))
-            })
-    }
-
-    fn to_wire<C: WireNames>(&self, _: &C) -> Result<WireId<R>, ResolveError> {
-        Ok((*self).into())
-    }
 }
 
 impl<R: Registered> FromWire for IdSet<R> {
@@ -155,129 +75,6 @@ impl<R: Registered, V: FromWire<Wire: Clone>> FromWire for Ref<Resolved, R, V> {
     }
 }
 
-impl<T: FromWire> FromWire for Option<T> {
-    type Wire = Option<T::Wire>;
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError> {
-        wire.map(|value| T::from_wire(value, ctx)).transpose()
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
-        self.as_ref().map(|value| value.to_wire(ctx)).transpose()
-    }
-}
-
-impl<T: FromWire> FromWire for Vec<T> {
-    type Wire = Vec<T::Wire>;
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError> {
-        wire.into_iter()
-            .enumerate()
-            .map(|(at, value)| T::from_wire(value, ctx).map_err(|e| e.at_index(at)))
-            .collect()
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
-        slice_to_wire(self, ctx)
-    }
-}
-
-fn slice_to_wire<T: FromWire, C: WireNames>(
-    values: &[T],
-    ctx: &C,
-) -> Result<Vec<T::Wire>, ResolveError> {
-    values
-        .iter()
-        .enumerate()
-        .map(|(at, value)| value.to_wire(ctx).map_err(|e| e.at_index(at)))
-        .collect()
-}
-
-impl<T: FromWire, const N: usize> FromWire for [T; N] {
-    type Wire = [T::Wire; N];
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError> {
-        let values: Vec<T> = Vec::from_wire(wire.into(), ctx)?;
-        values
-            .try_into()
-            .map_err(|_| ResolveError::new(format!("expected {N} values")))
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
-        slice_to_wire(self, ctx)?
-            .try_into()
-            .map_err(|_| ResolveError::new(format!("expected {N} values")))
-    }
-}
-
-impl<T: FromWire, const MAX: usize> FromWire for Bounded<T, MAX> {
-    type Wire = Bounded<T::Wire, MAX>;
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError> {
-        T::from_wire(wire.0, ctx).map(Bounded)
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
-        self.0.to_wire(ctx).map(Bounded)
-    }
-}
-
-impl<T: FromWire> FromWire for CompactList<T> {
-    type Wire = CompactList<T::Wire>;
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError> {
-        Vec::from_wire(wire.0, ctx).map(CompactList)
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
-        self.0.to_wire(ctx).map(CompactList)
-    }
-}
-
-impl<T: FromWire> FromWire for Box<T> {
-    type Wire = Box<T::Wire>;
-
-    fn from_wire<C: WireNames>(wire: Self::Wire, ctx: &C) -> Result<Self, ResolveError> {
-        T::from_wire(*wire, ctx).map(Box::new)
-    }
-
-    fn to_wire<C: WireNames>(&self, ctx: &C) -> Result<Self::Wire, ResolveError> {
-        (**self).to_wire(ctx).map(Box::new)
-    }
-}
-
-#[macro_export]
-macro_rules! wire_as_named {
-    (impl<$param:ident: $bound:path> $value:ty) => {
-        $crate::wire_as_named!(@impl [$param: $bound] $value);
-    };
-    ($value:ty) => {
-        $crate::wire_as_named!(@impl [] $value);
-    };
-    (@impl [$($generics:tt)*] $value:ty) => {
-        impl<$($generics)*> $crate::FromWire for $value
-        where
-            $value: $crate::Resolve,
-        {
-            type Wire = <$value as $crate::Resolve>::Named;
-
-            fn from_wire<C: $crate::WireNames>(
-                wire: Self::Wire,
-                ctx: &C,
-            ) -> ::core::result::Result<Self, $crate::ResolveError> {
-                <$value as $crate::Resolve>::resolve(wire, ctx)
-            }
-
-            fn to_wire<C: $crate::WireNames>(
-                &self,
-                ctx: &C,
-            ) -> ::core::result::Result<Self::Wire, $crate::ResolveError> {
-                <$value as $crate::Resolve>::name(self, ctx)
-            }
-        }
-    };
-}
-
 pub fn encode_holder_id(reference: Option<u16>, w: impl Write) -> Result<()> {
     VarInt(reference.map_or(0, |id| i32::from(id).saturating_add(1))).encode(w)
 }
@@ -291,18 +88,6 @@ pub fn decode_holder_id(r: &mut &[u8]) -> Result<Option<u16>> {
         .and_then(|id| u16::try_from(id).ok())
         .map(Some)
         .with_context(|| format!("holder id {raw} is outside 0..=65536"))
-}
-
-impl<R> Encode for WireId<R> {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        encode_registry_id(self.number, w)
-    }
-}
-
-impl<R> Decode<'_> for WireId<R> {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        decode_registry_id(r).map(WireId::new)
-    }
 }
 
 impl<R: Registered, V: Encode> Encode for Ref<Wire, R, V> {

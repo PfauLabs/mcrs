@@ -4,9 +4,12 @@ use std::ops::{Deref, DerefMut};
 use std::str::FromStr;
 use std::{fmt, ops};
 
+use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver};
+use mcrs_minecraft_wire::wire_as_named;
 use serde::de::Visitor;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
+use crate::text_types::{Naming, Resolving};
 use crate::{
     ContentField, DataSource, ItemHover, ScoreboardValueContent, TextContent, TextMap, TextNode,
     TextSerde, TextTypes, TranslateArg,
@@ -288,3 +291,26 @@ impl<I: TextTypes> From<&'static str> for Text<I> {
         Text::text(value)
     }
 }
+
+impl<I> Resolve for Text<I>
+where
+    I: TextTypes + Resolve<Named: Clone>,
+    I::Named: TextTypes<
+            EntityKey = <I::EntityKey as Resolve>::Named,
+            Dialog = <I::Dialog as Resolve>::Named,
+        >,
+    I::EntityKey: Resolve<Named: Clone>,
+    I::Dialog: Resolve<Named: Clone>,
+{
+    type Named = Text<I::Named>;
+
+    fn resolve<C: Resolver>(named: Text<I::Named>, ctx: &C) -> Result<Self, ResolveError> {
+        named.map(&Resolving(ctx))
+    }
+
+    fn name<C: Namer>(&self, names: &C) -> Result<Text<I::Named>, ResolveError> {
+        self.map(&Naming(names))
+    }
+}
+
+wire_as_named!(impl<I: TextTypes> Text<I>);

@@ -1,9 +1,11 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
+use mcrs_minecraft_wire::wire_as_named;
 use std::borrow::Cow;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
+use crate::text_types::{Naming, Resolving};
 use crate::{
     ClickEvent, Color, DeclaredStyle, GlyphFont, HoverEvent, TextMap, TextSerde, TextTypes,
 };
@@ -213,6 +215,33 @@ impl<A: TextTypes, T> Style<A, T> {
         })
     }
 }
+
+impl<I, T> Resolve for Style<I, T>
+where
+    I: TextTypes + Resolve<Named: Clone>,
+    I::Named: TextTypes<
+            EntityKey = <I::EntityKey as Resolve>::Named,
+            Dialog = <I::Dialog as Resolve>::Named,
+        >,
+    I::EntityKey: Resolve<Named: Clone>,
+    I::Dialog: Resolve<Named: Clone>,
+    T: Resolve<Named: Clone>,
+{
+    type Named = Style<I::Named, T::Named>;
+
+    fn resolve<C: Resolver>(
+        named: Style<I::Named, T::Named>,
+        ctx: &C,
+    ) -> Result<Self, ResolveError> {
+        named.map(&Resolving(ctx), |child| T::resolve(child.clone(), ctx))
+    }
+
+    fn name<C: Namer>(&self, names: &C) -> Result<Style<I::Named, T::Named>, ResolveError> {
+        self.map(&Naming(names), |child| child.name(names))
+    }
+}
+
+wire_as_named!(impl<I: TextTypes, T> Style<I, T>);
 
 #[cfg(test)]
 mod tests {

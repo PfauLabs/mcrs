@@ -15,9 +15,10 @@ serde = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 mcrs_voxel = { workspace = true, optional = true }
 mcrs_minecraft_resource = { workspace = true, optional = true }
+derive-where = { workspace = true, optional = true }
 
 [features]
-resource = ["dep:mcrs_minecraft_resource"]
+resource = ["dep:mcrs_minecraft_resource", "dep:derive-where"]
 voxel = ["dep:mcrs_voxel"]
 
 [dev-dependencies]

@@ -1,4 +1,5 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
+use mcrs_minecraft_wire::wire_as_named;
 use std::borrow::Cow;
 
 use mcrs_minecraft_core::codec::int_value;
@@ -6,6 +7,7 @@ use mcrs_minecraft_nbt::tag::NbtTag;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
 use crate::tagged_compound::{tagged_compound, variant};
+use crate::text_types::{Naming, Resolving};
 use crate::{ItemHover, TextMap, TextSerde, TextTypes};
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -330,3 +332,26 @@ impl<A: TextTypes> ClickEvent<A> {
         })
     }
 }
+
+impl<I> Resolve for ClickEvent<I>
+where
+    I: TextTypes + Resolve<Named: Clone>,
+    I::Named: TextTypes<
+            EntityKey = <I::EntityKey as Resolve>::Named,
+            Dialog = <I::Dialog as Resolve>::Named,
+        >,
+    I::EntityKey: Resolve<Named: Clone>,
+    I::Dialog: Resolve<Named: Clone>,
+{
+    type Named = ClickEvent<I::Named>;
+
+    fn resolve<C: Resolver>(named: ClickEvent<I::Named>, ctx: &C) -> Result<Self, ResolveError> {
+        named.map(&Resolving(ctx))
+    }
+
+    fn name<C: Namer>(&self, names: &C) -> Result<ClickEvent<I::Named>, ResolveError> {
+        self.map(&Naming(names))
+    }
+}
+
+wire_as_named!(impl<I: TextTypes> ClickEvent<I>);

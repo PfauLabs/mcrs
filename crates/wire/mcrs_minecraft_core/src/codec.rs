@@ -3,6 +3,7 @@ use std::fmt;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_nbt::{from_tag, nbt_int_array};
+use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver};
 use serde::de::{DeserializeOwned, Error as _, IgnoredAny, MapAccess, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 
@@ -117,6 +118,18 @@ impl<T> Default for CompactList<T> {
 impl<T> CompactList<T> {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+}
+
+impl<T: Resolve> Resolve for CompactList<T> {
+    type Named = CompactList<T::Named>;
+
+    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
+        Vec::resolve(named.0, ctx).map(CompactList)
+    }
+
+    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
+        self.0.name(names).map(CompactList)
     }
 }
 

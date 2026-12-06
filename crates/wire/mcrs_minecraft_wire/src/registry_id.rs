@@ -1,7 +1,6 @@
-use std::format;
 use std::io::Write;
 
-use mcrs_minecraft_wire::{Context, Decode, Encode, Result, VarInt};
+use crate::{Context, Decode, Encode, Result, VarInt};
 
 pub fn encode_registry_id(id: u16, w: impl Write) -> Result<()> {
     VarInt(i32::from(id)).encode(w)

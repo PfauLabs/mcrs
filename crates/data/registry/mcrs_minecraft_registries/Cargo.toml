@@ -21,8 +21,7 @@ mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_registries_derive.workspace = true
 mcrs_minecraft_static_registry = { workspace = true, features = ["std"] }
-mcrs_minecraft_text.workspace = true
-mcrs_minecraft_wire.workspace = true
+mcrs_minecraft_wire = { workspace = true, features = ["resource"] }
 serde.workspace = true
 
 [dev-dependencies]

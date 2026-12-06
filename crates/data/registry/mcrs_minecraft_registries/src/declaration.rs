@@ -2,13 +2,12 @@ use std::any::{Any, type_name};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use mcrs_minecraft_datapack::{PackFiles, read_json};
+use mcrs_minecraft_datapack::{JsonError, PackFiles, read_json};
 use mcrs_minecraft_nbt::tag::NbtTag;
-use mcrs_minecraft_resource::{Registered, ResourceLocationBuf};
+use mcrs_minecraft_resource::{Registered, Resolve, ResolveError, ResourceLocationBuf};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::refs::{Resolve, ResolveError};
 use crate::registries::{Erased, Kind, Registries, Stage};
 use crate::registry::{DataValue, Names, Registry};
 
@@ -28,16 +27,24 @@ impl<'f> Source<'f> {
     }
 }
 
+fn json_error(error: JsonError) -> ResolveError {
+    let resolved = ResolveError::new(error.message);
+    match error.field {
+        Some(field) => resolved.at(field),
+        None => resolved,
+    }
+}
+
 fn decode<T: Resolve<Named: DeserializeOwned + 'static>>(
     source: Source<'_>,
     registries: &Registries,
 ) -> Result<T, ResolveError> {
     let named = match source {
-        Source::File { bytes, .. } => read_json::<T::Named>(bytes).map_err(ResolveError::json)?,
+        Source::File { bytes, .. } => read_json::<T::Named>(bytes).map_err(json_error)?,
         Source::Value(value) => *value.downcast::<T::Named>().map_err(|_| {
             ResolveError::new(format!("the value is not a {}", type_name::<T::Named>()))
         })?,
-        Source::Known(bytes) => read_json::<T::Named>(&bytes).map_err(ResolveError::json)?,
+        Source::Known(bytes) => read_json::<T::Named>(&bytes).map_err(json_error)?,
         Source::Sent(tag) => mcrs_minecraft_nbt::from_tag(tag.clone())
             .map_err(|error| ResolveError::new(error.to_string()))?,
     };

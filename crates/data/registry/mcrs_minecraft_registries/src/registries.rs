@@ -4,12 +4,11 @@ use std::sync::Arc;
 
 use mcrs_minecraft_datapack::{KnownPack, PackStack, StackedPack};
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryValue, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagId,
-    TagKeyBuf,
+    Id, MissingRef, Namer, Registered, RegistryValue, ResolveError, Resolver, ResourceKeyBuf,
+    ResourceLocation, ResourceLocationBuf, TagId, TagKeyBuf,
 };
 
 use crate::declaration::Codec;
-use crate::refs::{MissingRef, Namer, ResolveError, Resolver};
 use crate::registry::{Entries, Names, Registry};
 use crate::tags::{TagTable, Tags};
 

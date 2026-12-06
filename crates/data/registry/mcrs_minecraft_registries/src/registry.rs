@@ -5,11 +5,9 @@ use std::sync::Arc;
 use derive_where::derive_where;
 use mcrs_minecraft_datapack::PackIndex;
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryValue, ResourceLocation, ResourceLocationBuf,
+    Id, Registered, RegistryValue, Resolve, ResourceLocation, ResourceLocationBuf,
 };
 use serde::de::DeserializeOwned;
-
-use crate::refs::Resolve;
 
 pub(crate) const MAX_ENTRIES: usize = u16::MAX as usize + 1;
 

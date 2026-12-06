@@ -3,10 +3,11 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_datapack::JsonError;
 use mcrs_minecraft_resource::{
-    Id, Registered, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf,
+    Id, Namer, Registered, Resolve, ResolveError, Resolver, ResourceKeyBuf, ResourceLocationBuf,
+    TagKeyBuf,
 };
+use mcrs_minecraft_wire::FromWire;
 use serde::de::value::{
     BoolDeserializer, F64Deserializer, I64Deserializer, MapAccessDeserializer,
     SeqAccessDeserializer, U64Deserializer,
@@ -16,7 +17,6 @@ use serde::ser::{Serialize, SerializeSeq, Serializer};
 
 use crate::static_key::StaticEntry;
 use crate::tags::IdSet;
-use crate::wire::FromWire;
 
 pub trait Inline: Clone + fmt::Debug + PartialEq + Send + Sync + 'static {}
 
@@ -204,130 +204,6 @@ impl<'de, R: Registered, V: Deserialize<'de>> Deserialize<'de> for Ref<Named, R,
     }
 }
 
-pub trait Resolver {
-    fn id<R: Registered>(&self, key: &ResourceKeyBuf<R>) -> Result<Id<R>, ResolveError>;
-
-    fn tag<R: Registered>(&self, tag: &TagKeyBuf<R>) -> Result<TagId<R>, ResolveError>;
-}
-
-pub trait Namer {
-    fn name<R: Registered>(&self, id: Id<R>) -> Option<&ResourceLocationBuf>;
-
-    fn tag_name<R: Registered>(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf>;
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolveError {
-    path: String,
-    message: String,
-    missing: Option<Box<MissingRef>>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct MissingRef {
-    pub(crate) registry: ResourceLocationBuf,
-    pub(crate) name: ResourceLocationBuf,
-    pub(crate) tag: bool,
-}
-
-impl ResolveError {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self {
-            path: String::new(),
-            message: message.into(),
-            missing: None,
-        }
-    }
-
-    pub(crate) fn missing(missing: MissingRef, message: String) -> Self {
-        Self {
-            missing: Some(Box::new(missing)),
-            ..Self::new(message)
-        }
-    }
-
-    pub(crate) fn json(error: JsonError) -> Self {
-        Self {
-            path: error.field.unwrap_or_default(),
-            ..Self::new(error.message)
-        }
-    }
-
-    pub(crate) fn missing_ref(&self) -> Option<&MissingRef> {
-        self.missing.as_deref()
-    }
-
-    pub fn at(self, field: impl fmt::Display) -> Self {
-        self.prefixed(field.to_string())
-    }
-
-    pub fn at_index(self, index: usize) -> Self {
-        self.prefixed(format!("[{index}]"))
-    }
-
-    fn prefixed(mut self, segment: String) -> Self {
-        self.path = if self.path.is_empty() || self.path.starts_with('[') {
-            segment + &self.path
-        } else {
-            format!("{segment}.{}", self.path)
-        };
-        self
-    }
-
-    pub fn path(&self) -> Option<&str> {
-        (!self.path.is_empty()).then_some(self.path.as_str())
-    }
-
-    pub fn message(&self) -> &str {
-        &self.message
-    }
-}
-
-impl fmt::Display for ResolveError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.path.is_empty() {
-            f.write_str(&self.message)
-        } else {
-            write!(f, "{}: {}", self.path, self.message)
-        }
-    }
-}
-
-impl std::error::Error for ResolveError {}
-
-impl From<String> for ResolveError {
-    fn from(message: String) -> Self {
-        Self::new(message)
-    }
-}
-
-pub trait Resolve: Sized {
-    type Named;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError>;
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError>;
-}
-
-fn unnamed<R>(id: Id<R>) -> ResolveError {
-    ResolveError::new(format!("no entry is numbered {}", id.number()))
-}
-
-impl<R: Registered> Resolve for Id<R> {
-    type Named = ResourceKeyBuf<R>;
-
-    fn resolve<C: Resolver>(named: ResourceKeyBuf<R>, ctx: &C) -> Result<Self, ResolveError> {
-        ctx.id(&named)
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<ResourceKeyBuf<R>, ResolveError> {
-        names
-            .name(*self)
-            .map(|name| ResourceKeyBuf::from_location(name.clone()))
-            .ok_or_else(|| unnamed(*self))
-    }
-}
-
 impl<R: Registered> Resolve for IdSet<R> {
     type Named = KeySet<R>;
 
@@ -375,117 +251,6 @@ impl<R: Registered, V: Resolve<Named: Clone>> Resolve for Ref<Resolved, R, V> {
             Ref::Id(id) => id.name(names).map(Ref::Id),
             Ref::Inline(value) => value.name(names).map(|value| Ref::Inline(Arc::new(value))),
         }
-    }
-}
-
-impl<T: Resolve> Resolve for Option<T> {
-    type Named = Option<T::Named>;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        named.map(|value| T::resolve(value, ctx)).transpose()
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        self.as_ref().map(|value| value.name(names)).transpose()
-    }
-}
-
-impl<T: Resolve> Resolve for Vec<T> {
-    type Named = Vec<T::Named>;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        named
-            .into_iter()
-            .enumerate()
-            .map(|(at, value)| T::resolve(value, ctx).map_err(|e| e.at_index(at)))
-            .collect()
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        self.iter()
-            .enumerate()
-            .map(|(at, value)| value.name(names).map_err(|e| e.at_index(at)))
-            .collect()
-    }
-}
-
-impl<K: Ord + Clone + fmt::Display, V: Resolve> Resolve for std::collections::BTreeMap<K, V> {
-    type Named = std::collections::BTreeMap<K, V::Named>;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        named
-            .into_iter()
-            .map(|(key, value)| match V::resolve(value, ctx) {
-                Ok(value) => Ok((key, value)),
-                Err(error) => Err(error.at(&key)),
-            })
-            .collect()
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        self.iter()
-            .map(|(key, value)| Ok((key.clone(), value.name(names).map_err(|e| e.at(key))?)))
-            .collect()
-    }
-}
-
-impl<T: Resolve, const N: usize> Resolve for [T; N] {
-    type Named = [T::Named; N];
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        let values: Vec<T> = Vec::resolve(named.into(), ctx)?;
-        values
-            .try_into()
-            .map_err(|_| ResolveError::new(format!("expected {N} values")))
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        let values: Vec<T::Named> = self
-            .iter()
-            .enumerate()
-            .map(|(at, value)| value.name(names).map_err(|e| e.at_index(at)))
-            .collect::<Result<_, _>>()?;
-        values
-            .try_into()
-            .map_err(|_| ResolveError::new(format!("expected {N} values")))
-    }
-}
-
-impl<T: Resolve, const MAX: usize> Resolve for mcrs_minecraft_core::Bounded<T, MAX> {
-    type Named = mcrs_minecraft_core::Bounded<T::Named, MAX>;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        T::resolve(named.0, ctx).map(mcrs_minecraft_core::Bounded)
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        self.0.name(names).map(mcrs_minecraft_core::Bounded)
-    }
-}
-
-impl<T: Resolve> Resolve for mcrs_minecraft_core::codec::CompactList<T> {
-    type Named = mcrs_minecraft_core::codec::CompactList<T::Named>;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        Vec::resolve(named.0, ctx).map(mcrs_minecraft_core::codec::CompactList)
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        self.0
-            .name(names)
-            .map(mcrs_minecraft_core::codec::CompactList)
-    }
-}
-
-impl<T: Resolve> Resolve for Box<T> {
-    type Named = Box<T::Named>;
-
-    fn resolve<C: Resolver>(named: Self::Named, ctx: &C) -> Result<Self, ResolveError> {
-        T::resolve(*named, ctx).map(Box::new)
-    }
-
-    fn name<C: Namer>(&self, names: &C) -> Result<Self::Named, ResolveError> {
-        (**self).name(names).map(Box::new)
     }
 }
 
