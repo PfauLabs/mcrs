@@ -47,9 +47,7 @@ use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, Serverbo
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::Id;
-use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockUpdateFlags, Cx, RandomTicks, SimulationVolume,
-};
+use mcrs_minecraft_simulation::{BlockBehaviour, BlockUpdateFlags, RandomTicks, StepWorld};
 use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
@@ -602,20 +600,15 @@ impl Relay {
 }
 
 impl BlockBehaviour<WorldKinds> for Relay {
-    fn block_tick<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
-        &self,
-        cx: &mut Cx<'_, WorldKinds, V, F, Self>,
-        at: BlockPos,
-        state: BlockStateId,
-    ) {
+    fn block_tick<W: StepWorld<WorldKinds>>(&self, cx: &mut W, at: BlockPos, state: BlockStateId) {
         if state == self.unlit || state == self.slow {
             cx.set(at, self.lit, BlockUpdateFlags::ALL, 512);
         }
     }
 
-    fn placed<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+    fn placed<W: StepWorld<WorldKinds>>(
         &self,
-        cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         new: BlockStateId,
         _old: BlockStateId,
@@ -627,9 +620,9 @@ impl BlockBehaviour<WorldKinds> for Relay {
         }
     }
 
-    fn neighbour_changed<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+    fn neighbour_changed<W: StepWorld<WorldKinds>>(
         &self,
-        cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         _source: Id<Block>,
@@ -997,9 +990,9 @@ mod exhaustive {
     }
 
     impl BlockBehaviour<WorldKinds> for Chime {
-        fn placed<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+        fn placed<W: StepWorld<WorldKinds>>(
             &self,
-            cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+            cx: &mut W,
             at: BlockPos,
             new: BlockStateId,
             _old: BlockStateId,
@@ -1011,9 +1004,9 @@ mod exhaustive {
             }
         }
 
-        fn block_event<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+        fn block_event<W: StepWorld<WorldKinds>>(
             &self,
-            _cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+            _cx: &mut W,
             _at: BlockPos,
             _state: BlockStateId,
             _a: i32,
@@ -1134,9 +1127,9 @@ mod exhaustive {
             }
         }
 
-        fn random_tick<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+        fn random_tick<W: StepWorld<WorldKinds>>(
             &self,
-            cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+            cx: &mut W,
             at: BlockPos,
             _state: BlockStateId,
             _random: &mut LegacyRandom,
@@ -1210,9 +1203,9 @@ mod exhaustive {
     }
 
     impl BlockBehaviour<WorldKinds> for Fragile {
-        fn update_shape<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+        fn update_shape<W: StepWorld<WorldKinds>>(
             &self,
-            _cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+            _cx: &mut W,
             _at: BlockPos,
             state: BlockStateId,
             _from: Direction,
@@ -1481,9 +1474,9 @@ mod exhaustive {
     }
 
     impl BlockBehaviour<WorldKinds> for Echo {
-        fn placed<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+        fn placed<W: StepWorld<WorldKinds>>(
             &self,
-            cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+            cx: &mut W,
             at: BlockPos,
             new: BlockStateId,
             _old: BlockStateId,
@@ -1494,9 +1487,9 @@ mod exhaustive {
             }
         }
 
-        fn block_event<V: SimulationVolume, F: BlockFacts<WorldKinds>>(
+        fn block_event<W: StepWorld<WorldKinds>>(
             &self,
-            cx: &mut Cx<'_, WorldKinds, V, F, Self>,
+            cx: &mut W,
             _at: BlockPos,
             _state: BlockStateId,
             _a: i32,

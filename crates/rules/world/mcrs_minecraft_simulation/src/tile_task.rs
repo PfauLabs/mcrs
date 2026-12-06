@@ -1,18 +1,22 @@
 use core::cell::Cell;
+use core::mem;
 use core::ops::Range;
 
 use crate::SimulationVolume;
 use crate::behaviour::{BlockBehaviour, BlockFacts};
 use crate::cx::{Cx, TileCx};
-use crate::output::StepOutput;
+use crate::output::{OutputMark, StepOutput};
 use crate::overlay::{OverlaidVolume, Overlay};
 use crate::policy::OrderingPolicy;
-use crate::random_tick::{RandomHit, RandomPicks, block_tile};
+use crate::precipitation::block_tile;
+use crate::random_pick::{RandomHit, RandomPicks};
+use crate::random_tick_table::{RandomTickTable, RandomTicks};
 use crate::region::{Region, colour};
 use crate::scalar::GameTick;
 use crate::shard::{BlockShard, Env};
+use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::Kinds;
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 pub trait Spread {
     fn spread<T: Send, R: Fn(&mut T) + Sync>(&self, items: &mut [T], run: &R);
@@ -136,5 +140,66 @@ impl<K: Kinds> TileTask<K> {
         }
         self.out.clear();
         reruns.append(&mut self.reruns);
+    }
+}
+
+impl<K, V, F, B> Cx<'_, K, V, F, B>
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+{
+    pub(crate) fn random_hit(
+        &mut self,
+        index: usize,
+        picks: RandomPicks<'_>,
+        reruns: &mut Vec<usize>,
+    ) {
+        let Some(hit) = picks.hits.get(index) else {
+            return;
+        };
+        let mark = self.out.mark();
+        self.random_pick(hit.at, &mut hit.random.clone(), picks.table);
+        if self
+            .task
+            .as_mut()
+            .is_some_and(|task| mem::take(&mut task.overflowed))
+        {
+            self.undo(mark);
+            reruns.push(index);
+        }
+    }
+
+    fn undo(&mut self, mark: OutputMark) {
+        for write in self.out.writes.drain(mark.writes..).rev() {
+            let _ = self.volume.set_block(write.pos, write.old);
+        }
+        self.out.truncate(mark);
+        self.shard.chain.reset();
+    }
+
+    pub(crate) fn random_pick(
+        &mut self,
+        at: BlockPos,
+        random: &mut LegacyRandom,
+        table: &RandomTickTable,
+    ) {
+        let Ok(state) = self.volume.block(at) else {
+            return;
+        };
+        let kinds = table.kinds(state);
+        if kinds.is_empty() || !self.fits(at, state) {
+            return;
+        }
+        let behaviour = self.behaviour;
+        if kinds.contains(RandomTicks::BLOCK) {
+            behaviour.random_tick(self, at, state, random);
+        }
+        if kinds.contains(RandomTicks::FLUID)
+            && let Some(fluid) = self.facts.fluid_of(state)
+        {
+            behaviour.fluid_random_tick(self, at, state, fluid, random);
+        }
     }
 }

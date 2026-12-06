@@ -1,4 +1,4 @@
-use crate::random_tick::RandomTickTable;
+use crate::random_tick_table::RandomTickTable;
 use mcrs_minecraft_volume::{Palette, PaletteBuffer, SectionBlocks, SectionBlocksMut};
 use mcrs_voxel::{BlockStateId, LocalPos};
 

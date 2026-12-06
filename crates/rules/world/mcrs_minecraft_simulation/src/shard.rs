@@ -1,6 +1,6 @@
 use crate::Message;
 use crate::access::PartitionKind;
-use crate::chain::Chain;
+use crate::chain::{Chain, ChainLimit};
 use crate::event_queue::EventQueue;
 use crate::output::ChainLedger;
 use crate::policy::CollectScratch;
@@ -8,7 +8,6 @@ use crate::precipitation::PrecipitationHit;
 use crate::scalar::{GameTick, ShardId};
 use crate::sequence::SequenceClock;
 use crate::tick_queue::{Collected, TickQueue};
-use crate::tile_task::TileTask;
 use mcrs_minecraft_volume::{Kinds, PaletteBuffer};
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashSet;
@@ -25,8 +24,6 @@ pub struct BlockShard<K: Kinds> {
     pub(crate) palette: PaletteBuffer,
     pub(crate) chain: Chain<K>,
     pub(crate) rain_hits: Vec<PrecipitationHit>,
-    pub(crate) tiles: Vec<TileTask<K>>,
-    pub(crate) reruns: Vec<usize>,
 }
 
 impl<K: Kinds> BlockShard<K> {
@@ -65,8 +62,6 @@ impl<K: Kinds> Default for BlockShard<K> {
             palette: PaletteBuffer::default(),
             chain: Chain::default(),
             rain_hits: Vec::new(),
-            tiles: Vec::new(),
-            reruns: Vec::new(),
         }
     }
 }
@@ -76,18 +71,6 @@ pub struct KernelConfig {
     pub tick_budget: u32,
     pub event_drain_bound: u32,
     pub chain_limit: ChainLimit,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ChainLimit {
-    Limited(u32),
-    Unlimited,
-}
-
-impl ChainLimit {
-    pub fn from_property(value: i32) -> Self {
-        u32::try_from(value).map_or(Self::Unlimited, Self::Limited)
-    }
 }
 
 impl Default for KernelConfig {

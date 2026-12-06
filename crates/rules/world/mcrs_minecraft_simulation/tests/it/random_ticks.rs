@@ -1,9 +1,9 @@
 use crate::probe::{A, AIR, B, C, Host, ProbeFacts, ProbeKinds, STATES, at, draw_hits, section};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, BlockUpdateFlags, Cx, Env, Footprints, GameTick,
-    KernelConfig, PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, Serial,
-    ShardId, SimulationVolume, StepOutput, StreamSeed, random_step,
+    BlockBehaviour, BlockShard, BlockUpdateFlags, Env, Footprints, GameTick, KernelConfig,
+    PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId,
+    StepOutput, StepWorld, StreamSeed, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
@@ -27,9 +27,9 @@ impl BlockBehaviour<ProbeKinds> for Picks {
         }
     }
 
-    fn random_tick<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn random_tick<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         _state: BlockStateId,
         _random: &mut LegacyRandom,
@@ -67,6 +67,7 @@ fn run(
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..ticks {
         let hits = host.draw_hits(sections, speed, now);
@@ -85,7 +86,10 @@ fn run(
             &env,
             picks,
             &mut out,
-            &Serial,
+            TileRun {
+                scratch: &mut tiles,
+                spread: &Serial,
+            },
         );
     }
     out
@@ -250,9 +254,9 @@ struct Rain {
 }
 
 impl BlockBehaviour<ProbeKinds> for Rain {
-    fn precipitation<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn precipitation<W: StepWorld<ProbeKinds>>(
         &self,
-        _cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        _cx: &mut W,
         x: i32,
         z: i32,
         _random: &mut LegacyRandom,
@@ -280,6 +284,7 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
         };
         let table = RandomTickTable::default();
         let mut shard = BlockShard::new();
+        let mut tiles = TileScratch::new();
         let mut out = StepOutput::default();
         for now in 0..400 {
             let picks = RandomPicks {
@@ -297,7 +302,10 @@ fn precipitation_hits_of_a_column_do_not_depend_on_other_tiles() {
                 &env,
                 picks,
                 &mut out,
-                &Serial,
+                TileRun {
+                    scratch: &mut tiles,
+                    spread: &Serial,
+                },
             );
         }
         let hits = rules.hits.into_inner().expect("one step at a time");

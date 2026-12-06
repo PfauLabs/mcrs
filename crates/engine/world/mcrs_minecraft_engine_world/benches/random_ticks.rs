@@ -8,9 +8,9 @@ use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
 use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig,
-    PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SectionProperties, SemanticOrder,
-    Serial, ShardId, SimulatedSections, SimulationVolume, StepOutput, StreamSeed, random_step,
+    BlockBehaviour, BlockFacts, BlockShard, Env, Footprints, GameTick, KernelConfig, PartitionKind,
+    RandomPicks, RandomTickTable, RandomTicks, SectionProperties, SemanticOrder, Serial, ShardId,
+    SimulatedSections, StepOutput, StepWorld, StreamSeed, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PalettedSection, PalettedSectionMut,
@@ -82,9 +82,9 @@ struct Counted {
 }
 
 impl BlockBehaviour<Bench> for Counted {
-    fn random_tick<V: SimulationVolume, F: BlockFacts<Bench>>(
+    fn random_tick<W: StepWorld<Bench>>(
         &self,
-        cx: &mut Cx<'_, Bench, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         _: BlockStateId,
         _: &mut LegacyRandom,
@@ -185,6 +185,7 @@ fn random_ticks(c: &mut Criterion) {
     let footprints = Footprints::default();
     let mut listing = RandomListing::default();
     let mut shard = BlockShard::new();
+    let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     let mut now = 0;
 
@@ -224,7 +225,10 @@ fn random_ticks(c: &mut Criterion) {
                 &env,
                 picks,
                 &mut out,
-                &Serial,
+                TileRun {
+                    scratch: &mut tiles,
+                    spread: &Serial,
+                },
             );
         });
     });

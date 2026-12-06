@@ -76,6 +76,14 @@ fn binomial_by_inversion(trials: u32, random: &mut LegacyRandom) -> u32 {
     successes
 }
 
+#[must_use]
+pub fn block_tile(column: ColumnPos) -> ColumnPos {
+    ColumnPos::new(
+        column.x.div_euclid(PRECIPITATION_TILE),
+        column.z.div_euclid(PRECIPITATION_TILE),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

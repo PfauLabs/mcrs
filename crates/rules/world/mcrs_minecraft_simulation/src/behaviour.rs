@@ -1,7 +1,6 @@
-use crate::SimulationVolume;
-use crate::cx::Cx;
 use crate::footprints::Footprints;
-use crate::random_tick::RandomTicks;
+use crate::random_tick_table::RandomTicks;
+use crate::step_world::StepWorld;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::Kinds;
@@ -32,17 +31,11 @@ pub trait BlockFacts<K: Kinds> {
 }
 
 pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
-    fn block_tick<V: SimulationVolume, F: BlockFacts<K>>(
-        &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
-        _at: BlockPos,
-        _state: BlockStateId,
-    ) {
-    }
+    fn block_tick<W: StepWorld<K>>(&self, _world: &mut W, _at: BlockPos, _state: BlockStateId) {}
 
-    fn fluid_tick<V: SimulationVolume, F: BlockFacts<K>>(
+    fn fluid_tick<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _state: BlockStateId,
         _fluid: K::Fluid,
@@ -57,18 +50,18 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         Footprints::DEFAULT
     }
 
-    fn random_tick<V: SimulationVolume, F: BlockFacts<K>>(
+    fn random_tick<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _state: BlockStateId,
         _random: &mut LegacyRandom,
     ) {
     }
 
-    fn fluid_random_tick<V: SimulationVolume, F: BlockFacts<K>>(
+    fn fluid_random_tick<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _state: BlockStateId,
         _fluid: K::Fluid,
@@ -76,18 +69,18 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn precipitation<V: SimulationVolume, F: BlockFacts<K>>(
+    fn precipitation<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _x: i32,
         _z: i32,
         _random: &mut LegacyRandom,
     ) {
     }
 
-    fn block_event<V: SimulationVolume, F: BlockFacts<K>>(
+    fn block_event<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _state: BlockStateId,
         _a: i32,
@@ -96,18 +89,18 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         false
     }
 
-    fn removed<V: SimulationVolume, F: BlockFacts<K>>(
+    fn removed<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _old: BlockStateId,
         _moved_by_piston: bool,
     ) {
     }
 
-    fn placed<V: SimulationVolume, F: BlockFacts<K>>(
+    fn placed<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _new: BlockStateId,
         _old: BlockStateId,
@@ -115,9 +108,9 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn neighbour_changed<V: SimulationVolume, F: BlockFacts<K>>(
+    fn neighbour_changed<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         _state: BlockStateId,
         _source: K::Block,
@@ -125,9 +118,9 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn update_shape<V: SimulationVolume, F: BlockFacts<K>>(
+    fn update_shape<W: StepWorld<K>>(
         &self,
-        _cx: &mut Cx<'_, K, V, F, Self>,
+        _world: &mut W,
         _at: BlockPos,
         state: BlockStateId,
         _from: Direction,

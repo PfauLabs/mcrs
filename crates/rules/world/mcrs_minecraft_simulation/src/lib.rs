@@ -4,6 +4,7 @@ mod access;
 mod behaviour;
 mod chain;
 mod cx;
+mod cx_update;
 mod event_queue;
 mod footprints;
 mod message;
@@ -11,13 +12,16 @@ mod output;
 mod overlay;
 mod policy;
 mod precipitation;
-mod random_tick;
+mod random_pick;
+mod random_step;
+mod random_tick_table;
 mod region;
 mod scalar;
 mod section;
 mod sequence;
 mod shard;
 mod step;
+mod step_world;
 mod stream;
 mod tick_queue;
 mod ticking_positions;
@@ -25,23 +29,23 @@ mod tile_task;
 
 pub use access::{PartitionKind, SectionProperties, SimulatedSections, SimulationVolume};
 pub use behaviour::{BlockBehaviour, BlockFacts};
-pub use cx::Cx;
+pub use chain::ChainLimit;
 pub use event_queue::{BlockEvent, DrainEnd, Drained, EventQueue, QueuedEvent};
 pub use footprints::Footprints;
 pub use message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 pub use output::{BlockWrite, ChainLedger, Destroyed, StepError, StepOutput, StepReport};
 pub use policy::{ChainOrder, CollectScratch, OrderingPolicy, SemanticOrder, VanillaOrder};
 pub use precipitation::{
-    PRECIPITATION_GATE, PRECIPITATION_TILE, PrecipitationHit, precipitation_hits,
+    PRECIPITATION_GATE, PRECIPITATION_TILE, PrecipitationHit, block_tile, precipitation_hits,
 };
-pub use random_tick::{
-    RandomHit, RandomPick, RandomPicks, RandomTickTable, RandomTicks, block_tile,
-    draw_random_picks, random_step,
-};
+pub use random_pick::{RandomHit, RandomPick, RandomPicks, draw_random_picks};
+pub use random_step::{TileRun, TileScratch, random_step};
+pub use random_tick_table::{RandomTickTable, RandomTicks};
 pub use scalar::{GameTick, ShardId};
 pub use sequence::{SequenceClock, SubTick, TickKey};
-pub use shard::{BlockShard, ChainLimit, Env, KernelConfig, Phase, PhaseInput, StepAt};
+pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, StepAt};
 pub use step::step;
+pub use step_world::StepWorld;
 pub use stream::{SectionStreams, StreamKey, StreamSeed};
 pub use tick_queue::{
     Collected, PositionedTick, Queued, SavedTick, SectionOccupied, SectionTicks, SectionTicksRef,

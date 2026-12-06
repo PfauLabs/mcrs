@@ -4,10 +4,10 @@ use crate::probe::{AIR, Host, ProbeBlock, ProbeFacts, ProbeFluid, ProbeKinds, ST
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Cx, Env,
+    BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Env,
     Footprints, GameTick, KernelConfig, PartitionKind, Phase, PhaseInput, RandomPicks,
-    RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, SimulationVolume, Spread, StepAt,
-    StepOutput, StreamSeed, step,
+    RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, Spread, StepAt, StepOutput,
+    StepWorld, StreamSeed, TileRun, TileScratch, step,
 };
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickUrgency};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
@@ -150,9 +150,9 @@ impl BlockBehaviour<ProbeKinds> for Rules {
             .map_or(Footprints::DEFAULT, |rule| rule.reach)
     }
 
-    fn random_tick<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn random_tick<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         random: &mut LegacyRandom,
@@ -162,9 +162,9 @@ impl BlockBehaviour<ProbeKinds> for Rules {
         }
     }
 
-    fn block_event<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn block_event<W: StepWorld<ProbeKinds>>(
         &self,
-        _cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        _cx: &mut W,
         _at: BlockPos,
         _state: BlockStateId,
         _a: i32,
@@ -174,9 +174,9 @@ impl BlockBehaviour<ProbeKinds> for Rules {
     }
 }
 
-struct Kernel<'c, 'a, V, F>(&'c mut Cx<'a, ProbeKinds, V, F, Rules>);
+struct Kernel<'c, W>(&'c mut W);
 
-impl<V: SimulationVolume, F: BlockFacts<ProbeKinds>> Effects for Kernel<'_, '_, V, F> {
+impl<W: StepWorld<ProbeKinds>> Effects for Kernel<'_, W> {
     fn read(&mut self, pos: BlockPos) -> Option<BlockStateId> {
         self.0.state(pos).ok()
     }
@@ -342,6 +342,7 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..case.steps {
         let listed = listed(&host, case.shuffle.wrapping_add(now as u64));
@@ -361,7 +362,10 @@ fn kernel<S: Spread>(case: &Case, mut host: Host, spread: &S) -> Outcome {
             &env,
             picks,
             &mut out,
-            spread,
+            TileRun {
+                scratch: &mut tiles,
+                spread,
+            },
         );
     }
     let mut block_ticks: Vec<_> = {

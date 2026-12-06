@@ -30,9 +30,9 @@ use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_region_disk::CorpusBlockStates;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, Cx, Env, Footprints, GameTick, KernelConfig,
-    PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, ShardId,
-    SimulationVolume, Spread, StepOutput, StreamSeed, random_step,
+    BlockBehaviour, BlockFacts, BlockShard, Env, Footprints, GameTick, KernelConfig, PartitionKind,
+    RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, ShardId, Spread, StepOutput,
+    StepWorld, StreamSeed, TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -225,9 +225,9 @@ impl BlockBehaviour<Bench> for Reads<'_> {
         reach(self.rows, state)
     }
 
-    fn random_tick<V: SimulationVolume, F: BlockFacts<Bench>>(
+    fn random_tick<W: StepWorld<Bench>>(
         &self,
-        cx: &mut Cx<'_, Bench, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         _: &mut LegacyRandom,
@@ -517,6 +517,22 @@ fn rows(definitions: &BlockDefinitions) -> Vec<Option<Footprint>> {
     rows
 }
 
+fn picks<'a>(
+    listing: &'a RandomListing,
+    table: &'a RandomTickTable,
+    footprints: &'a Footprints,
+    seed: StreamSeed,
+) -> RandomPicks<'a> {
+    RandomPicks {
+        columns: &listing.columns,
+        hits: &listing.hits,
+        speed: SPEED,
+        table,
+        footprints,
+        seed,
+    }
+}
+
 fn random_ticks_on_a_save(c: &mut Criterion) {
     #[expect(
         clippy::disallowed_methods,
@@ -554,6 +570,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
     let footprints = Footprints::new(states(), |state| reach(&rows, state));
     let mut listing = RandomListing::default();
     let mut shard = BlockShard::new();
+    let mut scratch = TileScratch::new();
     let mut out = StepOutput::default();
     let mut now = 0;
     for handler in [Handler::OneRead, Handler::FullBox] {
@@ -585,13 +602,10 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                     &mut listing,
                     spread,
                 );
-            let picks = RandomPicks {
-                columns: &listing.columns,
-                hits: &listing.hits,
-                speed: SPEED,
-                table: &table,
-                footprints: &footprints,
-                seed,
+            let picks = picks(&listing, &table, &footprints, seed);
+            let tiles = TileRun {
+                scratch: &mut scratch,
+                spread,
             };
             random_step(
                 &mut shard,
@@ -600,7 +614,7 @@ fn random_ticks_on_a_save(c: &mut Criterion) {
                 &env,
                 picks,
                 &mut out,
-                spread,
+                tiles,
             );
             assert_eq!(
                 out.report.random_reruns, 0,

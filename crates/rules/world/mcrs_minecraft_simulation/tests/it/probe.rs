@@ -1,10 +1,10 @@
 use mcrs_minecraft_core::{BoundingBox, Direction};
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, ChainLedger, ChainOrigin,
-    Cx, Env, GameTick, KernelConfig, Message, MessageBody, OrderingPolicy, PartitionKind, Phase,
+    Env, GameTick, KernelConfig, Message, MessageBody, OrderingPolicy, PartitionKind, Phase,
     PhaseInput, RandomHit, RandomTickTable, SectionProperties, SectionStreams, SemanticOrder,
-    ShardId, SimulatedSections, SimulationVolume, StepAt, StepError, StepOutput, StreamSeed,
-    SubTick, TickingPositions, TickingSectionMut, draw_random_picks, step,
+    ShardId, SimulatedSections, StepAt, StepError, StepOutput, StepWorld, StreamSeed, SubTick,
+    TickingPositions, TickingSectionMut, draw_random_picks, step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PaletteBuffer, PalettedSection,
@@ -350,12 +350,7 @@ impl ProbeBehaviour {
         matched
     }
 
-    fn run<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
-        &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
-        hook: Hook,
-        at: BlockPos,
-    ) -> bool {
+    fn run<W: StepWorld<ProbeKinds>>(&self, cx: &mut W, hook: Hook, at: BlockPos) -> bool {
         let mut answer = true;
         for (actions, rule_answer) in self.matching(hook, at) {
             answer = rule_answer;
@@ -366,11 +361,7 @@ impl ProbeBehaviour {
         answer
     }
 
-    fn act<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
-        &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
-        action: Action,
-    ) {
+    fn act<W: StepWorld<ProbeKinds>>(&self, cx: &mut W, action: Action) {
         let now = cx.now().0;
         match action {
             Action::ScheduleBlock { pos, block, delay } => {
@@ -425,12 +416,7 @@ impl ProbeBehaviour {
 }
 
 impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
-    fn block_tick<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
-        &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
-        at: BlockPos,
-        state: BlockStateId,
-    ) {
+    fn block_tick<W: StepWorld<ProbeKinds>>(&self, cx: &mut W, at: BlockPos, state: BlockStateId) {
         self.push(Entry::Hook {
             now: cx.now().0,
             hook: Hook::BlockTick,
@@ -440,9 +426,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::BlockTick, at);
     }
 
-    fn fluid_tick<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn fluid_tick<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         _fluid: ProbeFluid,
@@ -456,9 +442,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::FluidTick, at);
     }
 
-    fn block_event<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn block_event<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         _a: i32,
@@ -473,9 +459,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::BlockEvent, at)
     }
 
-    fn removed<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn removed<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         old: BlockStateId,
         moved_by_piston: bool,
@@ -488,9 +474,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         });
     }
 
-    fn placed<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn placed<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         new: BlockStateId,
         old: BlockStateId,
@@ -506,9 +492,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::Placed, at);
     }
 
-    fn neighbour_changed<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn neighbour_changed<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         source: ProbeBlock,
@@ -526,9 +512,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.nesting.fetch_sub(1, Ordering::Relaxed);
     }
 
-    fn update_shape<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn update_shape<W: StepWorld<ProbeKinds>>(
         &self,
-        _cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        _cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         from: Direction,

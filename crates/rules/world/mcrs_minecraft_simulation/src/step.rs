@@ -1,12 +1,14 @@
 use crate::SimulationVolume;
 use crate::access::{PartitionKind, SimulatedSections};
 use crate::behaviour::{BlockBehaviour, BlockFacts};
-use crate::cx::Cx;
-use crate::event_queue::Drained;
+use crate::cx::{Cx, Lane, bump};
+use crate::event_queue::{BlockEvent, Drained};
 use crate::message::{Message, MessageBody};
 use crate::output::{StepError, StepOutput};
 use crate::policy::OrderingPolicy;
+use crate::sequence::TickKey;
 use crate::shard::{BlockShard, Env, Phase, PhaseInput, StepAt};
+use crate::tick_queue::Collected;
 use mcrs_minecraft_volume::{Access, Kinds, Volume};
 use mcrs_voxel::SectionPos;
 use rustc_hash::FxHashMap;
@@ -196,6 +198,106 @@ where
                     .saturating_add(end.left_by_bound);
                 return;
             }
+        }
+    }
+}
+
+impl<K, V, F, B> Cx<'_, K, V, F, B>
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+{
+    pub(crate) fn apply(&mut self, message: Message<K>) {
+        self.shard.clock.observe(message.stamp);
+        let sequence = message.stamp;
+        match message.body {
+            MessageBody::Set {
+                pos,
+                state,
+                flags,
+                limit,
+            } => {
+                self.set(pos, state, flags, limit);
+            }
+            MessageBody::BlockTick {
+                pos,
+                block,
+                due,
+                priority,
+            } => {
+                if self.lane_for_tick(pos) == Lane::Own {
+                    self.push_block_tick(
+                        pos,
+                        block,
+                        TickKey {
+                            due,
+                            priority,
+                            sequence,
+                        },
+                    );
+                } else {
+                    bump(&mut self.out.report.unaccepted_ticks);
+                }
+            }
+            MessageBody::FluidTick {
+                pos,
+                fluid,
+                due,
+                priority,
+            } => {
+                if self.lane_for_tick(pos) == Lane::Own {
+                    self.push_fluid_tick(
+                        pos,
+                        fluid,
+                        TickKey {
+                            due,
+                            priority,
+                            sequence,
+                        },
+                    );
+                } else {
+                    bump(&mut self.out.report.unaccepted_ticks);
+                }
+            }
+            MessageBody::Event(event) => {
+                if self.lane_for_event(event.pos) == Lane::Own {
+                    self.push_event(sequence, event);
+                } else {
+                    bump(&mut self.out.report.unloaded_drops);
+                }
+            }
+            MessageBody::Update(_) => {}
+        }
+    }
+
+    pub(crate) fn run_block_tick(&mut self, tick: Collected<K::Block>) {
+        self.shard.ticking.remove(&(tick.pos, tick.kind));
+        let behaviour = self.behaviour;
+        if let Ok(state) = self.state(tick.pos)
+            && self.facts.block_of(state) == tick.kind
+        {
+            behaviour.block_tick(self, tick.pos, state);
+        }
+    }
+
+    pub(crate) fn run_fluid_tick(&mut self, tick: Collected<K::Fluid>) {
+        let behaviour = self.behaviour;
+        if let Ok(state) = self.state(tick.pos)
+            && self.facts.fluid_of(state) == Some(tick.kind)
+        {
+            behaviour.fluid_tick(self, tick.pos, state, tick.kind);
+        }
+    }
+
+    pub(crate) fn deliver(&mut self, event: BlockEvent<K::Block>) {
+        let behaviour = self.behaviour;
+        if let Ok(state) = self.state(event.pos)
+            && self.facts.block_of(state) == event.block
+            && behaviour.block_event(self, event.pos, state, event.a, event.b)
+        {
+            self.out.delivered.push(event);
         }
     }
 }

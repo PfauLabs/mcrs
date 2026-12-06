@@ -3,10 +3,10 @@ use crate::probe::{
 };
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
-    BlockBehaviour, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Cx, Env, Footprints,
-    GameTick, KernelConfig, PartitionKind, RandomHit, RandomPicks, RandomTickTable, RandomTicks,
-    SemanticOrder, Serial, ShardId, SimulationVolume, Spread, StepOutput, StreamSeed, block_tile,
-    random_step,
+    BlockBehaviour, BlockShard, BlockUpdateFlags, BlockWrite, Env, Footprints, GameTick,
+    KernelConfig, PartitionKind, RandomHit, RandomPicks, RandomTickTable, RandomTicks,
+    SemanticOrder, Serial, ShardId, Spread, StepOutput, StepWorld, StreamSeed, TileRun,
+    TileScratch, block_tile, random_step,
 };
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -33,9 +33,9 @@ impl BlockBehaviour<ProbeKinds> for Spreading {
         }
     }
 
-    fn random_tick<V: SimulationVolume, F: BlockFacts<ProbeKinds>>(
+    fn random_tick<W: StepWorld<ProbeKinds>>(
         &self,
-        cx: &mut Cx<'_, ProbeKinds, V, F, Self>,
+        cx: &mut W,
         at: BlockPos,
         state: BlockStateId,
         _random: &mut LegacyRandom,
@@ -154,6 +154,7 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
         config: &config,
     };
     let mut shard = BlockShard::new();
+    let mut tiles = TileScratch::new();
     let mut out = StepOutput::default();
     for now in 0..TICKS {
         for batch in batches(host.draw_hits(&listed(&host), SPEED, now)) {
@@ -172,7 +173,10 @@ fn run<S: Spread>(spread: &S, batches: impl Fn(Vec<RandomHit>) -> Vec<Vec<Random
                 &env,
                 picks,
                 &mut out,
-                spread,
+                TileRun {
+                    scratch: &mut tiles,
+                    spread,
+                },
             );
         }
     }

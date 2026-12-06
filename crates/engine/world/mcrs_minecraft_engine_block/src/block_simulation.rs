@@ -37,7 +37,7 @@ use mcrs_minecraft_simulation::{
     Destroyed, Env, Footprints, GameTick, KernelConfig, Message, MessageBody, PartitionKind, Phase,
     PhaseInput, RandomPicks, RandomTickTable, SavedTick, SectionProperties, SectionTicksRef,
     Serial, ShardId, SimulatedSections, Spread, StepAt, StepOutput, StreamSeed, SubTick, TickQueue,
-    VanillaOrder,
+    TileRun, TileScratch, VanillaOrder,
 };
 use mcrs_minecraft_volume::{BlockVolume, PalettedSection, TickKind};
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
@@ -153,6 +153,7 @@ impl<B: BlockBehaviour<WorldKinds> + BlockDrops + Clone + Send + 'static> Plugin
 #[derive(Resource, Default)]
 pub struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
+    tiles: TileScratch<WorldKinds>,
     out: StepOutput<WorldKinds>,
     inbound: Vec<Message<WorldKinds>>,
     ledgers: Vec<ChainLedger>,
@@ -608,7 +609,10 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
                 &env,
                 picks,
                 &mut out,
-                &spread,
+                TileRun {
+                    scratch: &mut simulation.tiles,
+                    spread: &spread,
+                },
             );
             mark_client_writes(&mut outlets.marks, &out.writes);
             if !paused {
