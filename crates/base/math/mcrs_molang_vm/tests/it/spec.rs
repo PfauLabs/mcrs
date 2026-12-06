@@ -1,10 +1,11 @@
 use mcrs_molang::{
     Arguments, CompileOptions, ErrorKind, Milestone, QueryDeclaration, QueryRegistry, QuerySlot,
-    QueryValues, Rate, ScalarVm, Source, Subject, UseContext, Value, ValueType, VariableLayout,
-    Variables, WarningKind, compile, compile_text, string_hash,
+    Rate, Source, UseContext, Value, ValueType, VariableLayout, WarningKind, compile, compile_text,
+    string_hash,
 };
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 
-use crate::entity_queries::{ENTITY_QUERIES, PoseInput};
+use mcrs_molang_fixtures::entity_queries::{ENTITY_QUERIES, PoseInput};
 
 struct Run {
     value: Value,

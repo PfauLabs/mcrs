@@ -4,7 +4,8 @@ use serde::Deserialize;
 
 use mcrs_molang::{CompileOptions, Milestone, VariableLayout, compile_text, parse};
 
-use crate::entity_queries::registry;
+use mcrs_molang_fixtures::entity_queries::registry;
+use mcrs_molang_fixtures::environment;
 
 const TEXT_FORMS: [&str; 3] = ["string", "script_array", "versioned_object"];
 
@@ -23,7 +24,7 @@ struct TextRecord {
 #[test]
 #[ignore = "reads the corpus that MCRS_MOLANG_CORPUS names"]
 fn every_text_expression_of_the_corpus_parses() {
-    let Ok(path) = std::env::var("MCRS_MOLANG_CORPUS") else {
+    let Some(path) = environment::corpus_path() else {
         eprintln!("MCRS_MOLANG_CORPUS is not set; the gate is skipped");
         return;
     };

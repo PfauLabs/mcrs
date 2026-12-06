@@ -6,7 +6,8 @@ use mcrs_molang::{
 };
 use serde::Deserialize;
 
-use crate::entity_queries::{ENTITY_QUERIES, PoseInput, registry};
+use mcrs_molang_fixtures::entity_queries::{ENTITY_QUERIES, PoseInput, registry};
+use mcrs_molang_fixtures::environment;
 
 const TEXT_FORMS: [&str; 3] = ["string", "script_array", "versioned_object"];
 
@@ -63,7 +64,7 @@ impl Tally {
 #[test]
 #[ignore = "reads the corpus that MCRS_MOLANG_CORPUS names"]
 fn every_pure_expression_of_the_corpus_lowers_to_valid_wgsl() {
-    let Ok(path) = std::env::var("MCRS_MOLANG_CORPUS") else {
+    let Some(path) = environment::corpus_path() else {
         eprintln!("MCRS_MOLANG_CORPUS is not set; the gate is skipped");
         return;
     };

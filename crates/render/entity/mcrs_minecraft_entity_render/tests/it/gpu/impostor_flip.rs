@@ -19,7 +19,8 @@ use mcrs_minecraft_entity_render::{
 };
 use mcrs_minecraft_render::{CameraOrigin, FrameView};
 use mcrs_minecraft_render_controller::RenderQuery;
-use mcrs_molang::{ScalarVm, Value, string_hash};
+use mcrs_molang::{Value, string_hash};
+use mcrs_molang_vm::ScalarVm;
 
 const SIZE: u32 = 128;
 const TEST_HEIGHT: f32 = 1440.0;

@@ -24,7 +24,7 @@ use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
 use mcrs_minecraft_value_provider::IntProvider;
-use mcrs_molang::ScalarVm;
+use mcrs_molang_vm::ScalarVm;
 use mcrs_voxel::BlockStateId;
 
 pub const CORPUS_DIRECTORY: &str = "mcrs/block_definition";

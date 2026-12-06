@@ -1,5 +1,6 @@
 use glam::Vec3;
-use mcrs_molang::{Expression, QuerySlot, QueryValues, ScalarVm, Subject, Value, Variables};
+use mcrs_molang::{Expression, QuerySlot, Value};
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 
 use crate::channel_kind::ChannelKind;
 use crate::clip::{Clip, TimeUpdate};

@@ -430,7 +430,8 @@ fn has_cutout(image: &TextureImage, uvs: [glam::Vec2; 4]) -> bool {
 mod tests {
     use mcrs_minecraft_entity_animation::EntityQuery;
     use mcrs_minecraft_render_controller::RenderQuery;
-    use mcrs_molang::{ScalarVm, Value};
+    use mcrs_molang::Value;
+    use mcrs_molang_vm::ScalarVm;
 
     use super::*;
     use crate::entity_pack::EntityPack;

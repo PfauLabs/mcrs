@@ -13,7 +13,8 @@ use mcrs_minecraft_entity_animation::{
 };
 use mcrs_minecraft_entity_model::GeometryFile;
 use mcrs_minecraft_pack_file::ClientEntityFile;
-use mcrs_molang::{ScalarVm, Value};
+use mcrs_molang::Value;
+use mcrs_molang_vm::ScalarVm;
 
 const PIGS: usize = 10_000;
 

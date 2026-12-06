@@ -8,12 +8,16 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## base
 
+### molang
+
+- `mcrs_molang`: Molang compiler and its compiled form, independent of any game host
+- `mcrs_molang_vm`: Scalar evaluator of the programs that the Molang compiler makes
+
 ### Other
 
 - `mcrs_minecraft_numeric`: Bit-exact numeric operations: integer division, comparisons, interpolation, angle wrap, sine tables and the arctangent
 - `mcrs_minecraft_random`: The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle and the worldgen random splitters
 - `mcrs_minecraft_resource`: Resource locations, resource keys, tag keys, registry keys and registry ids
-- `mcrs_molang`: Molang compiler, scalar and batch evaluator, independent of any game host
 - `mcrs_voxel`: Owns the block, section, local and column positions and the block state id of a voxel world; the chunk position type is ColumnPos
 
 ## wire
@@ -407,11 +411,15 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
 - `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI stage on
 
+### molang
+
+- `mcrs_molang_corpus`: Extracts the Molang expressions of Bedrock packs and reports aggregate statistics
+- `mcrs_molang_fixtures`: The query sets, the program generator and the environment switches that the tests of the Molang crates share
+
 ### Other
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
-- `mcrs_molang_corpus`: Extracts the Molang expressions of Bedrock packs and reports aggregate statistics
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

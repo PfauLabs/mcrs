@@ -30,7 +30,7 @@ const WASM32_PACKAGES: [&str; 13] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 26] = [
+const NO_STD_PACKAGES: [&str; 27] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
@@ -55,11 +55,12 @@ const NO_STD_PACKAGES: [&str; 26] = [
     "mcrs_minecraft_pose",
     "mcrs_minecraft_swing",
     "mcrs_molang",
+    "mcrs_molang_vm",
     "mcrs_raknet",
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 174] = [
+const NO_BEVY_PACKAGES: [&str; 176] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -231,6 +232,8 @@ const NO_BEVY_PACKAGES: [&str; 174] = [
     "mcrs_minecraft_worldgen_surface",
     "mcrs_minecraft_worldgen_fixtures",
     "mcrs_molang",
+    "mcrs_molang_fixtures",
+    "mcrs_molang_vm",
     "mcrs_raknet",
     "mcrs_test_alloc",
     "mcrs_voxel",

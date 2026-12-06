@@ -4,12 +4,13 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 
-use crate::generator::{NUMBER_QUERIES, Profile, VARIABLES, program, registry};
 use mcrs_molang::{
-    BatchOutput, BatchQueries, BatchSubjects, BatchVariables, BatchVm, CompileOptions, Expression,
-    Milestone, QueryRegistry, QuerySlot, QueryValues, ScalarVm, Source, Subject, Value, ValueType,
-    VariableLayout, Variables, compile, string_hash,
+    CompileOptions, Expression, Milestone, QueryRegistry, QuerySlot, Source, Value, VariableLayout,
+    compile, string_hash,
 };
+use mcrs_molang_fixtures::environment;
+use mcrs_molang_fixtures::generator::{NUMBER_QUERIES, Profile, VARIABLES, program, registry};
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, TestCaseError, TestRunner};
 use serde::{Deserialize, Serialize};
@@ -162,99 +163,31 @@ fn scalar(expression: &Expression, compiled: &Compiled, lane: &Lane) -> (Value, 
     (value, variables)
 }
 
-fn check_batch_and_passes(text: &str, seed: u64, active: u64) -> Result<(), TestCaseError> {
+fn check_passes(text: &str, seed: u64) -> Result<(), TestCaseError> {
     let compiled = compile_both(text)?;
     let mut inputs = Inputs(seed);
-    let lane_inputs: Vec<Lane> = (0..LANES)
-        .map(|_| Lane::generate(&mut inputs, Profile::Full))
-        .collect();
-
-    let mut variables = BatchVariables::<LANES>::new(&compiled.layout);
-    let mut queries = BatchQueries::<LANES>::new(compiled.registry.slot_count());
-    let mut this = [0.0f32; LANES];
-    for (index, lane) in lane_inputs.iter().enumerate() {
-        let scalar_variables = lane.variables(&compiled.layout);
-        for (_, slot, _) in compiled.layout.iter() {
-            variables.set(index, slot, scalar_variables.get(slot));
-        }
-        for (slot, _) in compiled.registry.slots() {
-            queries.set(index, slot, query_raw(slot, &compiled.registry, lane));
-        }
-        this[index] = lane.this;
-    }
-
-    let initial_variables = variables.clone();
-    let mut lanes = [false; LANES];
-    for (index, lane) in lanes.iter_mut().enumerate() {
-        *lane = active >> index & 1 == 1;
-    }
-    let batch_results: Vec<Value> = match &compiled.optimized {
-        Expression::Constant(value) => vec![*value; LANES],
-        Expression::Program(program) => {
-            let mut vm = BatchVm::<LANES>::new();
-            let mut subjects = BatchSubjects {
-                variables: &mut variables,
-                queries: &queries,
-                this: &this,
-                lanes: 0,
-            };
-            match vm.run_masked(program, &mut subjects, &lanes) {
-                BatchOutput::Numbers(numbers) => {
-                    numbers.iter().map(|n| Value::Number(*n)).collect()
-                }
-                BatchOutput::Bits(bits, value_type) => bits
-                    .iter()
-                    .map(|raw| match value_type {
-                        ValueType::String => Value::String(*raw),
-                        _ => Value::Number(0.0),
-                    })
-                    .collect(),
-            }
-        }
-    };
-
-    for (index, lane) in lane_inputs.iter().enumerate() {
-        if !lanes[index] {
-            for (name, slot, _) in compiled.layout.iter() {
-                prop_assert_eq!(
-                    variables.get(index, slot),
-                    initial_variables.get(index, slot),
-                    "the inactive lane {} changed v.{}",
-                    index,
-                    name
-                );
-            }
-            continue;
-        }
-        let (reference, reference_variables) = scalar(&compiled.reference, &compiled, lane);
-        let (optimized, optimized_variables) = scalar(&compiled.optimized, &compiled, lane);
+    for index in 0..LANES {
+        let lane = Lane::generate(&mut inputs, Profile::Full);
+        let (reference, reference_variables) = scalar(&compiled.reference, &compiled, &lane);
+        let (optimized, optimized_variables) = scalar(&compiled.optimized, &compiled, &lane);
         prop_assert!(
             same_raw(reference, optimized),
             "passes change the result of lane {index}: {reference:?} / {optimized:?}\n{lane:?}"
         );
-        prop_assert!(
-            same_raw(reference, batch_results[index]),
-            "batch differs in lane {index}: {reference:?} / {:?}\n{lane:?}",
-            batch_results[index]
-        );
         for (name, slot, _) in compiled.layout.iter() {
             let want = reference_variables.get(slot);
-            for (source, got) in [
-                ("passes", optimized_variables.get(slot)),
-                ("batch", variables.get(index, slot)),
-            ] {
-                let equal = match (want, got) {
-                    (Some(a), Some(b)) => {
-                        same_number_bits(f32::from_bits(a as u32), f32::from_bits(b as u32))
-                    }
-                    (None, None) => true,
-                    _ => false,
-                };
-                prop_assert!(
-                    equal,
-                    "{source}: v.{name} of lane {index}: {want:?} / {got:?}\n{lane:?}"
-                );
-            }
+            let got = optimized_variables.get(slot);
+            let equal = match (want, got) {
+                (Some(a), Some(b)) => {
+                    same_number_bits(f32::from_bits(a as u32), f32::from_bits(b as u32))
+                }
+                (None, None) => true,
+                _ => false,
+            };
+            prop_assert!(
+                equal,
+                "passes: v.{name} of lane {index}: {want:?} / {got:?}\n{lane:?}"
+            );
         }
     }
     Ok(())
@@ -272,23 +205,14 @@ fn query_raw(slot: QuerySlot, registry: &QueryRegistry, lane: &Lane) -> Option<u
         .and_then(|(_, value)| value.map(|v| u64::from(v.to_bits())))
 }
 
-fn cases(default: u32) -> u32 {
-    std::env::var("PROPTEST_CASES")
-        .ok()
-        .and_then(|text| text.parse().ok())
-        .unwrap_or(default)
-}
-
 #[test]
-fn batch_equals_scalar_and_passes_keep_every_bit() {
+fn passes_keep_every_bit() {
     let mut runner = TestRunner::new(Config {
-        cases: cases(2000),
+        cases: environment::proptest_cases(2000),
         ..Config::default()
     });
-    let strategy = (program(Profile::Full), any::<u64>(), any::<u64>());
-    let result = runner.run(&strategy, |(text, seed, active)| {
-        check_batch_and_passes(&text, seed, active)
-    });
+    let strategy = (program(Profile::Full), any::<u64>());
+    let result = runner.run(&strategy, |(text, seed)| check_passes(&text, seed));
     if let Err(error) = result {
         panic!("{error}");
     }
@@ -458,7 +382,7 @@ fn scalar_agrees_with_molangjs() {
     };
     let node = RefCell::new(node);
     let mut runner = TestRunner::new(Config {
-        cases: cases(2000),
+        cases: environment::proptest_cases(2000),
         ..Config::default()
     });
     let strategy = (program(Profile::MolangJs), any::<u64>());

@@ -3,12 +3,10 @@ use std::hint::black_box;
 use anyhow::{anyhow, bail};
 use criterion::{Criterion, Throughput};
 use mcrs_molang::{
-    Arguments, BatchQueries, BatchSubjects, BatchVariables, BatchVm, CompileOptions, Expression,
-    Milestone, Program, QueryDeclaration, QueryRegistry, QueryScope, QueryValues, Rate, ScalarVm,
-    Subject, UseContext, ValueType, VariableLayout, Variables, compile_text,
+    Arguments, CompileOptions, Expression, Milestone, Program, QueryDeclaration, QueryRegistry,
+    QueryScope, Rate, UseContext, ValueType, VariableLayout, compile_text,
 };
-
-const LANES: usize = 256;
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 
 const WALK: &str = "math.cos(q.modified_distance_moved * 38.17) * 80.0 * q.modified_move_speed";
 
@@ -86,36 +84,6 @@ fn bench_expression(c: &mut Criterion, name: &str, text: &str) -> anyhow::Result
                 this: 0.0,
             };
             black_box(vm.run(black_box(&setup.program), &mut subject))
-        });
-    });
-
-    let mut batch_variables = BatchVariables::<LANES>::new(&setup.layout);
-    let mut batch_queries = BatchQueries::<LANES>::new(setup.registry.slot_count());
-    for lane in 0..LANES {
-        for (index, (_, slot, _)) in setup.layout.iter().enumerate() {
-            batch_variables.set(
-                lane,
-                slot,
-                Some(u64::from(lane_value(lane, index).to_bits())),
-            );
-        }
-        for (slot, _) in setup.registry.slots() {
-            batch_queries.set_number(lane, slot, lane_value(lane, usize::from(slot.0) + 5));
-        }
-    }
-    let this = [0.0f32; LANES];
-    let mut batch = BatchVm::<LANES>::new();
-    group.throughput(Throughput::Elements(LANES as u64));
-    group.bench_function("batch_256", |b| {
-        b.iter(|| {
-            let mut subjects = BatchSubjects {
-                variables: &mut batch_variables,
-                queries: &batch_queries,
-                this: &this,
-                lanes: LANES,
-            };
-            let output = batch.run(black_box(&setup.program), &mut subjects);
-            black_box(matches!(output, mcrs_molang::BatchOutput::Numbers(_)));
         });
     });
     group.finish();

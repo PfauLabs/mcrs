@@ -2,9 +2,9 @@ use mcrs_minecraft_entity_animation::EntityQuery;
 use mcrs_minecraft_pack_file::{ClientEntityFile, DiagnosticKind, FieldCompiler, PackDiagnostic};
 use mcrs_molang::{
     Arguments, Expression, LiteralKey, Milestone, QueryDeclaration, QueryRegistry, QueryScope,
-    QuerySlot, QueryValues, Rate, ResourceKind, ResourceSet, ScalarVm, Subject, Value, ValueType,
-    VariableLayout, Variables, string_hash,
+    QuerySlot, Rate, ResourceKind, ResourceSet, Value, ValueType, VariableLayout, string_hash,
 };
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 
 use crate::bone_pattern::matches_bone;
 use crate::layer_choice::{LayerChoice, MAX_PART_PATTERNS, TextureChoice};

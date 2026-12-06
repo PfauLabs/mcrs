@@ -1,9 +1,9 @@
 use alloc::vec::Vec;
 
-use crate::bytecode::{Expression, Instr, Program, Reg};
-use crate::math;
+use mcrs_molang::math;
+use mcrs_molang::{Expression, Instr, Program, Reg, Value, ValueType};
+
 use crate::subject::Subject;
-use crate::value::{Value, ValueType};
 
 #[derive(Clone, Debug, Default)]
 pub struct ScalarVm {

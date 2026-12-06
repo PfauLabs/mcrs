@@ -2,9 +2,10 @@ use core::fmt;
 
 use mcrs_molang::{
     Argument, CompileOptions, Diagnostic, ErrorKind, Expression, Literal, Milestone, QueryBinding,
-    QueryError, QueryHost, QuerySlot, QueryValues, Rate, Resolution, ScalarVm, Subject, UseContext,
-    Value, ValueType, VariableLayout, Variables, compile_text, string_hash,
+    QueryError, QueryHost, QuerySlot, Rate, Resolution, UseContext, Value, ValueType,
+    VariableLayout, compile_text, string_hash,
 };
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 
 use super::schema::{BlockProperties, PropertyValue};
 

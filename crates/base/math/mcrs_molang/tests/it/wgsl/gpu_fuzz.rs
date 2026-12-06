@@ -7,16 +7,17 @@ use mcrs_molang::math::{BinaryFn, EaseDirection, EaseShape, Easing, TernaryFn, U
 use mcrs_molang::wgsl::{LIBRARY, lower};
 use mcrs_molang::{
     ChannelClass, CompileOptions, Expression, InputRange, Milestone, PureInput, PureInstr,
-    PureProgram, QueryRegistry, QueryValues, ScalarVm, Source, Subject, Value, VariableLayout,
-    Variables, compile,
+    PureProgram, QueryRegistry, Source, Value, VariableLayout, compile,
 };
+use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
 use wgpu::{BufferDescriptor, BufferUsages, MapMode, PollType};
 
-use crate::generator::{Profile, program, registry};
 use crate::wgsl::device::{self, Gpu};
 use crate::wgsl::twin::Twin;
+use mcrs_molang_fixtures::environment;
+use mcrs_molang_fixtures::generator::{Profile, program, registry};
 
 const LANES: usize = 64;
 const STRIDE: usize = 8;
@@ -528,10 +529,7 @@ mod gpu {
         let Some(gpu) = Gpu::new() else {
             panic!("no adapter");
         };
-        let count = std::env::var("MCRS_GPU_FUZZ_PROGRAMS")
-            .ok()
-            .and_then(|text| text.parse().ok())
-            .unwrap_or(10_000);
+        let count = environment::gpu_fuzz_programs(10_000);
         let mut census = BTreeMap::new();
         let cases = generate(count, &mut census);
         let mut counts = Counts::default();

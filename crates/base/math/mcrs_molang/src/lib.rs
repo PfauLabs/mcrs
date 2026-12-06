@@ -3,8 +3,6 @@
 extern crate alloc;
 
 mod accesses;
-mod batch;
-mod batch_subject;
 mod bytecode;
 mod channel_class;
 mod compile;
@@ -20,16 +18,12 @@ mod parse;
 mod pass;
 mod pure_program;
 mod query;
-mod scalar;
-mod subject;
 mod syntax;
 mod value;
 #[cfg(feature = "wgsl")]
 pub mod wgsl;
 
 pub use accesses::Accesses;
-pub use batch::BatchVm;
-pub use batch_subject::{BatchOutput, BatchQueries, BatchSubjects, BatchVariables};
 pub use bytecode::{Expression, Instr, Program, Reg};
 pub use channel_class::{ChannelClass, StateReason};
 pub use compile::{CompileOptions, Compiled, Source, compile, compile_text};
@@ -43,7 +37,5 @@ pub use query::{
     Argument, Arguments, Literal, LiteralKey, QueryBinding, QueryDeclaration, QueryError,
     QueryHost, QueryRegistry, QueryScope, QuerySlot, Resolution, SlotKey, UseContext,
 };
-pub use scalar::ScalarVm;
-pub use subject::{QueryValues, Subject, Variables};
 pub use syntax::{BinaryOp, Body, Expr, ExprKind, Stmt, StmtKind, Syntax, UnaryOp, VariableSpace};
 pub use value::{Milestone, Rate, Resource, ResourceKind, Value, ValueType, string_hash};

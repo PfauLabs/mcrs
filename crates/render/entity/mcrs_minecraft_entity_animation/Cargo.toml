@@ -17,6 +17,7 @@ glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_entity_model.workspace = true
 mcrs_minecraft_pack_file.workspace = true
 mcrs_molang.workspace = true
+mcrs_molang_vm.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true

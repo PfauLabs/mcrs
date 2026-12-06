@@ -12,7 +12,8 @@ use mcrs_minecraft_entity_render::{
     FrameUniform, PackEntity, RigBuffer, SlotArena, StateRecord, TickRecord, f16_up, input_record,
 };
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_molang::{ScalarVm, Value, string_hash};
+use mcrs_molang::{Value, string_hash};
+use mcrs_molang_vm::ScalarVm;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

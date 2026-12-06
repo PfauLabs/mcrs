@@ -10,7 +10,8 @@ use criterion::{Criterion, Throughput, criterion_group, criterion_main};
 use mcrs_minecraft_entity_animation::EntityQuery;
 use mcrs_minecraft_entity_render::{EntityLibrary, EntityPack};
 use mcrs_minecraft_render_controller::RenderQuery;
-use mcrs_molang::{ScalarVm, Value, string_hash};
+use mcrs_molang::{Value, string_hash};
+use mcrs_molang_vm::ScalarVm;
 
 const FROGS: usize = 10_000;
 

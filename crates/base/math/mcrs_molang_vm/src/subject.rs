@@ -1,8 +1,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::layout::{Bank, VariableLayout, VariableSlot};
-use crate::query::QuerySlot;
+use mcrs_molang::{Bank, QuerySlot, VariableLayout, VariableSlot};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Variables {

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_molang"
-description = "Molang compiler, scalar and batch evaluator, independent of any game host"
+description = "Molang compiler and its compiled form, independent of any game host"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -24,6 +24,8 @@ anyhow.workspace = true
 bytemuck.workspace = true
 criterion = { workspace = true }
 futures-lite.workspace = true
+mcrs_molang_fixtures.workspace = true
+mcrs_molang_vm.workspace = true
 mcrs_molang = { path = ".", features = ["wgsl"] }
 naga = { workspace = true, features = ["wgsl-in"] }
 proptest.workspace = true
@@ -33,10 +35,6 @@ wgpu = { workspace = true, features = ["wgsl"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 wgpu = { workspace = true, features = ["metal"] }
-
-[[bench]]
-name = "eval"
-harness = false
 
 [[bench]]
 name = "gpu"

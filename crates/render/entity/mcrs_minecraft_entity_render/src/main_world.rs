@@ -8,7 +8,8 @@ use mcrs_minecraft_item::component::equippable::{EquipmentSlot, Equippable};
 use mcrs_minecraft_item::definition::Items;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
 use mcrs_minecraft_resource::Id;
-use mcrs_molang::{ScalarVm, Value, string_hash};
+use mcrs_molang::{Value, string_hash};
+use mcrs_molang_vm::ScalarVm;
 
 use crate::cpu_inputs::input_record;
 use crate::entity_assets::{EntityAssets, texture_identifier};

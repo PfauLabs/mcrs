@@ -1,0 +1,17 @@
+[package]
+name = "mcrs_molang_fixtures"
+description = "The query sets, the program generator and the environment switches that the tests of the Molang crates share"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_molang.workspace = true
+proptest.workspace = true

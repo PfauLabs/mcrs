@@ -4,7 +4,8 @@ use mcrs_minecraft_entity_animation::{
 };
 use mcrs_minecraft_entity_model::{BakedGeometry, GeometryFile};
 use mcrs_minecraft_pack_file::ClientEntityFile;
-use mcrs_molang::{ScalarVm, Value};
+use mcrs_molang::Value;
+use mcrs_molang_vm::ScalarVm;
 
 const GEOMETRY: &str = r#"{"format_version": "1.12.0", "minecraft:geometry": [{
     "description": {"identifier": "geometry.test", "texture_width": 16, "texture_height": 16},
