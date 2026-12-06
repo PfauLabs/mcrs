@@ -112,7 +112,6 @@ wide-directory crates/render/gui/mcrs_minecraft_font/src/
 wide-directory crates/render/world/mcrs_minecraft_mesh/src/
 wide-directory crates/render/world/mcrs_minecraft_model/src/
 wide-directory crates/render/world/mcrs_minecraft_render/src/
-wide-directory crates/rules/command/mcrs_minecraft_command_argument/src/
 wide-directory crates/rules/entity/mcrs_minecraft_entity_visual/src/
 wide-directory crates/rules/entity/mcrs_minecraft_physics/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_inventory_click/src/

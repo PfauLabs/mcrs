@@ -7,8 +7,8 @@ use bevy_math::{BVec3, DVec3};
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
-use mcrs_minecraft_command_argument::{RotationArgument, Vec3Argument};
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
+use mcrs_minecraft_command_coordinate::{RotationArgument, Vec3Argument};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
     Invocation, PlayerEntry, Worlds,
@@ -247,15 +247,15 @@ fn destination(
             Some(Facing::Position(
                 context
                     .arg(&call.invocation, command.facing_location)?
-                    .position(&source),
+                    .position(source.position, source.anchor_position(), source.look()),
             )),
         ),
     };
     Ok(Destination {
         to: Teleport {
             dimension: call.invocation.source.dimension,
-            position: location.position(&source),
-            rotation: rotation.map(|rotation| rotation.resolve(&source)),
+            position: location.position(source.position, source.anchor_position(), source.look()),
+            rotation: rotation.map(|rotation| rotation.resolve(source.look())),
             relative_position: location.relative(),
             relative_rotation: rotation.map_or(
                 RelativeRotation {
@@ -425,7 +425,7 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
         .and_then(|target| facing(worlds, player, to.position, target));
     if let Some((target, _)) = facing {
         let eyes = mcrs_minecraft_command::anchored(to.anchor, to.position, eye_height);
-        let look = mcrs_minecraft_command_argument::rotation_toward(eyes, target);
+        let look = mcrs_minecraft_command_coordinate::rotation_toward(eyes, target);
         transform.rotation = Rotation::new(look.yaw, look.pitch);
     }
     let arrival = Arrival {

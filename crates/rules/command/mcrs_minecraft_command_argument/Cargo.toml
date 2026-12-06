@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_command_argument"
-description = "The resource, keyword, coordinate, rotation, swizzle and time arguments"
+description = "The resource, keyword, player name and time arguments"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,10 +19,5 @@ mcrs_command_graph.workspace = true
 mcrs_command_syntax.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_core.workspace = true
-mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_text.workspace = true
-glam = { workspace = true, features = ["std"] }
-
-[dev-dependencies]
-mcrs_test_alloc.workspace = true

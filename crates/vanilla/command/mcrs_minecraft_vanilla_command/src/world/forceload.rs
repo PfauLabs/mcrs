@@ -2,7 +2,7 @@ use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::{ColumnCoordinates, ColumnPosArgument};
+use mcrs_minecraft_command_coordinate::{ColumnCoordinates, ColumnPosArgument};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };
@@ -157,7 +157,7 @@ pub(crate) fn run(
     let block_of = |handle| -> Result<Option<[i32; 2]>, CommandFailure> {
         Ok(context
             .opt(&call.invocation, handle)?
-            .map(|coordinates: ColumnCoordinates| coordinates.block(&source)))
+            .map(|coordinates: ColumnCoordinates| coordinates.block(source.position)))
     };
     let (change, from, to) = match call.branch {
         Branch::Add => (Change::Add, command.add_from, command.add_to),

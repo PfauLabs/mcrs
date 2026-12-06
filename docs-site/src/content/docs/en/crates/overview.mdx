@@ -73,6 +73,7 @@ sources:
   - crates/rules/command/mcrs_minecraft_command/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_argument/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_argument_vanilla/Cargo.toml
+  - crates/rules/command/mcrs_minecraft_command_coordinate/Cargo.toml
   - crates/engine/core/mcrs_minecraft_command_engine/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_registry/Cargo.toml
   - crates/data/protocol/mcrs_minecraft_command_tree/Cargo.toml
@@ -386,8 +387,9 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_client_jar` | Locates, downloads and unpacks the vanilla client jar | yes | - | - |
 | `mcrs_minecraft_collision_table` | Builds the collision table of the physics kernel from the block definitions and the block tags | yes | - | - |
 | `mcrs_minecraft_command` | The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player | yes | - | - |
-| `mcrs_minecraft_command_argument` | The resource, keyword, coordinate, rotation, swizzle and time arguments | yes | - | - |
+| `mcrs_minecraft_command_argument` | The resource, keyword, player name and time arguments | yes | - | - |
 | `mcrs_minecraft_command_argument_vanilla` | The vanilla argument set, its errors, its parsers on the wire and the client command tree | yes | - | - |
+| `mcrs_minecraft_command_coordinate` | The coordinate, rotation and swizzle arguments of a command line, and the values they resolve to | yes | - | - |
 | `mcrs_minecraft_command_registry` | The registries and the block table that a host lends to the command arguments | yes | - | - |
 | `mcrs_minecraft_command_tree` | The nodes of the command tree that the commands packet carries | yes | - | - |
 | `mcrs_minecraft_container_click` | The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec | yes | yes | - |

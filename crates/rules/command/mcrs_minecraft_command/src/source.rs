@@ -1,6 +1,6 @@
 use crate::command_level::CommandLevel;
 use glam::DVec3;
-use mcrs_minecraft_core::LookAnchor;
+use mcrs_minecraft_core::{Look, LookAnchor};
 use mcrs_minecraft_resource::ResourceLocation;
 
 pub trait Lookup {
@@ -111,6 +111,14 @@ impl<'s, L> Source<'s, L> {
             eye_height: None,
             dimension: 0,
             lookup,
+        }
+    }
+
+    #[must_use]
+    pub const fn look(&self) -> Look {
+        Look {
+            yaw: self.yaw,
+            pitch: self.pitch,
         }
     }
 

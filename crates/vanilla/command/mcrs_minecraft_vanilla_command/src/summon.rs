@@ -5,8 +5,9 @@ use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::{ResourceArgument, Vec3Argument};
+use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::NbtCompoundArgument;
+use mcrs_minecraft_command_coordinate::Vec3Argument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
     Worlds,
@@ -159,7 +160,9 @@ pub(crate) fn run(
     }
     let source = context.source(&call.invocation)?;
     let position = match context.opt(&call.invocation, command.pos)? {
-        Some(coordinates) => coordinates.position(&source),
+        Some(coordinates) => {
+            coordinates.position(source.position, source.anchor_position(), source.look())
+        }
         None => source.position,
     };
     if !spawnable(position) {

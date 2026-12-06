@@ -4,7 +4,6 @@ use crate::coordinate_reader::{
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
 use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
-use mcrs_minecraft_command::Source;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Vec3Argument;
@@ -32,14 +31,14 @@ impl Vec3Argument {
     }
 }
 
-impl<L> Argument<Source<'_, L>> for Vec3Argument {
+impl<S> Argument<S> for Vec3Argument {
     type Value<'a> = Coordinates;
     type Error = CoordinatesError;
 
     fn parse(
         &self,
         reader: &mut Reader<'_>,
-        _: &Source<'_, L>,
+        _: &S,
     ) -> Result<Coordinates, SyntaxError<CoordinatesError>> {
         self.read(reader, Completeness::Full)
     }

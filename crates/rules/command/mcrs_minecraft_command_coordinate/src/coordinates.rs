@@ -1,6 +1,6 @@
 use crate::world_coordinate::WorldCoordinate;
 use glam::{BVec3, DVec3, Vec3};
-use mcrs_minecraft_command::Source;
+use mcrs_minecraft_core::Look;
 use mcrs_minecraft_numeric::{cos_nearest, radians_from_degrees, sin_nearest};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,16 +35,14 @@ pub(crate) fn local_position(
 
 impl Coordinates {
     #[must_use]
-    pub fn position<L>(&self, source: &Source<'_, L>) -> DVec3 {
+    pub fn position(&self, origin: DVec3, anchor: DVec3, look: Look) -> DVec3 {
         match self {
             Coordinates::World([x, y, z]) => DVec3::new(
-                x.resolve(source.position.x),
-                y.resolve(source.position.y),
-                z.resolve(source.position.z),
+                x.resolve(origin.x),
+                y.resolve(origin.y),
+                z.resolve(origin.z),
             ),
-            Coordinates::Local(local) => {
-                local_position(source.anchor_position(), source.yaw, source.pitch, *local)
-            }
+            Coordinates::Local(local) => local_position(anchor, look.yaw, look.pitch, *local),
         }
     }
 

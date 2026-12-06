@@ -35,6 +35,7 @@ mcrs_minecraft_biome = { workspace = true, optional = true }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument.workspace = true
+mcrs_minecraft_command_coordinate.workspace = true
 mcrs_minecraft_command_engine.workspace = true
 mcrs_minecraft_command_registry.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true

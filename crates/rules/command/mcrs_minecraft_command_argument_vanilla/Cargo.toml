@@ -21,6 +21,7 @@ mcrs_command_graph.workspace = true
 mcrs_command_syntax.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_command_argument.workspace = true
+mcrs_minecraft_command_coordinate.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_nbt.workspace = true

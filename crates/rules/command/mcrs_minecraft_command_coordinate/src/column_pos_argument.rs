@@ -1,8 +1,8 @@
 use crate::coordinate_reader::{read_block, separator};
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
+use glam::DVec3;
 use mcrs_command_syntax::{Argument, Reader, SyntaxError};
-use mcrs_minecraft_command::Source;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColumnPosArgument;
@@ -15,10 +15,10 @@ pub struct ColumnCoordinates {
 
 impl ColumnCoordinates {
     #[must_use]
-    pub fn block<L>(&self, source: &Source<'_, L>) -> [i32; 2] {
+    pub fn block(&self, origin: DVec3) -> [i32; 2] {
         [
-            self.x.resolve(source.position.x).floor() as i32,
-            self.z.resolve(source.position.z).floor() as i32,
+            self.x.resolve(origin.x).floor() as i32,
+            self.z.resolve(origin.z).floor() as i32,
         ]
     }
 }

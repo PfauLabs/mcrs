@@ -184,8 +184,9 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_command_graph`: A command graph with typed argument handles, its builder and its usage text, generic over the arguments, the requirement and the handler
 - `mcrs_command_syntax`: The string reader, the syntax errors, the suggestion list and the built-in arguments of a command line
 - `mcrs_minecraft_command`: The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player
-- `mcrs_minecraft_command_argument`: The resource, keyword, coordinate, rotation, swizzle and time arguments
+- `mcrs_minecraft_command_argument`: The resource, keyword, player name and time arguments
 - `mcrs_minecraft_command_argument_vanilla`: The vanilla argument set, its errors, its parsers on the wire and the client command tree
+- `mcrs_minecraft_command_coordinate`: The coordinate, rotation and swizzle arguments of a command line, and the values they resolve to
 - `mcrs_minecraft_command_registry`: The registries and the block table that a host lends to the command arguments
 
 ### creative

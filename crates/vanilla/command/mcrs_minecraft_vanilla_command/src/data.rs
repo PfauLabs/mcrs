@@ -9,10 +9,10 @@ use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_syntax::DoubleArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::{BlockPosArgument, block_floor};
 use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, NbtPathArgument, NbtPathValue, VanillaArgument,
 };
+use mcrs_minecraft_command_coordinate::{BlockPosArgument, block_floor};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };
@@ -176,7 +176,7 @@ fn find_block(
     let pos = block_floor(
         context
             .arg(&call.invocation, call.command.block.target)?
-            .position(&source),
+            .position(source.position, source.anchor_position(), source.look()),
     );
     dimension.readable(pos)?;
     let entry = dimension

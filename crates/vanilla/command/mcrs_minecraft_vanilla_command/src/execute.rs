@@ -7,11 +7,11 @@ use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::{
-    BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
-};
 use mcrs_minecraft_command_argument::{DimensionArgument, EntityAnchorArgument, HeightmapArgument};
 use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
+use mcrs_minecraft_command_coordinate::{
+    BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
+};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, CommandTargets, Feedback,
     Modified, ModifyResult, SourceState,
@@ -325,7 +325,7 @@ fn facing_target(
 }
 
 fn facing_at(state: &SourceState, from: DVec3, to: DVec3) -> SourceState {
-    state.with_look(mcrs_minecraft_command_argument::rotation_toward(from, to))
+    state.with_look(mcrs_minecraft_command_coordinate::rotation_toward(from, to))
 }
 
 fn positioned_over(
@@ -333,7 +333,7 @@ fn positioned_over(
     heightmap: HeightmapName,
     state: &SourceState,
 ) -> Result<SourceState, CommandFailure> {
-    let [x, _, z] = mcrs_minecraft_command_argument::block_floor(state.position);
+    let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(state.position);
     if !view.dimension.loaded(x, z) {
         return Err(unloaded());
     }
@@ -400,7 +400,7 @@ pub(crate) fn modify(
         Branch::Positioned => one(SourceState {
             position: context
                 .arg(&call.invocation, command.positioned.position)?
-                .position(&source),
+                .position(source.position, source.anchor_position(), source.look()),
             anchor: LookAnchor::Feet,
             ..state()
         }),
@@ -411,13 +411,13 @@ pub(crate) fn modify(
         Branch::Rotated => {
             let look = context
                 .arg(&call.invocation, command.rotated.rotation)?
-                .resolve(&source);
+                .resolve(source.look());
             one(state().with_look(look))
         }
         Branch::Facing => {
             let to = context
                 .arg(&call.invocation, command.facing.position)?
-                .position(&source);
+                .position(source.position, source.anchor_position(), source.look());
             one(facing_at(
                 &call.invocation.source,
                 source.anchor_position(),
@@ -428,7 +428,7 @@ pub(crate) fn modify(
             let state = state();
             let axes = context.arg(&call.invocation, command.align)?;
             one(SourceState {
-                position: mcrs_minecraft_command_argument::align(axes, state.position),
+                position: mcrs_minecraft_command_coordinate::align(axes, state.position),
                 ..state
             })
         }

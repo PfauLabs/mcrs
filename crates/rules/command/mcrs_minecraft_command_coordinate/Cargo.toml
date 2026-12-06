@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_command_coordinate"
+description = "The coordinate, rotation and swizzle arguments of a command line, and the values they resolve to"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_command_syntax.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_numeric.workspace = true
+glam = { workspace = true, features = ["std"] }
+
+[dev-dependencies]
+mcrs_test_alloc.workspace = true

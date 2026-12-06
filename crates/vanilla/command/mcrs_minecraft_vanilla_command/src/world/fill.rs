@@ -4,8 +4,8 @@ use bevy_ecs::system::SystemParam;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
+use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };
@@ -153,7 +153,11 @@ pub(crate) fn run(
     let source = context.source(&call.invocation)?;
     let corner = |handle: ArgumentHandle<BlockPosArgument>| -> Result<BlockPos, CommandFailure> {
         let coordinates: Coordinates = context.arg(&call.invocation, handle)?;
-        let [x, y, z] = block_floor(coordinates.position(&source));
+        let [x, y, z] = block_floor(coordinates.position(
+            source.position,
+            source.anchor_position(),
+            source.look(),
+        ));
         Ok(BlockPos::new(x, y, z))
     };
     let (from, to) = (corner(command.from)?, corner(command.to)?);

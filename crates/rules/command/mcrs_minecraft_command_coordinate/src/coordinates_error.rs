@@ -1,6 +1,4 @@
 use core::fmt;
-use mcrs_minecraft_command::ErrorText;
-use mcrs_minecraft_text::Text;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -12,6 +10,21 @@ pub enum CoordinatesError {
     RotationIncomplete,
     PosMissingInt,
     SwizzleInvalid,
+}
+
+impl CoordinatesError {
+    #[must_use]
+    pub const fn translation_key(self) -> &'static str {
+        match self {
+            CoordinatesError::PosMixed => "argument.pos.mixed",
+            CoordinatesError::PosMissingDouble => "argument.pos.missing.double",
+            CoordinatesError::Pos3dIncomplete => "argument.pos3d.incomplete",
+            CoordinatesError::Pos2dIncomplete => "argument.pos2d.incomplete",
+            CoordinatesError::RotationIncomplete => "argument.rotation.incomplete",
+            CoordinatesError::PosMissingInt => "argument.pos.missing.int",
+            CoordinatesError::SwizzleInvalid => "arguments.swizzle.invalid",
+        }
+    }
 }
 
 impl fmt::Display for CoordinatesError {
@@ -29,21 +42,3 @@ impl fmt::Display for CoordinatesError {
 }
 
 impl core::error::Error for CoordinatesError {}
-
-impl ErrorText for CoordinatesError {
-    fn text(&self, _: &str) -> Text {
-        use CoordinatesError::{
-            Pos2dIncomplete, Pos3dIncomplete, PosMissingDouble, PosMissingInt, PosMixed,
-            RotationIncomplete, SwizzleInvalid,
-        };
-        match *self {
-            PosMixed => Text::translate("argument.pos.mixed", vec![]),
-            PosMissingDouble => Text::translate("argument.pos.missing.double", vec![]),
-            Pos3dIncomplete => Text::translate("argument.pos3d.incomplete", vec![]),
-            Pos2dIncomplete => Text::translate("argument.pos2d.incomplete", vec![]),
-            RotationIncomplete => Text::translate("argument.rotation.incomplete", vec![]),
-            PosMissingInt => Text::translate("argument.pos.missing.int", vec![]),
-            SwizzleInvalid => Text::translate("arguments.swizzle.invalid", vec![]),
-        }
-    }
-}

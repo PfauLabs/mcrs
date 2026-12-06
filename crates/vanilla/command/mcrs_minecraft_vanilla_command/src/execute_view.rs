@@ -79,17 +79,21 @@ impl ExecuteView<'_, '_> {
                 ))
             }
             Test::Loaded => {
-                let position = context
-                    .arg(&call.invocation, args.loaded)?
-                    .position(&source);
-                let [x, _, z] = mcrs_minecraft_command_argument::block_floor(position);
+                let position = context.arg(&call.invocation, args.loaded)?.position(
+                    source.position,
+                    source.anchor_position(),
+                    source.look(),
+                );
+                let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(position);
                 Ok(Outcome::Boolean(self.dimension.loaded(x, z)))
             }
             Test::Block => {
-                let position = context
-                    .arg(&call.invocation, args.block_pos)?
-                    .position(&source);
-                let pos = mcrs_minecraft_command_argument::block_floor(position);
+                let position = context.arg(&call.invocation, args.block_pos)?.position(
+                    source.position,
+                    source.anchor_position(),
+                    source.look(),
+                );
+                let pos = mcrs_minecraft_command_coordinate::block_floor(position);
                 self.dimension.readable(pos)?;
                 let predicate = context.arg(&call.invocation, args.block)?;
                 let state = self.dimension.block_state(pos).ok_or_else(unloaded)?;

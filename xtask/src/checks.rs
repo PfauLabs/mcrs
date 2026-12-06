@@ -58,7 +58,7 @@ const NO_STD_PACKAGES: [&str; 25] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 159] = [
+const NO_BEVY_PACKAGES: [&str; 160] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -103,6 +103,7 @@ const NO_BEVY_PACKAGES: [&str; 159] = [
     "mcrs_minecraft_command",
     "mcrs_minecraft_command_argument",
     "mcrs_minecraft_command_argument_vanilla",
+    "mcrs_minecraft_command_coordinate",
     "mcrs_minecraft_command_registry",
     "mcrs_minecraft_command_tree",
     "mcrs_minecraft_core",

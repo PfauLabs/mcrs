@@ -13,15 +13,15 @@ use mcrs_command_syntax::{
 };
 use mcrs_minecraft_block::registry_keys::BLOCK;
 use mcrs_minecraft_command::{PermissionCheck, Source, WireArgument};
-use mcrs_minecraft_command_argument::{
-    BlockPosArgument, ColumnPosArgument, PlayerNameArgument, RotationArgument, SwizzleArgument,
-    Vec3Argument,
-};
+use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, GameModeArgument, HeightmapArgument, ResourceArgument,
     ResourceLocationArgument, ResourceOrTagArgument,
 };
 use mcrs_minecraft_command_argument::{TimeArgument, TimeMarkerArgument, TimelineArgument};
+use mcrs_minecraft_command_coordinate::{
+    BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
+};
 use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, StringMode};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;

@@ -3,9 +3,9 @@ use crate::entity::EntityError;
 use core::fmt;
 use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{ErrorText, ResourceError, snbt_text};
-use mcrs_minecraft_command_argument::CoordinatesError;
 use mcrs_minecraft_command_argument::KeywordError;
 use mcrs_minecraft_command_argument::TimeError;
+use mcrs_minecraft_command_coordinate::CoordinatesError;
 use mcrs_minecraft_nbt_path::NbtPathError;
 use mcrs_minecraft_snbt::SnbtError;
 use mcrs_minecraft_text::{IntoText, Text};
@@ -107,7 +107,7 @@ impl ErrorText for ArgumentError {
         match self {
             ArgumentError::Resource(error) => error.text(input),
             ArgumentError::Keyword(error) => error.text(input),
-            ArgumentError::Coordinates(error) => error.text(input),
+            ArgumentError::Coordinates(error) => Text::translate(error.translation_key(), vec![]),
             ArgumentError::Entity(error) => error.text(input),
             ArgumentError::Block(error) => error.text(input),
             ArgumentError::Time(error) => error.text(input),

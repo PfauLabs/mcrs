@@ -1,7 +1,7 @@
-use crate::{OP, read};
+use crate::read;
 use glam::{BVec3, DVec3};
 use mcrs_command_syntax::{LibraryError, Span, SuggestionBuilder, SuggestionList, SyntaxError};
-use mcrs_minecraft_command_argument::{
+use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, Coordinates, CoordinatesError, RotationArgument, SwizzleArgument,
     Vec3Argument, WorldCoordinate, align, block_floor, rotation_toward,
 };
@@ -74,9 +74,9 @@ fn vec3_and_block_pos_read_world_and_local_coordinates() {
         ),
     ];
     for (input, vec3, block_pos) in cases {
-        assert_eq!(read(&Vec3Argument, input, &OP).0, vec3, "vec3 {input}");
+        assert_eq!(read(&Vec3Argument, input).0, vec3, "vec3 {input}");
         assert_eq!(
-            read(&BlockPosArgument, input, &OP).0,
+            read(&BlockPosArgument, input).0,
             block_pos,
             "block_pos {input}"
         );
@@ -105,25 +105,23 @@ fn vec3_completes_the_fields_that_the_input_lacks() {
 
 #[test]
 fn local_coordinates_follow_the_rotation_of_the_source() {
-    let source = mcrs_minecraft_command::Source {
-        position: DVec3::new(0.5, 64.0, 0.5),
-        ..OP
-    };
-    let forwards = Coordinates::Local([0.0, 0.0, 1.0]).position(&source);
+    let origin = DVec3::new(0.5, 64.0, 0.5);
+    let ahead = Look::default();
+    let forwards = Coordinates::Local([0.0, 0.0, 1.0]).position(origin, origin, ahead);
     assert!(
         (forwards - DVec3::new(0.5, 64.0, 1.5)).abs().max_element() < 1e-6,
         "{forwards}"
     );
-    let left = Coordinates::Local([1.0, 0.0, 0.0]).position(&source);
+    let left = Coordinates::Local([1.0, 0.0, 0.0]).position(origin, origin, ahead);
     assert!(
         (left - DVec3::new(1.5, 64.0, 0.5)).abs().max_element() < 1e-6,
         "{left}"
     );
-    let turned = mcrs_minecraft_command::Source {
+    let turned = Look {
         yaw: 90.0,
-        ..source
+        pitch: 0.0,
     };
-    let west = Coordinates::Local([0.0, 0.0, 2.0]).position(&turned);
+    let west = Coordinates::Local([0.0, 0.0, 2.0]).position(origin, origin, turned);
     assert!(
         (west - DVec3::new(-1.5, 64.0, 0.5)).abs().max_element() < 1e-6,
         "{west}"
@@ -147,20 +145,15 @@ fn rotation_needs_two_world_coordinates() {
         ),
     ];
     for (input, error) in cases {
-        assert_eq!(
-            read(&RotationArgument, input, &OP).0.err(),
-            error,
-            "{input}"
-        );
+        assert_eq!(read(&RotationArgument, input).0.err(), error, "{input}");
     }
-    let source = mcrs_minecraft_command::Source {
+    let origin = Look {
         yaw: 30.0,
         pitch: 10.0,
-        ..OP
     };
-    let (value, _) = read(&RotationArgument, "~15 ~-5", &OP);
+    let (value, _) = read(&RotationArgument, "~15 ~-5");
     assert_eq!(
-        value.unwrap().resolve(&source),
+        value.unwrap().resolve(origin),
         Look {
             yaw: 45.0,
             pitch: 5.0
@@ -170,10 +163,7 @@ fn rotation_needs_two_world_coordinates() {
 
 #[test]
 fn a_block_position_is_the_floor_of_the_point() {
-    let source = mcrs_minecraft_command::Source {
-        position: DVec3::new(10.7, 64.0, -0.3),
-        ..OP
-    };
+    let origin = DVec3::new(10.7, 64.0, -0.3);
     let cases = [
         ("~ ~ ~", [10, 64, -1]),
         ("~0.5 ~-1 ~", [11, 63, -1]),
@@ -181,9 +171,9 @@ fn a_block_position_is_the_floor_of_the_point() {
         ("~3000000000 ~ ~", [i32::MAX, 64, -1]),
     ];
     for (input, expected) in cases {
-        let coordinates = read(&BlockPosArgument, input, &OP).0.unwrap();
+        let coordinates = read(&BlockPosArgument, input).0.unwrap();
         assert_eq!(
-            block_floor(coordinates.position(&source)),
+            block_floor(coordinates.position(origin, origin, Look::default())),
             expected,
             "{input}"
         );
@@ -206,11 +196,7 @@ fn swizzle_reads_a_set_of_distinct_axes() {
         (" x", invalid(0), 0),
     ];
     for (input, expected, cursor) in cases {
-        assert_eq!(
-            read(&SwizzleArgument, input, &OP),
-            (expected, cursor),
-            "{input}"
-        );
+        assert_eq!(read(&SwizzleArgument, input), (expected, cursor), "{input}");
     }
     let cases = [
         (
