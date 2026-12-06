@@ -167,7 +167,7 @@ fn named_entries<V: RegistryValue + Clone>(
 fn names<R: Registered>(registries: &Registries) -> Vec<ResourceLocationBuf> {
     registries
         .entries::<R>()
-        .map(|entries| entries.names().to_vec())
+        .map(|entries| entries.names().iter().cloned().collect())
         .unwrap_or_default()
 }
 

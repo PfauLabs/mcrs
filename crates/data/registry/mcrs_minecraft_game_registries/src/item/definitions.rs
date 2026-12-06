@@ -16,7 +16,9 @@ pub fn from_files(
         .entries::<Item>()
         .ok_or(ItemCorpusError::NoItemRegistry)?
         .names()
-        .to_vec();
+        .iter()
+        .cloned()
+        .collect();
     let mut entries = Vec::new();
     let mut paths = Vec::new();
     for (path, bytes) in files {

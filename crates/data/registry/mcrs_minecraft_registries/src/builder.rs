@@ -73,12 +73,12 @@ impl EntryTable<'_> {
 
     #[must_use]
     pub fn number(&self, name: ResourceLocation<'_>) -> Option<u16> {
-        self.0.get(name)
+        self.0.number_of(name)
     }
 
     #[must_use]
     pub fn name(&self, number: u16) -> Option<&ResourceLocationBuf> {
-        self.0.name(number)
+        self.0.get(usize::from(number))
     }
 }
 
@@ -454,7 +454,7 @@ fn decode(
         };
         for (at, error) in failures {
             let number = u16::try_from(at).ok();
-            let Some(entry) = number.and_then(|number| table.names.name(number)) else {
+            let Some(entry) = number.and_then(|number| table.names.get(usize::from(number))) else {
                 continue;
             };
             let missing = error.missing_ref().filter(|missing| {
@@ -509,7 +509,7 @@ fn validate(
         let (Kind::Data(codec), Some(registry)) = (&table.kind, &table.registry) else {
             continue;
         };
-        if codec.non_empty() && (!received || codec.synced()) && table.names.len() == 0 {
+        if codec.non_empty() && (!received || codec.synced()) && table.names.is_empty() {
             errors.push(Diagnostic::EmptyRegistry {
                 registry: key.clone(),
             });
@@ -520,7 +520,7 @@ fn validate(
         }
         for (at, message) in codec.validate(registry, registries) {
             let number = u16::try_from(at).ok();
-            let entry = number.and_then(|number| table.names.name(number));
+            let entry = number.and_then(|number| table.names.get(usize::from(number)));
             errors.push(match entry {
                 Some(entry) => Diagnostic::Entry {
                     registry: key.clone(),

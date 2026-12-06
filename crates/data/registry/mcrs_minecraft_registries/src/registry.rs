@@ -21,7 +21,7 @@ impl<T> DataValue for T where
 }
 
 #[derive(Debug)]
-pub(crate) struct Names {
+pub struct Names {
     names: Box<[ResourceLocationBuf]>,
     index: hashbrown::HashMap<ResourceLocationBuf, u16>,
     origins: Box<[Option<usize>]>,
@@ -43,24 +43,28 @@ impl Names {
         })
     }
 
-    pub(crate) fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.names.len()
     }
 
-    pub(crate) fn get(&self, name: ResourceLocation<'_>) -> Option<u16> {
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty()
+    }
+
+    pub fn get(&self, index: usize) -> Option<&ResourceLocationBuf> {
+        self.names.get(index)
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &ResourceLocationBuf> {
+        self.names.iter()
+    }
+
+    pub(crate) fn number_of(&self, name: ResourceLocation<'_>) -> Option<u16> {
         self.index.get(&name).copied()
     }
 
     pub(crate) fn id<R>(&self, name: ResourceLocation<'_>) -> Option<Id<R>> {
-        Id::checked(self.get(name)?, self.len())
-    }
-
-    pub(crate) fn name(&self, number: u16) -> Option<&ResourceLocationBuf> {
-        self.names.get(usize::from(number))
-    }
-
-    pub(crate) fn all(&self) -> &[ResourceLocationBuf] {
-        &self.names
+        Id::checked(self.number_of(name)?, self.len())
     }
 
     pub(crate) fn numbered(&self) -> impl Iterator<Item = (u16, &ResourceLocationBuf)> {
@@ -98,7 +102,7 @@ impl<'a, R> Entries<'a, R> {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.names.len() == 0
+        self.names.is_empty()
     }
 
     pub fn by_name<'n>(&self, name: impl Into<ResourceLocation<'n>>) -> Option<Id<R>> {
@@ -106,11 +110,11 @@ impl<'a, R> Entries<'a, R> {
     }
 
     pub fn name(&self, id: Id<R>) -> Option<&'a ResourceLocationBuf> {
-        self.names.name(id.number())
+        self.names.get(usize::from(id.number()))
     }
 
-    pub fn names(&self) -> &'a [ResourceLocationBuf] {
-        self.names.all()
+    pub fn names(&self) -> &'a Names {
+        self.names
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (Id<R>, &'a ResourceLocationBuf)> + use<'a, R> {
@@ -153,7 +157,7 @@ impl<V: RegistryValue> Registry<V> {
     }
 
     pub fn name(&self, id: Id<V::Registry>) -> Option<&ResourceLocationBuf> {
-        self.names.name(id.number())
+        self.names.get(usize::from(id.number()))
     }
 
     pub fn by_name<'n>(&self, name: impl Into<ResourceLocation<'n>>) -> Option<Id<V::Registry>> {

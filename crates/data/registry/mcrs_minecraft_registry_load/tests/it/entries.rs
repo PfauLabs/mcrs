@@ -598,10 +598,8 @@ fn a_registry_without_a_type_is_named_by_its_files_and_tagged_by_key() {
     let (registries, _) = packs.load(declarations).unwrap();
 
     let advancement = rl("advancement");
-    assert_eq!(
-        registries.names_of(&advancement).unwrap(),
-        [rl("a/c"), rl("b")]
-    );
+    let names: Vec<_> = registries.names_of(&advancement).unwrap().iter().collect();
+    assert_eq!(names, [&rl("a/c"), &rl("b")]);
     let tags: Vec<_> = registries
         .tags_of(advancement.as_location())
         .unwrap()

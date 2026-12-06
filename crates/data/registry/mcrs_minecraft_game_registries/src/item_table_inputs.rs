@@ -39,7 +39,7 @@ fn names(registries: &Registries, key: &str) -> Vec<ResourceLocationBuf> {
     ResourceLocation::read(key)
         .ok()
         .and_then(|key| registries.names_of(key))
-        .map(<[ResourceLocationBuf]>::to_vec)
+        .map(|names| names.iter().cloned().collect())
         .unwrap_or_default()
 }
 

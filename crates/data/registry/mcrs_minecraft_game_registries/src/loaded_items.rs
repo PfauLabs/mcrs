@@ -43,13 +43,14 @@ pub fn items_from_files(
 }
 
 fn check_item_ids(table: &ItemTable, registries: &Registries) -> Result<(), LoadedItemsError> {
-    let registry: &[_] = ResourceLocation::read("minecraft:item")
+    let registry = ResourceLocation::read("minecraft:item")
         .ok()
-        .and_then(|key| registries.names_of(key))
-        .unwrap_or_default();
+        .and_then(|key| registries.names_of(key));
     for id in 0..=u16::MAX {
         let corpus = table.name(NameTable::Item, id);
-        let registered = registry.get(usize::from(id)).map(|name| name.as_location());
+        let registered = registry
+            .and_then(|names| names.get(usize::from(id)))
+            .map(|name| name.as_location());
         if corpus != registered {
             return Err(LoadedItemsError::ItemIdMismatch { id });
         }

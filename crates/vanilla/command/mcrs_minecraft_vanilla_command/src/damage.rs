@@ -70,10 +70,8 @@ pub(crate) fn damage_type_id(
     context
         .lookup()
         .registry_lookup()
-        .names(DAMAGE_TYPE)
-        .iter()
-        .position(|entry| *entry == name)
-        .and_then(|index| u32::try_from(index).ok())
+        .id(DAMAGE_TYPE, name)
+        .map(u32::from)
         .ok_or_else(CommandFailure::failed)
 }
 

@@ -5,7 +5,7 @@ use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
-use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registries::{Names, Registries};
 use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,17 +27,18 @@ impl<'a> RegistryLookup<'a> {
             .is_some_and(|registries| registries.names_of(registry).is_some())
     }
 
-    pub fn names(&self, registry: ResourceLocation<'static>) -> &'a [ResourceLocationBuf] {
-        self.registries
-            .and_then(|registries| registries.names_of(registry))
-            .unwrap_or_default()
+    pub fn names(&self, registry: ResourceLocation<'static>) -> Option<&'a Names> {
+        self.registries?.names_of(registry)
     }
 
     pub fn entries(
         &self,
         registry: ResourceLocation<'static>,
     ) -> impl Iterator<Item = &'a str> + use<'a> {
-        self.names(registry).iter().map(ResourceLocationBuf::as_str)
+        self.names(registry)
+            .into_iter()
+            .flat_map(Names::iter)
+            .map(ResourceLocationBuf::as_str)
     }
 
     pub fn tags(
@@ -85,7 +86,7 @@ impl<'a> RegistryLookup<'a> {
         self.tag_members(registry, tag)
             .unwrap_or_default()
             .iter()
-            .filter_map(move |&id| names.get(usize::from(id)))
+            .filter_map(move |&id| names?.get(usize::from(id)))
             .map(ResourceLocationBuf::as_str)
     }
 
@@ -94,11 +95,7 @@ impl<'a> RegistryLookup<'a> {
         registry: ResourceLocation<'static>,
         name: ResourceLocation<'_>,
     ) -> Option<u16> {
-        let index = self
-            .names(registry)
-            .iter()
-            .position(|entry| name == entry.as_str())?;
-        u16::try_from(index).ok()
+        self.registries?.id_of(registry, name)
     }
 
     pub fn block(&self, block: ResourceLocation<'_>) -> Option<&'a BlockEntry> {
@@ -138,7 +135,7 @@ impl<'a> RegistryLookup<'a> {
         registry: ResourceLocation<'static>,
         id: u16,
     ) -> Option<&'a ResourceLocationBuf> {
-        self.names(registry).get(usize::from(id))
+        self.names(registry)?.get(usize::from(id))
     }
 
     pub fn dimension_clock(&self) -> Option<DimensionClock<'a>> {

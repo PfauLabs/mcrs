@@ -111,10 +111,12 @@ fn a_registry_read_by_its_names_holds_the_names_and_tags_sent() {
     };
 
     let (registries, _) = received_from(declarations, &received, None::<Known>).unwrap();
-    assert_eq!(
-        registries.names_of(&rl("t:names")),
-        Some(&[rl("t:x"), rl("t:y")][..])
-    );
+    let names: Vec<_> = registries
+        .names_of(&rl("t:names"))
+        .unwrap()
+        .iter()
+        .collect();
+    assert_eq!(names, [&rl("t:x"), &rl("t:y")]);
     let tags: Vec<_> = registries
         .tags_of(rl("t:names").as_location())
         .unwrap()

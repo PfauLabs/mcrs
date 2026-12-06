@@ -32,7 +32,7 @@ fn sent_tags(registries: &Registries, packet: &ClientboundUpdateTags) -> SentTag
                         .iter()
                         .map(|member| {
                             let member = usize::try_from(member.0).unwrap();
-                            entries[member].to_string()
+                            entries.get(member).unwrap().to_string()
                         })
                         .collect();
                     (tag.name.to_string(), members)

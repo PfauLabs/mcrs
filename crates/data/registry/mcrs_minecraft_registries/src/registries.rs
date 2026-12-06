@@ -109,11 +109,8 @@ impl Registries {
         Some(Entries::new(&self.table(key_of::<R>())?.names))
     }
 
-    pub fn names_of<'k>(
-        &self,
-        key: impl Into<ResourceLocation<'k>>,
-    ) -> Option<&[ResourceLocationBuf]> {
-        self.table(key.into()).map(|table| table.names.all())
+    pub fn names_of<'k>(&self, key: impl Into<ResourceLocation<'k>>) -> Option<&Names> {
+        self.table(key.into()).map(|table| &*table.names)
     }
 
     pub fn id_of<'k, 'n>(
@@ -121,7 +118,7 @@ impl Registries {
         key: impl Into<ResourceLocation<'k>>,
         name: impl Into<ResourceLocation<'n>>,
     ) -> Option<u16> {
-        self.table(key.into())?.names.get(name.into())
+        self.table(key.into())?.names.number_of(name.into())
     }
 
     pub fn tags_of<'s>(
@@ -180,7 +177,9 @@ impl Registries {
 
 impl Namer for Registries {
     fn name<R: Registered>(&self, id: Id<R>) -> Option<&ResourceLocationBuf> {
-        self.table(key_of::<R>())?.names.name(id.number())
+        self.table(key_of::<R>())?
+            .names
+            .get(usize::from(id.number()))
     }
 
     fn tag_name<R: Registered>(&self, tag: TagId<R>) -> Option<&ResourceLocationBuf> {
