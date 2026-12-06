@@ -1,22 +1,20 @@
 use crate::HeightProbe;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_voxel::ColumnPos;
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_biome::source::BiomeSource;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::{frozen_shared, preset};
 use crate::EndBiomes;
 use crate::base_height;
-use crate::resolver::Resolver;
 use crate::structures::index::{BiomeLookup, StructureIndex};
 use crate::structures::live_sets;
-use crate::tests::{biome_registry, block_tags, blocks, build_settings_router, corpus_climate};
+use crate::tests::{block_tags, blocks, build_settings_router, corpus_climate};
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
 use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, StructureKind};
 use mcrs_minecraft_worldgen_structure::site::Site;
@@ -200,27 +198,11 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
         Arc::new(build_settings_router(dimension.settings, seed as u64)),
         biomes,
         Some(heightmap_predicates(blocks(), block_tags())),
-        Arc::clone(world_states()),
+        Arc::clone(crate::tests::world_states()),
         Arc::clone(corpus_climate()),
         dimension.accessor_min_y,
         dimension.accessor_height,
     )
-}
-
-fn world_states() -> &'static Arc<WorldStates> {
-    static STATES: LazyLock<Arc<WorldStates>> = LazyLock::new(|| {
-        let registries = biome_registry(&["minecraft:plains"]);
-        let resolver = Resolver::new(
-            &blocks().0,
-            &registries,
-            0,
-            &[],
-            &crate::tests::corpus_features().block_state_providers,
-        )
-        .expect("the corpus resolves");
-        Arc::new(resolver.world)
-    });
-    &STATES
 }
 
 const RING_DIVERGENCE_BUDGET: usize = if mcrs_minecraft_worldgen_density::FAST_PROFILE {

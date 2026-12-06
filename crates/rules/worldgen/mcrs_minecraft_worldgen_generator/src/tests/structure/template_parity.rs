@@ -314,7 +314,7 @@ fn palette_index() -> &'static HashMap<VoxelId, u32> {
 }
 
 pub(crate) fn region(min: BlockPos, max: BlockPos, floor: u8) -> BoxRegion {
-    let world = WorldStates::clone(&program().world);
+    let world = WorldStates::clone(crate::tests::world_states());
     let air = world.air_states.clone();
     let fluid = world.any_fluid.clone();
     let state = |block: &str| VoxelId::from(corpus().default_state(block).unwrap().number());
@@ -727,7 +727,6 @@ mod exhaustive {
     #[test]
     fn every_block_state_rotates_and_mirrors_as_the_reference_does() {
         let dump = dump();
-        let program = program();
         let mut resolved: HashMap<&str, VoxelId> = HashMap::new();
         let mut resolve_text = |text: &'static str| {
             *resolved
@@ -760,9 +759,11 @@ mod exhaustive {
             let state = VoxelId(id as u16);
             let expected = census.get(&state).copied().unwrap_or([state; 5]);
             let got = turns
-                .map(|turn| rotate_state(&program.world, state, turn))
+                .map(|turn| rotate_state(crate::tests::world_states(), state, turn))
                 .into_iter()
-                .chain(mirrors.map(|mirror| mirror_state(&program.world, state, mirror)));
+                .chain(
+                    mirrors.map(|mirror| mirror_state(crate::tests::world_states(), state, mirror)),
+                );
             let labels = ["cw90", "cw180", "ccw90", "left_right", "front_back"];
             for ((label, want), got) in labels.iter().zip(expected).zip(got) {
                 if got != want {

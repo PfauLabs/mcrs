@@ -268,7 +268,7 @@ impl SiteWorld for FlatSiteWorld<'_> {
 fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Option<Start> {
     let (min_y, height, sea_level) = dimension(&case.dimension);
     let id = frozen.structure_ids[&ResourceLocationBuf::read(&case.structure).unwrap()];
-    let states = &program().world;
+    let states = crate::tests::world_states();
     let mut world = FlatSiteWorld {
         min_y,
         max_y: min_y + height - 1,
@@ -301,7 +301,7 @@ fn flat_start(frozen: &FrozenStructures, case: &DumpCase) -> Option<Start> {
 
 fn region(case: &DumpCase, bounds: BoundingBox) -> BoxRegion {
     let (min_y, height, sea_level) = dimension(&case.dimension);
-    let world = WorldStates::clone(&program().world);
+    let world = WorldStates::clone(crate::tests::world_states());
     let air = world.air;
     let layers = layers(case.base, min_y);
     let mut region = BoxRegion::new(

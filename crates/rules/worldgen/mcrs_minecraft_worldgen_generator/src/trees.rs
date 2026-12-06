@@ -1,6 +1,3 @@
-use crate::resolver::FaceSupport;
-use crate::resolver::face_support;
-use crate::resolver::with_property;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};
 use mcrs_minecraft_registries::{Named, Ref};
@@ -26,7 +23,7 @@ use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_worldgen_feature::compile::{
     FeatureCompileError, StateQuery, compile_predicate,
 };
-use mcrs_minecraft_worldgen_feature::placer::StateMask;
+use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldStates};
 use mcrs_minecraft_worldgen_feature::tree::{
     RootPlacer as ProtoRootPlacer, TreeConfig, TreeDecorator as ProtoDecorator,
     TrunkPlacer as ProtoTrunk,
@@ -43,12 +40,15 @@ use mcrs_minecraft_worldgen_feature_place::tree::trunk::{TreeStates, Trunk};
 use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, LeafDistances, TreeTables};
 use mcrs_voxel::BlockStateId;
 
-use crate::resolver::{Resolver, empty_mask, missing, set, state_of, union_masks};
+use crate::resolver::{
+    FaceSupport, Resolver, empty_mask, face_support, missing, set, state_of, union_masks,
+    with_property,
+};
 
 type Compiled<T> = Result<T, FeatureCompileError>;
 
-pub fn build_tree_tables(resolver: &Resolver<'_>) -> Compiled<TreeTables> {
-    let blocks = resolver.blocks;
+pub fn build_tree_tables(resolver: &Resolver<'_>, world: &WorldStates) -> Compiled<TreeTables> {
+    let blocks = resolver.blocks();
     let air = block_mask(resolver, &[Block::Air])?;
     let logs = resolver.tag_mask(block_tag_keys::LOGS)?;
     let leaves = resolver.tag_mask(block_tag_keys::LEAVES)?;
@@ -95,7 +95,7 @@ pub fn build_tree_tables(resolver: &Resolver<'_>) -> Compiled<TreeTables> {
         states,
         palette,
         leaf_distance: leaf_distances(blocks, resolver)?,
-        survive: survive_rules(resolver)?,
+        survive: survive_rules(resolver, world)?,
     })
 }
 
@@ -167,14 +167,17 @@ fn leaf_distances(blocks: &BlockDefinitions, resolver: &Resolver<'_>) -> Compile
     Ok(table)
 }
 
-pub(crate) fn survive_rules(resolver: &Resolver<'_>) -> Compiled<HashMap<Id<Block>, SurviveRule>> {
-    let blocks = resolver.blocks;
+pub(crate) fn survive_rules(
+    resolver: &Resolver<'_>,
+    world: &WorldStates,
+) -> Compiled<HashMap<Id<Block>, SurviveRule>> {
+    let blocks = resolver.blocks();
     let mut rules = HashMap::default();
     let faces = face_support(blocks);
     let not_air = {
         let mut mask = empty_mask(blocks);
         mask.insert_range(..blocks.state_count());
-        mask.difference_with(&resolver.world.air_states);
+        mask.difference_with(&world.air_states);
         mask
     };
     for entry in blocks.blocks() {
@@ -192,7 +195,7 @@ pub(crate) fn survive_rules(resolver: &Resolver<'_>) -> Compiled<HashMap<Id<Bloc
         let Some(family) = family_of(entry.identifier.as_str()) else {
             continue;
         };
-        let rule = match rule_of(resolver, entry, family, &faces, &not_air) {
+        let rule = match rule_of(resolver, world, entry, family, &faces, &not_air) {
             Ok(rule) => rule,
             Err(error) if error.is_unsupported() => {
                 tracing::warn!(block = entry.identifier.as_str(), %error, "no canSurvive rule");
@@ -230,7 +233,7 @@ fn placement_rule(
         [Direction::Down] => 1,
         _ => return Err(unsupported("allowed_faces must be [\"up\"] or [\"down\"]")),
     };
-    let mut supports = empty_mask(resolver.blocks);
+    let mut supports = empty_mask(resolver.blocks());
     for entry in &condition.block_filter {
         let query = if entry.tag {
             StateQuery::BlockTag(&entry.id)
@@ -244,6 +247,7 @@ fn placement_rule(
 
 fn rule_of(
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     entry: &BlockEntry,
     family: SurviveFamily,
     faces: &FaceSupport,
@@ -270,7 +274,7 @@ fn rule_of(
             supports.difference_with(&tag(block_tag_keys::CANNOT_SUPPORT_SNOW_LAYER)?);
             below(supports)
         }
-        SurviveFamily::OnFacingFace => on_facing_face(resolver.blocks, entry)?,
+        SurviveFamily::OnFacingFace => on_facing_face(resolver.blocks(), entry)?,
         SurviveFamily::OnAnythingBelow => below(not_air.clone()),
         SurviveFamily::OnSturdyFaceBelow => below(faces.sturdy_up.clone()),
         SurviveFamily::SeaPickle => below(faces.any_up.clone()),
@@ -284,7 +288,7 @@ fn rule_of(
             supports.difference_with(&tag(block_tag_keys::CANNOT_SUPPORT_SEAGRASS)?);
             let full = fluid_state_is(FluidState::LEVEL, &FluidState::FULL.to_string());
             let mut not_full_water = not_air.clone();
-            not_full_water.union_with(&resolver.world.air_states);
+            not_full_water.union_with(&world.air_states);
             let full_water = resolver.fluid_tag_mask(fluid_tag_keys::WATER, &full)?;
             not_full_water.difference_with(&full_water);
             SurviveRule::SupportedByUnless {
@@ -296,7 +300,7 @@ fn rule_of(
         SurviveFamily::SmallDripleaf => SurviveRule::SmallDripleaf {
             supports: tag(block_tag_keys::SUPPORTS_SMALL_DRIPLEAF)?,
             wet_supports: tag(block_tag_keys::SUPPORTS_VEGETATION)?,
-            water: resolver.world.water_source.as_ref().clone(),
+            water: world.water_source.as_ref().clone(),
         },
         SurviveFamily::SporeBlossom => {
             let mut supports = faces.center_down.clone();
@@ -304,7 +308,7 @@ fn rule_of(
             SurviveRule::SupportedByUnless {
                 offset_y: 1,
                 supports,
-                blocked: resolver.world.water_fluid.as_ref().clone(),
+                blocked: world.water_fluid.as_ref().clone(),
             }
         }
         SurviveFamily::LilyPad => {
@@ -315,7 +319,7 @@ fn rule_of(
             SurviveRule::SupportedByUnless {
                 offset_y: -1,
                 supports,
-                blocked: resolver.world.any_fluid.as_ref().clone(),
+                blocked: world.any_fluid.as_ref().clone(),
             }
         }
         SurviveFamily::SugarCane => SurviveRule::SugarCane {
@@ -332,8 +336,8 @@ fn rule_of(
             },
         },
         SurviveFamily::Cactus => {
-            let mut blocked = resolver.world.sturdy_up.as_ref().clone();
-            blocked.union_with(&resolver.world.lava_fluid);
+            let mut blocked = world.sturdy_up.as_ref().clone();
+            blocked.union_with(&world.lava_fluid);
             let mut supports = tag(block_tag_keys::SUPPORTS_CACTUS)?;
             let cactus = block_mask(resolver, &[Block::Cactus])?;
             supports.union_with(&cactus);
@@ -341,8 +345,8 @@ fn rule_of(
                 supports,
                 blocked,
                 liquid: {
-                    let mut liquid = resolver.world.water_fluid.as_ref().clone();
-                    liquid.union_with(&resolver.world.lava_fluid);
+                    let mut liquid = world.water_fluid.as_ref().clone();
+                    liquid.union_with(&world.lava_fluid);
                     liquid
                 },
             }
@@ -395,22 +399,23 @@ pub fn compile_tree(
     config: &TreeConfig,
     tables: &Arc<TreeTables>,
     r: &Resolver<'_>,
+    world: &WorldStates,
 ) -> Compiled<CompiledTree> {
     let decorators = config
         .decorators
         .iter()
-        .map(|decorator| compile_decorator(decorator, r))
+        .map(|decorator| compile_decorator(decorator, r, world))
         .collect::<Compiled<Vec<_>>>()?;
     Ok(CompiledTree {
-        trunk_provider: compile_provider(&config.trunk_provider, r)?,
-        foliage_provider: compile_provider(&config.foliage_provider, r)?,
-        below_trunk_provider: compile_provider(&config.below_trunk_provider, r)?,
+        trunk_provider: compile_provider(&config.trunk_provider, r, world)?,
+        foliage_provider: compile_provider(&config.foliage_provider, r, world)?,
+        below_trunk_provider: compile_provider(&config.below_trunk_provider, r, world)?,
         trunk: compile_trunk(&config.trunk_placer, r)?,
         foliage: Foliage(config.foliage_placer.clone()),
         roots: config
             .root_placer
             .as_ref()
-            .map(|placer| compile_root_placer(placer, r))
+            .map(|placer| compile_root_placer(placer, r, world))
             .transpose()?,
         minimum_size: config.minimum_size.clone(),
         decorators,
@@ -422,6 +427,7 @@ pub fn compile_tree(
 pub(super) fn compile_provider(
     provider: &BlockStateProvider<Named>,
     r: &Resolver<'_>,
+    world: &WorldStates,
 ) -> Compiled<StateProvider> {
     let direct: &DirectBlockStateProvider<Named> = match provider {
         Ref::Id(key) => r.block_state_provider(key.location())?,
@@ -433,12 +439,13 @@ pub(super) fn compile_provider(
         }
         DirectBlockStateProvider::Typed(typed) => typed,
     };
-    compile_typed_provider(typed, r)
+    compile_typed_provider(typed, r, world)
 }
 
 fn compile_typed_provider(
     typed: &TypedBlockStateProvider<Named>,
     r: &Resolver<'_>,
+    world: &WorldStates,
 ) -> Compiled<StateProvider> {
     Ok(match typed {
         TypedBlockStateProvider::Simple { state } => StateProvider::Simple(r.resolve(state)?),
@@ -451,14 +458,14 @@ fn compile_typed_provider(
         TypedBlockStateProvider::RuleBased { fallback, rules } => StateProvider::RuleBased {
             fallback: fallback
                 .as_ref()
-                .map(|provider| compile_provider(provider, r).map(Box::new))
+                .map(|provider| compile_provider(provider, r, world).map(Box::new))
                 .transpose()?,
             rules: rules
                 .iter()
                 .map(|rule| {
                     Ok((
                         compile_predicate(&rule.if_true, r)?,
-                        compile_provider(&rule.then, r)?,
+                        compile_provider(&rule.then, r, world)?,
                     ))
                 })
                 .collect::<Compiled<Vec<_>>>()?,
@@ -468,14 +475,14 @@ fn compile_typed_provider(
             property,
             values,
         } => StateProvider::RandomizedInt {
-            source: Box::new(compile_provider(source, r)?),
-            property: Arc::new(int_property_table(&r.world.layouts, property)),
+            source: Box::new(compile_provider(source, r, world)?),
+            property: Arc::new(int_property_table(&world.layouts, property)),
             values: values.clone(),
         },
         TypedBlockStateProvider::Rotated { state, direction } => StateProvider::Rotated {
-            source: Box::new(compile_provider(state, r)?),
+            source: Box::new(compile_provider(state, r, world)?),
             direction: *direction,
-            rotations: Arc::new(rotation_table(&r.world.layouts)),
+            rotations: Arc::new(rotation_table(&world.layouts)),
         },
         TypedBlockStateProvider::RandomBlock { blocks } => {
             let defaults = r
@@ -484,7 +491,7 @@ fn compile_typed_provider(
             StateProvider::RandomBlock(defaults)
         }
         TypedBlockStateProvider::CopyProperties { source } => {
-            StateProvider::CopyProperties(Box::new(compile_provider(source, r)?))
+            StateProvider::CopyProperties(Box::new(compile_provider(source, r, world)?))
         }
         TypedBlockStateProvider::Noise {
             seed,
@@ -534,7 +541,11 @@ fn compile_typed_provider(
     })
 }
 
-fn compile_root_placer(placer: &ProtoRootPlacer, r: &Resolver<'_>) -> Compiled<MangroveRoots> {
+fn compile_root_placer(
+    placer: &ProtoRootPlacer,
+    r: &Resolver<'_>,
+    world: &WorldStates,
+) -> Compiled<MangroveRoots> {
     let ProtoRootPlacer::Mangrove {
         trunk_offset_y,
         root_provider,
@@ -543,12 +554,12 @@ fn compile_root_placer(placer: &ProtoRootPlacer, r: &Resolver<'_>) -> Compiled<M
     } = placer;
     Ok(MangroveRoots {
         trunk_offset_y: trunk_offset_y.clone(),
-        root_provider: compile_provider(root_provider, r)?,
+        root_provider: compile_provider(root_provider, r, world)?,
         above_root_placement: above_root_placement
             .as_ref()
             .map(|above| {
                 Ok(AboveRootPlacement {
-                    provider: compile_provider(&above.above_root_provider, r)?,
+                    provider: compile_provider(&above.above_root_provider, r, world)?,
                     chance: above.above_root_placement_chance.0 as f32,
                 })
             })
@@ -557,7 +568,11 @@ fn compile_root_placer(placer: &ProtoRootPlacer, r: &Resolver<'_>) -> Compiled<M
             &mangrove_root_placement.can_grow_through,
         ))?,
         muddy_roots_in: r.mask(StateQuery::Blocks(&mangrove_root_placement.muddy_roots_in))?,
-        muddy_roots_provider: compile_provider(&mangrove_root_placement.muddy_roots_provider, r)?,
+        muddy_roots_provider: compile_provider(
+            &mangrove_root_placement.muddy_roots_provider,
+            r,
+            world,
+        )?,
         max_root_width: mangrove_root_placement.max_root_width.0,
         max_root_length: mangrove_root_placement.max_root_length.0,
         random_skew_chance: mangrove_root_placement.random_skew_chance.0 as f32,
@@ -592,10 +607,11 @@ fn compile_trunk(trunk: &ProtoTrunk, r: &Resolver<'_>) -> Compiled<Trunk> {
 pub(super) fn compile_decorator(
     decorator: &ProtoDecorator,
     r: &Resolver<'_>,
+    world: &WorldStates,
 ) -> Compiled<CompiledTreeDecorator> {
-    Ok(CompiledTreeDecorator(
-        decorator.map_provider(|provider| compile_provider(provider, r))?,
-    ))
+    Ok(CompiledTreeDecorator(decorator.map_provider(
+        |provider| compile_provider(provider, r, world),
+    )?))
 }
 
 fn fluid_state_is(property: &str, value: &str) -> StatePropertiesPredicate {

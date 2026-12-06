@@ -1,14 +1,7 @@
-use crate::feature_compile::compile_generator;
-use crate::feature_compile::compile_nested;
-use crate::feature_compile::compile_placed;
+use crate::feature_compile::{compile_generator, compile_nested, compile_placed};
 use crate::features::FeatureTables;
-use crate::generator::Generator;
-use crate::generator::Nested;
-use crate::generator::Run;
-use crate::generator::RunScratch;
-use crate::resolver::Compiled;
-use crate::resolver::Resolver;
-use crate::resolver::block_tag;
+use crate::generator::{Generator, Nested, Run, RunScratch};
+use crate::resolver::{Compiled, Resolver, block_tag};
 use crate::trees::build_tree_tables;
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -88,7 +81,6 @@ pub struct FeatureProgram {
     elements: Vec<CompiledElement>,
     structures: Vec<Option<CompiledStructure>>,
     rungs: Arc<[Range<usize>]>,
-    pub world: Arc<WorldStates>,
     pub climate: Arc<[BiomeClimate]>,
 }
 
@@ -116,6 +108,7 @@ fn compile_steps(
     tables: &FeatureTables,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Vec<Vec<Nested>>> {
     let mut steps = Vec::with_capacity(tables.features.steps.len());
@@ -127,7 +120,7 @@ fn compile_steps(
                 || format!("step {step} index {index}"),
                 std::string::ToString::to_string,
             );
-            match compile_placed(&feature.placed, trees, resolver, corpus) {
+            match compile_placed(&feature.placed, trees, resolver, world, corpus) {
                 Ok(nested) => compiled.push(nested),
                 Err(error) if error.is_unsupported() => {
                     tracing::warn!(feature = %name, %error, "the feature places nothing");
@@ -152,6 +145,7 @@ impl FeatureProgram {
         registries: &Registries,
         world_seed: i64,
         structures: Option<&FrozenStructures>,
+        world: &WorldStates,
     ) -> Result<Self, FeatureCompileError> {
         let biomes = registries
             .registry::<mcrs_minecraft_biome_file::BiomeFile>()
@@ -175,8 +169,9 @@ impl FeatureProgram {
             &climate,
             &corpus.block_state_providers,
         )?;
-        let trees = Arc::new(build_tree_tables(&resolver).map_err(|e| e.within("tree tables"))?);
-        let mut steps = compile_steps(tables, &trees, &resolver, corpus)?;
+        let trees =
+            Arc::new(build_tree_tables(&resolver, world).map_err(|e| e.within("tree tables"))?);
+        let mut steps = compile_steps(tables, &trees, &resolver, world, corpus)?;
         steps.resize_with(steps.len().max(DECORATION_STEPS), Vec::new);
 
         let mut biome_slot = [None; 256];
@@ -213,18 +208,18 @@ impl FeatureProgram {
             .features
             .get(&moss_id)
             .map(|feature| {
-                compile_generator(feature, &trees, &resolver, corpus)
+                compile_generator(feature, &trees, &resolver, world, corpus)
                     .map(Box::new)
                     .map_err(|e| e.within(&moss_id))
             })
             .transpose()?;
 
         let elements = match structures {
-            Some(frozen) => compile_elements(frozen, &trees, &resolver, corpus)?,
+            Some(frozen) => compile_elements(frozen, &trees, &resolver, world, corpus)?,
             None => Vec::new(),
         };
         let compiled_structures = match structures {
-            Some(frozen) => compile_structures(frozen, &resolver)?,
+            Some(frozen) => compile_structures(frozen, &resolver, world)?,
             None => Vec::new(),
         };
 
@@ -242,7 +237,6 @@ impl FeatureProgram {
             elements,
             structures: compiled_structures,
             trees,
-            world: Arc::new(resolver.world),
             climate: Arc::from(climate),
         })
     }
@@ -313,11 +307,12 @@ impl FeatureProgram {
 
     pub fn would_survive(
         &self,
+        world: &WorldStates,
         state: VoxelId,
         p: BlockPos,
         get: impl Fn(BlockPos) -> VoxelId,
     ) -> bool {
-        self.world
+        world
             .block_of(state)
             .and_then(|block| self.trees.survive.get(&block))
             .is_none_or(|rule| rule.test(state, p, get))
@@ -328,6 +323,7 @@ fn compile_elements(
     frozen: &FrozenStructures,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Vec<CompiledElement>> {
     type ChainEntry<'a> = (
@@ -397,7 +393,7 @@ fn compile_elements(
                 }
                 FrozenElement::List { elements, .. } => CompiledElement::List(elements.clone()),
                 FrozenElement::Feature { feature, .. } => CompiledElement::Feature(
-                    compile_nested(feature, trees, resolver, corpus).map_err(within)?,
+                    compile_nested(feature, trees, resolver, world, corpus).map_err(within)?,
                 ),
                 FrozenElement::Empty => CompiledElement::Empty,
             })
@@ -408,6 +404,7 @@ fn compile_elements(
 fn compile_structures(
     frozen: &FrozenStructures,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
 ) -> Compiled<Vec<Option<CompiledStructure>>> {
     frozen
         .structures
@@ -415,23 +412,23 @@ fn compile_structures(
         .map(|structure| {
             Ok(match &structure.kind {
                 StructureKind::DesertPyramid => Some(CompiledStructure::DesertPyramid(Box::new(
-                    DesertPyramidBlocks::compile(resolver, &resolver.world, resolver.world_seed)
+                    DesertPyramidBlocks::compile(resolver, world, resolver.world_seed)
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::JungleTemple => Some(CompiledStructure::JungleTemple(Box::new(
-                    JungleTempleBlocks::compile(resolver, &resolver.world)
+                    JungleTempleBlocks::compile(resolver, world)
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::SwampHut => Some(CompiledStructure::SwampHut(Box::new(
-                    SwampHutBlocks::compile(resolver, &resolver.world)
+                    SwampHutBlocks::compile(resolver, world)
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::BuriedTreasure => Some(CompiledStructure::BuriedTreasure(Box::new(
-                    BuriedTreasureBlocks::compile(resolver, &resolver.world)
+                    BuriedTreasureBlocks::compile(resolver, world)
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::Fortress => Some(CompiledStructure::Fortress(Box::new(
-                    FortressBlocks::compile(resolver, &resolver.world)
+                    FortressBlocks::compile(resolver, world)
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::Shipwreck { .. } => Some(CompiledStructure::Shipwreck(
@@ -457,7 +454,7 @@ fn compile_structures(
                 }
                 StructureKind::OceanMonument { .. } => {
                     Some(CompiledStructure::OceanMonument(Box::new(
-                        OceanMonumentBlocks::compile(resolver, &resolver.world)
+                        OceanMonumentBlocks::compile(resolver, world)
                             .map_err(|error| error.within(&structure.id))?,
                     )))
                 }
@@ -467,7 +464,7 @@ fn compile_structures(
                 } => Some(CompiledStructure::Mineshaft(Box::new(
                     MineshaftBlocks::compile(
                         resolver,
-                        &resolver.world,
+                        world,
                         *mineshaft_type,
                         Arc::clone(blocking),
                     )
@@ -483,7 +480,7 @@ fn compile_structures(
                     )))
                 }
                 StructureKind::Stronghold => Some(CompiledStructure::Stronghold(Box::new(
-                    StrongholdBlocks::compile(resolver, &resolver.world)
+                    StrongholdBlocks::compile(resolver, world)
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::EndCity => Some(CompiledStructure::EndCity(

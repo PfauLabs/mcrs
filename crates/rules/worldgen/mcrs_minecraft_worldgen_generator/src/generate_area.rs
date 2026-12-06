@@ -67,8 +67,7 @@ pub fn generate_area(
                 Arc::unwrap_or_clone(base),
                 &deltas,
                 &ctx.predicates,
-                ctx.features()
-                    .map(|program| &program.world.has_block_entity),
+                ctx.world.as_deref().map(|world| &world.has_block_entity),
             );
             store.insert_staged(col, rung, Arc::new(merged));
         }

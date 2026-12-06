@@ -475,15 +475,13 @@ impl Dispatcher<'_, '_> {
                 }
                 generation.store.release_base(v, rung);
                 let predicates = ctx.predicates.clone();
-                let program = ctx.program.features.clone();
+                let world = ctx.world.clone();
                 generation.spawn(self.step, v, Stage::Merging(rung as u8), async move {
                     let merged = merge_column(
                         Arc::unwrap_or_clone(base),
                         &deltas,
                         &predicates,
-                        program
-                            .as_deref()
-                            .map(|program| &program.world.has_block_entity),
+                        world.as_deref().map(|world| &world.has_block_entity),
                     );
                     StageOutput {
                         result: StageResult::Merged(rung, Box::new(merged)),

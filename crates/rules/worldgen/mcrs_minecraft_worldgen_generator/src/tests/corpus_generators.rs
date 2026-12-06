@@ -210,6 +210,7 @@ fn the_noise_state_providers_resolve_to_a_sampler() {
                 &corpus_features().block_state_providers,
             )
             .expect("the corpus resolves"),
+            crate::tests::world_states(),
         )
         .unwrap_or_else(|error| panic!("{name}'s provider does not resolve: {error}"));
         assert!(

@@ -90,7 +90,7 @@ pub(super) fn structure_dimension(structure: &str, biome_id: &str) -> Dimension 
         Arc::clone(ctx.terrain.as_ref().expect("a noise context")),
         BiomeLookup::Fixed(biome.number()),
         Some(ctx.predicates.clone()),
-        Arc::clone(&ctx.features().expect("the dimension has a program").world),
+        Arc::clone(ctx.world.as_ref().expect("the dimension has a program")),
         Arc::clone(corpus_climate()),
         -64,
         384,
@@ -176,6 +176,10 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
         blocks: blocks().0.clone(),
         biome: source.clone(),
         predicates: heightmap_predicates(blocks(), block_tags()),
+        world: program
+            .features
+            .as_ref()
+            .map(|_| Arc::clone(crate::tests::world_states())),
         program,
         terrain: Some(terrain),
         material: None,

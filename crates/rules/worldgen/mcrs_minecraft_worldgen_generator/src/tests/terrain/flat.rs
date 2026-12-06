@@ -49,6 +49,7 @@ fn a_flat_dimension_fills_its_layers_with_no_router_carver_feature_or_structure(
         &fill_ids,
         None,
         None,
+        None,
     );
     assert!(ctx.terrain.is_none());
     assert!(matches!(ctx.program.generator, ColumnGenerator::Flat(_)));

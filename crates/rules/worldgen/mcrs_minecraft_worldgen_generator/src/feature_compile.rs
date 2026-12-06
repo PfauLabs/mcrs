@@ -1,18 +1,9 @@
 use crate::beta_ores::BetaOreBlockIds;
 use crate::block_state::resolve_palette_state;
-use crate::generator::BetaPopulate;
-use crate::generator::CompiledFossil;
-use crate::generator::CompiledTemplateFeature;
-use crate::generator::Generator;
-use crate::generator::Nested;
-use crate::resolver::Compiled;
-use crate::resolver::Resolver;
-use crate::resolver::horizontal_facings;
-use crate::resolver::missing;
-use crate::resolver::multiface_states;
-use crate::resolver::set;
-use crate::resolver::union_masks;
-use crate::resolver::with_bits;
+use crate::generator::{BetaPopulate, CompiledFossil, CompiledTemplateFeature, Generator, Nested};
+use crate::resolver::{
+    Compiled, Resolver, horizontal_facings, missing, multiface_states, set, union_masks, with_bits,
+};
 use crate::template_names::check_block_entity_ids;
 use crate::trees::{compile_decorator, compile_provider, compile_tree};
 use mcrs_minecraft_block::block_keys::Block;
@@ -26,7 +17,7 @@ use mcrs_minecraft_worldgen_feature::compile::{
     FeatureCompileError, LoadedFeatures, StateQuery, compile_placement, compile_predicate,
     compile_rule, state_named,
 };
-use mcrs_minecraft_worldgen_feature::placer::{Modifier, Predicate};
+use mcrs_minecraft_worldgen_feature::placer::{Modifier, Predicate, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{
     BlockReplacement, Feature, PlacedFeature, SpeleothemBaseTransformer, StructureProcessor,
     StructureProcessorList, WeightedPlacedFeature, processor_list,
@@ -77,8 +68,7 @@ use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, block_mask, com
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma,
 };
-use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
-use mcrs_minecraft_worldgen_feature_place::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_feature_place::tree::{TreeTables, provider::StateProvider};
 use std::sync::Arc;
 
 #[expect(
@@ -89,6 +79,7 @@ pub(crate) fn compile_generator(
     feature: &Feature,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Generator> {
     Ok(match feature {
@@ -114,27 +105,29 @@ pub(crate) fn compile_generator(
                 Generator::ScatteredOre(ore)
             }
         }
-        Feature::Tree(config) => Generator::Tree(Box::new(compile_tree(config, trees, resolver)?)),
+        Feature::Tree(config) => {
+            Generator::Tree(Box::new(compile_tree(config, trees, resolver, world)?))
+        }
         Feature::RandomSelector { features, default } => {
             let entries = features
                 .iter()
                 .map(|entry: &WeightedPlacedFeature| {
                     Ok((
                         entry.chance.0 as f32,
-                        compile_nested(&entry.feature, trees, resolver, corpus)?,
+                        compile_nested(&entry.feature, trees, resolver, world, corpus)?,
                     ))
                 })
                 .collect::<Compiled<Vec<_>>>()?;
             Generator::RandomSelector {
                 features: entries,
-                default: Box::new(compile_nested(default, trees, resolver, corpus)?),
+                default: Box::new(compile_nested(default, trees, resolver, world, corpus)?),
             }
         }
         Feature::SimpleRandomSelector { features } => {
             let entries = corpus
                 .placed_set(features)?
                 .iter()
-                .map(|holder| Ok((1, compile_nested(holder, trees, resolver, corpus)?)))
+                .map(|holder| Ok((1, compile_nested(holder, trees, resolver, world, corpus)?)))
                 .collect::<Compiled<Vec<_>>>()?;
             Generator::WeightedRandomSelector(entries)
         }
@@ -142,8 +135,20 @@ pub(crate) fn compile_generator(
             feature_true,
             feature_false,
         } => Generator::RandomBooleanSelector {
-            feature_true: Box::new(compile_nested(feature_true, trees, resolver, corpus)?),
-            feature_false: Box::new(compile_nested(feature_false, trees, resolver, corpus)?),
+            feature_true: Box::new(compile_nested(
+                feature_true,
+                trees,
+                resolver,
+                world,
+                corpus,
+            )?),
+            feature_false: Box::new(compile_nested(
+                feature_false,
+                trees,
+                resolver,
+                world,
+                corpus,
+            )?),
         },
         Feature::FallenTree {
             trunk_provider,
@@ -151,15 +156,15 @@ pub(crate) fn compile_generator(
             stump_decorators,
             log_decorators,
         } => Generator::FallenTree(Box::new(CompiledFallenTree {
-            trunk_provider: compile_provider(trunk_provider, resolver)?,
+            trunk_provider: compile_provider(trunk_provider, resolver, world)?,
             log_length: log_length.clone(),
             stump_decorators: stump_decorators
                 .iter()
-                .map(|d| compile_decorator(d, resolver))
+                .map(|d| compile_decorator(d, resolver, world))
                 .collect::<Compiled<_>>()?,
             log_decorators: log_decorators
                 .iter()
-                .map(|d| compile_decorator(d, resolver))
+                .map(|d| compile_decorator(d, resolver, world))
                 .collect::<Compiled<_>>()?,
             tables: trees.clone(),
         })),
@@ -180,7 +185,7 @@ pub(crate) fn compile_generator(
             allowed_vertical_water_for_tree,
             allowed_tree_position,
         } => {
-            let hanging = compile_provider(hanging_root_state_provider, resolver)?;
+            let hanging = compile_provider(hanging_root_state_provider, resolver, world)?;
             let hanging_survive = match &hanging {
                 StateProvider::Simple(state) => resolver
                     .block_of_state(*state)
@@ -193,7 +198,7 @@ pub(crate) fn compile_generator(
                 max_level_deviation: max_level_deviation.0,
                 root_radius: root_radius.0,
                 root_replaceable: resolver.mask(StateQuery::Blocks(root_replaceable))?,
-                root_state_provider: compile_provider(root_state_provider, resolver)?,
+                root_state_provider: compile_provider(root_state_provider, resolver, world)?,
                 root_placement_attempts: root_placement_attempts.0,
                 root_column_max_height: root_column_max_height.0,
                 hanging_root_radius: hanging_root_radius.0,
@@ -206,7 +211,7 @@ pub(crate) fn compile_generator(
             };
             Generator::RootSystem {
                 config: Box::new(config),
-                feature: Box::new(compile_nested(nested, trees, resolver, corpus)?),
+                feature: Box::new(compile_nested(nested, trees, resolver, world, corpus)?),
             }
         }
         Feature::WeightedRandomSelector { features } => {
@@ -216,7 +221,7 @@ pub(crate) fn compile_generator(
                 .map(|entry| {
                     Ok((
                         entry.weight.0,
-                        compile_nested(&entry.data, trees, resolver, corpus)?,
+                        compile_nested(&entry.data, trees, resolver, world, corpus)?,
                     ))
                 })
                 .collect::<Compiled<Vec<_>>>()?;
@@ -226,7 +231,7 @@ pub(crate) fn compile_generator(
             to_place,
             schedule_tick,
         } => Generator::SimpleBlock(Box::new(CompiledSimpleBlock {
-            to_place: compile_provider(to_place, resolver)?,
+            to_place: compile_provider(to_place, resolver, world)?,
             tables: resolver.tables.clone(),
             schedule_tick: *schedule_tick,
         })),
@@ -241,7 +246,7 @@ pub(crate) fn compile_generator(
                 .map(|layer| {
                     Ok(ColumnLayer {
                         height: layer.height.clone(),
-                        provider: compile_provider(&layer.provider, resolver)?,
+                        provider: compile_provider(&layer.provider, resolver, world)?,
                     })
                 })
                 .collect::<Compiled<_>>()?,
@@ -250,7 +255,7 @@ pub(crate) fn compile_generator(
             prioritize_tip: *prioritize_tip,
         })),
         Feature::BlockPile { state_provider } => Generator::BlockPile(CompiledBlockPile {
-            state_provider: compile_provider(state_provider, resolver)?,
+            state_provider: compile_provider(state_provider, resolver, world)?,
             dirt_path: block_mask(resolver, &[Block::DirtPath])?,
         }),
         Feature::MultifaceGrowth {
@@ -262,7 +267,7 @@ pub(crate) fn compile_generator(
             can_be_placed_on,
             ..
         } => Generator::MultifaceGrowth(Box::new(CompiledMultifaceGrowth {
-            states: missing(multiface_states(resolver.blocks, block.as_str()), block)?,
+            states: missing(multiface_states(resolver.blocks(), block.as_str()), block)?,
             valid_directions: valid_directions(
                 *can_place_on_ceiling,
                 *can_place_on_floor,
@@ -282,7 +287,7 @@ pub(crate) fn compile_generator(
             xz_offset,
             y_offset,
         } => Generator::RandomNeighborSpread(Box::new(CompiledNeighborSpread {
-            block: compile_provider(block, resolver)?,
+            block: compile_provider(block, resolver, world)?,
             accepted_neighbors: resolver.mask(StateQuery::Blocks(accepted_neighbors))?,
             can_replace: compile_predicate(can_replace, resolver)?,
             attempts: attempts.0.clone(),
@@ -293,14 +298,14 @@ pub(crate) fn compile_generator(
             corpus
                 .placed_set(features)?
                 .iter()
-                .map(|holder| compile_nested(holder, trees, resolver, corpus))
+                .map(|holder| compile_nested(holder, trees, resolver, world, corpus))
                 .collect::<Compiled<_>>()?,
         ),
         Feature::Sequence { features } => {
             let entries: Vec<Nested> = corpus
                 .placed_set(features)?
                 .iter()
-                .map(|holder| compile_nested(holder, trees, resolver, corpus))
+                .map(|holder| compile_nested(holder, trees, resolver, world, corpus))
                 .collect::<Compiled<_>>()?;
             if entries.iter().any(|nested| nested.generator.is_none()) {
                 return Err(FeatureCompileError::Unsupported(
@@ -310,10 +315,10 @@ pub(crate) fn compile_generator(
             Generator::Sequence(entries)
         }
         Feature::VegetationPatch(config) => {
-            compile_vegetation_patch(config, false, trees, resolver, corpus)?
+            compile_vegetation_patch(config, false, trees, resolver, world, corpus)?
         }
         Feature::WaterloggedVegetationPatch(config) => {
-            compile_vegetation_patch(config, true, trees, resolver, corpus)?
+            compile_vegetation_patch(config, true, trees, resolver, world, corpus)?
         }
         Feature::Disk {
             state_provider,
@@ -321,7 +326,7 @@ pub(crate) fn compile_generator(
             radius,
             half_height,
         } => Generator::Disk(Box::new(CompiledDisk {
-            state_provider: compile_provider(state_provider, resolver)?,
+            state_provider: compile_provider(state_provider, resolver, world)?,
             target: compile_predicate(target, resolver)?,
             radius: radius.0.clone(),
             half_height: half_height.0,
@@ -406,7 +411,7 @@ pub(crate) fn compile_generator(
             mossy_cobblestone: resolver.default_state_of(Block::MossyCobblestone.id()),
             spawner: resolver.default_state_of(Block::Spawner.id()),
             chest_facing: missing(
-                horizontal_facings(resolver.blocks, Block::Chest.id()),
+                horizontal_facings(resolver.blocks(), Block::Chest.id()),
                 Block::Chest.as_static_str(),
             )?,
             chest_states: block_mask(resolver, &[Block::Chest])?,
@@ -425,8 +430,8 @@ pub(crate) fn compile_generator(
             can_replace_with_air_or_fluid,
             can_replace_with_barrier,
         } => Generator::Lake(Box::new(CompiledLake {
-            fluid: compile_provider(fluid, resolver)?,
-            barrier: compile_provider(barrier, resolver)?,
+            fluid: compile_provider(fluid, resolver, world)?,
+            barrier: compile_provider(barrier, resolver, world)?,
             can_place_feature: compile_predicate(can_place_feature, resolver)?,
             can_replace_with_air_or_fluid: compile_predicate(
                 can_replace_with_air_or_fluid,
@@ -455,14 +460,15 @@ pub(crate) fn compile_generator(
                 .clone()
                 .unwrap_or(IntProviderRef::uniform(4, 5));
             Generator::Geode(Box::new(CompiledGeode {
-                filling: compile_provider(&blocks.filling_provider, resolver)?,
-                inner_layer: compile_provider(&blocks.inner_layer_provider, resolver)?,
+                filling: compile_provider(&blocks.filling_provider, resolver, world)?,
+                inner_layer: compile_provider(&blocks.inner_layer_provider, resolver, world)?,
                 alternate_inner_layer: compile_provider(
                     &blocks.alternate_inner_layer_provider,
                     resolver,
+                    world,
                 )?,
-                middle_layer: compile_provider(&blocks.middle_layer_provider, resolver)?,
-                outer_layer: compile_provider(&blocks.outer_layer_provider, resolver)?,
+                middle_layer: compile_provider(&blocks.middle_layer_provider, resolver, world)?,
+                outer_layer: compile_provider(&blocks.outer_layer_provider, resolver, world)?,
                 inner_placements: blocks
                     .inner_placements
                     .iter()
@@ -472,10 +478,7 @@ pub(crate) fn compile_generator(
                     .collect::<Compiled<_>>()?,
                 cannot_replace: resolver.mask(StateQuery::Blocks(&blocks.cannot_replace))?,
                 invalid_blocks: resolver.mask(StateQuery::Blocks(&blocks.invalid_blocks))?,
-                cluster_growable: union_masks(&[
-                    &resolver.world.air_states,
-                    &resolver.world.water_source,
-                ]),
+                cluster_growable: union_masks(&[&world.air_states, &world.water_source]),
                 use_potential_placements_chance: use_potential_placements_chance.0,
                 use_alternate_layer0_chance: use_alternate_layer0_chance.0,
                 placements_require_layer0_alternate: *placements_require_layer0_alternate,
@@ -574,7 +577,7 @@ pub(crate) fn compile_generator(
             let (column_radius_min, column_radius_max) = column_radius.bounds();
             Generator::LargeSpeleothem(Box::new(CompiledLargeSpeleothem {
                 base: resolver.default_state_named(base_block)?,
-                column_edge: union_masks(&[&base, &replaceable, &resolver.world.lava_states]),
+                column_edge: union_masks(&[&base, &replaceable, &world.lava_states]),
                 floor_to_ceiling_search_range: floor_to_ceiling_search_range.0,
                 column_radius_min,
                 column_radius_max,
@@ -616,8 +619,8 @@ pub(crate) fn compile_generator(
             turn_factor: turn_factor.0 as f32,
             carve_depth: carve_depth.0.clone(),
             fill_depth: fill_depth.0.clone(),
-            surface_block: compile_provider(surface_block, resolver)?,
-            fill_block: compile_provider(fill_block, resolver)?,
+            surface_block: compile_provider(surface_block, resolver, world)?,
+            fill_block: compile_provider(fill_block, resolver, world)?,
             carvable_blocks: compile_predicate(carvable_blocks, resolver)?,
             acceptable_barrier: compile_predicate(acceptable_barrier, resolver)?,
         })),
@@ -705,8 +708,8 @@ pub(crate) fn compile_generator(
             } else {
                 MushroomCap::Brown
             },
-            cap_provider: compile_provider(cap_provider, resolver)?,
-            stem_provider: compile_provider(stem_provider, resolver)?,
+            cap_provider: compile_provider(cap_provider, resolver, world)?,
+            stem_provider: compile_provider(stem_provider, resolver, world)?,
             foliage_radius: foliage_radius.0,
             can_place_on: compile_predicate(can_place_on, resolver)?,
             leaves: resolver.tag_mask(mcrs_minecraft_block::block_tag_keys::LEAVES)?,
@@ -747,7 +750,7 @@ pub(crate) fn compile_generator(
             end_stone: resolver.default_state_of(Block::EndStone.id()),
             end_portal: resolver.default_state_of(Block::EndPortal.id()),
             wall_torch: missing(
-                horizontal_facings(resolver.blocks, Block::WallTorch.id()),
+                horizontal_facings(resolver.blocks(), Block::WallTorch.id()),
                 Block::WallTorch.as_static_str(),
             )?,
         }),
@@ -804,12 +807,12 @@ pub(crate) fn compile_generator(
                 chance_of_spread_radius3: chance_of_spread_radius3.0 as f32,
             }))
         }
-        Feature::CoralTree { feature } => {
-            Generator::CoralTree(Box::new(compile_nested(feature, trees, resolver, corpus)?))
-        }
-        Feature::CoralClaw { feature } => {
-            Generator::CoralClaw(Box::new(compile_nested(feature, trees, resolver, corpus)?))
-        }
+        Feature::CoralTree { feature } => Generator::CoralTree(Box::new(compile_nested(
+            feature, trees, resolver, world, corpus,
+        )?)),
+        Feature::CoralClaw { feature } => Generator::CoralClaw(Box::new(compile_nested(
+            feature, trees, resolver, world, corpus,
+        )?)),
         Feature::SingleBlockPillar {
             block,
             can_replace,
@@ -818,7 +821,7 @@ pub(crate) fn compile_generator(
             cap_feature,
         } => Generator::SingleBlockPillar {
             config: Box::new(CompiledSingleBlockPillar {
-                block: compile_provider(block, resolver)?,
+                block: compile_provider(block, resolver, world)?,
                 can_replace: can_replace
                     .as_ref()
                     .map_or(Ok(Predicate::True), |p| compile_predicate(p, resolver))?,
@@ -827,7 +830,7 @@ pub(crate) fn compile_generator(
             }),
             cap: cap_feature
                 .as_ref()
-                .map(|holder| compile_nested(holder, trees, resolver, corpus).map(Box::new))
+                .map(|holder| compile_nested(holder, trees, resolver, world, corpus).map(Box::new))
                 .transpose()?,
         },
         Feature::ProjectedRandomPatchySquare {
@@ -836,7 +839,7 @@ pub(crate) fn compile_generator(
             size,
             max_projection_height,
         } => Generator::ProjectedPatchySquare(Box::new(CompiledProjectedPatchySquare {
-            block: compile_provider(block, resolver)?,
+            block: compile_provider(block, resolver, world)?,
             project_through: compile_predicate(project_through, resolver)?,
             size: size.0.clone(),
             max_projection_height: max_projection_height.0,
@@ -851,7 +854,7 @@ pub(crate) fn compile_generator(
             column_reach,
             height,
         } => Generator::SteppedColumnCluster(Box::new(CompiledSteppedColumnCluster {
-            block: compile_provider(block, resolver)?,
+            block: compile_provider(block, resolver, world)?,
             continue_through: compile_predicate(continue_through, resolver)?,
             can_replace: compile_predicate(can_replace, resolver)?,
             cannot_place_on: resolver.mask(StateQuery::Blocks(cannot_place_on))?,
@@ -873,7 +876,7 @@ pub(crate) fn compile_generator(
             growth_rounds: growth_rounds.0,
             spread_rounds: spread_rounds.0,
             vein: missing(
-                multiface_states(resolver.blocks, Block::SculkVein.as_static_str()),
+                multiface_states(resolver.blocks(), Block::SculkVein.as_static_str()),
                 Block::SculkVein.as_static_str(),
             )?,
             sculk: resolver.default_state_of(Block::Sculk.id()),
@@ -894,7 +897,7 @@ pub(crate) fn compile_generator(
         })),
         Feature::NoOp => Generator::NoOp,
         Feature::BetaPopulate => Generator::BetaPopulate(Box::new(BetaPopulate {
-            ids: BetaOreBlockIds::resolve(resolver.blocks),
+            ids: BetaOreBlockIds::resolve(resolver.blocks()),
             world_seed: resolver.world_seed,
         })),
         Feature::FillLayer { height, state } => Generator::FillLayer(CompiledFillLayer {
@@ -988,7 +991,7 @@ fn freeze_feature_template(
         .get(id)
         .ok_or_else(|| FeatureCompileError::UnknownTemplate(id.clone()))?;
     let (frozen, _) = template
-        .freeze(id, &|state| resolve_palette_state(resolver.blocks, state))
+        .freeze(id, &|state| resolve_palette_state(resolver.blocks(), state))
         .map_err(|error| FeatureCompileError::Template(error.to_string()))?;
     check_block_entity_ids(id, &frozen).map_err(FeatureCompileError::Template)?;
     Ok(frozen)
@@ -1028,11 +1031,12 @@ fn compile_vegetation_patch(
     waterlogged: bool,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Generator> {
     let compiled = CompiledVegetationPatch {
         replaceable: resolver.mask(StateQuery::Blocks(&config.replaceable))?,
-        ground_state: compile_provider(&config.ground_state, resolver)?,
+        ground_state: compile_provider(&config.ground_state, resolver, world)?,
         surface: config.surface,
         depth: config.depth.0.clone(),
         extra_bottom_block_chance: config.extra_bottom_block_chance.0 as f32,
@@ -1049,6 +1053,7 @@ fn compile_vegetation_patch(
             &config.vegetation_feature,
             trees,
             resolver,
+            world,
             corpus,
         )?),
     })
@@ -1058,6 +1063,7 @@ pub(crate) fn compile_nested(
     holder: &Holder<PlacedFeature>,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Nested> {
     let placed = match holder {
@@ -1067,13 +1073,14 @@ pub(crate) fn compile_nested(
             .get(id)
             .ok_or_else(|| FeatureCompileError::UnknownPlacedFeature(id.clone()))?,
     };
-    compile_placed(placed, trees, resolver, corpus)
+    compile_placed(placed, trees, resolver, world, corpus)
 }
 
 pub(crate) fn compile_placed(
     placed: &PlacedFeature,
     trees: &Arc<TreeTables>,
     resolver: &Resolver<'_>,
+    world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Nested> {
     let feature = match &placed.feature {
@@ -1085,7 +1092,7 @@ pub(crate) fn compile_placed(
     };
     let placement = compile_placement(&placed.placement, resolver)?;
     unsupported_survive_state(&placement, trees, resolver)?;
-    let generator = match compile_generator(feature, trees, resolver, corpus) {
+    let generator = match compile_generator(feature, trees, resolver, world, corpus) {
         Ok(generator) => Some(generator),
         Err(error) if error.is_unsupported() => {
             tracing::warn!(%error, "a nested feature places nothing");

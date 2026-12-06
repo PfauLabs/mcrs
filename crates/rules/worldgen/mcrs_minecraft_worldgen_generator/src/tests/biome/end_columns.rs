@@ -138,6 +138,7 @@ fn the_end_spikes_stand_around_the_origin() {
         material: Some(Arc::new(material)),
         y_sections,
         structures: None,
+        world: Some(Arc::clone(crate::tests::world_states())),
     };
     let obsidian = VoxelId::from(
         blocks()

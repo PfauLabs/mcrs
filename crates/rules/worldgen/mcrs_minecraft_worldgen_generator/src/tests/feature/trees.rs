@@ -125,6 +125,7 @@ pub(crate) fn dimension_with(
         material: Some(Arc::new(material)),
         y_sections: y_sections.clone(),
         structures: None,
+        world: Some(Arc::clone(crate::tests::world_states())),
     };
     (ctx, y_sections)
 }

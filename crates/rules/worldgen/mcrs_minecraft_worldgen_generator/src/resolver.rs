@@ -1,9 +1,8 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::block_keys::Block;
-use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
-    BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
+    BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags, schema::PropertyValue,
 };
 use mcrs_minecraft_block::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
@@ -318,9 +317,14 @@ fn block_layout(entry: &BlockEntry) -> BlockLayout {
     }
 }
 
+pub fn world_states(blocks: &BlockDefinitions, registries: &Registries) -> Compiled<WorldStates> {
+    let providers = BTreeMap::new();
+    let resolver = Resolver::without_tables(blocks, registries, 0, &[], &providers)?;
+    Ok(resolver.world_states())
+}
+
 pub struct Resolver<'a> {
-    pub blocks: &'a BlockDefinitions,
-    pub world: WorldStates,
+    blocks: &'a BlockDefinitions,
     pub tables: Arc<BlockTables>,
     registries: &'a Registries,
     tags: Tags<Block>,
@@ -394,6 +398,10 @@ impl ShapeMasks {
 }
 
 impl<'a> Resolver<'a> {
+    pub fn blocks(&self) -> &'a BlockDefinitions {
+        self.blocks
+    }
+
     pub(crate) fn spring_state(&self, state: &FluidState) -> Option<VoxelId> {
         let Some(mut fluid) = state.0 else {
             return Some(self.default_state_of(Block::Air.id()));
@@ -462,10 +470,27 @@ impl<'a> Resolver<'a> {
         climate: &'a [BiomeClimate],
         block_state_providers: &'a BTreeMap<ResourceLocationBuf, DirectBlockStateProvider<Named>>,
     ) -> Compiled<Self> {
-        let mut resolver = Resolver {
+        let mut resolver = Self::without_tables(
+            blocks,
+            registries,
+            world_seed,
+            climate,
+            block_state_providers,
+        )?;
+        resolver.tables = Arc::new(resolver.block_tables()?);
+        Ok(resolver)
+    }
+
+    fn without_tables(
+        blocks: &'a BlockDefinitions,
+        registries: &'a Registries,
+        world_seed: i64,
+        climate: &'a [BiomeClimate],
+        block_state_providers: &'a BTreeMap<ResourceLocationBuf, DirectBlockStateProvider<Named>>,
+    ) -> Compiled<Self> {
+        Ok(Resolver {
             block_state_providers,
             blocks,
-            world: WorldStates::default(),
             tables: Arc::new(BlockTables::default()),
             registries,
             tags: registries
@@ -480,10 +505,7 @@ impl<'a> Resolver<'a> {
             world_seed,
             climate,
             shape_masks: ShapeMasks::new(blocks),
-        };
-        resolver.world = resolver.world_states();
-        resolver.tables = Arc::new(resolver.block_tables()?);
-        Ok(resolver)
+        })
     }
 
     fn block_tables(&self) -> Compiled<BlockTables> {

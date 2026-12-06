@@ -18,6 +18,7 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_feature::compile::build_feature_steps;
+use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_feature::proto::FeatureStepList;
 use mcrs_minecraft_worldgen_structure::frozen::DimensionStructureTables;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
@@ -31,6 +32,7 @@ use crate::ids::FillIds;
 use crate::modern_carvers::{CarverBiomeTable, whole_climate_space};
 use crate::multi_noise_biomes::PresetBiomeTables;
 use crate::plan_error::PlanError;
+use crate::resolver::world_states;
 use crate::routers::{build_router, refuse_misplaced_beardifier};
 use crate::stages::{FillContext, GeneratorSetup, dimension_y_sections, flat_y_sections};
 use crate::structures::live_sets;
@@ -55,6 +57,7 @@ pub struct DimensionPlan {
     fill_ids: FillIds,
     features: Option<Arc<FeatureProgram>>,
     structures: Option<Arc<DimensionStructureTables>>,
+    world: Option<Arc<WorldStates>>,
 }
 
 struct PlanInputs<'a> {
@@ -70,6 +73,7 @@ struct GeneratorParts {
     carvers: Option<Arc<CarverBiomeTable>>,
     structures: Option<Arc<DimensionStructureTables>>,
     features: Option<Arc<FeatureProgram>>,
+    world: Option<Arc<WorldStates>>,
 }
 
 impl DimensionPlan {
@@ -101,6 +105,7 @@ impl DimensionPlan {
                     carvers: None,
                     structures: None,
                     features: None,
+                    world: None,
                 },
                 flat_biome(generator, registries)
                     .map(|biome| Arc::new(BiomeSource::Fixed { biome })),
@@ -125,6 +130,7 @@ impl DimensionPlan {
                 fill_ids: fill.clone(),
                 features: parts.features,
                 structures: parts.structures,
+                world: parts.world,
             }),
             (ids, presets) => Err(PlanError::MissingNames(missing_names(
                 ids.as_ref().err(),
@@ -168,6 +174,7 @@ impl DimensionPlan {
             &self.fill_ids,
             self.features.clone(),
             self.structures.clone(),
+            self.world.clone(),
         )
     }
 }
@@ -187,15 +194,21 @@ fn noise_parts(
 ) -> Result<GeneratorParts, PlanError> {
     let carvers = carver_table(inputs.tables, dimension, &generator.biome_source)?.map(Arc::new);
     let structures = structure_tables(inputs, dimension, &generator.biome_source);
-    let features = match &inputs.tables.features {
-        Some(sources) => Some(Arc::new(feature_program(
-            inputs,
-            sources,
-            dimension,
-            &generator.biome_source,
-            structures.as_deref(),
-        )?)),
-        None => None,
+    let (features, world) = match &inputs.tables.features {
+        Some(sources) => {
+            let world = world_states(&inputs.blocks.0, inputs.registries)
+                .map_err(PlanError::FeatureProgram)?;
+            let program = feature_program(
+                inputs,
+                sources,
+                dimension,
+                &generator.biome_source,
+                structures.as_deref(),
+                &world,
+            )?;
+            (Some(Arc::new(program)), Some(Arc::new(world)))
+        }
+        None => (None, None),
     };
     let noise_settings = inputs
         .registries
@@ -242,6 +255,7 @@ fn noise_parts(
         carvers,
         structures,
         features,
+        world,
     })
 }
 
@@ -348,6 +362,7 @@ fn feature_program(
     dimension: &ResourceLocationBuf,
     source: &BiomeSource,
     structures: Option<&DimensionStructureTables>,
+    world: &WorldStates,
 ) -> Result<FeatureProgram, PlanError> {
     let registries = inputs.registries;
     let biome_order = possible_biomes(source, registries, &inputs.tables.parameter_lists);
@@ -380,6 +395,7 @@ fn feature_program(
         registries,
         inputs.seed as i64,
         structures.map(|structure_tables| &*structure_tables.frozen),
+        world,
     )
     .map_err(PlanError::FeatureProgram)
 }

@@ -2,9 +2,7 @@ use crate::beta_ores::{BetaOreBlockIds, apply_beta_ores_in};
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::{Mirror, Rotation};
+use mcrs_minecraft_core::{BoundingBox, Direction, Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::pick_weighted_by;
@@ -90,8 +88,7 @@ use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma, place_blue_ice,
     place_disk, place_freeze_top_layer, place_underwater_magma,
 };
-use mcrs_minecraft_worldgen_feature_place::tree::decorator::TreeSink;
-use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, place_tree};
+use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, decorator::TreeSink, place_tree};
 use mcrs_minecraft_worldgen_feature_place::vines::place_vines;
 use mcrs_voxel::BlockPos;
 

@@ -109,6 +109,7 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
     let program = program_of(&tables, &registry);
     let ctx = FillContext {
         program: ColumnProgram::modern(Some(Arc::new(program))),
+        world: Some(Arc::clone(crate::tests::world_states())),
         ..bare_fill_context(terrain)
     };
 
@@ -399,7 +400,8 @@ fn a_survival_rule_reads_the_water_condition_its_block_names() {
     use mcrs_voxel::BlockPos;
 
     fluid_resolver_test(|resolver| {
-        let rules = crate::trees::survive_rules(resolver).expect("the survival rules compile");
+        let rules = crate::trees::survive_rules(resolver, crate::tests::world_states())
+            .expect("the survival rules compile");
         let water = |level: &str| corpus_state(resolver, "water", &[("level", level)]);
         let air = corpus_state(resolver, "air", &[]);
         let stone = corpus_state(resolver, "stone", &[]);

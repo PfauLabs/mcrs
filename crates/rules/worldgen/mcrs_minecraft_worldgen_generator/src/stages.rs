@@ -69,6 +69,7 @@ pub struct FillContext {
     pub predicates: HeightmapPredicates,
     pub program: ColumnProgram,
     pub structures: Option<Arc<StructureIndex>>,
+    pub world: Option<Arc<WorldStates>>,
 }
 
 #[derive(Clone)]
@@ -132,6 +133,7 @@ impl FillContext {
         fill_ids: &FillIds,
         features: Option<Arc<FeatureProgram>>,
         structures: Option<Arc<DimensionStructureTables>>,
+        world: Option<Arc<WorldStates>>,
     ) -> Self {
         let (terrain, material) = match setup {
             GeneratorSetup::Noise { terrain, material } => (terrain, material),
@@ -155,6 +157,7 @@ impl FillContext {
                         features: None,
                     },
                     structures: None,
+                    world,
                 };
             }
         };
@@ -186,9 +189,7 @@ impl FillContext {
                 Arc::clone(&terrain),
                 biome_lookup,
                 Some(predicates.clone()),
-                features
-                    .as_ref()
-                    .map_or_else(Default::default, |program| Arc::clone(&program.world)),
+                world.clone().unwrap_or_default(),
                 features
                     .as_ref()
                     .map_or_else(|| Arc::from([]), |program| Arc::clone(&program.climate)),
@@ -231,6 +232,7 @@ impl FillContext {
             predicates,
             program,
             structures,
+            world,
         }
     }
 
@@ -847,11 +849,10 @@ impl ScheduleTicks<GenerationKinds> for ColumnRegion<'_> {
 
 impl WorldGenVolume for ColumnRegion<'_> {
     fn world(&self) -> &WorldStates {
-        &self
-            .ctx
-            .features()
-            .expect("a region asked for the world states without a feature program")
+        self.ctx
             .world
+            .as_deref()
+            .expect("a region asked for the world states without a feature program")
     }
 
     fn get(&self, p: BlockPos) -> VoxelId {
@@ -906,7 +907,7 @@ impl WorldGenVolume for ColumnRegion<'_> {
             .ctx
             .features()
             .expect("a region tested survival without a feature program");
-        program.would_survive(state, p, |q| self.get(q))
+        program.would_survive(self.world(), state, p, |q| self.get(q))
     }
 }
 
@@ -1438,6 +1439,7 @@ mod tests {
                 terrain: Some(terrain),
                 material: None,
                 structures: None,
+                world: None,
             };
             let mut uncarved = carved.clone();
             uncarved.program.carvers = None;

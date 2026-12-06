@@ -223,7 +223,26 @@ pub fn try_build_program(
     for (_, name, _) in biomes_of(registries).iter() {
         tables.climate.entry(name.clone()).or_insert(TEMPERATE);
     }
-    FeatureProgram::build(&tables, corpus, &blocks().0, registries, seed, structures)
+    FeatureProgram::build(
+        &tables,
+        corpus,
+        &blocks().0,
+        registries,
+        seed,
+        structures,
+        world_states(),
+    )
+}
+
+pub fn world_states() -> &'static Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates> {
+    static STATES: LazyLock<Arc<mcrs_minecraft_worldgen_feature::placer::WorldStates>> =
+        LazyLock::new(|| {
+            let registries = biome_registry(&["minecraft:plains"]);
+            let states = crate::resolver::world_states(&blocks().0, &registries)
+                .expect("the world states resolve");
+            Arc::new(states)
+        });
+    &STATES
 }
 
 pub fn surface_ids_over(registries: &Registries) -> std::sync::Arc<crate::SurfaceIds> {
@@ -245,6 +264,7 @@ pub fn fill_context_with(
 ) -> crate::stages::FillContext {
     let terrain = terrain.into();
     crate::stages::FillContext {
+        world: features.as_ref().map(|_| Arc::clone(world_states())),
         y_sections: crate::stages::dimension_y_sections(&terrain.router, -64, 24),
         terrain: Some(terrain),
         material: None,
