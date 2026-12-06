@@ -1,8 +1,9 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
-    BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags, schema::PropertyValue,
+    BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
 };
 use mcrs_minecraft_block::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
@@ -317,7 +318,10 @@ fn block_layout(entry: &BlockEntry) -> BlockLayout {
     }
 }
 
-pub fn world_states(blocks: &BlockDefinitions, registries: &Registries) -> Compiled<WorldStates> {
+pub(crate) fn world_states(
+    blocks: &BlockDefinitions,
+    registries: &Registries,
+) -> Compiled<WorldStates> {
     let providers = BTreeMap::new();
     let resolver = Resolver::without_tables(blocks, registries, 0, &[], &providers)?;
     Ok(resolver.world_states())

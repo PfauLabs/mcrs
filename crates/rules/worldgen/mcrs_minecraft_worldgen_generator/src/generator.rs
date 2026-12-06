@@ -88,7 +88,8 @@ use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma, place_blue_ice,
     place_disk, place_freeze_top_layer, place_underwater_magma,
 };
-use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, decorator::TreeSink, place_tree};
+use mcrs_minecraft_worldgen_feature_place::tree::decorator::TreeSink;
+use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, place_tree};
 use mcrs_minecraft_worldgen_feature_place::vines::place_vines;
 use mcrs_voxel::BlockPos;
 

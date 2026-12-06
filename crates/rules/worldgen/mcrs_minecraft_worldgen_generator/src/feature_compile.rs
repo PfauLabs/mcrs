@@ -68,7 +68,8 @@ use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, block_mask, com
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma,
 };
-use mcrs_minecraft_worldgen_feature_place::tree::{TreeTables, provider::StateProvider};
+use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
+use mcrs_minecraft_worldgen_feature_place::tree::provider::StateProvider;
 use std::sync::Arc;
 
 #[expect(
