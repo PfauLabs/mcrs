@@ -63,6 +63,7 @@ impl AquiferMemory {
         self.owner == Some(router.key())
     }
 
+    #[inline]
     pub(crate) fn get(&self, quart_x: i32, quart_z: i32) -> Option<i32> {
         let known = self.slots.get(slot(quart_x, quart_z)).copied().flatten()?;
         (known.quart_x == quart_x && known.quart_z == quart_z).then_some(known.level)

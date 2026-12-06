@@ -25,6 +25,7 @@ pub(crate) struct Lattice {
 }
 
 impl Lattice {
+    #[inline]
     pub(crate) fn refill(
         &mut self,
         volume: &SampleGrid,
@@ -58,6 +59,7 @@ impl Lattice {
         self.values.extend_from_slice(values);
     }
 
+    #[inline]
     pub(crate) fn fill(&self, out: &mut [f32], ext: &SampleGrid, cell_xz: i32, cell_y: i32) {
         let Some(lattice) = &self.volume else {
             out.fill(0.0);
@@ -88,6 +90,7 @@ impl Lattice {
         }
     }
 
+    #[inline]
     pub(crate) fn corners(&self, min: IVec3) -> Option<[f32; 8]> {
         let lattice = self.volume.filter(|_| !self.direct)?;
         let step = lattice.step_block();

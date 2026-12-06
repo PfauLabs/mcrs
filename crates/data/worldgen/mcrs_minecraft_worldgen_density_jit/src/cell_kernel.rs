@@ -72,6 +72,7 @@ impl CellKernel {
         out.get(..out_len)
     }
 
+    #[inline]
     pub(crate) fn copy_rows(
         &self,
         padded: &[f32],

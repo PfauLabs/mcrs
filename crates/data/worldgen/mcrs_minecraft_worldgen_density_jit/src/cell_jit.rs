@@ -77,6 +77,7 @@ impl CellJit {
         })
     }
 
+    #[inline]
     fn first_row(&self, volume: &SampleGrid) -> Option<usize> {
         let size = volume.size();
         let min = volume.min_block();
@@ -110,6 +111,7 @@ impl CellJit {
             .is_some()
     }
 
+    #[inline]
     fn try_fill(
         &self,
         program: &Program,

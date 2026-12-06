@@ -101,6 +101,7 @@ impl NoiseRouter {
     }
 
     #[must_use]
+    #[inline]
     pub fn root_cell_bounds(&self, root: usize) -> CellBounds {
         CellBounds::new(&self.program, self.program.root_node(root))
     }
@@ -136,6 +137,7 @@ impl NoiseRouter {
         }
     }
 
+    #[inline]
     pub fn fill_inputs_of(
         &self,
         bounds: &CellBounds,
@@ -147,6 +149,7 @@ impl NoiseRouter {
         bounds.fill_inputs(&self.program, ws, lattice);
     }
 
+    #[inline]
     pub fn reset_cell_lattice(&self, lattice: &mut CellLattice, volume: &SampleGrid) {
         self.cell_bounds.reset_lattice(lattice, volume);
     }
@@ -254,6 +257,7 @@ impl NoiseRouter {
         })
     }
 
+    #[inline]
     pub fn cell_bounds_of(
         &self,
         bounds: &CellBounds,

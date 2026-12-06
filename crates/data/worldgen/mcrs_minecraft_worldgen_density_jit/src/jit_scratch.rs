@@ -35,6 +35,7 @@ impl JitScratch {
         }
     }
 
+    #[inline]
     pub(crate) fn fill_xz(
         &mut self,
         program: &Program,
@@ -55,6 +56,7 @@ impl JitScratch {
         Some(())
     }
 
+    #[inline]
     pub(crate) fn run(&mut self, kernel: &CellKernel, groups: Range<usize>) -> Option<&[f32]> {
         kernel.call(
             &self.xz,

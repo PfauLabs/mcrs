@@ -223,6 +223,7 @@ impl ColumnBound {
         seeds.copy_row(self.key, k, volume, row)
     }
 
+    #[inline]
     fn band_is_air(
         &self,
         program: &Program,
@@ -291,6 +292,7 @@ impl ColumnBound {
     }
 }
 
+#[inline]
 fn next_input(node: &Node, done: &DoneIntervals<'_>) -> Option<NodeId> {
     let value = |id: NodeId| done.get(id).unwrap_or(Interval::INFINITE);
     let pending = |id: NodeId| done.get(id).is_none();

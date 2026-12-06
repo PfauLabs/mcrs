@@ -252,6 +252,7 @@ impl Program {
         self.fill_node(ws, volume, self.root_node(root), out);
     }
 
+    #[inline]
     pub fn fill_node(
         &self,
         ws: &mut Workspace,
@@ -345,6 +346,7 @@ impl Program {
         true
     }
 
+    #[inline]
     pub fn fill_gathered(
         &self,
         ws: &mut Workspace,
@@ -914,11 +916,13 @@ fn slice_volume(volume: &SampleGrid, input_axes: Axes, axis: Axis, coordinate: i
 }
 
 impl Gather {
+    #[inline]
     pub fn reset_rows(&self, columns: usize, out: &mut Vec<f32>) {
         out.clear();
         out.resize(self.nodes.len().saturating_mul(columns), 0.0);
     }
 
+    #[inline]
     pub fn position(&self, node: NodeId) -> Option<usize> {
         self.nodes.iter().position(|&id| id == node)
     }

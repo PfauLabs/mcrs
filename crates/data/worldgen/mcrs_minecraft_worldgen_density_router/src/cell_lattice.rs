@@ -60,6 +60,7 @@ impl CellLattice {
         Some(())
     }
 
+    #[inline]
     pub fn copy_column(&self, x: i32, z: i32, out: &mut Vec<f32>) -> Option<usize> {
         let rows = usize::try_from(self.volume.size().y).ok()?;
         let first = self.volume.index_unchecked(x, 0, z);
@@ -71,6 +72,7 @@ impl CellLattice {
         Some(rows)
     }
 
+    #[inline]
     pub fn copy_block(&mut self, block: &CellLattice, origin: IVec3) -> Option<()> {
         if block.width != self.width {
             return None;
@@ -125,6 +127,7 @@ impl CellLattice {
         self.values.resize(width * volume.len(), 0.0);
     }
 
+    #[inline]
     pub(crate) fn fill_rows<T>(
         &mut self,
         items: impl ExactSizeIterator<Item = T>,

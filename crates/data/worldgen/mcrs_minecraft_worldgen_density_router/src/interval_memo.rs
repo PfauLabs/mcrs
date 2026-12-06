@@ -78,6 +78,7 @@ impl IntervalMemo {
         self.band = self.epoch;
     }
 
+    #[inline]
     pub(crate) fn evaluate(
         &mut self,
         target: NodeId,

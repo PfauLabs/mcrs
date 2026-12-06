@@ -89,6 +89,7 @@ impl ColumnSeeds {
     }
 
     #[cfg(feature = "jit")]
+    #[inline]
     pub(crate) fn copy_row(
         &self,
         key: RouterKey,
