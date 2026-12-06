@@ -47,6 +47,7 @@ mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_client_entity.workspace = true
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_profile.workspace = true
+mcrs_minecraft_skin_textures.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol_game.workspace = true
 uuid = { workspace = true, optional = true }

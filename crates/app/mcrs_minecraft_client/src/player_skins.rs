@@ -11,10 +11,11 @@ use mcrs_minecraft_entity_render::{PlayerModel, PlayerSkin};
 use mcrs_minecraft_entity_visual::{ClientEntity, NameText};
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_profile::{PlayerModelType, SkinTextures};
+use mcrs_minecraft_profile::PlayerModelType;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
+use mcrs_minecraft_skin_textures::SkinTextures;
 
 #[cfg(not(target_family = "wasm"))]
 use crate::skin_download::{SkinDownload, finish_downloads, trusted};

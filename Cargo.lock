@@ -4610,6 +4610,7 @@ dependencies = [
  "mcrs_minecraft_save",
  "mcrs_minecraft_server",
  "mcrs_minecraft_server_settings",
+ "mcrs_minecraft_skin_textures",
  "mcrs_minecraft_text",
  "mcrs_minecraft_vanilla_worldgen",
  "mcrs_minecraft_volume",
@@ -7048,7 +7049,6 @@ name = "mcrs_minecraft_profile"
 version = "0.5.8"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
  "bevy_ecs",
  "mcrs_minecraft_core",
  "mcrs_minecraft_resource",
@@ -7490,6 +7490,16 @@ dependencies = [
  "proptest",
  "rustc-hash 2.1.1",
  "thiserror 2.0.18",
+]
+
+[[package]]
+name = "mcrs_minecraft_skin_textures"
+version = "0.5.8"
+dependencies = [
+ "base64 0.22.1",
+ "mcrs_minecraft_profile",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

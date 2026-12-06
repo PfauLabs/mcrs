@@ -2,7 +2,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::Deserialize;
 
-use crate::{PlayerModelType, Property};
+use mcrs_minecraft_profile::{PlayerModelType, Property};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SkinTextures {

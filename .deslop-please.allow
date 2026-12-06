@@ -141,7 +141,6 @@ wide-directory crates/wire/bedrock/mcrs_minecraft_bedrock_protocol/src/
 wide-directory crates/wire/bedrock/mcrs_minecraft_bedrock_wire/src/
 wide-directory crates/wire/mcrs_minecraft_core/src/
 wide-directory crates/wire/mcrs_minecraft_nbt/src/
-wide-directory crates/wire/mcrs_minecraft_profile/src/
 wide-directory crates/wire/mcrs_minecraft_text/src/
 wide-directory tools/mcrs_minecraft_probe/src/
 wide-directory tools/mcrs_minecraft_update/src/

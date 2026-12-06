@@ -47,6 +47,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
 - `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
 - `mcrs_minecraft_protocol`: Protocol library for Minecraft: Java Edition: framing, compression, and the handshake, status, login and configuration packets
+- `mcrs_minecraft_skin_textures`: The skin URL and the arm model that the textures property of a game profile names
 - `mcrs_minecraft_snbt`: The read and the write of stringified NBT as the game reads and writes it
 
 ## network

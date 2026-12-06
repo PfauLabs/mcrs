@@ -1,6 +1,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use mcrs_minecraft_profile::{PlayerModelType, Property, SkinTextures};
+use mcrs_minecraft_profile::{PlayerModelType, Property};
+use mcrs_minecraft_skin_textures::SkinTextures;
 
 fn textures(json: &str) -> Property {
     Property {
