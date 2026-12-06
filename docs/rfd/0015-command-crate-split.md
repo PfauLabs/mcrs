@@ -145,6 +145,14 @@ The maintainer decided these points.
 4. **The work has four steps in this order.** First this RFD, then the refactor in place that
    takes the parse off `impl Graph`. Then the files move into the crates. The cut of
    `command_coordinate` of the crate map comes last.
+5. **The meaning test compares a part against the remainder, the parse crate.** It does not
+   compare a part against a sibling part. The graph crate and the syntax crate each pass with
+   `mcrs_minecraft_command` and `mcrs_minecraft_vanilla_command`. This settles open question 1.
+6. **`exec.rs` stays one file.** The parse crate has room for a split, and the count does not need
+   it. This settles open question 3.
+7. **The lint runs after steps 2 and 3.** Each step records the result of `deslop-please` in
+   section "Status", including the line `shallow-module mcrs_command`. A finding on a new crate
+   is a question to the maintainer. This settles open question 2.
 
 The maintainer approved this direction. The state is `discussion` because the review pass of RFD
 1 has not run and the maintainer has not published the RFD.
@@ -341,23 +349,9 @@ Step 2 reverses one part of commit `cf20f1f4f`, which made `check` a method of `
 
 ## Open questions
 
-1. **The reading of RFD 14 for a cut into three parts.** The normative test says: a user names
-   the part and does not name the remainder, the parse crate. Both new crates pass with
-   `mcrs_minecraft_command` and `mcrs_minecraft_vanilla_command`. The proposed detail for the
-   time before the cut says: the user imports no item "of the other files". If the other files
-   include the sibling part, no user passes today. Then the syntax crate passes only after the cut of `command_coordinate`, and
-   the graph crate does not pass. Determination 1 and RFD 14, determination 6, name the three
-   crates. Proposed: the test reads the parse crate only.
-2. **The line `shallow-module mcrs_command`.** Step 2 moves the parse functions off `Graph`, and
-   step 3 moves functions between crates. Both steps can change what the lint reports. The author
-   did not run the lint, so the result of each step is not known.
-   RFD 14 forbids a new `wide-directory` line only. Proposed: steps 2 and 3 run the lint and
-   report the result in the pull request. A finding on a new crate is a question to
-   the maintainer before the merge.
-3. **The file `exec.rs`.** It holds 10 public items: `Stage`, `Chain`, `Limits`, `Failure`, `End`,
-   `Executor`, `SourceLists`, `Resume`, `execute` and `resume`. Only `Chain` names the graph and
-   the parse. A split into `chain.rs` and `exec.rs` is possible, and the parse crate has room for
-   it. The count does not need it. Proposed: this RFD leaves `exec.rs` as one file.
+1. Settled by determination 5: the meaning test compares a part against the parse crate.
+2. Settled by determination 7: the lint runs after the steps, and the result goes into this RFD.
+3. Settled by determination 6: `exec.rs` stays one file.
 
 ## What would reopen this
 
