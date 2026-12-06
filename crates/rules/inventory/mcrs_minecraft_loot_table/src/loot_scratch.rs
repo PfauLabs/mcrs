@@ -1,7 +1,5 @@
 use mcrs_minecraft_predicate::PredicateScratch;
 
-use crate::table::Candidate;
-
 #[derive(Debug, Clone, Default)]
 pub struct LootScratch {
     pub(crate) candidates: Vec<Candidate>,
@@ -13,4 +11,11 @@ impl LootScratch {
     pub fn new() -> Self {
         Self::default()
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Candidate {
+    pub(crate) entry: u32,
+    pub(crate) member: Option<u32>,
+    pub(crate) weight: i32,
 }

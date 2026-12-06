@@ -5,6 +5,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 
 use crate::modifier_file::ModifierFile;
+use crate::tag_name::TagName;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LootTableFile {
@@ -12,7 +13,7 @@ pub struct LootTableFile {
     pub key_set: ContextKeySet,
     #[serde(default)]
     pub pools: Vec<PoolFile>,
-    pub modifier: Option<ModifierFile>,
+    pub modifier: Option<ModifierFile<EntryFile>>,
     pub random_sequence: Option<ResourceLocationBuf>,
 }
 
@@ -22,10 +23,16 @@ impl mcrs_minecraft_resource::RegistryValue for LootTableFile {
 
 mcrs_minecraft_registries::resolve_as_is!(LootTableFile);
 
+impl mcrs_minecraft_resource::RegistryValue for ModifierFile<EntryFile> {
+    type Registry = mcrs_minecraft_loot::registry_keys::NamedItemModifier;
+}
+
+mcrs_minecraft_registries::resolve_as_is!(ModifierFile<EntryFile>);
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct PoolFile {
     pub condition: Option<ConditionFile>,
-    pub modifier: Option<ModifierFile>,
+    pub modifier: Option<ModifierFile<EntryFile>>,
     pub rolls: IntProviderFile,
     pub bonus_rolls: Option<FloatProviderFile>,
     #[serde(default)]
@@ -35,7 +42,7 @@ pub struct PoolFile {
 #[derive(Debug, Clone, Deserialize)]
 pub struct EntryFile {
     pub condition: Option<ConditionFile>,
-    pub modifier: Option<ModifierFile>,
+    pub modifier: Option<ModifierFile<EntryFile>>,
     #[serde(default = "one")]
     pub weight: i32,
     #[serde(default)]
@@ -124,21 +131,4 @@ pub enum SlotSourceFile {
 pub enum TableFile {
     Key(ResourceLocationBuf),
     Inline(Box<LootTableFile>),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(try_from = "String")]
-pub struct TagName(pub ResourceLocationBuf);
-
-impl TryFrom<String> for TagName {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
-        let Some(name) = text.strip_prefix('#') else {
-            return Err(format!("{text} is not a tag"));
-        };
-        ResourceLocationBuf::read(name)
-            .map(TagName)
-            .map_err(|error| error.to_string())
-    }
 }

@@ -17,43 +17,37 @@ use serde::Deserialize;
 
 use crate::keyed_numbers::KeyedNumbers;
 use crate::list_operation::{self, ListOperation, StandaloneList};
-use crate::loot_table_file::{EntryFile, TagName};
+use crate::tag_name::TagName;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-pub enum ModifierFile {
+pub enum ModifierFile<E> {
     Tag(TagName),
     Key(ResourceLocationBuf),
-    Many(Vec<ModifierElement>),
-    One(Box<ModifierObject>),
+    Many(Vec<ModifierElement<E>>),
+    One(Box<ModifierObject<E>>),
 }
-
-impl mcrs_minecraft_resource::RegistryValue for ModifierFile {
-    type Registry = mcrs_minecraft_loot::registry_keys::NamedItemModifier;
-}
-
-mcrs_minecraft_registries::resolve_as_is!(ModifierFile);
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-pub enum ModifierElement {
+pub enum ModifierElement<E> {
     Key(ResourceLocationBuf),
-    Inline(Box<ModifierObject>),
+    Inline(Box<ModifierObject<E>>),
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(untagged)]
-pub enum ModifierSetFile {
+pub enum ModifierSetFile<E> {
     Tag(TagName),
-    Many(Vec<ModifierElement>),
-    One(ModifierElement),
+    Many(Vec<ModifierElement<E>>),
+    One(ModifierElement<E>),
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct ModifierObject {
+pub struct ModifierObject<E> {
     pub condition: Option<ConditionFile>,
     #[serde(flatten)]
-    pub kind: ModifierKind,
+    pub kind: ModifierKind<E>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -66,7 +60,7 @@ pub enum KeySetFile {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
-pub enum ModifierKind {
+pub enum ModifierKind<E> {
     #[serde(rename = "minecraft:set_count", alias = "set_count")]
     SetCount {
         count: IntProviderFile,
@@ -159,18 +153,18 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_contents", alias = "set_contents")]
     SetContents {
         component: ContentsComponent,
-        entries: Vec<EntryFile>,
+        entries: Vec<E>,
     },
     #[serde(rename = "minecraft:modify_contents", alias = "modify_contents")]
     ModifyContents {
         component: ContentsComponent,
-        modifier: Box<ModifierFile>,
+        modifier: Box<ModifierFile<E>>,
     },
     #[serde(rename = "minecraft:filtered", alias = "filtered")]
     Filtered {
         item_filter: Box<ItemPredicate<Named>>,
-        on_pass: Option<Box<ModifierFile>>,
-        on_fail: Option<Box<ModifierFile>>,
+        on_pass: Option<Box<ModifierFile<E>>>,
+        on_fail: Option<Box<ModifierFile<E>>>,
     },
     #[serde(rename = "minecraft:limit_count", alias = "limit_count")]
     LimitCount { limit: LimitFile },
@@ -224,7 +218,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_instrument", alias = "set_instrument")]
     SetInstrument { options: KeySetFile },
     #[serde(rename = "minecraft:sequence", alias = "sequence")]
-    Sequence { functions: ModifierSetFile },
+    Sequence { functions: ModifierSetFile<E> },
     #[serde(rename = "minecraft:copy_components", alias = "copy_components")]
     CopyComponents {
         source: CopySource,

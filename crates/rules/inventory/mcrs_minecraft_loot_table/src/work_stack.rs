@@ -9,7 +9,7 @@ use mcrs_minecraft_predicate::{BakedItemPredicate, ItemSubject};
 
 #[derive(Debug, Clone)]
 pub(crate) struct WorkStack<'a> {
-    item: Option<Cow<'a, ItemStack>>,
+    pub(crate) item: Option<Cow<'a, ItemStack>>,
     pub(crate) count: i32,
 }
 

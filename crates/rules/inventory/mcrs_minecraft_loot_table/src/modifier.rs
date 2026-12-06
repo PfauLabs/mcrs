@@ -7,16 +7,17 @@ use mcrs_minecraft_item_component::{
 };
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_condition::{
-    Condition, ContextParam, ContextParams, FloatProvider, IntProvider, LootWorld, Tool, between,
-    binomial, bounded, equipment_level,
+    Condition, ContextParam, ContextParams, FloatProvider, IntProvider, LootInputs, LootWorld,
+    Tool, between, binomial, bounded, equipment_level,
 };
 use mcrs_minecraft_predicate::{BakedItemPredicate, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource::Id;
 
-use crate::set_attribute::{SetAttribute, set_attributes};
-use crate::table::{Evaluation, Table};
+use crate::item_rules::ItemRules;
+use crate::set_attribute::SetAttribute;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -128,146 +129,23 @@ impl ModifierOp {
     }
 }
 
-impl Modifier {
+impl CountIncrease {
     pub(crate) fn apply<E: Copy, W: LootWorld<E>, R: Random>(
         &self,
-        holder: &Table,
         stack: &mut WorkStack,
-        evaluation: &Evaluation<'_, '_, E, W>,
+        inputs: LootInputs<'_, '_, E, W>,
         random: &mut R,
         scratch: &mut PredicateScratch,
     ) {
-        let inputs = evaluation.inputs();
-        let context = evaluation.context;
-        if self
-            .condition
-            .as_ref()
-            .is_some_and(|condition| !condition.test(inputs, random, scratch))
-        {
-            return;
-        }
-        let count = stack.count();
-        match &self.op {
-            ModifierOp::Unresolved | ModifierOp::Pending => {}
-            ModifierOp::SetCount { count: value, add } => {
-                let value = value.read(inputs, random, scratch);
-                stack.count = if *add {
-                    count.saturating_add(value)
-                } else {
-                    value
-                };
-            }
-            ModifierOp::ExplosionDecay => {
-                if let Some(radius) = context.explosion_radius {
-                    let chance = 1.0 / radius;
-                    stack.count = (0..count)
-                        .map(|_| i32::from(random.next_f32() <= chance))
-                        .sum();
-                }
-            }
-            ModifierOp::Limit { min, max } => {
-                let floor = min.as_ref().map(|min| min.read(inputs, random, scratch));
-                let ceiling = max.as_ref().map(|max| max.read(inputs, random, scratch));
-                stack.count = match (floor, ceiling) {
-                    (None, None) => count,
-                    (None, Some(ceiling)) => count.min(ceiling),
-                    (Some(floor), None) => count.max(floor),
-                    (Some(floor), Some(ceiling)) => count.max(floor).min(floor.max(ceiling)),
-                };
-            }
-            ModifierOp::OreDrops(_)
-            | ModifierOp::UniformBonus { .. }
-            | ModifierOp::BinomialBonus { .. } => {
-                if let Some(tool) = context.tool {
-                    stack.count = apply_bonus(&self.op, tool, count, random);
-                }
-            }
-            ModifierOp::Discard => stack.discard(),
-            ModifierOp::SetItem(kind) => {
-                if stack.read().is_some() {
-                    stack.set_kind(*kind, &evaluation.rules.items);
-                }
-            }
-            ModifierOp::SetDamage { damage, add } => {
-                set_damage(stack, damage, *add, evaluation, random, scratch);
-            }
-            ModifierOp::EnchantRandomly {
-                options,
-                only_compatible,
-            } => enchant_randomly(
-                stack,
-                options.as_deref(),
-                *only_compatible,
-                evaluation,
-                random,
-            ),
-            ModifierOp::SetEnchantments { levels, add } => {
-                set_enchantments(stack, levels, *add, evaluation, random, scratch);
-            }
-            ModifierOp::Sequence(modifiers) => {
-                apply_all(modifiers, holder, stack, evaluation, random, scratch);
-            }
-            ModifierOp::Named(slot) => {
-                let target = holder
-                    .nested(*slot)
-                    .and_then(|target| evaluation.tables.get(usize::try_from(target).ok()?));
-                if let Some(target) = target {
-                    let modifiers = &target.modifiers;
-                    apply_all(modifiers, target, stack, evaluation, random, scratch);
-                }
-            }
-            ModifierOp::EnchantedCountIncrease(increase) => {
-                increase.apply(stack, evaluation, random, scratch);
-            }
-            ModifierOp::SetAttributes { elements, replace } => {
-                set_attributes(stack, elements, *replace, evaluation, random, scratch);
-            }
-            ModifierOp::Filtered {
-                filter,
-                on_pass,
-                on_fail,
-            } => {
-                let branch = if stack.passes(filter, &evaluation.rules.items) {
-                    on_pass
-                } else {
-                    on_fail
-                };
-                apply_all(branch, holder, stack, evaluation, random, scratch);
-            }
-        }
-    }
-}
-
-pub(crate) fn apply_all<E: Copy, W: LootWorld<E>, R: Random>(
-    modifiers: &[Modifier],
-    holder: &Table,
-    stack: &mut WorkStack,
-    evaluation: &Evaluation<'_, '_, E, W>,
-    random: &mut R,
-    scratch: &mut PredicateScratch,
-) {
-    for modifier in modifiers {
-        modifier.apply(holder, stack, evaluation, random, scratch);
-    }
-}
-
-impl CountIncrease {
-    fn apply<E: Copy, W: LootWorld<E>, R: Random>(
-        &self,
-        stack: &mut WorkStack,
-        evaluation: &Evaluation<'_, '_, E, W>,
-        random: &mut R,
-        scratch: &mut PredicateScratch,
-    ) {
-        let level = evaluation
+        let level = inputs
             .context
             .attacking_entity
             .zip(self.enchantment)
             .map_or(0, |(attacker, enchantment)| {
-                equipment_level(evaluation.world, attacker, enchantment, &self.slots)
+                equipment_level(inputs.world, attacker, enchantment, &self.slots)
             });
         if level > 0 {
-            let per_level = self.count.read(evaluation.inputs(), random, scratch);
+            let per_level = self.count.read(inputs, random, scratch);
             stack.count = count_increase(stack.count(), level, per_level, self.limit);
         }
     }
@@ -283,7 +161,12 @@ fn count_increase(count: i32, level: u32, per_level: f32, limit: i32) -> i32 {
     }
 }
 
-fn apply_bonus<R: Random>(op: &ModifierOp, tool: Tool<'_>, count: i32, random: &mut R) -> i32 {
+pub(crate) fn apply_bonus<R: Random>(
+    op: &ModifierOp,
+    tool: Tool<'_>,
+    count: i32,
+    random: &mut R,
+) -> i32 {
     let level = |enchantment: Option<Id<Enchantment>>| {
         let level = enchantment.map_or(0, |enchantment| tool.level(enchantment));
         i32::try_from(level).unwrap_or(i32::MAX)
@@ -317,15 +200,15 @@ fn apply_bonus<R: Random>(op: &ModifierOp, tool: Tool<'_>, count: i32, random: &
     }
 }
 
-fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
+pub(crate) fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     stack: &mut WorkStack,
     damage: &FloatProvider,
     add: bool,
-    evaluation: &Evaluation<'_, '_, E, W>,
+    inputs: LootInputs<'_, '_, E, W>,
+    items: &ItemTable,
     random: &mut R,
     scratch: &mut PredicateScratch,
 ) {
-    let items = &evaluation.rules.items;
     let Some(read) = stack.read() else {
         return;
     };
@@ -338,7 +221,7 @@ fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     else {
         return;
     };
-    let value = damage.read(evaluation.inputs(), random, scratch);
+    let value = damage.read(inputs, random, scratch);
     let (max_f32, current_f32) = (max as f32, current.clamp(0, max) as f32);
     let base = if add {
         1.0 - current_f32 / max_f32
@@ -350,15 +233,12 @@ fn set_damage<E: Copy, W: LootWorld<E>, R: Random>(
     stack.set(Damage(written.clamp(0, max)), items);
 }
 
-fn raised_enchantments<E, W>(
-    stack: &WorkStack,
-    evaluation: &Evaluation<'_, '_, E, W>,
-) -> Option<Enchantments> {
+fn raised_enchantments(stack: &WorkStack, rules: &ItemRules) -> Option<Enchantments> {
     let read = stack.read()?;
-    if Some(read.kind()) == evaluation.rules.enchanted_book {
+    if Some(read.kind()) == rules.enchanted_book {
         return None;
     }
-    StackWithTable::new(read, &evaluation.rules.items)
+    StackWithTable::new(read, &rules.items)
         .get::<Enchantments>()
         .cloned()
 }
@@ -381,14 +261,13 @@ fn level_of(enchantments: &Enchantments, enchantment: EnchantmentId) -> u8 {
         .map_or(0, |entry| entry.level.get())
 }
 
-fn enchant_randomly<E, W: LootWorld<E>, R: Random>(
+pub(crate) fn enchant_randomly<R: Random>(
     stack: &mut WorkStack,
     options: Option<&[EnchantmentId]>,
     only_compatible: bool,
-    evaluation: &Evaluation<'_, '_, E, W>,
+    rules: &ItemRules,
     random: &mut R,
 ) {
-    let rules = evaluation.rules;
     let kind = stack.kind();
     let is_book = kind.is_some() && kind == rules.book;
     let candidates = || {
@@ -428,16 +307,11 @@ fn enchant_randomly<E, W: LootWorld<E>, R: Random>(
     if is_book && let Some(enchanted_book) = rules.enchanted_book {
         stack.replace(enchanted_book, 1);
     }
-    raise(stack, enchantment, level, evaluation);
+    raise(stack, enchantment, level, rules);
 }
 
-fn raise<E, W: LootWorld<E>>(
-    stack: &mut WorkStack,
-    enchantment: EnchantmentId,
-    level: i32,
-    evaluation: &Evaluation<'_, '_, E, W>,
-) {
-    let Some(enchantments) = raised_enchantments(stack, evaluation) else {
+fn raise(stack: &mut WorkStack, enchantment: EnchantmentId, level: i32, rules: &ItemRules) {
+    let Some(enchantments) = raised_enchantments(stack, rules) else {
         return;
     };
     if level <= 0 {
@@ -445,32 +319,29 @@ fn raise<E, W: LootWorld<E>>(
     }
     let level = u8::try_from(level.min(255)).unwrap_or(u8::MAX);
     let level = level.max(level_of(&enchantments, enchantment));
-    stack.set(
-        with_level(&enchantments, enchantment, level),
-        &evaluation.rules.items,
-    );
+    stack.set(with_level(&enchantments, enchantment, level), &rules.items);
 }
 
-fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
+pub(crate) fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
     stack: &mut WorkStack,
     levels: &[SetLevel],
     add: bool,
-    evaluation: &Evaluation<'_, '_, E, W>,
+    inputs: LootInputs<'_, '_, E, W>,
+    rules: &ItemRules,
     random: &mut R,
     scratch: &mut PredicateScratch,
 ) {
-    let rules = evaluation.rules;
     if stack.kind().is_some()
         && stack.kind() == rules.book
         && let Some(enchanted_book) = rules.enchanted_book
     {
         stack.set_kind(enchanted_book, &rules.items);
     }
-    let Some(mut enchantments) = raised_enchantments(stack, evaluation) else {
+    let Some(mut enchantments) = raised_enchantments(stack, rules) else {
         return;
     };
     for entry in levels {
-        let value = entry.level.read(evaluation.inputs(), random, scratch);
+        let value = entry.level.read(inputs, random, scratch);
         let current = i32::from(level_of(&enchantments, entry.enchantment));
         let new = if add {
             current.saturating_add(value)
@@ -481,78 +352,4 @@ fn set_enchantments<E: Copy, W: LootWorld<E>, R: Random>(
         enchantments = with_level(&enchantments, entry.enchantment, new);
     }
     stack.set(enchantments, &rules.items);
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::add_loot_tables::add_loot_tables;
-    use crate::item_rules::ItemRules;
-    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
-    use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
-    use mcrs_minecraft_item_component::Builtin;
-    use mcrs_minecraft_item_table::ItemTable;
-    use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-    use mcrs_minecraft_loot_condition::{LootContext, NamedEntries};
-    use mcrs_minecraft_predicate::BlockHost;
-    use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-
-    #[test]
-    fn loot_mod_004_apply_bonus_without_a_tool_keeps_the_count_and_the_generator() {
-        let rules = ItemRules {
-            items: ItemTable::leak([Vec::<Builtin>::new()]),
-            enchantments: Box::new([]),
-            book: None,
-            enchanted_book: None,
-        };
-        let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
-        let registries = test_registries_with(add_loot_tables);
-        let (named, _) = NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table())
-            .expect("the loot registries are declared");
-        let evaluation = Evaluation {
-            tables: &[],
-            named: &named,
-            context: &context,
-            world: &BlockHost::none(),
-            rules: &rules,
-        };
-        let enchantment = Id::checked(0, 1);
-        for op in [
-            ModifierOp::OreDrops(enchantment),
-            ModifierOp::UniformBonus {
-                enchantment,
-                multiplier: 1,
-            },
-            ModifierOp::BinomialBonus {
-                enchantment,
-                extra: 3,
-                probability: 0.5,
-            },
-        ] {
-            let modifier = Modifier {
-                condition: None,
-                op,
-            };
-            let mut random = XoroshiroRandom::new(7);
-            let before = random.clone();
-            let mut stack = WorkStack::one(Kind(0));
-            stack.count = 2;
-            let holder = Table {
-                name_key: 0,
-                pools: Box::new([]),
-                entries: Box::new([]),
-                items: Box::new([]),
-                nested: Box::new([]),
-                modifiers: Box::new([]),
-            };
-            modifier.apply(
-                &holder,
-                &mut stack,
-                &evaluation,
-                &mut random,
-                &mut PredicateScratch::default(),
-            );
-            assert_eq!((stack.count, &random), (2, &before), "{modifier:?}");
-        }
-    }
 }

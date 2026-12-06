@@ -12,12 +12,12 @@ mod loot_scratch;
 mod loot_table_file;
 mod loot_tables;
 mod modifier;
-mod modifier_bake;
 mod modifier_file;
 mod roll_error;
 mod set_attribute;
 mod table;
 mod table_links;
+mod tag_name;
 mod work_stack;
 
 pub use add_loot_tables::add_loot_tables;

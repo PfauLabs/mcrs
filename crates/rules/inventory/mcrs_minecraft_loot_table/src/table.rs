@@ -8,8 +8,9 @@ use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 
 use crate::item_rules::ItemRules;
-use crate::loot_scratch::LootScratch;
-use crate::modifier::{Modifier, apply_all};
+use crate::loot_scratch::{Candidate, LootScratch};
+use crate::modifier::{self, Modifier, ModifierOp};
+use crate::set_attribute;
 use crate::work_stack::WorkStack;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -65,13 +66,6 @@ impl Span {
     fn indices(self) -> core::ops::Range<u32> {
         self.start..self.end
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Candidate {
-    entry: u32,
-    member: Option<u32>,
-    weight: i32,
 }
 
 pub(crate) struct Evaluation<'e, 'c, E, W> {
@@ -325,14 +319,133 @@ impl<'e, 'c, E: Copy, W: LootWorld<E>> Evaluation<'e, 'c, E, W> {
             return;
         };
         let table = place.table;
-        apply_all(&entry.modifiers, table, stack, self, random, scratch);
+        self.apply_all(&entry.modifiers, table, stack, random, scratch);
         let mut parent = entry.parent;
         while let Some(composite) = parent.and_then(|index| table.entry(index)) {
-            apply_all(&composite.modifiers, table, stack, self, random, scratch);
+            self.apply_all(&composite.modifiers, table, stack, random, scratch);
             parent = composite.parent;
         }
-        apply_all(&place.pool.modifiers, table, stack, self, random, scratch);
-        apply_all(&table.modifiers, table, stack, self, random, scratch);
+        self.apply_all(&place.pool.modifiers, table, stack, random, scratch);
+        self.apply_all(&table.modifiers, table, stack, random, scratch);
+    }
+
+    fn apply_all<R: Random>(
+        &self,
+        modifiers: &[Modifier],
+        holder: &Table,
+        stack: &mut WorkStack,
+        random: &mut R,
+        scratch: &mut PredicateScratch,
+    ) {
+        for modifier in modifiers {
+            self.apply(modifier, holder, stack, random, scratch);
+        }
+    }
+
+    fn apply<R: Random>(
+        &self,
+        modifier: &Modifier,
+        holder: &Table,
+        stack: &mut WorkStack,
+        random: &mut R,
+        scratch: &mut PredicateScratch,
+    ) {
+        let inputs = self.inputs();
+        let rules = self.rules;
+        if !self.passes(modifier.condition.as_ref(), random, scratch) {
+            return;
+        }
+        let count = stack.count();
+        match &modifier.op {
+            ModifierOp::Unresolved | ModifierOp::Pending => {}
+            ModifierOp::SetCount { count: value, add } => {
+                let value = value.read(inputs, random, scratch);
+                stack.count = if *add {
+                    count.saturating_add(value)
+                } else {
+                    value
+                };
+            }
+            ModifierOp::ExplosionDecay => {
+                if let Some(radius) = self.context.explosion_radius {
+                    let chance = 1.0 / radius;
+                    stack.count = (0..count)
+                        .map(|_| i32::from(random.next_f32() <= chance))
+                        .sum();
+                }
+            }
+            ModifierOp::Limit { min, max } => {
+                let floor = min.as_ref().map(|min| min.read(inputs, random, scratch));
+                let ceiling = max.as_ref().map(|max| max.read(inputs, random, scratch));
+                stack.count = match (floor, ceiling) {
+                    (None, None) => count,
+                    (None, Some(ceiling)) => count.min(ceiling),
+                    (Some(floor), None) => count.max(floor),
+                    (Some(floor), Some(ceiling)) => count.max(floor).min(floor.max(ceiling)),
+                };
+            }
+            ModifierOp::OreDrops(_)
+            | ModifierOp::UniformBonus { .. }
+            | ModifierOp::BinomialBonus { .. } => {
+                if let Some(tool) = self.context.tool {
+                    stack.count = modifier::apply_bonus(&modifier.op, tool, count, random);
+                }
+            }
+            ModifierOp::Discard => stack.discard(),
+            ModifierOp::SetItem(kind) => {
+                if stack.read().is_some() {
+                    stack.set_kind(*kind, &rules.items);
+                }
+            }
+            ModifierOp::SetDamage { damage, add } => {
+                modifier::set_damage(stack, damage, *add, inputs, &rules.items, random, scratch);
+            }
+            ModifierOp::EnchantRandomly {
+                options,
+                only_compatible,
+            } => modifier::enchant_randomly(
+                stack,
+                options.as_deref(),
+                *only_compatible,
+                rules,
+                random,
+            ),
+            ModifierOp::SetEnchantments { levels, add } => {
+                modifier::set_enchantments(stack, levels, *add, inputs, rules, random, scratch);
+            }
+            ModifierOp::Sequence(modifiers) => {
+                self.apply_all(modifiers, holder, stack, random, scratch);
+            }
+            ModifierOp::Named(slot) => {
+                let target = holder
+                    .nested(*slot)
+                    .and_then(|target| self.tables.get(usize::try_from(target).ok()?));
+                if let Some(target) = target {
+                    self.apply_all(&target.modifiers, target, stack, random, scratch);
+                }
+            }
+            ModifierOp::EnchantedCountIncrease(increase) => {
+                increase.apply(stack, inputs, random, scratch);
+            }
+            ModifierOp::SetAttributes { elements, replace } => {
+                let items = &rules.items;
+                set_attribute::set_attributes(
+                    stack, elements, *replace, inputs, items, random, scratch,
+                );
+            }
+            ModifierOp::Filtered {
+                filter,
+                on_pass,
+                on_fail,
+            } => {
+                let branch = if stack.passes(filter, &rules.items) {
+                    on_pass
+                } else {
+                    on_fail
+                };
+                self.apply_all(branch, holder, stack, random, scratch);
+            }
+        }
     }
 
     fn passes<R: Random>(
@@ -359,6 +472,79 @@ fn choose<R: Random>(candidates: &mut Vec<Candidate>, random: &mut R) -> Option<
                 pick -= candidate.weight;
                 pick < 0
             })
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::add_loot_tables::add_loot_tables;
+    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
+    use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
+    use mcrs_minecraft_item_component::Builtin;
+    use mcrs_minecraft_item_table::ItemTable;
+    use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+    use mcrs_minecraft_predicate::BlockHost;
+    use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+    use mcrs_minecraft_resource::Id;
+
+    #[test]
+    fn loot_mod_004_apply_bonus_without_a_tool_keeps_the_count_and_the_generator() {
+        let rules = ItemRules {
+            items: ItemTable::leak([Vec::<Builtin>::new()]),
+            enchantments: Box::new([]),
+            book: None,
+            enchanted_book: None,
+        };
+        let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
+        let registries = test_registries_with(add_loot_tables);
+        let (named, _) = NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table())
+            .expect("the loot registries are declared");
+        let evaluation = Evaluation {
+            tables: &[],
+            named: &named,
+            context: &context,
+            world: &BlockHost::none(),
+            rules: &rules,
+        };
+        let enchantment = Id::checked(0, 1);
+        for op in [
+            ModifierOp::OreDrops(enchantment),
+            ModifierOp::UniformBonus {
+                enchantment,
+                multiplier: 1,
+            },
+            ModifierOp::BinomialBonus {
+                enchantment,
+                extra: 3,
+                probability: 0.5,
+            },
+        ] {
+            let modifier = Modifier {
+                condition: None,
+                op,
+            };
+            let mut random = XoroshiroRandom::new(7);
+            let before = random.clone();
+            let mut stack = WorkStack::one(Kind(0));
+            stack.count = 2;
+            let holder = Table {
+                name_key: 0,
+                pools: Box::new([]),
+                entries: Box::new([]),
+                items: Box::new([]),
+                nested: Box::new([]),
+                modifiers: Box::new([]),
+            };
+            evaluation.apply(
+                &modifier,
+                &holder,
+                &mut stack,
+                &mut random,
+                &mut PredicateScratch::default(),
+            );
+            assert_eq!((stack.count, &random), (2, &before), "{modifier:?}");
         }
     }
 }
