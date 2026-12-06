@@ -16,7 +16,7 @@ impl<S> Argument<S> for RotationArgument {
         _: &S,
     ) -> Result<RotationValue, SyntaxError<CoordinatesError>> {
         let start = reader.cursor();
-        if reader.at_end() {
+        if reader.peek().is_none() {
             return Err(SyntaxError::argument(
                 CoordinatesError::RotationIncomplete,
                 reader.cursor(),

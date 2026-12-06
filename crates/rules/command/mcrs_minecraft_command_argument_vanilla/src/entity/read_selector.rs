@@ -43,11 +43,10 @@ pub(crate) fn read_selector<'a, L>(
 ) -> SelectorResult<()> {
     let start = reader.cursor();
     state.stop_at(Next::NameOrSelector, start);
-    if reader.peek_is('@') {
+    if reader.accept('@') {
         if !source.level.can_use_selectors() {
             return error(EntityError::SelectorNotAllowed, start);
         }
-        reader.skip();
         state.stop_at(Next::Kind, start);
         let Some(letter) = reader.peek() else {
             return error(EntityError::SelectorMissing, reader.cursor());
@@ -55,17 +54,16 @@ pub(crate) fn read_selector<'a, L>(
         let Some(entry) = KINDS.iter().find(|entry| entry.text.ends_with(letter)) else {
             return error(EntityError::SelectorUnknown(letter), reader.cursor());
         };
-        reader.skip();
+        reader.set_cursor(reader.cursor() + letter.len_utf8());
         state.selector = entry.applied_to(state.selector);
         state.stop_at(Next::Open, reader.cursor());
-        if reader.peek_is('[') {
-            reader.skip();
+        if reader.accept('[') {
             state.selector.options = Some(reader.cursor());
             read_options(reader, state, &mut |_| {})?;
         }
         return Ok(());
     }
-    if !reader.at_end() {
+    if reader.peek().is_some() {
         state.stop_at(Next::Name, start);
     }
     let string = StringArgument::Phrase.read(reader)?;

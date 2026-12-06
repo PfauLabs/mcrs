@@ -19,14 +19,18 @@ impl BoundNumber for f32 {
     const SWAPPABLE: bool = true;
 }
 
+fn range_follows(reader: &Reader<'_>) -> bool {
+    let mut ahead = *reader;
+    ahead.accept('.') && ahead.accept('.')
+}
+
 fn bound_token(reader: &mut Reader<'_>) -> Span {
     let start = reader.cursor();
     while let Some(c) = reader.peek() {
-        let range_follows = reader.remaining().starts_with("..");
-        if range_follows || !matches!(c, '0'..='9' | '-' | '.') {
+        if range_follows(reader) || !matches!(c, '0'..='9' | '-' | '.') {
             break;
         }
-        reader.skip();
+        reader.accept(c);
     }
     Span::new(start, reader.cursor())
 }
@@ -42,7 +46,7 @@ fn parse_bound<T: BoundNumber>(
     let mut reader = Reader::at(input.get(..token.end).unwrap_or_default(), token.start);
     NumberArgument::<T>::read::<EntityError>(&mut reader)
         .ok()
-        .filter(|_| reader.at_end())
+        .filter(|_| reader.peek().is_none())
         .map(Some)
         .ok_or(SyntaxError::library(T::invalid(token), start))
 }
@@ -51,13 +55,12 @@ pub(crate) fn read_bounds<T: BoundNumber>(
     reader: &mut Reader<'_>,
 ) -> SelectorResult<MinMaxBounds<T>> {
     let start = reader.cursor();
-    if reader.at_end() {
+    if reader.peek().is_none() {
         return error(EntityError::RangeEmpty, reader.cursor());
     }
     let first = bound_token(reader);
-    let second = if reader.remaining().starts_with("..") {
-        reader.skip();
-        reader.skip();
+    let second = if range_follows(reader) {
+        reader.set_cursor(reader.cursor() + 2);
         bound_token(reader)
     } else {
         first

@@ -12,10 +12,6 @@ pub struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-    pub const fn new(input: &'a str) -> Self {
-        Self { input, cursor: 0 }
-    }
-
     pub const fn at(input: &'a str, cursor: usize) -> Self {
         Self { input, cursor }
     }
@@ -32,24 +28,16 @@ impl<'a> Reader<'a> {
         self.cursor = cursor.min(self.input.len());
     }
 
-    pub fn remaining(&self) -> &'a str {
-        self.input.get(self.cursor..).unwrap_or_default()
-    }
-
-    pub const fn at_end(&self) -> bool {
-        self.cursor >= self.input.len()
-    }
-
     pub fn peek(&self) -> Option<char> {
-        self.remaining().chars().next()
+        self.input.get(self.cursor..)?.chars().next()
     }
 
-    pub fn peek_is(&self, c: char) -> bool {
-        self.peek() == Some(c)
-    }
-
-    pub fn skip(&mut self) {
-        self.read();
+    pub fn accept(&mut self, c: char) -> bool {
+        let accepted = self.peek() == Some(c);
+        if accepted {
+            self.cursor += c.len_utf8();
+        }
+        accepted
     }
 
     pub(crate) fn read(&mut self) -> Option<char> {
@@ -75,8 +63,7 @@ impl<'a> Reader<'a> {
     }
 
     pub fn expect<E>(&mut self, c: char) -> Result<(), SyntaxError<E>> {
-        if self.peek_is(c) {
-            self.skip();
+        if self.accept(c) {
             Ok(())
         } else {
             Err(SyntaxError::library(

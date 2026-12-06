@@ -123,7 +123,7 @@ pub(crate) fn suggest_block<'t>(input: &'t str, out: &mut Vec<Suggestion<'t, &'s
 }
 
 pub(crate) fn read(input: &str) -> (Result<BlockPredicate<'_>, SyntaxError<BlockError>>, usize) {
-    let mut reader = Reader::new(input);
+    let mut reader = Reader::at(input, 0);
     let value = BlockPredicateArgument.parse(&mut reader, &source());
     (value, reader.cursor())
 }

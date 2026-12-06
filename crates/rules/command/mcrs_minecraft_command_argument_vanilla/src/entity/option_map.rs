@@ -9,7 +9,7 @@ pub(crate) fn read_map(
     reader.expect('{')?;
     reader.skip_whitespace();
     let mut empty = true;
-    while !reader.at_end() && !reader.peek_is('}') {
+    while reader.peek().is_some() && reader.peek() != Some('}') {
         empty = false;
         reader.skip_whitespace();
         key(reader)?;
@@ -18,9 +18,7 @@ pub(crate) fn read_map(
         reader.skip_whitespace();
         value(reader)?;
         reader.skip_whitespace();
-        if reader.peek_is(',') {
-            reader.skip();
-        }
+        reader.accept(',');
     }
     reader.expect('}')?;
     Ok(empty)
@@ -33,7 +31,7 @@ pub(crate) fn read_unquoted_key(reader: &mut Reader<'_>) -> SelectorResult<()> {
 
 pub(crate) fn read_progress(reader: &mut Reader<'_>) -> SelectorResult<()> {
     let read_bool = |reader: &mut Reader<'_>| BoolArgument::read(reader).map(drop);
-    if reader.peek_is('{') {
+    if reader.peek() == Some('{') {
         read_map(reader, read_unquoted_key, read_bool).map(drop)
     } else {
         read_bool(reader)

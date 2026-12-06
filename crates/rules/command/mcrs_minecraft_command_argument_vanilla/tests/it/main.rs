@@ -22,7 +22,7 @@ pub fn read<'a, T: Argument<Source<'static, NoLookup>>>(
     input: &'a str,
     source: &Source<'static, NoLookup>,
 ) -> (Result<T::Value<'a>, SyntaxError<T::Error>>, usize) {
-    let mut reader = Reader::new(input);
+    let mut reader = Reader::at(input, 0);
     let value = argument.parse(&mut reader, source);
     (value, reader.cursor())
 }

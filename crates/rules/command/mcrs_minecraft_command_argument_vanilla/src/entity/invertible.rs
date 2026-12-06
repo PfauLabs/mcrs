@@ -36,9 +36,8 @@ impl Invertible {
 
 pub(crate) fn read_negation(reader: &mut Reader<'_>) -> bool {
     reader.skip_whitespace();
-    let negated = reader.peek_is('!');
+    let negated = reader.accept('!');
     if negated {
-        reader.skip();
         reader.skip_whitespace();
     }
     negated

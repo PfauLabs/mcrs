@@ -20,8 +20,7 @@ pub(crate) fn read_type<'a>(
     let input = reader.input();
     let negated = read_negation(reader);
     reader.skip_whitespace();
-    if reader.peek_is('#') {
-        reader.skip();
+    if reader.accept('#') {
         reader.skip_whitespace();
         if state.types == Invertible::Single {
             return rewind(reader, start, inapplicable);

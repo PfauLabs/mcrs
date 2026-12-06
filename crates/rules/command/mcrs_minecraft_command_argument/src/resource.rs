@@ -89,10 +89,7 @@ impl<L: Lookup> Argument<Source<'_, L>> for ResourceOrTagArgument {
         reader: &mut Reader<'a>,
         source: &Source<'_, L>,
     ) -> Result<ResourceOrTag<'a>, SyntaxError<ResourceError>> {
-        let tag = reader.peek_is('#');
-        if tag {
-            reader.skip();
-        }
+        let tag = reader.accept('#');
         let SpannedIdentifier { identifier, span } = read_identifier(reader)?;
         let value = if tag {
             ResourceOrTag::Tag(identifier)

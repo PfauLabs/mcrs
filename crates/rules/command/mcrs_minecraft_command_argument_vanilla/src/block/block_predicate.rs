@@ -291,7 +291,7 @@ fn block_list<'a, L: BlockLookup>(
 ) -> Result<(), SyntaxError<BlockError>> {
     let id = block.identifier;
     let list = reader.cursor();
-    reader.skip();
+    reader.set_cursor(list + 1);
     let mut pairs = PairList::open(
         reader,
         BlockPairs {
@@ -313,7 +313,7 @@ fn tag_list<'a>(
     stage: &mut Stage<'a>,
 ) -> Result<(), SyntaxError<BlockError>> {
     let list = reader.cursor();
-    reader.skip();
+    reader.set_cursor(list + 1);
     let mut pairs = PairList::open(
         reader,
         TagPairs {
@@ -334,8 +334,7 @@ pub(crate) fn read<'a, L: BlockLookup>(
 ) -> Result<BlockPredicate<'a>, SyntaxError<BlockError>> {
     let start = reader.cursor();
     let registry = BLOCK.location();
-    let (subject, list) = if reader.peek_is('#') {
-        reader.skip();
+    let (subject, list) = if reader.accept('#') {
         let tag = read_identifier(reader)?;
         let id = tag.identifier;
         if !lookup.has_tag(registry, id) {
@@ -346,7 +345,7 @@ pub(crate) fn read<'a, L: BlockLookup>(
             ));
         }
         *stage = Stage::AfterSubject(ResourceOrTag::Tag(id));
-        let list = reader.peek_is('[').then(|| reader.cursor());
+        let list = (reader.peek() == Some('[')).then(|| reader.cursor());
         if list.is_some() {
             tag_list(reader, tag, stage)?;
         }
@@ -362,13 +361,13 @@ pub(crate) fn read<'a, L: BlockLookup>(
             ));
         }
         *stage = Stage::AfterSubject(ResourceOrTag::Entry(id));
-        let list = reader.peek_is('[').then(|| reader.cursor());
+        let list = (reader.peek() == Some('[')).then(|| reader.cursor());
         if list.is_some() {
             block_list(reader, lookup, block, stage)?;
         }
         (ResourceOrTag::Entry(id), list)
     };
-    let data = if reader.peek_is('{') {
+    let data = if reader.peek() == Some('{') {
         *stage = Stage::Data;
         let start = reader.cursor();
         let end = check_compound(reader.input(), start)

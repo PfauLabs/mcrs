@@ -19,7 +19,7 @@ impl<S> Argument<S> for SwizzleArgument {
             SyntaxError::argument(CoordinatesError::SwizzleInvalid, reader.cursor())
         };
         while let Some(c) = reader.peek().filter(|&c| c != SEPARATOR) {
-            reader.skip();
+            reader.accept(c);
             let axis = match c {
                 'x' => &mut axes.x,
                 'y' => &mut axes.y,

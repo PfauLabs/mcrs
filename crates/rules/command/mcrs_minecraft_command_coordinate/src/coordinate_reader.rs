@@ -12,18 +12,17 @@ pub(crate) fn read_axis(
     expected: LibraryError,
     absolute: impl FnOnce(&mut Reader<'_>) -> Result<f64, SyntaxError<CoordinatesError>>,
 ) -> Result<WorldCoordinate, SyntaxError<CoordinatesError>> {
-    if reader.peek_is('^') {
+    if reader.peek() == Some('^') {
         return Err(SyntaxError::argument(
             CoordinatesError::PosMixed,
             reader.cursor(),
         ));
     }
-    if reader.at_end() {
+    if reader.peek().is_none() {
         return Err(SyntaxError::argument(missing, reader.cursor()));
     }
-    if reader.peek_is('~') {
-        reader.skip();
-        let value = if reader.at_end() || reader.peek_is(SEPARATOR) {
+    if reader.accept('~') {
+        let value = if reader.peek().is_none() || reader.peek() == Some(SEPARATOR) {
             0.0
         } else {
             NumberArgument::<f64>::read(reader)?
@@ -33,7 +32,7 @@ pub(crate) fn read_axis(
             relative: true,
         });
     }
-    if reader.peek_is(SEPARATOR) {
+    if reader.peek() == Some(SEPARATOR) {
         return Err(SyntaxError::library(expected, reader.cursor()));
     }
     Ok(WorldCoordinate {
@@ -85,8 +84,7 @@ pub(crate) fn separator(
     start: usize,
     error: CoordinatesError,
 ) -> Result<(), SyntaxError<CoordinatesError>> {
-    if reader.peek_is(SEPARATOR) {
-        reader.skip();
+    if reader.accept(SEPARATOR) {
         Ok(())
     } else {
         reader.set_cursor(start);
@@ -104,7 +102,7 @@ pub(crate) fn read_axes<T: Copy>(
     let mut values = [unread; 3];
     for (axis, value) in values.iter_mut().enumerate() {
         if axis > 0 {
-            if completeness == Completeness::Partial && reader.at_end() {
+            if completeness == Completeness::Partial && reader.peek().is_none() {
                 break;
             }
             separator(reader, start, CoordinatesError::Pos3dIncomplete)?;
@@ -120,18 +118,17 @@ pub(crate) fn read_local(
 ) -> Result<[f64; 3], SyntaxError<CoordinatesError>> {
     let start = reader.cursor();
     read_axes(reader, completeness, 0.0, |reader, _| {
-        if reader.at_end() {
+        if reader.peek().is_none() {
             return Err(SyntaxError::argument(
                 CoordinatesError::PosMissingDouble,
                 reader.cursor(),
             ));
         }
-        if !reader.peek_is('^') {
+        if !reader.accept('^') {
             reader.set_cursor(start);
             return Err(SyntaxError::argument(CoordinatesError::PosMixed, start));
         }
-        reader.skip();
-        if reader.at_end() || reader.peek_is(SEPARATOR) {
+        if reader.peek().is_none() || reader.peek() == Some(SEPARATOR) {
             Ok(0.0)
         } else {
             NumberArgument::<f64>::read(reader)
@@ -144,7 +141,7 @@ pub(crate) fn read_coordinates(
     completeness: Completeness,
     axis: impl FnMut(&mut Reader<'_>, usize) -> Result<WorldCoordinate, SyntaxError<CoordinatesError>>,
 ) -> Result<Coordinates, SyntaxError<CoordinatesError>> {
-    if reader.peek_is('^') {
+    if reader.peek() == Some('^') {
         return read_local(reader, completeness).map(Coordinates::Local);
     }
     let unread = WorldCoordinate {
@@ -160,7 +157,7 @@ pub(crate) fn suggest_coordinates<T>(
 ) {
     let remaining = builder.remaining();
     let trimmed = remaining.strip_suffix(SEPARATOR).unwrap_or(remaining);
-    if !trimmed.is_empty() && !reads(&mut Reader::new(trimmed)) {
+    if !trimmed.is_empty() && !reads(&mut Reader::at(trimmed, 0)) {
         return;
     }
     let [one, two, three] = if remaining.starts_with('^') {

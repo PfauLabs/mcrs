@@ -99,24 +99,23 @@ impl<'a, G: Pairs<'a>> PairList<G> {
         if self.phase == Phase::Separator {
             reader.skip_whitespace();
             self.grammar.reached(Reached::AfterValue, reader.cursor());
-            if reader.at_end() {
+            if reader.peek().is_none() {
                 return self.close(reader);
             }
             self.value_start = None;
-            if reader.peek_is(']') {
+            if reader.peek() == Some(']') {
                 return self.close(reader);
             }
-            if !reader.peek_is(',') {
+            if !reader.accept(',') {
                 let kind = self.grammar.unclosed();
                 return Err(SyntaxError::argument(kind, reader.cursor()));
             }
-            reader.skip();
             self.first = false;
             self.phase = Phase::Name;
         }
         self.grammar
             .reached(Reached::Name { first: self.first }, reader.cursor());
-        if reader.at_end() || reader.peek_is(']') {
+        if reader.peek().is_none() || reader.peek() == Some(']') {
             return self.close(reader);
         }
         reader.skip_whitespace();
@@ -132,7 +131,7 @@ impl<'a, G: Pairs<'a>> PairList<G> {
         };
         reader.skip_whitespace();
         self.grammar.reached(Reached::Equals, reader.cursor());
-        if !reader.peek_is('=') {
+        if !reader.accept('=') {
             let at = match G::NO_VALUE {
                 NoValueAt::Cursor => reader.cursor(),
                 NoValueAt::NameStart => name_start,
@@ -140,7 +139,6 @@ impl<'a, G: Pairs<'a>> PairList<G> {
             reader.set_cursor(at);
             return Err(SyntaxError::argument(self.grammar.no_value(name), at));
         }
-        reader.skip();
         reader.skip_whitespace();
         self.grammar
             .reached(Reached::Value { name, resolved }, reader.cursor());
@@ -154,8 +152,8 @@ impl<'a, G: Pairs<'a>> PairList<G> {
         &mut self,
         reader: &mut Reader<'a>,
     ) -> Result<Option<Pair<G::Value>>, SyntaxError<G::Error>> {
-        if !reader.at_end() {
-            reader.skip();
+        if reader.peek().is_some() {
+            reader.set_cursor(reader.cursor() + 1);
             return Ok(None);
         }
         let at = match (G::UNCLOSED, self.value_start) {
@@ -199,8 +197,7 @@ pub(crate) fn entries(
     list: Option<usize>,
 ) -> impl Iterator<Item = (StringSpan, StringSpan)> + '_ {
     let mut open = list.map(|start| {
-        let mut reader = Reader::at(input, start);
-        reader.skip();
+        let mut reader = Reader::at(input, start + 1);
         let pairs = PairList::open(&mut reader, Skim);
         (reader, pairs)
     });

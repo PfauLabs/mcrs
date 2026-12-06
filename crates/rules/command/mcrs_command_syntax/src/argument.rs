@@ -147,7 +147,7 @@ impl StringArgument {
             }),
             StringArgument::Phrase => match reader.peek() {
                 Some(quote) if is_quote(quote) => {
-                    reader.skip();
+                    reader.accept(quote);
                     read_quoted_body(reader, quote)
                 }
                 _ => Ok(StringSpan {
@@ -181,7 +181,9 @@ fn read_quoted_body<E>(
         };
         if c == '\\' {
             match reader.peek() {
-                Some(next) if next == terminator || next == '\\' => reader.skip(),
+                Some(next) if next == terminator || next == '\\' => {
+                    reader.read();
+                }
                 Some(next) => {
                     return Err(SyntaxError::library(
                         LibraryError::InvalidEscape(next),

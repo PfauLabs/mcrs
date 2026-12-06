@@ -49,7 +49,7 @@ impl<L: BlockLookup> Argument<Source<'_, L>> for BlockStateArgument {
         reader: &mut Reader<'a>,
         source: &Source<'_, L>,
     ) -> Result<BlockStateInput<'a>, SyntaxError<BlockError>> {
-        if reader.peek_is('#') {
+        if reader.peek() == Some('#') {
             return Err(SyntaxError::argument(
                 BlockError::TagDisallowed,
                 reader.cursor(),
