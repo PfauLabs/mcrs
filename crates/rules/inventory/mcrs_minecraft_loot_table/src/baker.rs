@@ -19,19 +19,20 @@ use mcrs_minecraft_loot_condition::{
 use mcrs_minecraft_registries::{Named, Registries, Registry};
 use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
 
+use crate::element_file::ElementFile;
 use crate::issue_owner::IssueOwner;
 use crate::keyed_seed;
 use crate::loot_issue::{LootIssue, LootProblem};
 use crate::loot_table_file::{
-    EntryFile, EntryKind as EntryKindFile, ItemSetFile, LootTableFile, PoolFile, TableFile,
-    TableSetFile,
+    EntryFile, EntryKind as EntryKindFile, LootTableFile, ModifierFile, ModifierKind,
+    ModifierObject, PoolFile,
 };
 use crate::modifier::{CountIncrease, Modifier, ModifierOp, SetLevel};
-use crate::modifier_file::{
-    AttributeFile, AttributeOperation, BonusFormula, KeySetFile, LimitFile, ModifierElement,
-    ModifierFile, ModifierKind, ModifierObject, ModifierSetFile, SlotsFile,
+use crate::modifier_parts::{
+    AttributeFile, AttributeOperation, BonusFormula, LimitFile, SlotsFile,
 };
 use crate::set_attribute::SetAttribute;
+use crate::set_file::SetFile;
 use crate::table::{Entry, EntryKind, Pool, Span, Table};
 use crate::table_links::{self, ChainPlace, Edge, TableLinks};
 use crate::tag_name::TagName;
@@ -43,7 +44,7 @@ pub(crate) fn bake(
     issues: &mut Vec<LootIssue>,
 ) -> Result<Vec<Table>, LootRegistriesMissing> {
     let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
-    let modifier_files = LootRegistriesMissing::require::<ModifierFile<EntryFile>>(registries)?;
+    let modifier_files = LootRegistriesMissing::require::<ModifierFile>(registries)?;
     let load = Load {
         definitions,
         registries,
@@ -95,7 +96,7 @@ struct Load<'a> {
     registries: &'a Registries,
     entries: &'a NamedEntries,
     files: &'a Registry<LootTableFile>,
-    modifier_files: &'a Registry<ModifierFile<EntryFile>>,
+    modifier_files: &'a Registry<ModifierFile>,
     first_modifier: usize,
 }
 
@@ -202,7 +203,7 @@ struct Baked {
 pub(crate) struct Baker<'a, 'i> {
     pub(crate) registries: &'a Registries,
     files: &'a Registry<LootTableFile>,
-    pub(crate) modifier_files: &'a Registry<ModifierFile<EntryFile>>,
+    pub(crate) modifier_files: &'a Registry<ModifierFile>,
     pub(crate) first_modifier: usize,
     conditions: ConditionBaker<'a>,
     held: BakeReport,
@@ -341,11 +342,11 @@ impl Baker<'_, '_> {
         self.entries(children, Some(index), &format!("{path}.children"))
     }
 
-    fn items(&mut self, set: &ItemSetFile, path: &str) -> Span {
+    fn items(&mut self, set: &SetFile<ResourceLocationBuf>, path: &str) -> Span {
         let start = index_of(self.parts.items.len());
         let path = format!("{path}.items");
         match set {
-            ItemSetFile::Tag(TagName(name)) => {
+            SetFile::Tag(TagName(name)) => {
                 let tags = self.registries.tags::<Item>();
                 let tag = tags.as_ref().and_then(|tags| {
                     let tag = tags.id(TagKey::new(name.as_location()))?;
@@ -358,12 +359,12 @@ impl Baker<'_, '_> {
                         .push((path, LootProblem::UnknownTag(name.to_string()))),
                 }
             }
-            ItemSetFile::Many(names) => {
+            SetFile::Many(names) => {
                 for name in names {
                     self.item(name, &path);
                 }
             }
-            ItemSetFile::One(name) => self.item(name, &path),
+            SetFile::One(name) => self.item(name, &path),
         }
         Span {
             start,
@@ -380,11 +381,11 @@ impl Baker<'_, '_> {
         }
     }
 
-    fn tables(&mut self, set: &TableSetFile, path: &str) -> Span {
+    fn tables(&mut self, set: &SetFile<ElementFile<LootTableFile>>, path: &str) -> Span {
         let start = index_of(self.parts.nested.len());
         let path = format!("{path}.value");
         match set {
-            TableSetFile::Tag(TagName(name)) => {
+            SetFile::Tag(TagName(name)) => {
                 let tags = self.registries.tags::<LootTable>();
                 let tag: Option<Vec<usize>> = tags.as_ref().and_then(|tags| {
                     let tag = tags.id(TagKey::new(name.as_location()))?;
@@ -401,12 +402,12 @@ impl Baker<'_, '_> {
                         .push((path, LootProblem::UnknownTag(name.to_string()))),
                 }
             }
-            TableSetFile::Many(elements) => {
+            SetFile::Many(elements) => {
                 for (number, element) in elements.iter().enumerate() {
                     self.table_element(element, &format!("{path}[{number}]"));
                 }
             }
-            TableSetFile::One(element) => self.table_element(element, &path),
+            SetFile::One(element) => self.table_element(element, &path),
         }
         Span {
             start,
@@ -414,13 +415,13 @@ impl Baker<'_, '_> {
         }
     }
 
-    fn table_element(&mut self, element: &TableFile, path: &str) {
+    fn table_element(&mut self, element: &ElementFile<LootTableFile>, path: &str) {
         match element {
-            TableFile::Key(name) => {
+            ElementFile::Key(name) => {
                 let index = self.table_key(name, path);
                 self.nest(index, path);
             }
-            TableFile::Inline(file) => {
+            ElementFile::Inline(file) => {
                 let baked = self.table(file, &format!("{path}."));
                 let index = self.inline.first.saturating_add(self.inline.tables.len());
                 self.inline.tables.push(baked.table);
@@ -528,31 +529,26 @@ impl Baker<'_, '_> {
 }
 
 impl Baker<'_, '_> {
-    pub(crate) fn modifiers(
-        &mut self,
-        file: Option<&ModifierFile<EntryFile>>,
-        path: &str,
-    ) -> Box<[Modifier]> {
-        match file {
+    pub(crate) fn modifiers(&mut self, file: Option<&ModifierFile>, path: &str) -> Box<[Modifier]> {
+        match file.map(|file| &file.0) {
             None => Box::new([]),
-            Some(ModifierFile::Many(list)) => self.elements(list, path),
-            Some(ModifierFile::One(one)) => Box::new([self.modifier(one, path)]),
-            Some(ModifierFile::Key(name)) => Box::new([self.named(name, path)]),
-            Some(ModifierFile::Tag(name)) => self.tagged(name, path),
+            Some(SetFile::Many(list)) => self.elements(list, path),
+            Some(SetFile::One(element)) => Box::new([self.element(element, path)]),
+            Some(SetFile::Tag(name)) => self.tagged(name, path),
         }
     }
 
-    fn elements(&mut self, list: &[ModifierElement<EntryFile>], path: &str) -> Box<[Modifier]> {
+    fn elements(&mut self, list: &[ElementFile<ModifierObject>], path: &str) -> Box<[Modifier]> {
         list.iter()
             .enumerate()
             .map(|(number, element)| self.element(element, &format!("{path}[{number}]")))
             .collect()
     }
 
-    fn element(&mut self, element: &ModifierElement<EntryFile>, path: &str) -> Modifier {
+    fn element(&mut self, element: &ElementFile<ModifierObject>, path: &str) -> Modifier {
         match element {
-            ModifierElement::Key(name) => self.named(name, path),
-            ModifierElement::Inline(one) => self.modifier(one, path),
+            ElementFile::Key(name) => self.named(name, path),
+            ElementFile::Inline(one) => self.modifier(one, path),
         }
     }
 
@@ -595,7 +591,7 @@ impl Baker<'_, '_> {
             .collect()
     }
 
-    fn modifier(&mut self, file: &ModifierObject<EntryFile>, path: &str) -> Modifier {
+    fn modifier(&mut self, file: &ModifierObject, path: &str) -> Modifier {
         let condition = file
             .condition
             .as_ref()
@@ -673,12 +669,7 @@ impl Baker<'_, '_> {
                 ModifierOp::SetEnchantments { levels, add: *add }
             }
             ModifierKind::Sequence { functions } => {
-                let path = format!("{path}.functions");
-                ModifierOp::Sequence(match functions {
-                    ModifierSetFile::Many(list) => self.elements(list, &path),
-                    ModifierSetFile::One(element) => Box::new([self.element(element, &path)]),
-                    ModifierSetFile::Tag(name) => self.tagged(name, &path),
-                })
+                ModifierOp::Sequence(self.modifiers(Some(functions), &format!("{path}.functions")))
             }
             kind => self.pending(kind, path),
         };
@@ -687,7 +678,7 @@ impl Baker<'_, '_> {
         Modifier { condition, op }
     }
 
-    fn pending(&mut self, kind: &ModifierKind<EntryFile>, path: &str) -> ModifierOp {
+    fn pending(&mut self, kind: &ModifierKind, path: &str) -> ModifierOp {
         match kind {
             ModifierKind::SetContents { entries, .. } => {
                 self.entries(entries, None, &format!("{path}.entries"));
@@ -780,8 +771,8 @@ impl Baker<'_, '_> {
     fn filtered(
         &mut self,
         filter: &ItemPredicate<Named>,
-        on_pass: Option<&ModifierFile<EntryFile>>,
-        on_fail: Option<&ModifierFile<EntryFile>>,
+        on_pass: Option<&ModifierFile>,
+        on_fail: Option<&ModifierFile>,
         path: &str,
     ) -> ModifierOp {
         let filter = self.conditions.item_predicate(filter);
@@ -799,10 +790,14 @@ impl Baker<'_, '_> {
         }
     }
 
-    fn enchantment_set(&mut self, options: &KeySetFile, path: &str) -> Box<[EnchantmentId]> {
+    fn enchantment_set(
+        &mut self,
+        options: &SetFile<ResourceLocationBuf>,
+        path: &str,
+    ) -> Box<[EnchantmentId]> {
         let path = format!("{path}.options");
         match options {
-            KeySetFile::Tag(TagName(name)) => {
+            SetFile::Tag(TagName(name)) => {
                 let tags = self.registries.tags::<Enchantment>();
                 let members: Option<Box<[EnchantmentId]>> = tags.as_ref().and_then(|tags| {
                     let tag = tags.id(TagKey::new(name.as_location()))?;
@@ -814,12 +809,12 @@ impl Baker<'_, '_> {
                     Box::new([])
                 })
             }
-            KeySetFile::Many(names) => names
+            SetFile::Many(names) => names
                 .iter()
                 .filter_map(|name| self.enchantment(name.as_location(), &path))
                 .filter_map(enchantment_id)
                 .collect(),
-            KeySetFile::One(name) => self
+            SetFile::One(name) => self
                 .enchantment(name.as_location(), &path)
                 .and_then(enchantment_id)
                 .into_iter()

@@ -2,6 +2,7 @@
 
 mod add_loot_tables;
 mod baker;
+mod element_file;
 mod issue_owner;
 mod item_rules;
 mod keyed_numbers;
@@ -12,9 +13,10 @@ mod loot_scratch;
 mod loot_table_file;
 mod loot_tables;
 mod modifier;
-mod modifier_file;
+mod modifier_parts;
 mod roll_error;
 mod set_attribute;
+mod set_file;
 mod table;
 mod table_links;
 mod tag_name;
@@ -26,6 +28,6 @@ pub use keyed_seed::KeyedSeed;
 pub use loot_issue::{LootIssue, LootProblem};
 pub use loot_scratch::LootScratch;
 pub use loot_table_file::LootTableFile;
+pub use loot_table_file::ModifierFile;
 pub use loot_tables::LootTables;
-pub use modifier_file::ModifierFile;
 pub use roll_error::RollError;
