@@ -10,7 +10,6 @@ mod diagnostics;
 pub mod dispatch;
 mod network;
 mod origin;
-mod receive;
 mod refs;
 mod registries;
 mod registry;
@@ -33,7 +32,6 @@ pub use mcrs_minecraft_static_registry::{
 pub use mcrs_minecraft_wire::{BlockStates, FromWire, WireId, WireNames, wire_as_named};
 pub use network::NetworkSnapshot;
 pub use origin::Origin;
-pub use receive::{Received, ReceivedTags, receive};
 pub use refs::{Checked, Inline, KeySet, Named, Ref, Refs, Resolved};
 pub use registries::{Registries, Stage};
 pub use registry::{DataValue, Entries, Registry};

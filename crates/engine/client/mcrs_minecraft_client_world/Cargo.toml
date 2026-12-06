@@ -56,6 +56,7 @@ mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_volume.workspace = true

@@ -45,6 +45,7 @@ mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_worldgen_structure_place.workspace = true
 mcrs_minecraft_worldgen_surface.workspace = true
 mcrs_minecraft_worldgen_fixtures = { workspace = true, optional = true }
+mcrs_minecraft_registry_receive = { workspace = true, optional = true }
 bytes = { workspace = true, optional = true }
 rayon.workspace = true
 rustc-hash.workspace = true
@@ -55,6 +56,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 bevy_app.workspace = true
+mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 base64.workspace = true
 bytes.workspace = true
@@ -71,7 +73,7 @@ serde_json.workspace = true
 default = ["jit"]
 jit = ["mcrs_minecraft_worldgen_density_router/jit"]
 bevy = ["dep:bevy_ecs", "mcrs_minecraft_heightmap/bevy"]
-test-support = ["bevy", "dep:bevy_app", "mcrs_minecraft_block/bevy", "dep:bytes", "dep:mcrs_minecraft_worldgen_fixtures", "dep:serde_json", "mcrs_minecraft_worldgen_feature/test-support", "mcrs_minecraft_game_registries/test-support"]
+test-support = ["bevy", "dep:bevy_app", "mcrs_minecraft_block/bevy", "dep:bytes", "dep:mcrs_minecraft_worldgen_fixtures", "dep:mcrs_minecraft_registry_receive", "dep:serde_json", "mcrs_minecraft_worldgen_feature/test-support", "mcrs_minecraft_game_registries/test-support"]
 telemetry-tracy = []
 
 [[bench]]

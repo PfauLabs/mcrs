@@ -106,6 +106,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_registry_catalog`: The STATIC_REGISTRIES table: the entry locations of every static registry
 - `mcrs_minecraft_registry_load`: The data pack input of the registries builder: routes pack files to registries and resolves tag files
+- `mcrs_minecraft_registry_receive`: The network input of the registries builder: the registry data and tags that a server sends
 
 ### worldgen
 

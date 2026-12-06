@@ -30,9 +30,8 @@ use mcrs_minecraft_network::client::{
 use mcrs_minecraft_network::event;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateTags;
-use mcrs_minecraft_registries::{
-    CurrentRegistries, Diagnostics, Received, Registries, RegistriesBuilder, receive,
-};
+use mcrs_minecraft_registries::{CurrentRegistries, Diagnostics, Registries, RegistriesBuilder};
+use mcrs_minecraft_registry_receive::{Received, receive};
 
 use crate::clock_sync;
 use crate::collision_tables::{ClientPhysicsTables, build_collision_tables};

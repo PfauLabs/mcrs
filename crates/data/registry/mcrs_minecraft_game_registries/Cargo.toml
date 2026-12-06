@@ -20,6 +20,7 @@ default = []
 test-support = [
     "dep:mcrs_minecraft_client_jar",
     "dep:mcrs_minecraft_registry_load",
+    "dep:mcrs_minecraft_registry_receive",
     "dep:mcrs_minecraft_worldgen_builtin",
     "mcrs_minecraft_item/bevy",
 ]
@@ -61,10 +62,12 @@ thiserror.workspace = true
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 mcrs_minecraft_client_jar = { workspace = true, optional = true, features = ["test-support"] }
 mcrs_minecraft_registry_load = { workspace = true, optional = true }
+mcrs_minecraft_registry_receive = { workspace = true, optional = true }
 mcrs_minecraft_worldgen_builtin = { workspace = true, optional = true }
 
 [dev-dependencies]
 mcrs_minecraft_registry_load.workspace = true
+mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_snbt.workspace = true
 bytes.workspace = true

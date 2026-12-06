@@ -1,0 +1,24 @@
+[package]
+name = "mcrs_minecraft_registry_receive"
+description = "The network input of the registries builder: the registry data and tags that a server sends"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[dependencies]
+mcrs_minecraft_datapack.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "it"
+path = "tests/it/main.rs"

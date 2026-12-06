@@ -186,7 +186,8 @@ mod tests {
     use mcrs_minecraft_network::metrics::PacketDispatcher;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
-    use mcrs_minecraft_registries::{Declaration, Received, RegistriesBuilder, receive};
+    use mcrs_minecraft_registries::{Declaration, RegistriesBuilder};
+    use mcrs_minecraft_registry_receive::{Received, receive};
     use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
 
     fn name(text: &str) -> ResourceLocationBuf {

@@ -154,6 +154,7 @@ mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_model = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_resource_pack.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_receive.workspace = true
 bytes.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }

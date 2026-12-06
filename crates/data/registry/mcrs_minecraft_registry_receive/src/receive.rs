@@ -3,11 +3,10 @@ use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::HashMap;
 
-use crate::builder::{Coverage, Entry, EntryTable, RegistriesBuilder, RegistryInput, TagFill};
-use crate::declaration::{Content, Declaration};
-use crate::diagnostics::Diagnostics;
-use crate::registries::Registries;
-use crate::source::Source;
+use mcrs_minecraft_registries::{
+    Content, Coverage, Declaration, Diagnostics, Entry, EntryTable, Registries, RegistriesBuilder,
+    RegistryInput, Source, TagFill,
+};
 
 pub type ReceivedTags = Vec<(ResourceLocationBuf, Vec<(ResourceLocationBuf, Vec<i32>)>)>;
 

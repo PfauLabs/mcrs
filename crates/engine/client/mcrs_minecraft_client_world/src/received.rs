@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::{
     ClientboundRegistryData, ClientboundUpdateTags, RegistryTags,
 };
-use mcrs_minecraft_registries::{Received, ReceivedTags};
+use mcrs_minecraft_registry_receive::{Received, ReceivedTags};
 
 pub(crate) fn received(configuration: &Configuration) -> anyhow::Result<Received> {
     let mut received = Received::default();

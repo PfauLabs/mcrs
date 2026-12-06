@@ -17,7 +17,8 @@ use mcrs_minecraft_protocol::packets::configuration::clientbound::{
 };
 use mcrs_minecraft_protocol::registry::Entry;
 use mcrs_minecraft_protocol::{Encode, VarInt};
-use mcrs_minecraft_registries::{CurrentRegistries, Received, Registries};
+use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::{Id, RegistryValue, ResourceKeyBuf, ResourceLocationBuf};
 use std::borrow::Cow;
 use std::collections::BTreeMap;

@@ -8,11 +8,12 @@ use mcrs_minecraft_datapack::{
     KnownPack, PackFiles, PackSource, RootPacks, SelectedStack, read_vanilla,
 };
 use mcrs_minecraft_registries::{
-    Diagnostics, Namer, Origin, Received, Registries, RegistriesBuilder, Resolve, receive,
+    Diagnostics, Namer, Origin, Registries, RegistriesBuilder, Resolve,
 };
 use mcrs_minecraft_registry_load::{
     Loaded, RegistryAdditions, RegistryLoadError, load, load_packs,
 };
+use mcrs_minecraft_registry_receive::{Received, receive};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};

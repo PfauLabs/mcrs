@@ -252,7 +252,7 @@ pub fn registries_over(leading: &[&str]) -> Registries {
     use std::sync::Mutex;
 
     use mcrs_minecraft_game_registries::registry_load::{load_received, sent_by};
-    use mcrs_minecraft_registries::Received;
+    use mcrs_minecraft_registry_receive::Received;
 
     const REPORT: &[u8] = include_bytes!(concat!(
         env!("MCRS_WORKSPACE_ROOT"),
