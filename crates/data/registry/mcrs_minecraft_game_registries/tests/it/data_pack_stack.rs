@@ -1,6 +1,7 @@
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_datapack::{Level, PackDiagnostic, StackedPack};
+use mcrs_minecraft_datapack::{Level, PackDiagnostic};
+use mcrs_minecraft_registries::Origin;
 use mcrs_minecraft_registries::{Diagnostic, Registries};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -25,10 +26,7 @@ fn a_pack_that_ships_a_built_in_biome_replaces_the_built_in_entry() {
         (biome.temperature, biome.downfall, biome.has_precipitation),
         (0.125, 0.5, false)
     );
-    assert_eq!(
-        set.origin(plains).map(StackedPack::id),
-        Some("file/zz_test")
-    );
+    assert_eq!(set.origin(plains).map(Origin::id), Some("file/zz_test"));
 }
 
 fn banner_pattern(name: &str) -> String {

@@ -56,7 +56,7 @@ const NO_STD_PACKAGES: [&str; 23] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 155] = [
+const NO_BEVY_PACKAGES: [&str; 156] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_engine_cell",
@@ -171,6 +171,7 @@ const NO_BEVY_PACKAGES: [&str; 155] = [
     "mcrs_minecraft_recipe",
     "mcrs_minecraft_registries",
     "mcrs_minecraft_registry_catalog",
+    "mcrs_minecraft_registry_load",
     "mcrs_minecraft_render_controller",
     "mcrs_minecraft_replication",
     "mcrs_minecraft_resource",

@@ -7,10 +7,11 @@ use mcrs_minecraft_predicate::{
     BakedBlockPredicate, BakedLocationPredicate, BlockHost, LocationPredicate, LocationView,
     PredicateScratch,
 };
-use mcrs_minecraft_registries::{Declaration, Registries, Resolve};
+use mcrs_minecraft_registries::{
+    Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
+};
 use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
 use mcrs_voxel::{BlockPos, BlockStateId};
-use std::sync::Arc;
 
 use crate::grid::{Grid, definitions, id, registries, smoke, state};
 
@@ -318,6 +319,16 @@ fn each_field_of_the_location_predicate_adds_its_test_pred_loc_002() {
     }
 }
 
+struct NoEntries;
+
+impl<'s> RegistryInput<'s> for NoEntries {
+    const COVERAGE: Coverage = Coverage::Full;
+
+    fn entries(&mut self, _declaration: &Declaration) -> Vec<Entry<'s>> {
+        Vec::new()
+    }
+}
+
 #[test]
 fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
     let location = |text: &str| ResourceLocationBuf::read(text).unwrap();
@@ -326,8 +337,10 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
         location("minecraft:the_nether"),
     ];
     let declaration = Declaration::fixed(location("minecraft:dimension"), names);
-    let (dimensions, _) =
-        Registries::load(vec![declaration], Arc::default(), <_>::default()).unwrap();
+    let (dimensions, _) = RegistriesBuilder::new(vec![declaration])
+        .unwrap()
+        .build(NoEntries)
+        .unwrap();
     let named = serde_json::from_str(r#"{"dimension": "minecraft:overworld"}"#).unwrap();
     let predicate = LocationPredicate::resolve(named, &dimensions).unwrap();
     let baked = predicate.bake(&dimensions, definitions()).unwrap();

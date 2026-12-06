@@ -1,5 +1,7 @@
 use crate::asset_reader_packs::AssetReaderPacks;
 use crate::item_definitions::load_items;
+use crate::known_packs::KnownPacks;
+use crate::load_registries::load_registries;
 use crate::loading_state::{check_registry_assets_ready, start_loading_data_pack};
 use crate::log_diagnostics::log_diagnostics;
 use crate::registry_snapshot::{install_item_table, install_registries};
@@ -9,8 +11,8 @@ use bevy_ecs::prelude::*;
 use bevy_state::prelude::*;
 use mcrs_minecraft_assets::packs::PACK_FILES;
 use mcrs_minecraft_assets::{AppState, LoadedRegistryAssets};
-use mcrs_minecraft_game_registries::registry_load::load_registries;
 use mcrs_minecraft_registries::NetworkSnapshot;
+use mcrs_minecraft_registry_load::Loaded;
 
 #[derive(Resource)]
 pub struct SyncedRegistries(pub NetworkSnapshot);
@@ -54,11 +56,17 @@ fn install(world: &mut World) -> Result<(), String> {
         .map_err(|error| format!("{}: {error}", path.display()))?;
 
     let additions = world
-        .remove_resource::<mcrs_minecraft_registries::RegistryAdditions>()
+        .remove_resource::<mcrs_minecraft_registry_load::RegistryAdditions>()
         .unwrap_or_default();
     let started = bevy_platform::time::Instant::now();
-    let (registries, diagnostics) = load_registries(&AssetReaderPacks(pack_files), additions)
+    let loaded = load_registries(&AssetReaderPacks(pack_files), additions)
         .map_err(|error| error.to_string())?;
+    let Loaded {
+        registries,
+        diagnostics,
+        stack,
+    } = loaded;
+    world.insert_resource(KnownPacks(stack.known_packs().cloned().collect()));
     log_diagnostics(&diagnostics);
     tracing::info!(elapsed = ?started.elapsed(), "loaded registries");
     let synced = NetworkSnapshot::new(&registries).map_err(|error| error.to_string())?;

@@ -4,6 +4,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use crate::Registries;
 use crate::declaration::Codec;
 use crate::diagnostics::{Diagnostic, Diagnostics};
+use crate::origin::Origin;
 use crate::registries::{Kind, Table};
 use crate::tags::TagTable;
 
@@ -83,7 +84,7 @@ fn registry_data(
         });
         return None;
     };
-    let stack = registries.stack(table.stage);
+    let origins = registries.origins(table.stage);
     let mut entries = Vec::with_capacity(table.names.len());
     for (name, number) in table.names.all().iter().zip(0..=u16::MAX) {
         let mut data = Vec::new();
@@ -95,12 +96,8 @@ fn registry_data(
             errors.push(Diagnostic::entry(&table.key, name, message));
             return None;
         }
-        let origin = table.names.origin(number).and_then(|pack| stack.get(pack));
-        entries.push((
-            name,
-            data,
-            origin.is_some_and(|pack| pack.known_pack().is_some()),
-        ));
+        let origin = table.names.origin(number).and_then(|at| origins.get(at));
+        entries.push((name, data, origin.is_some_and(Origin::known)));
     }
     let body = |known: bool| {
         let mut out = Vec::new();

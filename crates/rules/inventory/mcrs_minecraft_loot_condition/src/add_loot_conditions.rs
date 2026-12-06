@@ -1,4 +1,5 @@
-use mcrs_minecraft_registries::{Declaration, RegistryAdditions};
+use mcrs_minecraft_registries::Declaration;
+use mcrs_minecraft_registry_load::RegistryAdditions;
 
 use crate::condition_file::ConditionFile;
 use crate::float_provider_file::FloatProviderFile;

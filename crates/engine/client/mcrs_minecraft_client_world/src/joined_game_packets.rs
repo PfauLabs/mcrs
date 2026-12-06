@@ -175,6 +175,7 @@ fn on_set_entity_data(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_datapack::ReadError;
     use mcrs_minecraft_dimension::dimension_keys::{OVERWORLD, THE_NETHER};
     use mcrs_minecraft_dimension::registry_keys::DIMENSION_TYPE;
     use mcrs_minecraft_dimension::{Dimension, DimensionType};
@@ -185,7 +186,7 @@ mod tests {
     use mcrs_minecraft_network::metrics::PacketDispatcher;
     use mcrs_minecraft_protocol::{Encode, VarInt};
     use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
-    use mcrs_minecraft_registries::Declaration;
+    use mcrs_minecraft_registries::{Declaration, Received, RegistriesBuilder, receive};
     use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
 
     fn name(text: &str) -> ResourceLocationBuf {
@@ -208,10 +209,10 @@ mod tests {
             Declaration::fixed(DIMENSION_TYPE.location().into(), types),
             Declaration::fixed(CAT_VARIANT.location().into(), cats),
         ];
-        let (registries, _) = Registries::receive(
-            declarations,
-            &mcrs_minecraft_registries::Received::default(),
-            None,
+        let (registries, _) = receive(
+            RegistriesBuilder::new(declarations).unwrap(),
+            &Received::default(),
+            None::<fn(&str) -> Result<Vec<u8>, ReadError>>,
         )
         .unwrap();
         CurrentRegistries::new(registries)

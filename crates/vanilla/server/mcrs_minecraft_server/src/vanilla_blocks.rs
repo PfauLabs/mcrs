@@ -17,7 +17,8 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{LootContext, Tool};
 use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables, add_loot_tables};
 use mcrs_minecraft_predicate::BlockHost;
-use mcrs_minecraft_registries::{CurrentRegistries, RegistryAdditions};
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, ChainLimit, Cx, KernelConfig, SimulationVolume,

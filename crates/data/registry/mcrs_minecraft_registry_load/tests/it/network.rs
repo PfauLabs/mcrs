@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use mcrs_minecraft_datapack::ReadError;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, Namer, NetworkSnapshot, Received, Registries, Resolve, ResolveError,
-    Resolver, Stage,
+    Declaration, Diagnostic, Diagnostics, Namer, NetworkSnapshot, Received, Registries,
+    RegistriesBuilder, Resolve, ResolveError, Resolver, Stage, receive,
 };
 
 use crate::support::{
@@ -94,8 +94,18 @@ fn compound(message_id: &str) -> NbtTag {
     .unwrap()
 }
 
-fn receive(received: &Received) -> Result<Registries, Vec<String>> {
-    Registries::receive(synced_damage(), received, None)
+type Known = fn(&str) -> Result<Vec<u8>, ReadError>;
+
+fn received_from(
+    declarations: Vec<Declaration>,
+    received: &Received,
+    known: Option<impl Fn(&str) -> Result<Vec<u8>, ReadError>>,
+) -> Result<(Registries, Diagnostics), Diagnostics> {
+    receive(RegistriesBuilder::new(declarations)?, received, known)
+}
+
+fn received_registries(received: &Received) -> Result<Registries, Vec<String>> {
+    received_from(synced_damage(), received, None::<Known>)
         .map(|(registries, _)| registries)
         .map_err(|report| report.iter().map(ToString::to_string).collect())
 }
@@ -112,7 +122,7 @@ fn a_client_numbers_received_entries_in_the_order_sent() {
         )],
         tags: vec![(rl("damage_type"), vec![(rl("t:hot"), vec![1, 0, 9])])],
     };
-    let registries = receive(&received).unwrap();
+    let registries = received_registries(&received).unwrap();
     assert_eq!(names::<DamageType>(&registries), ["t:z", "t:a"]);
     assert_eq!(value::<Damage>(&registries, "t:a").message_id, "t:a");
     assert_eq!(
@@ -133,7 +143,7 @@ fn an_entry_sent_twice_fails_the_load() {
         )],
         tags: Vec::new(),
     };
-    let errors = receive(&received).unwrap_err();
+    let errors = received_registries(&received).unwrap_err();
     assert!(
         errors.iter().any(|error| error.contains("sent twice")),
         "{errors:?}"
@@ -156,12 +166,12 @@ fn an_entry_sent_without_data_takes_the_data_of_the_known_entry() {
         tags: Vec::new(),
     };
 
-    let (client, _) = Registries::receive(declarations(), &received, Some(&known)).unwrap();
+    let (client, _) = received_from(declarations(), &received, Some(&known)).unwrap();
     assert_eq!(names::<DamageType>(&client), ["t:b", "t:a"]);
     assert_eq!(value::<Damage>(&client, "t:b").message_id, "t:known_b");
     assert_eq!(value::<Damage>(&client, "t:a").message_id, "t:sent_a");
 
-    let errors = report_errors(&Registries::receive(declarations(), &received, None));
+    let errors = report_errors(&received_from(declarations(), &received, None::<Known>));
     assert!(
         matches!(&errors[..], [Diagnostic::Entry { entry, .. }] if *entry == rl("t:b")),
         "{errors:?}"
@@ -177,7 +187,7 @@ fn a_registry_read_by_its_names_holds_the_names_and_tags_sent() {
         tags: vec![(rl("t:names"), vec![(rl("t:all"), vec![1, 0])])],
     };
 
-    let (registries, _) = Registries::receive(declarations, &received, None).unwrap();
+    let (registries, _) = received_from(declarations, &received, None::<Known>).unwrap();
     assert_eq!(
         registries.names_of(&rl("t:names")),
         Some(&[rl("t:x"), rl("t:y")][..])

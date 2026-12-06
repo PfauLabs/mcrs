@@ -4,17 +4,55 @@
     reason = "test support reports a failure by panicking"
 )]
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
-use std::sync::Arc;
-
-use mcrs_minecraft_datapack::{RootPacks, SelectedStack, StackedPack};
-use mcrs_minecraft_registries::{Namer, Received, Registries, RegistryAdditions, Resolve};
+use mcrs_minecraft_datapack::{
+    KnownPack, PackFiles, PackSource, RootPacks, SelectedStack, read_vanilla,
+};
+use mcrs_minecraft_registries::{
+    Diagnostics, Namer, Origin, Received, Registries, RegistriesBuilder, Resolve, receive,
+};
+use mcrs_minecraft_registry_load::{
+    Loaded, RegistryAdditions, RegistryLoadError, load, load_packs,
+};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKeyBuf};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, IgnoredAny};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
 
-use crate::registry_load::load_registries;
+use crate::packs::DATAPACK_REPORT;
+use crate::registries::declarations;
+
+pub fn load_registries(
+    source: &dyn PackSource,
+    additions: RegistryAdditions,
+) -> Result<(Registries, Diagnostics), RegistryLoadError> {
+    let loaded = load_stacked(source, additions)?;
+    Ok((loaded.registries, loaded.diagnostics))
+}
+
+pub fn load_stacked(
+    source: &dyn PackSource,
+    mut additions: RegistryAdditions,
+) -> Result<Loaded, RegistryLoadError> {
+    let report = source.read(DATAPACK_REPORT)?;
+    let extra = std::mem::take(&mut additions.declarations);
+    let declarations = declarations(&report, extra)
+        .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
+    let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
+    load_packs(source, builder, additions)
+}
+
+pub fn load_received(
+    report: &[u8],
+    received: &Received,
+    vanilla: Option<&dyn PackSource>,
+) -> Result<(Registries, Diagnostics), RegistryLoadError> {
+    let declarations = declarations(report, Vec::new())
+        .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
+    let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
+    let read = vanilla.map(|source| move |path: &str| read_vanilla(source, path));
+    receive(builder, received, read).map_err(RegistryLoadError::Load)
+}
 
 pub fn test_packs() -> mcrs_minecraft_datapack::DirectoryPacks {
     mcrs_minecraft_datapack::DirectoryPacks::new(
@@ -35,11 +73,26 @@ pub fn test_additions() -> RegistryAdditions {
     additions
 }
 
-static TEST_REGISTRIES: std::sync::LazyLock<Registries> =
-    std::sync::LazyLock::new(|| loaded(test_additions()));
+struct TestLoaded {
+    registries: Registries,
+    known_packs: Vec<KnownPack>,
+}
+
+static TEST_LOADED: std::sync::LazyLock<TestLoaded> = std::sync::LazyLock::new(|| {
+    let loaded = load_stacked(&test_packs(), test_additions())
+        .unwrap_or_else(|error| panic!("the registries are unusable:\n{error}"));
+    TestLoaded {
+        known_packs: loaded.stack.known_packs().cloned().collect(),
+        registries: loaded.registries,
+    }
+});
 
 pub fn test_registries() -> &'static Registries {
-    &TEST_REGISTRIES
+    &TEST_LOADED.registries
+}
+
+pub fn test_known_packs() -> &'static [KnownPack] {
+    &TEST_LOADED.known_packs
 }
 
 pub fn test_registries_with(add: fn(&mut RegistryAdditions)) -> Registries {
@@ -57,7 +110,7 @@ fn loaded(additions: RegistryAdditions) -> Registries {
 
 static TEST_NETWORK: std::sync::LazyLock<mcrs_minecraft_registries::NetworkSnapshot> =
     std::sync::LazyLock::new(|| {
-        mcrs_minecraft_registries::NetworkSnapshot::new(&TEST_REGISTRIES)
+        mcrs_minecraft_registries::NetworkSnapshot::new(&TEST_LOADED.registries)
             .unwrap_or_else(|error| panic!("the registries cannot be sent:\n{error}"))
     });
 
@@ -113,12 +166,9 @@ pub fn registries_declaring(
     let SelectedStack { stack, .. } = RootPacks::vanilla()
         .stack(&[], &[], Vec::new())
         .unwrap_or_else(|conflict| panic!("{conflict}"));
-    Registries::load(
-        declarations,
-        Arc::new(stack),
-        mcrs_minecraft_datapack::PackFiles::default(),
-    )
-    .map_or_else(
+    let builder = RegistriesBuilder::new(declarations)
+        .unwrap_or_else(|diagnostics| panic!("the declarations are refused:\n{diagnostics}"));
+    load(builder, &stack, PackFiles::default()).map_or_else(
         |diagnostics| panic!("the declarations do not load:\n{diagnostics}"),
         |(registries, _)| registries,
     )
@@ -214,7 +264,7 @@ pub fn from_pack<V: RegistryValue + 'static>(
         .unwrap_or_else(|| panic!("{} is not loaded", std::any::type_name::<V>()));
     registry
         .iter()
-        .filter(|(id, _, _)| set.origin(*id).map(StackedPack::id) == Some(pack))
+        .filter(|(id, _, _)| set.origin(*id).map(Origin::id) == Some(pack))
         .map(|(_, name, _)| name.clone())
         .collect()
 }

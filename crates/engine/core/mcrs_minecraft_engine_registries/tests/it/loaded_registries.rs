@@ -8,14 +8,14 @@ use mcrs_minecraft_assets::asset::read_whole;
 use mcrs_minecraft_assets::packs::{PackLayers, layered_file_source, layered_reader};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_datapack::VANILLA_PACK;
-use mcrs_minecraft_engine_registries::SyncedRegistries;
+use mcrs_minecraft_engine_registries::{KnownPacks, SyncedRegistries};
 use mcrs_minecraft_game_registries::registry_load::{
-    every_registry, from_pack, key_of, loaded_names, tag_members, test_network, test_registries,
+    every_registry, from_pack, key_of, loaded_names, tag_members, test_known_packs, test_network,
+    test_registries,
 };
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{
-    CurrentRegistries, Declaration, NetworkSnapshot, Registries, RegistryAdditions, insert_entry,
-};
+use mcrs_minecraft_registries::{CurrentRegistries, Declaration, NetworkSnapshot, Registries};
+use mcrs_minecraft_registry_load::{RegistryAdditions, insert_entry};
 use mcrs_minecraft_resource::{Registered, RegistryKey, RegistryValue, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
@@ -141,11 +141,7 @@ fn the_plugin_and_the_directory_reader_load_equal_sets() {
     };
     assert_eq!(sent(through_plugin_sent), sent(test_network()));
     assert_eq!(through_plugin_sent.tags(), test_network().tags());
-    assert!(
-        through_plugin
-            .known_packs()
-            .eq(through_directory.known_packs())
-    );
+    assert_eq!(app.world().resource::<KnownPacks>().0, test_known_packs());
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

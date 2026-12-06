@@ -5,8 +5,6 @@ use std::ops::Deref;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 
-use crate::order::identifier_order;
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Referrer {
     Entry {
@@ -228,9 +226,7 @@ impl Diagnostics {
     pub(crate) fn with_report(mut self, errors: Vec<Diagnostic>) -> Self {
         let mut keyed: Vec<_> = errors.into_iter().map(|d| (d.report_key(), d)).collect();
         keyed.sort_by(|(a, _), (b, _)| match (a, b) {
-            (Some(a), Some(b)) => {
-                identifier_order(&a.0, &b.0).then_with(|| identifier_order(&a.1, &b.1))
-            }
+            (Some(a), Some(b)) => a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)),
             (None, None) => Ordering::Equal,
             (None, Some(_)) => Ordering::Greater,
             (Some(_), None) => Ordering::Less,

@@ -17,6 +17,7 @@ use mcrs_minecraft_client_world::world_list::WorldStoreError;
 use mcrs_minecraft_client_world::{LocalWorldPause, world_ticks_run};
 use mcrs_minecraft_datapack::DirectoryPacks;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
+use mcrs_minecraft_engine_registries::load_registries;
 use mcrs_minecraft_engine_server::login::SingleplayerProfile;
 use mcrs_minecraft_engine_server::world_options::WorldLock;
 use mcrs_minecraft_engine_server::{
@@ -27,14 +28,14 @@ use mcrs_minecraft_engine_shared::{OpList, OpListEntry, PlayerOpLevel};
 use mcrs_minecraft_engine_world::game_pause::PauseWish;
 use mcrs_minecraft_engine_world::pause_request::{PauseRequest, PauseRule};
 use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
-use mcrs_minecraft_game_registries::registry_load::load_registries;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldPause;
 use mcrs_minecraft_network::client::{
     CancelJoin, ConnectionEnded, JoinRequest, offline_player_uuid,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_registries::{Registries, RegistryAdditions};
+use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_save::{SaveError, SaveLock, read_weather};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
@@ -269,7 +270,7 @@ pub(crate) fn data_pack_registries(
     })?;
     let assets = FileAssetReader::get_base_path().join(core.asset_path.unwrap_or_default());
     load_registries(&DirectoryPacks::new(assets, vanilla), additions)
-        .map(|(registries, _)| registries)
+        .map(|loaded| loaded.registries)
         .map_err(|error| {
             error!(%error, "the data pack");
             WorldStoreError::DataPack

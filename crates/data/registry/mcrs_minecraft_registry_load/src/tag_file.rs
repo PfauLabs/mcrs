@@ -4,79 +4,15 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use mcrs_minecraft_datapack::{
     PackContent, PackFile, PackIndex, PackStack, StackedPack, read_json,
 };
-use serde::de::Error as _;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
-use crate::diagnostics::{Diagnostic, Missing, Referrer};
-use crate::load::Report;
-use crate::order::identifier_order;
-use crate::registry::Names;
-use crate::tags::TagTable;
+use mcrs_minecraft_registries::{Diagnostic, EntryTable, Missing, Referrer, TagEntry, TagFill};
 
 #[derive(Deserialize)]
 struct TagFile {
     values: Vec<TagEntry>,
     #[serde(default)]
     replace: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TagEntry {
-    pub id: ResourceLocationBuf,
-    pub tag: bool,
-    pub required: bool,
-}
-
-impl serde::Serialize for TagEntry {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        use serde::ser::SerializeMap;
-        let reference = if self.tag {
-            format!("#{}", self.id)
-        } else {
-            self.id.to_string()
-        };
-        if self.required {
-            serializer.serialize_str(&reference)
-        } else {
-            let mut map = serializer.serialize_map(Some(2))?;
-            map.serialize_entry("id", &reference)?;
-            map.serialize_entry("required", &false)?;
-            map.end()
-        }
-    }
-}
-
-fn required_by_default() -> bool {
-    true
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum RawMember {
-    Plain(String),
-    Full {
-        id: String,
-        #[serde(default = "required_by_default")]
-        required: bool,
-    },
-}
-
-impl<'de> Deserialize<'de> for TagEntry {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let (text, required) = match RawMember::deserialize(deserializer)? {
-            RawMember::Plain(text) => (text, true),
-            RawMember::Full { id, required } => (id, required),
-        };
-        let (tag, id) = match text.strip_prefix('#') {
-            Some(id) => (true, id),
-            None => (false, text.as_str()),
-        };
-        Ok(TagEntry {
-            id: ResourceLocationBuf::read(id).map_err(D::Error::custom)?,
-            tag,
-            required,
-        })
-    }
 }
 
 struct Node {
@@ -230,7 +166,7 @@ fn read_nodes(
     skipped: &mut Vec<Diagnostic>,
 ) -> Vec<Node> {
     let mut ordered: Vec<(ResourceLocationBuf, Vec<PackFile<'_>>)> = files.into_iter().collect();
-    ordered.sort_by(|a, b| identifier_order(&a.0, &b.0));
+    ordered.sort_by(|a, b| a.0.cmp(&b.0));
 
     let mut nodes: Vec<Node> = Vec::new();
     for (name, files) in ordered {
@@ -282,7 +218,7 @@ fn read_nodes(
 fn fail_absent_members(
     nodes: &mut [Node],
     index: &Index,
-    names: &Names,
+    names: EntryTable<'_>,
     stack: &PackStack,
     absent_elements_fail_load: bool,
 ) -> Vec<Missing> {
@@ -298,7 +234,7 @@ fn fail_absent_members(
             let resolves = if member.tag {
                 tag_target(index, member).is_some()
             } else {
-                names.get(member.id.as_location()).is_some()
+                names.number(member.id.as_location()).is_some()
             };
             if !member.required || resolves {
                 continue;
@@ -417,11 +353,11 @@ fn acyclic_live_edges(nodes: &[Node], index: &Index, required: &[Vec<usize>]) ->
 fn resolve(
     nodes: &[Node],
     index: &Index,
-    names: &Names,
+    names: EntryTable<'_>,
     edges: &[Vec<usize>],
 ) -> Vec<Option<Vec<u16>>> {
     let mut resolved: Vec<Option<Vec<u16>>> = vec![None; nodes.len()];
-    let mut seen = vec![false; names.len()];
+    let mut seen = vec![false; names.count()];
     for at in post_order(edges) {
         let Some(node) = nodes.get(at).filter(|node| !node.failed) else {
             continue;
@@ -430,7 +366,7 @@ fn resolve(
         let mut out: Vec<u16> = Vec::new();
         for (member, _) in &node.members {
             if !member.tag {
-                if let Some(id) = names.get(member.id.as_location()) {
+                if let Some(id) = names.number(member.id.as_location()) {
                     push_unique(&mut seen, &mut out, id);
                 }
                 continue;
@@ -460,46 +396,21 @@ fn resolve(
     resolved
 }
 
-fn number(
-    nodes: &[Node],
-    index: &Index,
-    mut resolved: Vec<Option<Vec<u16>>>,
-    previous: Option<&TagTable>,
-) -> Vec<(ResourceLocationBuf, Option<Vec<u16>>)> {
-    let mut numbered: Vec<(ResourceLocationBuf, Option<Vec<u16>>)> = Vec::new();
-    for name in previous.into_iter().flat_map(TagTable::names) {
-        let members = index.get(name).and_then(|&at| resolved.get_mut(at)?.take());
-        numbered.push((name.clone(), members));
-    }
-    for (node, slot) in nodes.iter().zip(resolved.iter_mut()) {
-        if let Some(members) = slot.take() {
-            numbered.push((node.name.clone(), Some(members)));
-        }
-    }
-    numbered
-}
-
 pub(crate) fn resolve_tags(
     registry: &ResourceLocationBuf,
-    names: &Names,
+    names: EntryTable<'_>,
     files: BTreeMap<ResourceLocationBuf, Vec<PackFile<'_>>>,
     stack: &PackStack,
     absent_elements_fail_load: bool,
-    previous: Option<&TagTable>,
-    report: &mut Report,
-) -> Vec<(ResourceLocationBuf, Option<Vec<u16>>)> {
-    let mut nodes = read_nodes(registry, files, stack, &mut report.skipped);
+) -> TagFill {
+    let mut fill = TagFill::default();
+    let mut nodes = read_nodes(registry, files, stack, &mut fill.skipped);
     let index: Index = nodes
         .iter()
         .enumerate()
         .map(|(at, node)| (node.name.clone(), at))
         .collect();
-    let unresolved =
-        fail_absent_members(&mut nodes, &index, names, stack, absent_elements_fail_load);
-    if !unresolved.is_empty() {
-        let missing = report.unresolved.entry(registry.clone()).or_default();
-        missing.extend(unresolved);
-    }
+    fill.absent = fail_absent_members(&mut nodes, &index, names, stack, absent_elements_fail_load);
     let required_edges: Vec<_> = nodes
         .iter()
         .map(|node| required_tag_edges(&index, node))
@@ -512,12 +423,13 @@ pub(crate) fn resolve_tags(
     let failed = nodes
         .iter()
         .filter(|node| node.failed && !node.missing.is_empty());
-    report
-        .failed_tags
-        .extend(failed.map(|node| Diagnostic::TagFailed {
-            registry: registry.clone(),
-            tag: node.name.clone(),
-            missing: node.missing.clone(),
-        }));
-    number(&nodes, &index, resolved, previous)
+    fill.failed.extend(failed.map(|node| Diagnostic::TagFailed {
+        registry: registry.clone(),
+        tag: node.name.clone(),
+        missing: node.missing.clone(),
+    }));
+    fill.tags = (nodes.into_iter().zip(resolved))
+        .filter_map(|(node, members)| Some((node.name, members?)))
+        .collect();
+    fill
 }

@@ -1,4 +1,5 @@
 use crate::mock_connection;
+use crate::support::known_packs;
 use bevy_app::{App, Update};
 use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
@@ -23,9 +24,8 @@ use mcrs_minecraft_protocol::packets::configuration::{
 };
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet};
-use mcrs_minecraft_registries::{
-    CurrentRegistries, NetworkSnapshot, Registries, RegistryAdditions,
-};
+use mcrs_minecraft_registries::{CurrentRegistries, NetworkSnapshot, Origin, Registries};
+use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use std::collections::BTreeMap;
@@ -142,9 +142,7 @@ fn a_pack_replacing_a_shipped_damage_type_is_what_the_server_uses_and_sends() {
         .unwrap();
     assert_eq!(damage_types.get(arrow).unwrap().exhaustion, 0.75);
     assert_eq!(
-        registries
-            .origin(arrow)
-            .map(mcrs_minecraft_datapack::StackedPack::id),
+        registries.origin(arrow).map(Origin::id),
         Some("file/zz_override")
     );
 
@@ -361,7 +359,7 @@ fn an_entry_of_a_negotiated_pack_is_sent_without_its_data() {
 
 #[test]
 fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
-    let offer = known_pack_offer(true, test_registries());
+    let offer = known_pack_offer(true, &known_packs());
     let exactly: Vec<KnownPack> = offer.iter().map(offered_pack).collect();
     let core = |version| KnownPack {
         namespace: "minecraft",
@@ -391,7 +389,7 @@ fn only_a_reply_that_repeats_the_offer_negotiates_its_packs() {
 
 #[test]
 fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
-    let offered = known_pack_offer(true, test_registries());
+    let offered = known_pack_offer(true, &known_packs());
     let offered: Vec<KnownPack> = offered.iter().map(offered_pack).collect();
     assert_eq!(
         offered,
@@ -401,7 +399,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
             version: VERSION.id,
         }]
     );
-    assert!(known_pack_offer(false, test_registries()).is_empty());
+    assert!(known_pack_offer(false, &known_packs()).is_empty());
 
     let mut app = App::new();
     app.add_plugins(StatesPlugin)
@@ -410,6 +408,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
         .insert_resource(SyncedRegistries(
             NetworkSnapshot::new(test_registries()).unwrap(),
         ))
+        .insert_resource(known_packs())
         .insert_resource(KnownPackOffer(true))
         .add_systems(Update, start_configuration())
         .add_observer(on_known_packs_response);
@@ -429,7 +428,7 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
 
     app.world_mut().insert_resource(KnownPackOffer(false));
     let mut reply = Vec::new();
-    let offered = known_pack_offer(true, test_registries());
+    let offered = known_pack_offer(true, &known_packs());
     ServerboundSelectKnownPacks {
         known_packs: offered.iter().map(offered_pack).collect(),
     }
@@ -476,10 +475,11 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
     app.add_plugins(StatesPlugin)
         .init_state::<AppState>()
         .insert_resource(CurrentRegistries::new(registries.clone()))
+        .insert_resource(known_packs())
         .insert_resource(SyncedRegistries(NetworkSnapshot::new(registries).unwrap()))
         .add_systems(Update, start_configuration())
         .add_observer(on_known_packs_response);
-    let offer = known_pack_offer(true, registries);
+    let offer = known_pack_offer(true, &known_packs());
     let replies: [Vec<KnownPack>; 3] = [
         offer.iter().map(offered_pack).collect(),
         offer.iter().map(offered_pack).collect(),

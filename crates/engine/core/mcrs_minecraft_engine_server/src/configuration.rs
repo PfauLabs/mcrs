@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_edge::{DimInputs, HostAnchorRef, admit_placed_players}
 use mcrs_minecraft_engine_host::{JoinPlaced, JoinRequested, place_joining_players};
 use mcrs_minecraft_engine_player::ClientInfo;
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
-use mcrs_minecraft_engine_registries::SyncedRegistries;
+use mcrs_minecraft_engine_registries::{KnownPacks, SyncedRegistries};
 use mcrs_minecraft_engine_shared::{GameProfile, PersistedError, PersistedSnapshot};
 use mcrs_minecraft_engine_world::entity::physics::{Rotation, Transform};
 use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
@@ -39,7 +39,6 @@ use mcrs_minecraft_protocol::packets::configuration::{
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundConfigurationAcknowledged;
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::{EncodedBody, WritePacket};
-use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_save::RespawnData;
 use tracing::{debug, info};
 
@@ -104,13 +103,9 @@ pub struct KnownPackOffer(pub bool);
 
 pub fn known_pack_offer(
     offer: bool,
-    registries: &Registries,
+    known: &KnownPacks,
 ) -> Vec<mcrs_minecraft_datapack::KnownPack> {
-    if offer {
-        registries.known_packs().cloned().collect()
-    } else {
-        Vec::new()
-    }
+    if offer { known.0.clone() } else { Vec::new() }
 }
 
 pub fn offered_pack(pack: &mcrs_minecraft_datapack::KnownPack) -> KnownPack<'_> {
@@ -136,7 +131,7 @@ fn on_configuration_enter(
         (Changed<ConnectionState>, Without<AwaitingKnownPacks>),
     >,
     offer: Option<Res<KnownPackOffer>>,
-    registries: Res<CurrentRegistries>,
+    known: Res<KnownPacks>,
     mut commands: Commands,
 ) {
     for (entity, mut con, conn_state) in query.iter_mut() {
@@ -148,7 +143,7 @@ fn on_configuration_enter(
             brand: identity::BRAND,
         })));
         let offer = offer.as_deref().is_none_or(|offer| offer.0);
-        let offered = known_pack_offer(offer, &registries);
+        let offered = known_pack_offer(offer, &known);
         con.write_packet(&ClientboundSelectKnownPacks {
             known_packs: offered.iter().map(offered_pack).collect(),
         });

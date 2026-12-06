@@ -26,6 +26,7 @@ pub mod villager_trade_tag_keys;
 pub mod world_preset_keys;
 #[rustfmt::skip]
 pub mod world_preset_tag_keys;
+mod declaration_error;
 pub mod dimension;
 pub mod enchantment_provider;
 pub mod entity;
@@ -35,7 +36,6 @@ pub mod loaded_items;
 pub mod packs;
 pub mod registries;
 pub mod registry_load;
-mod registry_load_error;
 pub mod registry_names;
 pub mod sulfur_cube_archetype;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
@@ -46,3 +46,5 @@ pub mod test_types;
 pub mod variant;
 pub mod villager_trade;
 pub mod worldgen;
+
+pub use declaration_error::DeclarationError;

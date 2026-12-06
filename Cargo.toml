@@ -147,6 +147,7 @@ mcrs_minecraft_numeric = { path = "crates/base/math/mcrs_minecraft_numeric" }
 mcrs_minecraft_datapack = { path = "crates/data/registry/mcrs_minecraft_datapack" }
 mcrs_minecraft_registries = { path = "crates/data/registry/mcrs_minecraft_registries" }
 mcrs_minecraft_registries_derive = { path = "crates/data/registry/mcrs_minecraft_registries_derive" }
+mcrs_minecraft_registry_load = { path = "crates/data/registry/mcrs_minecraft_registry_load" }
 mcrs_minecraft_static_registry = { path = "crates/data/registry/mcrs_minecraft_static_registry" }
 mcrs_command = { path = "crates/rules/command/mcrs_command" }
 mcrs_test_alloc = { path = "tools/mcrs_test_alloc" }

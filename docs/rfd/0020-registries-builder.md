@@ -161,8 +161,8 @@ question 4.
 
 10. **Steps 2 and 3 are one commit, and step 4 follows it.** No commit brings
     `mcrs_minecraft_registries` above 15 entries, as the lint counts them. The loader leaves the
-    crate in the commit that adds the builder. The first shape of open question 6 needs public
-    internals, and the second shape would hold step 4 too. This settles open question 6.
+    crate in the commit that adds the builder. So the builder needs no public internals, and step 4
+    is a commit of its own. This settles open question 6.
 
 The author proposes the rest of this RFD.
 

@@ -4,9 +4,8 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_biome_file::{BiomeFile, NetworkBiome};
 use mcrs_minecraft_datapack::{PackFiles, VANILLA_PACK};
 use mcrs_minecraft_noise::proto::NoiseParam;
-use mcrs_minecraft_registries::{
-    DataDeclaration, DataValue, Declaration, RegistryAdditions, insert_entry,
-};
+use mcrs_minecraft_registries::{DataDeclaration, DataValue, Declaration};
+use mcrs_minecraft_registry_load::{RegistryAdditions, insert_entry};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;

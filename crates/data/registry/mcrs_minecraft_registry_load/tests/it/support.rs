@@ -1,13 +1,13 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use mcrs_minecraft_datapack::{
     AvailablePack, Features, PackFiles, PackSelection, SelectedStack, pack_stack,
 };
 use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, Diagnostics, IdSet, KeySet, Named, Namer, Ref, Registries, Resolve,
-    ResolveError, Resolved, Resolver, Stage,
+    Declaration, Diagnostic, Diagnostics, IdSet, KeySet, Named, Namer, Ref, Registries,
+    RegistriesBuilder, Resolve, ResolveError, Resolved, Resolver, Stage,
 };
+use mcrs_minecraft_registry_load::load;
 use mcrs_minecraft_resource::{
     Id, Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };
@@ -220,16 +220,13 @@ impl Packs {
         declarations: impl IntoIterator<Item = Declaration>,
     ) -> Result<(Registries, Diagnostics), Diagnostics> {
         let SelectedStack { stack, .. } = self.stack();
-        Registries::load(
-            declarations.into_iter().collect(),
-            Arc::new(stack),
-            self.files,
-        )
+        let builder = RegistriesBuilder::new(declarations.into_iter().collect())?;
+        load(builder, &stack, self.files)
     }
 
     pub fn reload(self, previous: &Registries) -> Result<(Registries, Diagnostics), Diagnostics> {
         let SelectedStack { stack, .. } = self.stack();
-        previous.reload(Arc::new(stack), self.files)
+        load(RegistriesBuilder::reload(previous), &stack, self.files)
     }
 }
 

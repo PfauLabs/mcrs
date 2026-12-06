@@ -36,7 +36,7 @@ use mcrs_minecraft_registries::{Declaration, DeclarationSources, Stage};
 use mcrs_minecraft_sound::BlockSoundSet;
 use serde::Deserialize;
 
-use crate::registry_load_error::RegistryLoadError;
+use crate::declaration_error::DeclarationError;
 
 macro_rules! spawning_variants {
     ($($file:ident as $value:ident),+ $(,)?) => {
@@ -132,10 +132,8 @@ struct Flags {
 
 fn data_registries(
     report: &[u8],
-) -> Result<BTreeMap<ResourceLocationBuf, Stage>, RegistryLoadError> {
-    let report: DatapackReport = serde_json::from_slice(report).map_err(|error| {
-        RegistryLoadError::Declarations(format!("the data pack report: {error}"))
-    })?;
+) -> Result<BTreeMap<ResourceLocationBuf, Stage>, DeclarationError> {
+    let report: DatapackReport = serde_json::from_slice(report)?;
     Ok(report
         .registries
         .into_iter()
@@ -154,7 +152,7 @@ fn data_registries(
 pub fn declarations(
     report: &[u8],
     extra: Vec<Declaration>,
-) -> Result<Vec<Declaration>, RegistryLoadError> {
+) -> Result<Vec<Declaration>, DeclarationError> {
     let mut fixed = Vec::new();
     for (key, names) in mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
         .iter()

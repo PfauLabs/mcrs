@@ -7,7 +7,7 @@ use mcrs_minecraft_assets::packs::{PackLayering, PackRoots};
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_engine_registries::RegistryLoadPlugin;
 use mcrs_minecraft_game_registries::registry_load::{assets, workspace_root};
-use mcrs_minecraft_registries::RegistryAdditions;
+use mcrs_minecraft_registry_load::RegistryAdditions;
 
 pub fn pack_roots() -> PackRoots {
     PackRoots {

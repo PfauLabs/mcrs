@@ -1,7 +1,9 @@
 use std::mem::size_of;
 
+use mcrs_minecraft_datapack::Typed;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic};
-use mcrs_minecraft_registries::{Declaration, Diagnostic, Stage, insert_entry};
+use mcrs_minecraft_registries::{Declaration, Diagnostic, Stage};
+use mcrs_minecraft_registry_load::insert_entry;
 use mcrs_minecraft_resource::Id;
 
 use crate::support::{
@@ -133,16 +135,10 @@ fn the_highest_pack_replaces_the_whole_file_without_merging() {
         let pack = registries
             .origin(get::<DamageType>(&registries, name))
             .unwrap();
-        (
-            pack.id().to_owned(),
-            pack.known_pack().map(|k| k.id.clone()),
-        )
+        (pack.id().to_owned(), pack.known())
     };
-    assert_eq!(source("t:x"), ("file/b".to_owned(), None));
-    assert_eq!(
-        source("t:v"),
-        ("vanilla".to_owned(), Some("core".to_owned()))
-    );
+    assert_eq!(source("t:x"), ("file/b".to_owned(), false));
+    assert_eq!(source("t:v"), ("vanilla".to_owned(), true));
 
     for higher in [r#"{"message_id":"high"}"#, "{"] {
         let report = Packs::new()
@@ -569,7 +565,7 @@ fn a_value_of_another_type_is_an_entry_error() {
     let path = "data/t/damage_type/x.json";
     packs
         .files_mut()
-        .insert_value("vanilla", path, Box::new("not a damage type".to_owned()));
+        .insert_value("vanilla", path, Typed::new("not a damage type".to_owned()));
     let errors = report_errors(&packs.load([Declaration::data::<Damage>().into()]));
     assert!(
         matches!(

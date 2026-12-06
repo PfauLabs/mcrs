@@ -141,11 +141,16 @@ fn an_entry_origin_follows_the_stack_of_its_stage_when_a_reload_shifts_the_stack
         .feature("trade_rebalance", META.into())
         .world("a", &[("data/t/loot_table/l.json", "{}")])
         .world("b", &[("data/t/loot_table/l.json", "{}")]);
+    let selected = startup().stack();
+    let offered: Vec<&str> = selected
+        .stack
+        .known_packs()
+        .map(|k| k.id.as_str())
+        .collect();
+    assert_eq!(offered, ["core"]);
     let (after, _) = packs.reload(&before).unwrap();
     let pack = after.origin(get::<DamageType>(&after, "t:x")).unwrap();
-    assert_eq!((pack.id(), pack.known_pack()), ("file/a", None));
+    assert_eq!((pack.id(), pack.known()), ("file/a", false));
     let pack = after.origin(get::<LootTable>(&after, "t:l")).unwrap();
     assert_eq!(pack.id(), "file/b");
-    let offered: Vec<&str> = after.known_packs().map(|k| k.id.as_str()).collect();
-    assert_eq!(offered, ["core"]);
 }

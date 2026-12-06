@@ -102,6 +102,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_registries`: The Registries store: registry tables, tags, declarations, diagnostics, and the loader and wire forms of a registry snapshot
 - `mcrs_minecraft_registries_derive`: The registry_value attribute and the Resolve derive of mcrs_minecraft_registries
 
+### registry
+
+- `mcrs_minecraft_registry_catalog`: The STATIC_REGISTRIES table: the entry locations of every static registry
+- `mcrs_minecraft_registry_load`: The data pack input of the registries builder: routes pack files to registries and resolves tag files
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen_builtin`: The worldgen registry entries the game and the beta preset define, built by code
@@ -146,7 +151,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates
 - `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
 - `mcrs_minecraft_recipe`: The ingredient and the keys of the recipe registries
-- `mcrs_minecraft_registry_catalog`: The STATIC_REGISTRIES table: the entry locations of every static registry
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
 - `mcrs_minecraft_sound`: Sound events

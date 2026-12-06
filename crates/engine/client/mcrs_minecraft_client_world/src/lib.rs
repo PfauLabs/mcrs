@@ -57,6 +57,7 @@ mod player_loading;
 pub mod player_view;
 mod pong;
 pub mod previous_position;
+pub mod receive_error;
 mod received;
 mod refused_chunk;
 pub mod registries;

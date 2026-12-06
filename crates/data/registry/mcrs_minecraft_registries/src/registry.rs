@@ -3,7 +3,6 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_datapack::PackIndex;
 use mcrs_minecraft_resource::{
     Id, Registered, RegistryValue, Resolve, ResourceLocation, ResourceLocationBuf,
 };
@@ -25,13 +24,13 @@ impl<T> DataValue for T where
 pub(crate) struct Names {
     names: Box<[ResourceLocationBuf]>,
     index: hashbrown::HashMap<ResourceLocationBuf, u16>,
-    origins: Box<[PackIndex]>,
+    origins: Box<[Option<usize>]>,
 }
 
 impl Names {
     pub(crate) fn new(
         names: Vec<ResourceLocationBuf>,
-        origins: Vec<PackIndex>,
+        origins: Vec<Option<usize>>,
     ) -> Result<Self, usize> {
         if names.len() > MAX_ENTRIES {
             return Err(names.len());
@@ -72,8 +71,8 @@ impl Names {
             .filter_map(move |(name, number)| Some((Id::checked(number, len)?, name)))
     }
 
-    pub(crate) fn origin(&self, number: u16) -> Option<PackIndex> {
-        self.origins.get(usize::from(number)).copied()
+    pub(crate) fn origin(&self, number: u16) -> Option<usize> {
+        self.origins.get(usize::from(number)).copied().flatten()
     }
 }
 

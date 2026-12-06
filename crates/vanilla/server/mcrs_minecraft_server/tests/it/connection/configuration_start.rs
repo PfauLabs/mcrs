@@ -1,4 +1,5 @@
 use crate::mock_connection;
+use crate::support::known_packs;
 
 use bevy_app::{App, Update};
 use bevy_state::app::{AppExtStates, StatesPlugin};
@@ -6,7 +7,6 @@ use bevy_state::prelude::NextState;
 use bytes::BytesMut;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_server::configuration::{AwaitingKnownPacks, start_configuration};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::Decode;
@@ -16,14 +16,13 @@ use mcrs_minecraft_protocol::packets::common::clientbound::Payload;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::{
     ClientboundCustomPayload, ClientboundSelectKnownPacks,
 };
-use mcrs_minecraft_registries::CurrentRegistries;
 
 #[test]
 fn a_connection_that_reaches_configuration_while_loading_waits_for_the_registries() {
     let mut app = App::new();
     app.add_plugins(StatesPlugin)
         .init_state::<AppState>()
-        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .insert_resource(known_packs())
         .add_systems(Update, start_configuration());
     let (raw, _outgoing) = mock_connection::make_mock_raw_connection();
     let connection = app
@@ -61,7 +60,7 @@ fn the_first_configuration_frame_is_the_brand() {
     let mut app = App::new();
     app.add_plugins(StatesPlugin)
         .init_state::<AppState>()
-        .insert_resource(CurrentRegistries::new(test_registries().clone()))
+        .insert_resource(known_packs())
         .add_systems(Update, start_configuration());
     let (raw, mut outgoing) = mock_connection::make_mock_raw_connection();
     let connection = app

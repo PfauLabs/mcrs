@@ -4,7 +4,7 @@ use mcrs_minecraft_assets::packs::{BuiltinAsset, PackLayering, PackRoots};
 use mcrs_minecraft_engine_edge::MuxerPlacement;
 use mcrs_minecraft_engine_world::server_loop::VoxelServerPlugin;
 use mcrs_minecraft_engine_world::world_cells::WorldCells;
-use mcrs_minecraft_registries::RegistryAdditions;
+use mcrs_minecraft_registry_load::RegistryAdditions;
 use std::num::NonZeroUsize;
 
 use crate::data_pack::DataPack;

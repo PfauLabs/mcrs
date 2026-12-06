@@ -8,11 +8,13 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension::{Dimension, DimensionType};
 use mcrs_minecraft_engine_player::ClientInfo;
-use mcrs_minecraft_engine_registries::install_registries;
+use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake};
-use mcrs_minecraft_game_registries::registry_load::{test_registries, test_registries_with};
+use mcrs_minecraft_game_registries::registry_load::{
+    test_known_packs, test_registries, test_registries_with,
+};
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_item::{ItemHoverMap, Items};
@@ -33,6 +35,10 @@ static LOOT_REGISTRIES: LazyLock<Registries> =
 
 pub fn loot_registries() -> &'static Registries {
     &LOOT_REGISTRIES
+}
+
+pub fn known_packs() -> KnownPacks {
+    KnownPacks(test_known_packs().to_vec())
 }
 
 pub fn insert_registries(app: &mut App) {

@@ -8,15 +8,18 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{self, Blocks, CORPUS_DIRECTORY};
 use mcrs_minecraft_datapack::{
-    DirectoryPacks, Level, PackContent, PackFiles, REPOSITORY_PACKS, RootPacks,
+    DirectoryPacks, Level, PackContent, PackFiles, PackSource, PackStack, REPOSITORY_PACKS,
+    RootPacks,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_game_registries::dimension::{Dimensions, bake};
-use mcrs_minecraft_game_registries::registry_load::load_registries;
+use mcrs_minecraft_game_registries::packs::DATAPACK_REPORT;
+use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_game_registries::world_preset_keys::NORMAL;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
-use mcrs_minecraft_registries::{Registries, RegistryAdditions, Stage};
+use mcrs_minecraft_registries::{Registries, RegistriesBuilder};
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
@@ -48,7 +51,15 @@ impl GameData {
             .local_packs
             .extend(REPOSITORY_PACKS.map(str::to_owned));
         add_vanilla_worldgen(&mut additions)?;
-        let (registries, diagnostics) = load_registries(&packs, additions)?;
+        let extra = std::mem::take(&mut additions.declarations);
+        let declarations = declarations(&packs.read(DATAPACK_REPORT)?, extra)?;
+        let builder =
+            RegistriesBuilder::new(declarations).map_err(|error| anyhow::anyhow!("{error}"))?;
+        let Loaded {
+            registries,
+            diagnostics,
+            stack,
+        } = load_packs(&packs, builder, additions)?;
         for diagnostic in diagnostics.iter() {
             if diagnostic.level() != Level::Info {
                 eprintln!("{diagnostic}");
@@ -62,7 +73,7 @@ impl GameData {
         let tables = WorldTables::build(WorldgenInputs {
             registries: &registries,
             blocks: &blocks,
-            templates: templates(&packs, &registries)?,
+            templates: templates(&packs, &stack, &registries)?,
             predicates: heightmap_predicates(&blocks, &tags),
         })?;
         for missing in tables.missing() {
@@ -142,13 +153,13 @@ fn block_definitions(assets: &Path) -> anyhow::Result<definition::BlockDefinitio
 // holds it, overlays and filters included, and a template only built into the server comes last.
 fn templates(
     packs: &DirectoryPacks,
+    stack: &PackStack,
     registries: &Registries,
 ) -> anyhow::Result<BTreeMap<ResourceLocationBuf, Template>> {
     let mut builtin = mcrs_minecraft_worldgen_builtin::templates()?;
     let names = named_templates(registries)?;
     let relative = |name: &ResourceLocationBuf| format!("structure/{}.nbt", name.path());
     let wanted: BTreeSet<String> = names.iter().map(relative).collect();
-    let stack = registries.stack(Stage::Reloadable);
     let mut files = PackFiles::default();
     RootPacks::read(packs)?.read_files(packs, stack, &mut files, ".nbt", |path| {
         wanted.contains(path)

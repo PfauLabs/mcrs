@@ -28,6 +28,7 @@ mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_environment.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_registry_load.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true

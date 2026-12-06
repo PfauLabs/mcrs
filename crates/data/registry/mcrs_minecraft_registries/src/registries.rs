@@ -2,13 +2,13 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use mcrs_minecraft_datapack::{KnownPack, PackStack, StackedPack};
 use mcrs_minecraft_resource::{
     Id, MissingRef, Namer, Registered, RegistryValue, ResolveError, Resolver, ResourceKeyBuf,
     ResourceLocation, ResourceLocationBuf, TagId, TagKeyBuf,
 };
 
 use crate::declaration::Codec;
+use crate::origin::Origin;
 use crate::registry::{Entries, Names, Registry};
 use crate::tags::{TagTable, Tags};
 
@@ -56,15 +56,15 @@ pub(crate) struct Table {
 pub struct Registries {
     tables: Arc<Vec<Table>>,
     index: Arc<hashbrown::HashMap<ResourceLocationBuf, usize>>,
-    pub(crate) world_stack: Arc<PackStack>,
-    pub(crate) reload_stack: Arc<PackStack>,
+    pub(crate) world_origins: Arc<[Origin]>,
+    pub(crate) reload_origins: Arc<[Origin]>,
 }
 
 impl Registries {
     pub(crate) fn new(
         tables: Vec<Table>,
-        world_stack: Arc<PackStack>,
-        reload_stack: Arc<PackStack>,
+        world_origins: Arc<[Origin]>,
+        reload_origins: Arc<[Origin]>,
     ) -> Self {
         let index = tables
             .iter()
@@ -74,8 +74,8 @@ impl Registries {
         Self {
             tables: Arc::new(tables),
             index: Arc::new(index),
-            world_stack,
-            reload_stack,
+            world_origins,
+            reload_origins,
         }
     }
 
@@ -123,14 +123,10 @@ impl Registries {
         Some(Tags::new(Arc::clone(&table.tags)))
     }
 
-    pub fn origin<R: Registered>(&self, id: Id<R>) -> Option<&StackedPack> {
+    pub fn origin<R: Registered>(&self, id: Id<R>) -> Option<&Origin> {
         let table = self.table(key_of::<R>())?;
-        self.stack(table.stage)
+        self.origins(table.stage)
             .get(table.names.origin(id.number())?)
-    }
-
-    pub fn known_packs(&self) -> impl Iterator<Item = &KnownPack> {
-        self.world_stack.known_packs()
     }
 
     pub fn ptr_eq(a: &Registries, b: &Registries) -> bool {
@@ -155,10 +151,10 @@ impl Registries {
         Arc::make_mut(&mut self.tables).push(table);
     }
 
-    pub fn stack(&self, stage: Stage) -> &PackStack {
+    pub(crate) fn origins(&self, stage: Stage) -> &[Origin] {
         match stage {
-            Stage::Reloadable => &self.reload_stack,
-            _ => &self.world_stack,
+            Stage::Reloadable => &self.reload_origins,
+            _ => &self.world_origins,
         }
     }
 }

@@ -1,9 +1,9 @@
-use std::any::Any;
 use std::collections::{BTreeMap, HashMap};
 
 use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 
 use crate::PackDiagnostic;
+use crate::Typed;
 use crate::filter::Filter;
 
 pub const VANILLA_PACK: &str = "vanilla";
@@ -155,7 +155,7 @@ pub struct PackStack {
 
 pub enum PackContent<'f> {
     Bytes(&'f [u8]),
-    Value(Box<dyn Any + Send + Sync>),
+    Value(Typed),
 }
 
 pub struct PackFile<'f> {
@@ -213,7 +213,7 @@ impl PackStack {
                     }
                     Content::Value(value) => {
                         if let Some((rank, key)) = under.next_back() {
-                            let value = std::mem::replace(value, Box::new(()));
+                            let value = std::mem::replace(value, Typed::new(()));
                             keep(&mut merged, key, (rank, path, PackContent::Value(value)));
                         }
                     }
@@ -287,7 +287,7 @@ fn keep<'f>(
 
 enum Content {
     Bytes(Vec<u8>),
-    Value(Box<dyn Any + Send + Sync>),
+    Value(Typed),
 }
 
 #[derive(Default)]
@@ -306,12 +306,7 @@ impl PackFiles {
         }
     }
 
-    pub fn insert_value(
-        &mut self,
-        pack: &str,
-        path: impl Into<String>,
-        value: Box<dyn Any + Send + Sync>,
-    ) {
+    pub fn insert_value(&mut self, pack: &str, path: impl Into<String>, value: Typed) {
         self.packs
             .entry(pack.to_owned())
             .or_default()

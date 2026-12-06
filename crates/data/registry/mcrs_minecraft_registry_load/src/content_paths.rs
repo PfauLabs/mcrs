@@ -1,7 +1,6 @@
 use std::collections::HashMap;
 
-use crate::declaration::Declaration;
-use crate::registries::Kind;
+use mcrs_minecraft_registries::{Content, Declaration};
 
 pub(crate) struct Owner<'d, 'p> {
     pub(crate) tag: bool,
@@ -19,7 +18,7 @@ impl<'d> ContentPaths<'d> {
     pub fn new(declarations: &'d [Declaration]) -> Self {
         let directories = declarations
             .iter()
-            .map(|declaration| (declaration.key.path(), declaration))
+            .map(|declaration| (declaration.key().path(), declaration))
             .collect();
         Self { directories }
     }
@@ -27,7 +26,7 @@ impl<'d> ContentPaths<'d> {
     #[must_use]
     pub fn needs(&self, relative: &str) -> bool {
         self.owner(relative)
-            .is_some_and(|owner| owner.tag || matches!(owner.declaration.kind, Kind::Data(_)))
+            .is_some_and(|owner| owner.tag || owner.declaration.content() == Content::Data)
     }
 
     pub(crate) fn owner<'p>(&self, relative: &'p str) -> Option<Owner<'d, 'p>> {
@@ -38,7 +37,7 @@ impl<'d> ContentPaths<'d> {
         inside.match_indices('/').rev().find_map(|(at, _)| {
             let (directory, below) = inside.split_at_checked(at)?;
             let declaration = *self.directories.get(directory)?;
-            if !tag && matches!(declaration.kind, Kind::Fixed) {
+            if !tag && declaration.content() == Content::Fixed {
                 return None;
             }
             Some(Owner {

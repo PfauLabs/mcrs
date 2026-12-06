@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
 use mcrs_minecraft_game_registries::registry_load::{
-    RegistryLoadError, load_registries, test_additions,
+    RegistryLoadError, load_registries, load_stacked, test_additions,
 };
 pub use mcrs_minecraft_game_registries::registry_load::{
     assets, datapack_report, loaded_names, read_named, tag_members,
@@ -11,7 +11,8 @@ pub use mcrs_minecraft_game_registries::registry_load::{
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::Diagnostics;
-use mcrs_minecraft_registries::{Registries, RegistryAdditions, Resolve};
+use mcrs_minecraft_registries::{Registries, Resolve};
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions};
 
 pub fn write_named<T: Resolve>(set: &Registries, value: &T) -> T::Named {
     value.name(set).unwrap_or_else(|e| panic!("{e}"))
@@ -105,6 +106,10 @@ impl WithFiles {
 
     pub fn load(&self) -> Result<(Registries, Diagnostics), RegistryLoadError> {
         load_registries(self, self.additions())
+    }
+
+    pub fn load_stacked(&self) -> Result<Loaded, RegistryLoadError> {
+        load_stacked(self, self.additions())
     }
 }
 

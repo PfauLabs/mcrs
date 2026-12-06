@@ -4,27 +4,25 @@ extern crate self as mcrs_minecraft_registries;
 
 #[cfg(feature = "bevy")]
 mod bevy;
-mod content_paths;
+mod builder;
 mod declaration;
 mod diagnostics;
 pub mod dispatch;
-mod load;
 mod network;
-mod order;
+mod origin;
 mod receive;
 mod refs;
 mod registries;
 mod registry;
-mod tag_file;
+mod source;
+mod tag_entry;
 mod tags;
 mod wire;
 
 #[cfg(feature = "bevy")]
 pub use bevy::CurrentRegistries;
-pub use content_paths::ContentPaths;
-pub use declaration::{
-    DataDeclaration, Declaration, DeclarationSources, RegistryAdditions, insert_entry,
-};
+pub use builder::{Coverage, Entry, EntryTable, RegistriesBuilder, RegistryInput, TagFill};
+pub use declaration::{Content, DataDeclaration, Declaration, DeclarationSources};
 pub use diagnostics::{Diagnostic, Diagnostics, Missing, Referrer};
 pub use mcrs_minecraft_registries_derive::{FromWire, Resolve, dispatch, registry_value};
 pub use mcrs_minecraft_resource::{MissingRef, Namer, Resolve, ResolveError, Resolver};
@@ -34,11 +32,13 @@ pub use mcrs_minecraft_static_registry::{
 };
 pub use mcrs_minecraft_wire::{BlockStates, FromWire, WireId, WireNames, wire_as_named};
 pub use network::NetworkSnapshot;
-pub use receive::{Received, ReceivedTags};
+pub use origin::Origin;
+pub use receive::{Received, ReceivedTags, receive};
 pub use refs::{Checked, Inline, KeySet, Named, Ref, Refs, Resolved};
 pub use registries::{Registries, Stage};
 pub use registry::{DataValue, Entries, Registry};
-pub use tag_file::TagEntry;
+pub use source::Source;
+pub use tag_entry::TagEntry;
 pub use tags::{IdSet, Tags};
 pub use wire::{Wire, WireSet, decode_holder_id, encode_holder_id};
 

@@ -5,7 +5,7 @@ use std::path::Path;
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block::block_keys::Block;
-use mcrs_minecraft_datapack::{Level, PackDiagnostic, StackedPack, VANILLA_PACK};
+use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
@@ -20,8 +20,9 @@ use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
 use mcrs_minecraft_item::{InstrumentValue, PaintingVariantValue};
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_registries::{
-    Declaration, Diagnostic, IdSet, Registries, RegistryAdditions, Resolve, Resolver, Stage,
+    Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
 };
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions};
 use mcrs_minecraft_resource::{
     Id, Registered, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf, rl,
 };
@@ -404,7 +405,7 @@ fn packs_follow_vanilla_in_name_order() {
             .by_name(&ResourceLocationBuf::read(name).unwrap())
             .unwrap_or_else(|| panic!("no {name}"));
         (
-            set.origin(id).map(StackedPack::id),
+            set.origin(id).map(Origin::id),
             patterns.get(id).unwrap().asset_id.to_string(),
         )
     };
@@ -451,7 +452,7 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
             .unwrap();
         let origin = registries.origin(id).unwrap();
         let asset = patterns.get(id).unwrap().asset_id.to_string();
-        (origin.id(), origin.known_pack().is_some(), asset)
+        (origin.id(), origin.known(), asset)
     };
     assert_eq!(
         entry("minecraft:creeper"),
@@ -490,12 +491,14 @@ fn embedded_pack_overrides_vanilla_below_root_packs_and_is_sent() {
 
 #[test]
 fn a_pack_directory_without_a_namespace_has_no_files() {
-    let (registries, diagnostics) = WithFiles::over_assets()
+    let Loaded {
+        stack, diagnostics, ..
+    } = WithFiles::over_assets()
         .pack("mcrs/datapacks/zz_empty")
-        .load()
+        .load_stacked()
         .unwrap_or_else(|error| panic!("{error}"));
 
-    assert!(registries.known_packs().all(|known| known.id != "zz_empty"));
+    assert!(stack.known_packs().all(|known| known.id != "zz_empty"));
     assert!(
         !diagnostics.iter().any(|diagnostic| matches!(
             diagnostic,

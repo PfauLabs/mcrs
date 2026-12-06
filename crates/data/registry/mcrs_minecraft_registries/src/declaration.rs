@@ -1,8 +1,8 @@
-use std::any::{Any, type_name};
+use std::any::type_name;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use mcrs_minecraft_datapack::{JsonError, PackFiles, read_json};
+use mcrs_minecraft_datapack::{JsonError, read_json};
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::{Registered, Resolve, ResolveError, ResourceLocationBuf};
 use serde::Serialize;
@@ -10,22 +10,7 @@ use serde::de::DeserializeOwned;
 
 use crate::registries::{Erased, Kind, Registries, Stage};
 use crate::registry::{DataValue, Names, Registry};
-
-pub(crate) enum Source<'f> {
-    File { path: &'f str, bytes: &'f [u8] },
-    Value(Box<dyn Any + Send + Sync>),
-    Sent(&'f NbtTag),
-    Known(Vec<u8>),
-}
-
-impl<'f> Source<'f> {
-    pub(crate) fn file(&self) -> Option<&'f str> {
-        match self {
-            Source::File { path, .. } => Some(path),
-            Source::Value(_) | Source::Sent(_) | Source::Known(_) => None,
-        }
-    }
-}
+use crate::source::Source;
 
 fn json_error(error: JsonError) -> ResolveError {
     let resolved = ResolveError::new(error.message);
@@ -41,7 +26,7 @@ fn decode<T: Resolve<Named: DeserializeOwned + 'static>>(
 ) -> Result<T, ResolveError> {
     let named = match source {
         Source::File { bytes, .. } => read_json::<T::Named>(bytes).map_err(json_error)?,
-        Source::Value(value) => *value.downcast::<T::Named>().map_err(|_| {
+        Source::Typed(typed) => typed.into_named::<T::Named>().ok_or_else(|| {
             ResolveError::new(format!("the value is not a {}", type_name::<T::Named>()))
         })?,
         Source::Known(bytes) => read_json::<T::Named>(&bytes).map_err(json_error)?,
@@ -184,25 +169,16 @@ impl<V: DataValue> Codec for DataDeclaration<V> {
     }
 }
 
-pub(crate) fn entry_path(registry: &str, name: &ResourceLocationBuf) -> String {
-    format!("data/{}/{registry}/{}.json", name.namespace(), name.path())
-}
-
-pub fn insert_entry<V: DataValue>(
-    files: &mut PackFiles,
-    pack: &str,
-    name: &ResourceLocationBuf,
-    value: V::Named,
-) where
-    V::Named: Send + Sync,
-{
-    let registry = <V::Registry as Registered>::REGISTRY.location();
-    files.insert_value(pack, entry_path(registry.path(), name), Box::new(value));
-}
-
 pub struct DeclarationSources {
     pub typed: Vec<Declaration>,
     pub extra: Vec<Declaration>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Content {
+    Fixed,
+    Names,
+    Data,
 }
 
 pub struct Declaration {
@@ -245,6 +221,21 @@ impl Declaration {
 
     pub fn stage(&self) -> Stage {
         self.stage
+    }
+
+    pub fn content(&self) -> Content {
+        match self.kind {
+            Kind::Fixed => Content::Fixed,
+            Kind::Names => Content::Names,
+            Kind::Data(_) => Content::Data,
+        }
+    }
+
+    pub fn synced(&self) -> bool {
+        match &self.kind {
+            Kind::Data(codec) => codec.synced(),
+            Kind::Fixed | Kind::Names => false,
+        }
     }
 
     pub fn in_stage(mut self, stage: Stage) -> Self {
@@ -293,13 +284,4 @@ impl<V: DataValue> From<DataDeclaration<V>> for Declaration {
             names: Vec::new(),
         }
     }
-}
-
-#[derive(Default)]
-#[cfg_attr(feature = "bevy", derive(bevy_ecs::prelude::Resource))]
-pub struct RegistryAdditions {
-    pub declarations: Vec<Declaration>,
-    pub embedded_packs: Vec<String>,
-    pub files: PackFiles,
-    pub local_packs: Vec<String>,
 }

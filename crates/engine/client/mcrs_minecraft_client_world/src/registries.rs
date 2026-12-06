@@ -10,7 +10,7 @@ use bevy::prelude::*;
 use bevy::tasks::futures::check_ready;
 use bevy::tasks::{AsyncComputeTaskPool, Task};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks, LoadReport};
-use mcrs_minecraft_datapack::DirectoryPacks;
+use mcrs_minecraft_datapack::{DirectoryPacks, PackSource, read_vanilla};
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_registries::{
     BlockLoadError, load_block_definitions, load_item_definitions, load_items,
@@ -19,7 +19,7 @@ use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClockPlugin, WorldClocks};
 use mcrs_minecraft_game_registries::item_table_inputs::ItemTableInputs;
 use mcrs_minecraft_game_registries::loaded_items::LoadedItems;
-use mcrs_minecraft_game_registries::registry_load::{RegistryLoadError, load_received};
+use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_table::ItemTable;
@@ -30,13 +30,16 @@ use mcrs_minecraft_network::client::{
 use mcrs_minecraft_network::event;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateTags;
-use mcrs_minecraft_registries::{CurrentRegistries, Diagnostics, Received, Registries};
+use mcrs_minecraft_registries::{
+    CurrentRegistries, Diagnostics, Received, Registries, RegistriesBuilder, receive,
+};
 
 use crate::clock_sync;
 use crate::collision_tables::{ClientPhysicsTables, build_collision_tables};
 use crate::item_table_cache::{BakedItemTable, ItemTableCache};
 use crate::joined_game::CurrentDimension;
 use crate::joined_game_packets;
+use crate::receive_error::ReceiveError;
 use crate::received::{received, received_tags};
 use crate::session::session_boundary;
 
@@ -173,13 +176,15 @@ fn refuse<E: std::fmt::Display>(error: &E) -> ! {
 pub fn load_registries(
     configuration: &LastConfiguration,
     corpus: Option<&LocalCorpus>,
-) -> Result<(Registries, Diagnostics), RegistryLoadError> {
+) -> Result<(Registries, Diagnostics), ReceiveError> {
+    let builder = RegistriesBuilder::new(declarations(DATAPACK_REPORT, Vec::new())?)
+        .map_err(ReceiveError::Registries)?;
     let vanilla = corpus.filter(|_| configuration.vanilla_known);
-    load_received(
-        DATAPACK_REPORT,
-        &configuration.received,
-        vanilla.map(|corpus| &corpus.0 as _),
-    )
+    let read = vanilla.map(|corpus| {
+        let source: &dyn PackSource = &corpus.0;
+        move |path: &str| read_vanilla(source, path)
+    });
+    receive(builder, &configuration.received, read).map_err(ReceiveError::Registries)
 }
 
 fn install(
