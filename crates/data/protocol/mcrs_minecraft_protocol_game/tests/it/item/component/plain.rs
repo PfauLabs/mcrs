@@ -2,6 +2,7 @@ use crate::item::harness::{decode_component, wire_kind};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_protocol::ErrorKind;
 use mcrs_minecraft_protocol_game::item::{
     AdditionalTradeCost, CreativeSlotLock, ItemComponentValue, MapPostProcessing,
@@ -296,7 +297,7 @@ fn records_read_a_list_no_better_than_vanilla_does() {
         (DataComponentType::InteractAnimation, NbtTag::Int(6)),
     ] {
         assert!(
-            ItemComponentValue::deserialize_value(kind, tag.clone()).is_err(),
+            ItemComponentValue::deserialize_value(kind, TagDeserializer(tag.clone())).is_err(),
             "{kind:?} read {tag:?}"
         );
     }

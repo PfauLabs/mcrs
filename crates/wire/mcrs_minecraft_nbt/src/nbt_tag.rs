@@ -1,16 +1,16 @@
-use crate::compound::NbtCompound;
-use crate::deserializer::{NbtReadHelper, READ_STEP, cautious_capacity};
 use crate::encoding::NbtEncoding;
-use crate::serializer::{self, WriteAdaptor};
+use crate::nbt_read_helper::{NbtReadHelper, READ_STEP, cautious_capacity, get_nbt_string};
+use crate::write_adaptor::WriteAdaptor;
 use serde::{Deserialize, Serialize};
 use std::hash::{Hash, Hasher};
 use std::io::{Read, Seek, Write};
 use std::mem;
+use std::vec::IntoIter;
 
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID, get_nbt_string,
+    NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID,
 };
 
 #[derive(Clone, Debug)]
@@ -100,7 +100,7 @@ impl NbtTag {
     pub fn depth(&self, budget: u32) -> u32 {
         match self {
             NbtTag::Compound(compound) => compound.depth(budget),
-            NbtTag::List(list) => list_depth(list, budget),
+            NbtTag::List(list) => Self::list_depth(list, budget),
             _ => 0,
         }
     }
@@ -129,7 +129,7 @@ impl NbtTag {
     pub fn serialize<W: Write, E: NbtEncoding>(
         &self,
         w: &mut WriteAdaptor<W, E>,
-    ) -> serializer::Result<()> {
+    ) -> Result<(), Error> {
         w.write_u8(self.get_type_id())?;
         self.serialize_data(w)?;
         Ok(())
@@ -138,9 +138,9 @@ impl NbtTag {
     pub fn serialize_data<W: Write, E: NbtEncoding>(
         &self,
         w: &mut WriteAdaptor<W, E>,
-    ) -> serializer::Result<()> {
+    ) -> Result<(), Error> {
         match self {
-            NbtTag::List(list) => serialize_list(list, w),
+            NbtTag::List(list) => Self::serialize_list(list, w),
             NbtTag::Compound(compound) => compound.serialize_content(w),
             _ => self.serialize_flat_data(w),
         }
@@ -150,7 +150,7 @@ impl NbtTag {
     fn serialize_flat_data<W: Write, E: NbtEncoding>(
         &self,
         w: &mut WriteAdaptor<W, E>,
-    ) -> serializer::Result<()> {
+    ) -> Result<(), Error> {
         match self {
             NbtTag::End => {}
             NbtTag::Byte(byte) => w.write_i8(*byte)?,
@@ -269,8 +269,8 @@ impl NbtTag {
         tag_id: u8,
     ) -> Result<NbtTag, Error> {
         match tag_id {
-            LIST_ID => deserialize_list(reader).map(NbtTag::List),
-            COMPOUND_ID => deserialize_compound(reader).map(NbtTag::Compound),
+            LIST_ID => Self::deserialize_list(reader).map(NbtTag::List),
+            COMPOUND_ID => Self::deserialize_compound(reader).map(NbtTag::Compound),
             _ => Self::deserialize_flat_data(reader, tag_id),
         }
     }
@@ -406,6 +406,113 @@ impl NbtTag {
     }
 }
 
+impl NbtTag {
+    fn is_wrapped_list_element(element_type: u8, element: &NbtTag) -> bool {
+        element_type == COMPOUND_ID
+            && !matches!(element, NbtTag::Compound(compound) if !compound.is_wrapper())
+    }
+
+    fn list_element_id(list: &[NbtTag]) -> Option<u8> {
+        let mut element_type = END_ID;
+        for tag in list {
+            let id = tag.get_type_id();
+            if id == END_ID {
+                return None;
+            }
+            if element_type == END_ID {
+                element_type = id;
+            } else if element_type != id {
+                return Some(COMPOUND_ID);
+            }
+        }
+        Some(element_type)
+    }
+
+    fn list_depth(list: &[NbtTag], budget: u32) -> u32 {
+        let Some(budget) = budget.checked_sub(1) else {
+            return 1;
+        };
+        let element_type = Self::list_element_id(list).unwrap_or(END_ID);
+        deepest(list.iter().map(|element| {
+            let levels = element.depth(budget);
+            if Self::is_wrapped_list_element(element_type, element) {
+                levels.saturating_add(1)
+            } else {
+                levels
+            }
+        }))
+    }
+
+    fn deserialize_list<R: Read + Seek, E: NbtEncoding>(
+        reader: &mut NbtReadHelper<R, E>,
+    ) -> Result<Vec<NbtTag>, Error> {
+        let (tag_type_id, len) = read_list_header(reader)?;
+        reader.push_depth()?;
+        let mut list = Vec::with_capacity(cautious_capacity::<NbtTag>(len, READ_STEP));
+        for _ in 0..len {
+            NbtTag::deserialize_data(reader, tag_type_id)
+                .map(|tag| list.push(Self::unwrap_element(tag)))?;
+        }
+        reader.pop_depth();
+        Ok(list)
+    }
+
+    #[inline(never)]
+    fn unwrap_element(tag: NbtTag) -> NbtTag {
+        match tag {
+            NbtTag::Compound(mut compound) if compound.is_wrapper() => {
+                match compound.child_tags.pop() {
+                    Some((_, tag)) => tag,
+                    None => NbtTag::Compound(compound),
+                }
+            }
+            tag => tag,
+        }
+    }
+
+    fn deserialize_compound<R: Read + Seek, E: NbtEncoding>(
+        reader: &mut NbtReadHelper<R, E>,
+    ) -> Result<NbtCompound, Error> {
+        reader.push_depth()?;
+        let compound = NbtCompound::deserialize_content(reader)?;
+        reader.pop_depth();
+        Ok(compound)
+    }
+
+    fn list_element_type(list: &[NbtTag]) -> Result<u8, Error> {
+        Self::list_element_id(list)
+            .ok_or_else(|| Error::SerdeError("a list cannot hold TAG_End".to_string()))
+    }
+
+    fn serialize_list<W: Write, E: NbtEncoding>(
+        list: &[NbtTag],
+        w: &mut WriteAdaptor<W, E>,
+    ) -> Result<(), Error> {
+        let element_type = Self::list_element_type(list)?;
+        w.write_u8(element_type)?;
+        E::write_collection_length(w, list.len())?;
+        for nbt_tag in list {
+            if Self::is_wrapped_list_element(element_type, nbt_tag) {
+                Self::write_wrapper_header(nbt_tag, w)?;
+                nbt_tag.serialize_data(w)?;
+                w.write_u8(END_ID)?;
+            } else {
+                nbt_tag.serialize_data(w)?;
+            }
+        }
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn write_wrapper_header<W: Write, E: NbtEncoding>(
+        nbt_tag: &NbtTag,
+        w: &mut WriteAdaptor<W, E>,
+    ) -> Result<(), Error> {
+        w.write_u8(nbt_tag.get_type_id())?;
+        E::write_string(w, "")
+    }
+}
+
 pub(crate) fn read_list_header<R: Read + Seek, E: NbtEncoding>(
     reader: &mut NbtReadHelper<R, E>,
 ) -> Result<(u8, usize), Error> {
@@ -420,116 +527,9 @@ pub(crate) fn read_list_header<R: Read + Seek, E: NbtEncoding>(
     Ok((element_type, len))
 }
 
-fn is_wrapper(compound: &NbtCompound) -> bool {
-    matches!(compound.child_tags.as_slice(), [(key, _)] if key.is_empty())
-}
-
-fn is_wrapped_list_element(element_type: u8, element: &NbtTag) -> bool {
-    element_type == COMPOUND_ID
-        && !matches!(element, NbtTag::Compound(compound) if !is_wrapper(compound))
-}
-
-fn list_element_id(list: &[NbtTag]) -> Option<u8> {
-    let mut element_type = END_ID;
-    for tag in list {
-        let id = tag.get_type_id();
-        if id == END_ID {
-            return None;
-        }
-        if element_type == END_ID {
-            element_type = id;
-        } else if element_type != id {
-            return Some(COMPOUND_ID);
-        }
-    }
-    Some(element_type)
-}
-
-fn list_depth(list: &[NbtTag], budget: u32) -> u32 {
-    let Some(budget) = budget.checked_sub(1) else {
-        return 1;
-    };
-    let element_type = list_element_id(list).unwrap_or(END_ID);
-    deepest(list.iter().map(|element| {
-        let levels = element.depth(budget);
-        if is_wrapped_list_element(element_type, element) {
-            levels.saturating_add(1)
-        } else {
-            levels
-        }
-    }))
-}
-
 #[must_use]
 pub fn deepest(levels: impl IntoIterator<Item = u32>) -> u32 {
     levels.into_iter().max().unwrap_or(0).saturating_add(1)
-}
-
-fn deserialize_list<R: Read + Seek, E: NbtEncoding>(
-    reader: &mut NbtReadHelper<R, E>,
-) -> Result<Vec<NbtTag>, Error> {
-    let (tag_type_id, len) = read_list_header(reader)?;
-    reader.push_depth()?;
-    let mut list = Vec::with_capacity(cautious_capacity::<NbtTag>(len, READ_STEP));
-    for _ in 0..len {
-        NbtTag::deserialize_data(reader, tag_type_id).map(|tag| list.push(unwrap_element(tag)))?;
-    }
-    reader.pop_depth();
-    Ok(list)
-}
-
-#[inline(never)]
-fn unwrap_element(tag: NbtTag) -> NbtTag {
-    match tag {
-        NbtTag::Compound(mut compound) if is_wrapper(&compound) => {
-            match compound.child_tags.pop() {
-                Some((_, tag)) => tag,
-                None => NbtTag::Compound(compound),
-            }
-        }
-        tag => tag,
-    }
-}
-
-fn deserialize_compound<R: Read + Seek, E: NbtEncoding>(
-    reader: &mut NbtReadHelper<R, E>,
-) -> Result<NbtCompound, Error> {
-    reader.push_depth()?;
-    let compound = NbtCompound::deserialize_content(reader)?;
-    reader.pop_depth();
-    Ok(compound)
-}
-
-fn list_element_type(list: &[NbtTag]) -> Result<u8, Error> {
-    list_element_id(list).ok_or_else(|| Error::SerdeError("a list cannot hold TAG_End".to_string()))
-}
-
-fn serialize_list<W: Write, E: NbtEncoding>(
-    list: &[NbtTag],
-    w: &mut WriteAdaptor<W, E>,
-) -> serializer::Result<()> {
-    let element_type = list_element_type(list)?;
-    w.write_u8(element_type)?;
-    E::write_collection_length(w, list.len())?;
-    for nbt_tag in list {
-        if is_wrapped_list_element(element_type, nbt_tag) {
-            write_wrapper_header(nbt_tag, w)?;
-            nbt_tag.serialize_data(w)?;
-            w.write_u8(END_ID)?;
-        } else {
-            nbt_tag.serialize_data(w)?;
-        }
-    }
-    Ok(())
-}
-
-#[inline(never)]
-fn write_wrapper_header<W: Write, E: NbtEncoding>(
-    nbt_tag: &NbtTag,
-    w: &mut WriteAdaptor<W, E>,
-) -> serializer::Result<()> {
-    w.write_u8(nbt_tag.get_type_id())?;
-    E::write_string(w, "")
 }
 
 impl From<&str> for NbtTag {
@@ -728,4 +728,333 @@ impl<'de> Deserialize<'de> for NbtTag {
         };
         deserializer.deserialize_newtype_struct(NBT_ARRAY_TAG, visitor)
     }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub struct NbtCompound {
+    pub child_tags: Vec<(String, NbtTag)>,
+}
+
+impl NbtCompound {
+    pub const fn new() -> NbtCompound {
+        NbtCompound {
+            child_tags: Vec::new(),
+        }
+    }
+
+    fn is_wrapper(&self) -> bool {
+        matches!(self.child_tags.as_slice(), [(key, _)] if key.is_empty())
+    }
+
+    pub fn skip_content<R: Read + Seek, E: NbtEncoding>(
+        reader: &mut NbtReadHelper<R, E>,
+    ) -> Result<(), Error> {
+        loop {
+            let tag_id = reader.read_entry_kind()?;
+            if tag_id == END_ID {
+                break;
+            }
+
+            let len = reader.read_string_length()?;
+            reader.skip_bytes(len as i64)?;
+
+            NbtTag::skip_data(reader, tag_id)?;
+        }
+
+        Ok(())
+    }
+
+    pub(crate) fn deserialize_root<R: Read + Seek, E: NbtEncoding>(
+        reader: &mut NbtReadHelper<R, E>,
+    ) -> Result<NbtCompound, Error> {
+        let tag_type_id = reader.read_root_kind()?;
+
+        if tag_type_id != COMPOUND_ID {
+            return Err(Error::NoRootCompound(tag_type_id));
+        }
+
+        Self::deserialize_content(reader)
+    }
+
+    pub fn deserialize_content<R: Read + Seek, E: NbtEncoding>(
+        reader: &mut NbtReadHelper<R, E>,
+    ) -> Result<NbtCompound, Error> {
+        let mut child_tags = Vec::new();
+
+        loop {
+            let tag_id = reader.read_entry_kind()?;
+            if tag_id == END_ID {
+                break;
+            }
+
+            let name = get_nbt_string(reader)?;
+            NbtTag::deserialize_data(reader, tag_id).map(|tag| child_tags.push((name, tag)))?;
+        }
+
+        Ok(NbtCompound {
+            child_tags: fold_duplicate_keys(child_tags),
+        })
+    }
+
+    pub fn serialize_content<W: Write, E: NbtEncoding>(
+        &self,
+        w: &mut WriteAdaptor<W, E>,
+    ) -> Result<(), Error> {
+        for (name, tag) in &self.child_tags {
+            w.write_u8(tag.get_type_id())?;
+            E::write_string(w, name)?;
+            tag.serialize_data(w)?;
+        }
+        w.write_u8(END_ID)?;
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn depth(&self, budget: u32) -> u32 {
+        let Some(budget) = budget.checked_sub(1) else {
+            return 1;
+        };
+        deepest(self.child_tags.iter().map(|(_, child)| child.depth(budget)))
+    }
+
+    pub fn matches(&self, actual: &NbtCompound) -> bool {
+        self.child_tags.iter().all(|(key, expected)| {
+            actual
+                .get(key)
+                .is_some_and(|actual| expected.matches(actual))
+        })
+    }
+
+    pub fn merge(&mut self, source: &NbtCompound) {
+        let mut pending: Vec<(&mut NbtCompound, &NbtCompound)> = vec![(self, source)];
+        while let Some((target, source)) = pending.pop() {
+            for (key, value) in &source.child_tags {
+                let existing = target
+                    .child_tags
+                    .iter_mut()
+                    .find(|(existing_key, _)| existing_key == key);
+                let copy = match value {
+                    NbtTag::Compound(_) => NbtTag::Compound(NbtCompound::new()),
+                    _ => value.clone(),
+                };
+                match existing {
+                    Some((_, NbtTag::Compound(_))) if matches!(value, NbtTag::Compound(_)) => {}
+                    Some((_, existing)) => *existing = copy,
+                    None => target.child_tags.push((key.clone(), copy)),
+                }
+            }
+            for (key, value) in &mut target.child_tags {
+                if let NbtTag::Compound(target_value) = value
+                    && let Some(NbtTag::Compound(source_value)) = source.get(key)
+                {
+                    pending.push((target_value, source_value));
+                }
+            }
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.child_tags.is_empty()
+    }
+
+    pub fn put(&mut self, name: &str, value: impl Into<NbtTag>) {
+        let value = value.into();
+        match self.child_tags.iter_mut().find(|(key, _)| key == name) {
+            Some(entry) => entry.1 = value,
+            None => self.child_tags.push((name.to_string(), value)),
+        }
+    }
+
+    pub fn put_string(&mut self, name: &str, value: String) {
+        self.put(name, NbtTag::String(value));
+    }
+
+    pub fn put_list(&mut self, name: &str, value: Vec<NbtTag>) {
+        self.put(name, NbtTag::List(value));
+    }
+
+    pub fn put_byte(&mut self, name: &str, value: i8) {
+        self.put(name, NbtTag::Byte(value));
+    }
+
+    pub fn put_bool(&mut self, name: &str, value: bool) {
+        self.put(name, NbtTag::Byte(if value { 1 } else { 0 }));
+    }
+
+    pub fn put_short(&mut self, name: &str, value: i16) {
+        self.put(name, NbtTag::Short(value));
+    }
+
+    pub fn put_int(&mut self, name: &str, value: i32) {
+        self.put(name, NbtTag::Int(value));
+    }
+    pub fn put_long(&mut self, name: &str, value: i64) {
+        self.put(name, NbtTag::Long(value));
+    }
+
+    pub fn put_float(&mut self, name: &str, value: f32) {
+        self.put(name, NbtTag::Float(value));
+    }
+
+    pub fn put_double(&mut self, name: &str, value: f64) {
+        self.put(name, NbtTag::Double(value));
+    }
+
+    pub fn put_component(&mut self, name: &str, value: NbtCompound) {
+        self.put(name, NbtTag::Compound(value));
+    }
+
+    pub fn get_byte(&self, name: &str) -> Option<i8> {
+        self.get(name).and_then(NbtTag::extract_byte)
+    }
+
+    #[inline]
+    pub fn get(&self, name: &str) -> Option<&NbtTag> {
+        self.child_tags
+            .iter()
+            .find(|k| k.0.as_str() == name)
+            .map(|r| &r.1)
+    }
+
+    pub fn get_int(&self, name: &str) -> Option<i32> {
+        self.get(name).and_then(NbtTag::extract_int)
+    }
+
+    pub fn get_long(&self, name: &str) -> Option<i64> {
+        self.get(name).and_then(NbtTag::extract_long)
+    }
+
+    pub fn get_string(&self, name: &str) -> Option<&str> {
+        self.get(name).and_then(|tag| tag.extract_string())
+    }
+
+    pub fn get_list(&self, name: &str) -> Option<&[NbtTag]> {
+        self.get(name).and_then(|tag| tag.extract_list())
+    }
+
+    pub fn get_compound(&self, name: &str) -> Option<&NbtCompound> {
+        self.get(name).and_then(|tag| tag.extract_compound())
+    }
+
+    pub fn get_int_array(&self, name: &str) -> Option<&[i32]> {
+        self.get(name).and_then(|tag| tag.extract_int_array())
+    }
+}
+
+impl FromIterator<(String, NbtTag)> for NbtCompound {
+    fn from_iter<T: IntoIterator<Item = (String, NbtTag)>>(iter: T) -> Self {
+        let mut compound = NbtCompound::new();
+        for (key, value) in iter {
+            compound.put(&key, value);
+        }
+        compound
+    }
+}
+
+impl IntoIterator for NbtCompound {
+    type Item = (String, NbtTag);
+    type IntoIter = IntoIter<(String, NbtTag)>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.child_tags.into_iter()
+    }
+}
+
+impl Extend<(String, NbtTag)> for NbtCompound {
+    fn extend<T: IntoIterator<Item = (String, NbtTag)>>(&mut self, iter: T) {
+        self.child_tags.extend(iter);
+    }
+}
+
+impl AsRef<NbtCompound> for NbtCompound {
+    fn as_ref(&self) -> &NbtCompound {
+        self
+    }
+}
+
+impl Serialize for NbtCompound {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeMap;
+        let mut map = serializer.serialize_map(Some(self.child_tags.len()))?;
+        for (key, value) in &self.child_tags {
+            map.serialize_entry(key, &value)?;
+        }
+        map.end()
+    }
+}
+
+impl<'de> Deserialize<'de> for NbtCompound {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct CompoundVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for CompoundVisitor {
+            type Value = NbtCompound;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("an NBT compound")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut compound = NbtCompound::new();
+                while let Some(key) = map.next_key::<String>()? {
+                    map.next_value::<NbtTag>()
+                        .map(|value| compound.put(&key, value))?;
+                }
+                Ok(compound)
+            }
+        }
+
+        deserializer.deserialize_map(CompoundVisitor)
+    }
+}
+
+impl From<NbtCompound> for NbtTag {
+    fn from(value: NbtCompound) -> Self {
+        NbtTag::Compound(value)
+    }
+}
+
+fn fold_duplicate_keys<V>(child_tags: Vec<(String, V)>) -> Vec<(String, V)> {
+    if child_tags.len() < 2 {
+        return child_tags;
+    }
+    let mut by_key: Vec<(&str, usize)> = child_tags
+        .iter()
+        .enumerate()
+        .map(|(index, (key, _))| (key.as_str(), index))
+        .collect();
+    by_key.sort_unstable();
+    if by_key
+        .windows(2)
+        .all(|pair| matches!(pair, [first, second] if first.0 != second.0))
+    {
+        return child_tags;
+    }
+    let mut value_source: Vec<Option<usize>> = vec![None; child_tags.len()];
+    for group in by_key.chunk_by(|first, second| first.0 == second.0) {
+        if let (Some(first), Some(last)) = (group.first(), group.last())
+            && let Some(source) = value_source.get_mut(first.1)
+        {
+            *source = Some(last.1);
+        }
+    }
+    let mut slots: Vec<Option<(String, V)>> = child_tags.into_iter().map(Some).collect();
+    let mut folded = Vec::with_capacity(slots.len());
+    for (position, source) in value_source.into_iter().enumerate() {
+        let Some(source) = source else {
+            continue;
+        };
+        let Some((key, first_value)) = slots.get_mut(position).and_then(Option::take) else {
+            continue;
+        };
+        let value = slots
+            .get_mut(source)
+            .and_then(Option::take)
+            .map_or(first_value, |(_, last_value)| last_value);
+        folded.push((key, value));
+    }
+    folded
 }

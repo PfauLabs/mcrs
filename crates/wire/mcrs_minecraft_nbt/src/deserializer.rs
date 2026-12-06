@@ -1,177 +1,21 @@
 use std::borrow::Cow;
-use std::io::{Read, Seek, SeekFrom};
-use std::marker::PhantomData;
+use std::io::{Read, Seek};
 
 use crate::budget::{self, value_charge};
 use crate::encoding::{BigEndian, NbtEncoding};
-use crate::tag::{self, NbtTag};
+use crate::nbt_read_helper::get_nbt_string;
+pub use crate::nbt_read_helper::{NbtReadHelper, cautious_capacity};
+use crate::nbt_tag::{self, NbtTag};
+use crate::tag_deserializer::TagDeserializer;
 use crate::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error, FLOAT_ID, INT_ARRAY_ID, INT_ID,
     LIST_ID, LONG_ARRAY_ID, LONG_ID, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG,
-    NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID, get_nbt_string,
+    NBT_LONG_ARRAY_TAG, SHORT_ID, STRING_ID,
 };
 use serde::de::{self, DeserializeSeed, IntoDeserializer, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 
 pub type Result<T> = std::result::Result<T, Error>;
-
-pub(crate) const READ_STEP: usize = 64 * 1024;
-
-pub fn cautious_capacity<T>(declared: usize, max_bytes: usize) -> usize {
-    declared.min(max_bytes / size_of::<T>().max(1))
-}
-
-#[derive(Debug)]
-pub struct NbtReadHelper<R: Read + Seek, E: NbtEncoding = BigEndian> {
-    pub(crate) reader: R,
-    depth: u32,
-    _encoding: PhantomData<E>,
-}
-
-impl<R: Read + Seek> NbtReadHelper<R, BigEndian> {
-    pub fn new(r: R) -> Self {
-        Self::with_encoding(r)
-    }
-}
-
-impl<R: Read + Seek, E: NbtEncoding> NbtReadHelper<R, E> {
-    pub fn with_encoding(r: R) -> Self {
-        Self {
-            reader: r,
-            depth: 0,
-            _encoding: PhantomData,
-        }
-    }
-
-    pub fn push_depth(&mut self) -> Result<()> {
-        if self.depth >= crate::MAX_DEPTH {
-            return Err(Error::TooDeep);
-        }
-        self.depth += 1;
-        Ok(())
-    }
-
-    pub fn pop_depth(&mut self) {
-        self.depth -= 1;
-    }
-
-    pub fn skip_bytes(&mut self, count: i64) -> Result<()> {
-        if count > 1 {
-            self.reader
-                .by_ref()
-                .seek(SeekFrom::Current(count - 1))
-                .map_err(Error::Incomplete)?;
-        }
-        if count > 0 {
-            self.get_u8()?;
-        }
-        Ok(())
-    }
-
-    #[inline]
-    pub fn get_u8(&mut self) -> Result<u8> {
-        let mut buf = [0u8; 1];
-        self.reader
-            .read_exact(&mut buf)
-            .map_err(Error::Incomplete)?;
-        Ok(buf[0])
-    }
-
-    pub(crate) fn read_root_kind(&mut self) -> Result<u8> {
-        let kind = self.get_u8()?;
-        budget::charge(value_charge(kind), 1)?;
-        Ok(kind)
-    }
-
-    pub(crate) fn read_entry_kind(&mut self) -> Result<u8> {
-        let kind = self.get_u8()?;
-        if kind == END_ID {
-            budget::charge(1, 0)?;
-        } else {
-            budget::charge(1 + value_charge(kind), 1)?;
-        }
-        Ok(kind)
-    }
-
-    pub(crate) fn read_string_length(&mut self) -> Result<usize> {
-        let len = E::read_string_length(&mut self.reader)?;
-        budget::charge(2 * len as u64, 0)?;
-        Ok(len)
-    }
-
-    pub(crate) fn read_array_length(&mut self, width: u64) -> Result<usize> {
-        let len = E::read_collection_length(&mut self.reader)?;
-        budget::charge(width.saturating_mul(len as u64), 0)?;
-        Ok(len)
-    }
-
-    pub(crate) fn read_list_length(&mut self) -> Result<usize> {
-        E::read_collection_length(&mut self.reader)
-    }
-
-    #[inline]
-    pub fn get_i8(&mut self) -> Result<i8> {
-        let mut buf = [0u8; 1];
-        self.reader
-            .read_exact(&mut buf)
-            .map_err(Error::Incomplete)?;
-        Ok(buf[0] as i8)
-    }
-
-    #[inline]
-    pub fn get_i16(&mut self) -> Result<i16> {
-        E::read_i16(&mut self.reader)
-    }
-
-    #[inline]
-    pub fn get_i32(&mut self) -> Result<i32> {
-        E::read_i32(&mut self.reader)
-    }
-
-    #[inline]
-    pub fn get_i64(&mut self) -> Result<i64> {
-        E::read_i64(&mut self.reader)
-    }
-
-    #[inline]
-    pub fn get_f32(&mut self) -> Result<f32> {
-        E::read_f32(&mut self.reader)
-    }
-
-    #[inline]
-    pub fn get_f64(&mut self) -> Result<f64> {
-        E::read_f64(&mut self.reader)
-    }
-
-    pub fn read_into(&mut self, buf: &mut Vec<u8>, count: usize) -> Result<()> {
-        buf.clear();
-        while buf.len() < count {
-            let filled = buf.len();
-            buf.resize(count.min(filled + READ_STEP), 0);
-            self.reader
-                .read_exact(buf.get_mut(filled..).unwrap_or_default())
-                .map_err(Error::Incomplete)?;
-        }
-        Ok(())
-    }
-
-    pub fn position(&mut self) -> Result<u64> {
-        self.reader.stream_position().map_err(Error::Incomplete)
-    }
-
-    pub fn seek_to(&mut self, position: u64) -> Result<()> {
-        self.reader
-            .seek(SeekFrom::Start(position))
-            .map_err(Error::Incomplete)?;
-        Ok(())
-    }
-
-    pub fn read_boxed_slice(&mut self, count: usize) -> Result<Box<[u8]>> {
-        let mut buf = Vec::with_capacity(cautious_capacity::<u8>(count, READ_STEP));
-        self.read_into(&mut buf, count)?;
-        Ok(buf.into())
-    }
-}
 
 #[derive(Debug)]
 pub struct Deserializer<R: Read + Seek, E: NbtEncoding = BigEndian> {
@@ -264,7 +108,7 @@ macro_rules! define_in_list_number {
             let tag = self.read_root()?;
             match tag {
                 BYTE_ID | SHORT_ID | INT_ID | LONG_ID | FLOAT_ID | DOUBLE_ID => {
-                    NbtTag::deserialize_data(&mut self.input, tag)?.$name(visitor)
+                    TagDeserializer(NbtTag::deserialize_data(&mut self.input, tag)?).$name(visitor)
                 }
                 _ => self.deserialize_any(visitor),
             }
@@ -337,7 +181,7 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
             )),
             LIST_ID | INT_ARRAY_ID | LONG_ARRAY_ID | BYTE_ARRAY_ID => {
                 let (list_type, remaining_values) = if tag_to_deserialize == LIST_ID {
-                    tag::read_list_header(&mut self.input)?
+                    nbt_tag::read_list_header(&mut self.input)?
                 } else {
                     let list_type = match tag_to_deserialize {
                         INT_ARRAY_ID => INT_ID,
@@ -412,7 +256,7 @@ impl<'de, R: Read + Seek, E: NbtEncoding> de::Deserializer<'de> for &mut Deseria
 
     fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
         let tag = self.read_root()?;
-        NbtTag::deserialize_data(&mut self.input, tag)?.deserialize_bool(visitor)
+        TagDeserializer(NbtTag::deserialize_data(&mut self.input, tag)?).deserialize_bool(visitor)
     }
 
     fn deserialize_enum<V: Visitor<'de>>(

@@ -15,6 +15,7 @@ use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::tag_deserializer::TagDeserializer;
 use mcrs_minecraft_registries::Named;
 use serde::de::{DeserializeSeed, Error as _, MapAccess, SeqAccess, Visitor, value};
 use serde::ser::SerializeMap;
@@ -295,7 +296,7 @@ where
         let kind = kind.ok_or_else(|| A::Error::missing_field(self.kind_key))?;
         let tag = buffered.ok_or_else(|| A::Error::missing_field(self.value_key))?;
         (self.seed)(kind)
-            .deserialize(tag)
+            .deserialize(TagDeserializer(tag))
             .map_err(|error| A::Error::custom(error.to_string()))
     }
 }

@@ -5,7 +5,6 @@
 
 mod binary_read_guard;
 mod budget;
-pub mod compound;
 mod depth_serializer;
 pub mod deserializer;
 pub mod encoding;
@@ -14,14 +13,23 @@ mod nbt;
 mod nbt_array;
 pub mod nbt_compress;
 mod nbt_flag;
+mod nbt_read_helper;
+mod nbt_tag;
 pub mod serializer;
-pub mod tag;
 pub mod tag_deserializer;
 mod tag_id;
 pub mod tag_serializer;
 #[cfg(test)]
 mod test;
 mod wire;
+mod write_adaptor;
+
+pub mod compound {
+    pub use crate::nbt_tag::NbtCompound;
+}
+pub mod tag {
+    pub use crate::nbt_tag::{NbtTag, deepest};
+}
 
 pub(crate) use binary_read_guard::{BinaryReadGuard, reading_binary};
 pub use budget::{NbtBudget, NbtQuotaExceeded, with_nbt_budget, without_nbt_budget};
@@ -29,13 +37,14 @@ pub use depth_serializer::depth_of;
 pub use deserializer::{from_bytes, from_bytes_unnamed, from_bytes_unnamed_with, from_bytes_with};
 pub use encoding::{BigEndian, LittleEndian, NbtEncoding, NetworkLittleEndian};
 pub use error::{Error, MAX_DEPTH};
-pub use nbt::{Nbt, get_nbt_string};
+pub use nbt::Nbt;
 pub use nbt_array::{
     ArrayKind, ArrayVisitor, NBT_ARRAY_TAG, nbt_array, nbt_byte_array, nbt_int_array,
     nbt_long_array,
 };
 pub(crate) use nbt_array::{NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 pub use nbt_flag::nbt_flag;
+pub use nbt_read_helper::get_nbt_string;
 pub use serializer::{
     to_bytes, to_bytes_named, to_bytes_named_with, to_bytes_unnamed, to_bytes_unnamed_with,
     to_bytes_with,

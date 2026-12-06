@@ -1,5 +1,5 @@
-use crate::compound::NbtCompound;
-use crate::deserializer::NbtReadHelper;
+use crate::nbt_read_helper::NbtReadHelper;
+use crate::nbt_tag::NbtCompound;
 use crate::{Error, Nbt, deserializer, serializer};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use std::io::{Cursor, Read, Seek, Write};

@@ -1,9 +1,9 @@
 use std::io::{Read, Seek};
 
-use crate::compound::NbtCompound;
-use crate::deserializer::NbtReadHelper;
 use crate::encoding::{BigEndian, NbtEncoding};
-use crate::serializer::WriteAdaptor;
+use crate::nbt_read_helper::{NbtReadHelper, get_nbt_string};
+use crate::nbt_tag::NbtCompound;
+use crate::write_adaptor::WriteAdaptor;
 use crate::{COMPOUND_ID, Error};
 use bytes::Bytes;
 
@@ -49,15 +49,9 @@ impl Nbt {
     pub fn read_unnamed_with<R: Read + Seek, E: NbtEncoding>(
         reader: &mut NbtReadHelper<R, E>,
     ) -> Result<Nbt, Error> {
-        let tag_type_id = reader.read_root_kind()?;
-
-        if tag_type_id != COMPOUND_ID {
-            return Err(Error::NoRootCompound(tag_type_id));
-        }
-
         Ok(Nbt {
             name: String::new(),
-            root_tag: NbtCompound::deserialize_content(reader)?,
+            root_tag: NbtCompound::deserialize_root(reader)?,
         })
     }
 
@@ -88,12 +82,4 @@ impl Nbt {
 
         Ok(bytes.into())
     }
-}
-
-pub fn get_nbt_string<R: Read + Seek, E: NbtEncoding>(
-    bytes: &mut NbtReadHelper<R, E>,
-) -> Result<String, Error> {
-    let len = bytes.read_string_length()?;
-    let string_bytes = bytes.read_boxed_slice(len)?;
-    Ok(E::decode_string(&string_bytes)?.into_owned())
 }

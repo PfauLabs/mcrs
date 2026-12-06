@@ -2,11 +2,9 @@ use std::io::{Cursor, Write};
 
 use mcrs_minecraft_wire::{Decode, Encode, Error, ErrorKind, Result};
 
-use crate::Nbt;
-use crate::compound::NbtCompound;
-use crate::deserializer::NbtReadHelper;
-use crate::serializer::WriteAdaptor;
-use crate::tag::NbtTag;
+use crate::nbt_read_helper::NbtReadHelper;
+use crate::nbt_tag::{NbtCompound, NbtTag};
+use crate::write_adaptor::WriteAdaptor;
 
 fn rest_after(r: &[u8], position: u64) -> Result<&[u8]> {
     usize::try_from(position)
@@ -26,9 +24,10 @@ impl Encode for NbtCompound {
 impl Decode<'_> for NbtCompound {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         let mut cursor = Cursor::new(*r);
-        let nbt = Nbt::read_unnamed(&mut NbtReadHelper::new(&mut cursor)).map_err(Error::other)?;
+        let compound = NbtCompound::deserialize_root(&mut NbtReadHelper::new(&mut cursor))
+            .map_err(Error::other)?;
         *r = rest_after(r, cursor.position())?;
-        Ok(nbt.root_tag)
+        Ok(compound)
     }
 }
 

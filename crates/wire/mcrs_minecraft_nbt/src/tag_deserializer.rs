@@ -3,17 +3,20 @@ use serde::de::{self, DeserializeSeed, IntoDeserializer, Visitor};
 use serde::{Deserialize, forward_to_deserialize_any};
 use std::convert::identity;
 
-use crate::tag::NbtTag;
+use crate::nbt_tag::NbtTag;
 use crate::{Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 
 pub type Result<T> = std::result::Result<T, Error>;
 
 pub fn from_tag<'de, T: Deserialize<'de>>(tag: NbtTag) -> Result<T> {
     let _binary = crate::BinaryReadGuard::new();
-    T::deserialize(tag)
+    T::deserialize(TagDeserializer(tag))
 }
 
-impl IntoDeserializer<'_, Error> for NbtTag {
+#[derive(Debug)]
+pub struct TagDeserializer(pub NbtTag);
+
+impl IntoDeserializer<'_, Error> for TagDeserializer {
     type Deserializer = Self;
 
     fn into_deserializer(self) -> Self {
@@ -24,20 +27,20 @@ impl IntoDeserializer<'_, Error> for NbtTag {
 macro_rules! numeric_read {
     ($name:ident, $visit:ident, $target:ty, $float:path, $double:path) => {
         fn $name<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-            match self {
+            match self.0 {
                 NbtTag::Byte(v) => visitor.$visit(v as $target),
                 NbtTag::Short(v) => visitor.$visit(v as $target),
                 NbtTag::Int(v) => visitor.$visit(v as $target),
                 NbtTag::Long(v) => visitor.$visit(v as $target),
                 NbtTag::Float(v) => visitor.$visit($float(v) as $target),
                 NbtTag::Double(v) => visitor.$visit($double(v) as $target),
-                other => other.deserialize_any(visitor),
+                other => TagDeserializer(other).deserialize_any(visitor),
             }
         }
     };
 }
 
-impl<'de> de::Deserializer<'de> for NbtTag {
+impl<'de> de::Deserializer<'de> for TagDeserializer {
     type Error = Error;
 
     forward_to_deserialize_any! {
@@ -45,7 +48,7 @@ impl<'de> de::Deserializer<'de> for NbtTag {
     }
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::End => Err(Error::SerdeError(
                 "cannot deserialize a value from TAG_End".to_string(),
             )),
@@ -57,30 +60,36 @@ impl<'de> de::Deserializer<'de> for NbtTag {
             NbtTag::Double(v) => visitor.visit_f64(v),
             NbtTag::String(v) => visitor.visit_string(v),
             NbtTag::ByteArray(v) => visitor.visit_seq(SeqDeserializer::new(
-                v.into_vec().into_iter().map(|b| NbtTag::Byte(b as i8)),
+                v.into_vec()
+                    .into_iter()
+                    .map(|b| TagDeserializer(NbtTag::Byte(b as i8))),
             )),
-            NbtTag::IntArray(v) => {
-                visitor.visit_seq(SeqDeserializer::new(v.into_iter().map(NbtTag::Int)))
+            NbtTag::IntArray(v) => visitor.visit_seq(SeqDeserializer::new(
+                v.into_iter().map(|v| TagDeserializer(NbtTag::Int(v))),
+            )),
+            NbtTag::LongArray(v) => visitor.visit_seq(SeqDeserializer::new(
+                v.into_iter().map(|v| TagDeserializer(NbtTag::Long(v))),
+            )),
+            NbtTag::List(v) => {
+                visitor.visit_seq(SeqDeserializer::new(v.into_iter().map(TagDeserializer)))
             }
-            NbtTag::LongArray(v) => {
-                visitor.visit_seq(SeqDeserializer::new(v.into_iter().map(NbtTag::Long)))
-            }
-            NbtTag::List(v) => visitor.visit_seq(SeqDeserializer::new(v.into_iter())),
-            NbtTag::Compound(v) => {
-                visitor.visit_map(MapDeserializer::new(v.child_tags.into_iter()))
-            }
+            NbtTag::Compound(v) => visitor.visit_map(MapDeserializer::new(
+                v.child_tags
+                    .into_iter()
+                    .map(|(key, tag)| (key, TagDeserializer(tag))),
+            )),
         }
     }
 
     fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::Byte(v) => visitor.visit_bool(v != 0),
             NbtTag::Short(v) => visitor.visit_bool(v != 0),
             NbtTag::Int(v) => visitor.visit_bool(v != 0),
             NbtTag::Long(v) => visitor.visit_bool(v != 0),
             NbtTag::Float(v) => visitor.visit_bool(v != 0.0),
             NbtTag::Double(v) => visitor.visit_bool(v != 0.0),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
@@ -92,35 +101,35 @@ impl<'de> de::Deserializer<'de> for NbtTag {
     numeric_read!(deserialize_f64, visit_f64, f64, identity, identity);
 
     fn deserialize_u8<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::Byte(v) => visitor.visit_u8(v as u8),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
     fn deserialize_u16<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::Short(v) => visitor.visit_u16(v as u16),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
     fn deserialize_u32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::Int(v) => visitor.visit_u32(v as u32),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
     fn deserialize_u64<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::Long(v) => visitor.visit_u64(v as u64),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
     fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::ByteArray(v) => visitor.visit_bytes(&v),
             NbtTag::IntArray(v) => {
                 visitor.visit_byte_buf(v.into_iter().flat_map(i32::to_be_bytes).collect())
@@ -128,7 +137,7 @@ impl<'de> de::Deserializer<'de> for NbtTag {
             NbtTag::LongArray(v) => {
                 visitor.visit_byte_buf(v.into_iter().flat_map(i64::to_be_bytes).collect())
             }
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
@@ -137,16 +146,16 @@ impl<'de> de::Deserializer<'de> for NbtTag {
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::End => visitor.visit_none(),
-            other => visitor.visit_some(other),
+            other => visitor.visit_some(TagDeserializer(other)),
         }
     }
 
     fn deserialize_unit<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::End => visitor.visit_unit(),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
@@ -155,13 +164,16 @@ impl<'de> de::Deserializer<'de> for NbtTag {
         name: &'static str,
         visitor: V,
     ) -> Result<V::Value> {
-        let variant = match (name, &self) {
+        let variant = match (name, &self.0) {
             (NBT_ARRAY_TAG, NbtTag::ByteArray(_)) => NBT_BYTE_ARRAY_TAG,
             (NBT_ARRAY_TAG, NbtTag::IntArray(_)) => NBT_INT_ARRAY_TAG,
             (NBT_ARRAY_TAG, NbtTag::LongArray(_)) => NBT_LONG_ARRAY_TAG,
             _ => return visitor.visit_newtype_struct(self),
         };
-        visitor.visit_enum(ArrayAccess { tag: self, variant })
+        visitor.visit_enum(ArrayAccess {
+            tag: self.0,
+            variant,
+        })
     }
 
     fn deserialize_enum<V: Visitor<'de>>(
@@ -170,9 +182,9 @@ impl<'de> de::Deserializer<'de> for NbtTag {
         _variants: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value> {
-        match self {
+        match self.0 {
             NbtTag::String(variant) => visitor.visit_enum(variant.into_deserializer()),
-            other => other.deserialize_any(visitor),
+            other => TagDeserializer(other).deserialize_any(visitor),
         }
     }
 
@@ -208,7 +220,7 @@ impl<'de> de::VariantAccess<'de> for ArrayAccess {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value> {
-        seed.deserialize(self.tag)
+        seed.deserialize(TagDeserializer(self.tag))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _visitor: V) -> Result<V::Value> {
@@ -231,8 +243,7 @@ mod test {
     use serde::{Deserialize, Serialize};
 
     use super::from_tag;
-    use crate::compound::NbtCompound;
-    use crate::tag::NbtTag;
+    use crate::nbt_tag::{NbtCompound, NbtTag};
     use crate::{nbt_byte_array, nbt_int_array, nbt_long_array, to_nbt_compound};
 
     #[derive(Serialize, Deserialize, PartialEq, Debug)]

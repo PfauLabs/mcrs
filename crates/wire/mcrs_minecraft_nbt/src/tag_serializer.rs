@@ -1,5 +1,4 @@
-use crate::compound::NbtCompound;
-use crate::tag::NbtTag;
+use crate::nbt_tag::{NbtCompound, NbtTag};
 use crate::{Error, NBT_ARRAY_TAG, NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 use serde::ser::Impossible;
 use serde::{Serialize, ser};
