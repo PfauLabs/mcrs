@@ -135,8 +135,31 @@ The maintainer decided these points.
    `ResolveError`. The impls for `Text`, `Style` and `ClickEvent` go to the files of those types
    in `mcrs_minecraft_text`.
 
-The author proposes the rest of this RFD. This includes the second half of step 1, which
-determination 4 does not cover: the move of `FromWire` and its three companion items.
+The second determination of 2026-12-06 settles open questions 1, 2, 3 and 5. It defers open
+question 4.
+
+5. **Determinations 3 and 4 stand.**
+6. **The builder comes first.** The redesign of the store (`Arc`, `dyn Codec`, `dyn Any`) is later
+   work, in its own RFD. The builder adds no new use of these, and no public signature of the
+   builder names one. This settles open question 2.
+7. **`FromWire`, `WireNames`, `BlockStates` and `WireId` go to `mcrs_minecraft_wire`.** They are
+   a concept of the wire layer, and that crate is in the wire layer.
+   - `mcrs_minecraft_resource` is base vocabulary. It has no wire concept, and it gets none.
+   - `Resolve`, `Resolver`, `Namer` and `ResolveError` go to `mcrs_minecraft_resource`, as
+     determination 4 says.
+   - `mcrs_minecraft_text` may depend on `mcrs_minecraft_wire`: it does today. The wire crate
+     depends on `mcrs_minecraft_resource` and on no other crate of this workspace but its own
+     macro crate and `mcrs_voxel`. So the move makes no cycle.
+
+   This settles open question 3.
+8. **A tag that the input gives two times keeps the behaviour of today.** The later tag takes the
+   name. A refactor keeps behaviour, so `build` adds no check for it. This settles open
+   question 5.
+9. **The source of the declaration list belongs to RFD 19.** This RFD needs only that
+   `mcrs_minecraft_game_registries` names no input crate. This settles open question 1.
+   Open question 4 waits for migration step 5.
+
+The author proposes the rest of this RFD.
 
 ## Proposal
 
@@ -152,49 +175,58 @@ determination 4 does not cover: the move of `FromWire` and its three companion i
   `Registered` are in the crate today.
 
 **Determination 4 alone does not remove the edge.** `src/text.rs` also holds three impls of
-`FromWire`. While `FromWire` is in layer 4, those impls must stay in
-`mcrs_minecraft_registries`, and the crate must name the text crate. So the step has two halves.
+`FromWire`. While `FromWire` is in `mcrs_minecraft_registries`, those impls must stay there, and
+the crate must name the text crate. So the step has two halves. Determination 7 settles the
+second half.
 
-*Decided half.*
+*First half: resolution, in `mcrs_minecraft_resource`.*
 
 - `Resolve`, `Resolver`, `Namer` and `ResolveError` move to a new file `resolve.rs` of
   `mcrs_minecraft_resource`.
 - The impls of `Resolve` for `Id<R>`, `Option`, `Vec`, `BTreeMap`, `[T; N]` and `Box` move with
   the trait.
-- The impls for `Bounded` and `CompactList` (`refs.rs:454`, `:466`) move to the files of those
-  types in `mcrs_minecraft_core`.
+- `Bounded` is a type of `mcrs_minecraft_wire`. So the impls of `Resolve` and `FromWire` for it go
+  to `bounded.rs` of that crate. The impls for `CompactList` go to `codec.rs` and `wire.rs` of
+  `mcrs_minecraft_core`.
 - The impls for `IdSet` and `Ref` stay in `mcrs_minecraft_registries`, the crate of those types.
-- The three impls of `src/text.rs` move to `text.rs`, `style.rs` and `click_event.rs` of the text
-  crate. The two `TextMap` adapters move to `text_types.rs`, beside `TextMap`.
+- The three impls of `Resolve` in `src/text.rs` move to `text.rs`, `style.rs` and
+  `click_event.rs` of the text crate. The two `TextMap` adapters move to `text_types.rs`, beside
+  `TextMap`.
 - `MissingRef` becomes a public struct of `resolve.rs`, with `ResolveError::missing` and
   `ResolveError::missing_ref`. The absent reference is then data that a caller can match on.
 - `ResolveError::json` names `JsonError` of the data pack crate. It becomes a private function of
   `declaration.rs`, written with `ResolveError::new` and `ResolveError::at`.
 
-*Proposed half.*
+*Second half: wire names, in `mcrs_minecraft_wire`, under its feature `resource`.*
 
-- `FromWire`, `WireNames` and `BlockStates` move to a new file `from_wire.rs` of
-  `mcrs_minecraft_resource`. The macro `wire_as_named!` moves with them.
-- The macro `resolve_as_is!` (`refs.rs:493`) writes an impl of `Resolve` and an impl of
-  `FromWire`. So it moves in this half, to the crate that holds both traits.
-- `WireId` moves to `id.rs`, beside `Id`. The impl `FromWire for Id<R>` needs it there.
-- The codec of `WireId` moves to `src/impls/resource.rs` of `mcrs_minecraft_wire`, under the
-  feature `resource`. `encode_registry_id` and `decode_registry_id` stay where they are.
-- The impls of `FromWire` for `Bounded` and `CompactList` (`wire.rs:213`, `:225`) move to
-  `mcrs_minecraft_core`.
+- `FromWire`, `WireNames` and `BlockStates` move to a new file `from_wire.rs`. The macro
+  `wire_as_named!` moves with them. It names `Resolve` and `ResolveError` through a hidden path
+  of the wire crate.
+- The impls of `FromWire` for `Id<R>`, `Option`, `Vec`, `[T; N]` and `Box`
+  move with the trait.
+- `WireId` moves to a new file `wire_id.rs`, with its `Encode` and `Decode` impls and the impl of
+  `From<Id<R>>`.
+- `encode_registry_id` and `decode_registry_id` move to a new file `registry_id.rs`. The codec of
+  `WireId` calls them, and `mcrs_minecraft_static_registry` depends on the wire crate, so they
+  cannot stay there. `mcrs_minecraft_static_registry` re-exports both names.
+- The macro `resolve_as_is!` stays in `mcrs_minecraft_registries`. It writes an impl of `Resolve`
+  and an impl of `FromWire`, and that crate re-exports both traits. Each user of the macro is
+  above that crate.
 - The impls for `IdSet` and `Ref`, the marker `Wire`, `WireSet` and the holder codec stay in
-  `wire.rs`.
-- The text crate calls `mcrs_minecraft_resource::wire_as_named!` for its three types.
-- The manifests of `mcrs_minecraft_text` and `mcrs_minecraft_registries` enable the feature
-  `resource` of `mcrs_minecraft_wire`. Each one names the dependency with no feature today.
+  `wire.rs` of `mcrs_minecraft_registries`.
+- The text crate calls `mcrs_minecraft_wire::wire_as_named!` for its three types.
+- The manifests of `mcrs_minecraft_text`, `mcrs_minecraft_core` and `mcrs_minecraft_registries`
+  enable the feature `resource` of `mcrs_minecraft_wire`.
 
 *Paths.* `mcrs_minecraft_registries` re-exports each moved name from `lib.rs`, as it re-exports
-`StaticEntry` today (`lib.rs:32`). The derive macros keep the paths that they emit. So no crate
-above `mcrs_minecraft_registries` changes in this step.
+`StaticEntry` today (`lib.rs:32`). This includes `wire_as_named!`. The derive macros keep the
+paths that they emit. So no crate above `mcrs_minecraft_registries` changes in this step.
 
 *Result.* `src/text.rs` is deleted, and the manifest drops `mcrs_minecraft_text`.
-`mcrs_minecraft_registries` holds 16 entries. `mcrs_minecraft_resource` holds 8. The text crate
-gains no entry and no dependency. 36 crates build without the text tree.
+`mcrs_minecraft_registries` holds 16 entries. `mcrs_minecraft_resource` holds 7 and
+`mcrs_minecraft_wire` holds 15. The text crate gains no entry and no dependency but the feature
+`resource` of the wire crate. A crate that depends on `mcrs_minecraft_registries` and on
+nothing else that depends on the text crate builds without the text tree.
 
 ### The builder
 
@@ -284,7 +316,7 @@ a table.
 | 5 | The id of an entry is its position: fixed names first, then the order of the input | `build`. The input owns only its order. |
 | 6 | A data registry that the input carries holds one value for each name. An entry with a message in place of its source is a finding with that message. | `build` |
 | 7 | A member of a tag is below the entry count of its registry | `build` |
-| 8 | A tag name occurs one time in its registry | `build`. This check is new (open question 5). |
+| 8 | The later tag of one name takes the name, as today | `build`. The build adds no check (determination 8). |
 | 9 | A reference resolves in the same stage or in an earlier stage | `build` |
 | 10 | The rule "not empty" and each validator hold, by the `Coverage` of the input | `build` |
 | 11 | The order of the registries is the order of the declarations | `build` |
@@ -328,13 +360,14 @@ input crate.
 - `declarations` returns `RegistryLoadError` today. That type moves to the load crate. So
   `declarations` gets its own error, `DeclarationError`, in `mcrs_minecraft_game_registries`. A
   caller converts it. This RFD does not decide who gives the list to the engine plugin and to
-`mcrs_minecraft_client_world`. That is the subject of RFD 19 (open question 1).
+`mcrs_minecraft_client_world`. RFD 19 owns it, as determination 9 says.
 
 ### Crate map
 
 | Crate | Layer and directory | Content | Entries |
 |-|-|-|-|
-| `mcrs_minecraft_resource` | 1, `crates/base/vocab` | adds `resolve.rs`, `from_wire.rs`, `WireId`, and a path-first order of `ResourceLocation` | 8 |
+| `mcrs_minecraft_resource` | 1, `crates/base/vocab` | adds `resolve.rs`, and a path-first order of `ResourceLocation` | 7 |
+| `mcrs_minecraft_wire` | 2, `crates/wire` | adds `from_wire.rs`, `wire_id.rs` and `registry_id.rs` | 15 |
 | `mcrs_minecraft_registries` | 4, `crates/data/registry` | the store, the declarations, the diagnostics, the builder, the network snapshot | 15 |
 | `mcrs_minecraft_registry_load` (new) | 4, `crates/data/registry` | the data pack input | 6 |
 | `mcrs_minecraft_registry_receive` (new) | 4, `crates/data/registry` | the network input | 2 |
@@ -427,19 +460,18 @@ and the moved `ContentPaths`, `Received`, `ReceivedTags`, `RegistryAdditions` an
 The store keeps its `Arc`, `dyn Codec` and `dyn Any` (section "The rules that the store breaks
 today"). The builder adds no such use, and no public signature of the builder names one. The two
 public signatures that name one today end with `load` and `receive`. This RFD asks for no
-allowance for the store. Its design is a defect that a separate RFD corrects (open question 2).
+allowance for the store. Its design is a defect that a separate RFD corrects (determination 6).
 
 ## Migration
 
 Each step is one pull request. Each step deletes the path that it replaces.
 
-1. **Step 1.** The moves of section "Step 1". Check: `<inverse>` of `mcrs_minecraft_text` gives
-   113 crates, and `mcrs_minecraft_registries` is not one of them. The proposed half needs the
-   answer to open question 3. The crate holds 16 entries after this step.
+1. **Step 1.** The moves of section "Step 1". Check: `<inverse>` of `mcrs_minecraft_text` does not
+   list `mcrs_minecraft_registries`. The crate holds 16 entries after this step.
 2. **The builder, inside the crate.** `RegistriesBuilder`, `RegistryInput`, `Origin` and the
    other types of section "The builder". `load`, `reload` and `receive` stay as three thin
    functions, and each one implements the trait. The numbering of tags moves into `build`.
-   - This step is not a `refactor`. It adds invariants 8 and 12, and it changes three accessors.
+   - This step is not a `refactor`. It adds invariant 12, and it changes three accessors.
    - The tests that call `origin`, `stack` or `known_packs` change with it:
      `data_pack_stack.rs` and `loaded_registries.rs` of `mcrs_minecraft_game_registries`,
      `timeline_pipeline.rs` and `loaded_registries.rs` of `mcrs_minecraft_engine_registries`, and
@@ -489,41 +521,26 @@ feature reaches the two input crates through optional dependencies.
 - **Deletion of `reload`.** It has no production caller. It stays, as `RegistriesBuilder::reload`,
   because this RFD moves constructors and removes none.
 
-## Open questions
+## Settled questions
 
 1. **Who gives the declaration list to the engine plugin and to `mcrs_minecraft_client_world`?**
-   The list needs the bytes of the registry report of the data pack, so the host cannot give a
-   finished list before the source is read. Proposed: the host gives one `fn` pointer that makes
-   the list from those bytes. The vanilla plugin group `mcrs_minecraft_server` gives it to the
-   engine plugin, and the application `mcrs_minecraft_client` gives it to
-   `mcrs_minecraft_client_world`. RFD 19 owns this question. This RFD needs only that
-   `mcrs_minecraft_game_registries` names no input crate.
-2. **Does the redesign of the store come before the builder?** The store uses `Arc`, `dyn` and
-   `Any`. The builder is new code over that store. Proposed: the builder first, with no new use
-   and none in a public signature; then a separate RFD for the store. The other order makes this
-   RFD wait for a design that does not exist.
-3. **The home of `FromWire`, `WireNames`, `BlockStates` and `WireId`.**
-   - `mcrs_minecraft_resource` (proposed): no new crate; the named form, the id form and the wire
-     form of one reference are in one place. Cost: the base vocabulary gets a trait about block
-     states, and the codec of `WireId` is in a second crate.
-   - A new crate in `crates/wire` that depends on `mcrs_minecraft_resource` and
-     `mcrs_minecraft_wire`: the codec stays beside `WireId`. The crate has a dependency of its
-     own, and `mcrs_minecraft_text` is its witness against `mcrs_minecraft_registries`. Cost: one
-     crate for three traits and one type. `resolve_as_is!` and `wire_as_named!` then live in that
-     crate, and `mcrs_minecraft_text` and `mcrs_minecraft_core` gain a dependency on it.
-     `crates/wire` holds 13 entries today.
-   - `mcrs_minecraft_core` is not an option. It holds 18 entries.
-4. **The shape of step 5.** Two parts are open.
+   Settled by RFD 19 (determination 9).
+2. **Does the redesign of the store come before the builder?** No. The builder comes first, with
+   no new use of `Arc`, `dyn` and `Any` (determination 6).
+3. **The home of `FromWire`, `WireNames`, `BlockStates` and `WireId`.** The existing crate
+   `mcrs_minecraft_wire` (determination 7). No new crate is necessary.
+5. **A tag that the input gives two times.** The later tag takes the name, as today
+   (determination 8).
+
+## Open questions
+
+4. **The shape of step 5.** Deferred to step 5. Two parts are open.
    - The JSON reader. The model decodes the JSON bytes of an entry, because only the declaration
      knows the value type. `read_json` is in the data pack crate. Which lower crate holds it?
    - The pack diagnostic. `Diagnostic::Pack` is a variant of a public enum, and
      `Diagnostic::level` returns a type of the data pack crate. Proposed: the load crate returns
      its own diagnostic that holds a pack diagnostic or a registry diagnostic, and `level` moves
      to it.
-5. **A tag that the input gives two times.** Today the later tag takes the name, and both keep a
-   number. Invariant 8 makes it a finding that fails the build. For the loader the case cannot
-   occur. For the receive it is a change of behaviour. Does a specification state the result?
-   If none does, the builder keeps the behaviour of today until one does.
 
 ## What would reopen this
 
