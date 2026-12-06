@@ -14,7 +14,30 @@ const SWAMP_SKELETON_WEIGHT: u16 = 70;
 
 fn sky_color(temperature: f32) -> i32 {
     let temp = (temperature / 3.0).clamp(-1.0, 1.0);
-    mcrs_minecraft_numeric::hsv_to_rgb(0.62222224 - temp * 0.05, 0.5 + temp * 0.1, 1.0)
+    hsv_to_rgb(0.62222224 - temp * 0.05, 0.5 + temp * 0.1, 1.0)
+}
+
+fn hsv_to_rgb(hue: f32, saturation: f32, value: f32) -> i32 {
+    let sextant_position = hue * 6.0;
+    let sextant = sextant_position as i32 % 6;
+    let fraction = sextant_position - sextant as f32;
+    let low = value * (1.0 - saturation);
+    let falling = value * (1.0 - fraction * saturation);
+    let rising = value * (1.0 - (1.0 - fraction) * saturation);
+    let [red, green, blue] = match sextant {
+        0 => [value, rising, low],
+        1 => [falling, value, low],
+        2 => [low, value, rising],
+        3 => [low, falling, value],
+        4 => [rising, low, value],
+        5 => [value, low, falling],
+        _ => return 0,
+    };
+    channel(red) << 16 | channel(green) << 8 | channel(blue)
+}
+
+fn channel(component: f32) -> i32 {
+    ((component * 255.0) as i32).clamp(0, 255)
 }
 
 fn climate(temperature: f32, downfall: f32) -> Draft {
@@ -736,4 +759,36 @@ pub fn deep_dark() -> Draft {
     cave_plains_vegetation(&mut g);
     sculk(&mut g);
     base_biome(0.8, 0.4, Mobs::none(), g).music(sound_event_keys::MUSIC_OVERWORLD_DEEP_DARK)
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_fixtures::fixture;
+    use serde::Deserialize;
+
+    use super::*;
+
+    #[derive(Deserialize)]
+    struct Artefact {
+        hsv_to_rgb: Vec<[String; 4]>,
+    }
+
+    #[test]
+    fn colours_match_the_artefact() {
+        let artefact: Artefact = serde_json::from_str(&fixture("numeric").text()).unwrap();
+        assert!(
+            !artefact.hsv_to_rgb.is_empty(),
+            "the section hsv_to_rgb has rows"
+        );
+        for [hue, saturation, value, expected] in &artefact.hsv_to_rgb {
+            let [hue, saturation, value] = [hue, saturation, value]
+                .map(|hex| f32::from_bits(u32::from_str_radix(hex, 16).unwrap()));
+            let expected: i32 = expected.parse().unwrap();
+            assert_eq!(
+                hsv_to_rgb(hue, saturation, value),
+                expected,
+                "{hue} {saturation} {value}"
+            );
+        }
+    }
 }

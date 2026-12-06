@@ -1286,7 +1286,7 @@ impl Descent<'_> {
             upper
         };
 
-        let top_y = numeric::floor_to_i32(upper / cell_height as f32).wrapping_mul(cell_height);
+        let top_y = ((upper / cell_height as f32).floor() as i32).wrapping_mul(cell_height);
         if top_y <= lower_bound {
             return lower_bound as f32;
         }

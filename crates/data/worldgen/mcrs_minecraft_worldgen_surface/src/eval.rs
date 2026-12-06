@@ -10,7 +10,7 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_noise::stack::ColumnScratch;
-use mcrs_minecraft_numeric::{floor_to_i32, remap};
+use mcrs_minecraft_numeric::remap;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::CHUNK_SURFACE_LEVEL;
@@ -1145,7 +1145,7 @@ where
                 IVec3::new(self.block_x, 0, self.block_z),
             ),
         };
-        self.min_surface_level = floor_to_i32(level) + self.surface_depth - 8;
+        self.min_surface_level = level.floor() as i32 + self.surface_depth - 8;
         self.min_surface_level
     }
 

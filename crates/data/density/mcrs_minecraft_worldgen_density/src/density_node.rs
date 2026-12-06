@@ -36,8 +36,8 @@ impl UnaryOp {
                 let c = numeric::clamp_f32(v, -1.0, 1.0);
                 c / 2.0 - (c * c * c) / 24.0
             }
-            UnaryOp::Log => numeric::ln_f32(v),
-            UnaryOp::Sign => numeric::sign_f32(v),
+            UnaryOp::Log => jmath::ln_f32(v),
+            UnaryOp::Sign => jmath::sign_f32(v),
         }
     }
 }

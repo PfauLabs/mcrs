@@ -2,11 +2,11 @@ use std::fmt;
 use std::str::FromStr;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_numeric::{lerp, lerp_i32};
+use mcrs_minecraft_numeric::lerp;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
-use crate::attribute_value::{AttributeValue, Interpolation, channels, read_float};
+use crate::attribute_value::{AttributeValue, Interpolation, channels, lerp_i32, read_float};
 use crate::kind::AttributeType;
 use crate::mob_spawns::MobSpawnSettings;
 

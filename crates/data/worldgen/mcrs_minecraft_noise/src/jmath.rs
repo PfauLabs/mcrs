@@ -40,9 +40,67 @@ pub fn sampler_lerp(alpha: f32, first: f32, second: f32) -> f32 {
     }
 }
 
+#[inline]
+#[must_use]
+pub fn sign_f32(x: f32) -> f32 {
+    if x.is_nan() || x == 0.0 {
+        x
+    } else if x > 0.0 {
+        1.0
+    } else {
+        -1.0
+    }
+}
+
+#[inline]
+#[must_use]
+pub fn ln_f32(x: f32) -> f32 {
+    f64::from(x).ln() as f32
+}
+
 #[cfg(test)]
 mod tests {
+    use mcrs_minecraft_fixtures::fixture;
+    use serde::Deserialize;
+
     use super::*;
+
+    #[derive(Deserialize)]
+    struct Artefact {
+        min_max_signum: Vec<[String; 5]>,
+        log_pow: Vec<[String; 4]>,
+    }
+
+    fn bits(hex: &str) -> u32 {
+        u32::from_str_radix(hex, 16).unwrap()
+    }
+
+    fn same(actual: f32, expected: &str) -> bool {
+        let expected = f32::from_bits(bits(expected));
+        actual.to_bits() == expected.to_bits() || (actual.is_nan() && expected.is_nan())
+    }
+
+    #[test]
+    fn sign_and_logarithm_match_the_artefact() {
+        let artefact: Artefact = serde_json::from_str(&fixture("numeric").text()).unwrap();
+        assert!(
+            !artefact.min_max_signum.is_empty(),
+            "the section min_max_signum has rows"
+        );
+        assert!(!artefact.log_pow.is_empty(), "the section log_pow has rows");
+        for [x, _, _, _, expected] in &artefact.min_max_signum {
+            assert!(
+                same(sign_f32(f32::from_bits(bits(x))), expected),
+                "sign of {x}"
+            );
+        }
+        for [x, _, expected, _] in &artefact.log_pow {
+            assert!(
+                same(ln_f32(f32::from_bits(bits(x))), expected),
+                "logarithm of {x}"
+            );
+        }
+    }
 
     #[test]
     fn min_max_follow_the_volume_path_not_math_min() {

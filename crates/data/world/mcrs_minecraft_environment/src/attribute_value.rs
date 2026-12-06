@@ -1,6 +1,6 @@
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_numeric::{lerp, lerp_i32, wrap_degrees};
+use mcrs_minecraft_numeric::{lerp, wrap_degrees};
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
 use serde::de::DeserializeOwned;
@@ -257,6 +257,11 @@ pub(crate) fn channels<const N: usize>(t: f32, a: [f32; N], b: [f32; N]) -> [f32
     out
 }
 
+pub(crate) fn lerp_i32(factor: f32, start: i32, end: i32) -> i32 {
+    let product = factor * end.wrapping_sub(start) as f32;
+    start.wrapping_add(product.floor() as i32)
+}
+
 fn degrees(t: f32, a: f32, b: f32) -> f32 {
     let delta = wrap_degrees(b - a);
     if delta.abs() >= 90.0 {
@@ -305,6 +310,37 @@ impl Serialize for AttributeValue {
             AttributeValue::AmbientSounds(value) => value.serialize(serializer),
             AttributeValue::MobSpawnSettings(value) => value.serialize(serializer),
             AttributeValue::AmbientParticles(value) => value.serialize(serializer),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_fixtures::fixture;
+    use serde::Deserialize;
+
+    use super::*;
+
+    #[derive(Deserialize)]
+    struct Artefact {
+        lerp_int: Vec<[String; 4]>,
+    }
+
+    #[test]
+    fn integer_interpolation_matches_the_artefact() {
+        let artefact: Artefact = serde_json::from_str(&fixture("numeric").text()).unwrap();
+        assert!(
+            !artefact.lerp_int.is_empty(),
+            "the section lerp_int has rows"
+        );
+        for [factor, start, end, expected] in &artefact.lerp_int {
+            let factor = f32::from_bits(u32::from_str_radix(factor, 16).unwrap());
+            let [start, end, expected] = [start, end, expected].map(|text| text.parse().unwrap());
+            assert_eq!(
+                lerp_i32(factor, start, end),
+                expected,
+                "{factor} {start} {end}"
+            );
         }
     }
 }

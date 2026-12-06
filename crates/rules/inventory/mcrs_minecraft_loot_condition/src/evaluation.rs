@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_environment::AttributeValue;
 use mcrs_minecraft_numeric::{
-    ceil_to_i32, cos_nearest, floor_div, floor_mod, max_f32, min_f32, pow_f32, sin_nearest,
+    cos_nearest, floor_div, floor_mod, max_f32, min_f32, pow_f32, sin_nearest,
 };
 use mcrs_minecraft_predicate::{
     BakedDamageSourcePredicate, ItemSubject, PredicateScratch, PredicateTables,
@@ -504,7 +504,7 @@ fn float_unary(op: FloatUnary, a: f32) -> f32 {
         FloatUnary::Abs => a.abs(),
         FloatUnary::Negate => -a,
         FloatUnary::Floor => a.floor(),
-        FloatUnary::Ceil => ceil_to_i32(a) as f32,
+        FloatUnary::Ceil => a.ceil() as i32 as f32,
         FloatUnary::Round => (f64::from(a) + 0.5).floor() as i32 as f32,
         FloatUnary::Truncate => {
             if a > 0.0 {

@@ -1,5 +1,3 @@
-use mcrs_minecraft_numeric as numeric;
-
 use crate::jmath;
 
 #[derive(Clone, Copy, Debug)]
@@ -192,7 +190,7 @@ impl Interval {
         if self.is_nai() {
             Self::NAI
         } else if self.min == self.max {
-            Self::exact(numeric::sign_f32(self.min))
+            Self::exact(jmath::sign_f32(self.min))
         } else if !self.contains(0.0) {
             Self::exact(if self.min > 0.0 { 1.0 } else { -1.0 })
         } else if self.min == 0.0 {
@@ -209,7 +207,7 @@ impl Interval {
             return Self::NAI;
         }
         self.pointwise_max(Self::exact(0.0))
-            .map_monotonic(numeric::ln_f32)
+            .map_monotonic(jmath::ln_f32)
     }
 
     #[inline]

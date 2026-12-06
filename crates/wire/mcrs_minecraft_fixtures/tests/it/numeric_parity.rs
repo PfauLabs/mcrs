@@ -18,13 +18,11 @@ struct Artefact {
     clamp: Rows,
     log_pow: Rows,
     lerp: Lerp,
-    lerp_int: Rows,
     map: Map,
     wrap_degrees: Rows,
     sin_cos: Rows,
     inverse_sqrt_estimate: Rows,
     atan2: Rows,
-    hsv_to_rgb: Rows,
 }
 
 #[derive(Deserialize)]
@@ -102,9 +100,9 @@ fn sine_tables_match_the_artefact() {
 fn conversions_match_the_artefact() {
     check("floor", &ARTEFACT.floor, |row| {
         let x = f32_of(&row[0]);
-        numeric::floor_to_i32(x) == i32_of(&row[1])
-            && numeric::ceil_to_i32(x) == i32_of(&row[2])
-            && numeric::truncate_to_i32(x) == i32_of(&row[3])
+        x.floor() as i32 == i32_of(&row[1])
+            && x.ceil() as i32 == i32_of(&row[2])
+            && x as i32 == i32_of(&row[3])
     });
     check("floor_div_mod", &ARTEFACT.floor_div_mod, |row| {
         let (a, b) = (i32_of(&row[0]), i32_of(&row[1]));
@@ -116,9 +114,7 @@ fn conversions_match_the_artefact() {
 fn comparisons_match_the_artefact() {
     check("min_max_signum", &ARTEFACT.min_max_signum, |row| {
         let (a, b) = (f32_of(&row[0]), f32_of(&row[1]));
-        same_f32(numeric::min_f32(a, b), &row[2])
-            && same_f32(numeric::max_f32(a, b), &row[3])
-            && same_f32(numeric::sign_f32(a), &row[4])
+        same_f32(numeric::min_f32(a, b), &row[2]) && same_f32(numeric::max_f32(a, b), &row[3])
     });
     check("clamp", &ARTEFACT.clamp, |row| {
         let [value, low, high] = [&row[0], &row[1], &row[2]].map(|hex| f32_of(hex));
@@ -127,10 +123,10 @@ fn comparisons_match_the_artefact() {
 }
 
 #[test]
-fn logarithm_and_power_match_the_artefact() {
+fn power_matches_the_artefact() {
     check("log_pow", &ARTEFACT.log_pow, |row| {
         let (a, b) = (f32_of(&row[0]), f32_of(&row[1]));
-        same_f32(numeric::ln_f32(a), &row[2]) && same_f32(numeric::pow_f32(a, b), &row[3])
+        same_f32(numeric::pow_f32(a, b), &row[3])
     });
 }
 
@@ -143,9 +139,6 @@ fn interpolations_match_the_artefact() {
     check("lerp.f64", &ARTEFACT.lerp.f64, |row| {
         let [t, start, end] = [&row[0], &row[1], &row[2]].map(|hex| f64_of(hex));
         same_f64(numeric::lerp(t, start, end), &row[3])
-    });
-    check("lerp_int", &ARTEFACT.lerp_int, |row| {
-        numeric::lerp_i32(f32_of(&row[0]), i32_of(&row[1]), i32_of(&row[2])) == i32_of(&row[3])
     });
     let map = &ARTEFACT.map;
     check("map.clamped_f32", &map.clamped_f32, |row| {
@@ -182,13 +175,5 @@ fn arctangent_matches_the_artefact() {
     );
     check("atan2", &ARTEFACT.atan2, |row| {
         same_f64(numeric::atan2(f64_of(&row[0]), f64_of(&row[1])), &row[2])
-    });
-}
-
-#[test]
-fn colours_match_the_artefact() {
-    check("hsv_to_rgb", &ARTEFACT.hsv_to_rgb, |row| {
-        let [hue, saturation, value] = [&row[0], &row[1], &row[2]].map(|hex| f32_of(hex));
-        numeric::hsv_to_rgb(hue, saturation, value) == i32_of(&row[3])
     });
 }
