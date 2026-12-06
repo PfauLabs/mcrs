@@ -31,7 +31,6 @@ mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_block_entity.workspace = true
 mcrs_command_graph.workspace = true
 mcrs_command_reader.workspace = true
-mcrs_command_syntax.workspace = true
 mcrs_minecraft_biome = { workspace = true, optional = true }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_command.workspace = true

@@ -415,7 +415,7 @@ impl CommandInput {
             .node(parent)
             .map(mcrs_command_graph::Node::children)
             .unwrap_or_default();
-        let mut local = mcrs_command_syntax::recycle(mem::take(&mut self.local));
+        let mut local = Suggestion::recycle(mem::take(&mut self.local));
         let mut needs_server = false;
         let mut builder = SuggestionBuilder::new(truncated, start, &mut local);
         for child in children.iter().filter_map(|&child| cx.tree.node(child)) {
@@ -454,7 +454,7 @@ impl CommandInput {
             self.entries.fill(&list, |&key| Tooltip::Key(key));
             None
         };
-        self.local = mcrs_command_syntax::recycle(local);
+        self.local = Suggestion::recycle(local);
         if request.is_none() {
             self.finish(cx);
         }
@@ -605,7 +605,7 @@ impl CommandInput {
         }
         let truncated = input.get(..self.caret).unwrap_or_default();
         let start = truncated.rfind(is_separator).map_or(0, |index| index + 1);
-        let mut local = mcrs_command_syntax::recycle(mem::take(&mut self.local));
+        let mut local = Suggestion::recycle(mem::take(&mut self.local));
         let mut builder = SuggestionBuilder::new(truncated, start, &mut local);
         let names = cx
             .source
@@ -615,7 +615,7 @@ impl CommandInput {
         builder.suggest_matching(names, text_matches);
         let list = SuggestionList::build(truncated, &mut local);
         self.entries.fill(&list, |&key| Tooltip::Key(key));
-        self.local = mcrs_command_syntax::recycle(local);
+        self.local = Suggestion::recycle(local);
         self.ready = true;
     }
 

@@ -7868,7 +7868,6 @@ dependencies = [
  "bevy_math",
  "mcrs_command_graph",
  "mcrs_command_reader",
- "mcrs_command_syntax",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_block",

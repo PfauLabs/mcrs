@@ -9,5 +9,5 @@ mod suggest;
 pub use error::{ErrorKind, LibraryError, SyntaxError};
 pub use span::{SEPARATOR, Span, StringSpan};
 pub use suggest::{
-    Suggestion, SuggestionBuilder, SuggestionList, SuggestionText, recycle, starts_with_ignore_case,
+    Suggestion, SuggestionBuilder, SuggestionList, SuggestionText, starts_with_ignore_case,
 };

@@ -55,7 +55,7 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
     let scratch = &mut *scratch;
     let start = usize::from(text.starts_with('/'));
     let parse = scratch.parse.parse(graph, text, start, &source);
-    let mut suggestions = mcrs_command_syntax::recycle(std::mem::take(&mut scratch.suggestions));
+    let mut suggestions = Suggestion::recycle(std::mem::take(&mut scratch.suggestions));
     parse.suggest(graph, &source, &mut suggestions);
     let list = SuggestionList::build(text, &mut suggestions);
     let reply = mcrs_minecraft_command::suggestion_reply(text, &list);
@@ -78,5 +78,5 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
         *player,
         PacketPayload::CommandSuggestions(packet),
     ));
-    scratch.suggestions = mcrs_command_syntax::recycle(suggestions);
+    scratch.suggestions = Suggestion::recycle(suggestions);
 }

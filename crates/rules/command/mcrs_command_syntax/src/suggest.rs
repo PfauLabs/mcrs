@@ -52,6 +52,11 @@ impl<'t, T> Suggestion<'t, T> {
             tooltip,
         }
     }
+
+    #[must_use]
+    pub fn recycle<U>(buffer: Vec<Suggestion<'_, U>>) -> Vec<Self> {
+        buffer.into_iter().filter_map(|_| None).collect()
+    }
 }
 
 fn fold(chars: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
@@ -61,11 +66,6 @@ fn fold(chars: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
 pub fn starts_with_ignore_case(text: &str, prefix: &str) -> bool {
     let mut text = fold(text.chars());
     fold(prefix.chars()).all(|c| text.next() == Some(c))
-}
-
-#[must_use]
-pub fn recycle<T, U>(buffer: Vec<T>) -> Vec<U> {
-    buffer.into_iter().filter_map(|_| None).collect()
 }
 
 pub struct SuggestionBuilder<'t, 'o, T> {

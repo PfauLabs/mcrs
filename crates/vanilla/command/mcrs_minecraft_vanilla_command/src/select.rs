@@ -7,6 +7,10 @@ use mcrs_minecraft_command_argument_vanilla::{EntityArgument, SelectorKind, Targ
 use mcrs_minecraft_command_engine::{CommandFailure, Invocation, PlayerEntry};
 use mcrs_minecraft_engine_world::session::PlayerSession;
 
+fn recycle<T, U>(buffer: Vec<T>) -> Vec<U> {
+    buffer.into_iter().filter_map(|_| None).collect()
+}
+
 #[derive(Default)]
 pub(crate) struct SelectionBuffers {
     found: Vec<EntityView<'static>>,
@@ -17,13 +21,13 @@ pub(crate) struct SelectionBuffers {
 impl SelectionBuffers {
     pub(crate) fn with<'c, R>(&mut self, search: impl FnOnce(&mut Selection<'c>) -> R) -> R {
         let mut selection = Selection {
-            found: mcrs_command_syntax::recycle(core::mem::take(&mut self.found)),
-            candidates: mcrs_command_syntax::recycle(core::mem::take(&mut self.candidates)),
+            found: recycle(core::mem::take(&mut self.found)),
+            candidates: recycle(core::mem::take(&mut self.candidates)),
             picked: core::mem::take(&mut self.picked),
         };
         let result = search(&mut selection);
-        self.found = mcrs_command_syntax::recycle(selection.found);
-        self.candidates = mcrs_command_syntax::recycle(selection.candidates);
+        self.found = recycle(selection.found);
+        self.candidates = recycle(selection.candidates);
         self.picked = selection.picked;
         result
     }
@@ -121,7 +125,7 @@ fn select_if_present<'c>(
     }
     .filter(|me| dead.admits(me));
     let mut random = |bound: usize| rand::random_range(0..bound.max(1));
-    let mut candidates = mcrs_command_syntax::recycle(core::mem::take(&mut out.candidates));
+    let mut candidates = recycle(core::mem::take(&mut out.candidates));
     match selector.target {
         Target::Kind(SelectorKind::SelfEntity) => {}
         Target::Uuid(uuid) => {
@@ -149,7 +153,7 @@ fn select_if_present<'c>(
         }
     }
     candidates.retain(|candidate| dead.admits(candidate));
-    let mut picked = mcrs_command_syntax::recycle(core::mem::take(&mut out.picked));
+    let mut picked = recycle(core::mem::take(&mut out.picked));
     let selected = selector.select(
         &source,
         me.as_ref(),
@@ -159,7 +163,7 @@ fn select_if_present<'c>(
     );
     out.found.clear();
     out.found.extend(picked.iter().map(|&&candidate| candidate));
-    out.picked = mcrs_command_syntax::recycle(picked);
+    out.picked = recycle(picked);
     candidates.clear();
     out.candidates = candidates;
     selected.map_err(|error| CommandFailure(error.text(context.line())))?;
