@@ -58,6 +58,7 @@ impl<'a> DoneIntervals<'a> {
         }
     }
 
+    #[inline]
     pub(crate) fn get(&self, id: NodeId) -> Option<Interval> {
         self.memo.done(id, self.lifetimes, self.seeds)
     }
@@ -105,6 +106,7 @@ impl IntervalMemo {
         Some(done.get(target).unwrap_or(Interval::INFINITE))
     }
 
+    #[inline]
     fn walk(
         &mut self,
         stack: &mut Vec<NodeId>,
@@ -131,6 +133,7 @@ impl IntervalMemo {
         Some(())
     }
 
+    #[inline]
     fn done(&self, id: NodeId, lifetimes: &[Lifetime], seeds: SeedColumn<'_>) -> Option<Interval> {
         let since = match lifetimes.get(id as usize) {
             Some(Lifetime::Fixed(interval)) => return Some(*interval),
