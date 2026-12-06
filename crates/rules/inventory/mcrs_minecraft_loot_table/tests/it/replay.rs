@@ -13,7 +13,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionBaker, ConditionFile, FloatProvider, FloatProviderFile, IntProvider,
-    IntProviderFile, LootContext, LootInputs, NamedEntries, Tool,
+    IntProviderFile, LootContext, LootInputs, NamedEntries, Tool, bake_named_entries,
 };
 use mcrs_minecraft_loot_table::{
     LootIssue, LootScratch, LootTableFile, LootTables, add_loot_tables,
@@ -485,7 +485,7 @@ fn without_problems<T>(baker: &mut ConditionBaker, baked: T) -> Result<T, String
 }
 
 static ENTRIES: LazyLock<NamedEntries> = LazyLock::new(|| {
-    NamedEntries::bake(blocks(), loot_registries(), test_item_table())
+    bake_named_entries(blocks(), loot_registries(), test_item_table())
         .expect("the loot registries are declared")
         .0
 });

@@ -6,7 +6,7 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     ConditionBaker, ConditionProblem, ContextParam, FloatProvider, FloatProviderFile, IntProvider,
     IntProviderFile, LootContext, LootInputs, MemberKind, NamedEntries, NamedIssue,
-    add_loot_conditions, bounded,
+    add_loot_conditions, bake_named_entries, bounded,
 };
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::Random;
@@ -18,7 +18,7 @@ use crate::fixture::loot_registries;
 const SEED: u64 = 42;
 
 pub static VANILLA: LazyLock<NamedEntries> = LazyLock::new(|| {
-    NamedEntries::bake(&test_corpus().0.0, loot_registries(), test_item_table())
+    bake_named_entries(&test_corpus().0.0, loot_registries(), test_item_table())
         .expect("the loot registries are declared")
         .0
 });
@@ -511,7 +511,7 @@ static PACK: LazyLock<(Registries, NamedEntries, Vec<NamedIssue>)> = LazyLock::n
         .expect("the pack loads")
         .0;
     let (providers, issues) =
-        NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table())
+        bake_named_entries(&test_corpus().0.0, &registries, test_item_table())
             .expect("the loot registries are declared");
     (registries, providers, issues)
 });
@@ -630,7 +630,7 @@ fn reg_fld_722_the_vanilla_named_entries_bake() {
             .registry::<FloatProviderFile>()
             .is_some_and(|floats| !floats.is_empty())
     );
-    let issues = NamedEntries::bake(&test_corpus().0.0, registries, test_item_table())
+    let issues = bake_named_entries(&test_corpus().0.0, registries, test_item_table())
         .expect("the loot registries are declared")
         .1;
     assert_eq!(issues, []);

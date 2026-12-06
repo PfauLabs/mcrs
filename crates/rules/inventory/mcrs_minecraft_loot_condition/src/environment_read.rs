@@ -3,13 +3,17 @@ use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttri
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 
-use crate::float_provider::EnvironmentNumber;
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct EnvironmentRead<T> {
     pub(crate) attribute: EnvironmentAttribute,
     pub(crate) positional: bool,
     pub(crate) default: T,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum EnvironmentNumber {
+    Int(i32),
+    Float(f32),
 }
 
 pub(crate) fn int_environment<'de, D: Deserializer<'de>>(

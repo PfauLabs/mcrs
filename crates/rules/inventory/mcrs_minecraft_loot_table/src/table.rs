@@ -485,6 +485,7 @@ mod tests {
     use mcrs_minecraft_item_component::Builtin;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
+    use mcrs_minecraft_loot_condition::bake_named_entries;
     use mcrs_minecraft_predicate::BlockHost;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
     use mcrs_minecraft_resource::Id;
@@ -499,7 +500,7 @@ mod tests {
         };
         let context = LootContext::<()>::try_new(ContextKeySet::Empty).expect("a source key set");
         let registries = test_registries_with(add_loot_tables);
-        let (named, _) = NamedEntries::bake(&test_corpus().0.0, &registries, test_item_table())
+        let (named, _) = bake_named_entries(&test_corpus().0.0, &registries, test_item_table())
             .expect("the loot registries are declared");
         let evaluation = Evaluation {
             tables: &[],

@@ -3,21 +3,24 @@ use mcrs_minecraft_environment::AttributeValue;
 use mcrs_minecraft_numeric::{
     ceil_to_i32, cos_nearest, floor_div, floor_mod, max_f32, min_f32, pow_f32, sin_nearest,
 };
-use mcrs_minecraft_predicate::PredicateScratch;
+use mcrs_minecraft_predicate::{
+    BakedDamageSourcePredicate, ItemSubject, PredicateScratch, PredicateTables,
+};
 use mcrs_minecraft_random::Random;
 
-use crate::condition::Condition;
-use crate::dispatch_case::DispatchCase;
+use crate::context_param::ContextParam;
 use crate::draw;
-use crate::environment_read::EnvironmentRead;
-use crate::float_provider::{
-    EnvironmentNumber, FloatAggregate, FloatBinary, FloatNode, FloatUnary,
-};
-use crate::int_provider::{IntAggregate, IntBinary, IntNode, IntUnary};
+use crate::environment_read::{EnvironmentNumber, EnvironmentRead};
 use crate::loot_inputs::LootInputs;
 use crate::loot_world::LootWorld;
+use crate::node::{
+    DispatchCase, FloatAggregate, FloatBinary, FloatNode, FloatUnary, IntAggregate, IntBinary,
+    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck,
+};
 use crate::score_target::ScoreTarget;
 use crate::score_view::ScoreHolder;
+use crate::value_check::ValueCheck;
+use crate::weather_view::WeatherView;
 use crate::weighted_entry::WeightedEntry;
 
 pub(crate) struct Evaluation<'e, 'i, 'c, E, W, R> {
@@ -39,7 +42,155 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         }
     }
 
-    pub(crate) fn int(&mut self, node: &IntNode) -> Option<i32> {
+    pub(crate) fn test(&mut self, test: &Test) -> bool {
+        let LootInputs {
+            named,
+            context,
+            world,
+        } = self.inputs;
+        match test {
+            Test::Never => false,
+            Test::Named { index, .. } => named
+                .predicates
+                .get(*index)
+                .is_some_and(|entry| self.test(&entry.node)),
+            Test::Inverted(term) => !self.test(term),
+            Test::AnyOf(terms) => terms.iter().any(|term| self.test(term)),
+            Test::AllOf(terms) => terms.iter().all(|term| self.test(term)),
+            Test::SurvivesExplosion => context
+                .explosion_radius
+                .is_none_or(|radius| self.random.next_f32() <= 1.0 / radius),
+            Test::RandomChance(chance) => {
+                let chance = self.read_float(chance);
+                self.random.next_f32() < chance
+            }
+            Test::TableBonus {
+                enchantment,
+                chances,
+            } => {
+                let level = context
+                    .tool
+                    .zip(*enchantment)
+                    .map_or(0, |(tool, enchantment)| tool.level(enchantment));
+                let level = usize::try_from(level).unwrap_or(usize::MAX);
+                let last = chances.len().saturating_sub(1);
+                chances
+                    .get(level.min(last))
+                    .is_some_and(|&chance| self.random.next_f32() < chance)
+            }
+            Test::MatchBlock { predicate, .. } => context
+                .block_state
+                .is_some_and(|state| predicate.matches_state(Some(state), context.block_entity)),
+            Test::MatchTool(predicate) => context.tool.is_some_and(|tool| {
+                predicate.as_ref().is_none_or(|predicate| {
+                    predicate.matches(ItemSubject::from(tool), &named.items)
+                })
+            }),
+            Test::LocationCheck { offset, predicate } => context.origin.is_some_and(|origin| {
+                let Some(predicate) = predicate else {
+                    return true;
+                };
+                named.smoke.as_ref().is_ok_and(|smoke| {
+                    predicate.matches(world, origin + *offset, smoke, self.scratch)
+                })
+            }),
+            Test::EntityProperties { target, predicate } => {
+                let Some(predicate) = predicate else {
+                    return true;
+                };
+                named.smoke.as_ref().is_ok_and(|smoke| {
+                    let entity = context.entity(*target).copied();
+                    let tables = PredicateTables::new(smoke, &named.items);
+                    predicate.matches(world, context.origin, entity, tables, self.scratch)
+                })
+            }
+            Test::EnchantedBonus(bonus) => {
+                let chance = bonus.chance(world, context.attacking_entity);
+                self.random.next_f32() < chance
+            }
+            Test::KilledByPlayer => context.last_damage_player.is_some(),
+            Test::EntityScores { target, scores } => self.entity_scores(*target, scores),
+            Test::DamageSourceProperties(predicate) => {
+                self.damage_source_properties(predicate.as_deref())
+            }
+            Test::WeatherCheck {
+                raining,
+                thundering,
+            } => weather_check(*raining, *thundering, world),
+            Test::TimeCheck(time) => self.time_check(time),
+            Test::IntValueCheck(check) => self.value_check(check, Self::read_int),
+            Test::FloatValueCheck(check) => self.value_check(check, Self::read_float),
+            Test::EnchantmentActiveCheck { active } => context.enchantment_active == Some(*active),
+            Test::EnvironmentAttributeCheck(check) => check.matches(world, context.origin),
+        }
+    }
+
+    pub(crate) fn read_int(&mut self, node: &IntNode) -> i32 {
+        self.int(node).unwrap_or(0)
+    }
+
+    pub(crate) fn read_float(&mut self, node: &FloatNode) -> f32 {
+        self.float(node)
+            .filter(|value| value.is_finite())
+            .unwrap_or(0.0)
+    }
+
+    fn entity_scores(&mut self, target: ContextParam, scores: &[ObjectiveTest]) -> bool {
+        let inputs = self.inputs;
+        let Some(entity) = inputs.context.entity(target) else {
+            return false;
+        };
+        scores.iter().all(|score| {
+            inputs
+                .world
+                .score(ScoreHolder::Entity(entity), &score.objective)
+                .is_some_and(|value| score.range.contains(value, |bound| self.read_int(bound)))
+        })
+    }
+
+    fn damage_source_properties(&mut self, predicate: Option<&BakedDamageSourcePredicate>) -> bool {
+        let LootInputs {
+            named,
+            context,
+            world,
+        } = self.inputs;
+        let (Some(source), Some(origin)) = (context.damage_source, context.origin) else {
+            return false;
+        };
+        let Some(predicate) = predicate else {
+            return true;
+        };
+        named.smoke.as_ref().is_ok_and(|smoke| {
+            let tables = PredicateTables::new(smoke, &named.items);
+            predicate.matches(world, Some(origin), Some(source), tables, self.scratch)
+        })
+    }
+
+    fn time_check(&mut self, time: &TimeCheck) -> bool {
+        let ticks = time
+            .clock
+            .and_then(|clock| self.inputs.world.total_ticks(clock))
+            .unwrap_or(0);
+        let ticks = time
+            .period
+            .map_or(ticks, |period| ticks.wrapping_rem(period.get()));
+        let low = ticks as i32;
+        time.value.contains(low, |bound| self.read_int(bound))
+    }
+
+    fn value_check<P, V: PartialOrd + Copy>(
+        &mut self,
+        check: &ValueCheck<P>,
+        read: impl Fn(&mut Self, &P) -> V,
+    ) -> bool {
+        if check.test.is_unbounded() {
+            return true;
+        }
+        let value = read(self, &check.value);
+        check.test.contains(value, |bound| read(self, bound))
+    }
+
+    fn int(&mut self, node: &IntNode) -> Option<i32> {
         match node {
             IntNode::Fault => None,
             IntNode::Constant(value) => Some(*value),
@@ -113,7 +264,7 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         }
     }
 
-    pub(crate) fn float(&mut self, node: &FloatNode) -> Option<f32> {
+    fn float(&mut self, node: &FloatNode) -> Option<f32> {
         match node {
             FloatNode::Fault => None,
             FloatNode::Constant(value) => Some(*value),
@@ -245,16 +396,7 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         })
     }
 
-    fn test(&mut self, condition: &Condition) -> bool {
-        condition.test(self.inputs, self.random, self.scratch)
-    }
-
-    fn conditional<'n, N>(
-        &mut self,
-        condition: &Condition,
-        on_true: &'n N,
-        on_false: &'n N,
-    ) -> &'n N {
+    fn conditional<'n, N>(&mut self, condition: &Test, on_true: &'n N, on_false: &'n N) -> &'n N {
         if self.test(condition) {
             on_true
         } else {
@@ -319,6 +461,19 @@ impl<'e, 'i, 'c, E: Copy, W: LootWorld<E>, R: Random> Evaluation<'e, 'i, 'c, E, 
         };
         self.inputs.world.score(holder, objective)
     }
+}
+
+fn weather_check<W: WeatherView>(
+    raining: Option<bool>,
+    thundering: Option<bool>,
+    world: &W,
+) -> bool {
+    let rain = world.rain_strength().unwrap_or(0.0);
+    let thunder = world.thunder_strength().unwrap_or(0.0);
+    let rains = rain > 0.2;
+    let thunders = thunder * rain > 0.9;
+    raining.is_none_or(|raining| raining == rains)
+        && thundering.is_none_or(|thundering| thundering == thunders)
 }
 
 fn from_float(a: f32) -> Option<i32> {

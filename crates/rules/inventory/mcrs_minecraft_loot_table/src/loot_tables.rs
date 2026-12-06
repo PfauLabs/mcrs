@@ -4,6 +4,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
     ContextParam, ContextParams, LootContext, LootRegistriesMissing, LootWorld, NamedEntries,
+    bake_named_entries,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -38,7 +39,7 @@ impl LootTables {
         let mut issues = Vec::new();
         let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
         let rules = ItemRules::bake(registries, items);
-        let (entries, entry_issues) = NamedEntries::bake(definitions, registries, *items)?;
+        let (entries, entry_issues) = bake_named_entries(definitions, registries, *items)?;
         issues.extend(entry_issues.into_iter().map(|issue| LootIssue {
             name: issue.entry,
             owner: IssueOwner::Named(issue.kind),

@@ -1,49 +1,75 @@
 use core::mem;
+use core::num::NonZeroI64;
 use std::vec;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot::registry_keys::LootCondition;
+use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider, LootCondition};
 use mcrs_minecraft_predicate::{
     BakedBlockPredicate, BakedEntityPredicate, BakedItemPredicate, BakedLocationPredicate,
-    EntityPredicate, LocationPredicate, PredicateIssue, SmokeTable,
+    DamageSourcePredicate, EntityPredicate, LocationPredicate, PredicateIssue, SmokeTable,
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry, Resolve};
-use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{
+    Id, Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
+};
 
-use crate::condition::{Condition, Test};
-use crate::condition_file::{ConditionFile, ConditionForm, PredicateTag, Terms, TypedCondition};
+use crate::condition::Condition;
+use crate::condition_file::{
+    ConditionFile, ConditionForm, DispatchCaseFile, FloatProviderFile, IntProviderFile,
+    PredicateTag, Terms, TypedCondition, TypedFloat, TypedInt,
+};
 use crate::condition_problem::ConditionProblem;
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
+use crate::distribution_file::DistributionFile;
+use crate::enchanted_bonus::{EnchantedBonus, equipment_slots};
 use crate::entity_target::EntityTarget;
 use crate::entry_kind::EntryKind;
-use crate::float_provider_file::FloatProviderFile;
-use crate::int_provider_file::IntProviderFile;
+use crate::float_provider::FloatProvider;
+use crate::int_provider::IntProvider;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::named_entries::NamedEntries;
 use crate::named_source::{Dependency, NamedSource};
+use crate::node::{
+    DispatchCase, FloatAggregate, FloatBinary, FloatNode, FloatUnary, IntAggregate, IntBinary,
+    IntNode, IntUnary, ObjectiveTest, Test, TimeCheck,
+};
+use crate::number_range::NumberRange;
+use crate::provider_form::ProviderForm;
+use crate::provider_set_file::{ProviderSetFile, ProviderTag};
+use crate::range_file::RangeFile;
+use crate::score_target::ScoreTarget;
+use crate::score_target_file::{ScoreTargetFile, TypedScoreTarget};
+use crate::scores_file::ScoresFile;
+use crate::value_check::ValueCheck;
+use crate::weighted_entry::WeightedEntry;
+
+pub(crate) const CHAIN_LIMIT: usize = 64;
 
 pub struct ConditionBaker<'a> {
-    pub(crate) definitions: &'a BlockDefinitions,
-    pub(crate) registries: &'a Registries,
-    pub(crate) predicates: &'a Registry<ConditionFile>,
-    pub(crate) int_providers: &'a Registry<IntProviderFile>,
-    pub(crate) float_providers: &'a Registry<FloatProviderFile>,
-    pub(crate) items: ItemTable,
+    definitions: &'a BlockDefinitions,
+    registries: &'a Registries,
+    predicates: &'a Registry<ConditionFile>,
+    int_providers: &'a Registry<IntProviderFile>,
+    float_providers: &'a Registry<FloatProviderFile>,
+    items: ItemTable,
     smoke: Option<PredicateIssue>,
-    pub(crate) problems: Vec<ConditionProblem>,
-    pub(crate) chain: Vec<String>,
-    pub(crate) longest: usize,
-    pub(crate) scope: ProviderScope,
-    pub(crate) named: NamedSource<'a>,
+    problems: Vec<ConditionProblem>,
+    chain: Vec<String>,
+    longest: usize,
+    scope: ProviderScope,
+    named: NamedSource<'a>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ProviderScope {
+enum ProviderScope {
     Outside,
     Inside,
 }
@@ -202,7 +228,7 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn terms(&mut self, terms: &Terms) -> Option<Box<[Test]>> {
+    fn terms(&mut self, terms: &Terms<ConditionFile>) -> Option<Box<[Test]>> {
         let tag = match terms {
             Terms::List(terms) => {
                 return Some(terms.as_slice().iter().map(|t| self.test(t)).collect());
@@ -290,7 +316,7 @@ impl<'a> ConditionBaker<'a> {
         self.baked(baked)
     }
 
-    pub(crate) fn needs_smoke(&mut self) -> Option<()> {
+    fn needs_smoke(&mut self) -> Option<()> {
         match self.smoke {
             None => Some(()),
             Some(issue) => {
@@ -300,11 +326,7 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub(crate) fn resolved<T: Resolve>(
-        &mut self,
-        field: Option<&str>,
-        named: &T::Named,
-    ) -> Option<T>
+    fn resolved<T: Resolve>(&mut self, field: Option<&str>, named: &T::Named) -> Option<T>
     where
         T::Named: Clone,
     {
@@ -325,13 +347,13 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub(crate) fn baked<B>(&mut self, baked: Result<B, PredicateIssue>) -> Option<B> {
+    fn baked<B>(&mut self, baked: Result<B, PredicateIssue>) -> Option<B> {
         baked
             .map_err(|issue| self.problems.push(ConditionProblem::Predicate(issue)))
             .ok()
     }
 
-    pub(crate) fn enchantment(&mut self, name: ResourceLocation<'_>) -> Option<Id<Enchantment>> {
+    fn enchantment(&mut self, name: ResourceLocation<'_>) -> Option<Id<Enchantment>> {
         let id = self.lookup::<Enchantment>(name);
         if id.is_none() {
             self.problems
@@ -340,7 +362,542 @@ impl<'a> ConditionBaker<'a> {
         id
     }
 
-    pub(crate) fn lookup<R: Registered>(&self, name: ResourceLocation<'_>) -> Option<Id<R>> {
+    fn lookup<R: Registered>(&self, name: ResourceLocation<'_>) -> Option<Id<R>> {
         self.registries.entries::<R>()?.by_name(name)
+    }
+
+    fn enchanted_bonus(
+        &mut self,
+        enchantment: ResourceLocation<'_>,
+        unenchanted_chance: f32,
+        enchanted_chance: &LevelBasedValue,
+    ) -> Test {
+        let enchantment = self.enchantment(enchantment);
+        let slots = enchantment
+            .and_then(|id| self.registries.registry::<EnchantmentFile>()?.get(id))
+            .map(|file| equipment_slots(&file.slots))
+            .unwrap_or_default();
+        Test::EnchantedBonus(Box::new(EnchantedBonus {
+            enchantment,
+            slots,
+            unenchanted_chance,
+            enchanted_chance: enchanted_chance.clone(),
+        }))
+    }
+
+    fn entity_scores(
+        &mut self,
+        entity: EntityTarget,
+        scores: &ScoresFile<IntProviderFile>,
+    ) -> Test {
+        Test::EntityScores {
+            target: entity.param(),
+            scores: scores
+                .0
+                .iter()
+                .map(|score| ObjectiveTest {
+                    objective: score.objective.as_str().into(),
+                    range: self.int_range(&format!("scores.{}", score.objective), &score.range),
+                })
+                .collect(),
+        }
+    }
+
+    fn damage_source_properties(
+        &mut self,
+        predicate: Option<&DamageSourcePredicate<Named>>,
+    ) -> Option<Test> {
+        let Some(named) = predicate else {
+            return Some(Test::DamageSourceProperties(None));
+        };
+        self.needs_smoke()?;
+        let predicate = self.resolved::<DamageSourcePredicate>(Some("predicate"), named)?;
+        let baked = predicate.bake(self.registries, self.definitions, &self.items);
+        let baked = self.baked(baked)?;
+        Some(Test::DamageSourceProperties(Some(Box::new(baked))))
+    }
+
+    fn time_check(
+        &mut self,
+        clock: &ResourceLocationBuf,
+        period: Option<NonZeroI64>,
+        value: &RangeFile<IntProviderFile>,
+    ) -> Test {
+        let id = self.lookup::<WorldClock>(clock.as_location());
+        if id.is_none() {
+            self.problems
+                .push(ConditionProblem::UnknownClock(clock.to_string()));
+        }
+        Test::TimeCheck(Box::new(TimeCheck {
+            clock: id,
+            period,
+            value: self.int_range("value", value),
+        }))
+    }
+
+    fn int_value_check(
+        &mut self,
+        value: &IntProviderFile,
+        test: &RangeFile<IntProviderFile>,
+    ) -> Test {
+        Test::IntValueCheck(Box::new(ValueCheck {
+            value: self.condition_int("value", value),
+            test: self.int_range("test", test),
+        }))
+    }
+
+    fn float_value_check(
+        &mut self,
+        value: &FloatProviderFile,
+        test: &RangeFile<FloatProviderFile>,
+    ) -> Test {
+        Test::FloatValueCheck(Box::new(ValueCheck {
+            value: self.condition_float("value", value),
+            test: self.float_range("test", test),
+        }))
+    }
+
+    fn int_range(
+        &mut self,
+        part: &str,
+        range: &RangeFile<IntProviderFile>,
+    ) -> NumberRange<IntNode> {
+        match range {
+            RangeFile::Point(point) => NumberRange::Point(self.condition_int(part, point)),
+            RangeFile::Bounds { min, max } => NumberRange::Bounds {
+                min: min
+                    .as_ref()
+                    .map(|min| self.condition_int(&format!("{part}.min"), min)),
+                max: max
+                    .as_ref()
+                    .map(|max| self.condition_int(&format!("{part}.max"), max)),
+            },
+        }
+    }
+
+    fn float_range(
+        &mut self,
+        part: &str,
+        range: &RangeFile<FloatProviderFile>,
+    ) -> NumberRange<FloatNode> {
+        match range {
+            RangeFile::Point(point) => NumberRange::Point(self.condition_float(part, point)),
+            RangeFile::Bounds { min, max } => NumberRange::Bounds {
+                min: min
+                    .as_ref()
+                    .map(|min| self.condition_float(&format!("{part}.min"), min)),
+                max: max
+                    .as_ref()
+                    .map(|max| self.condition_float(&format!("{part}.max"), max)),
+            },
+        }
+    }
+
+    pub fn int_provider(&mut self, file: &IntProviderFile) -> IntProvider {
+        IntProvider(self.in_scope(|baker| baker.int_node(file)))
+    }
+
+    pub fn float_provider(&mut self, file: &FloatProviderFile) -> FloatProvider {
+        FloatProvider(self.in_scope(|baker| baker.float_node(file)))
+    }
+
+    fn condition_int(&mut self, part: &str, file: &IntProviderFile) -> IntNode {
+        match self.scope {
+            ProviderScope::Inside => *self.int_at(part, file),
+            ProviderScope::Outside => self.in_scope(|baker| baker.int_node(file)),
+        }
+    }
+
+    fn condition_float(&mut self, part: &str, file: &FloatProviderFile) -> FloatNode {
+        match self.scope {
+            ProviderScope::Inside => *self.float_at(part, file),
+            ProviderScope::Outside => self.in_scope(|baker| baker.float_node(file)),
+        }
+    }
+
+    fn in_scope<N>(&mut self, bake: impl FnOnce(&mut Self) -> N) -> N {
+        let scope = mem::replace(&mut self.scope, ProviderScope::Inside);
+        let baked = bake(self);
+        self.scope = scope;
+        baked
+    }
+
+    fn int_node(&mut self, file: &IntProviderFile) -> IntNode {
+        match &file.0 {
+            ProviderForm::Constant(value) => IntNode::Constant(*value),
+            ProviderForm::Key(key) => self.named_int(key),
+            ProviderForm::Inline(typed) => self.typed_int(typed),
+        }
+    }
+
+    fn float_node(&mut self, file: &FloatProviderFile) -> FloatNode {
+        match &file.0 {
+            ProviderForm::Constant(value) => FloatNode::Constant(*value),
+            ProviderForm::Key(key) => self.named_float(key),
+            ProviderForm::Inline(typed) => self.typed_float(typed),
+        }
+    }
+
+    fn named_int(&mut self, key: &ResourceLocationBuf) -> IntNode {
+        let registry = self.int_providers;
+        self.named(key, registry, EntryKind::Int, |index, reads| {
+            IntNode::Named { index, reads }
+        })
+        .unwrap_or(IntNode::Fault)
+    }
+
+    fn named_float(&mut self, key: &ResourceLocationBuf) -> FloatNode {
+        let registry = self.float_providers;
+        self.named(key, registry, EntryKind::Float, |index, reads| {
+            FloatNode::Named { index, reads }
+        })
+        .unwrap_or(FloatNode::Fault)
+    }
+
+    fn int_at(&mut self, part: &str, file: &IntProviderFile) -> Box<IntNode> {
+        Box::new(match &file.0 {
+            ProviderForm::Key(key) => self.named_int(key),
+            ProviderForm::Constant(_) | ProviderForm::Inline(_) => self
+                .step(part, |baker| baker.int_node(file))
+                .unwrap_or(IntNode::Fault),
+        })
+    }
+
+    fn float_at(&mut self, part: &str, file: &FloatProviderFile) -> Box<FloatNode> {
+        Box::new(match &file.0 {
+            ProviderForm::Key(key) => self.named_float(key),
+            ProviderForm::Constant(_) | ProviderForm::Inline(_) => self
+                .step(part, |baker| baker.float_node(file))
+                .unwrap_or(FloatNode::Fault),
+        })
+    }
+
+    fn int_or_zero(&mut self, part: &str, file: Option<&IntProviderFile>) -> Box<IntNode> {
+        file.map_or_else(
+            || Box::new(IntNode::Constant(0)),
+            |file| self.int_at(part, file),
+        )
+    }
+
+    fn float_or_zero(&mut self, part: &str, file: Option<&FloatProviderFile>) -> Box<FloatNode> {
+        file.map_or_else(
+            || Box::new(FloatNode::Constant(0.0)),
+            |file| self.float_at(part, file),
+        )
+    }
+
+    fn typed_int(&mut self, typed: &TypedInt) -> IntNode {
+        let binary = |baker: &mut Self, op, left, right| {
+            IntNode::Binary(op, baker.int_at("left", left), baker.int_at("right", right))
+        };
+        match typed {
+            TypedInt::Constant { value } => IntNode::Constant(value.0),
+            TypedInt::Abs { input } => IntNode::Unary(IntUnary::Abs, self.int_at("input", input)),
+            TypedInt::Negate { input } => {
+                IntNode::Unary(IntUnary::Negate, self.int_at("input", input))
+            }
+            TypedInt::FromFloat { input } => IntNode::FromFloat(self.float_at("input", input)),
+            TypedInt::Sub { left, right } => binary(self, IntBinary::Sub, left, right),
+            TypedInt::Mod { left, right } => binary(self, IntBinary::Mod, left, right),
+            TypedInt::FloorMod { left, right } => binary(self, IntBinary::FloorMod, left, right),
+            TypedInt::Div { left, right } => binary(self, IntBinary::Div, left, right),
+            TypedInt::FloorDiv { left, right } => binary(self, IntBinary::FloorDiv, left, right),
+            TypedInt::Pow { base, exponent } => {
+                IntNode::Pow(self.int_at("base", base), self.int_at("exponent", exponent))
+            }
+            TypedInt::Uniform { min, max } => {
+                IntNode::Uniform(self.int_at("min", min), self.int_at("max", max))
+            }
+            TypedInt::Add { inputs } => self.int_aggregate(IntAggregate::Add, inputs),
+            TypedInt::Mul { inputs } => self.int_aggregate(IntAggregate::Mul, inputs),
+            TypedInt::Min { inputs } => self.int_aggregate(IntAggregate::Min, inputs),
+            TypedInt::Max { inputs } => self.int_aggregate(IntAggregate::Max, inputs),
+            TypedInt::Avg { inputs } => self.int_aggregate(IntAggregate::Avg, inputs),
+            TypedInt::Conditional {
+                condition,
+                on_true,
+                on_false,
+            } => IntNode::Conditional {
+                condition: Box::new(self.test(condition)),
+                on_true: self.int_at("on_true", on_true),
+                on_false: self.int_or_zero("on_false", on_false.as_ref()),
+            },
+            TypedInt::NumberDispatcher { cases, default } => IntNode::Dispatcher {
+                cases: self.cases(cases, Self::int_at),
+                default: self.int_or_zero("default", default.as_ref()),
+            },
+            TypedInt::WeightedList { distribution } => IntNode::WeightedList {
+                total: distribution.total,
+                entries: self.weighted(distribution, Self::int_at),
+            },
+            TypedInt::EnvironmentAttribute { attribute } => IntNode::Environment(*attribute),
+            TypedInt::Storage {
+                storage,
+                path,
+                fallback,
+            } => IntNode::Storage {
+                storage: storage.clone(),
+                path: path.clone(),
+                fallback: self.int_or_zero("fallback", fallback.as_ref()),
+            },
+            TypedInt::Binomial { n, p } => {
+                IntNode::Binomial(self.int_at("n", n), self.float_at("p", p))
+            }
+            TypedInt::Score {
+                target,
+                score,
+                fallback,
+            } => IntNode::Score {
+                target: score_target(target),
+                objective: score.as_str().into(),
+                fallback: self.int_or_zero("fallback", fallback.as_ref()),
+            },
+        }
+    }
+
+    fn typed_float(&mut self, typed: &TypedFloat) -> FloatNode {
+        let unary =
+            |baker: &mut Self, op, input| FloatNode::Unary(op, baker.float_at("input", input));
+        let binary = |baker: &mut Self, op, left, right| {
+            FloatNode::Binary(
+                op,
+                baker.float_at("left", left),
+                baker.float_at("right", right),
+            )
+        };
+        match typed {
+            TypedFloat::Constant { value } => FloatNode::Constant(value.0),
+            TypedFloat::Abs { input } => unary(self, FloatUnary::Abs, input),
+            TypedFloat::Negate { input } => unary(self, FloatUnary::Negate, input),
+            TypedFloat::Floor { input } => unary(self, FloatUnary::Floor, input),
+            TypedFloat::Ceil { input } => unary(self, FloatUnary::Ceil, input),
+            TypedFloat::Round { input } => unary(self, FloatUnary::Round, input),
+            TypedFloat::Truncate { input } => unary(self, FloatUnary::Truncate, input),
+            TypedFloat::Sqrt { input } => unary(self, FloatUnary::Sqrt, input),
+            TypedFloat::Sin { input } => unary(self, FloatUnary::Sin, input),
+            TypedFloat::Cos { input } => unary(self, FloatUnary::Cos, input),
+            TypedFloat::FromInt { input } => FloatNode::FromInt(self.int_at("input", input)),
+            TypedFloat::Sub { left, right } => binary(self, FloatBinary::Sub, left, right),
+            TypedFloat::Div { left, right } => binary(self, FloatBinary::Div, left, right),
+            TypedFloat::Mod { left, right } => {
+                FloatNode::Mod(self.float_at("left", left), self.float_at("right", right))
+            }
+            TypedFloat::Pow { base, exponent } => FloatNode::Pow(
+                self.float_at("base", base),
+                self.float_at("exponent", exponent),
+            ),
+            TypedFloat::Uniform { min, max } => {
+                FloatNode::Uniform(self.float_at("min", min), self.float_at("max", max))
+            }
+            TypedFloat::Add { inputs } => self.float_aggregate(FloatAggregate::Add, inputs),
+            TypedFloat::Mul { inputs } => self.float_aggregate(FloatAggregate::Mul, inputs),
+            TypedFloat::Min { inputs } => self.float_aggregate(FloatAggregate::Min, inputs),
+            TypedFloat::Max { inputs } => self.float_aggregate(FloatAggregate::Max, inputs),
+            TypedFloat::Avg { inputs } => self.float_aggregate(FloatAggregate::Avg, inputs),
+            TypedFloat::Length { inputs } => self.float_aggregate(FloatAggregate::Length, inputs),
+            TypedFloat::Conditional {
+                condition,
+                on_true,
+                on_false,
+            } => FloatNode::Conditional {
+                condition: Box::new(self.test(condition)),
+                on_true: self.float_at("on_true", on_true),
+                on_false: self.float_or_zero("on_false", on_false.as_ref()),
+            },
+            TypedFloat::NumberDispatcher { cases, default } => FloatNode::Dispatcher {
+                cases: self.cases(cases, Self::float_at),
+                default: self.float_or_zero("default", default.as_ref()),
+            },
+            TypedFloat::WeightedList { distribution } => FloatNode::WeightedList {
+                total: distribution.total,
+                entries: self.weighted(distribution, Self::float_at),
+            },
+            TypedFloat::EnvironmentAttribute { attribute } => FloatNode::Environment(*attribute),
+            TypedFloat::Storage {
+                storage,
+                path,
+                fallback,
+            } => FloatNode::Storage {
+                storage: storage.clone(),
+                path: path.clone(),
+                fallback: self.float_or_zero("fallback", fallback.as_ref()),
+            },
+            TypedFloat::EnchantmentLevel { amount } => FloatNode::EnchantmentLevel(amount.clone()),
+        }
+    }
+
+    fn cases<P, N>(
+        &mut self,
+        cases: &[DispatchCaseFile<P>],
+        bake: fn(&mut Self, &str, &P) -> Box<N>,
+    ) -> Box<[DispatchCase<N>]> {
+        cases
+            .iter()
+            .enumerate()
+            .map(|(number, case)| DispatchCase {
+                condition: self.test(&case.condition),
+                value: *bake(self, &format!("cases[{number}].value"), &case.value),
+            })
+            .collect()
+    }
+
+    fn weighted<P, N>(
+        &mut self,
+        distribution: &DistributionFile<P>,
+        bake: fn(&mut Self, &str, &P) -> Box<N>,
+    ) -> Box<[WeightedEntry<N>]> {
+        distribution
+            .entries
+            .iter()
+            .enumerate()
+            .map(|(number, entry)| WeightedEntry {
+                weight: entry.weight,
+                data: *bake(self, &format!("distribution[{number}].data"), &entry.data),
+            })
+            .collect()
+    }
+
+    fn int_aggregate(
+        &mut self,
+        op: IntAggregate,
+        inputs: &ProviderSetFile<IntProviderFile>,
+    ) -> IntNode {
+        let inputs = match inputs {
+            ProviderSetFile::Tag(tag) => self
+                .tag_members::<ContextIntProvider>(tag)
+                .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
+            ProviderSetFile::Many(list) => Some(
+                list.iter()
+                    .enumerate()
+                    .map(|(number, file)| *self.int_at(&format!("inputs[{number}]"), file))
+                    .collect(),
+            ),
+            ProviderSetFile::One(file) => {
+                Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>)
+            }
+        };
+        match self.non_empty(inputs) {
+            Some(inputs) => IntNode::Aggregate(op, inputs),
+            None => IntNode::Fault,
+        }
+    }
+
+    fn float_aggregate(
+        &mut self,
+        op: FloatAggregate,
+        inputs: &ProviderSetFile<FloatProviderFile>,
+    ) -> FloatNode {
+        let inputs = match inputs {
+            ProviderSetFile::Tag(tag) => self
+                .tag_members::<ContextFloatProvider>(tag)
+                .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
+            ProviderSetFile::Many(list) => Some(
+                list.iter()
+                    .enumerate()
+                    .map(|(number, file)| *self.float_at(&format!("inputs[{number}]"), file))
+                    .collect(),
+            ),
+            ProviderSetFile::One(file) => {
+                Some(Box::new([*self.float_at("inputs", file)]) as Box<[_]>)
+            }
+        };
+        match self.non_empty(inputs) {
+            Some(inputs) => FloatNode::Aggregate(op, inputs),
+            None => FloatNode::Fault,
+        }
+    }
+
+    fn non_empty<N>(&mut self, inputs: Option<Box<[N]>>) -> Option<Box<[N]>> {
+        let inputs = inputs?;
+        if inputs.is_empty() {
+            self.problems
+                .push(ConditionProblem::EmptyInputs(self.path(None)));
+            return None;
+        }
+        Some(inputs)
+    }
+
+    fn tag_members<R: Registered>(
+        &mut self,
+        tag: &ProviderTag,
+    ) -> Option<Vec<&'a ResourceLocationBuf>> {
+        let registries = self.registries;
+        let members = registries.tags::<R>().and_then(|tags| {
+            let names = registries.entries::<R>()?;
+            let members = tags.members(tags.id(TagKey::new(tag.0.as_location()))?);
+            members.map(|id| names.name(id)).collect::<Option<Vec<_>>>()
+        });
+        if members.is_none() {
+            self.problems
+                .push(ConditionProblem::UnknownProvider(format!("#{}", tag.0)));
+        }
+        members
+    }
+
+    fn named<F: RegistryValue, N>(
+        &mut self,
+        key: &ResourceLocationBuf,
+        registry: &'a Registry<F>,
+        kind: EntryKind,
+        reference: fn(usize, ContextParams) -> N,
+    ) -> Option<N> {
+        let index = registry.by_name(key.as_location());
+        let steps = self.chain.len().saturating_add(1);
+        let reads = match (index, &mut self.named) {
+            (None, _) => None,
+            (Some(index), NamedSource::Recording(dependencies)) => {
+                dependencies.push(Dependency {
+                    kind,
+                    index: index.index(),
+                    steps,
+                });
+                Some(ContextParams::EMPTY)
+            }
+            (Some(index), NamedSource::Baked(entries)) => {
+                entries.reach(kind, index.index()).map(|reach| {
+                    self.longest = self.longest.max(steps.saturating_add(reach.below));
+                    reach.reads
+                })
+            }
+        };
+        let Some((index, reads)) = index.zip(reads) else {
+            let unknown = match kind {
+                EntryKind::Predicate => ConditionProblem::UnknownPredicate,
+                EntryKind::Int | EntryKind::Float => ConditionProblem::UnknownProvider,
+            };
+            self.problems.push(unknown(key.to_string()));
+            return None;
+        };
+        Some(reference(index.index(), reads))
+    }
+
+    fn step<N>(&mut self, part: &str, bake: impl FnOnce(&mut Self) -> N) -> Option<N> {
+        if self.chain.len() + 1 >= CHAIN_LIMIT {
+            let path = self.path(Some(part));
+            self.problems.push(ConditionProblem::ChainTooLong(path));
+            return None;
+        }
+        self.chain.push(part.to_owned());
+        self.longest = self.longest.max(self.chain.len());
+        let baked = bake(self);
+        self.chain.pop();
+        Some(baked)
+    }
+
+    fn path(&self, last: Option<&str>) -> String {
+        let steps: Vec<&str> = self.chain.iter().map(String::as_str).chain(last).collect();
+        steps.join(" > ")
+    }
+}
+
+fn score_target(target: &ScoreTargetFile) -> ScoreTarget {
+    match target {
+        ScoreTargetFile::Bare(target)
+        | ScoreTargetFile::Typed(TypedScoreTarget::Context { target }) => {
+            ScoreTarget::Entity(target.param())
+        }
+        ScoreTargetFile::Typed(TypedScoreTarget::Fixed { name }) => {
+            ScoreTarget::Name(name.as_str().into())
+        }
     }
 }
