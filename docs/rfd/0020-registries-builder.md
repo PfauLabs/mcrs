@@ -159,6 +159,11 @@ question 4.
    `mcrs_minecraft_game_registries` names no input crate. This settles open question 1.
    Open question 4 waits for migration step 5.
 
+10. **Steps 2 and 3 are one commit, and step 4 follows it.** No commit brings
+    `mcrs_minecraft_registries` above 15 entries, as the lint counts them. The loader leaves the
+    crate in the commit that adds the builder. The first shape of open question 6 needs public
+    internals, and the second shape would hold step 4 too. This settles open question 6.
+
 The author proposes the rest of this RFD.
 
 ## Proposal
@@ -303,7 +308,7 @@ line of that crate. No line is added.
 **The `wide-directory` line ends in step 1, not in step 4.** The directory holds 16 entries after
 step 1. The lint counts 15: it reads the crate without the feature `bevy`, so it does not count
 `bevy.rs`. The limit of the lint is 15. So the lint counts one entry less than this RFD does, in
-each step. Section "Migration" and open question 6 give the consequence for step 2.
+each step. Section "Migration" and determination 10 give the consequence for step 2.
 
 ### The builder
 
@@ -546,25 +551,28 @@ Each step is one pull request. Each step deletes the path that it replaces.
 1. **Step 1.** The moves of section "Step 1". Check: `<inverse>` of `mcrs_minecraft_text` does not
    list `mcrs_minecraft_registries`. The crate holds 16 entries after this step. The lint counts
    15, and the line of `wide-directory` is deleted in this step.
-2. **The builder, inside the crate.** `RegistriesBuilder`, `RegistryInput`, `Origin` and the
-   other types of section "The builder". `load`, `reload` and `receive` stay as three thin
-   functions, and each one implements the trait. The numbering of tags moves into `build`.
+2. **The builder.** `RegistriesBuilder`, `RegistryInput`, `Origin` and the other types of
+   section "The builder" are new. The numbering of tags moves into `build`.
    - This step is not a `refactor`. It adds invariant 12, and it changes three accessors.
    - The tests that call `origin`, `stack` or `known_packs` change with it:
      `data_pack_stack.rs` and `loaded_registries.rs` of `mcrs_minecraft_game_registries`,
      `timeline_pipeline.rs` and `loaded_registries.rs` of `mcrs_minecraft_engine_registries`, and
      `configuration_registries.rs` of `mcrs_minecraft_server`. Each other test stays as it is.
-   - The crate holds 19 entries after this step: `builder.rs`, `source.rs` and `origin.rs` are
-     new. The lint counts 18. No line of `wide-directory` covers this state, because step 1
-     deleted the line. Open question 6 blocks this step.
+   - The step adds `builder.rs`, `source.rs` and `origin.rs` to the crate. Alone it brings the
+     crate to 19 entries, and the lint counts 18. So the step lands in one commit with step 3.
 3. **The load crate.** `mcrs_minecraft_registry_load` takes the files of section "Crate map".
    `add_loot_conditions` and `add_loot_tables` take `&mut Vec<Declaration>`. The four callers of
    `load_registries` make the builder and call `load_packs`. `load_registries` is deleted. The
-   tests of the loader move with it. The crate holds 16 entries after this step.
+   tests of the loader move with it.
+   - Steps 2 and 3 are one commit. The load crate needs the trait of step 2, and the builder
+     needs the loader out of the crate. In that commit `load.rs`, `content_paths.rs`,
+     `tag_file.rs` and `order.rs` leave the crate. `builder.rs`, `source.rs`, `origin.rs` and
+     `tag_entry.rs` enter it. `receive.rs` stays, and it implements the trait.
+   - The crate holds 16 entries after the commit. The lint counts 15.
 4. **The receive crate.** `mcrs_minecraft_registry_receive` takes `receive.rs`.
    `mcrs_minecraft_client_world` makes the builder and calls `receive`. `load_received` is
    deleted. Check: the three rows of section "Fit with RFD 14" on the real graph. The crate holds
-   15 entries. The line of `wide-directory` was deleted in step 1.
+   15 entries. The lint counts 14. The line of `wide-directory` was deleted in step 1.
 5. **The model without the data pack crate.** After step 4 the model names two things of
    `mcrs_minecraft_datapack`: the JSON reader (`read_json`, `JsonError`) and the pack diagnostic
    (`PackDiagnostic`, `Level`). This step removes both names and the dependency. Check:
@@ -610,6 +618,8 @@ feature reaches the two input crates through optional dependencies.
    `mcrs_minecraft_wire` (determination 7). No new crate is necessary.
 5. **A tag that the input gives two times.** The later tag takes the name, as today
    (determination 8).
+6. **The size of the crate between step 2 and step 4.** Steps 2 and 3 are one commit
+   (determination 10).
 
 ## Open questions
 
@@ -620,15 +630,6 @@ feature reaches the two input crates through optional dependencies.
      `Diagnostic::level` returns a type of the data pack crate. Proposed: the load crate returns
      its own diagnostic that holds a pack diagnostic or a registry diagnostic, and `level` moves
      to it.
-
-6. **The size of the crate between step 2 and step 4.** Step 2 as written brings the crate to 19
-   entries, and the lint counts 18. The line of `wide-directory` is gone after step 1, and the
-   maintainer permits no new line. So step 2 cannot merge as written. Two shapes are possible.
-   - Steps 3 and 4 move the two inputs out before the builder, and the builder comes last.
-   - Steps 2, 3 and 4 are one pull request.
-
-   The first shape needs public internals for a time, which determination 3 forbids. The second
-   shape is larger than one crate group. The author proposes no answer in this amendment.
 
 ## What would reopen this
 
