@@ -43,7 +43,7 @@ pub enum CarverConfig {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for CarverConfig {
-    type Registry = mcrs_minecraft_biome::ConfiguredCarver;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::ConfiguredCarver;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

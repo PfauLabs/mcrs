@@ -80,7 +80,7 @@ impl DispatchedIntProvider {
     }
 }
 
-#[dispatch(registry = crate::int_provider_type_keys::IntProviderType)]
+#[dispatch(registry = mcrs_minecraft_value_provider_key::int_provider_type_keys::IntProviderType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum DispatchedIntProvider {

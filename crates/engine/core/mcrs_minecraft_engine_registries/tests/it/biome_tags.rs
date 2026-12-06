@@ -1,8 +1,8 @@
 use bevy_app::App;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_game_registries::registry_load::{sent_by, tag_members};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 fn members(app: &App, tag: &str) -> Vec<String> {
     let mut names = tag_members::<Biome>(app.world().resource::<CurrentRegistries>(), tag);

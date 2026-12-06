@@ -38,7 +38,7 @@ pub enum DensityFunctionHolder {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for DensityFunctionHolder {
-    type Registry = DensityFunctionHolder;
+    type Registry = crate::registry_keys::DensityFunctionHolder;
 }
 
 impl DensityFunctionHolder {

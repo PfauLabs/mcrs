@@ -11,7 +11,7 @@ use crate::spawn_condition::VariantTables;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_value_provider::HeightProvider;
 use mcrs_minecraft_worldgen_feature::placer::BiomeMask;
-use mcrs_minecraft_worldgen_feature::proto::{PlacedFeature, StructureProcessorList};
+use mcrs_minecraft_worldgen_feature::proto::{PlacedFeature, ProcessorList};
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 
@@ -101,7 +101,7 @@ pub enum FrozenElement {
     Single {
         template: TemplateId,
         legacy: bool,
-        processors: Holder<StructureProcessorList>,
+        processors: Holder<ProcessorList>,
         projection: Projection,
         liquid_settings: Option<LiquidSettings>,
     },

@@ -193,6 +193,8 @@ mcrs_minecraft_registry_catalog = { path = "crates/data/registry/mcrs_minecraft_
 mcrs_minecraft_sound = { path = "crates/data/variant/mcrs_minecraft_sound" }
 mcrs_minecraft_sound_key = { path = "crates/data/variant/mcrs_minecraft_sound_key" }
 mcrs_minecraft_value_provider = { path = "crates/data/worldgen/mcrs_minecraft_value_provider" }
+mcrs_minecraft_value_provider_key = { path = "crates/data/worldgen/mcrs_minecraft_value_provider_key" }
+mcrs_minecraft_worldgen_key = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_key" }
 mcrs_minecraft_game_rule = { path = "crates/data/world/mcrs_minecraft_game_rule" }
 mcrs_minecraft_game_rule_key = { path = "crates/data/world/mcrs_minecraft_game_rule_key" }
 mcrs_minecraft_block_predicate = { path = "crates/data/block/mcrs_minecraft_block_predicate" }

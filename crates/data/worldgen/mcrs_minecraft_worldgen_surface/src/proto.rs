@@ -16,7 +16,7 @@ pub enum MaterialRuleHolder {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for MaterialRuleHolder {
-    type Registry = MaterialRule;
+    type Registry = crate::registry_keys::MaterialRule;
 }
 
 #[derive(Hash, Eq, PartialEq, Debug, Clone, Serialize, Deserialize)]
@@ -28,7 +28,7 @@ pub enum MaterialConditionHolder {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for MaterialConditionHolder {
-    type Registry = MaterialConditionHolder;
+    type Registry = crate::registry_keys::MaterialConditionHolder;
 }
 
 #[dispatch(registry = crate::material_rule_type_keys::MaterialRuleType)]
@@ -66,7 +66,7 @@ pub enum MaterialRule {
 #[serde(deny_unknown_fields)]
 pub enum MaterialCondition {
     Biome {
-        biome_is: KeySet<mcrs_minecraft_biome::Biome>,
+        biome_is: KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
     },
     NoiseThreshold {
         noise: ResourceLocationBuf,

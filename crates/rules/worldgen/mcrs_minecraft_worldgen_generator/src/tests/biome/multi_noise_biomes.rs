@@ -21,11 +21,11 @@ use crate::multi_noise_biomes::{
 use crate::tests::build_settings_router;
 use crate::{ClimateBox, multi_noise_grid, multi_noise_palettes};
 use glam::IVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density_function::{
     CONTINENTS, DEPTH, EROSION, RIDGES, TEMPERATURE, VEGETATION,
 };
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 pub(crate) fn preset_ids() -> HashMap<String, u8> {
     let mut ids = HashMap::new();
@@ -51,7 +51,9 @@ impl BiomeNames for NameList {
             .position(|held| name == held.as_str())
             .and_then(|number| Id::checked(u16::try_from(number).ok()?, self.0.len()))
             .ok_or_else(|| UnknownEntry {
-                registry: mcrs_minecraft_biome::registry_keys::BIOME.location().into(),
+                registry: mcrs_minecraft_worldgen_key::registry_keys::BIOME
+                    .location()
+                    .into(),
                 name: name.to_string(),
             })
     }

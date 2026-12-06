@@ -1,8 +1,8 @@
 use super::Piece::{Empty, Feature, List, Template};
 use super::{Pool, pool, single};
-use mcrs_minecraft_biome::placed_feature_keys;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_feature::processor_list_keys;
+use mcrs_minecraft_worldgen_key::placed_feature_keys;
 
 #[rustfmt::skip]
 pub const POOLS: &[Pool] = &[

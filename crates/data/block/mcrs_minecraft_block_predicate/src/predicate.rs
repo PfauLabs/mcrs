@@ -4,13 +4,13 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::block_state::BlockState;
 use crate::state_properties::StatePropertiesPredicate;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::codec::IntArray;
 use mcrs_minecraft_core::codec::is_default;
 use mcrs_minecraft_core::{codec::Validate, validated};
 use mcrs_minecraft_registries::{Named, Refs, Resolved, dispatch, registry_value};
 use mcrs_minecraft_value_provider::VerticalAnchor;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Offset(pub [i32; 3]);

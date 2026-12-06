@@ -14,9 +14,9 @@ use crate::modern_carvers::{
 };
 use crate::tests::{build_settings_router, carvers_of, corpus};
 use crate::{ColumnBlocks, column_fluid_field};
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome::parameter_list::Preset;
 use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 fn overworld_height() -> HeightContext {
     HeightContext {

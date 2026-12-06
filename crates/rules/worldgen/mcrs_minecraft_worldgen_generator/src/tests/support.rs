@@ -151,12 +151,13 @@ fn every_shipped_noise_settings_compiles_its_material_rules() {
 
 use std::sync::Arc;
 
-use mcrs_minecraft_biome::{Biome, TemperatureModifier};
+use mcrs_minecraft_biome::TemperatureModifier;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Registry, Resolve, Resolver, Tags};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 pub type Biomes = Registry<BiomeFile>;
 
@@ -279,7 +280,7 @@ pub fn registries_over(leading: &[&str]) -> Registries {
     let mut received = SENT
         .get_or_init(|| sent_by(test_registries(), false))
         .clone();
-    let biome_key = mcrs_minecraft_biome::registry_keys::BIOME
+    let biome_key = mcrs_minecraft_worldgen_key::registry_keys::BIOME
         .location()
         .to_buf();
     let (_, entries) = received

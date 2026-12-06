@@ -54,9 +54,11 @@ impl VariantTable {
     pub fn freeze<'a>(
         entries: impl IntoIterator<Item = (ResourceLocationBuf, &'a [SpawnSelector<Named>])>,
         structures: impl Fn(
-            &KeySet<mcrs_minecraft_entity::spawn_condition::Structure>,
+            &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Structure>,
         ) -> Result<IdSet, String>,
-        biomes: impl Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Result<IdSet, String>,
+        biomes: impl Fn(
+            &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
+        ) -> Result<IdSet, String>,
     ) -> Result<Self, String> {
         let mut table = VariantTable::default();
         for (id, selectors) in entries {

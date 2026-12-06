@@ -1,16 +1,16 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::{BlockDefinitions, FluidState};
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub fn registries() -> &'static Registries {

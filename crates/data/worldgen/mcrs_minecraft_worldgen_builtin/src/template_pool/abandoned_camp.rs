@@ -1,9 +1,9 @@
-use mcrs_minecraft_biome::placed_feature_keys;
 use mcrs_minecraft_biome_file::PlacedFeatureKey;
 use mcrs_minecraft_core::codec::Bounded;
 use mcrs_minecraft_resource::{InvalidResourceLocation, ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, SingleElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::template::Projection::Rigid;
+use mcrs_minecraft_worldgen_key::placed_feature_keys;
 
 const BIOME_VARIANTS: [&str; 18] = [
     "savanna",

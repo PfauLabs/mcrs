@@ -1,10 +1,10 @@
 use glam::IVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_resource::{Id, ResourceKey};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::EROSION;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 use crate::biome_grid::BiomeGrid;
 
@@ -101,11 +101,11 @@ impl EndBiomes {
         mut biome: impl FnMut(ResourceKey<'static, Biome>) -> Option<Id<Biome>>,
     ) -> Option<Self> {
         let mut id_of = |key| biome(key).map(Id::number);
-        let end = id_of(mcrs_minecraft_biome::biome_keys::THE_END);
-        let highlands = id_of(mcrs_minecraft_biome::biome_keys::END_HIGHLANDS);
-        let midlands = id_of(mcrs_minecraft_biome::biome_keys::END_MIDLANDS);
-        let islands = id_of(mcrs_minecraft_biome::biome_keys::SMALL_END_ISLANDS);
-        let barrens = id_of(mcrs_minecraft_biome::biome_keys::END_BARRENS);
+        let end = id_of(mcrs_minecraft_worldgen_key::biome_keys::THE_END);
+        let highlands = id_of(mcrs_minecraft_worldgen_key::biome_keys::END_HIGHLANDS);
+        let midlands = id_of(mcrs_minecraft_worldgen_key::biome_keys::END_MIDLANDS);
+        let islands = id_of(mcrs_minecraft_worldgen_key::biome_keys::SMALL_END_ISLANDS);
+        let barrens = id_of(mcrs_minecraft_worldgen_key::biome_keys::END_BARRENS);
         Some(EndBiomes {
             end: end?,
             highlands: highlands?,

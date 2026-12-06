@@ -17,10 +17,10 @@ use mcrs_minecraft_resource::{
     InvalidResourceLocation, ResourceKey, ResourceLocation, ResourceLocationBuf, rl,
 };
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, PoolEntry, SingleElement, TemplatePool};
-use mcrs_minecraft_worldgen_feature::proto::StructureProcessorList;
+use mcrs_minecraft_worldgen_feature::registry_keys;
 use mcrs_minecraft_worldgen_feature::template::Projection;
 
-type ProcessorListKey = ResourceKey<'static, StructureProcessorList>;
+type ProcessorListKey = ResourceKey<'static, registry_keys::ProcessorList>;
 type Weight = Bounded<1, 150>;
 
 #[derive(Clone, Copy)]

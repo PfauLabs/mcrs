@@ -47,7 +47,7 @@ pub mod template_file;
 #[cfg(test)]
 mod tests {
     use crate::placement::PlacementModifier;
-    use crate::proto::{Feature, PlacedFeature, PlacedFeatureSet, StructureProcessorList};
+    use crate::proto::{Feature, PlacedFeature, PlacedFeatureSet, ProcessorList};
     use crate::tree::{FeatureSize, TrunkPlacer};
     use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
     use mcrs_minecraft_block_predicate::provider::BlockStateProvider;
@@ -95,11 +95,11 @@ mod tests {
                 r#"{"type":"minecraft:replace_single_block","targets":[{"target":{"predicate_type":"minecraft:blockstate_match","block_state":"minecraft:stone"},"state":"minecraft:emerald_block"}]}"#,
             ),
             (
-                codec::<StructureProcessorList>,
+                codec::<ProcessorList>,
                 r#"[{"processor_type":"minecraft:nop"}]"#,
             ),
             (
-                codec::<StructureProcessorList>,
+                codec::<ProcessorList>,
                 r#"{"processors":[{"processor_type":"minecraft:nop"}]}"#,
             ),
             (
@@ -183,6 +183,6 @@ mod tests {
 mcrs_minecraft_registries::resolve_as_is!(
     crate::proto::Feature,
     crate::proto::PlacedFeature,
-    crate::proto::StructureProcessorList,
+    crate::proto::ProcessorList,
     crate::pool::TemplatePool
 );

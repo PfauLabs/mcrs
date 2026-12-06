@@ -23,5 +23,5 @@ pub struct FlatChunkGenerator {
 #[serde(deny_unknown_fields)]
 pub struct NoiseChunkGenerator<M: Refs = Resolved> {
     pub biome_source: BiomeSource<M>,
-    pub settings: M::Id<mcrs_minecraft_dimension::NoiseSettings>,
+    pub settings: M::Id<mcrs_minecraft_worldgen_key::registry_keys::NoiseSettings>,
 }

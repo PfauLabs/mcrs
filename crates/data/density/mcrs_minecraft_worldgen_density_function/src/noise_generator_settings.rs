@@ -120,7 +120,7 @@ pub struct NoiseGeneratorSettings {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for NoiseGeneratorSettings {
-    type Registry = mcrs_minecraft_dimension::NoiseSettings;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::NoiseSettings;
 }
 
 impl NoiseGeneratorSettings {

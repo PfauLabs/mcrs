@@ -5,13 +5,11 @@ mod entity_type_data;
 mod life;
 mod mob_data;
 mod precise_sync;
-mod sprint_modifier;
-mod variant_indices;
-#[rustfmt::skip]
-pub mod registry_keys;
 pub mod spawn;
 pub mod spawn_condition;
+mod sprint_modifier;
 pub mod variant;
+mod variant_indices;
 pub mod villager;
 mod wire;
 

@@ -1,6 +1,5 @@
 use crate::{ColumnBlocks, beta_chunk_seed};
 use glam::IVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome::climate::{ParameterList, ParameterPoint, TargetPoint};
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -21,6 +20,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::{CLIMATE_ROOTS, TEMPERATURE, VEGETATION};
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_voxel::ColumnPos;
 use std::collections::HashMap;
 use std::hash::Hash;

@@ -3,7 +3,6 @@ use crate::generation_stage::{GenerationStage, InFlightStage, SchedulerConfig};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{InlineEnd, Link, Placement, Stage as _};
 use mcrs_minecraft_anvil::ChunkStructures;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome::source::MultiNoiseBiomeSource;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
@@ -29,6 +28,7 @@ use mcrs_minecraft_worldgen_generator::tests::ladder::{
 use mcrs_minecraft_worldgen_generator::tests::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_voxel::ColumnPos;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
@@ -1068,7 +1068,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
 
     let registries = test_registries().clone();
     let biomes = registries
-        .entries::<mcrs_minecraft_biome::Biome>()
+        .entries::<mcrs_minecraft_worldgen_key::registry_keys::Biome>()
         .expect("the loader parses the biomes");
     let ids: std::collections::HashMap<String, u16> = biomes
         .names()

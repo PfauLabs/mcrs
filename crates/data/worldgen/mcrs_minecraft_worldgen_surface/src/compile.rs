@@ -11,6 +11,7 @@ use glam::IVec3;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
+use mcrs_minecraft_noise::registry_keys;
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_random::{PositionalRandom, Random, RandomSource};
 use mcrs_minecraft_registries::KeySet;
@@ -29,7 +30,7 @@ use std::collections::{BTreeMap, HashMap};
 
 pub const CLAY_BAND_COUNT: usize = 192;
 
-pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, NoiseParam>; 9] = [
+pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, registry_keys::NoiseParam>; 9] = [
     mcrs_minecraft_noise::noise_keys::SURFACE,
     mcrs_minecraft_noise::noise_keys::SURFACE_SECONDARY,
     mcrs_minecraft_noise::noise_keys::CLAY_BANDS_OFFSET,
@@ -308,7 +309,8 @@ pub enum SurfaceNoise {
 pub struct MaterialInputs<'a, BlockFn, BiomeFn>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
-    BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
+    BiomeFn:
+        ?Sized + Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Option<Vec<u16>>,
 {
     pub rules: &'a BTreeMap<ResourceLocationBuf, MaterialRuleHolder>,
     pub conditions: &'a BTreeMap<ResourceLocationBuf, MaterialConditionHolder>,
@@ -327,7 +329,8 @@ pub fn build_router_and_material<BlockFn, BiomeFn>(
 ) -> Result<(NoiseTerrain, MaterialProgram), CompileError>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
-    BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
+    BiomeFn:
+        ?Sized + Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Option<Vec<u16>>,
 {
     let router = RouterBuilder::new(settings, registry, noises, seed, build)?;
     let mut builder = Builder {
@@ -379,7 +382,8 @@ fn fallback_block(tape: &[Op]) -> Option<VoxelId> {
 struct Builder<'c, 'r, BlockFn, BiomeFn>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
-    BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
+    BiomeFn:
+        ?Sized + Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Option<Vec<u16>>,
 {
     router: RouterBuilder<'c>,
     inputs: &'r MaterialInputs<'r, BlockFn, BiomeFn>,
@@ -401,7 +405,8 @@ where
 impl<'r, BlockFn, BiomeFn> Builder<'_, 'r, BlockFn, BiomeFn>
 where
     BlockFn: ?Sized + Fn(&BlockState) -> Option<VoxelId>,
-    BiomeFn: ?Sized + Fn(&KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>>,
+    BiomeFn:
+        ?Sized + Fn(&KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>) -> Option<Vec<u16>>,
 {
     fn rule(&mut self, holder: &'r MaterialRuleHolder) -> Result<(), CompileError> {
         let depth = self.rule_stack.len();
@@ -613,7 +618,7 @@ where
 
     fn biome_set(
         &mut self,
-        set: &KeySet<mcrs_minecraft_biome::Biome>,
+        set: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
     ) -> Result<BiomeMaskId, CompileError> {
         let ids = (self.inputs.biomes)(set)
             .ok_or_else(|| CompileError::UnknownBiomes(format!("{set:?}")))?;
@@ -851,7 +856,9 @@ pub(crate) mod tests {
         Some(VoxelId(hash_id(state.name.as_str()) as u16))
     }
 
-    pub(crate) fn biome_ids(set: &KeySet<mcrs_minecraft_biome::Biome>) -> Option<Vec<u16>> {
+    pub(crate) fn biome_ids(
+        set: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
+    ) -> Option<Vec<u16>> {
         let id = |name: &ResourceLocationBuf| (hash_id(name.as_str()) % 64) as u16;
         Some(match set {
             KeySet::Tag(tag) => vec![id(tag.location()), (id(tag.location()) + 1) % 64],

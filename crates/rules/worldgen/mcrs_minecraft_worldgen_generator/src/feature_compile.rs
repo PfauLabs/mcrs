@@ -19,8 +19,8 @@ use mcrs_minecraft_worldgen_feature::compile::{
 };
 use mcrs_minecraft_worldgen_feature::placer::{Modifier, Predicate, WorldStates};
 use mcrs_minecraft_worldgen_feature::proto::{
-    BlockReplacement, Feature, PlacedFeature, SpeleothemBaseTransformer, StructureProcessor,
-    StructureProcessorList, WeightedPlacedFeature, processor_list,
+    BlockReplacement, Feature, PlacedFeature, ProcessorList, SpeleothemBaseTransformer,
+    StructureProcessor, WeightedPlacedFeature, processor_list,
 };
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_feature_place::bamboo::CompiledBamboo;
@@ -1002,7 +1002,7 @@ fn freeze_feature_template(
 
 fn feature_processors<'a>(
     corpus: &'a LoadedFeatures,
-    processors: Option<&'a Holder<StructureProcessorList>>,
+    processors: Option<&'a Holder<ProcessorList>>,
 ) -> Compiled<&'a [StructureProcessor]> {
     Ok(match processors {
         Some(Holder::Reference(id)) => corpus

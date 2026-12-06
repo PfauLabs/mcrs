@@ -15,9 +15,11 @@ impl Registered for crate::structure_placement_keys::StructurePlacementType {
         RegistryKey::new(rl!("minecraft:worldgen/structure_placement"));
 }
 
-pub const STRUCTURE_SET: RegistryKey<crate::StructureSet> =
-    <crate::StructureSet as Registered>::REGISTRY;
-impl Registered for crate::StructureSet {
+pub enum StructureSet {}
+
+pub const STRUCTURE_SET: RegistryKey<crate::registry_keys::StructureSet> =
+    <crate::registry_keys::StructureSet as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::StructureSet {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/structure_set"));
 }
 

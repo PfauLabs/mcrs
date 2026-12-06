@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
 use crate::ids::require_registry;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome::climate::{ClimateCursor, ParameterList, ParameterPoint, TargetPoint};
 use mcrs_minecraft_biome::parameter_list::{MultiNoiseBiomeSourceParameterList, Preset};
 use mcrs_minecraft_biome::source::{MultiNoiseBiomeEntry, MultiNoiseBiomeSource};
-use mcrs_minecraft_biome::{
-    registry_keys::BIOME, registry_keys::MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,
-};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries};
 use mcrs_minecraft_resource::{Id, NarrowError, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_worldgen_key::registry_keys::{
+    self, BIOME, Biome, MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("registry {registry} holds no entry named {name}")]
@@ -175,7 +174,7 @@ impl PresetBiomeTables {
 
     pub fn get(
         &self,
-        list: Id<MultiNoiseBiomeSourceParameterList>,
+        list: Id<registry_keys::MultiNoiseBiomeSourceParameterList>,
     ) -> Option<&Arc<MultiNoiseBiomeTable>> {
         self.tables.get(list.index())
     }

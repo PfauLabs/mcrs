@@ -21,7 +21,7 @@ use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
-use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
+use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, ProcessorList};
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
 use crate::common::{pack_layering, pack_roots, plugin_app};
@@ -257,7 +257,7 @@ pub fn worldgen_registries_are_parsed_by_the_loader_not_requested_as_assets(app:
         (parsed::<CarverConfig>(set), 5),
         (parsed::<Feature>(set), 262),
         (parsed::<PlacedFeature>(set), 300),
-        (parsed::<StructureProcessorList>(set), 40),
+        (parsed::<ProcessorList>(set), 40),
         (parsed::<Structure>(set), 52),
         (parsed::<StructureSet>(set), 21),
     ];

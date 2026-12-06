@@ -1,8 +1,8 @@
 use super::Piece::{Empty, Feature, Template};
 use super::{Piece, Pool, legacy, pool};
-use mcrs_minecraft_biome::placed_feature_keys;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_feature::processor_list_keys;
+use mcrs_minecraft_worldgen_key::placed_feature_keys;
 
 const STREETS: &[(Piece, i32)] = &[
     (Template(legacy("corner_").padded(1, 3, 2)), 2),

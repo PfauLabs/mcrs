@@ -6,12 +6,12 @@ use mcrs_minecraft_worldgen_feature::compile::FeatureSteps;
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use std::collections::BTreeMap;
 
-const END_BIOMES: [ResourceKey<'static, mcrs_minecraft_biome::Biome>; 5] = [
-    mcrs_minecraft_biome::biome_keys::THE_END,
-    mcrs_minecraft_biome::biome_keys::END_HIGHLANDS,
-    mcrs_minecraft_biome::biome_keys::END_MIDLANDS,
-    mcrs_minecraft_biome::biome_keys::SMALL_END_ISLANDS,
-    mcrs_minecraft_biome::biome_keys::END_BARRENS,
+const END_BIOMES: [ResourceKey<'static, mcrs_minecraft_worldgen_key::registry_keys::Biome>; 5] = [
+    mcrs_minecraft_worldgen_key::biome_keys::THE_END,
+    mcrs_minecraft_worldgen_key::biome_keys::END_HIGHLANDS,
+    mcrs_minecraft_worldgen_key::biome_keys::END_MIDLANDS,
+    mcrs_minecraft_worldgen_key::biome_keys::SMALL_END_ISLANDS,
+    mcrs_minecraft_worldgen_key::biome_keys::END_BARRENS,
 ];
 
 #[derive(Clone)]
@@ -26,7 +26,9 @@ pub fn possible_biomes(
     registries: &Registries,
     lists: &ParameterLists,
 ) -> Vec<ResourceLocationBuf> {
-    let named = |id: &mcrs_minecraft_resource::Id<mcrs_minecraft_biome::Biome>| {
+    let named = |id: &mcrs_minecraft_resource::Id<
+        mcrs_minecraft_worldgen_key::registry_keys::Biome,
+    >| {
         Namer::name(registries, *id)
             .unwrap_or_else(|| panic!("the biome registry holds no entry numbered {}", id.index()))
             .clone()

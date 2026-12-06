@@ -3,7 +3,7 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_vanilla_worldgen::{TemplateAsset, template_handle};
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
-use mcrs_minecraft_worldgen_feature::proto::StructureProcessorList;
+use mcrs_minecraft_worldgen_feature::proto::ProcessorList;
 use mcrs_minecraft_worldgen_generator::template_names::pool_templates;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
@@ -30,7 +30,7 @@ fn the_structure_registries_land_before_playing() {
         52
     );
     assert_eq!(
-        set.registry::<StructureProcessorList>()
+        set.registry::<ProcessorList>()
             .expect("the processor lists are parsed by the loader")
             .len(),
         40

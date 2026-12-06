@@ -22,8 +22,8 @@ use crate::chat::{
 };
 
 const STATIC_REGISTRIES: [ResourceLocation<'static>; 5] = [
-    mcrs_minecraft_biome::registry_keys::BIOME.location(),
-    mcrs_minecraft_entity::registry_keys::STRUCTURE.location(),
+    mcrs_minecraft_worldgen_key::registry_keys::BIOME.location(),
+    mcrs_minecraft_worldgen_key::registry_keys::STRUCTURE.location(),
     mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE,
     mcrs_minecraft_environment_key::registry_keys::WORLD_CLOCK.location(),
     mcrs_minecraft_environment_key::registry_keys::TIMELINE.location(),

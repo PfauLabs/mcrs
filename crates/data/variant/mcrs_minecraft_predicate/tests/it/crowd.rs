@@ -1,8 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -13,6 +11,8 @@ use mcrs_minecraft_predicate::{
     ActiveEffect, EntityView, ItemSubject, LocationView, PredicateTables,
 };
 use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::grid::{Grid, smoke};

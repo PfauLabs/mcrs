@@ -34,6 +34,7 @@ mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_worldgen_surface.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

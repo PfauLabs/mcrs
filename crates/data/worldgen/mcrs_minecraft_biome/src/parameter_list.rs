@@ -70,7 +70,7 @@ pub struct MultiNoiseBiomeSourceParameterList {
 }
 
 impl RegistryValue for MultiNoiseBiomeSourceParameterList {
-    type Registry = MultiNoiseBiomeSourceParameterList;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::MultiNoiseBiomeSourceParameterList;
 }
 
 pub type ParameterLists = Arc<[MultiNoiseBiomeSourceParameterList]>;

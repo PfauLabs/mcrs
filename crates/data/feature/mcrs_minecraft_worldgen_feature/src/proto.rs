@@ -208,7 +208,7 @@ pub struct PlacedFeature {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for PlacedFeature {
-    type Registry = mcrs_minecraft_biome::PlacedFeature;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature;
 }
 
 impl PlacedFeature {
@@ -313,8 +313,8 @@ pub enum Feature {
         fossil_structures: Vec<ResourceLocationBuf>,
         #[serde(deserialize_with = "non_empty")]
         overlay_structures: Vec<ResourceLocationBuf>,
-        fossil_processors: Holder<StructureProcessorList>,
-        overlay_processors: Holder<StructureProcessorList>,
+        fossil_processors: Holder<ProcessorList>,
+        overlay_processors: Holder<ProcessorList>,
         max_empty_corners_allowed: Bounded<0, 7>,
     },
     FreezeTopLayer,
@@ -556,7 +556,7 @@ pub enum Feature {
     Template {
         templates: Vec<Weighted<TemplateEntry>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        processors: Option<Holder<StructureProcessorList>>,
+        processors: Option<Holder<ProcessorList>>,
     },
     Tree(TreeConfig),
     UnderwaterMagma {
@@ -574,7 +574,7 @@ pub enum Feature {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for Feature {
-    type Registry = Feature;
+    type Registry = crate::registry_keys::Feature;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -708,10 +708,10 @@ pub struct GeodeCrackSettings {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct StructureProcessorList(pub Either<WrappedProcessors, Vec<StructureProcessor>>);
+pub struct ProcessorList(pub Either<WrappedProcessors, Vec<StructureProcessor>>);
 
-impl mcrs_minecraft_resource::RegistryValue for StructureProcessorList {
-    type Registry = StructureProcessorList;
+impl mcrs_minecraft_resource::RegistryValue for ProcessorList {
+    type Registry = crate::registry_keys::ProcessorList;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -720,7 +720,7 @@ pub struct WrappedProcessors {
     pub processors: Vec<StructureProcessor>,
 }
 
-pub fn processor_list(list: &StructureProcessorList) -> &[StructureProcessor] {
+pub fn processor_list(list: &ProcessorList) -> &[StructureProcessor] {
     match &list.0 {
         Either::Left(wrapped) => &wrapped.processors,
         Either::Right(bare) => bare,
@@ -865,6 +865,6 @@ mod tests {
     fn every_shipped_feature_and_placed_feature_round_trips() {
         assert_eq!(round_trips::<Feature>("feature"), 262);
         assert_eq!(round_trips::<PlacedFeature>("placed_feature"), 300);
-        assert_eq!(round_trips::<StructureProcessorList>("processor_list"), 40);
+        assert_eq!(round_trips::<ProcessorList>("processor_list"), 40);
     }
 }

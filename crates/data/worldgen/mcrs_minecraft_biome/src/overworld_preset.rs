@@ -3,8 +3,8 @@ use std::sync::LazyLock;
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation};
 
 use super::climate::{Parameter, ParameterList, ParameterPoint};
-use crate::Biome;
-use crate::biome_keys::*;
+use mcrs_minecraft_worldgen_key::biome_keys::*;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 type BiomeKey = ResourceKey<'static, Biome>;
 
@@ -857,9 +857,9 @@ mod tests {
             >("biome")
             .into_iter()
             .filter(|(_, biome)| match &biome.carvers {
-                mcrs_minecraft_registries::KeySet::List(carvers) => carvers
-                    .iter()
-                    .any(|carver| carver.location() == crate::carver_keys::CAVE.location()),
+                mcrs_minecraft_registries::KeySet::List(carvers) => carvers.iter().any(|carver| {
+                    carver.location() == mcrs_minecraft_worldgen_key::carver_keys::CAVE.location()
+                }),
                 mcrs_minecraft_registries::KeySet::Tag(tag) => {
                     panic!("a biome names the carver tag #{}", tag.location())
                 }
@@ -889,47 +889,47 @@ mod tests {
         let landings = [
             Landing {
                 climate: TargetPoint::new(-0.8, 0.0, -1.1, 0.0, 0.0, 0.0),
-                biome: crate::biome_keys::MUSHROOM_FIELDS,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::MUSHROOM_FIELDS,
             },
             Landing {
                 climate: TargetPoint::new(-0.8, 0.0, -0.8, 0.0, 0.0, 0.0),
-                biome: crate::biome_keys::DEEP_FROZEN_OCEAN,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::DEEP_FROZEN_OCEAN,
             },
             Landing {
                 climate: TargetPoint::new(0.8, 0.0, -0.8, 0.0, 0.0, 0.0),
-                biome: crate::biome_keys::WARM_OCEAN,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::WARM_OCEAN,
             },
             Landing {
                 climate: TargetPoint::new(-0.8, 0.0, -0.3, 0.0, 0.0, 0.0),
-                biome: crate::biome_keys::FROZEN_OCEAN,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::FROZEN_OCEAN,
             },
             Landing {
                 climate: TargetPoint::new(0.0, 0.0, 0.0, -0.9, 1.1, 0.0),
-                biome: crate::biome_keys::DEEP_DARK,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::DEEP_DARK,
             },
             Landing {
                 climate: TargetPoint::new(0.0, 0.8, 0.0, 0.0, 0.5, 0.0),
-                biome: crate::biome_keys::LUSH_CAVES,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::LUSH_CAVES,
             },
             Landing {
                 climate: TargetPoint::new(0.0, 0.0, 0.9, 0.0, 0.5, 0.0),
-                biome: crate::biome_keys::DRIPSTONE_CAVES,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::DRIPSTONE_CAVES,
             },
             Landing {
                 climate: TargetPoint::new(0.8, 0.0, 0.5, 0.3, 0.0, -0.5),
-                biome: crate::biome_keys::DESERT,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::DESERT,
             },
             Landing {
                 climate: TargetPoint::new(-0.9, 0.0, -0.5, 0.0, 0.5, 0.8),
-                biome: crate::biome_keys::ICE_CAVES,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::ICE_CAVES,
             },
             Landing {
                 climate: TargetPoint::new(-0.8, -0.8, 0.2, 0.2, 0.0, -0.2),
-                biome: crate::biome_keys::SNOWY_PLAINS,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::SNOWY_PLAINS,
             },
             Landing {
                 climate: TargetPoint::new(-0.8, -0.8, 0.2, 0.2, 0.0, 0.2),
-                biome: crate::biome_keys::ICE_SPIKES,
+                biome: mcrs_minecraft_worldgen_key::biome_keys::ICE_SPIKES,
             },
         ];
         for landing in landings {
@@ -951,13 +951,25 @@ mod tests {
                 .find_value(TargetPoint::new(temperature, humidity, 0.0, 0.0, 0.0, 0.0))
                 .unwrap()
         };
-        assert_eq!(at(0.0, 0.0), crate::biome_keys::NETHER_WASTES.location());
+        assert_eq!(
+            at(0.0, 0.0),
+            mcrs_minecraft_worldgen_key::biome_keys::NETHER_WASTES.location()
+        );
         assert_eq!(
             at(0.0, -0.5),
-            crate::biome_keys::SOUL_SAND_VALLEY.location()
+            mcrs_minecraft_worldgen_key::biome_keys::SOUL_SAND_VALLEY.location()
         );
-        assert_eq!(at(0.4, 0.0), crate::biome_keys::CRIMSON_FOREST.location());
-        assert_eq!(at(0.0, 0.5), crate::biome_keys::WARPED_FOREST.location());
-        assert_eq!(at(-0.5, 0.0), crate::biome_keys::BASALT_DELTAS.location());
+        assert_eq!(
+            at(0.4, 0.0),
+            mcrs_minecraft_worldgen_key::biome_keys::CRIMSON_FOREST.location()
+        );
+        assert_eq!(
+            at(0.0, 0.5),
+            mcrs_minecraft_worldgen_key::biome_keys::WARPED_FOREST.location()
+        );
+        assert_eq!(
+            at(-0.5, 0.0),
+            mcrs_minecraft_worldgen_key::biome_keys::BASALT_DELTAS.location()
+        );
     }
 }

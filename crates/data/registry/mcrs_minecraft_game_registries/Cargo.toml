@@ -65,6 +65,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 mcrs_minecraft_client_jar = { workspace = true, optional = true, features = ["test-support"] }

@@ -1,5 +1,4 @@
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
@@ -34,6 +33,7 @@ use mcrs_minecraft_worldgen_feature_place::tables::{
 use mcrs_minecraft_worldgen_feature_place::template::block_mask;
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;

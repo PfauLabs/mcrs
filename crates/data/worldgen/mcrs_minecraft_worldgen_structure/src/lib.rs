@@ -26,7 +26,6 @@ use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::predicate::Offset;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
@@ -39,6 +38,7 @@ use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::{HeightProvider, Weighted};
 use mcrs_minecraft_worldgen_density_function::Either;
 use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -48,7 +48,7 @@ pub struct StructureSet {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for StructureSet {
-    type Registry = StructureSet;
+    type Registry = crate::registry_keys::StructureSet;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -203,7 +203,7 @@ pub enum Structure {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for Structure {
-    type Registry = mcrs_minecraft_entity::spawn_condition::Structure;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::Structure;
 }
 
 impl Structure {

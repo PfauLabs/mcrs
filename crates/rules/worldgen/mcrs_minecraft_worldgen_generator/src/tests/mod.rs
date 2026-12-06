@@ -159,7 +159,7 @@ fn placed_feature_tags() -> BTreeMap<ResourceLocationBuf, Vec<ResourceLocationBu
 
     let registries = test_registries();
     let tags = registries
-        .tags::<mcrs_minecraft_biome::PlacedFeature>()
+        .tags::<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>()
         .expect("the loaded registries hold the placed feature tags");
     tags.iter()
         .map(|(tag, name)| {
@@ -303,7 +303,7 @@ pub fn preset_tables() -> &'static crate::multi_noise_biomes::PresetBiomeTables 
 pub fn parameter_list_id(
     name: impl std::fmt::Display,
 ) -> mcrs_minecraft_resource::Id<
-    mcrs_minecraft_biome::parameter_list::MultiNoiseBiomeSourceParameterList,
+    mcrs_minecraft_worldgen_key::registry_keys::MultiNoiseBiomeSourceParameterList,
 > {
     let name = name.to_string();
     let key = ResourceKeyBuf::from_location(

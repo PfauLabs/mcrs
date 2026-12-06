@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::biome_domain::check_feature_domains;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
-use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
+use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, ProcessorList};
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 use mcrs_minecraft_worldgen_surface::proto::{MaterialConditionHolder, MaterialRuleHolder};
 
@@ -40,7 +40,7 @@ pub fn add_vanilla_worldgen(additions: &mut RegistryAdditions) -> Result<(), Bui
         biome_declaration().synced_via::<NetworkBiome>().into(),
         Declaration::data::<Feature>().into(),
         Declaration::data::<PlacedFeature>().into(),
-        Declaration::data::<StructureProcessorList>().into(),
+        Declaration::data::<ProcessorList>().into(),
         Declaration::data::<Structure>().into(),
         Declaration::data::<StructureSet>().into(),
         Declaration::data::<CarverConfig>().into(),
@@ -58,7 +58,7 @@ fn biome_declaration() -> DataDeclaration<BiomeFile> {
     Declaration::data::<BiomeFile>().validate(|registry, registries| {
         let (Some(placed), Some(tags)) = (
             registries.registry::<PlacedFeature>(),
-            registries.tags::<mcrs_minecraft_biome::PlacedFeature>(),
+            registries.tags::<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>(),
         ) else {
             return Vec::new();
         };

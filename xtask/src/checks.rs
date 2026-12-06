@@ -61,7 +61,7 @@ const NO_STD_PACKAGES: [&str; 28] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 177] = [
+const NO_BEVY_PACKAGES: [&str; 179] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -210,6 +210,7 @@ const NO_BEVY_PACKAGES: [&str; 177] = [
     "mcrs_minecraft_text_flatten",
     "mcrs_minecraft_trim",
     "mcrs_minecraft_value_provider",
+    "mcrs_minecraft_value_provider_key",
     "mcrs_minecraft_volume",
     "mcrs_minecraft_wire",
     "mcrs_minecraft_wire_macros",
@@ -232,6 +233,7 @@ const NO_BEVY_PACKAGES: [&str; 177] = [
     "mcrs_minecraft_worldgen_structure_place",
     "mcrs_minecraft_worldgen_surface",
     "mcrs_minecraft_worldgen_fixtures",
+    "mcrs_minecraft_worldgen_key",
     "mcrs_molang",
     "mcrs_molang_fixtures",
     "mcrs_molang_gpu",

@@ -40,7 +40,7 @@ pub struct NoiseParam {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for NoiseParam {
-    type Registry = NoiseParam;
+    type Registry = crate::registry_keys::NoiseParam;
 }
 
 fn default_base_amplitude() -> HashableF64 {

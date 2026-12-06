@@ -14,7 +14,7 @@ workspace = true
 [features]
 default = ["locate"]
 locate = [
-    "dep:mcrs_minecraft_biome",
+    "dep:mcrs_minecraft_worldgen_key",
     "dep:mcrs_minecraft_worldgen_generator",
     "dep:mcrs_minecraft_worldgen_structure",
 ]
@@ -32,7 +32,6 @@ mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_block_entity.workspace = true
 mcrs_command_graph.workspace = true
 mcrs_command_reader.workspace = true
-mcrs_minecraft_biome = { workspace = true, optional = true }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_command.workspace = true
@@ -82,6 +81,7 @@ tracing.workspace = true
 uuid.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_worldgen_key = { workspace = true, optional = true }
 
 [dev-dependencies]
 mcrs_minecraft_pose.workspace = true

@@ -12,9 +12,7 @@ use glam::IVec3;
 
 use super::placement::PlacementModifier;
 use super::placer::{BiomeMask, Modifier, Predicate, Rule, StateMask, single_state};
-use super::proto::{
-    Feature, FeatureStepList, PlacedFeature, PlacedFeatureSet, StructureProcessorList,
-};
+use super::proto::{Feature, FeatureStepList, PlacedFeature, PlacedFeatureSet, ProcessorList};
 use super::rule_test::RuleTest;
 use super::sort::build_features_per_step;
 use crate::template::Template;
@@ -75,7 +73,7 @@ pub struct LoadedFeatures {
     pub features: BTreeMap<ResourceLocationBuf, Feature>,
     pub placed_features: BTreeMap<ResourceLocationBuf, PlacedFeature>,
     pub templates: BTreeMap<ResourceLocationBuf, Template>,
-    pub processor_lists: BTreeMap<ResourceLocationBuf, StructureProcessorList>,
+    pub processor_lists: BTreeMap<ResourceLocationBuf, ProcessorList>,
     pub block_state_providers: BTreeMap<ResourceLocationBuf, DirectBlockStateProvider<Named>>,
     pub placed_feature_tags: BTreeMap<ResourceLocationBuf, Vec<ResourceLocationBuf>>,
 }
@@ -281,7 +279,10 @@ pub trait BlockResolver {
 
     fn states(&self, query: StateQuery<'_>) -> Option<StateMask>;
 
-    fn biomes(&self, set: &KeySet<mcrs_minecraft_biome::Biome>) -> Option<BiomeMask>;
+    fn biomes(
+        &self,
+        set: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
+    ) -> Option<BiomeMask>;
 }
 
 pub fn state_named(state: &BlockState) -> String {
@@ -610,7 +611,10 @@ mod tests {
             Some(Arc::new(FixedBitSet::with_capacity(1)))
         }
 
-        fn biomes(&self, _set: &KeySet<mcrs_minecraft_biome::Biome>) -> Option<BiomeMask> {
+        fn biomes(
+            &self,
+            _set: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
+        ) -> Option<BiomeMask> {
             Some(Arc::new(FixedBitSet::with_capacity(1)))
         }
     }
@@ -652,7 +656,10 @@ mod tests {
             fn states(&self, _query: StateQuery<'_>) -> Option<StateMask> {
                 None
             }
-            fn biomes(&self, _set: &KeySet<mcrs_minecraft_biome::Biome>) -> Option<BiomeMask> {
+            fn biomes(
+                &self,
+                _set: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
+            ) -> Option<BiomeMask> {
                 None
             }
         }

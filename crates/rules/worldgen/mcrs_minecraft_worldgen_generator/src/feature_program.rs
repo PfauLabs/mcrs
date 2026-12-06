@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_feature::compile::{FeatureCompileError, LoadedFeatur
 use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 use mcrs_minecraft_worldgen_feature::placer::{Modifier, WorldStates};
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
-use mcrs_minecraft_worldgen_feature::proto::{StructureProcessorList, processor_list};
+use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, processor_list};
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest};
 use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, CompiledChain, compile_chain};
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
@@ -326,10 +326,7 @@ fn compile_elements(
     world: &WorldStates,
     corpus: &LoadedFeatures,
 ) -> Compiled<Vec<CompiledElement>> {
-    type ChainEntry<'a> = (
-        (&'a Holder<StructureProcessorList>, ChainKind),
-        Arc<CompiledChain>,
-    );
+    type ChainEntry<'a> = ((&'a Holder<ProcessorList>, ChainKind), Arc<CompiledChain>);
     let mut chains: Vec<ChainEntry<'_>> = Vec::new();
     frozen
         .elements

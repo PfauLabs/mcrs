@@ -16,7 +16,6 @@
 use crate::biome_upscale::upscale_biomes;
 use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use glam::IVec3;
-use mcrs_minecraft_biome::registry_keys::BIOME;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
 use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed};
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -42,6 +41,7 @@ use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
 use mcrs_minecraft_worldgen_density_router::RouterKey;
 use mcrs_minecraft_worldgen_density_router::{CELL_BOUNDS_SLACK, CellLattice};
+use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
 use mcrs_voxel::{BlockStateId, ColumnPos};
 use std::collections::HashMap;
 use std::sync::Arc;

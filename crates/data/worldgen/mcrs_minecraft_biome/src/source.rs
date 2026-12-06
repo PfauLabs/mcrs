@@ -4,6 +4,7 @@ use std::sync::Arc;
 use super::climate::{ClimateParameters, ParameterPoint};
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, dispatch, registry_value};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
+use mcrs_minecraft_worldgen_key::registry_keys;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum BetaLandBiome {
@@ -73,19 +74,19 @@ pub fn beta_biome_from_climate(
 }
 
 #[registry_value]
-#[dispatch(registry = crate::biome_source_keys::BiomeSourceType, unsupported(Checkerboard))]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::biome_source_keys::BiomeSourceType, unsupported(Checkerboard))]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum BiomeSource<M: Refs = Resolved> {
     MultiNoise(MultiNoiseBiomeSource<M>),
     TheEnd,
     Fixed {
-        biome: M::Id<crate::Biome>,
+        biome: M::Id<registry_keys::Biome>,
     },
     #[dispatch(id = "mcrs:beta")]
     Beta {
         #[serde(rename = "biomes")]
-        land_biomes: [M::Id<crate::Biome>; 11],
+        land_biomes: [M::Id<registry_keys::Biome>; 11],
         #[serde(skip, default = "beta_lookup")]
         lookup: Arc<[[BetaLandBiome; 64]; 64]>,
     },
@@ -96,7 +97,7 @@ fn beta_lookup() -> Arc<[[BetaLandBiome; 64]; 64]> {
 }
 
 impl BiomeSource {
-    pub fn beta_biome(&self, temp: f32, rain: f32) -> Option<Id<crate::Biome>> {
+    pub fn beta_biome(&self, temp: f32, rain: f32) -> Option<Id<registry_keys::Biome>> {
         match self {
             BiomeSource::Beta {
                 land_biomes,
@@ -112,7 +113,7 @@ impl BiomeSource {
 #[derive(Debug, Clone, PartialEq, Resolve)]
 pub enum MultiNoiseBiomeSource<M: Refs = Resolved> {
     Biomes(Vec<MultiNoiseBiomeEntry<M>>),
-    Preset(M::Id<crate::parameter_list::MultiNoiseBiomeSourceParameterList>),
+    Preset(M::Id<registry_keys::MultiNoiseBiomeSourceParameterList>),
 }
 
 #[derive(Deserialize)]
@@ -121,7 +122,7 @@ struct MultiNoiseFields {
     #[serde(default, deserialize_with = "distinguishable_entries")]
     biomes: Option<Vec<MultiNoiseBiomeEntry<Named>>>,
     #[serde(default)]
-    preset: Option<ResourceKeyBuf<crate::parameter_list::MultiNoiseBiomeSourceParameterList>>,
+    preset: Option<ResourceKeyBuf<registry_keys::MultiNoiseBiomeSourceParameterList>>,
 }
 
 impl<'de> Deserialize<'de> for MultiNoiseBiomeSource<Named> {
@@ -162,7 +163,7 @@ impl Serialize for MultiNoiseBiomeSource<Named> {
 #[serde(deny_unknown_fields)]
 pub struct MultiNoiseBiomeEntry<M: Refs = Resolved> {
     pub parameters: ClimateParameters,
-    pub biome: M::Id<crate::Biome>,
+    pub biome: M::Id<registry_keys::Biome>,
 }
 
 fn distinguishable_entries<'de, D: serde::Deserializer<'de>>(

@@ -4394,6 +4394,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "serde",
  "serde_json",
@@ -4409,6 +4410,7 @@ dependencies = [
  "mcrs_minecraft_environment",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_worldgen_key",
  "serde",
 ]
 
@@ -4481,7 +4483,6 @@ dependencies = [
 name = "mcrs_minecraft_block_predicate"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_core",
@@ -4491,6 +4492,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_wire",
+ "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
 ]
@@ -4944,7 +4946,6 @@ dependencies = [
  "mcrs_minecraft_assets",
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
@@ -4994,6 +4995,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "serde",
 ]
@@ -5798,7 +5800,6 @@ dependencies = [
  "bevy_tasks",
  "glam",
  "mcrs_minecraft_assets",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
@@ -5826,6 +5827,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_carver",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "serde",
@@ -5953,7 +5955,6 @@ name = "mcrs_minecraft_entity"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
@@ -5964,6 +5965,7 @@ dependencies = [
  "mcrs_minecraft_sound",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_wire",
+ "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
 ]
@@ -6249,6 +6251,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
  "thiserror 2.0.18",
@@ -6819,7 +6822,6 @@ name = "mcrs_minecraft_loot_condition"
 version = "0.5.8"
 dependencies = [
  "glam",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
@@ -6855,7 +6857,6 @@ version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_enchantment",
  "mcrs_minecraft_enchantment_key",
@@ -7292,7 +7293,6 @@ dependencies = [
  "fixedbitset",
  "glam",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
@@ -7314,6 +7314,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "serde",
  "serde_json",
@@ -7536,7 +7537,6 @@ name = "mcrs_minecraft_registry_catalog"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk_key",
  "mcrs_minecraft_dimension_key",
@@ -7559,7 +7559,8 @@ dependencies = [
  "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_sound_key",
- "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_value_provider_key",
+ "mcrs_minecraft_worldgen_key",
 ]
 
 [[package]]
@@ -7721,7 +7722,6 @@ dependencies = [
  "mcrs_minecraft_assets",
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
@@ -7988,7 +7988,6 @@ dependencies = [
 name = "mcrs_minecraft_update"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity_oracle",
  "mcrs_minecraft_block_key",
@@ -7998,6 +7997,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
  "zip",
@@ -8012,8 +8012,17 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
+ "mcrs_minecraft_value_provider_key",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_value_provider_key"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -8073,7 +8082,6 @@ dependencies = [
  "mcrs_command_graph",
  "mcrs_command_reader",
  "mcrs_minecraft_attribute_key",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
@@ -8125,6 +8133,7 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_vanilla_item_entity",
  "mcrs_minecraft_worldgen_generator",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "rand 0.10.0",
@@ -8440,6 +8449,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_generator",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -8488,7 +8498,6 @@ version = "0.5.8"
 dependencies = [
  "bytes",
  "glam",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
@@ -8504,6 +8513,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_surface",
  "mcrs_voxel",
@@ -8559,6 +8569,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_surface",
  "serde",
@@ -8573,13 +8584,13 @@ version = "0.5.8"
 dependencies = [
  "bevy_reflect",
  "fixedbitset",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "serde",
 ]
 
@@ -8609,6 +8620,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
 ]
@@ -8690,6 +8702,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_surface",
  "mcrs_voxel",
  "serde",
@@ -8789,6 +8802,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_feature_place",
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_generator",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_minecraft_worldgen_structure",
  "mcrs_minecraft_worldgen_structure_place",
  "mcrs_minecraft_worldgen_surface",
@@ -8800,6 +8814,14 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.18",
  "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_worldgen_key"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -8845,7 +8867,6 @@ dependencies = [
  "fixedbitset",
  "glam",
  "hashbrown 0.16.1",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_predicate",
@@ -8864,6 +8885,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "serde",
  "serde_json",
@@ -8899,7 +8921,6 @@ dependencies = [
  "bevy_asset",
  "bevy_reflect",
  "glam",
- "mcrs_minecraft_biome",
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_noise",
@@ -8912,6 +8933,7 @@ dependencies = [
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
  "mcrs_minecraft_worldgen_fixtures",
+ "mcrs_minecraft_worldgen_key",
  "serde",
  "serde_json",
 ]

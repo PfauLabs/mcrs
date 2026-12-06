@@ -18,7 +18,7 @@ use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
-use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, StructureProcessorList};
+use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, ProcessorList};
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
@@ -66,7 +66,7 @@ pub(crate) struct WorldIds {
 
 pub(crate) struct FeatureSources {
     pub(crate) loaded: LoadedFeatures,
-    pub(crate) placed_tags: Tags<mcrs_minecraft_biome::PlacedFeature>,
+    pub(crate) placed_tags: Tags<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>,
     pub(crate) climate: BTreeMap<ResourceLocationBuf, BiomeClimate>,
 }
 
@@ -138,7 +138,8 @@ fn world_ids(registries: &Registries) -> Result<WorldIds, Diagnostics> {
 
 fn carvers_by_biome(registries: &Registries) -> Option<Vec<Arc<[CarverConfig]>>> {
     let carvers = registries.registry::<CarverConfig>()?;
-    let carver_tags = registries.tags::<mcrs_minecraft_biome::ConfiguredCarver>()?;
+    let carver_tags =
+        registries.tags::<mcrs_minecraft_worldgen_key::registry_keys::ConfiguredCarver>()?;
     let biomes = registries.registry::<BiomeFile>()?;
     Some(
         biomes
@@ -225,7 +226,7 @@ fn freeze_structures(
 
 fn placed_feature_tags(
     registries: &Registries,
-    tags: &Tags<mcrs_minecraft_biome::PlacedFeature>,
+    tags: &Tags<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>,
 ) -> BTreeMap<ResourceLocationBuf, Vec<ResourceLocationBuf>> {
     tags.iter()
         .map(|(tag, name)| {
@@ -262,7 +263,7 @@ fn loaded_features(
         features: named_entries(registries.registry::<Feature>()?),
         placed_features: named_entries(registries.registry::<PlacedFeature>()?),
         templates,
-        processor_lists: named_entries(registries.registry::<StructureProcessorList>()?),
+        processor_lists: named_entries(registries.registry::<ProcessorList>()?),
         block_state_providers: named_providers(registries, registries.registry()?),
         placed_feature_tags: placed_feature_tags(registries, &registries.tags()?),
     })
@@ -273,7 +274,8 @@ fn feature_sources(
     templates: BTreeMap<ResourceLocationBuf, Template>,
 ) -> Option<FeatureSources> {
     let loaded = loaded_features(registries, templates)?;
-    let placed_tags = registries.tags::<mcrs_minecraft_biome::PlacedFeature>()?;
+    let placed_tags =
+        registries.tags::<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>()?;
     let climate = registries
         .registry::<BiomeFile>()?
         .iter()

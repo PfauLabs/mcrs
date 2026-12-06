@@ -1,7 +1,6 @@
 use crate::template_names::check_block_entity_ids;
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_registries::{IdSet as Ids, KeySet, Named, Namer, Registries, Resolve, Tags};
 use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
@@ -12,6 +11,7 @@ use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_feature::template::{
     FrozenTemplate, PaletteState, ResolvedState, Template, TemplateManifest, bounding_box,
 };
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenPool, FrozenSet, FrozenStructure, FrozenStructures,
     OceanRuinConfig, PoolId, SetId, StructureId, StructureKind, TemplateId,
@@ -76,7 +76,7 @@ where
 fn structure_id_set<T, R>(
     inputs: &StructureInputs<'_, T, R>,
     frozen: &FrozenStructures,
-    keys: &KeySet<mcrs_minecraft_entity::spawn_condition::Structure>,
+    keys: &KeySet<mcrs_minecraft_worldgen_key::registry_keys::Structure>,
 ) -> Result<IdSet, String> {
     let (set, tags) = resolved(inputs.registries, keys)?;
     let mut mask = FixedBitSet::with_capacity(frozen.structures.len());
@@ -435,7 +435,7 @@ where
                 blocking: biome_tag_mask(
                     inputs,
                     id,
-                    mcrs_minecraft_biome::biome_tag_keys::MINESHAFT_BLOCKING,
+                    mcrs_minecraft_worldgen_key::biome_tag_keys::MINESHAFT_BLOCKING,
                 )?,
             },
             Structure::NetherFossil { height, .. } => StructureKind::NetherFossil {
@@ -446,7 +446,7 @@ where
                 surrounding: biome_tag_mask(
                     inputs,
                     id,
-                    mcrs_minecraft_biome::biome_tag_keys::REQUIRED_OCEAN_MONUMENT_SURROUNDING,
+                    mcrs_minecraft_worldgen_key::biome_tag_keys::REQUIRED_OCEAN_MONUMENT_SURROUNDING,
                 )?,
             },
             Structure::OceanRuin {
@@ -461,7 +461,7 @@ where
                 frequent_drowned: biome_tag_mask(
                     inputs,
                     id,
-                    mcrs_minecraft_biome::biome_tag_keys::MORE_FREQUENT_DROWNED_SPAWNS,
+                    mcrs_minecraft_worldgen_key::biome_tag_keys::MORE_FREQUENT_DROWNED_SPAWNS,
                 )?,
             }),
             Structure::RuinedPortal { setups, .. } => {

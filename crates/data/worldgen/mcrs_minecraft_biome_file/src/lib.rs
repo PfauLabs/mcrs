@@ -1,15 +1,13 @@
 use mcrs_minecraft_registries::IdSet;
 use serde::{Deserialize, Serialize, Serializer};
 
-use mcrs_minecraft_biome::{
-    BiomeEffects, ConfiguredCarver, DecorationStep, GrassColorModifier, PlacedFeature,
-    TemperatureModifier,
-};
+use mcrs_minecraft_biome::{BiomeEffects, DecorationStep, GrassColorModifier, TemperatureModifier};
 use mcrs_minecraft_core::codec::HexRgb;
 use mcrs_minecraft_environment::attribute_id::{self, Attribute};
 use mcrs_minecraft_environment::{AttributeError, MobSpawnSettings, ModifierMap, Operation};
 use mcrs_minecraft_registries::{KeySet, Named, Refs, Resolve, Resolved};
 use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_worldgen_key::registry_keys::{ConfiguredCarver, PlacedFeature};
 
 pub type Carvers = ConfiguredCarver;
 pub type PlacedFeatures = PlacedFeature;
@@ -35,7 +33,7 @@ pub struct BiomeFile<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for BiomeFile {
-    type Registry = mcrs_minecraft_biome::Biome;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::Biome;
 }
 
 pub trait ListForm {

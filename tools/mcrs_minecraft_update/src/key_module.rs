@@ -404,9 +404,9 @@ mod tests {
 
     #[test]
     fn generated_tags_name_their_shipped_files() {
-        use mcrs_minecraft_biome::{biome_tag_keys, registry_keys::BIOME};
         use mcrs_minecraft_block_key::{block_tag_keys, registry_keys::BLOCK};
         use mcrs_minecraft_item_key::{item_tag_keys, registry_keys::ITEM};
+        use mcrs_minecraft_worldgen_key::{biome_tag_keys, registry_keys::BIOME};
 
         let vanilla =
             mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");

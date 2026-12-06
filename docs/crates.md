@@ -149,6 +149,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_sound`: Sound events
 - `mcrs_minecraft_sound_key`: The keys of the sound event registry and the block sound set registry
 
+### value
+
+- `mcrs_minecraft_value_provider`: Int, float and height providers and their codecs
+- `mcrs_minecraft_value_provider_key`: The keys of the int, float and height provider type registries
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen_builtin`: The worldgen registry entries the game and the beta preset define, built by code
@@ -160,6 +165,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_worldgen_density_router`: The noise router: its build from the noise settings, the cell bounds, the cell lattice and the column bound
 - `mcrs_minecraft_worldgen_feature`: Configured and placed features: placement modifiers, tree placers, rule tests, template pools and structure templates; the generators are in worldgen_feature_place
 - `mcrs_minecraft_worldgen_fixtures`: The shipped asset corpus and the oracle dumps, read for tests
+- `mcrs_minecraft_worldgen_key`: The keys of the biome, carver, placed feature, structure and noise settings registries
 - `mcrs_minecraft_worldgen_structure`: Structures, structure sets, template pools, jigsaw assembly and structure placement
 - `mcrs_minecraft_worldgen_surface`: Surface rules: the material rule compiler and evaluator
 
@@ -194,7 +200,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_structure_piece`: The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries
-- `mcrs_minecraft_value_provider`: Int, float and height providers and their codecs
 - `mcrs_minecraft_volume`: One block access API over every store of world data: bounds, per-section access, section handles and cursors
 
 ## rules

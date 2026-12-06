@@ -14,7 +14,6 @@ workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_registries.workspace = true
-mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_block_key.workspace = true
 glam = { workspace = true, features = ["std"] }
@@ -28,6 +27,7 @@ mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_surface.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_structure.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true

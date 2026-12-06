@@ -5,7 +5,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_function::Either;
 use serde::{Deserialize, Serialize};
 
-use crate::proto::{PlacedFeature, StructureProcessorList, WrappedProcessors};
+use crate::proto::{PlacedFeature, ProcessorList, WrappedProcessors};
 use crate::template::Projection;
 
 pub use mcrs_minecraft_structure_piece::piece::LiquidSettings;
@@ -18,7 +18,7 @@ pub struct TemplatePool {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for TemplatePool {
-    type Registry = TemplatePool;
+    type Registry = crate::registry_keys::TemplatePool;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -54,7 +54,7 @@ pub enum PoolElement {
 #[serde(deny_unknown_fields)]
 pub struct SingleElement {
     pub location: ResourceLocationBuf,
-    pub processors: Holder<StructureProcessorList>,
+    pub processors: Holder<ProcessorList>,
     pub projection: Projection,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub override_liquid_settings: Option<LiquidSettings>,
@@ -63,17 +63,15 @@ pub struct SingleElement {
 impl SingleElement {
     pub fn new(
         location: impl Into<ResourceLocationBuf>,
-        processors: Option<Holder<StructureProcessorList>>,
+        processors: Option<Holder<ProcessorList>>,
         projection: Projection,
     ) -> Self {
         SingleElement {
             location: location.into(),
             processors: processors.unwrap_or_else(|| {
-                Holder::Inline(Box::new(StructureProcessorList(Either::Left(
-                    WrappedProcessors {
-                        processors: Vec::new(),
-                    },
-                ))))
+                Holder::Inline(Box::new(ProcessorList(Either::Left(WrappedProcessors {
+                    processors: Vec::new(),
+                }))))
             }),
             projection,
             override_liquid_settings: None,

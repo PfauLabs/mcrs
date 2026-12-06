@@ -342,9 +342,9 @@ fn structure_tables(
 }
 
 fn decoration_steps(
-    steps: &[IdSet<mcrs_minecraft_biome::PlacedFeature>],
+    steps: &[IdSet<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>],
     registries: &Registries,
-    tags: &Tags<mcrs_minecraft_biome::PlacedFeature>,
+    tags: &Tags<mcrs_minecraft_worldgen_key::registry_keys::PlacedFeature>,
 ) -> Vec<FeatureStepList> {
     steps
         .iter()

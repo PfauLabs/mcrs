@@ -5,7 +5,6 @@ use crate::proto::{
     CaveSurface, MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
 };
 use glam::IVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_numeric::remap;
@@ -13,6 +12,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_registries::KeySet;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_value_provider::HeightContext;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use std::collections::BTreeSet;
 
 pub(crate) type Visited = BTreeSet<(&'static str, bool)>;

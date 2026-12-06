@@ -1,27 +1,16 @@
 pub mod climate;
 pub mod generation;
-#[rustfmt::skip]
-pub mod biome_keys;
-#[rustfmt::skip]
-pub mod biome_source_keys;
-#[rustfmt::skip]
-pub mod biome_tag_keys;
-#[rustfmt::skip]
-pub mod carver_keys;
-#[rustfmt::skip]
-pub mod placed_feature_keys;
-#[rustfmt::skip]
-pub mod registry_keys;
 pub mod overworld_preset;
 pub mod parameter_list;
 pub mod source;
 pub mod zoom;
 
-pub use generation::{ConfiguredCarver, DecorationStep, PlacedFeature};
+pub use generation::DecorationStep;
 
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_core::codec::{HexRgb, is_default};
+use mcrs_minecraft_resource::RegistryValue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -37,6 +26,10 @@ pub struct Biome {
     pub has_precipitation: bool,
     pub temperature_modifier: Option<TemperatureModifier>,
     pub effects: BiomeEffects,
+}
+
+impl RegistryValue for Biome {
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::Biome;
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

@@ -2,9 +2,9 @@ use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::BlockPos;
 
 use crate::baked_block_predicate::BakedBlockPredicate;

@@ -20,9 +20,11 @@ impl Registered for crate::rule_test_type_keys::RuleTestType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:rule_test_type"));
 }
 
-pub const FEATURE: RegistryKey<crate::proto::Feature> =
-    <crate::proto::Feature as Registered>::REGISTRY;
-impl Registered for crate::proto::Feature {
+pub enum Feature {}
+
+pub const FEATURE: RegistryKey<crate::registry_keys::Feature> =
+    <crate::registry_keys::Feature as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::Feature {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/feature"));
 }
 
@@ -54,9 +56,11 @@ impl Registered for crate::placement_modifier_type_keys::PlacementModifierType {
         RegistryKey::new(rl!("minecraft:worldgen/placement_modifier_type"));
 }
 
-pub const PROCESSOR_LIST: RegistryKey<crate::proto::StructureProcessorList> =
-    <crate::proto::StructureProcessorList as Registered>::REGISTRY;
-impl Registered for crate::proto::StructureProcessorList {
+pub enum ProcessorList {}
+
+pub const PROCESSOR_LIST: RegistryKey<crate::registry_keys::ProcessorList> =
+    <crate::registry_keys::ProcessorList as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::ProcessorList {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/processor_list"));
 }
 
@@ -83,9 +87,11 @@ impl Registered for crate::structure_processor_keys::StructureProcessorType {
         RegistryKey::new(rl!("minecraft:worldgen/structure_processor"));
 }
 
-pub const TEMPLATE_POOL: RegistryKey<crate::pool::TemplatePool> =
-    <crate::pool::TemplatePool as Registered>::REGISTRY;
-impl Registered for crate::pool::TemplatePool {
+pub enum TemplatePool {}
+
+pub const TEMPLATE_POOL: RegistryKey<crate::registry_keys::TemplatePool> =
+    <crate::registry_keys::TemplatePool as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::TemplatePool {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/template_pool"));
 }
 

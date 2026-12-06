@@ -1,6 +1,3 @@
-#[rustfmt::skip]
-pub mod registry_keys;
-
 use mcrs_minecraft_block_key::block_keys::Block;
 pub use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_registries::IdSet;
@@ -25,8 +22,6 @@ pub struct DimensionType {
     pub cardinal_light: CardinalLight,
     pub has_fixed_time: bool,
 }
-
-pub enum NoiseSettings {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Dimension {

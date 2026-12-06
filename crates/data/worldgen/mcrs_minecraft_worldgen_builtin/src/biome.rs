@@ -3,11 +3,7 @@ mod end;
 mod nether;
 mod overworld;
 
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome::GrassColorModifier;
-use mcrs_minecraft_biome::biome_keys;
-use mcrs_minecraft_biome::carver_keys;
-use mcrs_minecraft_biome::placed_feature_keys;
 use mcrs_minecraft_biome_file::{BiomeDraft as Draft, BiomeGeneration as Generation};
 use mcrs_minecraft_core::codec::{Bounded, HexRgb};
 use mcrs_minecraft_entity::spawn::MobCategory;
@@ -18,6 +14,10 @@ use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf};
 use mcrs_minecraft_sound_key::registry_keys::SoundEvent;
 use mcrs_minecraft_sound_key::sound_event_keys;
 use mcrs_minecraft_value_provider::IntProvider;
+use mcrs_minecraft_worldgen_key::biome_keys;
+use mcrs_minecraft_worldgen_key::carver_keys;
+use mcrs_minecraft_worldgen_key::placed_feature_keys;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use serde::Serialize;
 
 type BiomeRow = (ResourceKey<'static, Biome>, fn() -> Draft);

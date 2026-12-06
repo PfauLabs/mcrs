@@ -3,7 +3,6 @@ use crate::modern_carvers::TerrainCarving;
 use crate::stored_biomes::{present_biomes, stored_biome, stored_biomes_between};
 use crate::{ColumnBlocks, NO_TOP};
 use glam::IVec3;
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::palette::BiomePalette;
@@ -12,6 +11,7 @@ use mcrs_minecraft_registries::{Diagnostics, Registries};
 use mcrs_minecraft_resource::{Id, ResourceKey};
 use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 use mcrs_minecraft_worldgen_surface::{
     MaterialEval, MaterialScratch, NO_WATER, SettledState, SurfaceNoise,
@@ -31,9 +31,9 @@ impl SurfaceIds {
     pub fn from_lookup(
         mut biome: impl FnMut(ResourceKey<'static, Biome>) -> Option<Id<Biome>>,
     ) -> Option<Self> {
-        let eroded_badlands = biome(mcrs_minecraft_biome::biome_keys::ERODED_BADLANDS);
-        let frozen_ocean = biome(mcrs_minecraft_biome::biome_keys::FROZEN_OCEAN);
-        let deep_frozen_ocean = biome(mcrs_minecraft_biome::biome_keys::DEEP_FROZEN_OCEAN);
+        let eroded_badlands = biome(mcrs_minecraft_worldgen_key::biome_keys::ERODED_BADLANDS);
+        let frozen_ocean = biome(mcrs_minecraft_worldgen_key::biome_keys::FROZEN_OCEAN);
+        let deep_frozen_ocean = biome(mcrs_minecraft_worldgen_key::biome_keys::DEEP_FROZEN_OCEAN);
         Some(Self {
             eroded_badlands: eroded_badlands?,
             frozen_ocean: frozen_ocean?,

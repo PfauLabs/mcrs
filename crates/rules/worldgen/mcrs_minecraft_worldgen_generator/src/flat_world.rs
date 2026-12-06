@@ -1,11 +1,11 @@
 use crate::flat::{FlatLayer, FlatLayers};
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_game_registries::worldgen::chunk_generator::FlatChunkGenerator;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocation, rl};
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use tracing::warn;
 
 const DEFAULT_LAYERS: [(&str, u32); 3] = [

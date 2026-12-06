@@ -28,9 +28,7 @@ use crate::piece::{
 };
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
-use mcrs_minecraft_worldgen_feature::proto::{
-    StructureProcessor, StructureProcessorList, processor_list,
-};
+use mcrs_minecraft_worldgen_feature::proto::{ProcessorList, StructureProcessor, processor_list};
 
 enum WantedProcessors<'a> {
     Reference(&'a RegistryId),
@@ -98,7 +96,7 @@ impl<'a> WantedElement<'a> {
     }
 }
 
-fn processors_match(loaded: &Holder<StructureProcessorList>, wanted: &WantedProcessors) -> bool {
+fn processors_match(loaded: &Holder<ProcessorList>, wanted: &WantedProcessors) -> bool {
     match (loaded, wanted) {
         (Holder::Reference(id), WantedProcessors::Reference(wanted)) => *id == wanted.0,
         (Holder::Inline(list), WantedProcessors::Inline(wanted)) => {

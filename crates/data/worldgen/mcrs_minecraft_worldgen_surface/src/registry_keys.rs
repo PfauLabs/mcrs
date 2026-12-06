@@ -1,8 +1,10 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, ResourceLocation, rl};
 
-pub const MATERIAL_CONDITION: RegistryKey<crate::proto::MaterialConditionHolder> =
-    <crate::proto::MaterialConditionHolder as Registered>::REGISTRY;
-impl Registered for crate::proto::MaterialConditionHolder {
+pub enum MaterialConditionHolder {}
+
+pub const MATERIAL_CONDITION: RegistryKey<crate::registry_keys::MaterialConditionHolder> =
+    <crate::registry_keys::MaterialConditionHolder as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::MaterialConditionHolder {
     const REGISTRY: RegistryKey<Self> =
         RegistryKey::new(rl!("minecraft:worldgen/material_condition"));
 }
@@ -15,9 +17,11 @@ impl Registered for crate::material_condition_type_keys::MaterialConditionType {
         RegistryKey::new(rl!("minecraft:worldgen/material_condition_type"));
 }
 
-pub const MATERIAL_RULE: RegistryKey<crate::proto::MaterialRule> =
-    <crate::proto::MaterialRule as Registered>::REGISTRY;
-impl Registered for crate::proto::MaterialRule {
+pub enum MaterialRule {}
+
+pub const MATERIAL_RULE: RegistryKey<crate::registry_keys::MaterialRule> =
+    <crate::registry_keys::MaterialRule as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::MaterialRule {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/material_rule"));
 }
 

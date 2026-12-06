@@ -1,8 +1,7 @@
 use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
+use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use serde::{Deserialize, Serialize};
-
-pub enum Structure {}
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -22,7 +21,7 @@ pub enum SpawnCondition<M: Refs = Resolved> {
         structures: M::Set<Structure>,
     },
     Biome {
-        biomes: M::Set<mcrs_minecraft_biome::Biome>,
+        biomes: M::Set<mcrs_minecraft_worldgen_key::registry_keys::Biome>,
     },
     MoonBrightness {
         range: MinMaxBounds<f64>,

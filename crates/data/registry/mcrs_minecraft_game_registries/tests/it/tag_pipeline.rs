@@ -1,8 +1,8 @@
-use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_registries::IdSet;
+use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 use crate::common::{read_named, tag_members};
 
