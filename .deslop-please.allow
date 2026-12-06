@@ -5,7 +5,6 @@ shallow-module mcrs_minecraft_gui_scene
 shallow-module mcrs_minecraft_menu_geometry
 shallow-module mcrs_minecraft_numeric
 shallow-module mcrs_minecraft_resource
-shallow-module mcrs_voxel
 wide-directory crates/app/mcrs_minecraft_client/src/
 wide-directory crates/app/mcrs_minecraft_client_gui/src/
 wide-directory crates/data/block/mcrs_minecraft_block_entity/src/
