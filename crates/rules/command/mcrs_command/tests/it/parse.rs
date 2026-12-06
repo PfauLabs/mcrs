@@ -34,7 +34,7 @@ fn the_reported_error_follows_the_validity_rules() {
     }
     b.literal(NodeId::ROOT, "d", OPEN).unwrap();
     let t = b.literal(NodeId::ROOT, "t", OPEN).unwrap();
-    b.redirect(t, a).unwrap();
+    b.redirect(t, a, None).unwrap();
     let graph = b.freeze().unwrap();
 
     let cases: [(&str, SyntaxError<Infallible>); 9] = [
@@ -110,7 +110,7 @@ fn requirements_hide_nodes_from_the_parse() {
     let word = b.argument(say, "word", StringArgument::Word, OPEN).unwrap();
     b.executes(word.node(), 0).unwrap();
     let alias = b.literal(NodeId::ROOT, "s", OPEN).unwrap();
-    b.redirect(alias, secret).unwrap();
+    b.redirect(alias, secret, None).unwrap();
     let graph = b.freeze().unwrap();
 
     assert_eq!(
@@ -147,12 +147,12 @@ fn building_rejects_merges_and_redirects_that_conflict() {
     ));
     let x = b.literal(NodeId::ROOT, "x", OPEN).unwrap();
     let y = b.literal(NodeId::ROOT, "y", OPEN).unwrap();
-    b.redirect(x, y).unwrap();
+    b.redirect(x, y, None).unwrap();
     assert_eq!(
         b.literal(x, "child", OPEN),
         Err(BuildError::RedirectWithChildren(x))
     );
-    b.redirect(y, x).unwrap();
+    b.redirect(y, x, None).unwrap();
     assert!(matches!(b.freeze(), Err(BuildError::RedirectCycle(_))));
 }
 
@@ -216,7 +216,7 @@ fn each_context_of_a_chain_keeps_its_own_value_of_a_name() {
     let a = b.literal(NodeId::ROOT, "a", OPEN).unwrap();
     let n = b.argument(a, "n", IntegerArgument::ANY, OPEN).unwrap();
     b.executes(n.node(), 0).unwrap();
-    b.redirect(n.node(), a).unwrap();
+    b.redirect(n.node(), a, None).unwrap();
     let graph = b.freeze().unwrap();
 
     let input = "a 1 2";

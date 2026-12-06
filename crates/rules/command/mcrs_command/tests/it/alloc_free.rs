@@ -45,10 +45,10 @@ fn a_warm_parse_run_and_suggestion_pass_allocate_nothing() {
         .unwrap();
     b.executes(word.node(), 0).unwrap();
     let alias = b.literal(NodeId::ROOT, "c", OPEN).unwrap();
-    b.redirect(alias, root).unwrap();
+    b.redirect(alias, root, None).unwrap();
     let fork = b.literal(NodeId::ROOT, "f", OPEN).unwrap();
-    b.redirect(fork, NodeId::ROOT).unwrap();
-    b.modifies(fork, 1, ForkMode::Fork).unwrap();
+    b.redirect(fork, NodeId::ROOT, Some((1, ForkMode::Fork)))
+        .unwrap();
     let graph = b.freeze().unwrap();
 
     let inputs = [

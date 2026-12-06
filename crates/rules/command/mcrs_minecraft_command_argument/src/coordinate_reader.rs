@@ -2,7 +2,7 @@ use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
 use mcrs_command_syntax::{
-    LibraryError, Reader, SEPARATOR, SuggestionBuilder, SuggestionText, SyntaxError,
+    LibraryError, Reader, SEPARATOR, Span, SuggestionBuilder, SuggestionText, SyntaxError,
 };
 
 pub(crate) fn read_axis(
@@ -25,7 +25,7 @@ pub(crate) fn read_axis(
         let value = if reader.at_end() || reader.peek_is(SEPARATOR) {
             0.0
         } else {
-            reader.read_double()?
+            reader.read_number::<f64, _>()?
         };
         return Ok(WorldCoordinate {
             value,
@@ -63,10 +63,12 @@ pub(crate) fn read_world(
         LibraryError::ExpectedDouble,
         |reader| {
             let start = reader.cursor();
-            let value = reader.read_double()?;
+            let value = reader.read_number::<f64, _>()?;
             Ok(
                 if centre == Centre::Block
-                    && !reader.span_from(start).text(reader.input()).contains('.')
+                    && !Span::new(start, reader.cursor())
+                        .text(reader.input())
+                        .contains('.')
                 {
                     value + 0.5
                 } else {
@@ -131,7 +133,7 @@ pub(crate) fn read_local(
         if reader.at_end() || reader.peek_is(SEPARATOR) {
             Ok(0.0)
         } else {
-            reader.read_double()
+            reader.read_number::<f64, _>()
         }
     })
 }
@@ -187,6 +189,6 @@ pub(crate) fn read_block(
         reader,
         CoordinatesError::PosMissingInt,
         LibraryError::ExpectedInt,
-        |reader| Ok(f64::from(reader.read_int::<CoordinatesError>()?)),
+        |reader| Ok(f64::from(reader.read_number::<i32, CoordinatesError>()?)),
     )
 }

@@ -1,6 +1,6 @@
-use crate::span::{Span, StringSpan};
-
 use crate::error::{LibraryError, SyntaxError};
+use crate::number::Number;
+use crate::span::{Span, StringSpan};
 
 pub const SEPARATOR: char = ' ';
 
@@ -12,12 +12,12 @@ const fn is_number_char(c: char) -> bool {
     matches!(c, '0'..='9' | '.' | '-')
 }
 
-const fn is_unquoted_char(c: char) -> bool {
-    matches!(c, '0'..='9' | 'A'..='Z' | 'a'..='z' | '_' | '-' | '.' | '+')
-}
-
 const fn is_quote(c: char) -> bool {
     matches!(c, '"' | '\'')
+}
+
+const fn is_unquoted_char(c: char) -> bool {
+    matches!(c, '0'..='9' | 'A'..='Z' | 'a'..='z' | '_' | '-' | '.' | '+')
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -63,21 +63,17 @@ impl<'a> Reader<'a> {
         self.peek() == Some(c)
     }
 
-    pub fn peek_nth(&self, n: usize) -> Option<char> {
-        self.remaining().chars().nth(n)
-    }
-
     pub fn skip(&mut self) {
         self.read();
     }
 
-    pub fn read(&mut self) -> Option<char> {
+    pub(crate) fn read(&mut self) -> Option<char> {
         let c = self.peek()?;
         self.cursor += c.len_utf8();
         Some(c)
     }
 
-    pub fn span_from(&self, start: usize) -> Span {
+    pub(crate) fn span_from(&self, start: usize) -> Span {
         Span::new(start, self.cursor)
     }
 
@@ -109,56 +105,21 @@ impl<'a> Reader<'a> {
         self.read_while(is_unquoted_char)
     }
 
-    pub fn read_int<E>(&mut self) -> Result<i32, SyntaxError<E>> {
-        self.read_number(LibraryError::ExpectedInt, LibraryError::InvalidInt, |_| {
-            true
-        })
-    }
-
-    pub fn read_long<E>(&mut self) -> Result<i64, SyntaxError<E>> {
-        self.read_number(
-            LibraryError::ExpectedLong,
-            LibraryError::InvalidLong,
-            |_| true,
-        )
-    }
-
-    pub fn read_double<E>(&mut self) -> Result<f64, SyntaxError<E>> {
-        self.read_number(
-            LibraryError::ExpectedDouble,
-            LibraryError::InvalidDouble,
-            f64::is_finite,
-        )
-    }
-
-    pub fn read_float<E>(&mut self) -> Result<f32, SyntaxError<E>> {
-        self.read_number(
-            LibraryError::ExpectedFloat,
-            LibraryError::InvalidFloat,
-            f32::is_finite,
-        )
-    }
-
-    fn read_number<T: core::str::FromStr + Copy, E>(
-        &mut self,
-        expected: LibraryError,
-        invalid: fn(Span) -> LibraryError,
-        accept: fn(T) -> bool,
-    ) -> Result<T, SyntaxError<E>> {
+    pub fn read_number<T: Number, E>(&mut self) -> Result<T, SyntaxError<E>> {
         let token = self.read_while(is_number_char);
         if token.is_empty() {
-            return Err(SyntaxError::library(expected, self.cursor));
+            return Err(SyntaxError::library(T::EXPECTED, self.cursor));
         }
         if let Some(value) = token
             .text(self.input)
             .parse()
             .ok()
-            .filter(|&value| accept(value))
+            .filter(|&value| T::is_finite(value))
         {
             Ok(value)
         } else {
             self.cursor = token.start;
-            Err(SyntaxError::library(invalid(token), token.start))
+            Err(SyntaxError::library(T::invalid(token), token.start))
         }
     }
 
@@ -206,29 +167,6 @@ impl<'a> Reader<'a> {
                 span: self.read_unquoted(),
                 quoted: false,
             }),
-        }
-    }
-
-    pub fn read_bool<E>(&mut self) -> Result<bool, SyntaxError<E>> {
-        let start = self.cursor;
-        let string = self.read_string()?;
-        let value = StringValue::new(self.input, string);
-        if value.is_empty() {
-            return Err(SyntaxError::library(
-                LibraryError::ExpectedBool,
-                self.cursor,
-            ));
-        }
-        if value == "true" {
-            Ok(true)
-        } else if value == "false" {
-            Ok(false)
-        } else {
-            self.cursor = start;
-            Err(SyntaxError::library(
-                LibraryError::InvalidBool(string),
-                start,
-            ))
         }
     }
 }

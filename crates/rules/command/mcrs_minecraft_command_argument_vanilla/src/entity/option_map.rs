@@ -1,5 +1,5 @@
 use super::state::SelectorResult;
-use mcrs_command_syntax::Reader;
+use mcrs_command_syntax::{BoolArgument, Reader};
 
 pub(crate) fn read_map(
     reader: &mut Reader<'_>,
@@ -32,7 +32,7 @@ pub(crate) fn read_unquoted_key(reader: &mut Reader<'_>) -> SelectorResult<()> {
 }
 
 pub(crate) fn read_progress(reader: &mut Reader<'_>) -> SelectorResult<()> {
-    let read_bool = |reader: &mut Reader<'_>| reader.read_bool().map(drop);
+    let read_bool = |reader: &mut Reader<'_>| BoolArgument::read(reader).map(drop);
     if reader.peek_is('{') {
         read_map(reader, read_unquoted_key, read_bool).map(drop)
     } else {

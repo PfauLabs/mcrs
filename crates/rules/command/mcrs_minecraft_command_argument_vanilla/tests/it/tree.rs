@@ -25,7 +25,7 @@ fn graph() -> VanillaGraph<u32> {
         .unwrap();
     b.executes(target.node(), 0).unwrap();
     let tp = b.literal(NodeId::ROOT, "tp", op).unwrap();
-    b.redirect(tp, gamemode).unwrap();
+    b.redirect(tp, gamemode, None).unwrap();
     let help = b.literal(NodeId::ROOT, "help", open).unwrap();
     b.executes(help, 1).unwrap();
     b.freeze().unwrap()

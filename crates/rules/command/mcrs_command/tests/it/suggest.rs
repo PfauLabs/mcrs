@@ -73,16 +73,16 @@ fn suggestions_after_a_redirect_come_from_the_children_of_its_target() {
     let a = b.literal(NodeId::ROOT, "a", OPEN).unwrap();
     b.argument(a, "value", BoolArgument, OPEN).unwrap();
     let t = b.literal(NodeId::ROOT, "t", OPEN).unwrap();
-    b.redirect(t, a).unwrap();
+    b.redirect(t, a, None).unwrap();
     let x = b.literal(NodeId::ROOT, "x", OPEN).unwrap();
     let fork = b.literal(x, "fork", OPEN).unwrap();
-    b.redirect(fork, x).unwrap();
+    b.redirect(fork, x, None).unwrap();
     let run = b.literal(x, "run", OPEN).unwrap();
-    b.redirect(run, NodeId::ROOT).unwrap();
+    b.redirect(run, NodeId::ROOT, None).unwrap();
     let secret = b.literal(NodeId::ROOT, "secret", OP).unwrap();
     b.argument(secret, "value", BoolArgument, OPEN).unwrap();
     let hidden = b.literal(NodeId::ROOT, "h", OPEN).unwrap();
-    b.redirect(hidden, secret).unwrap();
+    b.redirect(hidden, secret, None).unwrap();
     let graph = b.freeze().unwrap();
 
     let words = |words: &[&str]| {

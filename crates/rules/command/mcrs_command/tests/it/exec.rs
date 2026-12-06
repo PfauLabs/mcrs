@@ -21,11 +21,10 @@ fn graph() -> TestGraph {
         ("drop", DROP, ForkMode::Fork),
     ] {
         let node = b.literal(x, name, OPEN).unwrap();
-        b.redirect(node, x).unwrap();
-        b.modifies(node, modifier, mode).unwrap();
+        b.redirect(node, x, Some((modifier, mode))).unwrap();
     }
     let run = b.literal(x, "run", OPEN).unwrap();
-    b.redirect(run, NodeId::ROOT).unwrap();
+    b.redirect(run, NodeId::ROOT, None).unwrap();
     for (name, command) in [("say", SAY), ("bad", BAD)] {
         let node = b.literal(NodeId::ROOT, name, OPEN).unwrap();
         b.executes(node, command).unwrap();

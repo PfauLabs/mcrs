@@ -278,7 +278,7 @@ pub fn client_tree(
                 .copied()
                 .flatten()
                 .ok_or(TreeError::Unreachable(target))?;
-            builder.redirect(id, target)?;
+            builder.redirect(id, target, None)?;
         }
     }
     Ok(builder.freeze()?)

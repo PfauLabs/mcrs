@@ -1,4 +1,5 @@
 use crate::error::{LibraryError, SyntaxError};
+use crate::number::Number;
 use crate::reader::{Reader, StringValue};
 use crate::span::StringSpan;
 use crate::suggest::{SuggestionBuilder, starts_with_ignore_case};
@@ -22,6 +23,29 @@ impl BoolArgument {
     pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
         builder.suggest_matching(["true", "false"], starts_with_ignore_case);
     }
+
+    pub fn read<E>(reader: &mut Reader<'_>) -> Result<bool, SyntaxError<E>> {
+        let start = reader.cursor();
+        let string = reader.read_string()?;
+        let value = StringValue::new(reader.input(), string);
+        if value.is_empty() {
+            return Err(SyntaxError::library(
+                LibraryError::ExpectedBool,
+                reader.cursor(),
+            ));
+        }
+        if value == "true" {
+            Ok(true)
+        } else if value == "false" {
+            Ok(false)
+        } else {
+            reader.set_cursor(start);
+            Err(SyntaxError::library(
+                LibraryError::InvalidBool(string),
+                start,
+            ))
+        }
+    }
 }
 
 impl<S> Argument<S> for BoolArgument {
@@ -29,86 +53,7 @@ impl<S> Argument<S> for BoolArgument {
     type Error = Infallible;
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<bool, SyntaxError<Infallible>> {
-        reader.read_bool()
-    }
-}
-
-pub trait Number: Copy + PartialOrd {
-    const MIN: Self;
-    const MAX: Self;
-
-    fn read<E>(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<E>>;
-
-    fn too_low(value: Self, min: Self) -> LibraryError;
-
-    fn too_high(value: Self, max: Self) -> LibraryError;
-}
-
-impl Number for i32 {
-    const MIN: Self = i32::MIN;
-    const MAX: Self = i32::MAX;
-
-    fn read<E>(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<E>> {
-        reader.read_int()
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::IntegerTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::IntegerTooHigh { value, max }
-    }
-}
-
-impl Number for i64 {
-    const MIN: Self = i64::MIN;
-    const MAX: Self = i64::MAX;
-
-    fn read<E>(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<E>> {
-        reader.read_long()
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::LongTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::LongTooHigh { value, max }
-    }
-}
-
-impl Number for f32 {
-    const MIN: Self = f32::MIN;
-    const MAX: Self = f32::MAX;
-
-    fn read<E>(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<E>> {
-        reader.read_float()
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::FloatTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::FloatTooHigh { value, max }
-    }
-}
-
-impl Number for f64 {
-    const MIN: Self = f64::MIN;
-    const MAX: Self = f64::MAX;
-
-    fn read<E>(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<E>> {
-        reader.read_double()
-    }
-
-    fn too_low(value: Self, min: Self) -> LibraryError {
-        LibraryError::DoubleTooLow { value, min }
-    }
-
-    fn too_high(value: Self, max: Self) -> LibraryError {
-        LibraryError::DoubleTooHigh { value, max }
+        Self::read(reader)
     }
 }
 
@@ -143,7 +88,7 @@ impl<S, T: Number> Argument<S> for NumberArgument<T> {
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<T, SyntaxError<Infallible>> {
         let start = reader.cursor();
-        let value = T::read(reader)?;
+        let value = reader.read_number::<T, _>()?;
         let error = if value < self.min {
             T::too_low(value, self.min)
         } else if value > self.max {

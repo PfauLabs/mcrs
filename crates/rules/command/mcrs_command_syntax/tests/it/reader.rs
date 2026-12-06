@@ -1,4 +1,4 @@
-use mcrs_command_syntax::{LibraryError, Reader, Span, StringValue, SyntaxError};
+use mcrs_command_syntax::{BoolArgument, LibraryError, Reader, Span, StringValue, SyntaxError};
 use std::convert::Infallible;
 
 type Result<T> = std::result::Result<T, SyntaxError<Infallible>>;
@@ -49,7 +49,7 @@ fn integers_follow_the_number_token_grammar() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_int(), expected, "{text}");
+        assert_eq!(reader.read_number::<i32, _>(), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
 }
@@ -97,10 +97,10 @@ fn doubles_follow_the_decimal_grammar_and_stay_finite() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_double(), expected, "{text}");
+        assert_eq!(reader.read_number::<f64, _>(), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
-    let negative_zero: f64 = Reader::new("-0").read_double::<Infallible>().unwrap();
+    let negative_zero: f64 = Reader::new("-0").read_number::<f64, Infallible>().unwrap();
     assert!(negative_zero.is_sign_negative());
 }
 
@@ -125,7 +125,7 @@ fn longs_follow_the_number_token_grammar_with_the_64_bit_range() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_long(), expected, "{text}");
+        assert_eq!(reader.read_number::<i64, _>(), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
 }
@@ -133,7 +133,7 @@ fn longs_follow_the_number_token_grammar_with_the_64_bit_range() {
 #[test]
 fn a_float_rounds_once_from_the_decimal_text_and_stays_finite() {
     let mut reader = Reader::new("1.00000017881393432617187499");
-    assert_eq!(reader.read_float::<Infallible>(), Ok(1.000_000_1_f32));
+    assert_eq!(reader.read_number::<f32, Infallible>(), Ok(1.000_000_1_f32));
 
     let above_max = format!("1{}", "0".repeat(39));
     let cases: [(&str, Result<f32>, usize); 3] = [
@@ -161,7 +161,7 @@ fn a_float_rounds_once_from_the_decimal_text_and_stays_finite() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_float(), expected, "{text}");
+        assert_eq!(reader.read_number::<f32, _>(), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
 }
@@ -230,7 +230,11 @@ fn booleans_are_read_as_strings() {
         ),
     ];
     for (text, expected) in cases {
-        assert_eq!(Reader::new(text).read_bool(), expected, "{text}");
+        assert_eq!(
+            BoolArgument::read(&mut Reader::new(text)),
+            expected,
+            "{text}"
+        );
     }
 }
 

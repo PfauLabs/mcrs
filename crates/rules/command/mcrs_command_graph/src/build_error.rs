@@ -10,7 +10,6 @@ pub enum BuildError {
     RedirectWithChildren(NodeId),
     RedirectCycle(NodeId),
     RedirectSibling(NodeId),
-    ModifierWithoutRedirect(NodeId),
     TooManyNodes,
 }
 
@@ -35,9 +34,6 @@ impl fmt::Display for BuildError {
                 f,
                 "node {node:?} has an argument child with a redirect and another argument child"
             ),
-            BuildError::ModifierWithoutRedirect(node) => {
-                write!(f, "node {node:?} has a modifier and no redirect")
-            }
             BuildError::TooManyNodes => f.write_str("the tree has more nodes than an id can hold"),
         }
     }

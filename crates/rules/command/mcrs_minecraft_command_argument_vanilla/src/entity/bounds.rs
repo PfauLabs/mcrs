@@ -1,48 +1,34 @@
 use super::error::EntityError;
 use super::state::{SelectorResult, error, rewind};
-use mcrs_command_syntax::{LibraryError, Reader, Span, SyntaxError};
+use mcrs_command_syntax::{Number, Reader, Span, SyntaxError};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
-pub(crate) trait BoundNumber: Copy + PartialOrd {
+pub(crate) trait BoundNumber: Number {
     const SWAPPABLE: bool;
-    const INVALID: fn(Span) -> LibraryError;
-    fn read(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<EntityError>>;
 }
 
 impl BoundNumber for i32 {
-    const INVALID: fn(Span) -> LibraryError = LibraryError::InvalidInt;
     const SWAPPABLE: bool = false;
-    fn read(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<EntityError>> {
-        reader.read_int()
-    }
 }
 
 impl BoundNumber for f64 {
-    const INVALID: fn(Span) -> LibraryError = LibraryError::InvalidDouble;
     const SWAPPABLE: bool = false;
-    fn read(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<EntityError>> {
-        reader.read_double()
-    }
 }
 
 impl BoundNumber for f32 {
-    const INVALID: fn(Span) -> LibraryError = LibraryError::InvalidFloat;
     const SWAPPABLE: bool = true;
-    fn read(reader: &mut Reader<'_>) -> Result<Self, SyntaxError<EntityError>> {
-        reader.read_float()
-    }
 }
 
 fn bound_token(reader: &mut Reader<'_>) -> Span {
     let start = reader.cursor();
     while let Some(c) = reader.peek() {
-        let range_follows = c == '.' && reader.peek_nth(1) == Some('.');
+        let range_follows = reader.remaining().starts_with("..");
         if range_follows || !matches!(c, '0'..='9' | '-' | '.') {
             break;
         }
         reader.skip();
     }
-    reader.span_from(start)
+    Span::new(start, reader.cursor())
 }
 
 fn parse_bound<T: BoundNumber>(
@@ -54,11 +40,12 @@ fn parse_bound<T: BoundNumber>(
         return Ok(None);
     }
     let mut reader = Reader::at(input.get(..token.end).unwrap_or_default(), token.start);
-    T::read(&mut reader)
+    reader
+        .read_number::<T, EntityError>()
         .ok()
         .filter(|_| reader.at_end())
         .map(Some)
-        .ok_or(SyntaxError::library(T::INVALID(token), start))
+        .ok_or(SyntaxError::library(T::invalid(token), start))
 }
 
 pub(crate) fn read_bounds<T: BoundNumber>(
@@ -69,7 +56,7 @@ pub(crate) fn read_bounds<T: BoundNumber>(
         return error(EntityError::RangeEmpty, reader.cursor());
     }
     let first = bound_token(reader);
-    let second = if reader.peek_is('.') && reader.peek_nth(1) == Some('.') {
+    let second = if reader.remaining().starts_with("..") {
         reader.skip();
         reader.skip();
         bound_token(reader)

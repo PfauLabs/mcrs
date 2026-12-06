@@ -18,7 +18,7 @@ pub struct TimeArgument {
 impl TimeArgument {
     pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
         let mut reader = Reader::at(builder.input(), builder.start());
-        if reader.read_float::<()>().is_err() {
+        if reader.read_number::<f32, ()>().is_err() {
             return;
         }
         builder
@@ -42,7 +42,7 @@ impl<S> Argument<S> for TimeArgument {
     type Error = TimeError;
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<i32, SyntaxError<TimeError>> {
-        let value: f32 = reader.read_float()?;
+        let value: f32 = reader.read_number()?;
         let unit = reader.read_unquoted();
         let per_unit = match unit.text(reader.input()) {
             "d" => TICKS_PER_DAY,

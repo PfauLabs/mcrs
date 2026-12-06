@@ -262,13 +262,16 @@ impl<'r, 'a, S: CommandSet, B: Copy + PartialEq, P: Placement<S>> NodeRef<'r, 'a
             registrar.builder.executes(node, handler)?;
         }
         if let Some(target) = self.redirect {
-            registrar.builder.redirect(node, target)?;
-        }
-        if let Some(Modifier { branch, mode }) = self.modifier {
-            let handler = registrar
-                .handler(branch, Table::Modify, self.world)
-                .ok_or(BuildError::TooManyNodes)?;
-            registrar.builder.modifies(node, handler, mode)?;
+            let modifier = match self.modifier {
+                Some(Modifier { branch, mode }) => Some((
+                    registrar
+                        .handler(branch, Table::Modify, self.world)
+                        .ok_or(BuildError::TooManyNodes)?,
+                    mode,
+                )),
+                None => None,
+            };
+            registrar.builder.redirect(node, target, modifier)?;
         }
         Ok(handle)
     }

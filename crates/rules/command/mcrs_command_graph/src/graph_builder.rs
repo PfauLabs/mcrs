@@ -65,7 +65,12 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         Ok(())
     }
 
-    pub fn redirect(&mut self, node: NodeId, target: NodeId) -> Result<(), BuildError> {
+    pub fn redirect(
+        &mut self,
+        node: NodeId,
+        target: NodeId,
+        modifier: Option<(H, ForkMode)>,
+    ) -> Result<(), BuildError> {
         if self.nodes.get(target.index()).is_none() {
             return Err(BuildError::UnknownNode(target));
         }
@@ -73,33 +78,20 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         if !entry.children.is_empty() {
             return Err(BuildError::RedirectWithChildren(node));
         }
-        match &entry.redirect {
-            Some(existing) if *existing != target => Err(BuildError::RedirectConflict(node)),
-            _ => {
-                entry.redirect = Some(target);
-                Ok(())
-            }
+        if entry.redirect.is_some_and(|existing| existing != target) {
+            return Err(BuildError::RedirectConflict(node));
         }
-    }
-
-    pub fn modifies(
-        &mut self,
-        node: NodeId,
-        modifier: H,
-        mode: ForkMode,
-    ) -> Result<(), BuildError> {
-        let entry = self.node_mut(node)?;
-        entry.modifier = Some(modifier);
-        entry.forks = mode == ForkMode::Fork;
+        entry.redirect = Some(target);
+        if let Some((modifier, mode)) = modifier {
+            entry.modifier = Some(modifier);
+            entry.forks = mode == ForkMode::Fork;
+        }
         Ok(())
     }
 
     pub fn freeze(self) -> Result<Graph<A, R, H>, BuildError> {
         for (index, node) in self.nodes.iter().enumerate() {
             let id = NodeId(index as u32);
-            if node.modifier.is_some() && node.redirect.is_none() {
-                return Err(BuildError::ModifierWithoutRedirect(id));
-            }
             let mut hops = 0;
             let mut cursor = node;
             while let Some(target) = cursor.redirect {

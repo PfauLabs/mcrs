@@ -32,7 +32,7 @@ pub(crate) fn read_scalar(
             selector.includes_entities = false;
         }
         Key::X | Key::Y | Key::Z | Key::Dx | Key::Dy | Key::Dz => {
-            let value = reader.read_double()?;
+            let value = reader.read_number::<f64, _>()?;
             let slot = match key {
                 Key::X => &mut selector.origin[0],
                 Key::Y => &mut selector.origin[1],
@@ -47,7 +47,7 @@ pub(crate) fn read_scalar(
         Key::XRotation => selector.x_rotation = Some(read_bounds::<f32>(reader)?),
         Key::YRotation => selector.y_rotation = Some(read_bounds::<f32>(reader)?),
         Key::Limit => {
-            let limit = reader.read_int()?;
+            let limit = reader.read_number::<i32, _>()?;
             if limit < 1 {
                 return rewind(reader, start, EntityError::LimitTooSmall);
             }

@@ -4,6 +4,7 @@ extern crate alloc;
 
 mod argument;
 mod error;
+mod number;
 mod reader;
 mod span;
 mod suggest;
@@ -13,6 +14,7 @@ pub use argument::{
     NumberArgument, StringArgument,
 };
 pub use error::{ErrorKind, LibraryError, SyntaxError};
+pub use number::Number;
 pub use reader::{Reader, SEPARATOR, StringValue, is_whitespace};
 pub use span::{Span, StringSpan};
 pub use suggest::{
