@@ -375,3 +375,36 @@ the maintainer makes the determination. Its objections go here.
   Not merged into this branch.
 - `deslop-please` 0.2.0: the lints `wide-directory` and `shallow-module`.
 - Commit `cf20f1f4f`: the commit that made `check` a method of `Graph`.
+
+## Status
+
+2026-12-06: step 2 and step 3 of section "Migration" ran on the branch `deslop-rfd-command`. The
+state of the work is a stop for the maintainer.
+
+**The lint after step 2.** `deslop-please` reports the same findings as before. The line
+`wide-directory crates/rules/command/mcrs_command/src/` and the line
+`shallow-module mcrs_command` stay valid.
+
+**The lint after step 3.** The line `wide-directory` of the crate and the line
+`shallow-module mcrs_command` are fixed, and the commit deletes both. The lint reports two new
+findings, one on each new crate. No line for them is in the baseline:
+
+- `shallow-module`: `mcrs_command_graph` shows 15 of its 25 functions. `GraphBuilder` shows 8 of
+  them.
+- `shallow-module`: `mcrs_command_syntax` shows 45 of its 63 functions. `Reader` shows 18 of them.
+
+Each finding is a question to the maintainer. A public item does not clear them.
+
+**The meaning test after step 3.** The command reads the normal dependencies of each user
+transitively in `cargo metadata`, and looks for `mcrs_command`:
+
+| User | Pulls in `mcrs_command` |
+|-|-|
+| `mcrs_minecraft_command` | no |
+| `mcrs_minecraft_vanilla_command` | yes |
+
+`mcrs_minecraft_vanilla_command` names the graph crate and the syntax crate only in its manifest.
+But it depends on `mcrs_minecraft_command_engine`, `mcrs_minecraft_command_argument` and
+`mcrs_minecraft_command_argument_vanilla`, and each of them names `mcrs_command`. So the user
+builds the parser. `mcrs_minecraft_command` is the one user of the graph crate and of the syntax
+crate that builds without the parse crate.
