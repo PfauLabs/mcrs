@@ -52,6 +52,7 @@ mod village_decays;
 mod village_desert;
 mod village_plains;
 mod village_savanna;
+mod village_savanna_streets;
 mod village_snowy;
 mod village_taiga;
 
