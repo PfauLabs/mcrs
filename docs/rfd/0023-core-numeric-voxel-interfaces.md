@@ -340,7 +340,7 @@ The options for the other six functions:
   `block_transformer`. Each has one user crate and names no type that another crate reads.
 - The other items of `codec.rs` move to `mcrs_minecraft_codec` without a change. A user path
   changes from `mcrs_minecraft_core::codec::X` to `mcrs_minecraft_codec::X`, also in each serde
-  attribute string.
+  attribute string. Section "Amendment 1" then changes the functions among these items.
 - `Bounded` of `mcrs_minecraft_wire` keeps its re-export from the core crate, or each user names
   the wire crate. The step chooses the second: one path for one item.
 - The voxel shapes move without a change.
@@ -363,7 +363,7 @@ The options for the other six functions:
   `Axis` 1, `CardinalLight` 1, and `Version` with `check_corpus_version`.
 - The things of the numeric crate: `Float` with three functions, and six free functions.
 - The codec row is the weak row. The lint passes it, but the lint does not see the serde
-  attributes. Open question 1 covers it.
+  attributes. Section "Amendment 1" gives the counts and the design that replace this row.
 - The row of the core crate needs the ruling on `id`. With `id` kept, `Direction` shows 8 and the
   crate fails.
 - `biome` shows 20 functions and hides 87 today. `QuartPos` adds 2 shown functions, because
@@ -457,9 +457,8 @@ The check of the last step:
 
 The coordinator gives these rulings on 2026-12-07.
 
-1. **The serde helpers.** The lint count decides. Each `with` module is one adapter, and the
-   adapters do not share state. Wrapper types do not make the interface narrower. If the lint
-   learns to count serde attribute strings, a new RFD replaces the adapters.
+1. **The serde helpers.** Replaced. This ruling let the lint count decide, and the lint does not
+   read a serde attribute string. Section "Amendment 1" replaces it.
 2. **The block box.** Option D applies. Determination 2 does not give way. The light engine and
    the structure crates each get an RFD for a geometry type of their own. Step 9 waits for both.
    `Direction::id` becomes `direction as usize` over declared discriminants. Tool three applies.
@@ -468,12 +467,262 @@ The coordinator gives these rulings on 2026-12-07.
 4. **The result of `ColumnPos::min_block`.** A `BlockPos`. The caller gives the `y`. An `IVec2`
    whose `y` is the z coordinate is not accepted.
 
+## Amendment 1: the codec crate holds value shapes
+
+This amendment replaces ruling 1. It is proposed. The maintainer rules on its open questions.
+
+The author read the code at commit `5b6acec9d`. Step 6 is in that commit, so
+`mcrs_minecraft_codec` exists. `deslop-please` 0.2.0 reports no finding for the crate, and it
+prints no count for a crate that passes. Each count "today" of this section is a count of `rg`.
+The search read `src/` of each crate of `crates/`, `examples/` and `tools/`. It did not read
+`tests/` and `benches/`. Each count "after" is arithmetic. No test ran.
+
+### Why ruling 1 does not hold
+
+Ruling 1 lets the lint count decide. The crate passes only because the lint does not read a
+serde attribute string. With the attribute strings read, the crate shows 15 of its 21 named
+functions, as 15 things. It fails each of the three conditions.
+
+The crate holds two kinds of item today. One kind is a type with a `Serialize` and a
+`Deserialize` implementation: `Bounded`, `BoundedString`, `HexRgb`, `RgbInt`, `ArgbInt`,
+`IntArray`, `CompactList`. The other kind is a function that a serde attribute names. `AGENTS.md`
+says that a shape is a `Serialize` or `Deserialize` implementation. The second kind breaks that
+rule.
+
+The call sites show the same defect:
+
+- `text` declares two local types, `Flag` and `Siblings`. Each has one `Deserialize`
+  implementation whose body is one call, to `optional_flag` and to `non_empty`.
+- The module `compact_list` gives the reading of `CompactList<T>` a second time, for one field of
+  `environment`.
+- `flag` has no caller. `mcrs_minecraft_nbt::nbt_flag` gives the same reading, at 51 fields in 5
+  crates.
+- `long_value` has no caller. `float_value` is `f32::deserialize`.
+- 14 fields in 5 crates write `skip_serializing_if = "Clone::clone"` where 9 other fields write
+  `is_true`.
+
+### The abstraction
+
+The crate names one abstraction: a value shape. A value shape is a value type whose `Serialize`
+and `Deserialize` implementations are the rule of the game for one primitive of a data file. The
+primitives are a number, a string, a colour and a list.
+
+Three rules follow.
+
+- **A shape is a type.** The attributes `with`, `deserialize_with` and `serialize_with` name a
+  shape. No function of the codec crate is the target of one of these attributes. A field that
+  needs a shape has the type of that shape.
+- **A reader that code calls is a function.** A `Deserialize` implementation of a domain type
+  can call a shared reader. The lint counts that call today. `int_value` and `unique_entries`
+  are such readers.
+- **Presence is not a shape.** The attributes `default` and `skip_serializing_if` say whether a
+  key is in the file. Serde decides that in the container, and a value cannot omit its own key.
+  So each of these attributes needs the path of a function. The crate keeps the smallest set:
+  `is_default`, `default_true` and `is_true`.
+
+A shape type keeps a public field, as `Bounded(pub i32)` and `HexRgb(pub u32)` do today. A caller
+reads the value with `.0`. This amendment adds no `Deref` and no conversion implementation.
+
+### The shape of each helper
+
+| Item today | The value that it describes | After | Home |
+|-|-|-|-|
+| `int_value` | An `i32` that the file can give as any number | The alias `Int` for `Bounded<{ i32::MIN }, { i32::MAX }>` at each field. The function stays for the 7 calls in code | codec |
+| `long_value` | No caller | Deleted | none |
+| `float_value` | An `f32`. It restates `f32::deserialize` | Deleted. Tool three | none |
+| `Number` | A number that a visitor gives back to a reader | No change | codec |
+| `non_empty` | A list with one entry or more | The type `NonEmpty<T>(pub Vec<T>)` | codec |
+| `unique_entries` | A map that keeps its order and refuses a second equal key | No change. No attribute names it. Each of its 3 callers is the `Deserialize` implementation of a domain type | codec |
+| `compact_list::serialize`, `compact_list::deserialize` | A list that the file can give as one entry | Deleted. The field has the type `CompactList<T>` | codec |
+| `lenient` | A value that is its default when the file gives a wrong one | The type `Lenient<T>(pub T)` | codec |
+| `lenient_float` | The range of a sound. A value that is not a number is no range | The type `SoundRange(pub Option<f32>)` with its own `Deserialize` implementation | `sound` |
+| `CompactList::is_empty` | A presence test. One attribute names it | Deleted. The attribute names `is_default` | none |
+| `flag` | A boolean that NBT holds as a byte. No caller | Deleted. `nbt_flag` gives the same reading | none |
+| `optional_flag` | The same boolean, in a field that can be absent | It moves, without a change, beside `nbt_flag` | `nbt` |
+| `is_default` | No value. A key is absent when its value is the default | No change | codec |
+| `default_true`, `is_true` | No value. A key is absent when its boolean is true | No change. The 14 fields with `Clone::clone` name `is_true` | codec |
+| `argb_from_floats` | A colour from four channels. No caller outside the crate | `pub(crate)` | codec |
+| `Validate`, `validated!` | A type that checks itself after it is read | No change | codec |
+
+- `Int` adds no implementation. `Bounded` reads through `int_value` today, and a range of the
+  full `i32` refuses no value. Each container of the 10 fields derives only `Serialize` and
+  `Deserialize` from the traits of the project. `Bounded` has no `Encode` and no `Decode`. A
+  wire implementation that a person wrote reads `.0`.
+- `Lenient<T>` keeps the dependency on `mcrs_minecraft_nbt`, which `IntArray` also needs. Each of
+  its 5 fields is in a private struct that derives only `Deserialize`.
+- `NonEmpty<T>` checks the list when it reads it. It writes the list without a check, as the
+  field does today. A check at the write is a change of behaviour, and this amendment does not
+  make it.
+- `NonEmpty<T>` needs each trait that its containers need. 15 of the 18 fields are in an enum
+  with the attribute `registry_value`. So the type needs `Resolve`, as `CompactList<T>` has it.
+  Step 13 stops and reports if the containers need a trait that the codec crate cannot name.
+- `SoundRange` is a type of `sound`, because one crate uses that rule. It is not a free function
+  in a user crate. Its container derives `Encode` and `Decode`, so the type needs both, with
+  the wire form of `Option<f32>`. The field names `is_default` in place of `Option::is_none`.
+- `optional_flag` and `nbt_flag` are one reading: a boolean, or a number that is not zero. The
+  crate that owns the byte owns both. The move does not make `optional_flag` a shape; open
+  question 3 covers the type. This amendment adds no type `Flag`, because `nbt_flag` would stay
+  beside it at 51 fields as a second model.
+- `CompactList<T>` has `Default` and `PartialEq`, so `is_default` gives the result of
+  `is_empty`.
+- `save` holds a local `default_true` for 2 fields. Its normal tree does not hold the codec
+  crate. This amendment does not change `save`.
+- The type that carries a default of `true` is option P of open question 2. The author does not
+  choose it. A type whose only content is a `Default` implementation is `default_true` in
+  another form, and determination 3 forbids that exchange.
+
+### The cost at the call sites
+
+| Change | Fields | Other sites | Crates |
+|-|-|-|-|
+| `i32` to `Int` | 10 | none | `item`, `environment`, `particle` |
+| `float_value` deleted | 4 attributes end | 4 calls become `f32::deserialize(d)` | `particle`, `item` |
+| `Vec<T>` to `NonEmpty<T>` | 18 | The local type `Siblings` of `text` ends | `worldgen_feature`, `block_predicate`, `worldgen_structure`, `item`, `loot_condition`, `text` |
+| `Vec<T>` to `CompactList<T>` | 1 | none | `environment` |
+| `T` to `Lenient<T>` | 5 | none. 4 of the 5 are in private structs of `text` | `text`, `item` |
+| `Option<f32>` to `SoundRange` | 1 | readers of `SoundEventValue::range` | `sound` |
+| `optional_flag` moves to `nbt` | 0 | 6 attributes and 1 call keep the name. 2 `use` lines change | `text`, `item` |
+| `CompactList::is_empty` to `is_default` | 0 | 1 attribute | `item` |
+| `Clone::clone` to `is_true` | 14 attributes | none | `item`, `model`, `protocol_game`, `text`, `worldgen_feature` |
+
+- A reader of a field that changes its type adds `.0`. The author did not count these readers.
+- `loot_condition` holds a local `non_empty` for a list of `f32`. The step of `NonEmpty`
+  replaces it when the two readings give the same error.
+- No field of `Style` changes in this amendment.
+
+### The counts
+
+The crate has 21 named functions today and 11 after. The 11 are `is_default`, `default_true`,
+`is_true`, `int_value`, `unique_entries`, `HexRgb::of`, `BoundedString::check`,
+`BoundedString::new`, `Bounded::new`, the private text of the range error and
+`argb_from_floats`.
+
+| Count | Today | After |
+|-|-|-|
+| The lint of today: calls in code | 8 shown, 13 hidden. It passes, because it hides more | 5 shown, 6 hidden. It passes |
+| The lint with the attribute strings read | 15 shown, 6 hidden, 15 things. It fails | 7 shown, 4 hidden, 7 things. It passes at the limit |
+| The full count, with determination 3 read strictly | the same 15 | 9 shown, 4 hidden, 9 things. It fails |
+
+- The 8 of the first row: `optional_flag`, `float_value`, `int_value`, `non_empty`,
+  `unique_entries`, `is_default`, `HexRgb::of` and `BoundedString::check`. Section "The
+  estimates" gives 7. The eighth is `is_default`: the public module `harness` of `item` calls it.
+- The second row adds `default_true` (31 fields in 7 crates), `is_true`, `lenient`,
+  `lenient_float`, the two functions of `compact_list` and `CompactList::is_empty`. The
+  attributes name `is_default` at 137 fields in 15 crates.
+- The 7 after: `is_default`, `default_true`, `is_true`, `int_value`, `unique_entries`,
+  `HexRgb::of` and `BoundedString::check`. Each free function is a thing of its own, so the
+  list of things is also 7.
+- The second row has no margin. One more function fails it. The lint does not count
+  `Validate::validate`, which is a method of a trait; 10 crates call it through `validated!`.
+  With that method the row is 8, and it fails.
+- The third row adds one shown function for each `Deserialize` implementation that replaces a
+  named function: `NonEmpty` and `Lenient`. `SoundRange` counts in `sound`.
+- The third row fails by 2. The author found no design that passes it and leaves no function in
+  a `deserialize_with` string. Open question 1 asks for the ruling.
+- The names that a reader learns go from 15 functions to 7 functions and 3 new types. The crate
+  does not become much narrower. It becomes one kind of thing, and each count of it is true.
+- `src/` holds 15 entries today and 13 after: `bounded.rs`, `bounded_string.rs`, `color_int.rs`,
+  `compact_list.rs`, `default_value.rs`, `hex_rgb.rs`, `int_array.rs`, `java_integer.rs`,
+  `lenient.rs`, `lib.rs`, `non_empty.rs`, `unique_entries.rs` and `validate.rs`.
+- Not measured: the lint result of `mcrs_minecraft_nbt` and of `sound` after their step.
+
+### The crate stays
+
+`mcrs_minecraft_codec` stays, with its name and its path. 65 crates hold it in their normal
+tree. Its items have 2 to 15 user crates each, so no one user crate can own them. A crate for
+the three presence functions alone is a crate for a helper, and RFD 14, determination 24,
+forbids it.
+
+A new item of the crate is a type. A pull request that adds a function for a `with`,
+`deserialize_with` or `serialize_with` attribute to the crate breaks this amendment.
+
+### Migration of the amendment
+
+Each step is one pull request with one commit, and each is a `refactor`. The conditions of
+section "Migration" apply. The steps continue the migration of steps 5 to 9; they do not open a
+new one. Steps 12 to 15 need step 11 and do not need each other.
+
+10. **This amendment.**
+11. **The items without a user, and the second ways.** Delete `flag`, `long_value`, `float_value`
+    and the module `compact_list`. Rename `compact_list_type.rs` to `compact_list.rs`. Make
+    `argb_from_floats` `pub(crate)`. Change the field of `environment` to `CompactList<T>`.
+    Change the attribute of `CompactList::is_empty` to `is_default`, and delete the function.
+    Change the 14 `Clone::clone` attributes to `is_true`. Delete the local `default_true` of
+    `save`.
+12. **`Int`.** Add the alias. Change the 10 fields.
+13. **`NonEmpty`.** Add the type. Change the 18 fields. Remove `Siblings` of `text`. Delete
+    `non_empty`.
+14. **`Lenient` and `SoundRange`.** Add the two types. Change the 6 fields. Delete `lenient` and
+    `lenient_float`.
+15. **The flag reader.** Move `optional_flag` to `mcrs_minecraft_nbt`. Change the 2 `use` lines.
+
+The checks:
+
+- Each step keeps each test of the crates that it touches, with no change to an expected value.
+- Step 14 keeps the test of the sound range. That test reads each NBT number, and it reads no
+  JSON value that is not a number.
+- After step 15, `lib.rs` of the codec crate exports five functions: `is_default`,
+  `default_true`, `is_true`, `int_value` and `unique_entries`.
+- After step 15, `rg '(deserialize_with|serialize_with|with) = "' crates` gives no line that
+  names an item of `mcrs_minecraft_codec`.
+- A step stops when `deslop-please` reports a new finding. Do not add an allow line.
+
+### Options not chosen in the amendment
+
+- **Ruling 1.** It keeps the functions because the lint does not see them.
+- **One generic adapter, `via::<Shape, _>`, for each `deserialize_with`.** The field keeps its
+  plain type. The function still lives in an attribute string, and each field names two things.
+- **A unit struct for each reading** (`As::<JavaInt>`). Such a type holds no value. Section
+  "Options not chosen" refuses it for the numeric crate.
+- **A method in place of each function** (`Int::read`, `NonEmpty::read`). The attribute string
+  then names a method. Nothing else changes.
+- **A type for `unique_entries` and for the 7 calls of `int_value`.** A caller then writes
+  `UniqueEntries::deserialize(d)?.0`. The type is a name space there, and the call is no
+  shorter. A field of that type needs `Resolve` and the wire traits of its container.
+- **A type `Flag` in `mcrs_minecraft_nbt` in this amendment.** `nbt_flag` stays at 51 fields, so
+  the type is a second model, and no pull request of this amendment deletes the first.
+- **Each function moves to its largest user crate.** Each has 2 to 15 user crates. Determination
+  2 and the refusal on the branch `deslop-fix-shallow1` forbid the move.
+- **A colour crate for `HexRgb`, `RgbInt` and `ArgbInt`.** The author measured no witness. No
+  count of the second row needs the cut.
+- **`Lenient<Option<f32>>` for the sound range.** `Lenient` reads through an NBT tag, and a JSON
+  boolean becomes a byte there. The range gives no value for a boolean.
+- **A private field and a checked constructor for `NonEmpty`.** It is the stronger type. It adds
+  a constructor and a reader to the shown functions, and each site that builds a list changes.
+  The types of the crate keep a public field today.
+- **`Option<T>` in place of `is_default`.** The field then holds "absent" and not the default.
+  Each of 137 readers must give the default.
+
+### Open questions of the amendment
+
+1. **Does determination 3 count the `Deserialize` implementation of a shape type?** The author
+   reads determination 3 as a rule for a conversion that replaces a named function of a type.
+   `AGENTS.md` requires the implementation form for a shape. If the answer is yes, the crate
+   fails the full count at 9. The maintainer then chooses between that failure and the functions
+   of today.
+2. **A boolean that is `true` when absent.** Option Q is the default of this amendment: the
+   functions `default_true` and `is_true` stay as presence functions. Option P is a type with a
+   default of `true`, at 33 fields in 8 crates. Option P removes two functions and adds one
+   `Default` implementation. The second row of the counts then has a margin of 2. 3 of the
+   fields also name `nbt_flag`, so option P needs the ruling of question 3 first.
+3. **The flag of NBT as a type.** By the rule "a shape is a type", `nbt_flag` and `optional_flag`
+   become one type `Flag` of `mcrs_minecraft_nbt`. That changes 51 fields and 6 fields: 31 of
+   `structure_piece`, 12 of `worldgen_feature_place`, 4 of `block_entity`, 4 of `item` and 6 of
+   `text`. 5 of them are the flags of `Style`. A search for the five names gives 76 sites in 11
+   crates; that is an upper limit, because the search does not know the type. The author
+   proposes an RFD of its own for the nbt crate. Its last pull request deletes both functions.
+   `nbt_flag` reads a number as a boolean from JSON also. That RFD says whether this is the
+   rule of the game.
+
 ## What would reopen this
 
 - A list that sits at the limit gets one more entry. These values are exactly 7: the things of
   `mcrs_minecraft_numeric`, of `mcrs_minecraft_core` and of `mcrs_voxel` with the box; the shown
-  functions of `mcrs_minecraft_trig`, `mcrs_minecraft_codec` and `mcrs_minecraft_voxel_shape`; the
-  lists of `Direction`, `LocalPos` and `BoundingBox`.
+  functions of `mcrs_minecraft_trig` and `mcrs_minecraft_voxel_shape`; the lists of `Direction`,
+  `LocalPos` and `BoundingBox`. After amendment 1 the codec crate shows exactly 7 functions with
+  the attribute strings read.
+- The codec crate gets a function that a `with`, `deserialize_with` or `serialize_with`
+  attribute names. Amendment 1 forbids it.
 - For the core crate, the next cut is the version crate. For `mcrs_voxel`, the next cut has no
   witness today, so a new position type needs a design first.
 - A new version of the lint resolves a chained call, reads a serde attribute or counts a wrapper.
@@ -505,3 +754,8 @@ the coordinator makes the determination. Its objections go here.
 2026-12-07: the author proposes this RFD. Determinations 1 to 16 are proposed. The same day the
 coordinator gives the rulings of section "Rulings" and publishes the RFD. Steps 2 to 8 can start.
 Step 9 waits for the two RFDs of ruling 2.
+
+2026-12-07, amendment 1: the maintainer asks for a design that replaces ruling 1. The author
+proposes section "Amendment 1". Steps 13 and 14 wait for the ruling of its open question 1. In
+step 11, only the change of the `Clone::clone` attributes waits, for open question 2. Steps 12
+and 15 and the other parts of step 11 can start. Open question 3 blocks no step.
