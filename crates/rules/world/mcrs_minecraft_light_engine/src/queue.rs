@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use crate::field_area::FieldArea;
 use crate::region::Influence;
 use mcrs_minecraft_core::BoundingBox;
 
@@ -154,10 +155,10 @@ impl LightQueue {
     pub fn drain_batches(
         &mut self,
         budget_cells: u64,
-        avoid: &[BoundingBox],
+        avoid: &[FieldArea],
         max_batches: usize,
     ) -> Vec<Vec<Influence>> {
-        let mut fields: Vec<BoundingBox> = Vec::new();
+        let mut fields: Vec<FieldArea> = Vec::new();
         let mut chosen: Vec<Vec<ColumnPos>> = Vec::new();
         let mut claimed: FxHashSet<ColumnPos> = FxHashSet::default();
 
@@ -179,7 +180,7 @@ impl LightQueue {
                 continue;
             };
             let mut area = work.bounds;
-            let mut field = area.inflated(1).section_aligned();
+            let mut field = FieldArea::covering(area.inflated(1));
             if collides(field, avoid, &fields) {
                 continue;
             }
@@ -199,7 +200,7 @@ impl LightQueue {
                         continue;
                     };
                     let grown = area.union(work.bounds);
-                    let candidate = grown.inflated(1).section_aligned();
+                    let candidate = FieldArea::covering(grown.inflated(1));
                     if candidate.cells() > budget_cells || collides(candidate, avoid, &fields) {
                         continue;
                     }
@@ -231,9 +232,11 @@ impl LightQueue {
     }
 }
 
-fn reach(seed_field: BoundingBox, budget_cells: u64) -> i32 {
-    let height = (seed_field.max.y - seed_field.min.y + 1).max(1) as u64;
-    let stack = height * (SectionPos::AREA as u64);
+fn reach(seed_field: FieldArea, budget_cells: u64) -> i32 {
+    let stack = seed_field
+        .height()
+        .max(1)
+        .saturating_mul(SectionPos::VOLUME as u64);
     ((budget_cells / stack.max(1)).isqrt() as i32 / 2).max(1)
 }
 
@@ -248,9 +251,9 @@ fn around(centre: ColumnPos, radius: i32) -> impl Iterator<Item = ColumnPos> {
         .map(move |(dx, dz)| ColumnPos::new(centre.x + dx, centre.z + dz))
 }
 
-fn collides(field: BoundingBox, avoid: &[BoundingBox], fields: &[BoundingBox]) -> bool {
+fn collides(field: FieldArea, avoid: &[FieldArea], fields: &[FieldArea]) -> bool {
     avoid
         .iter()
         .chain(fields)
-        .any(|other| other.intersects(field))
+        .any(|other| other.overlaps(field))
 }

@@ -7,9 +7,9 @@ use mcrs_voxel::{BlockPos, SectionPos};
 
 use crate::SectionBlocks;
 use crate::block::LightRegistry;
+use crate::field_area::FieldArea;
 use crate::level::{LightLevel, SECTION_WIDTH};
 use mcrs_minecraft_chunk::LightStorage;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_volume::{SectionBox, Snapshot, Unavailable};
 use mcrs_voxel::LocalPos;
 
@@ -28,30 +28,36 @@ pub(crate) const LOCAL_MASK: u32 = (1 << LOCAL_BITS) - 1;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct FieldLayout {
-    origin: SectionPos,
-    dim_x: i32,
-    dim_y: i32,
-    dim_z: i32,
+    area: FieldArea,
 }
 
 impl FieldLayout {
-    pub fn covering(area: BoundingBox) -> Self {
-        let origin = SectionPos::from(area.min);
-        let far = SectionPos::from(area.max);
-        Self {
-            origin,
-            dim_x: far.x - origin.x + 1,
-            dim_y: far.y - origin.y + 1,
-            dim_z: far.z - origin.z + 1,
-        }
+    pub fn new(area: FieldArea) -> Self {
+        Self { area }
+    }
+
+    pub fn area(&self) -> FieldArea {
+        self.area
+    }
+
+    fn dim_x(&self) -> i32 {
+        self.area.max.x - self.area.min.x + 1
+    }
+
+    fn dim_y(&self) -> i32 {
+        self.area.max.y - self.area.min.y + 1
+    }
+
+    fn dim_z(&self) -> i32 {
+        self.area.max.z - self.area.min.z + 1
     }
 
     pub fn section_count(&self) -> usize {
-        (self.dim_x * self.dim_y * self.dim_z) as usize
+        (self.dim_x() * self.dim_y() * self.dim_z()) as usize
     }
 
     pub fn column_count(&self) -> usize {
-        (self.dim_x * self.dim_z) as usize
+        (self.dim_x() * self.dim_z()) as usize
     }
 
     pub fn column_index(&self, section_index: usize) -> usize {
@@ -59,22 +65,22 @@ impl FieldLayout {
     }
 
     pub fn column_step(&self, column_index: usize, dx: i32, dz: i32) -> Option<usize> {
-        let x = (column_index as i32 % self.dim_x) + dx;
-        let z = (column_index as i32 / self.dim_x) + dz;
-        (x >= 0 && x < self.dim_x && z >= 0 && z < self.dim_z)
-            .then(|| (z * self.dim_x + x) as usize)
+        let x = (column_index as i32 % self.dim_x()) + dx;
+        let z = (column_index as i32 / self.dim_x()) + dz;
+        (x >= 0 && x < self.dim_x() && z >= 0 && z < self.dim_z())
+            .then(|| (z * self.dim_x() + x) as usize)
     }
 
     pub(crate) fn section_neighbour(&self, section_index: usize, dir: Direction) -> Option<usize> {
         let columns = self.column_count();
         let (coord, dim, stride) = match dir.id() >> 1 {
-            0 => (section_index / columns, self.dim_y, columns),
+            0 => (section_index / columns, self.dim_y(), columns),
             1 => (
-                (section_index / self.dim_x as usize) % self.dim_z as usize,
-                self.dim_z,
-                self.dim_x as usize,
+                (section_index / self.dim_x() as usize) % self.dim_z() as usize,
+                self.dim_z(),
+                self.dim_x() as usize,
             ),
-            _ => (section_index % self.dim_x as usize, self.dim_x, 1),
+            _ => (section_index % self.dim_x() as usize, self.dim_x(), 1),
         };
         if dir.id() & 1 == 1 {
             (coord + 1 < dim as usize).then(|| section_index + stride)
@@ -93,30 +99,21 @@ impl FieldLayout {
 
     pub fn section_pos(&self, section_index: usize) -> SectionPos {
         let i = section_index as i32;
-        let sx = i % self.dim_x;
-        let sz = (i / self.dim_x) % self.dim_z;
-        let sy = i / (self.dim_x * self.dim_z);
-        SectionPos::new(self.origin.x + sx, self.origin.y + sy, self.origin.z + sz)
+        let sx = i % self.dim_x();
+        let sz = (i / self.dim_x()) % self.dim_z();
+        let sy = i / (self.dim_x() * self.dim_z());
+        SectionPos::new(
+            self.area.min.x + sx,
+            self.area.min.y + sy,
+            self.area.min.z + sz,
+        )
     }
 
     pub fn section_box(&self) -> SectionBox {
         SectionBox {
-            min: self.origin,
-            max: SectionPos::new(
-                self.origin.x + self.dim_x - 1,
-                self.origin.y + self.dim_y - 1,
-                self.origin.z + self.dim_z - 1,
-            ),
+            min: self.area.min,
+            max: self.area.max,
         }
-    }
-
-    pub fn block_bounds(&self) -> BoundingBox {
-        let far = SectionPos::new(
-            self.origin.x + self.dim_x - 1,
-            self.origin.y + self.dim_y - 1,
-            self.origin.z + self.dim_z - 1,
-        );
-        BoundingBox::of_section(self.origin).union(BoundingBox::of_section(far))
     }
 
     #[inline]

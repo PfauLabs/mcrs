@@ -156,14 +156,15 @@ mod tests {
 
     use crate::block::{LightProperties, SpecialBlocks};
     use crate::field::block_in;
+    use crate::field_area::FieldArea;
 
     use super::*;
 
     fn fixture() -> (FieldLayout, SpreadTable) {
-        let layout = FieldLayout::covering(BoundingBox {
+        let layout = FieldLayout::new(FieldArea::covering(BoundingBox {
             min: BlockPos::new(0, 0, 0),
             max: BlockPos::new(47, 47, 47),
-        });
+        }));
         let registry = LightRegistry::new(
             vec![LightProperties::AIR, LightProperties::SOLID],
             SpecialBlocks {

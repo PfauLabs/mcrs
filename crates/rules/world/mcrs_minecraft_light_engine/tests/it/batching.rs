@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::common::*;
 
-fn drain_one(queue: &mut LightQueue, budget_cells: u64, avoid: &[BoundingBox]) -> Vec<Influence> {
+fn drain_one(queue: &mut LightQueue, budget_cells: u64, avoid: &[FieldArea]) -> Vec<Influence> {
     queue
         .drain_batches(budget_cells, avoid, 1)
         .pop()
@@ -109,23 +109,27 @@ fn a_column_bigger_than_the_budget_still_makes_progress() {
 
 #[test]
 fn the_queue_and_the_field_agree_on_what_an_area_costs() {
-    for area in [
-        BoundingBox {
-            min: BlockPos::new(0, 0, 0),
-            max: BlockPos::new(15, 15, 15),
-        },
-        BoundingBox {
-            min: BlockPos::new(-17, -1, 3),
-            max: BlockPos::new(40, 62, 16),
-        },
+    for (blocks, cells) in [
+        (
+            BoundingBox {
+                min: BlockPos::new(0, 0, 0),
+                max: BlockPos::new(15, 15, 15),
+            },
+            4096,
+        ),
+        (
+            BoundingBox {
+                min: BlockPos::new(-17, -1, 3),
+                max: BlockPos::new(40, 62, 16),
+            },
+            204_800,
+        ),
     ] {
-        let layout = FieldLayout::covering(area);
-        assert_eq!(layout.block_bounds(), area.section_aligned(), "{area:?}");
-        assert_eq!(
-            layout.cell_count() as u64,
-            area.section_aligned().cells(),
-            "{area:?}"
-        );
+        let area = FieldArea::covering(blocks);
+        let layout = FieldLayout::new(area);
+        assert_eq!(layout.area(), area, "{blocks:?}");
+        assert_eq!(layout.cell_count() as u64, cells, "{blocks:?}");
+        assert_eq!(area.cells(), cells, "{blocks:?}");
     }
 }
 
@@ -151,10 +155,11 @@ fn a_column_under_work_in_flight_is_left_for_the_next_tick() {
     queue.push_with_priority(column(0, 0), influence_at(8, 8, 8), 0);
     queue.push_with_priority(column(60, 0), influence_at(968, 8, 8), 1);
 
-    let in_flight = Influence::around(BlockPos::new(8, 8, 8))
-        .bounds()
-        .inflated(1)
-        .section_aligned();
+    let in_flight = FieldArea::covering(
+        Influence::around(BlockPos::new(8, 8, 8))
+            .bounds()
+            .inflated(1),
+    );
     let batch = drain_one(&mut queue, u64::MAX, &[in_flight]);
     assert_eq!(batch.len(), 1);
     assert_eq!(
@@ -392,11 +397,11 @@ fn batches_filled_in_one_pass_do_not_overlap() {
 
     let fields: Vec<_> = batches
         .iter()
-        .map(|batch| batch[0].bounds().inflated(1).section_aligned())
+        .map(|batch| FieldArea::covering(batch[0].bounds().inflated(1)))
         .collect();
     for (i, a) in fields.iter().enumerate() {
         for b in &fields[i + 1..] {
-            assert!(!a.intersects(*b), "{a:?} overlaps {b:?}");
+            assert!(!a.overlaps(*b), "{a:?} overlaps {b:?}");
         }
     }
     assert_eq!(

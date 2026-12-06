@@ -1,11 +1,10 @@
 use std::sync::Arc;
 
 use crate::common::{AIR, Reference, STONE, registry, state};
-use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 use mcrs_minecraft_chunk::LightLayer;
+use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
 use mcrs_minecraft_light_engine::prelude::*;
+use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 fn bounds() -> LightBounds {
     LightBounds::new(0, SECTIONS_Y - 1)
@@ -69,7 +68,7 @@ fn column_edits(column: ColumnPos) -> Vec<Edit> {
 struct Pump {
     world: LightWorld,
     queue: LightQueue,
-    in_flight: Vec<(BoundingBox, LightUpdate)>,
+    in_flight: Vec<(FieldArea, LightUpdate)>,
     budget_cells: u64,
     epochs: usize,
 }
@@ -92,7 +91,7 @@ impl Pump {
         for (column, influence) in self.world.apply_edits(edits) {
             self.queue.push(column, influence);
         }
-        let occupied: Vec<BoundingBox> = self.in_flight.iter().map(|(area, _)| *area).collect();
+        let occupied: Vec<FieldArea> = self.in_flight.iter().map(|(area, _)| *area).collect();
         let free = self.epochs - self.in_flight.len();
         for batch in self.queue.drain_batches(self.budget_cells, &occupied, free) {
             let Some(job) = self.world.prepare_batch(batch) else {

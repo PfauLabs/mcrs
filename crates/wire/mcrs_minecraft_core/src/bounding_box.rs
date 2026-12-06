@@ -41,18 +41,6 @@ impl BoundingBox {
         }
     }
 
-    pub fn clamp_y(self, min_y: i32, max_y: i32) -> Self {
-        Self {
-            min: BlockPos::new(self.min.x, self.min.y.max(min_y), self.min.z),
-            max: BlockPos::new(self.max.x, self.max.y.min(max_y), self.max.z),
-        }
-    }
-
-    pub fn section_aligned(self) -> Self {
-        Self::of_section(SectionPos::from(self.min))
-            .union(Self::of_section(SectionPos::from(self.max)))
-    }
-
     pub fn center(&self) -> BlockPos {
         (*self.min + (*self.max - *self.min + IVec3::ONE) / 2).into()
     }
@@ -112,12 +100,6 @@ mod tests {
     fn a_section_spans_sixteen_blocks_on_negative_coordinates_too() {
         let bounds = BoundingBox::of_section(SectionPos::new(-1, 0, 2));
         assert_eq!(bounds, cube([-16, 0, 32], [-1, 15, 47]));
-    }
-
-    #[test]
-    fn section_aligned_rounds_both_corners_outward() {
-        let aligned = cube([-1, 3, 17], [0, 20, 17]).section_aligned();
-        assert_eq!(aligned, cube([-16, 0, 16], [15, 31, 31]));
     }
 
     #[test]

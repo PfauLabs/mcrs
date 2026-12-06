@@ -409,7 +409,7 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
     let colours = colours();
     let centre = neighbourhood.centre;
     let area = BoundingBox::of_section(centre).inflated(SectionPos::SIZE as i32);
-    let layout = FieldLayout::covering(area);
+    let layout = FieldLayout::new(FieldArea::covering(area));
     let sources = layout
         .sections()
         .map(|(_, pos)| match neighbourhood.section(pos) {

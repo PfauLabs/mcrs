@@ -2,6 +2,7 @@ pub mod block;
 pub mod block_light;
 pub mod epoch;
 pub mod field;
+pub mod field_area;
 pub mod level;
 pub mod queue;
 pub mod region;
@@ -21,6 +22,7 @@ pub mod prelude {
     pub use crate::SectionBlocks;
     pub use crate::block::{LightProperties, LightRegistry, SpecialBlocks};
     pub use crate::epoch::{EpochStats, LightJob, LightUpdate, PublishedLight, SectionLight};
+    pub use crate::field_area::FieldArea;
     pub use crate::level::{BlockColumn, LightBounds, LightLevel};
     pub use crate::queue::{DEFAULT_PRIORITY, LightQueue, Priority};
     pub use crate::region::Influence;

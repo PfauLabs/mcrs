@@ -8,6 +8,7 @@ use rustc_hash::FxHashSet;
 
 use crate::block::LightRegistry;
 use crate::field::{BlockSnapshot, CellIndex, FieldLayout, LightField, block_in};
+use crate::field_area::FieldArea;
 use crate::level::{BlockColumn, LightLevel};
 use crate::region::{ErasePlan, Influence, Regions, SectionErase};
 use crate::relax::relax;
@@ -129,8 +130,8 @@ pub struct LightJob {
 }
 
 impl LightJob {
-    pub fn area(&self) -> BoundingBox {
-        self.layout.block_bounds()
+    pub fn area(&self) -> FieldArea {
+        self.layout.area()
     }
 
     #[expect(
@@ -592,10 +593,8 @@ impl LightWorld {
         }
 
         let influenced = regions.bounds()?;
-        let area = influenced
-            .inflated(1)
-            .clamp_y(self.bounds().min_light_y(), self.bounds().max_light_y());
-        let layout = FieldLayout::covering(area);
+        let layout =
+            FieldLayout::new(FieldArea::covering(influenced.inflated(1)).within(self.bounds()));
 
         let blocks = BlockSnapshot::of(
             &layout,

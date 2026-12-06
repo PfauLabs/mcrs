@@ -5,6 +5,7 @@ use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
 use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_engine_world::aoi::min_column_distance;
 use mcrs_minecraft_light_engine::epoch::{LightUpdate, PublishedLight, SectionLight};
+use mcrs_minecraft_light_engine::field_area::FieldArea;
 use mcrs_minecraft_light_engine::level::SECTION_WIDTH;
 use mcrs_minecraft_light_engine::queue::{DEFAULT_PRIORITY, LightQueue, Priority};
 use mcrs_minecraft_light_engine::world::LightWorld;
@@ -33,7 +34,7 @@ pub(crate) struct LightStage {
 }
 
 struct Epoch {
-    area: BoundingBox,
+    area: FieldArea,
     seq: u64,
 }
 
@@ -206,7 +207,7 @@ impl LightStage {
         if free == 0 {
             return;
         }
-        let occupied: Vec<BoundingBox> = self.epochs.iter().map(|epoch| epoch.area).collect();
+        let occupied: Vec<FieldArea> = self.epochs.iter().map(|epoch| epoch.area).collect();
         let light_pool = LightPool::for_threads(&mut self.light_pool, self.budget.threads);
         for batch in self
             .queue
@@ -316,7 +317,7 @@ impl Owed<'_> {
         if self
             .epochs
             .iter()
-            .any(|epoch| epoch.seq < cut && epoch.area.intersects(area))
+            .any(|epoch| epoch.seq < cut && epoch.area.overlaps(area))
         {
             return Answer::Wait;
         }
@@ -334,9 +335,9 @@ impl Owed<'_> {
             .is_some()
     }
 
-    fn ring_area(&self, column: ColumnPos) -> BoundingBox {
+    fn ring_area(&self, column: ColumnPos) -> FieldArea {
         let bounds = self.world.bounds();
-        BoundingBox {
+        FieldArea::covering(BoundingBox {
             min: BlockPos::new(
                 column.x.saturating_sub(1).saturating_mul(SECTION_WIDTH),
                 bounds.min_light_y(),
@@ -355,7 +356,7 @@ impl Owed<'_> {
                     .saturating_mul(SECTION_WIDTH)
                     .saturating_sub(1),
             ),
-        }
+        })
     }
 }
 
