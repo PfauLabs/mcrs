@@ -58,10 +58,6 @@ fn fold(chars: impl Iterator<Item = char>) -> impl Iterator<Item = char> {
     chars.flat_map(char::to_lowercase)
 }
 
-pub fn eq_ignore_case(a: impl Iterator<Item = char>, b: impl Iterator<Item = char>) -> bool {
-    fold(a).eq(fold(b))
-}
-
 pub fn starts_with_ignore_case(text: &str, prefix: &str) -> bool {
     let mut text = fold(text.chars());
     fold(prefix.chars()).all(|c| text.next() == Some(c))

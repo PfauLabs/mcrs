@@ -4,7 +4,7 @@ use super::options::read_options;
 use super::selector::{Order, Selector, SelectorKind, Target};
 use super::state::State;
 use glam::DVec3;
-use mcrs_command_syntax::{Reader, Span, eq_ignore_case};
+use mcrs_command_syntax::{Reader, Span};
 use mcrs_minecraft_command::{Lookup, ResourceError, Source};
 use mcrs_minecraft_entity::{entity_type_keys::EntityType, registry_keys::ENTITY_TYPE};
 use mcrs_minecraft_game_mode::GameMode;
@@ -191,11 +191,12 @@ impl<'a> Selector<'a> {
         );
         match self.target {
             Target::Name(name) => {
-                out.extend(
-                    candidates
-                        .filter(|c| c.is_player())
-                        .find(|c| eq_ignore_case(name.chars(), c.name().chars())),
-                );
+                out.extend(candidates.filter(|c| c.is_player()).find(|c| {
+                    let fold = |c: char| c.to_lowercase();
+                    name.chars()
+                        .flat_map(fold)
+                        .eq(c.name().chars().flat_map(fold))
+                }));
                 return Ok(());
             }
             Target::Uuid(uuid) => {
