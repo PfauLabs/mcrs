@@ -1072,6 +1072,58 @@ screen. On a change, it sends the value to the local server thread. While the va
 the client skips its fixed main loop. Thus it runs no world tick, and its partial tick stays at
 the value of the start of the pause (MENU-PAUSE-012). Step 10 adds `WorldPause` and its reader.
 
+### Amendment: the public model of `menu_geometry`
+
+This part replaces the names `CREATIVE_TABS`, `CreativeTabIndex`, `CreativeBackground` and the
+static functions of `CreativeGeometry` in the text above. The steps of the migration keep their
+order.
+
+**The problem.** The crate shows ten things and 30 of its 57 functions. A user asks many small
+questions and does the composition itself: it gets the window corner, then it gives the corner
+back for each hit test. `CreativeGeometry` has no data. A tab has two types and one public table.
+
+**The model.** The crate shows seven things. Each thing answers the questions of one subject.
+
+| Thing | Subject | Questions |
+|---|---|---|
+| `MenuGeometry` | The window of one container menu | `of_layout`, `window`, `background`, `entries`, `entry_area`, `clicked_at`, `is_inventory` |
+| `CreativeGeometry` | The creative screen for one screen size, one selected tab and one set of visible tabs | `new`, `hit`, `tab_under`, `slots`, `tabs`, `search_box`, `sprites` |
+| `CreativeScroll` | The scroll state of the creative grid | `top`, `wheel`, `drag`, `change_content`, `content_index`, `thumb`, `can_scroll` |
+| `CreativeTab` | One tab of the creative screen | `all`, `new`, and the accessors for the id, the kind, the title key and the icon |
+| `CreativeTabKind` | The kind of a tab | `background`, `backgrounds`, `has_title` |
+| `CreativeHit` | The element under the pointer | `corner`, `menu_index` |
+| `VisibleTabs` | The set of visible tabs | `always`, `with`, `contains` |
+
+**The rules.**
+
+- `MenuGeometry` has one entrance, `of_layout`. The constant `INVENTORY` stays. A user that
+  needs each container background makes the layout of each menu type.
+- `CreativeGeometry` is a value. A user makes it from the screen size, the selected tab and the
+  visible tabs. A user does not store it. A user makes it again when one of the three inputs
+  changes.
+- `CreativeGeometry::hit` and `CreativeGeometry::tab_under` take only the pointer.
+- `CreativeGeometry::tabs` gives one picture for each visible tab: the tab, the sprite, the
+  sprite area and the icon position. The sprite methods of a tab become private.
+- `CreativeGeometry::sprites` gives each sprite that the creative screen draws.
+  `CreativeTabKind::backgrounds` gives each background of the creative screen.
+- `CreativeTabKind::background` gives a `BackgroundPart`. `CreativeBackground` becomes private.
+- `CreativeTab` is one `Copy` handle. It replaces `CreativeTabIndex`, the public row type and
+  the public table `CREATIVE_TABS`. The row, the alignment and the table become private.
+- An area that the crate gives is relative to the window corner, unless its name says
+  otherwise. `CreativeGeometry::search_box` is relative to the screen.
+
+**The code steps.**
+
+1. `MenuGeometry` gets one entrance. `CreativeGeometry` becomes a value and gives the tab
+   pictures and the sprites. `CreativeTabKind` gives the backgrounds.
+2. `CreativeTab` becomes the one handle of a tab.
+
+**No cut into two crates.** The container part and the creative part are two subjects. A cut
+needs a witness of the crate rule of RFD 14. Today `client_gui` is the only user and it uses
+both parts. The witness exists after steps 20 and 21: `gui_container` builds without the
+creative part. The cut is a step of that migration, not of this amendment. The directory stays
+wide until then.
+
 ## Migration
 
 The migration lands in a series of pull requests. Each step is one commit, and each commit builds
