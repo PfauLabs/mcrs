@@ -1,94 +1,29 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::io::Write;
-use std::path::Path;
-use std::process::{Command, Stdio};
 
+use crate::catalog::{self, CATALOG_CRATE};
+use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
+use crate::key_module;
+use crate::names;
 use crate::owner::{Constants, Crates, Owner, ValueType};
-use crate::{corpus, names, registries};
+use crate::registries;
+use crate::rustfmt;
+use crate::target::{self, KEYS_CRATE, REGISTRY_KEYS, Target};
 
 pub type Files = BTreeMap<String, String>;
 
-const NAMESPACE: &str = "minecraft:";
-const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"];
-const UNNAMED_ENTRIES: [(&str, &str); 2] = [
-    ("minecraft:loot_table", "minecraft:blocks/"),
-    ("minecraft:loot_table", "minecraft:entities/"),
-];
-const PREFIXES: [(&str, &str); 2] = [("minecraft", ""), ("brigadier", "BRIGADIER_")];
-const WORDS: [(&str, &str); 3] = [("5", "FIVE"), ("11", "ELEVEN"), ("13", "THIRTEEN")];
+pub const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"];
 
 const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
+
 const KEY_CRATE_ENUM_MACRO: &str = "mcrs_minecraft_static_registry::static_registry!";
+
 const NO_STD_ENUM_MACRO: &str = "#[cfg(feature = \"std\")]\n\
      use mcrs_minecraft_static_registry::static_registry;\n\
      #[cfg(not(feature = \"std\"))]\n\
      use mcrs_minecraft_static_registry::static_registry_core as static_registry;\n\
      \n\
      static_registry!";
-
-const KEYS_CRATE: &str = "mcrs_minecraft_keys";
-const CATALOG_CRATE: &str = "mcrs_minecraft_registry_catalog";
-
-const REGISTRY_KEYS: &str = "registry_keys";
-
-struct Target {
-    krate: String,
-    key_crate: bool,
-    definitions: String,
-    modules: Vec<String>,
-    statics: Vec<(u16, String)>,
-}
-
-impl Target {
-    fn new(krate: &str, key_crate: bool) -> Self {
-        Target {
-            krate: krate.to_owned(),
-            key_crate,
-            definitions: String::new(),
-            modules: Vec::new(),
-            statics: Vec::new(),
-        }
-    }
-
-    fn owned(&self) -> bool {
-        self.krate != KEYS_CRATE
-    }
-
-    fn entries_module(&self, module: &str) -> String {
-        if self.owned() {
-            format!("{module}_keys")
-        } else {
-            module.to_owned()
-        }
-    }
-
-    fn tags_module(&self, module: &str) -> String {
-        if self.owned() {
-            format!("{module}_tag_keys")
-        } else {
-            format!("{module}_tags")
-        }
-    }
-
-    fn source(&self, module: &str, dirs: &CrateDirs) -> Result<String, String> {
-        dirs.source(&self.krate, module)
-    }
-
-    fn path(&self, item: &str) -> String {
-        format!("{}::{item}", self.krate)
-    }
-
-    fn key_path(&self, key: &str) -> String {
-        if self.owned() {
-            self.path(&format!("{REGISTRY_KEYS}::{key}"))
-        } else {
-            self.path(key)
-        }
-    }
-}
 
 #[expect(
     clippy::too_many_lines,
@@ -136,7 +71,7 @@ pub fn generate(
         .map(|name| (name.to_owned(), "src"))
         .collect();
     for (registry, flags) in &datapack.registries {
-        let module = identity(registry)?;
+        let module = constant_name::identity(registry)?;
         let tags = names.tags.get(registry).filter(|tags| !tags.is_empty());
         let tag_claims = tags.map(|_| [format!("{module}_tag"), format!("{module}_tags")]);
         for claim in std::iter::once(&module).chain(tag_claims.iter().flatten()) {
@@ -207,25 +142,30 @@ pub fn generate(
             .or_insert_with(|| Target::new(krate, key_crate));
         let key = module.to_ascii_uppercase();
         if owner.is_some() || report.is_some() {
-            definition_text(&mut target.definitions, registry, &key, value, marker);
+            key_module::definition_text(&mut target.definitions, registry, &key, value, marker);
         }
 
         let text = match (report, entries) {
             (Some(report), _) if !report.entries.is_empty() => {
                 if let Some((name, invocation)) = enumerated {
-                    Some(enum_module(registry, invocation, name, report)?)
+                    Some(key_module::enum_module(registry, invocation, name, report)?)
                 } else {
-                    Some(static_names_module(registry, report)?)
+                    Some(key_module::static_names_module(registry, report)?)
                 }
             }
             (None, Some(entries))
                 if wanted.keys() && !NO_CONSTANTS.contains(&registry.as_str()) =>
             {
-                let named = nameable(registry, entries);
+                let named = key_module::nameable(registry, entries);
                 if named.is_empty() {
                     None
                 } else {
-                    Some(named_constants(registry, value, "ResourceKey", &named)?)
+                    Some(key_module::named_constants(
+                        registry,
+                        value,
+                        "ResourceKey",
+                        &named,
+                    )?)
                 }
             }
             _ => None,
@@ -274,7 +214,7 @@ pub fn generate(
             let tags_module = target.tags_module(&module);
             files.insert(
                 target.source(&tags_module, dirs)?,
-                named_constants(registry, value, "TagKey", tags)?,
+                key_module::named_constants(registry, value, "TagKey", tags)?,
             );
             target.modules.push(tags_module);
         }
@@ -287,680 +227,60 @@ pub fn generate(
             target.modules.sort();
             files.insert(
                 target.source("lib", dirs)?,
-                key_crate_lib_file(&target.modules),
+                target::key_crate_lib_file(&target.modules),
             );
             files.insert(
                 target.source(REGISTRY_KEYS, dirs)?,
-                registry_keys_file(target),
+                target::registry_keys_file(target),
             );
         } else if target.owned() {
             files.insert(
                 target.source(REGISTRY_KEYS, dirs)?,
-                registry_keys_file(target),
+                target::registry_keys_file(target),
             );
         } else {
-            files.insert(target.source("registry", dirs)?, registry_file(target));
+            files.insert(
+                target.source("registry", dirs)?,
+                target::registry_file(target),
+            );
             target.modules.push("registry".to_owned());
             target.modules.sort();
-            files.insert(target.source("lib", dirs)?, lib_file(&target.modules));
+            files.insert(
+                target.source("lib", dirs)?,
+                target::lib_file(&target.modules),
+            );
         }
     }
     statics.sort_by_key(|&(protocol_id, _)| protocol_id);
     let statics: Vec<String> = statics.into_iter().map(|(_, line)| line).collect();
-    files.insert(dirs.source(CATALOG_CRATE, "lib")?, catalog_file(&statics));
+    files.insert(
+        dirs.source(CATALOG_CRATE, "lib")?,
+        catalog::catalog_file(&statics),
+    );
     files.insert(
         dirs.file(CATALOG_CRATE, "Cargo.toml")?,
-        catalog_manifest(&static_owners),
+        catalog::catalog_manifest(&static_owners),
     );
     for (path, text) in &mut files {
         if path.ends_with(".rs") {
-            *text = rustfmt(path, text)?;
+            *text = rustfmt::rustfmt(path, text)?;
         }
     }
     Ok(files)
 }
 
-pub fn rustfmt(path: &str, text: &str) -> Result<String, String> {
-    let mut child = Command::new("rustfmt")
-        .args(["--edition", "2024", "--emit", "stdout"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("{path}: rustfmt: {error}"))?;
-    let written = child
-        .stdin
-        .take()
-        .ok_or_else(|| format!("{path}: rustfmt has no stdin"))
-        .and_then(|mut stdin| {
-            stdin
-                .write_all(text.as_bytes())
-                .map_err(|error| format!("{path}: rustfmt: {error}"))
-        });
-    let output = child
-        .wait_with_output()
-        .map_err(|error| format!("{path}: rustfmt: {error}"))?;
-    written?;
-    if !output.status.success() {
-        return Err(format!(
-            "{path}: rustfmt failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-    String::from_utf8(output.stdout).map_err(|error| format!("{path}: rustfmt: {error}"))
-}
-
-pub fn above_catalog(
-    root: &Path,
-    owners: &[Owner],
-    dirs: &CrateDirs,
-) -> Result<BTreeSet<String>, String> {
-    let mut above = BTreeSet::new();
-    for owner in owners {
-        let manifest = root.join(dirs.file(owner.krate, "Cargo.toml")?);
-        let text = fs::read_to_string(&manifest).map_err(|error| corpus::io(&manifest, error))?;
-        if text
-            .lines()
-            .any(|line| line.trim_start().starts_with(CATALOG_CRATE))
-        {
-            above.insert(owner.krate.to_owned());
-        }
-    }
-    Ok(above)
-}
-
-pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String> {
-    let mut written = 0;
-    for (path, text) in files {
-        if !holds(root, path, text) {
-            written += usize::from(corpus::write_if_changed(root, path, text.as_bytes())?);
-        }
-    }
-
-    let stale = stale(root, files, dirs)?;
-    for path in &stale {
-        let full = root.join(path);
-        fs::remove_file(&full).map_err(|error| corpus::io(&full, error))?;
-        println!("deleted {path}");
-    }
-    println!("keys: {written} written, {} deleted", stale.len());
-    let undeclared = undeclared(root, files, dirs)?;
-    if undeclared.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "an owning crate does not declare a key module it holds:\n{}",
-            undeclared.join("\n")
-        ))
-    }
-}
-
-fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
-    let mut missing = Vec::new();
-    let mut libs: BTreeMap<String, String> = BTreeMap::new();
-    for path in files.keys() {
-        let Some((krate, module)) = owned_module(path, dirs) else {
-            continue;
-        };
-        let lib = dirs.source(krate, "lib")?;
-        let text = if let Some(text) = libs.get(&lib) {
-            text
-        } else {
-            let full = root.join(&lib);
-            let text = fs::read_to_string(&full).map_err(|error| corpus::io(&full, error))?;
-            libs.entry(lib.clone()).or_insert(text)
-        };
-        let declaration = format!("pub mod {module};");
-        if !text.lines().any(|line| line.trim() == declaration) {
-            missing.push(format!("{lib}: add `{declaration}`"));
-        }
-    }
-    Ok(missing)
-}
-
-fn owned_module<'a>(path: &'a str, dirs: &'a CrateDirs) -> Option<(&'a str, &'a str)> {
-    let (krate, file) = dirs.owner_of(path)?;
-    let module = file.strip_suffix(".rs")?;
-    let owned = krate != KEYS_CRATE && krate != CATALOG_CRATE;
-    (owned && !module.contains('/') && module.ends_with("_keys")).then_some((krate, module))
-}
-
-fn holds(root: &Path, path: &str, text: &str) -> bool {
-    let Ok(held) = fs::read_to_string(root.join(path)) else {
-        return false;
-    };
-    if held == text {
-        return true;
-    }
-    if !path.ends_with(".rs") {
-        return false;
-    }
-    rustfmt(path, &unskipped(&held)).is_ok_and(|formatted| formatted == unskipped(text))
-}
-
-fn unskipped(text: &str) -> String {
-    text.split_inclusive('\n')
-        .filter(|line| line.trim_end() != "#[rustfmt::skip]")
-        .collect()
-}
-
-fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
-    let mut on_disk = Vec::new();
-    for lib in files.keys().filter(|path| path.ends_with("/src/lib.rs")) {
-        let dir = root.join(lib.trim_end_matches("/lib.rs"));
-        if dir.is_dir() {
-            corpus::files_below(root, &dir, &mut on_disk)?;
-        }
-    }
-    for sources in dirs.sources() {
-        let src = root.join(sources);
-        let Ok(sources) = fs::read_dir(&src) else {
-            continue;
-        };
-        for source in sources {
-            let path = source.map_err(|error| corpus::io(&src, error))?.path();
-            let generated = path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.ends_with("_keys.rs"));
-            if let (true, Ok(relative)) = (generated, path.strip_prefix(root)) {
-                on_disk.push(relative.to_string_lossy().replace('\\', "/"));
-            }
-        }
-    }
-    on_disk.retain(|path| path.ends_with(".rs") && !files.contains_key(path));
-    on_disk.sort();
-    on_disk.dedup();
-    Ok(on_disk)
-}
-
-fn identity(registry: &str) -> Result<String, String> {
-    let location = location(registry, registry)?;
-    let path = location
-        .as_str()
-        .strip_prefix(NAMESPACE)
-        .ok_or_else(|| format!("{registry}: not a registry of the minecraft namespace"))?;
-    let module = path
-        .strip_prefix("worldgen/")
-        .unwrap_or(path)
-        .replace('/', "_");
-    let valid = module.starts_with(|first: char| first.is_ascii_lowercase())
-        && module
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-    if !valid {
-        return Err(format!("{registry}: no module name can be made of it"));
-    }
-    Ok(module)
-}
-
-fn location(context: &str, name: &str) -> Result<ResourceLocationBuf, String> {
-    let location =
-        ResourceLocationBuf::read(name).map_err(|error| format!("{context}: {error}"))?;
-    if location.as_str() != name {
-        return Err(format!(
-            "{context}: {name} is not written as namespace:path"
-        ));
-    }
-    Ok(location)
-}
-
-pub fn constant(registry: &str, name: &str) -> Result<String, String> {
-    let location = location(registry, name)?;
-    let (namespace, path) = (location.namespace(), location.path());
-    let Some((_, prefix)) = PREFIXES.iter().find(|(known, _)| *known == namespace) else {
-        return Err(format!(
-            "{registry}: {name}: no constant for namespace {namespace}"
-        ));
-    };
-    let word = WORDS
-        .iter()
-        .find(|(word, _)| namespace == "minecraft" && *word == path);
-    let body = match word {
-        Some((_, word)) => (*word).to_owned(),
-        None => path
-            .chars()
-            .map(|c| match c {
-                'a'..='z' => Ok(c.to_ascii_uppercase()),
-                '0'..='9' | '_' => Ok(c),
-                '/' | '.' | '-' => Ok('_'),
-                _ => Err(format!("{registry}: {name}: no constant for {c:?}")),
-            })
-            .collect::<Result<String, String>>()?,
-    };
-    let constant = format!("{prefix}{body}");
-    if !constant.starts_with(|first: char| first.is_ascii_uppercase()) {
-        return Err(format!(
-            "{registry}: {name}: no constant name starts like this"
-        ));
-    }
-    Ok(constant)
-}
-
-fn constants<'n>(
-    registry: &str,
-    names: impl Iterator<Item = &'n str>,
-    reserved: &[&str],
-) -> Result<Vec<(String, &'n str)>, String> {
-    let mut seen: BTreeMap<String, &str> = reserved
-        .iter()
-        .map(|reserved| ((*reserved).to_owned(), *reserved))
-        .collect();
-    let mut constants = Vec::new();
-    for name in names {
-        let constant = constant(registry, name)?;
-        if let Some(other) = seen.insert(constant.clone(), name) {
-            return Err(format!(
-                "{registry}: {other} and {name} are both the constant {constant}"
-            ));
-        }
-        constants.push((constant, name));
-    }
-    Ok(constants)
-}
-
-fn definition_text(
-    out: &mut String,
-    registry: &str,
-    key: &str,
-    value: Option<&str>,
-    marker: Option<&str>,
-) {
-    if let Some(value) = value {
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        if let Some(marker) = marker {
-            out.push_str(&format!("pub enum {marker} {{}}\n\n"));
-        }
-        out.push_str(&format!(
-            "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n\
-             impl Registered for {value} {{\n    \
-                 const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
-             }}\n"
-        ));
-    } else {
-        out.push_str(&format!(
-            "pub const {key}: ResourceLocation<'static> = rl!(\"{registry}\");\n"
-        ));
-    }
-}
-
-fn by_protocol_id<'r>(
-    registry: &str,
-    report: &'r registries::Registry,
-) -> Result<Vec<&'r str>, String> {
-    let mut by_id: Vec<Option<&str>> = vec![None; report.entries.len()];
-    for (name, entry) in &report.entries {
-        let slot = by_id.get_mut(usize::from(entry.protocol_id));
-        match slot {
-            Some(slot @ None) => *slot = Some(name),
-            _ => {
-                return Err(format!(
-                    "{registry}: {name}: protocol id {} is outside 0..{} or taken",
-                    entry.protocol_id,
-                    report.entries.len()
-                ));
-            }
-        }
-    }
-
-    Ok(by_id.into_iter().flatten().collect())
-}
-
-fn static_names_module(registry: &str, report: &registries::Registry) -> Result<String, String> {
-    let mut out = String::from("use mcrs_minecraft_resource::{ResourceLocation, rl};\n\n");
-    let names = by_protocol_id(registry, report)?;
-    let constants = constants(registry, names.into_iter(), &["ENTRIES"])?;
-    for (constant, name) in &constants {
-        out.push_str(&format!(
-            "pub const {constant}: ResourceLocation<'static> = rl!(\"{name}\");\n"
-        ));
-    }
-    out.push_str("\npub const ENTRIES: &[ResourceLocation<'static>] = &[\n");
-    for (constant, _) in &constants {
-        out.push_str(&format!("    {constant},\n"));
-    }
-    out.push_str("];\n");
-    Ok(out)
-}
-
-fn enum_module(
-    registry: &str,
-    invocation: &str,
-    marker: &str,
-    report: &registries::Registry,
-) -> Result<String, String> {
-    let mut out = format!("{invocation} {{\n    pub enum {marker};\n");
-    let names = by_protocol_id(registry, report)?;
-    let mut seen: BTreeMap<String, &str> = BTreeMap::new();
-    for (constant, name) in constants(registry, names.into_iter(), &[])? {
-        let variant = variant(&constant);
-        if let Some(other) = seen.insert(variant.clone(), name) {
-            return Err(format!(
-                "{registry}: {other} and {name} are both the variant {variant}"
-            ));
-        }
-        out.push_str(&format!("    {variant} = \"{name}\",\n"));
-    }
-    out.push_str("}\n");
-    Ok(out)
-}
-
-pub fn variant(constant: &str) -> String {
-    constant
-        .split('_')
-        .map(|word| {
-            let mut chars = word.chars();
-            chars
-                .next()
-                .map(|first| first.to_string() + &chars.as_str().to_ascii_lowercase())
-                .unwrap_or_default()
-        })
-        .collect()
-}
-
-fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {
-    entries
-        .iter()
-        .filter(|name| {
-            !UNNAMED_ENTRIES
-                .iter()
-                .any(|&(unnamed, prefix)| unnamed == registry && name.starts_with(prefix))
-        })
-        .cloned()
-        .collect()
-}
-
-fn named_constants(
-    registry: &str,
-    value: Option<&str>,
-    key: &str,
-    names: &BTreeSet<String>,
-) -> Result<String, String> {
-    let ty = value.map_or_else(
-        || "ResourceLocation<'static>".to_owned(),
-        |value| format!("{key}<'static, {value}>"),
-    );
-    let import = if value.is_some() {
-        key
-    } else {
-        "ResourceLocation"
-    };
-    let mut out = format!("use mcrs_minecraft_resource::{{{import}, rl}};\n\n");
-    for (constant, name) in constants(registry, names.iter().map(String::as_str), &[])? {
-        let init = match value {
-            Some(_) => format!("{key}::new(rl!(\"{name}\"))"),
-            None => format!("rl!(\"{name}\")"),
-        };
-        out.push_str(&format!("pub const {constant}: {ty} = {init};\n"));
-    }
-    Ok(out)
-}
-
-fn registry_file(target: &Target) -> String {
-    format!(
-        "use mcrs_minecraft_resource::{{ResourceLocation, rl}};\n\
-         \n\
-         {definitions}",
-        definitions = target.definitions,
-    )
-}
-
-fn registry_keys_file(target: &Target) -> String {
-    let mut out = String::new();
-    let mut statics = target.statics.clone();
-    statics.sort_by_key(|&(protocol_id, _)| protocol_id);
-    let imports = if statics.is_empty() {
-        "Registered, RegistryKey, rl"
-    } else {
-        "Registered, RegistryKey, ResourceLocation, rl"
-    };
-    out.push_str(&format!(
-        "use mcrs_minecraft_resource::{{{imports}}};\n\
-         \n\
-         {definitions}",
-        definitions = target.definitions,
-    ));
-    if !statics.is_empty() {
-        out.push_str(
-            "\n\
-             pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, &[ResourceLocation<'static>])] = &[\n",
-        );
-        for (_, line) in statics {
-            out.push_str(&line);
-        }
-        out.push_str("];\n");
-    }
-    out
-}
-
-fn module_lines(modules: &[String]) -> String {
-    let mut out = String::new();
-    for module in modules {
-        out.push_str(&format!("#[rustfmt::skip]\npub mod {module};\n"));
-    }
-    out
-}
-
-fn lib_file(modules: &[String]) -> String {
-    format!("{}\npub use registry::*;\n", module_lines(modules))
-}
-
-fn key_crate_lib_file(modules: &[String]) -> String {
-    module_lines(modules)
-}
-
-fn catalog_file(statics: &[String]) -> String {
-    let mut out = String::from(
-        "use mcrs_minecraft_resource::ResourceLocation;\n\
-         \n\
-         pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, &[ResourceLocation<'static>])] = &[\n",
-    );
-    for line in statics {
-        out.push_str(line);
-    }
-    out.push_str("];\n");
-    out
-}
-
-const REGISTRY_FEATURE_CRATES: [&str; 1] = ["mcrs_minecraft_sound"];
-
-fn catalog_manifest(static_owners: &BTreeSet<String>) -> String {
-    let mut out = format!(
-        "[package]\n\
-         name = \"{CATALOG_CRATE}\"\n\
-         description = \"The STATIC_REGISTRIES table: the entry locations of every static registry\"\n\
-         version.workspace = true\n\
-         edition.workspace = true\n\
-         \n\
-         [lib]\n\
-         test = false\n\
-         doctest = false\n\
-         \n\
-         [lints]\n\
-         workspace = true\n\
-         \n\
-         [dependencies]\n\
-         mcrs_minecraft_resource.workspace = true\n"
-    );
-    for krate in static_owners {
-        if REGISTRY_FEATURE_CRATES.contains(&krate.as_str()) {
-            out.push_str(&format!(
-                "{krate} = {{ workspace = true, features = [\"registry\"] }}\n"
-            ));
-        } else {
-            out.push_str(&format!("{krate}.workspace = true\n"));
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
+    use super::*;
+    use crate::key_fixture::{
+        BLOCK, CATALOG_LIB, CATALOG_MANIFEST, Data, Statics, assert_refused, dirs, food_owns,
+        generated, in_keys_crate, owned, reports,
+    };
+    use crate::key_writer;
+    use crate::testing::scratch;
+    use std::collections::BTreeMap;
     use std::collections::BTreeSet;
     use std::fs;
-
-    use serde_json::{Map, Value, json};
-
-    use super::*;
-    use crate::testing::scratch;
-
-    type Statics<'a> = &'a [(&'a str, &'a [(&'a str, u16)])];
-    type Data<'a> = &'a [(&'a str, &'a [&'a str])];
-    type Reports = (registries::Report, names::Datapack, names::Names);
-    type Refusal<'a> = (Statics<'a>, Data<'a>, &'a [&'a str]);
-
-    const BLOCK: &[(&str, u16)] = &[("minecraft:air", 0), ("minecraft:stone", 1)];
-
-    fn reports(statics: Statics, data: Data) -> Reports {
-        let mut flags = Map::new();
-        let mut report = Map::new();
-        for (index, (registry, entries)) in statics.iter().enumerate() {
-            flags.insert(
-                (*registry).to_owned(),
-                json!({"elements": false, "stable": true, "tags": false}),
-            );
-            let entries: Map<String, Value> = entries
-                .iter()
-                .map(|(name, id)| ((*name).to_owned(), json!({ "protocol_id": id })))
-                .collect();
-            report.insert(
-                (*registry).to_owned(),
-                json!({"protocol_id": index, "entries": entries}),
-            );
-        }
-        for (registry, _) in data {
-            flags.insert(
-                (*registry).to_owned(),
-                json!({"elements": true, "stable": true, "tags": false}),
-            );
-        }
-        let datapack = json!({"others": {}, "registries": flags});
-        let names = names::Names {
-            entries: data
-                .iter()
-                .map(|(registry, names)| {
-                    (
-                        (*registry).to_owned(),
-                        names.iter().map(|name| (*name).to_owned()).collect(),
-                    )
-                })
-                .collect(),
-            tags: BTreeMap::new(),
-        };
-        (
-            registries::parse(&Value::Object(report).to_string()).unwrap(),
-            names::Datapack::parse(&datapack.to_string()).unwrap(),
-            names,
-        )
-    }
-
-    fn dirs() -> CrateDirs {
-        [
-            (
-                "mcrs_minecraft_biome",
-                "crates/data/worldgen/mcrs_minecraft_biome",
-            ),
-            ("mcrs_minecraft_food", "crates/mcrs_minecraft_food"),
-            (
-                "mcrs_minecraft_game_registries",
-                "crates/data/registry/mcrs_minecraft_game_registries",
-            ),
-            ("mcrs_minecraft_gone", "crates/mcrs_minecraft_gone"),
-            (
-                "mcrs_minecraft_keys",
-                "crates/data/registry/mcrs_minecraft_keys",
-            ),
-            (
-                "mcrs_minecraft_registry_catalog",
-                "crates/data/registry/mcrs_minecraft_registry_catalog",
-            ),
-            (
-                "mcrs_minecraft_worldgen_block",
-                "crates/mcrs_minecraft_worldgen_block",
-            ),
-        ]
-        .into_iter()
-        .map(|(krate, dir)| (krate.to_owned(), dir.to_owned()))
-        .collect()
-    }
-
-    const CATALOG_LIB: &str = "crates/data/registry/mcrs_minecraft_registry_catalog/src/lib.rs";
-    const CATALOG_MANIFEST: &str =
-        "crates/data/registry/mcrs_minecraft_registry_catalog/Cargo.toml";
-
-    fn in_keys_crate(files: Files) -> Files {
-        files
-            .into_iter()
-            .map(|(path, text)| {
-                match path.strip_prefix("crates/data/registry/mcrs_minecraft_keys/") {
-                    Some(path) => (path.to_owned(), text),
-                    None => (path, text),
-                }
-            })
-            .collect()
-    }
-
-    fn in_food_crate(files: Files) -> Files {
-        files
-            .into_iter()
-            .map(
-                |(path, text)| match path.strip_prefix("crates/mcrs_minecraft_food/") {
-                    Some(path) => (path.to_owned(), text),
-                    None => (path, text),
-                },
-            )
-            .collect()
-    }
-
-    fn food_owns(data: Data, constants: Constants) -> Vec<Owner> {
-        data.iter()
-            .map(|(registry, _)| Owner {
-                registry: Box::leak((*registry).to_owned().into_boxed_str()),
-                krate: "mcrs_minecraft_food",
-                value: ValueType::Defined("crate::Thing"),
-                constants,
-            })
-            .collect()
-    }
-
-    fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, String> {
-        let (registries, datapack, names) = reports(statics, data);
-        generate(
-            &registries,
-            &datapack,
-            &names,
-            owners,
-            &Crates::default(),
-            &dirs(),
-        )
-        .map(in_keys_crate)
-    }
-
-    fn generated(statics: Statics, data: Data) -> Result<Files, String> {
-        owned(statics, data, &food_owns(data, Constants::Both)).map(in_food_crate)
-    }
-
-    fn constants(files: &Files, path: &str) -> Vec<String> {
-        files[path]
-            .lines()
-            .filter_map(|line| {
-                line.strip_prefix("pub const ")
-                    .and_then(|line| line.split_once(':'))
-                    .or_else(|| line.strip_prefix("    ")?.split_once(" = \""))
-            })
-            .map(|(name, _)| name.to_owned())
-            .filter(|name| name != "ENTRIES")
-            .collect()
-    }
-
-    fn assert_refused(result: Result<Files, String>, expected: &[&str]) {
-        let error = result.unwrap_err();
-        for name in expected {
-            assert!(error.contains(name), "{error:?} should name {name}");
-        }
-    }
 
     #[test]
     fn a_small_report_generates_these_files() {
@@ -1029,17 +349,6 @@ mod tests {
     }
 
     #[test]
-    fn the_catalog_lists_static_registries_in_the_order_of_the_registry_table() {
-        let statics: Statics = &[("minecraft:sound_event", BLOCK), ("minecraft:block", BLOCK)];
-
-        let files = generated(statics, &[]).unwrap();
-        let catalog = &files[CATALOG_LIB];
-        let sound_event = catalog.find("mcrs_minecraft_keys::SOUND_EVENT").unwrap();
-        let block = catalog.find("mcrs_minecraft_keys::BLOCK").unwrap();
-        assert!(sound_event < block, "{catalog}");
-    }
-
-    #[test]
     fn generation_repeats_exactly() {
         let statics: Statics = &[("minecraft:block", BLOCK)];
         let data: Data = &[("minecraft:worldgen/biome", &["minecraft:plains"])];
@@ -1047,389 +356,6 @@ mod tests {
         let first = generated(statics, data).unwrap();
         assert_eq!(first, generated(statics, data).unwrap());
         assert!(!first.is_empty());
-    }
-
-    #[test]
-    fn digit_names_take_their_word() {
-        let files = generated(
-            &[(
-                "minecraft:command_argument_type",
-                &[("brigadier:bool", 0), ("minecraft:entity", 1)],
-            )],
-            &[(
-                "minecraft:jukebox_song",
-                &[
-                    "minecraft:11",
-                    "minecraft:13",
-                    "minecraft:5",
-                    "minecraft:music.overworld.forest",
-                    "minecraft:music_disc_5",
-                ],
-            )],
-        )
-        .unwrap();
-
-        assert_eq!(
-            constants(&files, "src/jukebox_song_keys.rs"),
-            [
-                "ELEVEN",
-                "THIRTEEN",
-                "FIVE",
-                "MUSIC_OVERWORLD_FOREST",
-                "MUSIC_DISC_5"
-            ]
-        );
-        assert_eq!(
-            constants(&files, "src/command_argument_type.rs"),
-            ["BRIGADIER_BOOL", "ENTITY"]
-        );
-        assert!(
-            files["src/jukebox_song_keys.rs"].contains("ResourceKey::new(rl!(\"minecraft:5\"))"),
-            "{}",
-            files["src/jukebox_song_keys.rs"]
-        );
-    }
-
-    #[test]
-    fn a_constant_collision_stops_generation() {
-        let cases: [Refusal; 2] = [
-            (
-                &[],
-                &[(
-                    "minecraft:worldgen/biome",
-                    &["minecraft:a/b", "minecraft:a_b"],
-                )],
-                &["minecraft:a/b", "minecraft:a_b"],
-            ),
-            (
-                &[("minecraft:block", &[("minecraft:entries", 0)])],
-                &[],
-                &["minecraft:entries", "ENTRIES"],
-            ),
-        ];
-        for (statics, data, expected) in cases {
-            assert_refused(generated(statics, data), expected);
-        }
-    }
-
-    #[test]
-    fn an_unmapped_name_stops_generation() {
-        let cases: [Refusal; 4] = [
-            (
-                &[],
-                &[("minecraft:worldgen/biome", &["minecraft:7"])],
-                &["minecraft:7"],
-            ),
-            (
-                &[],
-                &[("minecraft:worldgen/biome", &["minecraft:7up"])],
-                &["minecraft:7up"],
-            ),
-            (
-                &[],
-                &[("minecraft:worldgen/biome", &["other:x"])],
-                &["other:x"],
-            ),
-            (&[("minecraft:block", &[("other:y", 0)])], &[], &["other:y"]),
-        ];
-        for (statics, data, expected) in cases {
-            assert_refused(generated(statics, data), expected);
-        }
-    }
-
-    #[test]
-    fn a_static_registry_without_entries_is_listed_and_has_no_module() {
-        let files = generated(&[("minecraft:none", &[]), ("minecraft:block", BLOCK)], &[]).unwrap();
-
-        assert!(files[CATALOG_LIB].contains("    (mcrs_minecraft_keys::NONE, &[]),\n"));
-        assert!(files[CATALOG_LIB].contains(
-            "    (\n        mcrs_minecraft_keys::BLOCK,\n        mcrs_minecraft_keys::block::ENTRIES,\n    ),\n"
-        ));
-        assert!(!files.contains_key("src/none.rs"));
-    }
-
-    #[test]
-    fn loot_tables_of_blocks_and_entities_get_no_constants() {
-        let files = generated(
-            &[],
-            &[(
-                "minecraft:loot_table",
-                &[
-                    "minecraft:blocks/stone",
-                    "minecraft:chests/simple_dungeon",
-                    "minecraft:entities/zombie",
-                    "minecraft:gameplay/fishing",
-                ],
-            )],
-        )
-        .unwrap();
-
-        assert_eq!(
-            constants(&files, "src/loot_table_keys.rs"),
-            ["CHESTS_SIMPLE_DUNGEON", "GAMEPLAY_FISHING"]
-        );
-    }
-
-    #[test]
-    fn loot_tables_of_only_blocks_get_no_module() {
-        let files = generated(
-            &[],
-            &[("minecraft:loot_table", &["minecraft:blocks/stone"])],
-        )
-        .unwrap();
-
-        assert!(!files.contains_key("src/loot_table_keys.rs"));
-        assert!(files["src/registry_keys.rs"].contains("pub const LOOT_TABLE: RegistryKey<"));
-    }
-
-    #[test]
-    fn a_registry_without_entries_gets_its_name_and_no_constants() {
-        let files = generated(
-            &[],
-            &[
-                ("minecraft:item_modifier", &[]),
-                ("minecraft:worldgen/biome", &["minecraft:plains"]),
-            ],
-        )
-        .unwrap();
-
-        assert!(files["src/registry_keys.rs"].contains("pub const ITEM_MODIFIER: RegistryKey<"));
-        assert!(!files.contains_key("src/item_modifier_keys.rs"));
-        assert!(files.contains_key("src/biome_keys.rs"));
-    }
-
-    fn generated_with_tags(
-        statics: Statics,
-        data: Data,
-        tags: &[(&str, &[&str])],
-    ) -> Result<Files, String> {
-        let (registries, datapack, mut names) = reports(statics, data);
-        names.tags = tags
-            .iter()
-            .map(|(registry, tags)| {
-                (
-                    (*registry).to_owned(),
-                    tags.iter().map(|tag| (*tag).to_owned()).collect(),
-                )
-            })
-            .collect();
-        generate(
-            &registries,
-            &datapack,
-            &names,
-            &food_owns(data, Constants::Both),
-            &Crates::default(),
-            &dirs(),
-        )
-        .map(in_keys_crate)
-        .map(in_food_crate)
-    }
-
-    #[test]
-    fn a_registry_without_tags_gets_no_tag_module() {
-        let files = generated_with_tags(
-            &[("minecraft:block", BLOCK)],
-            &[("minecraft:worldgen/biome", &["minecraft:plains"])],
-            &[
-                ("minecraft:block", &["minecraft:logs"]),
-                ("minecraft:worldgen/biome", &[]),
-            ],
-        )
-        .unwrap();
-
-        assert_eq!(
-            files.keys().map(String::as_str).collect::<Vec<_>>(),
-            [
-                CATALOG_MANIFEST,
-                CATALOG_LIB,
-                "src/biome_keys.rs",
-                "src/block.rs",
-                "src/block_tags.rs",
-                "src/lib.rs",
-                "src/registry.rs",
-                "src/registry_keys.rs"
-            ]
-        );
-        assert!(files["src/lib.rs"].contains("pub mod block_tags;"));
-        assert_eq!(
-            files["src/block_tags.rs"],
-            "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
-             \n\
-             pub const LOGS: ResourceLocation<'static> = rl!(\"minecraft:logs\");\n"
-        );
-    }
-
-    #[test]
-    fn tag_constants_sort_by_name() {
-        let files = generated_with_tags(
-            &[],
-            &[("minecraft:worldgen/biome", &["minecraft:plains"])],
-            &[(
-                "minecraft:worldgen/biome",
-                &[
-                    "minecraft:is_ocean",
-                    "minecraft:has_structure/village",
-                    "minecraft:allows_surface_slime_spawns",
-                ],
-            )],
-        )
-        .unwrap();
-
-        assert_eq!(
-            constants(&files, "src/biome_tag_keys.rs"),
-            [
-                "ALLOWS_SURFACE_SLIME_SPAWNS",
-                "HAS_STRUCTURE_VILLAGE",
-                "IS_OCEAN"
-            ]
-        );
-        assert!(
-            files["src/biome_tag_keys.rs"]
-                .contains("TagKey::new(rl!(\"minecraft:has_structure/village\"))"),
-            "{}",
-            files["src/biome_tag_keys.rs"]
-        );
-    }
-
-    #[test]
-    fn tags_that_cannot_be_named_stop_generation() {
-        let biome: Data = &[("minecraft:worldgen/biome", &["minecraft:plains"])];
-        assert_refused(
-            generated_with_tags(&[], biome, &[("minecraft:item", &["minecraft:logs"])]),
-            &["minecraft:item"],
-        );
-        assert_refused(
-            generated_with_tags(
-                &[],
-                biome,
-                &[(
-                    "minecraft:worldgen/biome",
-                    &["minecraft:a/b", "minecraft:a_b"],
-                )],
-            ),
-            &["minecraft:a/b", "minecraft:a_b"],
-        );
-        assert_refused(
-            generated_with_tags(
-                &[],
-                &[
-                    ("minecraft:biome", &["minecraft:x"]),
-                    ("minecraft:biome_tags", &["minecraft:x"]),
-                ],
-                &[("minecraft:biome", &["minecraft:logs"])],
-            ),
-            &["minecraft:biome", "minecraft:biome_tags", "biome_tags"],
-        );
-    }
-
-    #[test]
-    fn the_same_name_in_two_registries_is_two_constants() {
-        let files = generated(
-            &[
-                ("minecraft:block", BLOCK),
-                (
-                    "minecraft:item",
-                    &[
-                        ("minecraft:air", 0),
-                        ("minecraft:apple", 1),
-                        ("minecraft:stone", 2),
-                    ],
-                ),
-            ],
-            &[],
-        )
-        .unwrap();
-
-        assert_eq!(constants(&files, "src/block.rs"), ["AIR", "STONE"]);
-        assert_eq!(constants(&files, "src/item.rs"), ["AIR", "APPLE", "STONE"]);
-        assert!(
-            files["src/item.rs"]
-                .contains("pub const AIR: ResourceLocation<'static> = rl!(\"minecraft:air\");")
-        );
-    }
-
-    #[test]
-    fn static_constants_follow_protocol_ids() {
-        let files = generated(
-            &[(
-                "minecraft:fruit",
-                &[
-                    ("minecraft:zebra", 0),
-                    ("minecraft:apple", 1),
-                    ("minecraft:mango", 2),
-                ],
-            )],
-            &[],
-        )
-        .unwrap();
-
-        assert_eq!(
-            constants(&files, "src/fruit.rs"),
-            ["ZEBRA", "APPLE", "MANGO"]
-        );
-    }
-
-    #[test]
-    fn recipe_and_advancement_get_no_constants() {
-        let files = generated(
-            &[],
-            &[
-                ("minecraft:advancement", &["minecraft:story/root"]),
-                ("minecraft:recipe", &["minecraft:stick"]),
-                ("minecraft:worldgen/biome", &["minecraft:plains"]),
-            ],
-        )
-        .unwrap();
-
-        assert!(files["src/registry_keys.rs"].contains("pub const ADVANCEMENT: RegistryKey<"));
-        assert!(files["src/registry_keys.rs"].contains("pub const RECIPE: RegistryKey<"));
-        assert!(!files.contains_key("src/advancement_keys.rs"));
-        assert!(!files.contains_key("src/recipe_keys.rs"));
-        assert!(files.contains_key("src/biome_keys.rs"));
-    }
-
-    #[test]
-    fn registries_are_named_from_their_path() {
-        let rows = [
-            ("minecraft:block", "block", "BLOCK"),
-            (
-                "minecraft:dimension_type",
-                "dimension_type",
-                "DIMENSION_TYPE",
-            ),
-            (
-                "minecraft:worldgen/placed_feature",
-                "placed_feature",
-                "PLACED_FEATURE",
-            ),
-        ];
-        for (registry, module, key) in rows {
-            let files = generated(&[], &[(registry, &["minecraft:x"])]).unwrap();
-            assert!(
-                files.contains_key(&format!("src/{module}_keys.rs")),
-                "{registry}"
-            );
-            let names = &files["src/registry_keys.rs"];
-            assert!(
-                names.contains(&format!("pub const {key}: RegistryKey<")),
-                "{names}"
-            );
-        }
-
-        assert_refused(
-            generated(
-                &[],
-                &[
-                    ("minecraft:carver", &["minecraft:x"]),
-                    ("minecraft:worldgen/carver", &["minecraft:x"]),
-                ],
-            ),
-            &["minecraft:carver", "minecraft:worldgen/carver"],
-        );
-        assert_refused(
-            generated(&[], &[("other:thing", &["minecraft:x"])]),
-            &["other:thing"],
-        );
     }
 
     #[test]
@@ -1505,56 +431,6 @@ mod tests {
             ),
             &["minecraft:block", "minecraft:stone"],
         );
-    }
-
-    fn tag_file<R>(
-        registry: mcrs_minecraft_resource::RegistryKey<R>,
-        tag: mcrs_minecraft_resource::TagKey<'static, R>,
-    ) -> String {
-        let location = tag.location();
-        format!(
-            "{}/tags/{}/{}.json",
-            location.namespace(),
-            registry.path(),
-            location.path()
-        )
-    }
-
-    #[test]
-    fn generated_tags_name_their_shipped_files() {
-        use mcrs_minecraft_biome::{biome_tag_keys, registry_keys::BIOME};
-        use mcrs_minecraft_block::{block_tag_keys, registry_keys::BLOCK};
-        use mcrs_minecraft_item_key::{item_tag_keys, registry_keys::ITEM};
-
-        let vanilla =
-            mcrs_minecraft_client_jar::vanilla_dir().expect("the vanilla data pack is installed");
-        let rows = [
-            (
-                tag_file(BLOCK, block_tag_keys::MINEABLE_PICKAXE),
-                "minecraft/tags/block/mineable/pickaxe.json",
-            ),
-            (
-                tag_file(BLOCK, block_tag_keys::LOGS),
-                "minecraft/tags/block/logs.json",
-            ),
-            (
-                tag_file(ITEM, item_tag_keys::LOGS),
-                "minecraft/tags/item/logs.json",
-            ),
-            (
-                tag_file(BIOME, biome_tag_keys::IS_OCEAN),
-                "minecraft/tags/worldgen/biome/is_ocean.json",
-            ),
-        ];
-        for (asset_path, expected) in rows {
-            assert_eq!(asset_path, expected);
-            let file = vanilla.join(
-                asset_path
-                    .strip_prefix("minecraft/")
-                    .expect("a tag of the minecraft namespace"),
-            );
-            assert!(file.is_file(), "{} is not shipped", file.display());
-        }
     }
 
     #[test]
@@ -1700,78 +576,6 @@ mod tests {
         assert_refused(result, &["minecraft:foo_1_2", "minecraft:foo_12", "Foo12"]);
     }
 
-    #[test]
-    fn an_owner_that_depends_on_the_catalog_is_left_out_of_it() {
-        let (registries, datapack, names) = reports(
-            &[("minecraft:block", BLOCK)],
-            &[("minecraft:chat_type", &["minecraft:chat"])],
-        );
-        let owner = |registry, value| Owner {
-            registry,
-            krate: "mcrs_minecraft_game_registries",
-            value,
-            constants: Constants::Both,
-        };
-        let crates = Crates {
-            above_catalog: BTreeSet::from(["mcrs_minecraft_game_registries".to_owned()]),
-            ..Crates::default()
-        };
-
-        let files = generate(
-            &registries,
-            &datapack,
-            &names,
-            &[owner(
-                "minecraft:chat_type",
-                ValueType::Defined("crate::ChatType"),
-            )],
-            &crates,
-            &dirs(),
-        )
-        .unwrap();
-        assert!(files.contains_key(
-            "crates/data/registry/mcrs_minecraft_game_registries/src/registry_keys.rs"
-        ));
-        assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_game_registries"));
-        assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_game_registries"));
-
-        assert_refused(
-            generate(
-                &registries,
-                &datapack,
-                &names,
-                &[owner("minecraft:block", ValueType::Enum("Block"))],
-                &crates,
-                &dirs(),
-            ),
-            &["minecraft:block", "mcrs_minecraft_game_registries"],
-        );
-    }
-
-    #[test]
-    fn an_owner_that_lists_its_own_static_registries_is_left_out_of_the_catalog() {
-        let (registries, datapack, names) = reports(&[("minecraft:block", BLOCK)], &[]);
-        let owner = Owner {
-            registry: "minecraft:block",
-            krate: "mcrs_minecraft_worldgen_block",
-            value: ValueType::Enum("Block"),
-            constants: Constants::Both,
-        };
-        let crates = Crates {
-            own_lists: BTreeSet::from(["mcrs_minecraft_worldgen_block".to_owned()]),
-            ..Crates::default()
-        };
-
-        let files = generate(&registries, &datapack, &names, &[owner], &crates, &dirs()).unwrap();
-        assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_worldgen_block"));
-        assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_worldgen_block"));
-        let module = &files["crates/mcrs_minecraft_worldgen_block/src/registry_keys.rs"];
-        assert!(
-            module.contains("&[(BLOCK.location(), crate::block_keys::Block::ENTRIES)]"),
-            "{module}"
-        );
-    }
-
     fn food_key_crate() -> Files {
         let (registries, datapack, names) =
             reports(&[("minecraft:fruit", &[("minecraft:apple", 0)])], &[]);
@@ -1812,7 +616,7 @@ mod tests {
         fs::create_dir_all(&src).unwrap();
         fs::write(src.join("old.rs"), "").unwrap();
 
-        write(&root, &food_key_crate(), &dirs()).unwrap();
+        key_writer::write(&root, &food_key_crate(), &dirs()).unwrap();
 
         assert!(!src.join("old.rs").exists());
         assert!(src.join("lib.rs").is_file());
@@ -1917,85 +721,6 @@ mod tests {
                 ],
             ),
             &["minecraft:worldgen/biome"],
-        );
-    }
-
-    #[test]
-    fn an_owner_whose_lib_misses_a_key_module_is_named() {
-        let root = scratch("keys-undeclared");
-        let src = root.join("crates/data/worldgen/mcrs_minecraft_biome/src");
-        fs::create_dir_all(&src).unwrap();
-        fs::write(src.join("lib.rs"), "pub mod registry_keys;\n").unwrap();
-        let files = Files::from([
-            (
-                "crates/data/worldgen/mcrs_minecraft_biome/src/registry_keys.rs".to_owned(),
-                String::new(),
-            ),
-            (
-                "crates/data/worldgen/mcrs_minecraft_biome/src/biome_keys.rs".to_owned(),
-                String::new(),
-            ),
-        ]);
-
-        let error = write(&root, &files, &dirs()).unwrap_err();
-
-        assert!(
-            error.contains(
-                "crates/data/worldgen/mcrs_minecraft_biome/src/lib.rs: add `pub mod biome_keys;`"
-            ),
-            "{error}"
-        );
-        assert!(!error.contains("registry_keys"), "{error}");
-    }
-
-    #[test]
-    fn writing_replaces_changed_files_and_deletes_stale_sources() {
-        let root = scratch("keys-write");
-        let keys = root.join("crates/data/registry/mcrs_minecraft_keys");
-        let owner = root.join("crates/mcrs_minecraft_gone/src");
-        fs::create_dir_all(keys.join("src")).unwrap();
-        fs::create_dir_all(&owner).unwrap();
-        fs::write(keys.join("Cargo.toml"), "[package]\n").unwrap();
-        fs::write(keys.join("src/stale.rs"), "old").unwrap();
-        fs::write(keys.join("src/notes.txt"), "kept").unwrap();
-        fs::write(keys.join("src/lib.rs"), "old").unwrap();
-        fs::write(owner.join("registry_keys.rs"), "").unwrap();
-        fs::write(owner.join("gone_keys.rs"), "").unwrap();
-        let (registries, datapack, names) = reports(&[("minecraft:block", BLOCK)], &[]);
-        let files = generate(
-            &registries,
-            &datapack,
-            &names,
-            &[],
-            &Crates::default(),
-            &dirs(),
-        )
-        .unwrap();
-        let block = "crates/data/registry/mcrs_minecraft_keys/src/block.rs";
-        let unformatted = files[block].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
-        let unformatted = format!("#[rustfmt::skip]\n{unformatted}");
-        fs::write(root.join(block), &unformatted).unwrap();
-
-        write(&root, &files, &dirs()).unwrap();
-
-        for (path, text) in files.iter().filter(|(path, _)| *path != block) {
-            assert_eq!(
-                &fs::read_to_string(root.join(path)).unwrap(),
-                text,
-                "{path}"
-            );
-        }
-        assert_eq!(fs::read_to_string(root.join(block)).unwrap(), unformatted);
-        assert!(!keys.join("src/stale.rs").exists());
-        assert!(!owner.join("registry_keys.rs").exists());
-        assert!(!owner.join("gone_keys.rs").exists());
-        assert_eq!(
-            fs::read_to_string(keys.join("src/notes.txt")).unwrap(),
-            "kept"
-        );
-        assert_eq!(
-            fs::read_to_string(keys.join("Cargo.toml")).unwrap(),
-            "[package]\n"
         );
     }
 }

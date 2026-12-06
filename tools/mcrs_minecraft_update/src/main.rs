@@ -22,6 +22,8 @@ use crate::crate_dirs::CrateDirs;
 
 mod block_entity_assets;
 mod blocks;
+mod catalog;
+mod constant_name;
 mod corpus;
 mod crate_dirs;
 mod creative_tabs;
@@ -29,6 +31,10 @@ mod definitions;
 mod fixtures;
 mod game_rules;
 mod gradle;
+#[cfg(test)]
+mod key_fixture;
+mod key_module;
+mod key_writer;
 mod keys;
 mod names;
 mod owner;
@@ -36,6 +42,8 @@ mod owners;
 mod potions;
 mod registries;
 mod release;
+mod rustfmt;
+mod target;
 #[cfg(test)]
 mod testing;
 
@@ -336,7 +344,7 @@ fn keys_files(
     };
     let registries = registries::read(&stored.join("registries.json"))?;
     let crates = owner::Crates {
-        above_catalog: keys::above_catalog(root, owners::OWNERS, dirs)?,
+        above_catalog: catalog::above_catalog(root, owners::OWNERS, dirs)?,
         own_lists: owners::OWN_LISTS
             .iter()
             .map(|krate| (*krate).to_owned())
@@ -387,7 +395,7 @@ fn keys_files(
             .get_mut(appended.enum_file)
             .ok_or_else(|| format!("{}: not generated", appended.enum_file))?;
         source.push_str(&(appended.implementation)(&json)?);
-        *source = keys::rustfmt(appended.enum_file, source)?;
+        *source = rustfmt::rustfmt(appended.enum_file, source)?;
     }
     Ok(files)
 }
@@ -401,7 +409,7 @@ struct AppendedImpl {
 
 fn write_keys(root: &Path, names: Option<&names::Names>) -> Result<(), String> {
     let dirs = CrateDirs::read(root)?;
-    keys::write(root, &keys_files(root, names, &dirs)?, &dirs)
+    key_writer::write(root, &keys_files(root, names, &dirs)?, &dirs)
 }
 
 fn with_gradle_output(

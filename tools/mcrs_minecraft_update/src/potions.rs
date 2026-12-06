@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
-use crate::keys;
+use crate::constant_name;
 
 pub const POTION_DEFINITIONS: &str = "assets/mcrs/registry_definition/potion.json";
 pub const POTION_ENUM_FILE: &str = "crates/data/item/mcrs_minecraft_potion/src/potion_keys.rs";
@@ -37,7 +37,9 @@ struct EffectDefinition {
 }
 
 fn variant(registry: &str, name: &str) -> Result<String, String> {
-    Ok(keys::variant(&keys::constant(registry, name)?))
+    Ok(constant_name::variant(&constant_name::constant(
+        registry, name,
+    )?))
 }
 
 pub fn potion_effects_impl(json: &str) -> Result<String, String> {

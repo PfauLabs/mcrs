@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 
 use serde::Deserialize;
 
-use crate::keys;
+use crate::constant_name;
 
 pub const DEFINITIONS: &str = "assets/mcrs/registry_definition/game_rule.json";
 pub const ENUM_FILE: &str = "crates/data/world/mcrs_minecraft_game_rule/src/game_rule_keys.rs";
@@ -42,7 +42,7 @@ pub fn definition_impl(json: &str) -> Result<String, String> {
          match self {\n",
     );
     for (name, definition) in &definitions {
-        let rule = keys::variant(&keys::constant(REGISTRY, name)?);
+        let rule = constant_name::variant(&constant_name::constant(REGISTRY, name)?);
         let (category, value, features) = match definition {
             Definition::Bool {
                 category,
@@ -67,7 +67,7 @@ pub fn definition_impl(json: &str) -> Result<String, String> {
         };
         let category = category
             .strip_prefix("minecraft:")
-            .map(|path| keys::variant(&path.to_ascii_uppercase()))
+            .map(|path| constant_name::variant(&path.to_ascii_uppercase()))
             .ok_or_else(|| {
                 format!("{DEFINITIONS}: {name}: category {category} is not minecraft:")
             })?;
