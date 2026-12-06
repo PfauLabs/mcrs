@@ -155,11 +155,11 @@ impl<const N: usize> BatchVm<N> {
         subjects: &mut BatchSubjects<'_, N>,
         lanes: &[bool; N],
     ) -> BatchOutput<'_, N> {
-        if self.numbers.len() < program.number_registers {
-            self.numbers.resize(program.number_registers, [0.0; N]);
+        if self.numbers.len() < program.number_registers() {
+            self.numbers.resize(program.number_registers(), [0.0; N]);
         }
-        if self.bits.len() < program.bits_registers {
-            self.bits.resize(program.bits_registers, [0; N]);
+        if self.bits.len() < program.bits_registers() {
+            self.bits.resize(program.bits_registers(), [0; N]);
         }
         self.mask = *lanes;
         self.alive = *lanes;
@@ -168,8 +168,8 @@ impl<const N: usize> BatchVm<N> {
         self.out_bits = [0; N];
         self.masks.clear();
         self.execute(program, subjects);
-        if program.output.is_bits() {
-            BatchOutput::Bits(&self.out_bits, program.output)
+        if program.output().is_bits() {
+            BatchOutput::Bits(&self.out_bits, program.output())
         } else {
             BatchOutput::Numbers(&self.out_numbers)
         }
@@ -181,7 +181,7 @@ impl<const N: usize> BatchVm<N> {
 
     fn execute(&mut self, program: &Program, subjects: &mut BatchSubjects<'_, N>) {
         let mut pc = 0usize;
-        while let Some(instr) = program.code.get(pc) {
+        while let Some(instr) = program.code().get(pc) {
             pc += 1;
             match *instr {
                 Instr::IfNot {
@@ -435,7 +435,7 @@ impl<const N: usize> BatchVm<N> {
                 }
             }
             Instr::Table { dst, table, index } => {
-                let elements = program.tables.get(usize::from(table));
+                let elements = program.tables().get(usize::from(table));
                 if let Some((out, registers)) = Split::new(&mut self.numbers, dst)
                     && let (Some(index), Some(elements)) = (registers.get(index), elements)
                 {
@@ -446,7 +446,7 @@ impl<const N: usize> BatchVm<N> {
                 }
             }
             Instr::TableBits { dst, table, index } => {
-                let elements = program.tables.get(usize::from(table));
+                let elements = program.tables().get(usize::from(table));
                 if let (Some(out), Some(index), Some(elements)) = (
                     self.bits.get_mut(usize::from(dst)),
                     self.numbers.get(usize::from(index)),

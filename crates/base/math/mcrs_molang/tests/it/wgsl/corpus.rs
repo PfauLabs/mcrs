@@ -91,21 +91,20 @@ fn every_pure_expression_of_the_corpus_lowers_to_valid_wgsl() {
             &options,
         ) {
             Err(errors) => format!("load error {}", errors[0].kind.name()),
-            Ok(compiled) => match compiled
-                .expression
-                .classify(|slot| pose_range(&registry, slot))
-            {
-                ChannelClass::Constant => "constant".to_owned(),
-                ChannelClass::Pure(program) => {
-                    let name = format!("channel_{}", all.pure);
-                    source.push_str(&mcrs_molang::wgsl::lower(&program, &name));
-                    "pure".to_owned()
+            Ok(compiled) => {
+                match ChannelClass::of(&compiled.expression, |slot| pose_range(&registry, slot)) {
+                    ChannelClass::Constant => "constant".to_owned(),
+                    ChannelClass::Pure(program) => {
+                        let name = format!("channel_{}", all.pure);
+                        source.push_str(&mcrs_molang::wgsl::lower(&program, &name));
+                        "pure".to_owned()
+                    }
+                    ChannelClass::State(reason) => {
+                        let reason = format!("{reason:?}");
+                        format!("state {}", reason.split('(').next().unwrap_or_default())
+                    }
                 }
-                ChannelClass::State(reason) => {
-                    let reason = format!("{reason:?}");
-                    format!("state {}", reason.split('(').next().unwrap_or_default())
-                }
-            },
+            }
         };
         if record.kind == "animation" && record.field.starts_with("bones.") {
             channels.add(&class);

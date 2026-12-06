@@ -4,12 +4,12 @@ use crate::accesses::Accesses;
 use crate::diagnostic::Span;
 use crate::layout::{Bank, VariableSlot};
 use crate::math::{BinaryFn, TernaryFn, UnaryFn};
-use crate::value::{Rate, ValueType};
+use crate::value::{Rate, Value, ValueType};
 
-pub(crate) type Reg = u16;
+pub type Reg = u16;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Instr {
+pub enum Instr {
     LoadK {
         dst: Reg,
         value: f32,
@@ -210,5 +210,81 @@ impl Program {
     #[must_use]
     pub fn accesses(&self) -> &Accesses {
         &self.accesses
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn code(&self) -> &[Instr] {
+        &self.code
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn tables(&self) -> &[Vec<u64>] {
+        &self.tables
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn number_registers(&self) -> usize {
+        self.number_registers
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn bits_registers(&self) -> usize {
+        self.bits_registers
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn span(&self, instruction: usize) -> Span {
+        self.spans.get(instruction).copied().unwrap_or_default()
+    }
+}
+
+static NO_ACCESSES: Accesses = Accesses {
+    variables_read: Vec::new(),
+    variables_written: Vec::new(),
+    queries_read: Vec::new(),
+};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Expression {
+    Constant(Value),
+    Program(Program),
+}
+
+impl Expression {
+    #[must_use]
+    pub const fn as_constant(&self) -> Option<Value> {
+        match self {
+            Self::Constant(value) => Some(*value),
+            Self::Program(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn rate(&self) -> Rate {
+        match self {
+            Self::Constant(_) => Rate::Constant,
+            Self::Program(program) => program.rate(),
+        }
+    }
+
+    #[must_use]
+    pub const fn output(&self) -> ValueType {
+        match self {
+            Self::Constant(value) => value.value_type(),
+            Self::Program(program) => program.output(),
+        }
+    }
+
+    #[must_use]
+    pub fn accesses(&self) -> &Accesses {
+        match self {
+            Self::Constant(_) => &NO_ACCESSES,
+            Self::Program(program) => program.accesses(),
+        }
     }
 }

@@ -155,7 +155,7 @@ fn reads_clock(rig: &Rig, clip: &Clip) -> bool {
 
 fn reads_anim_time(rig: &Rig, expression: &Expression) -> bool {
     let mut reads = false;
-    expression.classify(|slot| {
+    ChannelClass::of(expression, |slot| {
         let query = rig.slot_query(slot)?;
         reads |= query == EntityQuery::AnimTime;
         input_range(query)
@@ -170,7 +170,7 @@ fn cpu_queries(rig: &Rig) -> Vec<QuerySlot> {
         _ => None,
     });
     for expression in clips.flat_map(clip_expressions) {
-        expression.classify(|slot| {
+        ChannelClass::of(expression, |slot| {
             let query = rig.slot_query(slot)?;
             if pose_input(query).is_none() && is_cpu_input(query) && !slots.contains(&slot) {
                 slots.push(slot);
@@ -282,7 +282,7 @@ fn input_layout(rig: &Rig) -> Result<InputLayout, PoseProgramError> {
 }
 
 fn classify(rig: &Rig, expression: &Expression) -> ChannelClass {
-    expression.classify(|slot| input_range(rig.slot_query(slot)?))
+    ChannelClass::of(expression, |slot| input_range(rig.slot_query(slot)?))
 }
 
 fn literal(value: f32) -> String {

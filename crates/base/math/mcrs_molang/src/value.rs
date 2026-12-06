@@ -79,7 +79,7 @@ impl Value {
     }
 
     #[must_use]
-    pub(crate) fn from_raw(value_type: ValueType, raw: u64) -> Self {
+    pub fn from_raw(value_type: ValueType, raw: u64) -> Self {
         match value_type {
             ValueType::Number => Self::Number(f32::from_bits(raw as u32)),
             ValueType::String => Self::String(raw),

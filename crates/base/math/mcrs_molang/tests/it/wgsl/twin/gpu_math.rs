@@ -1,4 +1,4 @@
-use mcrs_molang::{BinaryFn, EaseDirection, EaseShape, Easing, TernaryFn, UnaryFn};
+use mcrs_molang::math::{BinaryFn, EaseDirection, EaseShape, Easing, TernaryFn, UnaryFn};
 
 const SIGN: u32 = 0x8000_0000;
 const EXPONENT: u32 = 0x7f80_0000;

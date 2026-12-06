@@ -87,7 +87,8 @@ fn channel(text: &str) -> anyhow::Result<Channel> {
     let mut layout = VariableLayout::new();
     let compiled = compile_text(text, &mut layout, &mut registry, &CompileOptions::default())
         .map_err(|diagnostics| anyhow!("{text} does not compile: {diagnostics:?}"))?;
-    let ChannelClass::Pure(program) = compiled.expression.classify(|_| Some(InputRange::FINITE))
+    let ChannelClass::Pure(program) =
+        ChannelClass::of(&compiled.expression, |_| Some(InputRange::FINITE))
     else {
         bail!("{text} is not pure");
     };

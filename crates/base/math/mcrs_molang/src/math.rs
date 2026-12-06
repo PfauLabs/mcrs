@@ -4,8 +4,9 @@ const DEGREES_TO_RADIANS: f32 = core::f32::consts::PI / 180.0;
 const RADIANS_TO_DEGREES: f32 = 180.0 / core::f32::consts::PI;
 const APPROX_EQ_TOLERANCE: f32 = 0.000_000_1;
 
+#[inline]
 #[must_use]
-pub(crate) fn table_element(elements: &[u64], index: f32) -> Option<u64> {
+pub fn table_element(elements: &[u64], index: f32) -> Option<u64> {
     let position = if index.is_finite() {
         let truncated = libm::truncf(index).max(0.0);
         (truncated as u64 % elements.len().max(1) as u64) as usize
@@ -61,12 +62,12 @@ fn reduce_degrees(degrees: f32) -> f32 {
 }
 
 #[must_use]
-pub fn sin_degrees(degrees: f32) -> f32 {
+fn sin_degrees(degrees: f32) -> f32 {
     libm::sinf(reduce_degrees(degrees) * DEGREES_TO_RADIANS)
 }
 
 #[must_use]
-pub fn cos_degrees(degrees: f32) -> f32 {
+fn cos_degrees(degrees: f32) -> f32 {
     libm::cosf(reduce_degrees(degrees) * DEGREES_TO_RADIANS)
 }
 
@@ -106,6 +107,7 @@ pub enum UnaryFn {
 }
 
 impl UnaryFn {
+    #[inline]
     #[must_use]
     pub fn apply(self, x: f32) -> f32 {
         match self {
@@ -162,6 +164,7 @@ pub enum BinaryFn {
 }
 
 impl BinaryFn {
+    #[inline]
     #[must_use]
     pub fn apply(self, a: f32, b: f32) -> f32 {
         match self {
@@ -328,6 +331,7 @@ pub enum TernaryFn {
 }
 
 impl TernaryFn {
+    #[inline]
     #[must_use]
     pub fn apply(self, a: f32, b: f32, c: f32) -> f32 {
         match self {

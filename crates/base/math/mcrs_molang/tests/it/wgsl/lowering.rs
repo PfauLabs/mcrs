@@ -18,7 +18,7 @@ fn pure(text: &str) -> PureProgram {
         ..CompileOptions::default()
     };
     let compiled = compile_text(text, &mut VariableLayout::new(), &mut registry, &options).unwrap();
-    match compiled.expression.classify(|_| Some(InputRange::FINITE)) {
+    match ChannelClass::of(&compiled.expression, |_| Some(InputRange::FINITE)) {
         ChannelClass::Pure(program) => program,
         other => panic!("{text}: {other:?}"),
     }

@@ -3,11 +3,12 @@ use std::fmt::Write as _;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::ComputePassDescriptor;
 
+use mcrs_molang::math::{BinaryFn, EaseDirection, EaseShape, Easing, TernaryFn, UnaryFn};
 use mcrs_molang::wgsl::{LIBRARY, lower};
 use mcrs_molang::{
-    BinaryFn, ChannelClass, CompileOptions, EaseDirection, EaseShape, Easing, Expression,
-    InputRange, Milestone, PureInput, PureInstr, PureProgram, QueryRegistry, QueryValues, ScalarVm,
-    Source, Subject, TernaryFn, UnaryFn, Value, VariableLayout, Variables, compile,
+    ChannelClass, CompileOptions, Expression, InputRange, Milestone, PureInput, PureInstr,
+    PureProgram, QueryRegistry, QueryValues, ScalarVm, Source, Subject, Value, VariableLayout,
+    Variables, compile,
 };
 use proptest::strategy::{Strategy, ValueTree};
 use proptest::test_runner::TestRunner;
@@ -105,7 +106,7 @@ fn generate(count: usize, census: &mut BTreeMap<String, usize>) -> Vec<Case> {
             *census.entry("load error".to_owned()).or_default() += 1;
             continue;
         };
-        let class = compiled.expression.classify(|_| Some(InputRange::FINITE));
+        let class = ChannelClass::of(&compiled.expression, |_| Some(InputRange::FINITE));
         *census.entry(reason_name(&class)).or_default() += 1;
         let ChannelClass::Pure(program) = class else {
             continue;
@@ -143,7 +144,7 @@ fn scalar(case: &Case, lane: &[f32; STRIDE]) -> f32 {
         queries: &queries,
         this,
     };
-    match case.expression.evaluate(&mut ScalarVm::new(), &mut subject) {
+    match ScalarVm::new().evaluate(&case.expression, &mut subject) {
         Value::Number(value) => value,
         other => panic!("{}: {other:?}", case.text),
     }

@@ -1,8 +1,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::bytecode::{Instr, Program, Reg};
-use crate::compile::Expression;
+use crate::bytecode::{Expression, Instr, Program, Reg};
 use crate::diagnostic::Span;
 use crate::input_range::InputRange;
 use crate::layout::{Bank, VariableSlot};
@@ -36,34 +35,38 @@ pub enum StateReason {
     TooLarge,
 }
 
-impl Expression {
-    pub fn classify(&self, gpu_input: impl FnMut(QuerySlot) -> Option<InputRange>) -> ChannelClass {
-        match self {
-            Self::Constant(_) => ChannelClass::Constant,
-            Self::Program(program) => program.classify(gpu_input),
+impl ChannelClass {
+    pub fn of(
+        expression: &Expression,
+        gpu_input: impl FnMut(QuerySlot) -> Option<InputRange>,
+    ) -> Self {
+        match expression {
+            Expression::Constant(_) => Self::Constant,
+            Expression::Program(program) => Self::of_program(program, gpu_input),
         }
     }
-}
 
-impl Program {
-    pub fn classify(&self, gpu_input: impl FnMut(QuerySlot) -> Option<InputRange>) -> ChannelClass {
-        if self.rate <= Rate::Load {
-            return ChannelClass::Constant;
+    fn of_program(
+        program: &Program,
+        gpu_input: impl FnMut(QuerySlot) -> Option<InputRange>,
+    ) -> Self {
+        if program.rate() <= Rate::Load {
+            return Self::Constant;
         }
+        let code = program.code();
         let mut converter = Converter {
             gpu_input,
-            code: Vec::with_capacity(self.code.len()),
+            code: Vec::with_capacity(code.len()),
             inputs: Vec::new(),
-            ranges: vec![InputRange::EMPTY; self.number_registers],
+            ranges: vec![InputRange::EMPTY; program.number_registers()],
             frames: Vec::new(),
         };
-        for (index, instr) in self.code.iter().enumerate() {
-            let span = self.spans.get(index).copied().unwrap_or_default();
-            if let Err(reason) = converter.instr(*instr, span) {
-                return ChannelClass::State(reason);
+        for (index, instr) in code.iter().enumerate() {
+            if let Err(reason) = converter.instr(*instr, program.span(index)) {
+                return Self::State(reason);
             }
         }
-        ChannelClass::Pure(PureProgram {
+        Self::Pure(PureProgram {
             code: converter.code,
             registers: converter.ranges.len(),
             inputs: converter.inputs,

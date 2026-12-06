@@ -25,7 +25,7 @@ fn classify(text: &str) -> ChannelClass {
         ..CompileOptions::default()
     };
     let compiled = compile_text(text, &mut VariableLayout::new(), &mut registry, &options).unwrap();
-    compiled.expression.classify(|slot| {
+    ChannelClass::of(&compiled.expression, |slot| {
         let (_, key) = registry.slots().find(|(known, _)| *known == slot)?;
         match &*registry.declaration(key.declaration)?.name {
             "time" => Some(InputRange::new(0.0, 1e9)),

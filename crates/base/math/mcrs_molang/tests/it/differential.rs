@@ -158,7 +158,7 @@ fn scalar(expression: &Expression, compiled: &Compiled, lane: &Lane) -> (Value, 
         queries: &queries,
         this: lane.this,
     };
-    let value = expression.evaluate(&mut ScalarVm::new(), &mut subject);
+    let value = ScalarVm::new().evaluate(expression, &mut subject);
     (value, variables)
 }
 

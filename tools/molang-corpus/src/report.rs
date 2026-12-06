@@ -275,7 +275,7 @@ fn math_functions(out: &mut String, corpus: &Corpus) {
             .iter()
             .map(|arity| arity.map_or_else(|| "no list".to_owned(), |arity| arity.to_string()))
             .collect();
-        let spec = mcrs_molang::math_arity(name)
+        let spec = mcrs_molang::math::math_arity(name)
             .map_or_else(|| "not listed".to_owned(), |arity| arity.to_string());
         let _ = writeln!(out, "| `{name}` | {uses} | {} | {spec} |", found.join(","));
     }

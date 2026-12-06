@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use crate::bytecode::{Instr, Program, Reg};
+use crate::bytecode::{Expression, Instr, Program, Reg};
 use crate::math;
 use crate::subject::Subject;
 use crate::value::{Value, ValueType};
@@ -17,21 +17,28 @@ impl ScalarVm {
         Self::default()
     }
 
-    pub fn run(&mut self, program: &Program, subject: &mut Subject<'_>) -> Value {
-        if self.numbers.len() < program.number_registers {
-            self.numbers.resize(program.number_registers, 0.0);
+    pub fn evaluate(&mut self, expression: &Expression, subject: &mut Subject<'_>) -> Value {
+        match expression {
+            Expression::Constant(value) => *value,
+            Expression::Program(program) => self.run(program, subject),
         }
-        if self.bits.len() < program.bits_registers {
-            self.bits.resize(program.bits_registers, 0);
+    }
+
+    pub fn run(&mut self, program: &Program, subject: &mut Subject<'_>) -> Value {
+        if self.numbers.len() < program.number_registers() {
+            self.numbers.resize(program.number_registers(), 0.0);
+        }
+        if self.bits.len() < program.bits_registers() {
+            self.bits.resize(program.bits_registers(), 0);
         }
         let mut machine = Machine {
             numbers: &mut self.numbers,
             bits: &mut self.bits,
             subject,
-            tables: &program.tables,
+            tables: program.tables(),
             missing: false,
         };
-        machine.run(&program.code, program.output)
+        machine.run(program.code(), program.output())
     }
 }
 

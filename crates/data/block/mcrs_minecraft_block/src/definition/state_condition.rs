@@ -211,7 +211,7 @@ impl StateCondition {
                     queries,
                     this: 0.0,
                 };
-                expression.evaluate(vm, &mut subject)
+                vm.evaluate(expression, &mut subject)
             }
         };
         matches!(value, Value::Number(number) if number != 0.0)

@@ -2,8 +2,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::accesses::Accesses;
-use crate::bytecode::Program;
+use crate::bytecode::Expression;
 use crate::diagnostic::{Diagnostic, ErrorKind, Span, Warning, WarningKind};
 use crate::emit;
 use crate::ir::{Function, Op};
@@ -13,17 +12,9 @@ use crate::lowering::ResourceSet;
 use crate::parse;
 use crate::pass;
 use crate::query::QueryHost;
-use crate::scalar::ScalarVm;
-use crate::subject::Subject;
-use crate::value::{Milestone, Rate, Value, ValueType};
+use crate::value::{Milestone, Value};
 
 const MODERN_MOLANG_VERSION: f64 = 7.0;
-
-static NO_ACCESSES: Accesses = Accesses {
-    variables_read: Vec::new(),
-    variables_written: Vec::new(),
-    queries_read: Vec::new(),
-};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CompileOptions<'a> {
@@ -53,53 +44,6 @@ pub enum Source<'a> {
         version: Option<f64>,
     },
     Other,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Expression {
-    Constant(Value),
-    Program(Program),
-}
-
-impl Expression {
-    pub fn evaluate(&self, vm: &mut ScalarVm, subject: &mut Subject<'_>) -> Value {
-        match self {
-            Self::Constant(value) => *value,
-            Self::Program(program) => vm.run(program, subject),
-        }
-    }
-
-    #[must_use]
-    pub const fn as_constant(&self) -> Option<Value> {
-        match self {
-            Self::Constant(value) => Some(*value),
-            Self::Program(_) => None,
-        }
-    }
-
-    #[must_use]
-    pub const fn rate(&self) -> Rate {
-        match self {
-            Self::Constant(_) => Rate::Constant,
-            Self::Program(program) => program.rate(),
-        }
-    }
-
-    #[must_use]
-    pub const fn output(&self) -> ValueType {
-        match self {
-            Self::Constant(value) => value.value_type(),
-            Self::Program(program) => program.output(),
-        }
-    }
-
-    #[must_use]
-    pub fn accesses(&self) -> &Accesses {
-        match self {
-            Self::Constant(_) => &NO_ACCESSES,
-            Self::Program(program) => program.accesses(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

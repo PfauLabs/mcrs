@@ -44,9 +44,7 @@ fn run_with(source: &Source<'_>, optimize: bool) -> Run {
         queries: &queries,
         this: 0.0,
     };
-    let value = compiled
-        .expression
-        .evaluate(&mut ScalarVm::new(), &mut subject);
+    let value = ScalarVm::new().evaluate(&compiled.expression, &mut subject);
     Run {
         value,
         layout,

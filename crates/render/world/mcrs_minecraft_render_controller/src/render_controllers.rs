@@ -186,8 +186,8 @@ impl RenderControllers {
         }
         let mut variables = Variables::new(&self.layout);
         let mut run = |expression: &Expression| {
-            expression.evaluate(
-                vm,
+            vm.evaluate(
+                expression,
                 &mut Subject {
                     variables: &mut variables,
                     queries: &queries,
