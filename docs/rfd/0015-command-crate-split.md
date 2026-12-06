@@ -9,6 +9,9 @@ This RFD splits `mcrs_command` into three crates in layer 4 (`rules`): `mcrs_com
 type `Graph`. Read this RFD before you change the command graph, the string reader, the parser or
 a caller of `Graph`.
 
+Determinations 12 to 20 are proposed. They split the syntax crate into `mcrs_command_syntax`
+and `mcrs_command_reader`. Section "Redesign of the syntax crate" holds that design.
+
 The maintainer approved the direction of the design. This includes the three crates, the
 receiver of the parse operations, the name of the syntax crate and the order of the work. Section
 "Determination" lists these points. The text marks each other detail as "proposed". The author
@@ -200,8 +203,64 @@ The maintainer decided these points.
       `mcrs_minecraft_core`, `mcrs_minecraft_numeric` and `glam`. It names neither
       `mcrs_minecraft_command` nor `mcrs_minecraft_text`.
 
-The maintainer approved this direction. The state is `discussion` because the review pass of RFD
-1 has not run and the maintainer has not published the RFD.
+The maintainer approved the direction of determinations 1 to 11. The state is `discussion`
+because the review pass of RFD 1 has not run and the maintainer has not published the RFD.
+
+**Proposed determinations 12 to 20.** The maintainer has not decided them. They answer the
+finding on the syntax crate that section "Status" records. Section "Redesign of the syntax
+crate" gives the facts, the counts and the plan.
+
+12. **The syntax crate is not a deep module. No design that keeps the name rule and the
+    witnesses makes it one.** It is the set of
+    instructions that the specifications use: "next is", "skip", "read a string". The depth of
+    the command family is in the argument crates and in the parse crate, and they pass the lint.
+    The design makes the shared part narrow: a short list of things, and a short list of
+    functions for each thing.
+13. **The syntax crate splits into two crates along a seam that the code shows.**
+    - `mcrs_command_syntax` keeps the report of a read: `Span`, `StringSpan`, `SEPARATOR`,
+      `LibraryError`, `ErrorKind`, `SyntaxError` and the suggestion types.
+    - `mcrs_command_reader` is new. It holds the reader of an argument: `Reader`, `StringValue`,
+      `Number`, `Argument`, the library arguments and `is_whitespace`. It depends on
+      `mcrs_command_syntax`.
+    - A parser and a chat screen use a report. Only the author of a grammar uses a reader.
+    - This point supersedes the number of crates in determination 1.
+14. **`ArgumentSet::check` takes the input and the start, and returns the end.** The signature
+    is `check(&self, input: &str, start: usize, source: &S) -> Result<usize, SyntaxError<Self::Error>>`.
+    The parse crate then names no item of the reader crate. `mcrs_command` is the witness of the
+    pair of the syntax crate and the reader crate. `check_compound` of `mcrs_minecraft_snbt`
+    crosses its boundary in the same way.
+15. **A library argument reads its token.** `StringArgument::read` reads an unquoted string or a
+    string. `NumberArgument::read` reads a number. `BoolArgument::read` stays. `Reader` loses
+    `read_unquoted`, `read_string` and `read_number`. The body of each read moves into the
+    function of its argument, as `BoolArgument::read` holds its body today. A function that only
+    calls a read of `Reader` is a forwarder, and the lint then puts that read on the list of
+    `Reader`. This point extends the rule of determination 10 for `bool` to each token. It
+    supersedes the first and the fourth bullet of determination 10.
+16. **`Reader` has one function for each cursor step.** The public functions are `at`, `peek`,
+    `accept`, `expect`, `read_while`, `skip_whitespace` and `set_cursor`, and the accessors
+    `cursor` and `input`. `accept(c)` skips `c` when next is `c`, and tells the caller. `new`,
+    `peek_is`, `at_end`, `remaining` and `skip` go: `peek` and `accept` give each of them. The
+    2 calls of `remaining` in `bounds.rs` read the input from the cursor. This point supersedes
+    the third bullet of determination 10, which keeps `remaining`.
+    - Trials 3 and 4 of section "Status" made the same moves in one crate and did not clear the
+      finding. Here the list reader removes about half of the calls first, and the cut of
+      determination 13 makes each list short. No trait, wrapper or forwarder is added.
+17. **`recycle` becomes `Suggestion::recycle`.** It takes a buffer of suggestions and gives a
+    buffer of suggestions. `select.rs` of `mcrs_minecraft_vanilla_command` keeps a private
+    function for its own buffers, which hold no suggestion. The buffers of
+    `answer_suggestion.rs` and of `command_input.rs` hold `Suggestion` values.
+18. **The list grammar gets one reader, in its one user crate.** The private module
+    `pair_list.rs` of `mcrs_minecraft_command_argument_vanilla` reads a list of `name=value`
+    pairs in brackets. The property list of a block, the property list of a tag, the options of
+    a selector and the second read of a property list use it. No grammar enters the syntax
+    crate or the reader crate. This point settles option 4 of section "Status" without a second
+    RFD.
+19. **`is_whitespace` keeps two copies.** The reader crate owns the copy of the command text.
+    `mcrs_minecraft_snbt` keeps its copy: it is in layer 2 and cannot name a crate of layer 4.
+    No crate is made for one function.
+20. **The tests pin the list grammar before the move.** Section "Parity plan of the list
+    grammar" gives the rows. One row fails at this commit, so a `fix` commit comes before the
+    `refactor` commit.
 
 ## Proposal
 
@@ -376,6 +435,248 @@ Each step is one pull request.
 
 Step 2 reverses one part of commit `cf20f1f4f`, which made `check` a method of `Graph`.
 
+## Redesign of the syntax crate
+
+This section is proposed. It gives the reasons of determinations 12 to 20. The author read the
+facts at commit `d327920ab`. No build and no test ran. `deslop-please` 0.2.0 ran once, on the
+tree of that commit. Each count "on paper" comes from `grep` and from the rules of the lint.
+
+### The rule of the lint
+
+`src/lint/shallow.rs` reports a crate when three conditions hold together:
+
+- the crate shows more than 7 functions;
+- one list is longer than 7: the things that the crate shows, or the shown functions of one thing;
+- the crate does not hide more functions than it shows.
+
+The lint does not count a function of a trait `impl` block, an accessor or a forwarder. Thus
+`Reader::cursor` and `Reader::input` are not in a count. A free function is on the list of each
+type of the crate that it uses.
+
+At `d327920ab` the lint reports `mcrs_command_syntax`: 41 of 58 functions shown, 17 hidden, 12
+things, and 14 functions of `Reader`.
+
+### What the code shows
+
+- **The specifications use the reader as their vocabulary.** A step of `argument-block.md` reads
+  "If next is `]`, or the reader is at the end". An implementer writes one reader call for each
+  step. The reader is an instruction set, and an instruction set hides nothing.
+- **The argument crates are the grammar modules.** They read the world through small traits
+  (`BlockLookup`, `TimeLookup`, `VanillaLookup`), and the lint reports none of them. A semantic
+  check sits between two reads: an unknown property fails before a later list that is not closed.
+- **The crate has two groups of users.** The parse crate and `mcrs_minecraft_chat_client` use
+  spans, errors and suggestions. `parse.rs` uses `Reader` only to hold a position: 5 calls. The
+  chat client imports no reader item.
+- **The part without the reader is also too wide.** Without `Reader` the crate shows 27
+  functions of 11 things and hides at most 17. Thus a move of the reader alone clears nothing.
+
+Calls of `Reader` in `src/` outside the syntax crate, from `grep -rcE '\b(reader|r)\.<name>\('`:
+
+| Function | Calls | Largest users |
+|-|-|-|
+| `cursor` | 64 | `block_predicate.rs` 15, `options.rs` 10, `coordinate_reader.rs` 8 |
+| `peek_is` | 37 | `block_predicate.rs` 15, `coordinate_reader.rs` 8 |
+| `skip` | 29 | `block_predicate.rs` 12 |
+| `skip_whitespace` | 28 | `block_predicate.rs` 14, `options.rs` 5, `option_map.rs` 5 |
+| `input` | 24 | `block_predicate.rs` 7 |
+| `at_end` | 23 | `block_predicate.rs` 9, `coordinate_reader.rs` 5 |
+| `set_cursor` | 19 | `block_predicate.rs` 9 |
+| `read_unquoted` | 9 | `keyword.rs` 3, `options.rs` 3 |
+| `read_string` | 9 | `block_predicate.rs` 6 |
+| `read_number` | 8 | `coordinate_reader.rs` 4 |
+| `peek`, `expect` | 3 each | `read_selector.rs`, `option_map.rs` |
+| `remaining` | 2 | `bounds.rs` |
+| `read_while` | 2 | `identifier.rs`, `nbt_path_argument.rs` |
+
+### The crates after the redesign
+
+The two crates are in `crates/rules/command/`, in layer 4. Each is `#![no_std]` with `alloc`.
+The directory then holds 9 crates.
+
+| Crate | Files of `src/` | Depends on |
+|-|-|-|
+| `mcrs_command_syntax` | `lib`, `span`, `error`, `suggest` | none |
+| `mcrs_command_reader` | `lib`, `reader`, `number`, `argument` | `mcrs_command_syntax` |
+
+`StringSpan` stays in `mcrs_command_syntax`, because `LibraryError` holds it. `StringValue`
+moves with `reader.rs`.
+
+Which crate calls what:
+
+| User | `mcrs_command_syntax` | `mcrs_command_reader` |
+|-|-|-|
+| `mcrs_command` | `Span`, `SyntaxError`, `LibraryError`, `SEPARATOR`, `Suggestion`, `SuggestionBuilder`, `starts_with_ignore_case` | no; dev-dependency for the library arguments in its tests |
+| `mcrs_minecraft_command` | errors, spans, suggestions | `Reader` in `identifier.rs`, `StringValue` |
+| `mcrs_minecraft_command_coordinate` | `LibraryError`, `SEPARATOR`, `Span`, `SuggestionBuilder`, `SuggestionText`, `SyntaxError` | `Argument`, `Reader`, `NumberArgument` |
+| `mcrs_minecraft_command_argument` | errors, spans, suggestions | `Argument`, `Reader`, `StringArgument`, `NumberArgument`, `StringValue` |
+| `mcrs_minecraft_command_argument_vanilla` | errors, spans, suggestions | `Argument`, `Reader`, the library arguments, `StringValue` |
+| `mcrs_minecraft_command_engine` | `Suggestion`, `SuggestionList` | `Argument`, `Reader` in `context.rs` |
+| `mcrs_minecraft_chat_client` | spans, suggestions | `is_whitespace` in `normalize.rs` |
+| `mcrs_minecraft_vanilla_command` | no | the library arguments |
+
+**An author outside the repository** has two ways to add an argument. The author implements
+`ArgumentSet::check` on the input and a position, with a parser of the author's choice. Or the
+author implements `Argument` with `Reader` and the library arguments, as the argument crates do.
+
+### The meaning test of RFD 14
+
+The command family then has four parts. RFD 14, determination 15, asks for a witness for each
+pair. One side is enough.
+
+| Pair | Witness | Builds | Does not build |
+|-|-|-|-|
+| syntax, reader | `mcrs_command` | syntax | reader |
+| syntax, graph | `mcrs_minecraft_command_coordinate` | syntax | graph |
+| syntax, parse | `mcrs_minecraft_command_coordinate`, `mcrs_minecraft_command` | syntax | parse |
+| reader, graph | `mcrs_minecraft_command_coordinate` | reader | graph |
+| reader, parse | `mcrs_minecraft_command_coordinate`, `mcrs_minecraft_command` | reader | parse |
+| graph, parse | `mcrs_minecraft_command` | graph | parse |
+
+The rows without the reader crate are true at `d327920ab`. The command
+`cargo tree -i mcrs_command_graph -e normal --prefix none` does not print
+`mcrs_minecraft_command_coordinate`. The same command with `-i mcrs_command` prints neither
+`mcrs_minecraft_command_coordinate` nor `mcrs_minecraft_command`. The rows with the reader crate
+are on paper. The check after the cut: `cargo tree -i mcrs_command_reader -e normal --prefix none`
+prints `mcrs_minecraft_command_coordinate` and does not print the line of `mcrs_command`.
+
+`mcrs_command` names `Reader` in `parse.rs` and `argument_set.rs` only
+(`grep -rn Reader crates/rules/command/mcrs_command/src`). Determination 14 removes these uses.
+
+### Public surface and counts
+
+All counts in this table are on paper. The lint prints only the first 7 names of a list, also
+with `--json`. So the author did not verify the list of each thing. The rows of the things
+that stay give 29 functions at `d327920ab`, and the lint gives 27 (41 less 14). The author did
+not check whether a call from the tests of another crate counts as shown.
+
+| Crate | Thing | Shown functions |
+|-|-|-|
+| `mcrs_command_syntax` | `Span` | `new`, `is_empty`, `contains`, `text` |
+| | `SyntaxError` | `library`, `argument`, `map_into` |
+| | `SuggestionText` | `new`, `concat`, `chars`, `starts_with` |
+| | `Suggestion` | `new`, `recycle` |
+| | `SuggestionBuilder` | `new`, `remaining`, `at`, `suggest`, `suggest_matching` |
+| | `SuggestionList` | `build`, `iter` |
+| | `starts_with_ignore_case` | itself |
+| `mcrs_command_reader` | `Reader` | `at`, `peek`, `accept`, `expect`, `read_while`, `skip_whitespace`, `set_cursor` |
+| | `StringValue` | `new`, `as_unescaped`, `chars`, `is_empty`, `len` |
+| | `StringArgument` | `read` |
+| | `NumberArgument` | `read`, `limits` |
+| | `BoolArgument` | `read`, `suggest` |
+| | `is_whitespace` | itself |
+
+| Crate | Shown | Hidden | Things | Longest list | Result |
+|-|-|-|-|-|-|
+| `mcrs_command_syntax` at `d327920ab` (lint) | 41 | 17 | 12 | `Reader` 14 | reported |
+| `mcrs_command_syntax` after | 21 | about 4 | 7 | 5 | no finding |
+| `mcrs_command_reader` after | 18 | about 8 | 6 | `Reader` 7 | no finding |
+
+Neither crate hides more than it shows. Each passes because no list is longer than 7. Two
+lists are full: the things of the syntax crate, and the functions of `Reader`. An eighth entry
+on one of them is a reason to open this design again, not a reason for a baseline line.
+
+About 120 calls change: 37 of `peek_is`, 29 of `skip`, 23 of `at_end`, 26 token reads, 2 of
+`remaining` and 1 of `new`. The list reader of determination 18 goes first. It replaces three
+loops of `block_predicate.rs` and `options.rs`, which hold about 60 of these calls. A call of
+`at_end` becomes a test of `peek`. A pair of `peek_is` and `skip` becomes one call of `accept`.
+
+### Parity plan of the list grammar
+
+The files hold five readers of a list with brackets:
+
+| Reader | File | Rule |
+|-|-|-|
+| property list of a block | `block/block_predicate.rs`, `block_list` and `block_entry` | ARG-BLK-004 |
+| property list of a tag | `block/block_predicate.rs`, `tag_list` | ARG-BLK-006 |
+| second read of a property list | `block/block_predicate.rs`, `entries` | ARG-BLK-009, ARG-BLK-010 |
+| options of a selector | `entity/options.rs`, `read_options` | ARG-ENT-004 |
+| score map and advancement map | `entity/option_map.rs`, `read_map` | ARG-ENT-006 |
+
+`read_map` stays as it is. Its grammar differs: braces, an optional `,` and the errors of
+CMD-RD-011. The four other readers have one grammar in the specifications. They differ only in
+the position of two errors and in the checks of the caller.
+
+| Behaviour | Block | Tag | Selector | Decided by |
+|-|-|-|-|-|
+| whitespace after `,` and then `]` | the read of a name starts; `property.unknown` with the empty name at the `]` | the read of a name starts; `property.novalue` with the empty name at the `]` | the steps give `options.unknown` with the empty key at the `]`; the code accepts the list | ARG-BLK-004 step 7, ARG-BLK-006 step 5, ARG-ENT-004 step 2 |
+| no `=` after the name | `property.novalue` at the cursor, after the name and the whitespace | `property.novalue` at the name start | `options.valueless` at the key start | ARG-BLK-004 step 3.4, ARG-BLK-006 step 3.3, ARG-ENT-004 step 2.3 |
+| end of input after a value | `property.unclosed` at the end | `property.unclosed` at the value start | `options.unterminated` at the end | ARG-BLK-004 step 4, ARG-BLK-006 step 4, ARG-ENT-004 step 3 |
+
+**The shape of `pair_list.rs`.** The reader owns the brackets, the whitespace, the `=`, the `,`
+and the order of the steps. It gives the caller each position that a rule names: the name start,
+the cursor after the name and the whitespace, the value start, and the cursor after the value
+and the whitespace. The caller reads the value, makes each error and sets each suggestion stage.
+Thus the three positions of the table stay with the callers. `entries` drives the same reader
+and stops at the first step that fails.
+
+**Rows to add before the move.** Each row goes into the table test that exists in
+`tests/it/block.rs` or `tests/it/entity.rs`. The column "At `d327920ab`" is the result that the
+author read from the code; no test ran.
+
+| Text | Expected result | Rule | At `d327920ab` |
+|-|-|-|-|
+| `oak_stairs[facing ]` | `property.novalue` at the `]` | ARG-BLK-004 | pass |
+| `oak_stairs[facing=north ` | `property.unclosed` at the end | ARG-BLK-004 | pass |
+| `oak_stairs[facing=north,` | `property.unclosed` at the end | ARG-BLK-004 | pass |
+| `oak_stairs[ ]` | an empty list | ARG-BLK-004 | pass |
+| `#logs[axis ]` | `property.novalue` at `axis` | ARG-BLK-006 | pass |
+| `#logs[axis=y ]` | accepted | ARG-BLK-006 | pass |
+| `@e[type]` | `options.valueless` at `type` | ARG-ENT-004 | pass |
+| `@e[type ]` | `options.valueless` at `type` | ARG-ENT-004 | pass |
+| `@e[type=cow ` | `options.unterminated` at the end | ARG-ENT-004 | pass |
+| `@e[type=cow,` | `options.unterminated` at the end | ARG-ENT-004 | pass |
+| `@e[type=cow ]` | accepted | ARG-ENT-004 | pass |
+| `@e[ ]` | no option | ARG-ENT-004 | pass |
+| `@e[type=cow, ]` | `options.unknown` with the empty key at the `]` | ARG-ENT-004, steps | **fail**: the code accepts the list |
+| suggestions of `oak_stairs[facing=north, ` | the property names, and no `]` | ARG-BLK-014 | pass |
+| suggestions of `#logs[axis=y, ` | the property names, and no `]` | ARG-BLK-014 | pass |
+| suggestions of `@e[type=cow, ` | the option keys with `=` | ARG-ENT-011 | pass |
+
+These rows are pinned today: `[facing=north, ]`, `[,]`, `[facing]`, `[facing=north`,
+`[facing=north;]` for a block; `[axis=y, ]`, `[axis]`, `[axis=y`, `[axis=y `, `[axis=y,` and `[`
+for a tag; `@e[type=cow,]`, `@e[type=cow`, `@e[type=cow x]` and `@e[,type=cow]` for a selector.
+
+**Questions to the author of the specification.**
+
+1. ARG-ENT-004 has no row for `@e[type=cow, ]`. Its steps repeat step 2 after a `,` and skip no
+   whitespace before the test for `]`. Thus they give `argument.entity.options.unknown` with the
+   empty key. `read_options` skips whitespace first and accepts the list. Run the experiment
+   `kill @e[type=cow, ]` and add the row. If the game accepts the list, the steps of ARG-ENT-004
+   change, and the list reader takes this one difference as a parameter.
+2. ARG-ENT-011 names the states "after `[`" and "after a `,`". It does not say which state
+   holds when whitespace follows the `,` or the `[`, and the read stops at an empty key.
+3. CMD-TEXT-002 and SNBT-TOK-002 name one whitespace set. No question: the two copies of
+   `is_whitespace` agree with them.
+
+### Migration of the redesign
+
+Each step is one commit on the branch of this RFD. Steps 1 to 3 change
+`mcrs_minecraft_command_argument_vanilla` only.
+
+1. `test(command)`: add the rows of the parity plan that pass.
+2. `fix(command)`: make `read_options` follow ARG-ENT-004 after a `,`, with its row. This step
+   waits for the answer to question 1.
+3. `refactor(command)`: add `pair_list.rs`. `block_list`, `tag_list`, `read_options` and
+   `entries` use it. The three loops go in the same commit.
+4. `refactor(command)`: change `ArgumentSet::check` to determination 14. `parse.rs` reads the
+   end of an argument from the returned position.
+5. `refactor(command)`: move the token reads to the library arguments (determination 15).
+6. `refactor(command)`: add `Reader::accept` and remove `new`, `peek_is`, `at_end`, `remaining`
+   and `skip` (determination 16). Each call changes in this commit, with no alias.
+7. `refactor(command)`: make `recycle` a function of `Suggestion` (determination 17).
+8. `refactor(command)`: create `mcrs_command_reader`. Move `reader.rs`, `number.rs` and
+   `argument.rs` with `git mv`, and `tests/it/reader.rs` with them. Change the manifests and
+   the imports. Run `cargo run -p xtask -- crate-map`.
+
+Checks after step 8:
+
+- `deslop-please` reports no finding on the two crates, and section "Status" records its output.
+- `cargo tree -i mcrs_command_reader -e normal --prefix none` does not print `mcrs_command`.
+- `cargo nextest run` passes for each changed crate, with the allocation tests of
+  `mcrs_command`, `mcrs_minecraft_command_argument_vanilla` and `chat_input::chat_keys`.
+
+The finding on the syntax crate stays until step 8. No baseline line is added for it.
+
 ## Options not chosen
 
 - **Two crates: `mcrs_command_graph` (12) and `mcrs_command` (10, syntax and parse).** Both
@@ -395,11 +696,47 @@ Step 2 reverses one part of commit `cf20f1f4f`, which made `check` a method of `
 - **The name `mcrs_command_argument`.** It is too near to `mcrs_minecraft_command_argument`, an
   existing crate. **The name `mcrs_command_reader`.** It names one file of six.
 
+- **The syntax crate owns the grammar of each argument, and `Reader` is private.** This option
+  is the one design that makes the crate hide more than it shows. It fails four tests.
+  - The argument crates are the grammar modules today, and the lint reports none of them. The
+    option moves their read code into one crate. That reverses the crate map of RFD 14,
+    determination 4. `mcrs_minecraft_command_registry` then builds the grammar of the
+    coordinates and of the selectors, and it uses neither.
+  - A partial move clears nothing. A cursor function stays shown until its last caller moves.
+    On paper, the syntax crate with the coordinate crate, the argument crate and
+    `identifier.rs` shows about 60 functions and hides about 43.
+  - The grammar of `@`, `~`, `^` and `#` is specific to the game, and a crate `mcrs_*` cannot
+    hold it. In a crate `mcrs_minecraft_*`, the generic parse crate names a game crate.
+  - An author outside the repository cannot write a grammar when `Reader` is private.
+- **Token grammars in the syntax crate: one function for each mark and each token of the
+  game.** Each such function is `accept` with a game name. On paper the crate then shows about
+  as many functions as it hides, and the name rule fails as above.
+- **A cursor crate in layer 1 that `mcrs_minecraft_snbt` and `mcrs_minecraft_nbt_path` share.**
+  The witness exists only after a new reader in two crates of another group. The reader of
+  `mcrs_minecraft_snbt` is generic over its builder and records errors, so it is not the same
+  cursor. The rest of the syntax crate still shows more than 7 things.
+- **No shared reader: each argument crate scans the text with `str` and positions.** Four
+  crates then hold the same position arithmetic. That is a second copy four times.
+- **The list grammar in the syntax crate, or in a crate of its own.** One crate uses the list
+  grammar. A grammar that one crate uses lives in that crate.
+- **A crate of suggestions beside a crate of errors.** No production crate builds one without
+  the other, so the cut has no witness.
+- **A crate for `is_whitespace`.** One function is not an abstraction.
+- **One crate with the reader narrowed, as trials 3 and 4 of section "Status".** The crate still
+  shows 12 things. The cut of determination 13 is what makes each list short.
+
 ## Open questions
 
 1. Settled by determination 5: the meaning test compares a part against the parse crate.
 2. Settled by determination 7: the lint runs after the steps, and the result goes into this RFD.
 3. Settled by determination 6: `exec.rs` stays one file.
+4. Does the maintainer accept two narrow crates in place of one deep crate (determination 12)?
+5. Is `mcrs_command_reader` the name of the new crate? The section "Options not chosen" rejects
+   this name for the whole syntax crate. It now names the one abstraction of the crate.
+6. `select.rs` gets a private copy of the one line of `recycle` (determination 17). Is that
+   copy accepted, as the copy of `is_whitespace` is?
+7. The three questions to the author of the specification, in section "Parity plan of the list
+   grammar". Question 1 blocks step 2 of section "Migration of the redesign".
 
 ## What would reopen this
 
@@ -410,6 +747,11 @@ Step 2 reverses one part of commit `cf20f1f4f`, which made `check` a method of `
 - The test `alloc_free` fails after change 1. Then the receivers of determination 2 need a new
   look.
 - The lint reports a finding on a new crate that needs a public item to clear it.
+- After step 8 of section "Migration of the redesign", the lint reports one of the two crates.
+  Then a count on paper is wrong, and the design stops for the maintainer.
+- A grammar needs an eighth function of `Reader`, or the syntax crate needs an eighth thing.
+- The game accepts `@e[type=cow, ]`. Then the three lists do not share one grammar.
+- A second crate needs the list grammar. Then `pair_list.rs` moves to the reader crate.
 
 ## Objections
 
@@ -613,3 +955,15 @@ baseline.
 
 Option 4 is the one option that changes what the crate hides. Options 1 and 2 shorten the list
 of things, and they are correct with or without option 4.
+
+2026-12-06, fourth entry: the redesign of the syntax crate is written as determinations 12 to
+20. They are proposed. No code changed.
+
+- `deslop-please mcrs_command_syntax --lang rust` at `d327920ab` reports the finding of the
+  third entry: 41 of 58 functions shown, 12 things, 14 functions of `Reader`.
+- Option 4 of the third entry is not taken. The list grammar has one user crate and stays
+  there, with one reader in place of three loops (determination 18).
+- Options 1 and 2 of the third entry are not taken. `Suggestion::recycle` replaces the
+  suggestion buffer, and `is_whitespace` keeps its two copies.
+- Option 3 of the third entry is taken in part: the library arguments read the tokens. It
+  clears the finding only with the cut of determination 13.
