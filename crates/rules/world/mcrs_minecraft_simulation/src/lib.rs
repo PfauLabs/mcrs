@@ -21,7 +21,10 @@ mod section;
 mod sequence;
 mod shard;
 mod step;
-mod step_world;
+mod step_blocks;
+mod step_schedule;
+mod step_updates;
+mod step_writes;
 mod stream;
 mod tick_queue;
 mod ticking_positions;
@@ -45,7 +48,10 @@ pub use scalar::{GameTick, ShardId};
 pub use sequence::{SequenceClock, SubTick, TickKey};
 pub use shard::{BlockShard, Env, KernelConfig, Phase, PhaseInput, StepAt};
 pub use step::step;
-pub use step_world::StepWorld;
+pub use step_blocks::StepBlocks;
+pub use step_schedule::StepSchedule;
+pub use step_updates::StepUpdates;
+pub use step_writes::StepWrites;
 pub use stream::{SectionStreams, StreamKey, StreamSeed};
 pub use tick_queue::{
     Collected, PositionedTick, Queued, SavedTick, SectionOccupied, SectionTicks, SectionTicksRef,

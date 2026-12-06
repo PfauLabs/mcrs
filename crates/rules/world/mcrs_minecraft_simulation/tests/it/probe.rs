@@ -3,8 +3,9 @@ use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, ChainLedger, ChainOrigin,
     Env, GameTick, KernelConfig, Message, MessageBody, OrderingPolicy, PartitionKind, Phase,
     PhaseInput, RandomHit, RandomTickTable, SectionProperties, SectionStreams, SemanticOrder,
-    ShardId, SimulatedSections, StepAt, StepError, StepOutput, StepWorld, StreamSeed, SubTick,
-    TickingPositions, TickingSectionMut, draw_random_picks, step,
+    ShardId, SimulatedSections, StepAt, StepBlocks, StepError, StepOutput, StepSchedule,
+    StepUpdates, StepWrites, StreamSeed, SubTick, TickingPositions, TickingSectionMut,
+    draw_random_picks, step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PaletteBuffer, PalettedSection,
@@ -350,7 +351,12 @@ impl ProbeBehaviour {
         matched
     }
 
-    fn run<W: StepWorld<ProbeKinds>>(&self, cx: &mut W, hook: Hook, at: BlockPos) -> bool {
+    fn run<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>>(
+        &self,
+        cx: &mut W,
+        hook: Hook,
+        at: BlockPos,
+    ) -> bool {
         let mut answer = true;
         for (actions, rule_answer) in self.matching(hook, at) {
             answer = rule_answer;
@@ -361,7 +367,11 @@ impl ProbeBehaviour {
         answer
     }
 
-    fn act<W: StepWorld<ProbeKinds>>(&self, cx: &mut W, action: Action) {
+    fn act<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>>(
+        &self,
+        cx: &mut W,
+        action: Action,
+    ) {
         let now = cx.now().0;
         match action {
             Action::ScheduleBlock { pos, block, delay } => {
@@ -416,7 +426,14 @@ impl ProbeBehaviour {
 }
 
 impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
-    fn block_tick<W: StepWorld<ProbeKinds>>(&self, cx: &mut W, at: BlockPos, state: BlockStateId) {
+    fn block_tick<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
+        &self,
+        cx: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
         self.push(Entry::Hook {
             now: cx.now().0,
             hook: Hook::BlockTick,
@@ -426,7 +443,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::BlockTick, at);
     }
 
-    fn fluid_tick<W: StepWorld<ProbeKinds>>(
+    fn fluid_tick<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -442,7 +461,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::FluidTick, at);
     }
 
-    fn block_event<W: StepWorld<ProbeKinds>>(
+    fn block_event<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -459,7 +480,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::BlockEvent, at)
     }
 
-    fn removed<W: StepWorld<ProbeKinds>>(
+    fn removed<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>>(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -474,7 +495,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         });
     }
 
-    fn placed<W: StepWorld<ProbeKinds>>(
+    fn placed<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>>(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -492,7 +513,9 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.run(cx, Hook::Placed, at);
     }
 
-    fn neighbour_changed<W: StepWorld<ProbeKinds>>(
+    fn neighbour_changed<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -512,7 +535,7 @@ impl BlockBehaviour<ProbeKinds> for ProbeBehaviour {
         self.nesting.fetch_sub(1, Ordering::Relaxed);
     }
 
-    fn update_shape<W: StepWorld<ProbeKinds>>(
+    fn update_shape<W: StepBlocks + StepSchedule<ProbeKinds>>(
         &self,
         _cx: &mut W,
         at: BlockPos,

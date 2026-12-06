@@ -4,7 +4,10 @@ use crate::cx::{Cx, bump};
 use crate::message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 use crate::output::{BlockWrite, Destroyed};
 use crate::scalar::GameTick;
-use crate::step_world::StepWorld;
+use crate::step_blocks::StepBlocks;
+use crate::step_schedule::StepSchedule;
+use crate::step_updates::StepUpdates;
+use crate::step_writes::StepWrites;
 use crate::{BlockUpdateFlags, SimulationVolume};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_volume::{Access, Kinds, SectionBlocks, TickUrgency, Unavailable};
@@ -12,21 +15,25 @@ use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use Direction::{Down, East, North, South, Up, West};
 
-impl<K, V, F, B> StepWorld<K> for Cx<'_, K, V, F, B>
+impl<K, V, F, B> StepBlocks for Cx<'_, K, V, F, B>
 where
     K: Kinds,
     V: SimulationVolume,
     F: BlockFacts<K>,
     B: BlockBehaviour<K>,
 {
-    fn now(&self) -> GameTick {
-        self.now
-    }
-
     fn state(&mut self, pos: BlockPos) -> Result<BlockStateId, Unavailable> {
         self.state(pos)
     }
+}
 
+impl<K, V, F, B> StepWrites for Cx<'_, K, V, F, B>
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+{
     fn set(
         &mut self,
         pos: BlockPos,
@@ -35,6 +42,18 @@ where
         limit: u16,
     ) -> bool {
         self.set(pos, state, flags, limit)
+    }
+}
+
+impl<K, V, F, B> StepSchedule<K> for Cx<'_, K, V, F, B>
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+{
+    fn now(&self) -> GameTick {
+        self.now
     }
 
     fn schedule_block_tick(
@@ -68,7 +87,15 @@ where
     fn will_tick_this_tick(&self, pos: BlockPos, block: K::Block) -> bool {
         self.will_tick_this_tick(pos, block)
     }
+}
 
+impl<K, V, F, B> StepUpdates<K> for Cx<'_, K, V, F, B>
+where
+    K: Kinds,
+    V: SimulationVolume,
+    F: BlockFacts<K>,
+    B: BlockBehaviour<K>,
+{
     fn update_neighbours(&mut self, pos: BlockPos, source: K::Block, skip: Option<Direction>) {
         self.offer(UpdateRequest::Around {
             source: pos,

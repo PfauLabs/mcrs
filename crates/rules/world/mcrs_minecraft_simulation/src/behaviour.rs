@@ -1,6 +1,9 @@
 use crate::footprints::Footprints;
 use crate::random_tick_table::RandomTicks;
-use crate::step_world::StepWorld;
+use crate::step_blocks::StepBlocks;
+use crate::step_schedule::StepSchedule;
+use crate::step_updates::StepUpdates;
+use crate::step_writes::StepWrites;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::Kinds;
@@ -31,9 +34,15 @@ pub trait BlockFacts<K: Kinds> {
 }
 
 pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
-    fn block_tick<W: StepWorld<K>>(&self, _world: &mut W, _at: BlockPos, _state: BlockStateId) {}
+    fn block_tick<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
+        &self,
+        _world: &mut W,
+        _at: BlockPos,
+        _state: BlockStateId,
+    ) {
+    }
 
-    fn fluid_tick<W: StepWorld<K>>(
+    fn fluid_tick<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -50,7 +59,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         Footprints::DEFAULT
     }
 
-    fn random_tick<W: StepWorld<K>>(
+    fn random_tick<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -59,7 +68,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn fluid_random_tick<W: StepWorld<K>>(
+    fn fluid_random_tick<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -69,7 +78,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn precipitation<W: StepWorld<K>>(
+    fn precipitation<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _x: i32,
@@ -78,7 +87,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn block_event<W: StepWorld<K>>(
+    fn block_event<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -89,7 +98,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
         false
     }
 
-    fn removed<W: StepWorld<K>>(
+    fn removed<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -98,7 +107,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn placed<W: StepWorld<K>>(
+    fn placed<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -108,7 +117,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn neighbour_changed<W: StepWorld<K>>(
+    fn neighbour_changed<W: StepBlocks + StepWrites + StepSchedule<K> + StepUpdates<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,
@@ -118,7 +127,7 @@ pub trait BlockBehaviour<K: Kinds>: Sync + Sized {
     ) {
     }
 
-    fn update_shape<W: StepWorld<K>>(
+    fn update_shape<W: StepBlocks + StepSchedule<K>>(
         &self,
         _world: &mut W,
         _at: BlockPos,

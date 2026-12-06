@@ -20,7 +20,9 @@ use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::Id;
-use mcrs_minecraft_simulation::{BlockBehaviour, ChainLimit, KernelConfig, StepWorld};
+use mcrs_minecraft_simulation::{
+    BlockBehaviour, ChainLimit, KernelConfig, StepBlocks, StepSchedule,
+};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 pub struct VanillaBlocksPlugin {
@@ -57,7 +59,7 @@ pub struct VanillaBlocks {
 }
 
 impl BlockBehaviour<WorldKinds> for VanillaBlocks {
-    fn update_shape<W: StepWorld<WorldKinds>>(
+    fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
         &self,
         cx: &mut W,
         at: BlockPos,

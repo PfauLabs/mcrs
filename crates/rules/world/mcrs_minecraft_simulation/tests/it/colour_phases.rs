@@ -5,8 +5,8 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockShard, BlockUpdateFlags, BlockWrite, Env, Footprints, GameTick,
     KernelConfig, PartitionKind, RandomHit, RandomPicks, RandomTickTable, RandomTicks,
-    SemanticOrder, Serial, ShardId, Spread, StepOutput, StepWorld, StreamSeed, TileRun,
-    TileScratch, block_tile, random_step,
+    SemanticOrder, Serial, ShardId, Spread, StepBlocks, StepOutput, StepSchedule, StepUpdates,
+    StepWrites, StreamSeed, TileRun, TileScratch, block_tile, random_step,
 };
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -33,7 +33,9 @@ impl BlockBehaviour<ProbeKinds> for Spreading {
         }
     }
 
-    fn random_tick<W: StepWorld<ProbeKinds>>(
+    fn random_tick<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,

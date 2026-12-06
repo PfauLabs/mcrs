@@ -47,7 +47,10 @@ use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, Serverbo
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::Id;
-use mcrs_minecraft_simulation::{BlockBehaviour, BlockUpdateFlags, RandomTicks, StepWorld};
+use mcrs_minecraft_simulation::{
+    BlockBehaviour, BlockUpdateFlags, RandomTicks, StepBlocks, StepSchedule, StepUpdates,
+    StepWrites,
+};
 use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
@@ -600,13 +603,20 @@ impl Relay {
 }
 
 impl BlockBehaviour<WorldKinds> for Relay {
-    fn block_tick<W: StepWorld<WorldKinds>>(&self, cx: &mut W, at: BlockPos, state: BlockStateId) {
+    fn block_tick<
+        W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+    >(
+        &self,
+        cx: &mut W,
+        at: BlockPos,
+        state: BlockStateId,
+    ) {
         if state == self.unlit || state == self.slow {
             cx.set(at, self.lit, BlockUpdateFlags::ALL, 512);
         }
     }
 
-    fn placed<W: StepWorld<WorldKinds>>(
+    fn placed<W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>>(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -620,7 +630,9 @@ impl BlockBehaviour<WorldKinds> for Relay {
         }
     }
 
-    fn neighbour_changed<W: StepWorld<WorldKinds>>(
+    fn neighbour_changed<
+        W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -990,7 +1002,9 @@ mod exhaustive {
     }
 
     impl BlockBehaviour<WorldKinds> for Chime {
-        fn placed<W: StepWorld<WorldKinds>>(
+        fn placed<
+            W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+        >(
             &self,
             cx: &mut W,
             at: BlockPos,
@@ -1004,7 +1018,9 @@ mod exhaustive {
             }
         }
 
-        fn block_event<W: StepWorld<WorldKinds>>(
+        fn block_event<
+            W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+        >(
             &self,
             _cx: &mut W,
             _at: BlockPos,
@@ -1127,7 +1143,9 @@ mod exhaustive {
             }
         }
 
-        fn random_tick<W: StepWorld<WorldKinds>>(
+        fn random_tick<
+            W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+        >(
             &self,
             cx: &mut W,
             at: BlockPos,
@@ -1203,7 +1221,7 @@ mod exhaustive {
     }
 
     impl BlockBehaviour<WorldKinds> for Fragile {
-        fn update_shape<W: StepWorld<WorldKinds>>(
+        fn update_shape<W: StepBlocks + StepSchedule<WorldKinds>>(
             &self,
             _cx: &mut W,
             _at: BlockPos,
@@ -1474,7 +1492,9 @@ mod exhaustive {
     }
 
     impl BlockBehaviour<WorldKinds> for Echo {
-        fn placed<W: StepWorld<WorldKinds>>(
+        fn placed<
+            W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+        >(
             &self,
             cx: &mut W,
             at: BlockPos,
@@ -1487,7 +1507,9 @@ mod exhaustive {
             }
         }
 
-        fn block_event<W: StepWorld<WorldKinds>>(
+        fn block_event<
+            W: StepBlocks + StepWrites + StepSchedule<WorldKinds> + StepUpdates<WorldKinds>,
+        >(
             &self,
             cx: &mut W,
             _at: BlockPos,

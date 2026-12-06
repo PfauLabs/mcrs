@@ -31,8 +31,9 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_region_disk::CorpusBlockStates;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, BlockShard, Env, Footprints, GameTick, KernelConfig, PartitionKind,
-    RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, ShardId, Spread, StepOutput,
-    StepWorld, StreamSeed, TileRun, TileScratch, random_step,
+    RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, ShardId, Spread, StepBlocks,
+    StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun, TileScratch,
+    random_step,
 };
 use mcrs_minecraft_volume::Kinds;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -225,7 +226,7 @@ impl BlockBehaviour<Bench> for Reads<'_> {
         reach(self.rows, state)
     }
 
-    fn random_tick<W: StepWorld<Bench>>(
+    fn random_tick<W: StepBlocks + StepWrites + StepSchedule<Bench> + StepUpdates<Bench>>(
         &self,
         cx: &mut W,
         at: BlockPos,

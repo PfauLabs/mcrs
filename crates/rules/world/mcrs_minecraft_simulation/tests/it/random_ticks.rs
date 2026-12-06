@@ -3,7 +3,8 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockShard, BlockUpdateFlags, Env, Footprints, GameTick, KernelConfig,
     PartitionKind, RandomPicks, RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId,
-    StepOutput, StepWorld, StreamSeed, TileRun, TileScratch, random_step,
+    StepBlocks, StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun,
+    TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{BlockVolume, BlockVolumeMut, SectionBlocksMut};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
@@ -27,7 +28,9 @@ impl BlockBehaviour<ProbeKinds> for Picks {
         }
     }
 
-    fn random_tick<W: StepWorld<ProbeKinds>>(
+    fn random_tick<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -254,7 +257,9 @@ struct Rain {
 }
 
 impl BlockBehaviour<ProbeKinds> for Rain {
-    fn precipitation<W: StepWorld<ProbeKinds>>(
+    fn precipitation<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         _cx: &mut W,
         x: i32,

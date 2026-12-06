@@ -6,8 +6,8 @@ use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, BlockWrite, Env,
     Footprints, GameTick, KernelConfig, PartitionKind, Phase, PhaseInput, RandomPicks,
-    RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, Spread, StepAt, StepOutput,
-    StepWorld, StreamSeed, TileRun, TileScratch, step,
+    RandomTickTable, RandomTicks, SemanticOrder, Serial, ShardId, Spread, StepAt, StepBlocks,
+    StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed, TileRun, TileScratch, step,
 };
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks, TickUrgency};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
@@ -150,7 +150,9 @@ impl BlockBehaviour<ProbeKinds> for Rules {
             .map_or(Footprints::DEFAULT, |rule| rule.reach)
     }
 
-    fn random_tick<W: StepWorld<ProbeKinds>>(
+    fn random_tick<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         cx: &mut W,
         at: BlockPos,
@@ -162,7 +164,9 @@ impl BlockBehaviour<ProbeKinds> for Rules {
         }
     }
 
-    fn block_event<W: StepWorld<ProbeKinds>>(
+    fn block_event<
+        W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>,
+    >(
         &self,
         _cx: &mut W,
         _at: BlockPos,
@@ -176,7 +180,9 @@ impl BlockBehaviour<ProbeKinds> for Rules {
 
 struct Kernel<'c, W>(&'c mut W);
 
-impl<W: StepWorld<ProbeKinds>> Effects for Kernel<'_, W> {
+impl<W: StepBlocks + StepWrites + StepSchedule<ProbeKinds> + StepUpdates<ProbeKinds>> Effects
+    for Kernel<'_, W>
+{
     fn read(&mut self, pos: BlockPos) -> Option<BlockStateId> {
         self.0.state(pos).ok()
     }

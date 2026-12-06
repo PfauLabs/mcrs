@@ -10,7 +10,8 @@ use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockFacts, BlockShard, Env, Footprints, GameTick, KernelConfig, PartitionKind,
     RandomPicks, RandomTickTable, RandomTicks, SectionProperties, SemanticOrder, Serial, ShardId,
-    SimulatedSections, StepOutput, StepWorld, StreamSeed, TileRun, TileScratch, random_step,
+    SimulatedSections, StepBlocks, StepOutput, StepSchedule, StepUpdates, StepWrites, StreamSeed,
+    TileRun, TileScratch, random_step,
 };
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PalettedSection, PalettedSectionMut,
@@ -82,7 +83,7 @@ struct Counted {
 }
 
 impl BlockBehaviour<Bench> for Counted {
-    fn random_tick<W: StepWorld<Bench>>(
+    fn random_tick<W: StepBlocks + StepWrites + StepSchedule<Bench> + StepUpdates<Bench>>(
         &self,
         cx: &mut W,
         at: BlockPos,
