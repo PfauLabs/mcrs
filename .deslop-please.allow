@@ -5,7 +5,6 @@ field-leak mcrs_minecraft_loot_condition::condition_baker::ConditionBaker::longe
 field-leak mcrs_minecraft_loot_table::work_stack::WorkStack::count
 field-leak mcrs_minecraft_protocol::decode::PacketDecoder::threshold
 field-leak mcrs_minecraft_protocol::encode::PacketEncoder::threshold
-long-file crates/data/worldgen/mcrs_minecraft_worldgen_builtin/src/structure/village_savanna.rs
 long-file crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/piece.rs
 module-cycle mcrs_minecraft_engine_columns::advance_production,mcrs_minecraft_engine_columns::cold_columns,mcrs_minecraft_engine_columns::column_asks,mcrs_minecraft_engine_columns::column_production,mcrs_minecraft_engine_columns::column_store,mcrs_minecraft_engine_columns::column_store_mail,mcrs_minecraft_engine_columns::column_streams,mcrs_minecraft_engine_columns::stored_columns_landing,mcrs_minecraft_engine_columns::wanted_column
 module-cycle mcrs_minecraft_game_registries::dimension,mcrs_minecraft_game_registries::worldgen
@@ -14,8 +13,6 @@ module-cycle mcrs_minecraft_loot_table::baker,mcrs_minecraft_loot_table::modifie
 module-cycle mcrs_minecraft_loot_table::loot_scratch,mcrs_minecraft_loot_table::modifier,mcrs_minecraft_loot_table::set_attribute,mcrs_minecraft_loot_table::table
 module-cycle mcrs_minecraft_loot_table::loot_table_file,mcrs_minecraft_loot_table::modifier_file
 module-cycle mcrs_minecraft_vanilla_worldgen::generation_dispatch,mcrs_minecraft_vanilla_worldgen::generation_stage
-module-cycle mcrs_minecraft_worldgen_carver::canyon,mcrs_minecraft_worldgen_carver::modern,mcrs_minecraft_worldgen_carver::target,mcrs_minecraft_worldgen_carver::tunnel
-module-cycle mcrs_minecraft_worldgen_feature_place::huge_mushroom,mcrs_minecraft_worldgen_feature_place::patch,mcrs_minecraft_worldgen_feature_place::simple_block,mcrs_minecraft_worldgen_feature_place::tables
 module-cycle mcrs_minecraft_worldgen_structure::hardcoded,mcrs_minecraft_worldgen_structure::jigsaw,mcrs_minecraft_worldgen_structure::orient,mcrs_minecraft_worldgen_structure::piece,mcrs_minecraft_worldgen_structure::site
 shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
