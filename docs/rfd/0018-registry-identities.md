@@ -10,11 +10,13 @@ never `Registered`. The generated key files move to key crates, as RFD 14, deter
 Read this RFD before you add a data registry, change the owner table of the key generator, or
 split a crate that owns a registry value.
 
-The maintainer has made no determination on this RFD. Section "Determination" lists the
-determinations of RFD 14 and RFD 16 that bind it. The owner delegated the seven open questions to
-the coordinator. Section "Settled questions" gives each answer. The text marks each other
-detail as "proposed". The author read the facts on the branch `deslop` at commit `ac73fb02f`. No
-build and no test ran.
+The maintainer has made one determination on this RFD: the name table of a static registry
+with no ordinal reader. Section "Determination" gives it, and lists the
+determinations of RFD 14 and RFD 16 that bind this RFD. The owner delegated the seven open
+questions to the coordinator. Section "Settled questions" gives each answer. The text marks
+each other detail as "proposed". The author read the facts on the branch `deslop` at commit
+`ac73fb02f`. No build and no test ran for the proposal. The pull request of determination 1 ran
+the checks of the workspace.
 
 ## Problem
 
@@ -116,8 +118,8 @@ this check is `item` for `decorated_pot_pattern`, which names the type in a macr
 
 ## Determination
 
-The maintainer has made no determination on this RFD. These determinations of other RFDs bind
-it. The answers of section "Settled questions" follow from them.
+These determinations of other RFDs bind this RFD. The answers of section "Settled questions"
+follow from them.
 
 - RFD 14, determination 8: the meaning test reads the full normal dependency tree.
 - RFD 14, determination 10: generated key files live in `<domain>_key` crates, and
@@ -130,6 +132,40 @@ it. The answers of section "Settled questions" follow from them.
   the lower part alone.
 - RFD 16, determination 2: the key generator writes the empty registry identities into
   `registry_keys.rs`.
+
+The maintainer has made one determination on this RFD.
+
+1. **A static registry with no ordinal reader has no key enum.** An ordinal reader is production
+   code that needs the protocol id of an entry at compile time: it encodes the enum, matches on
+   it, or indexes a dense table by it. The identity of a registry with no such reader is an empty
+   enum in `registry_keys.rs`. The catalog lists the registry as `Names::Reported`. The load reads
+   its names from `assets/mcrs/reports/registries.json`, in the order of the protocol ids. The
+   owner row has the value type `Reported`. The generator writes a `ResourceKey` constant only
+   for a name prefix that has a reader, and the table `NAMED_ENTRIES` of the generator lists
+   these prefixes. `minecraft:sound_event` is the first such registry, and the only one today.
+
+The reasons for determination 1:
+
+- **The entry list is data.** The list of `minecraft:sound_event` has more than 2000 names. It
+  comes from the game report. `AGENTS.md` says that data which ships as JSON is read from the
+  asset. As a key enum, the list was one source file above the length limit of the lint, and the
+  owner allows no exception to the lint.
+- **No ordinal reader exists.** The built-in biome data names only music and ambient sound
+  events, and it writes each one as text. Each other production site holds `Id<SoundEvent>`, and the load makes that id
+  from a name. No packet encodes the enum.
+- **One source stays.** The registry has no enum, so no discriminant can disagree with the
+  report. The load refuses a report with a protocol id that is outside the entry count or used
+  twice.
+- **The wire does not change.** The names keep the order of the protocol ids. The registry
+  keeps its place in the catalog. Thus each network id is equal to the id before the change.
+
+The cost of determination 1: the load reads and parses a second report file, and the client
+binary holds that report (about 550 KB).
+
+Determination 1 does not apply to `minecraft:item` or `minecraft:block`. Production code matches
+on these enums and encodes them, so each one has ordinal readers. The file `item_keys.rs` has
+1689 lines today. It meets the length limit after about 310 more entries. That case needs its
+own decision.
 
 Each other detail of this RFD is proposed.
 
@@ -201,7 +237,7 @@ gets one key crate. A domain that is over the count is cut along pair witnesses.
 | `mcrs_minecraft_entity_data_key` | `entity` | 12 | 14 | `item`, `predicate` |
 | `mcrs_minecraft_worldgen_key` | `biome`; two identities of `dimension` and `entity` | 5 | 7 | `block_predicate`, `predicate` |
 | `mcrs_minecraft_dimension_key` | `dimension` | 3 | 5 | `protocol_game`, `region_disk`, `model`, `item` |
-| `mcrs_minecraft_sound_key` | `sound` | 1 | 3 | `block` |
+| `mcrs_minecraft_sound_key` | `sound` | 1 | 3 | `block`; `worldgen_builtin` for the sound event keys |
 | `mcrs_minecraft_decorated_pot_pattern_key` | `decorated_pot_pattern` | 0 | 2 | `item` |
 | `mcrs_minecraft_item_component_key` | `item` | 8 | 10 | the catalog only |
 | `mcrs_minecraft_enchantment_key` | `enchantment`; one identity of `item` | 6 | 8 | the catalog only |
@@ -308,7 +344,9 @@ identity that the files name.
 Question: can the load read the names of the static registries from a generated report, so that
 `mcrs_minecraft_registry_catalog` ends?
 
-Proposed: no. The catalog stays, and it reads key crates only.
+Proposed: no, with the one exception of determination 1. The catalog stays, and it reads key
+crates only. A registry that the catalog lists as `Names::Reported` has no key enum, so the
+first reason below does not apply to it: the report is its one source.
 
 - **One source.** The discriminant of a key enum is the protocol id, and `ENTRIES` has the same
   order. The catalog reads `ENTRIES`, so the names and the enums agree by construction. A report
@@ -426,7 +464,13 @@ because `AGENTS.md` allows no test that reads source text.
   again, and the compiler then accepts the old model. One way to do one thing.
 - **A new name for each identity and the old name for the value.** Each id site then changes its
   type name, not only its import. The id sites are the larger set.
-- **The static names from a report at load.** See section "The static name table".
+- **The static names of each registry from a report at load.** See section "The static name
+  table". Determination 1 takes this option only for a registry with no ordinal reader.
+- **A key enum of sound events in more than one file.** One enum is one macro call, so a cut
+  needs more than one enum. The registry has no boundary for such a cut. A cut by the first
+  part of the name gives two types for one registry.
+- **The list of sound events behind a feature that is off by default.** The lint then does not
+  read the file. That is an exception to the lint with another name.
 - **The variant files inside the variant crate.** `protocol_game` then builds the spawn data. See
   section "The variant files".
 - **A finer cut of the entity keys now.** It has no pair witness today.
@@ -460,7 +504,10 @@ it.
    Until then, only its dependency changes, from `entity` to `mob_effect_key`. An unread item
    goes, by determination 13.
 7. **The feature `registry` of `mcrs_minecraft_sound`.** The pull request that makes
-   `sound_key` decides it. An unread item goes, by determination 13.
+   `sound_key` decides it. An unread item goes, by determination 13. That pull request keeps the
+   feature: it gates the dependency of the value crate on `mcrs_minecraft_registries`. The
+   feature does not hide the list of sound events, because determination 1 removes that list
+   from the source.
 
 ## What would reopen this
 
@@ -469,6 +516,10 @@ it.
   key crate of that row merges into its neighbour, or its files stay in the value crate.
 - The catalog ends, or the names of the static registries move into it. Then the nine key crates
   of settled question 1 have no reader, and their files go back or go away.
+- Production code needs the protocol id of a sound event at compile time. Then
+  `minecraft:sound_event` has an ordinal reader, and determination 1 no longer covers it.
+- A consumer must build the static registries with no report file. Then the names of a
+  `Reported` registry need a compiled form that is not one long source file.
 - Code needs a value of an identity that this RFD removes. Then the registry gets a value type
   and a `Marker` row.
 - A new snapshot adds a registry to `entity_data_key` and its key file has a reader. The crate
