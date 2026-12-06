@@ -1,6 +1,5 @@
 use crate::dimension_view::DimensionView;
 use crate::entity_view::EntityView;
-use crate::execute_view::saved_data;
 use crate::mob_view::MobView;
 use crate::scale_text::scale_text;
 use crate::select::{DeadPlayers, SelectionBuffers, select};
@@ -8,6 +7,7 @@ use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::DoubleArgument;
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, NbtPathArgument, NbtPathValue, VanillaArgument,
@@ -321,4 +321,14 @@ fn result_of(value: &NbtTag) -> i32 {
 
 fn floor_to_int(value: f64) -> i32 {
     value.floor() as i32
+}
+
+pub(crate) fn saved_data(
+    entry: &GeneratedBlockEntity,
+) -> Result<NbtCompound, mcrs_minecraft_nbt::Error> {
+    let mut compound = mcrs_minecraft_nbt::to_nbt_compound(entry)?;
+    if compound.get("components").is_none() {
+        compound.put_component("components", NbtCompound::new());
+    }
+    Ok(compound)
 }

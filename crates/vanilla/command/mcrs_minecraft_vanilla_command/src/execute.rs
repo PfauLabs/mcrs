@@ -1,20 +1,24 @@
-use crate::dimension_view::unloaded;
+use crate::data::saved_data;
+use crate::dimension_view::{DimensionView, unloaded};
 use crate::entity_view::EntityView;
-use crate::execute_view::{ExecuteView, Outcome};
-use crate::select::SelectionBuffers;
-use crate::set::VanillaCommands;
+use crate::select::{DeadPlayers, SelectionBuffers, select};
+use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
+use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
-use mcrs_minecraft_command_argument::{DimensionArgument, EntityAnchorArgument, HeightmapArgument};
+use mcrs_minecraft_command_argument::{
+    DimensionArgument, EntityAnchorArgument, HeightmapArgument, ResourceOrTag,
+};
 use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
 };
 use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, CommandTargets, Feedback,
-    Modified, ModifyResult, SourceState,
+    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, CommandTargets,
+    DimensionEntry, Feedback, Modified, ModifyResult, SourceState,
 };
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
@@ -107,6 +111,155 @@ impl ExecuteCommand {
             Polarity::Unless => &self.unless,
         }
     }
+}
+
+#[derive(SystemParam)]
+pub(crate) struct ExecuteView<'w, 's> {
+    pub(crate) context: VanillaContext<'w, 's>,
+    pub(crate) dimension: DimensionView<'w, 's>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Outcome {
+    Boolean(bool),
+    Count(i32),
+}
+
+impl ExecuteView<'_, '_> {
+    pub(crate) fn fork(
+        &self,
+        call: &Call<Branch, ExecuteCommand>,
+        targets: ArgumentHandle<EntityArgument>,
+        found: &mut SelectionBuffers,
+        output: &mut CommandOutput,
+        each: impl Fn(&SourceState, EntityView<'_>) -> SourceState,
+    ) -> ModifyResult {
+        found.with(|out| {
+            select(
+                &self.context,
+                &call.invocation,
+                targets,
+                DeadPlayers::Select,
+                out,
+            )?;
+            for target in out.iter() {
+                output.fork(each(&call.invocation.source, target));
+            }
+            Ok(Modified::Forked)
+        })
+    }
+
+    pub(crate) fn condition(
+        &self,
+        call: &Call<Branch, ExecuteCommand>,
+        test: Test,
+        polarity: Polarity,
+        found: &mut SelectionBuffers,
+    ) -> Result<Outcome, CommandFailure> {
+        let args = call.command.condition(polarity);
+        let context = &self.context;
+        let source = context.source(&call.invocation)?;
+        match test {
+            Test::Entity => found.with(|out| {
+                select(
+                    context,
+                    &call.invocation,
+                    args.entities,
+                    DeadPlayers::Select,
+                    out,
+                )?;
+                Ok(Outcome::Count(i32::try_from(out.len()).unwrap_or(i32::MAX)))
+            }),
+            Test::Dimension => {
+                let named = dimension(context, call, args.dimension)?;
+                Ok(Outcome::Boolean(
+                    named.label == call.invocation.source.dimension,
+                ))
+            }
+            Test::Loaded => {
+                let position = context.arg(&call.invocation, args.loaded)?.position(
+                    source.position,
+                    source.anchor_position(),
+                    source.look(),
+                );
+                let [x, _, z] = mcrs_minecraft_command_coordinate::block_floor(position);
+                Ok(Outcome::Boolean(self.dimension.loaded(x, z)))
+            }
+            Test::Block => {
+                let position = context.arg(&call.invocation, args.block_pos)?.position(
+                    source.position,
+                    source.anchor_position(),
+                    source.look(),
+                );
+                let pos = mcrs_minecraft_command_coordinate::block_floor(position);
+                self.dimension.readable(pos)?;
+                let predicate = context.arg(&call.invocation, args.block)?;
+                let state = self.dimension.block_state(pos).ok_or_else(unloaded)?;
+                let owner = context.lookup().blocks().and_then(|blocks| {
+                    let index = blocks.0.block_index(state)?;
+                    Some((index, blocks.0.entry(index)?))
+                });
+                let Some((index, entry)) = owner else {
+                    return Ok(Outcome::Boolean(false));
+                };
+                let name = entry.identifier.as_str();
+                let in_subject = match predicate.subject {
+                    ResourceOrTag::Entry(id) => id == name,
+                    ResourceOrTag::Tag(tag) => {
+                        let id = u16::try_from(index.index()).ok();
+                        context
+                            .lookup()
+                            .registry_lookup()
+                            .tag_members(BLOCK.location(), tag)
+                            .is_some_and(|members| id.is_some_and(|id| members.contains(&id)))
+                    }
+                };
+                let passes = in_subject
+                    && predicate.test(entry, state)
+                    && predicate.test_data(|| {
+                        let entry = self.dimension.block_entity(pos)?;
+                        saved_data(entry).ok()
+                    });
+                Ok(Outcome::Boolean(passes))
+            }
+        }
+    }
+
+    pub(crate) fn move_to(
+        &self,
+        call: &Call<Branch, ExecuteCommand>,
+        state: SourceState,
+    ) -> ModifyResult {
+        let to = dimension(&self.context, call, call.command.dimension)?;
+        let targets = self.context.targets();
+        let from = targets
+            .dimension_labelled(state.dimension)
+            .ok_or_else(CommandFailure::failed)?;
+        if to.label == from.label {
+            return Ok(Modified::One(state));
+        }
+        let scale = from.coordinate_scale / to.coordinate_scale;
+        Ok(Modified::One(SourceState {
+            dimension: to.label,
+            position: DVec3::new(
+                state.position.x * scale,
+                state.position.y,
+                state.position.z * scale,
+            ),
+            ..state
+        }))
+    }
+}
+
+fn dimension<'a>(
+    context: &'a VanillaContext,
+    call: &Call<Branch, ExecuteCommand>,
+    arg: ArgumentHandle<DimensionArgument>,
+) -> Result<&'a DimensionEntry, CommandFailure> {
+    let id = context.arg(&call.invocation, arg)?;
+    context.targets().dimension_named(id).ok_or_else(|| {
+        CommandFailure::translate("argument.dimension.invalid", vec![id.to_string().into()])
+    })
 }
 
 fn conditions(
