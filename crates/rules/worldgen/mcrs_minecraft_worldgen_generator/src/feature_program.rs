@@ -440,8 +440,9 @@ fn compile_structures(
                         .map_err(|error| error.within(&structure.id))?,
                 ))),
                 StructureKind::RuinedPortal { setups, .. } => {
-                    let features_cannot_replace =
-                        block_tag(mcrs_minecraft_block::block_tag_keys::FEATURES_CANNOT_REPLACE);
+                    let features_cannot_replace = block_tag(
+                        mcrs_minecraft_block_key::block_tag_keys::FEATURES_CANNOT_REPLACE,
+                    );
                     Some(CompiledStructure::RuinedPortal(Box::new(
                         RuinedPortalBlocks::compile(
                             setups,

@@ -9,7 +9,7 @@ use mcrs_voxel::BlockPos;
 
 use crate::canvas::{ChestStates, PieceCanvas};
 use crate::{block_mask, state};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
 pub struct BuriedTreasureBlocks {

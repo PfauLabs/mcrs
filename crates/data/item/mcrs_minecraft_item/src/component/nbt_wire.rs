@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::codec::is_default;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceKeyBuf;

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
-use mcrs_minecraft_block::block_keys::Block;
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_voxel::{BlockPos, ColumnPos};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

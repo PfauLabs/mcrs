@@ -11,7 +11,7 @@ use super::placement::IntOr;
 use super::placement::{PlacementModifier, VerticalDirection};
 use super::rule_test::RuleTest;
 use super::tree::TreeConfig;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;

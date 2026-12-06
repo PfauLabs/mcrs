@@ -7,9 +7,9 @@ use mcrs_minecraft_block::definition::schema::{NoteBlockInstrument, PropertyValu
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockSoundSets, BlockStateData, BlockStateFlags, LoadReport,
 };
-use mcrs_minecraft_block::fluid_keys::Fluid;
 use mcrs_minecraft_block::material::PushReaction;
 use mcrs_minecraft_block::material::map::MapColor;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_engine_registries::load_block_definitions;
 use mcrs_minecraft_game_registries::registry_load::test_registries;

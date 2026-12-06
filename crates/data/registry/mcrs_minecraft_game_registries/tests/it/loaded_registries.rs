@@ -4,7 +4,7 @@ use std::path::Path;
 
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment::Timeline;

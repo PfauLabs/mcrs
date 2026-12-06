@@ -2,10 +2,10 @@ use bevy_asset::AssetServer;
 use bevy_asset::io::AssetSourceId;
 use bevy_platform::time::Instant;
 use mcrs_minecraft_assets::asset::{CorpusReadError, read_json_corpus};
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, CORPUS_DIRECTORY, LoadError, LoadReport, build_block_definitions,
 };
+use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]

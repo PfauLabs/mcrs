@@ -11,6 +11,7 @@ pub const OWN_LISTS: &[&str] = &[
 ];
 
 pub const KEY_CRATES: &[&str] = &[
+    "mcrs_minecraft_block_key",
     "mcrs_minecraft_decorated_pot_pattern_key",
     "mcrs_minecraft_enchantment_key",
     "mcrs_minecraft_entity_data_key",
@@ -22,6 +23,7 @@ pub const KEY_CRATES: &[&str] = &[
     "mcrs_minecraft_menu_key",
     "mcrs_minecraft_mob_effect_key",
     "mcrs_minecraft_recipe_key",
+    "mcrs_minecraft_sound_key",
 ];
 
 pub const OWNERS: &[Owner] = &[
@@ -75,14 +77,14 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:sound_event",
-        krate: "mcrs_minecraft_sound",
+        krate: "mcrs_minecraft_sound_key",
         value: ValueType::Enum("SoundEvent"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:block_sound_set",
-        krate: "mcrs_minecraft_sound",
-        value: ValueType::Defined("crate::BlockSoundSet"),
+        krate: "mcrs_minecraft_sound_key",
+        value: ValueType::Marker("BlockSoundSet"),
         constants: Constants::None,
     },
     Owner {
@@ -105,8 +107,8 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:block_transformer",
-        krate: "mcrs_minecraft_block_transformer",
-        value: ValueType::Defined("crate::BlockTransformer"),
+        krate: "mcrs_minecraft_block_key",
+        value: ValueType::Marker("BlockTransformer"),
         constants: Constants::None,
     },
     Owner {
@@ -243,8 +245,8 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/block_state_provider",
-        krate: "mcrs_minecraft_block_predicate",
-        value: ValueType::Defined("crate::provider::DirectBlockStateProvider"),
+        krate: "mcrs_minecraft_block_key",
+        value: ValueType::Marker("DirectBlockStateProvider"),
         constants: Constants::None,
     },
     Owner {
@@ -399,13 +401,13 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:block_predicate_type",
-        krate: "mcrs_minecraft_block_predicate",
+        krate: "mcrs_minecraft_block_key",
         value: ValueType::Enum("BlockPredicateType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:worldgen/block_state_provider_type",
-        krate: "mcrs_minecraft_block_predicate",
+        krate: "mcrs_minecraft_block_key",
         value: ValueType::Enum("BlockStateProviderType"),
         constants: Constants::Keys,
     },
@@ -657,19 +659,19 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:block",
-        krate: "mcrs_minecraft_block",
+        krate: "mcrs_minecraft_block_key",
         value: ValueType::Enum("Block"),
         constants: Constants::Both,
     },
     Owner {
         registry: "minecraft:fluid",
-        krate: "mcrs_minecraft_block",
+        krate: "mcrs_minecraft_block_key",
         value: ValueType::Enum("Fluid"),
         constants: Constants::Both,
     },
     Owner {
         registry: "minecraft:block_entity_type",
-        krate: "mcrs_minecraft_block",
+        krate: "mcrs_minecraft_block_key",
         value: ValueType::Enum("BlockEntityType"),
         constants: Constants::Keys,
     },

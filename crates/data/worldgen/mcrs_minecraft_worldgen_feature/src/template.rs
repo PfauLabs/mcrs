@@ -11,8 +11,8 @@ use mcrs_minecraft_nbt::{Nbt, from_bytes_unnamed};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use serde::{Deserialize, Serialize};
 
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_entity::{EMPTY_LABEL, Joint};
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::{Mirror, Rotation, VERSION};
 use mcrs_minecraft_entity::villager::VillagerData;
 

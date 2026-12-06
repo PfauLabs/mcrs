@@ -1,11 +1,11 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_biome::Biome;
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
 };
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;

@@ -6,8 +6,8 @@ use crate::set::VanillaContext;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_command_graph::ArgumentHandle;
-use mcrs_minecraft_block::registry_keys::BLOCK;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command_argument::{DimensionArgument, ResourceOrTag};
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_engine::{

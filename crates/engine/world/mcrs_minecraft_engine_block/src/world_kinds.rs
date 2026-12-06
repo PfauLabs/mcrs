@@ -1,7 +1,7 @@
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_simulation::BlockFacts;

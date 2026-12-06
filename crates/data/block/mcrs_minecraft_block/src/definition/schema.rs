@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 pub use super::placement_filter::{PlacementCondition, PlacementFilter, PlacementRule, Support};
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
-use mcrs_minecraft_sound::BlockSoundSet;
+use mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
 use mcrs_minecraft_value_provider::IntProvider;
 
 #[derive(Debug, Deserialize)]
@@ -194,7 +194,7 @@ pub struct RedstoneConductivity {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FluidStateDef {
-    pub fluid: crate::fluid_keys::Fluid,
+    pub fluid: mcrs_minecraft_block_key::fluid_keys::Fluid,
     pub level: u8,
     pub source: bool,
 }

@@ -270,8 +270,8 @@ mod tests {
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use std::borrow::Cow;
 
-    use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_block_entity::SignUpdate;
+    use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_chunk::section::Biomes;
     use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
     use mcrs_minecraft_protocol::{Decode, VarInt};

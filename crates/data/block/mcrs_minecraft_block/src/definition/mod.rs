@@ -16,13 +16,13 @@ use self::schema::{
     NoteBlockInstrument, PlacementFilter, PropertyValue, Sticky,
 };
 use self::state_condition::{ConditionError, StateCondition, StateInputs};
-use crate::block_keys::Block;
-use crate::fluid_keys::Fluid;
 use crate::material::PushReaction;
 use crate::material::map::MapColor;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
-use mcrs_minecraft_sound::BlockSoundSet;
+use mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_molang::ScalarVm;
 use mcrs_voxel::BlockStateId;

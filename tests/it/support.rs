@@ -4,7 +4,7 @@ use bevy_asset::{AssetApp, AssetPlugin};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::columns::Columns;

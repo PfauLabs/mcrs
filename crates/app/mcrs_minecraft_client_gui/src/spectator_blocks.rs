@@ -178,8 +178,8 @@ fn state_role(entry: &BlockEntry, state: BlockStateId, role: BlockRole) -> Spect
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_block::block_keys::Block;
     use mcrs_minecraft_block::definition::build_block_definitions;
+    use mcrs_minecraft_block_key::block_keys::Block;
 
     use super::*;
 

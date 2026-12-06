@@ -1,9 +1,9 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::build_block_definitions;
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_falling_block::ConcretePairsFile;
 use mcrs_minecraft_falling_block::ConcreteTable;
 use mcrs_minecraft_falling_block::FallingBlockTable;

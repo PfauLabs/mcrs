@@ -7,7 +7,7 @@ pub mod dimension_type_keys;
 #[rustfmt::skip]
 pub mod registry_keys;
 
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 pub use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_registries::IdSet;
 use mcrs_minecraft_resource::Id;

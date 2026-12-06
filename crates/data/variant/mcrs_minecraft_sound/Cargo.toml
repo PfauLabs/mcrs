@@ -15,9 +15,10 @@ workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_registries = { workspace = true, optional = true }
+mcrs_minecraft_sound_key = { workspace = true, optional = true }
 mcrs_minecraft_wire.workspace = true
 serde = { workspace = true, features = ["derive"] }
 
 [features]
 default = []
-registry = ["dep:mcrs_minecraft_registries"]
+registry = ["dep:mcrs_minecraft_registries", "dep:mcrs_minecraft_sound_key"]

@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_feature::template::{
 use super::data::{BlockData, chest, compound, layered};
 use super::rules::{self, Settle, World};
 use super::{BlueprintError, Cell, Fields, Pos, Turn, state};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 pub struct Canvas {
     size: Pos,

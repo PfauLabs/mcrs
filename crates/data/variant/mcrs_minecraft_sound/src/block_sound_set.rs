@@ -2,9 +2,14 @@ use std::ops::RangeInclusive;
 
 use mcrs_minecraft_core::codec::Validate;
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
+use mcrs_minecraft_resource::RegistryValue;
 use serde::{Deserialize, Serialize};
 
 use crate::Sound;
+
+impl RegistryValue for BlockSoundSet {
+    type Registry = mcrs_minecraft_sound_key::registry_keys::BlockSoundSet;
+}
 
 mcrs_minecraft_core::validated!(BlockSoundSet<Named>);
 

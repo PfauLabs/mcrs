@@ -1,4 +1,4 @@
-mcrs_minecraft_registries::static_registry! {
+mcrs_minecraft_static_registry::static_registry! {
     pub enum BlockStateProviderType;
     CopyProperties = "minecraft:copy_properties",
     DualNoise = "minecraft:dual_noise",

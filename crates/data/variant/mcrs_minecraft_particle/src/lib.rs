@@ -9,7 +9,7 @@ mod wire;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_core::codec::{PositiveInt, float_value, int_value};
 use mcrs_minecraft_item::Template;

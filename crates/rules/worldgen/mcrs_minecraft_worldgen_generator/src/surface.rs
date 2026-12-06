@@ -51,13 +51,13 @@ pub struct SurfaceStates {
 
 impl SurfaceStates {
     pub fn new(blocks: &BlockDefinitions) -> Self {
-        let state = |block: Id<mcrs_minecraft_block::block_keys::Block>| -> VoxelId {
+        let state = |block: Id<mcrs_minecraft_block_key::block_keys::Block>| -> VoxelId {
             blocks.default_state_of(block).number().into()
         };
         Self {
-            snow_block: state(mcrs_minecraft_block::block_keys::Block::SnowBlock.id()),
-            packed_ice: state(mcrs_minecraft_block::block_keys::Block::PackedIce.id()),
-            dirt: state(mcrs_minecraft_block::block_keys::Block::Dirt.id()),
+            snow_block: state(mcrs_minecraft_block_key::block_keys::Block::SnowBlock.id()),
+            packed_ice: state(mcrs_minecraft_block_key::block_keys::Block::PackedIce.id()),
+            dirt: state(mcrs_minecraft_block_key::block_keys::Block::Dirt.id()),
         }
     }
 }

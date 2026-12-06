@@ -5,7 +5,7 @@ use mcrs_minecraft_worldgen_structure::piece::JungleTemplePiece;
 
 use crate::canvas::{ChestStates, PieceCanvas};
 use crate::{Oriented, block_mask};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
 pub struct JungleTempleBlocks {

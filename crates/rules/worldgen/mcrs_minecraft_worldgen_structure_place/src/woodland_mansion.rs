@@ -14,7 +14,7 @@ use mcrs_voxel::BlockPos;
 
 use crate::canvas::ChestStates;
 use crate::{ignore_blocks, place_positional, state};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone)]
 pub struct WoodlandMansionBlocks {

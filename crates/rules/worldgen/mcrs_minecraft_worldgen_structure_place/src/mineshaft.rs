@@ -19,7 +19,7 @@ use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::canvas::{PieceCanvas, replaceable_by_structures};
 use crate::{Oriented, block_mask, state};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 const MAX_PILLAR_HEIGHT: i32 = 20;
 const MAX_CHAIN_HEIGHT: i32 = 50;
@@ -85,7 +85,7 @@ impl MineshaftBlocks {
         let oriented = |block: Block, properties: &[(&str, &str)]| {
             Oriented::named(world, blocks, block, properties)
         };
-        let unstable = mcrs_minecraft_block::block_tag_keys::UNSTABLE_BOTTOM_CENTER
+        let unstable = mcrs_minecraft_block_key::block_tag_keys::UNSTABLE_BOTTOM_CENTER
             .location()
             .to_buf();
         let unstable = states_of(blocks, StateQuery::BlockTag(&unstable))?;

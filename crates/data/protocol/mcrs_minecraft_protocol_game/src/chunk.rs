@@ -3,7 +3,7 @@ use crate::section::{
     block_direct_bits,
 };
 use bitfield_struct::bitfield;
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::{
     PalettedContainer, RemapError, SectionKind, VoxelId, any_entry_past, first_entry_past,
     pack_from, packed_len, remap_into, unpack_into,

@@ -32,7 +32,7 @@ impl Sample for Instrument {
             Instrument(Ref::Id(entry("ponder_goat_horn"))),
             Instrument(Ref::Inline(Arc::new(InstrumentValue {
                 sound_event: Ref::Id(
-                    mcrs_minecraft_sound::sound_event_keys::SoundEvent::EntityItemBreak.id(),
+                    mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id(),
                 ),
                 use_duration: 7.0,
                 range: 256.0,

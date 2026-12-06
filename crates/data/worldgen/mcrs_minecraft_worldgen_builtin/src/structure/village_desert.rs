@@ -1475,7 +1475,7 @@ mod data {
     pub const CAMEL_ENTITY: Fields = &[("id", Tag::String(mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Camel.as_static_str()))];
 }
 use data::*;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 templates! {
     "desert" Desert;

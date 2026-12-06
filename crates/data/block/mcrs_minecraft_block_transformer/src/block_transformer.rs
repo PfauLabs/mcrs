@@ -4,7 +4,7 @@ use mcrs_minecraft_core::codec::{
     self, NonNegativeInt, Validate, default_true, is_default, is_true,
 };
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_sound::Sound;
 use serde::{Deserialize, Serialize};
 
@@ -12,6 +12,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(remote = "Self", transparent)]
 pub struct BlockTransformer<M: Refs = Resolved>(pub Vec<BlockTransformData<M>>);
+
+impl RegistryValue for BlockTransformer {
+    type Registry = mcrs_minecraft_block_key::registry_keys::BlockTransformer;
+}
 
 mcrs_minecraft_core::validated!(BlockTransformer<Named>);
 

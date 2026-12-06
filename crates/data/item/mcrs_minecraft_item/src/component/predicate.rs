@@ -1,7 +1,7 @@
 use std::fmt;
 
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 pub use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
 use mcrs_minecraft_core::codec::unique_entries;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;

@@ -33,6 +33,7 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_value_provider.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_sound_key.workspace = true
 mcrs_minecraft_registry_catalog.workspace = true
 mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_biome_file.workspace = true
@@ -49,6 +50,7 @@ mcrs_minecraft_decorated_pot_pattern.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_environment.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_registries.workspace = true

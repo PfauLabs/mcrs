@@ -1,8 +1,8 @@
-use mcrs_minecraft_block::block_keys::Block;
-use mcrs_minecraft_block::block_tag_keys;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_block_key::block_tag_keys;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_physics::PathType;
 use mcrs_minecraft_registries::Tags;

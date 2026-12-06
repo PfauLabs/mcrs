@@ -42,7 +42,7 @@ use crate::generator::RunScratch;
 use crate::structures::place::place_element;
 use crate::tests::corpus_state_of;
 use crate::tests::{biome_registry, blocks, build_program_with, corpus, corpus_features, one_step};
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_worldgen_structure::frozen::{ElementId, FrozenElement};
 
 const MAGIC: &[u8; 8] = b"MCTMPLP2";

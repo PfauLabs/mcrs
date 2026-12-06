@@ -1,8 +1,8 @@
 use std::hash::Hash;
 
 use bevy::math::IVec3;
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_entity::{SignTexts, SignUpdate};
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer, SectionKind};
 use mcrs_minecraft_protocol_game::chunk::{ChunkData, ChunkDataBlockEntity, LightChunk, LightData};

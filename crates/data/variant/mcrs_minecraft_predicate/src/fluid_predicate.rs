@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::definition::FluidState;
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use serde::{Deserialize, Deserializer};

@@ -25,9 +25,9 @@ use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, tra
 use mcrs_voxel::BlockPos;
 
 use crate::entity::GeneratedEntity;
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 fn direction_named(name: &str) -> Option<Direction> {
     Direction::all().into_iter().find(|d| d.name() == name)
@@ -561,9 +561,9 @@ fn compile_processor(
                     blocks,
                     &[Block::StoneBricks, Block::Stone, Block::ChiseledStoneBricks],
                 )?,
-                stairs: tag(mcrs_minecraft_block::block_tag_keys::STAIRS)?,
-                slabs: tag(mcrs_minecraft_block::block_tag_keys::SLABS)?,
-                walls: tag(mcrs_minecraft_block::block_tag_keys::WALLS)?,
+                stairs: tag(mcrs_minecraft_block_key::block_tag_keys::STAIRS)?,
+                slabs: tag(mcrs_minecraft_block_key::block_tag_keys::SLABS)?,
+                walls: tag(mcrs_minecraft_block_key::block_tag_keys::WALLS)?,
                 obsidian: block_mask(blocks, &[Block::Obsidian])?,
                 cracked_stone_bricks: state(blocks, Block::CrackedStoneBricks, &[])?,
                 mossy_stone_bricks: state(blocks, Block::MossyStoneBricks, &[])?,

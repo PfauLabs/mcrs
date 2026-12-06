@@ -5,7 +5,7 @@ use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{StringSpan, SyntaxError};
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
-use mcrs_minecraft_block::registry_keys::BLOCK;
+use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{Source, SpannedIdentifier, read_identifier};
 use mcrs_minecraft_command_argument::ResourceOrTag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;

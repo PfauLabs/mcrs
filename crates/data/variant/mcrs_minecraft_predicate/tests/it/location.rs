@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item::component::predicate::BlockPredicate;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::{

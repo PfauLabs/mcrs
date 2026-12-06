@@ -17,6 +17,7 @@ mcrs_voxel.workspace = true
 bevy_ecs = { workspace = true, optional = true }
 bitflags = "2.10.0"
 mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_chunk.workspace = true
 mcrs_minecraft_registries.workspace = true
 

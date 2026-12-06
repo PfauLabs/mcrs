@@ -69,6 +69,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_block`: Block and fluid definitions, block tags and map colours
 - `mcrs_minecraft_block_entity`: Block entities in the typed shape the save, the chunk packet and the anvil reader share
+- `mcrs_minecraft_block_key`: The keys of the block, fluid and block entity registries and of their tags
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
 - `mcrs_minecraft_block_transformer`: The block transformer registry value and its keys
 
@@ -126,6 +127,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_registry_load`: The data pack input of the registries builder: routes pack files to registries and resolves tag files
 - `mcrs_minecraft_registry_receive`: The network input of the registries builder: the registry data and tags that a server sends
 
+### sound
+
+- `mcrs_minecraft_sound`: Sound events
+- `mcrs_minecraft_sound_key`: The keys of the sound event registry and the block sound set registry
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen_builtin`: The worldgen registry entries the game and the beta preset define, built by code
@@ -170,7 +176,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
-- `mcrs_minecraft_sound`: Sound events
 - `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_structure_piece`: The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries

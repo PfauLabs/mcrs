@@ -153,7 +153,7 @@ use std::sync::Arc;
 
 use mcrs_minecraft_biome::{Biome, TemperatureModifier};
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Registry, Resolve, Resolver, Tags};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;

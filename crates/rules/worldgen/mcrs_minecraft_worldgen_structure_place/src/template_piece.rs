@@ -17,7 +17,7 @@ use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, ShipwreckPiece};
 use mcrs_voxel::BlockPos;
 
 use crate::{block_mask, ignore_blocks, place_positional, state};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 pub fn ignore_structure_and_air(
     blocks: &impl BlockResolver,

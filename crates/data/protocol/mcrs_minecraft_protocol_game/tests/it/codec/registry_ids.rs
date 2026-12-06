@@ -88,7 +88,7 @@ fn encoded(packet: &impl Encode) -> Vec<u8> {
 #[test]
 fn a_static_registry_number_past_its_table_does_not_decode() {
     use glam::DVec3;
-    use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
+    use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_protocol_game::chunk::ChunkDataBlockEntity;

@@ -118,17 +118,17 @@ sample_registries_table! {
     mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT => "enchantment" ["sharpness", "unbreaking"] [];
     mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE => "damage_type" ["in_fire", "lava"]
         [("is_fire" => ["in_fire", "lava"]), ("bypasses_shield" => ["lava"])];
-    mcrs_minecraft_block::registry_keys::BLOCK => "block" ["stone", "dirt"]
+    mcrs_minecraft_block_key::registry_keys::BLOCK => "block" ["stone", "dirt"]
         [("mineable/pickaxe" => ["stone"]), ("logs" => ["dirt"])];
     mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE => "entity_type" ["zombie", "pig", "skeleton", "player"]
         [("skeletons" => ["skeleton"])];
-    mcrs_minecraft_block::registry_keys::BLOCK_ENTITY_TYPE => "block_entity_type" ["chest", "sign"] [];
+    mcrs_minecraft_block_key::registry_keys::BLOCK_ENTITY_TYPE => "block_entity_type" ["chest", "sign"] [];
     mcrs_minecraft_potion::registry_keys::POTION => "potion" numbered mcrs_minecraft_potion::potion_keys::Potion::ENTRIES ["water", "swiftness", "healing"] [];
     mcrs_minecraft_attribute_key::registry_keys::ATTRIBUTE => "attribute"
         numbered mcrs_minecraft_attribute_key::attribute_keys::Attribute::ENTRIES ["armor", "attack_damage"] [];
     mcrs_minecraft_banner_pattern::registry_keys::BANNER_PATTERN => "banner_pattern" ["globe", "creeper"]
         [("pattern_item/globe" => ["globe"])];
-    mcrs_minecraft_block_transformer::registry_keys::BLOCK_TRANSFORMER => "block_transformer" ["axe", "shovel"] [];
+    mcrs_minecraft_block_key::registry_keys::BLOCK_TRANSFORMER => "block_transformer" ["axe", "shovel"] [];
     mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_TYPE => "villager_type" ["plains", "desert"] [];
     mcrs_minecraft_entity_data_key::registry_keys::WOLF_VARIANT => "wolf_variant" ["pale", "ashen"] [];
     mcrs_minecraft_entity_data_key::registry_keys::WOLF_SOUND_VARIANT => "wolf_sound_variant" ["classic", "big"] [];
@@ -151,12 +151,12 @@ sample_registries_table! {
 }
 
 fn build_sample_registries() -> SampleRegistries {
-    let sounds = mcrs_minecraft_sound::sound_event_keys::SoundEvent::ENTRIES
+    let sounds = mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::ENTRIES
         .iter()
         .map(|&name| name.into())
         .collect();
     build_listed_registries(SampleRegistries::default()).with(
-        mcrs_minecraft_sound::registry_keys::SOUND_EVENT,
+        mcrs_minecraft_sound_key::registry_keys::SOUND_EVENT,
         sounds,
         &[],
     )

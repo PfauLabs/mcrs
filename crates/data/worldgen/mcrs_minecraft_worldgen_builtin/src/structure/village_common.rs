@@ -9,9 +9,10 @@ fn animals(c: &mut Canvas, floor: &str, kind: Fields, animals: &[([f64; 3], [i32
 }
 
 pub fn well_bottom(c: &mut Canvas) {
-    let cobblestone = block(mcrs_minecraft_block::block_keys::Block::Cobblestone.as_static_str());
+    let cobblestone =
+        block(mcrs_minecraft_block_key::block_keys::Block::Cobblestone.as_static_str());
     let water = block("minecraft:water[level=0]");
-    let jigsaw = settled(mcrs_minecraft_block::block_keys::Block::Jigsaw.as_static_str());
+    let jigsaw = settled(mcrs_minecraft_block_key::block_keys::Block::Jigsaw.as_static_str());
     c.solid(&cobblestone, [0, 0, 0], [3, 2, 3]);
     c.solid(&water, [1, 1, 1], [2, 2, 2]);
     c.place(&jigsaw, 3, 2, 0);
@@ -20,7 +21,7 @@ pub fn well_bottom(c: &mut Canvas) {
         [3, 2, 0],
         "minecraft:bottom",
         "minecraft:village/common/well_bottoms",
-        mcrs_minecraft_block::block_keys::Block::Cobblestone.as_static_str(),
+        mcrs_minecraft_block_key::block_keys::Block::Cobblestone.as_static_str(),
     );
 }
 
@@ -295,7 +296,7 @@ pub const TEMPLATES: &[Entry] = &[
         |c| {
             animals(
                 c,
-                mcrs_minecraft_block::block_keys::Block::HayBlock.as_static_str(),
+                mcrs_minecraft_block_key::block_keys::Block::HayBlock.as_static_str(),
                 HORSE_MOB,
                 &[([0.3232421875, 1.0, 0.6767578125], [0, 1, 0], HORSE_ENTITY_6)],
             );

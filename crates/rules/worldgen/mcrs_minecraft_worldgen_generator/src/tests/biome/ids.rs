@@ -1,7 +1,7 @@
 use crate::SurfaceIds;
 use crate::ids::{FillIds, require_id};
 use crate::tests::corpus_biomes;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_game_registries::registry_load::{registries_declaring, test_registries};
 use mcrs_minecraft_registries::{Declaration, Diagnostics, Registries};
 use mcrs_minecraft_resource::Registered;

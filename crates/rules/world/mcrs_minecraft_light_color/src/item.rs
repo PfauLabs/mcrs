@@ -4,8 +4,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
-use mcrs_minecraft_block::fluid_keys::Fluid;
-use mcrs_minecraft_block::fluid_tag_keys::WATER;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::fluid_tag_keys::WATER;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_item::ItemDefinitions;
 use mcrs_minecraft_item_key::item_keys::Item;

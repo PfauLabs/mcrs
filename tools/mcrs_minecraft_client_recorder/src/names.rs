@@ -2,9 +2,9 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::Context;
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::build_block_definitions;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_voxel::BlockStateId;
 
 pub(crate) struct Names {

@@ -1,5 +1,5 @@
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};

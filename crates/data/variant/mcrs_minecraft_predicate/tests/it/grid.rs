@@ -2,7 +2,7 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::{BlockDefinitions, FluidState};
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_game_registries::registry_load::test_registries;

@@ -1,5 +1,5 @@
 use crate::density::{CELL_4, CELL_8, HEIGHT_128};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};

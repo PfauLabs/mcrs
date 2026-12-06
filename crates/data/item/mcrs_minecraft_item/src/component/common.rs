@@ -26,7 +26,7 @@ pub use mcrs_minecraft_core::codec::{
 };
 
 use crate::wire::ordinal_enum_wire;
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 pub use mcrs_minecraft_block_predicate::state_properties::ValueMatcher;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_wire::nested;

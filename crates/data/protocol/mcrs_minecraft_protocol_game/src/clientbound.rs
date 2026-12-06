@@ -15,7 +15,7 @@ use crate::recipe::{RecipeBookEntry, RecipeBookSettings, RecipePropertySet, Sele
 use crate::text::RawText;
 use crate::{ColumnPos, LpVec3, PositionFlags};
 use glam::DVec3;
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_command_tree::CommandNode;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;

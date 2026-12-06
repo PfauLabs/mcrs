@@ -3,7 +3,7 @@ extern crate std;
 use std::sync::LazyLock;
 
 use glam::DVec3;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_game_registries::registry_load::test_registries;

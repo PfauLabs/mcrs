@@ -22,7 +22,7 @@ use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
 use mcrs_voxel::BlockPos;
 
 use crate::{place_positional, state};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 const INTEGRITIES: [f32; 4] = [0.9, 0.8, 0.7, 0.5];
 

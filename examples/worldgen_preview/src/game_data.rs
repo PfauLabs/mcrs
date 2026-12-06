@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{self, Blocks, CORPUS_DIRECTORY};
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{
     DirectoryPacks, Level, PackContent, PackFiles, PackSource, PackStack, REPOSITORY_PACKS,
     RootPacks,

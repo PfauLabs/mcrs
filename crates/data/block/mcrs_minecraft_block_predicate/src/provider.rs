@@ -14,7 +14,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::block_state::{BlockState, serialize_stated};
 use crate::predicate::BlockPredicate;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 mcrs_minecraft_noise::bounded_float! {
     UnitFloat as f32 in [0.0, 1.0];
@@ -115,8 +115,11 @@ impl<T: Serialize> Serialize for Holder<T> {
     }
 }
 
-pub type BlockStateProvider<M = Resolved> =
-    Ref<M, DirectBlockStateProvider, DirectBlockStateProvider<M>>;
+pub type BlockStateProvider<M = Resolved> = Ref<
+    M,
+    mcrs_minecraft_block_key::registry_keys::DirectBlockStateProvider,
+    DirectBlockStateProvider<M>,
+>;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -126,8 +129,12 @@ pub enum DirectBlockStateProvider<M: Refs = Resolved> {
     Typed(TypedBlockStateProvider<M>),
 }
 
+impl RegistryValue for DirectBlockStateProvider {
+    type Registry = mcrs_minecraft_block_key::registry_keys::DirectBlockStateProvider;
+}
+
 #[registry_value]
-#[dispatch(registry = crate::block_state_provider_type_keys::BlockStateProviderType)]
+#[dispatch(registry = mcrs_minecraft_block_key::block_state_provider_type_keys::BlockStateProviderType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum TypedBlockStateProvider<M: Refs = Resolved> {

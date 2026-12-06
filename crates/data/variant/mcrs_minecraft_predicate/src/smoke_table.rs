@@ -1,8 +1,8 @@
 use fixedbitset::FixedBitSet;
 use glam::Vec3;
-use mcrs_minecraft_block::block_tag_keys::CAMPFIRES;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
+use mcrs_minecraft_block_key::block_tag_keys::CAMPFIRES;
 use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::{BlockPos, BlockStateId};
@@ -28,7 +28,7 @@ impl SmokeTable {
         definitions: &BlockDefinitions,
     ) -> Result<Self, PredicateIssue> {
         let tags = registries
-            .tags::<mcrs_minecraft_block::block_keys::Block>()
+            .tags::<mcrs_minecraft_block_key::block_keys::Block>()
             .ok_or(PredicateIssue::UnloadedBlockTags)?;
         let campfires = tags.id(CAMPFIRES);
         let lit_campfires = definitions

@@ -1,5 +1,5 @@
 use mcrs_minecraft_biome::Biome;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_registries::IdSet;

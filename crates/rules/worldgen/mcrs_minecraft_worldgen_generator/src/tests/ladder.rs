@@ -162,7 +162,7 @@ pub fn fill_context(consumer: Consumer) -> Dimension {
                     &blocks().0,
                     block_tags().members(
                         block_tags()
-                            .id(mcrs_minecraft_block::block_tag_keys::UNCARVABLE)
+                            .id(mcrs_minecraft_block_key::block_tag_keys::UNCARVABLE)
                             .expect("the corpus holds the uncarvable tag"),
                     ),
                 )),

@@ -88,7 +88,7 @@ impl<'de> Deserialize<'de> for StatePropertiesPredicate {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_block::fluid_keys::Fluid;
+    use mcrs_minecraft_block_key::fluid_keys::Fluid;
 
     fn water(level: u8, source: bool) -> FluidState {
         FluidState {

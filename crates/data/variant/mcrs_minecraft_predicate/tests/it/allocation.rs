@@ -3,7 +3,7 @@ use std::cell::Cell;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::FluidState;
-use mcrs_minecraft_block::fluid_keys::Fluid;
+use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Enchantments;

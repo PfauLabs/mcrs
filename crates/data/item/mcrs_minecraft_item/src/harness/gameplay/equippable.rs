@@ -4,7 +4,7 @@ use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, STRING_ID};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::SoundEventValue;
-use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
+use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use std::sync::Arc;
 
 impl Sample for Equippable {

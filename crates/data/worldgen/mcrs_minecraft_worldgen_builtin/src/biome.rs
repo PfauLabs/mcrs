@@ -15,7 +15,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::attribute_id::*;
 use mcrs_minecraft_environment::{MobSpawnSettings, Operation};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf};
-use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
+use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use mcrs_minecraft_value_provider::IntProvider;
 use serde::Serialize;
 

@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_sound_key"
+description = "The keys of the sound event registry and the block sound set registry"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_static_registry = { workspace = true, features = ["std"] }

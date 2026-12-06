@@ -12,7 +12,7 @@ use mcrs_voxel::BlockPos;
 
 use crate::template_piece::seed_container_loot;
 use crate::{ignore_blocks, place_positional};
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Debug)]
 pub struct EndCityChains {

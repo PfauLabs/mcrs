@@ -7,8 +7,8 @@ use crate::harness::{Sample, list_set, one_set, tag_set};
 use mcrs_minecraft_core::codec;
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
 use mcrs_minecraft_sound::{Sound, SoundEventValue};
+use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use std::sync::Arc;
 
 impl Sample for BlocksAttacks {

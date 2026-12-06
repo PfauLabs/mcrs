@@ -1,4 +1,4 @@
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::NameLookup;

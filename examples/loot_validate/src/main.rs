@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::Context;
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{self, BlockDefinitions, CORPUS_DIRECTORY};
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource};
 use mcrs_minecraft_game_registries::packs::DATAPACK_REPORT;
 use mcrs_minecraft_game_registries::registries::declarations;

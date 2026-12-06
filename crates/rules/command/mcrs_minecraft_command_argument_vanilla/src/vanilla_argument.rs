@@ -12,7 +12,7 @@ use mcrs_command_reader::{
     StringArgument,
 };
 use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
-use mcrs_minecraft_block::registry_keys::BLOCK;
+use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::{PermissionCheck, Source, WireArgument};
 use mcrs_minecraft_command_argument::PlayerNameArgument;
 use mcrs_minecraft_command_argument::{

@@ -8,10 +8,10 @@ use std::fs;
 use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{
     Blocks, CORPUS_DIRECTORY as BLOCK_CORPUS, build_block_definitions,
 };
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item::definition::CORPUS_DIRECTORY as ITEM_CORPUS;
 

@@ -2,7 +2,7 @@ use anyhow::Context;
 use mcrs_minecraft_protocol::packets::table::row_of;
 use mcrs_minecraft_protocol::{Decode, VarInt};
 use mcrs_minecraft_protocol_game::table::game_clientbound;
-use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
+use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use serde::{Deserialize, Serialize};
 
 const ROW: i32 = match row_of(game_clientbound::NAMES, "sound") {

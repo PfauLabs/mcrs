@@ -10,8 +10,8 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
 use bevy_ecs::system::{Local, Res, ResMut, SystemParam};
 use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension::Dimension as DimensionKey;
 use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
 use mcrs_minecraft_engine_world::game_pause::GamePause;
@@ -859,7 +859,7 @@ fn cell_write(request: &BlockSetRequest) -> CellBlockWrite {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_block::block_keys::Block;
+    use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_simulation::{PositionedTick, SubTick, TickKey};
     use mcrs_minecraft_volume::TickUrgency;
     use mcrs_voxel::BlockPos;

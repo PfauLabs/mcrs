@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block::definition::{BlockDefinitions, build_block_definitions};
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::{BlockSupport, SupportIssue};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_game_registries::registry_load::test_registries;

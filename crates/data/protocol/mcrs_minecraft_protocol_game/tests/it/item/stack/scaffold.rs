@@ -1,6 +1,6 @@
 use crate::common::encoded;
 use crate::item::harness::WireCodec;
-use mcrs_minecraft_block::block_keys::Block;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::codec::Bounded;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::ComponentType;
@@ -323,7 +323,7 @@ fn a_one_entry_holder_set_is_the_bare_entry() {
 
 #[test]
 fn a_direct_holder_set_encodes_from_a_registry_without_tags() {
-    use mcrs_minecraft_sound::sound_event_keys::SoundEvent;
+    use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 
     assert!(
         registries()
@@ -456,7 +456,7 @@ fn identifiers_read_with_the_default_namespace_everywhere() {
     let sound: mcrs_minecraft_sound::Sound<Resolved> = read_json(r#""entity.item.break""#).unwrap();
     assert_eq!(
         sound,
-        Ref::Id(mcrs_minecraft_sound::sound_event_keys::SoundEvent::EntityItemBreak.id())
+        Ref::Id(mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id())
     );
     let logs: IdSet<Block> = read_json("\"#logs\"").unwrap();
     assert_eq!(logs, tag_set("logs"));

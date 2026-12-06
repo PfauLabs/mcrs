@@ -4,7 +4,7 @@ use crate::pair_list::entries;
 use mcrs_command_reader::{Reader, StringValue};
 use mcrs_command_syntax::{SuggestionBuilder, SuggestionText, starts_with_ignore_case};
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
-use mcrs_minecraft_block::registry_keys::BLOCK;
+use mcrs_minecraft_block_key::registry_keys::BLOCK;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
 use mcrs_minecraft_resource::ResourceLocation;

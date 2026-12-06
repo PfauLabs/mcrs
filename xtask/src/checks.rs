@@ -59,7 +59,7 @@ const NO_STD_PACKAGES: [&str; 26] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 168] = [
+const NO_BEVY_PACKAGES: [&str; 170] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -81,6 +81,7 @@ const NO_BEVY_PACKAGES: [&str; 168] = [
     "mcrs_minecraft_block",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_block_entity",
+    "mcrs_minecraft_block_key",
     "mcrs_minecraft_block_predicate",
     "mcrs_minecraft_block_transformer",
     "mcrs_minecraft_brain",
@@ -194,6 +195,7 @@ const NO_BEVY_PACKAGES: [&str; 168] = [
     "mcrs_minecraft_skin_textures",
     "mcrs_minecraft_snbt",
     "mcrs_minecraft_sound",
+    "mcrs_minecraft_sound_key",
     "mcrs_minecraft_static_registry",
     "mcrs_minecraft_structure_piece",
     "mcrs_minecraft_swing",

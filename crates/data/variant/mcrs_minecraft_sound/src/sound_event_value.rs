@@ -9,7 +9,7 @@ use mcrs_minecraft_wire::{Decode, Encode};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "registry")]
-use crate::sound_event_keys;
+use mcrs_minecraft_sound_key::sound_event_keys;
 
 #[cfg(feature = "registry")]
 pub type Sound<M> = Ref<M, sound_event_keys::SoundEvent, SoundEventValue>;

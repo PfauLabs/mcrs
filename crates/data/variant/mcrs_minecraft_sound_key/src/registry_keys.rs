@@ -1,8 +1,10 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
 
-pub const BLOCK_SOUND_SET: RegistryKey<crate::BlockSoundSet> =
-    <crate::BlockSoundSet as Registered>::REGISTRY;
-impl Registered for crate::BlockSoundSet {
+pub enum BlockSoundSet {}
+
+pub const BLOCK_SOUND_SET: RegistryKey<crate::registry_keys::BlockSoundSet> =
+    <crate::registry_keys::BlockSoundSet as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::BlockSoundSet {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:block_sound_set"));
 }
 

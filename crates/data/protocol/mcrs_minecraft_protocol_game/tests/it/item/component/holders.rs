@@ -115,7 +115,7 @@ fn reference_only_kinds_still_carry_the_entry_inline_on_the_wire() {
         "jukebox_playable_direct",
         JukeboxPlayable(WireRef(Ref::Inline(Arc::new(JukeboxSong {
             sound_event: Ref::Id(
-                mcrs_minecraft_sound::sound_event_keys::SoundEvent::EntityItemBreak.id(),
+                mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id(),
             ),
             description: Text::text("Song"),
             length_in_seconds: 12.5,
