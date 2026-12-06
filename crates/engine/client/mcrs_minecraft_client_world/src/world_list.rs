@@ -2,6 +2,7 @@ use std::fmt;
 use std::io;
 
 use bevy::prelude::*;
+use mcrs_minecraft_game_registries::registry_keys;
 use mcrs_minecraft_game_registries::world_preset_tag_keys::NORMAL;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_registries::Registries;
@@ -29,7 +30,7 @@ impl WorldTypes {
     pub fn of(registries: &Registries) -> Self {
         let (Some(presets), Some(tags)) = (
             registries.registry::<WorldPreset>(),
-            registries.tags::<WorldPreset>(),
+            registries.tags::<registry_keys::WorldPreset>(),
         ) else {
             return Self::Ready(Vec::new());
         };

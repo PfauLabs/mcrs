@@ -189,6 +189,7 @@ mcrs_minecraft_trim = { path = "crates/data/variant/mcrs_minecraft_trim" }
 mcrs_minecraft_recipe = { path = "crates/data/item/mcrs_minecraft_recipe" }
 mcrs_minecraft_recipe_key = { path = "crates/data/item/mcrs_minecraft_recipe_key" }
 mcrs_minecraft_predicate = { path = "crates/data/variant/mcrs_minecraft_predicate" }
+mcrs_minecraft_predicate_key = { path = "crates/data/variant/mcrs_minecraft_predicate_key" }
 mcrs_minecraft_registry_catalog = { path = "crates/data/registry/mcrs_minecraft_registry_catalog" }
 mcrs_minecraft_sound = { path = "crates/data/variant/mcrs_minecraft_sound" }
 mcrs_minecraft_sound_key = { path = "crates/data/variant/mcrs_minecraft_sound_key" }
@@ -199,6 +200,7 @@ mcrs_minecraft_game_rule = { path = "crates/data/world/mcrs_minecraft_game_rule"
 mcrs_minecraft_game_rule_key = { path = "crates/data/world/mcrs_minecraft_game_rule_key" }
 mcrs_minecraft_block_predicate = { path = "crates/data/block/mcrs_minecraft_block_predicate" }
 mcrs_minecraft_particle = { path = "crates/data/variant/mcrs_minecraft_particle" }
+mcrs_minecraft_particle_key = { path = "crates/data/variant/mcrs_minecraft_particle_key" }
 mcrs_minecraft_enchantment = { path = "crates/data/item/mcrs_minecraft_enchantment" }
 mcrs_minecraft_enchantment_key = { path = "crates/data/item/mcrs_minecraft_enchantment_key" }
 mcrs_minecraft_biome_file = { path = "crates/data/worldgen/mcrs_minecraft_biome_file" }

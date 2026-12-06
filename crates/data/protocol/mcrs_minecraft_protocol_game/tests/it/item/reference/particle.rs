@@ -6,11 +6,11 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_core::codec::Bounded;
-use mcrs_minecraft_particle::particle_type_keys::ParticleType;
 use mcrs_minecraft_particle::{
     BlockParticle, BlockStateValue, ColorParticle, DustParticle, ItemParticle, ParticleOptions,
     ParticleScale, PositionSource, SpellParticle, TrailParticle, VibrationParticle,
 };
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundLevelParticles, ParticleRandomization};
 use mcrs_minecraft_protocol_game::item::{ArgbInt, ComponentPatch, RgbInt, Template};

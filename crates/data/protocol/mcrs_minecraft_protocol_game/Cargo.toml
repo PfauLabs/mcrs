@@ -48,6 +48,7 @@ mcrs_minecraft_dimension_key.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_particle_key.workspace = true
 anyhow.workspace = true
 bytes.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["test-support"] }

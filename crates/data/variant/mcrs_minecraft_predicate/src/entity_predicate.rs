@@ -20,10 +20,8 @@ use serde::{Deserialize, Deserializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, LivingTest};
 use crate::baked_location_predicate::BakedLocationPredicate;
-use crate::custom_stat_keys::CustomStat;
 use crate::distance_predicate::DistancePredicate;
 use crate::entity_flags_predicate::EntityFlagsPredicate;
-use crate::entity_sub_predicate_type_keys::EntitySubPredicateType;
 use crate::entity_tags_predicate::EntityTagsPredicate;
 use crate::equipment_predicate::EquipmentPredicate;
 use crate::id_bits::id_bits;
@@ -31,7 +29,9 @@ use crate::location_predicate::LocationPredicate;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_issue::PredicateIssue;
 use crate::slots_predicate::SlotsPredicate;
-use crate::stat_type_keys::StatType;
+use mcrs_minecraft_predicate_key::custom_stat_keys::CustomStat;
+use mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType;
+use mcrs_minecraft_predicate_key::stat_type_keys::StatType;
 
 const MAX_NESTED_ENTITY_PREDICATES: usize = 32;
 

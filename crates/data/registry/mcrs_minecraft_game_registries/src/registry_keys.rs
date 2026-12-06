@@ -1,20 +1,26 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, ResourceLocation, rl};
 
-pub const CHAT_TYPE: RegistryKey<crate::chat_type::ChatType> =
-    <crate::chat_type::ChatType as Registered>::REGISTRY;
-impl Registered for crate::chat_type::ChatType {
+pub enum ChatType {}
+
+pub const CHAT_TYPE: RegistryKey<crate::registry_keys::ChatType> =
+    <crate::registry_keys::ChatType as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::ChatType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:chat_type"));
 }
 
-pub const SULFUR_CUBE_ARCHETYPE: RegistryKey<crate::sulfur_cube_archetype::SulfurCubeArchetype> =
-    <crate::sulfur_cube_archetype::SulfurCubeArchetype as Registered>::REGISTRY;
-impl Registered for crate::sulfur_cube_archetype::SulfurCubeArchetype {
+pub enum SulfurCubeArchetype {}
+
+pub const SULFUR_CUBE_ARCHETYPE: RegistryKey<crate::registry_keys::SulfurCubeArchetype> =
+    <crate::registry_keys::SulfurCubeArchetype as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::SulfurCubeArchetype {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:sulfur_cube_archetype"));
 }
 
-pub const TEST_ENVIRONMENT: RegistryKey<crate::test_types::TestEnvironment> =
-    <crate::test_types::TestEnvironment as Registered>::REGISTRY;
-impl Registered for crate::test_types::TestEnvironment {
+pub enum TestEnvironment {}
+
+pub const TEST_ENVIRONMENT: RegistryKey<crate::registry_keys::TestEnvironment> =
+    <crate::registry_keys::TestEnvironment as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::TestEnvironment {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:test_environment"));
 }
 
@@ -24,9 +30,11 @@ impl Registered for crate::test_environment_definition_type_keys::TestEnvironmen
         RegistryKey::new(rl!("minecraft:test_environment_definition_type"));
 }
 
-pub const TEST_INSTANCE: RegistryKey<crate::test_types::TestInstance> =
-    <crate::test_types::TestInstance as Registered>::REGISTRY;
-impl Registered for crate::test_types::TestInstance {
+pub enum TestInstance {}
+
+pub const TEST_INSTANCE: RegistryKey<crate::registry_keys::TestInstance> =
+    <crate::registry_keys::TestInstance as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::TestInstance {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:test_instance"));
 }
 
@@ -36,9 +44,11 @@ impl Registered for crate::test_instance_type_keys::TestInstanceType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:test_instance_type"));
 }
 
-pub const WORLD_PRESET: RegistryKey<crate::worldgen::world_preset::WorldPreset> =
-    <crate::worldgen::world_preset::WorldPreset as Registered>::REGISTRY;
-impl Registered for crate::worldgen::world_preset::WorldPreset {
+pub enum WorldPreset {}
+
+pub const WORLD_PRESET: RegistryKey<crate::registry_keys::WorldPreset> =
+    <crate::registry_keys::WorldPreset as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::WorldPreset {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:worldgen/world_preset"));
 }
 

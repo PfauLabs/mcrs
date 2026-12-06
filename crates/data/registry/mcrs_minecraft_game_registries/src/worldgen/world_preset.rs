@@ -15,5 +15,5 @@ pub struct WorldPreset<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for WorldPreset {
-    type Registry = WorldPreset;
+    type Registry = crate::registry_keys::WorldPreset;
 }

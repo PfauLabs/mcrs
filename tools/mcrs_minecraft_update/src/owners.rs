@@ -26,6 +26,8 @@ pub const KEY_CRATES: &[&str] = &[
     "mcrs_minecraft_map_decoration",
     "mcrs_minecraft_menu_key",
     "mcrs_minecraft_mob_effect_key",
+    "mcrs_minecraft_particle_key",
+    "mcrs_minecraft_predicate_key",
     "mcrs_minecraft_recipe_key",
     "mcrs_minecraft_sound_key",
     "mcrs_minecraft_value_provider_key",
@@ -48,7 +50,7 @@ pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:banner_pattern",
         krate: "mcrs_minecraft_banner_pattern",
-        value: ValueType::Defined("crate::BannerPattern"),
+        value: ValueType::Marker("BannerPattern"),
         constants: Constants::None,
     },
     Owner {
@@ -198,31 +200,31 @@ pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:chat_type",
         krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::chat_type::ChatType"),
+        value: ValueType::Marker("ChatType"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:test_environment",
         krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::test_types::TestEnvironment"),
+        value: ValueType::Marker("TestEnvironment"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:test_instance",
         krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::test_types::TestInstance"),
+        value: ValueType::Marker("TestInstance"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:sulfur_cube_archetype",
         krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::sulfur_cube_archetype::SulfurCubeArchetype"),
+        value: ValueType::Marker("SulfurCubeArchetype"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:worldgen/world_preset",
         krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::worldgen::world_preset::WorldPreset"),
+        value: ValueType::Marker("WorldPreset"),
         constants: Constants::Both,
     },
     Owner {
@@ -611,13 +613,13 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:particle_type",
-        krate: "mcrs_minecraft_particle",
+        krate: "mcrs_minecraft_particle_key",
         value: ValueType::Enum("ParticleType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:position_source_type",
-        krate: "mcrs_minecraft_particle",
+        krate: "mcrs_minecraft_particle_key",
         value: ValueType::Enum("PositionSourceType"),
         constants: Constants::Keys,
     },
@@ -725,19 +727,19 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:entity_sub_predicate_type",
-        krate: "mcrs_minecraft_predicate",
+        krate: "mcrs_minecraft_predicate_key",
         value: ValueType::Enum("EntitySubPredicateType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:stat_type",
-        krate: "mcrs_minecraft_predicate",
+        krate: "mcrs_minecraft_predicate_key",
         value: ValueType::Enum("StatType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:custom_stat",
-        krate: "mcrs_minecraft_predicate",
+        krate: "mcrs_minecraft_predicate_key",
         value: ValueType::Enum("CustomStat"),
         constants: Constants::Keys,
     },

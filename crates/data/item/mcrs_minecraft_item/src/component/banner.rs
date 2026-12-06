@@ -18,7 +18,7 @@ use mcrs_minecraft_wire::{Decode, Encode};
 )]
 #[serde(deny_unknown_fields)]
 pub struct BannerLayer<M: Refs = Resolved> {
-    pub pattern: Ref<M, BannerPattern, BannerPattern>,
+    pub pattern: Ref<M, mcrs_minecraft_banner_pattern::registry_keys::BannerPattern, BannerPattern>,
     pub color: DyeColor,
 }
 

@@ -29,7 +29,7 @@ pub struct SulfurCubeArchetype<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for SulfurCubeArchetype {
-    type Registry = SulfurCubeArchetype;
+    type Registry = crate::registry_keys::SulfurCubeArchetype;
 }
 
 #[registry_value]

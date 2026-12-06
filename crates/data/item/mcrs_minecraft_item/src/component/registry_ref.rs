@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::registry_keys::BlockTransformer;
 use mcrs_minecraft_core::codec::{Bounded, NonNegativeInt, Validate, int_value};
@@ -365,7 +364,9 @@ checked_float! {
     Decode,
 )]
 #[serde(transparent)]
-pub struct ProvidesBannerPatterns<M: Refs = Resolved>(pub M::Set<BannerPattern>);
+pub struct ProvidesBannerPatterns<M: Refs = Resolved>(
+    pub M::Set<mcrs_minecraft_banner_pattern::registry_keys::BannerPattern>,
+);
 
 #[registry_value]
 #[derive(

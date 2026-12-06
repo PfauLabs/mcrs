@@ -10,7 +10,7 @@ pub struct BannerPattern {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for BannerPattern {
-    type Registry = BannerPattern;
+    type Registry = crate::registry_keys::BannerPattern;
 }
 
 #[cfg(feature = "registry")]

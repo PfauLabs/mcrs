@@ -128,6 +128,16 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack`: The saved, wire and hashed forms of an item stack and of each item component
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack
 
+### particle
+
+- `mcrs_minecraft_particle`: Particle types and their options as data packs and attributes write them
+- `mcrs_minecraft_particle_key`: The keys of the particle type and position source type registries
+
+### predicate
+
+- `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates
+- `mcrs_minecraft_predicate_key`: The keys of the entity sub-predicate type, stat type and custom stat registries
+
 ### recipe
 
 - `mcrs_minecraft_recipe`: The ingredient of a recipe
@@ -190,10 +200,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_model_file`: Block model files, block state files and the face bake of a resource pack, with no Bevy
 - `mcrs_minecraft_noise`: Perlin, simplex, normal and blended noise and the interval and grid types they sample over
 - `mcrs_minecraft_pack_file`: Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields
-- `mcrs_minecraft_particle`: Particle types and their options as data packs and attributes write them
 - `mcrs_minecraft_pose`: The pose of an entity with its wire codec, and the dimensions of a player in each pose
 - `mcrs_minecraft_potion`: The keys of the potion registry and of its tags, and the effects of each potion
-- `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates
 - `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file

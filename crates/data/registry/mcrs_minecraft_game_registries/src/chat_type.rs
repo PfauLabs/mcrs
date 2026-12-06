@@ -13,7 +13,7 @@ pub struct ChatType<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for ChatType {
-    type Registry = ChatType;
+    type Registry = crate::registry_keys::ChatType;
 }
 
 #[registry_value]

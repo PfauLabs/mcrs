@@ -240,7 +240,8 @@ fn random_stacks_round_trip_on_the_wire_and_in_json_and_nbt() {
 
 #[test]
 fn inline_holders_are_a_zero_prefix_and_a_bare_prefix_fails() {
-    type Pattern = Ref<Resolved, BannerPattern, BannerPattern>;
+    type Pattern =
+        Ref<Resolved, mcrs_minecraft_banner_pattern::registry_keys::BannerPattern, BannerPattern>;
     let lookup = lookup();
     let direct = Pattern::Inline(Arc::new(BannerPattern {
         asset_id: rl!("minecraft:globe").to_buf(),

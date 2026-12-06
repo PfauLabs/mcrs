@@ -5,11 +5,11 @@ use mcrs_minecraft_item::component::RgbInt;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_wire::{Decode, Encode, ErrorKind, Result, VarInt};
 
-use crate::particle_type_keys::ParticleType;
 use crate::{
     GeyserBaseParticle, GeyserParticle, ParticleOptions, ParticleScale, PositionSource,
     ShriekParticle, TrailParticle, VibrationParticle,
 };
+use mcrs_minecraft_particle_key::particle_type_keys::ParticleType;
 
 macro_rules! particle_wire {
     ($($variant:ident $(($payload:ty))?),* $(,)?) => {

@@ -13,7 +13,8 @@ use mcrs_minecraft_registries::{Ref, Refs, Resolved, dispatch, registry_value};
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-pub type EnvironmentRef<M = Resolved> = Ref<M, TestEnvironment, TestEnvironment<M>>;
+pub type EnvironmentRef<M = Resolved> =
+    Ref<M, crate::registry_keys::TestEnvironment, TestEnvironment<M>>;
 
 #[registry_value]
 #[dispatch(registry = crate::test_environment_definition_type_keys::TestEnvironmentDefinitionType)]
@@ -51,7 +52,7 @@ pub enum TestEnvironment<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for TestEnvironment {
-    type Registry = TestEnvironment;
+    type Registry = crate::registry_keys::TestEnvironment;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,5 +212,5 @@ pub enum TestInstance<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for TestInstance {
-    type Registry = TestInstance;
+    type Registry = crate::registry_keys::TestInstance;
 }
