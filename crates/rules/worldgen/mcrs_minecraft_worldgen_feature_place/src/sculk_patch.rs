@@ -8,7 +8,7 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 
 use crate::multiface_growth::{MultifaceStates, spread_positions};
 use crate::tree::trunk::all_shuffled;
-use mcrs_minecraft_core::dist_manhattan;
+use crate::tree::trunk::dist_manhattan;
 use mcrs_voxel::BlockPos;
 
 const GROWTH_SPAWN_COST: i32 = 50;

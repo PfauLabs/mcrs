@@ -1,7 +1,7 @@
 use crate::biome_window::BiomeWindow;
+use mcrs_minecraft_biome::quart_pos::QuartPos;
 use mcrs_minecraft_biome::zoom::{CellTerms, FiddleCache};
 use mcrs_minecraft_chunk::VoxelPalette;
-use mcrs_minecraft_core::QuartPos;
 use mcrs_voxel::{BlockPos, SectionPos};
 use std::ops::Range;
 

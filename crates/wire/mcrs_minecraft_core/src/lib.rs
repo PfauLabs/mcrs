@@ -3,33 +3,27 @@ pub mod codec;
 pub mod direction;
 pub mod heightmap;
 pub mod mirror;
-pub mod quart_pos;
-pub mod region_pos;
 pub mod rotation;
 pub mod version;
 #[cfg(feature = "bevy")]
 pub mod versioned;
 pub mod voxel_shape;
 
-mod block_pos_long;
 mod block_state_number;
 mod cardinal_light;
 mod look;
 mod look_anchor;
 mod wire;
 
-pub use block_pos_long::block_pos_as_long;
 pub use block_state_number::BlockStateNumber;
 pub use bounding_box::BoundingBox;
 pub use cardinal_light::CardinalLight;
-pub use direction::{Axis, Direction, DirectionSet, dist_manhattan};
+pub use direction::{Axis, Direction, DirectionSet};
 pub use heightmap::HeightmapName;
 pub use look::Look;
 pub use look_anchor::LookAnchor;
 pub use mcrs_minecraft_wire::Bounded;
 pub use mirror::Mirror;
-pub use quart_pos::QuartPos;
-pub use region_pos::RegionPos;
 pub use rotation::Rotation;
 pub use version::{PackVersion, VERSION, VERSION_JSON, Version, check_corpus_version};
 #[cfg(feature = "bevy")]

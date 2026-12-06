@@ -1,6 +1,6 @@
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::{BoundingBox, block_pos_as_long};
+use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
@@ -9,6 +9,15 @@ use mcrs_voxel::BlockPos;
 
 use crate::scattered::{DesertPyramidBlocks, collapsed_roof_pos, potential_suspicious_sand};
 use crate::woodland_mansion::WoodlandMansionBlocks;
+
+const fn block_pos_as_long(pos: BlockPos) -> i64 {
+    const HORIZONTAL_MASK: i64 = (1 << 26) - 1;
+    const Y_MASK: i64 = (1 << 12) - 1;
+    let pos = pos.as_ivec3();
+    ((pos.x as i64 & HORIZONTAL_MASK) << 38)
+        | ((pos.z as i64 & HORIZONTAL_MASK) << 12)
+        | (pos.y as i64 & Y_MASK)
+}
 
 pub fn desert_pyramid<W: WorldGenVolume>(
     b: &DesertPyramidBlocks,
@@ -95,5 +104,24 @@ pub fn woodland_mansion<W: WorldGenVolume>(
                 volume.set(pos, b.cobblestone);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn as_long_packs_like_the_reference() {
+        assert_eq!(block_pos_as_long(BlockPos::new(0, 0, 0)), 0);
+        assert_eq!(
+            block_pos_as_long(BlockPos::new(1, 2, 3)),
+            (1 << 38) | (3 << 12) | 2
+        );
+        assert_eq!(block_pos_as_long(BlockPos::new(-1, -1, -1)), -1);
+        assert_eq!(
+            block_pos_as_long(BlockPos::new(-16, 62, 25)),
+            -4398046408642
+        );
     }
 }

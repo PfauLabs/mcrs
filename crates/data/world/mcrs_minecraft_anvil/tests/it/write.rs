@@ -534,7 +534,7 @@ fn writing_onto_the_file_it_was_read_from_keeps_the_other_chunks() {
 fn a_second_write_to_a_new_relative_path_keeps_the_first() {
     let fixture = Fixture::new("relative");
     std::env::set_current_dir(&fixture.dir).unwrap();
-    let mut region = RegionFile::create(mcrs_minecraft_core::RegionPos::new(0, 0), "r.0.0.mca");
+    let mut region = RegionFile::create(mcrs_voxel::RegionPos::new(0, 0), "r.0.0.mca");
     for x in [0, 1] {
         let nbt = nbt_bytes(&chunk_nbt(x, 0, Vec::new()));
         region

@@ -28,7 +28,6 @@ use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_chunk::{
     BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
 };
-use mcrs_minecraft_core::RegionPos;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
@@ -37,6 +36,7 @@ use mcrs_minecraft_registries::{Registries, Registry};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_volume::TickUrgency;
+use mcrs_voxel::RegionPos;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 

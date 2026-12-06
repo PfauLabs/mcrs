@@ -19,14 +19,14 @@ use mcrs_engine_store::{
     RecordDecision, RecordSize, VersionedChunk,
 };
 use mcrs_engine_store::{SharedStore, StoreInput};
-use mcrs_minecraft_core::{RegionPos, Versioned};
+use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_world::owned_columns::{HALO, column_key};
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
 
 use crate::autosave::AutosaveCadence;

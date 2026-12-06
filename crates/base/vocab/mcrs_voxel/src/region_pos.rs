@@ -1,4 +1,4 @@
-use mcrs_voxel::ColumnPos;
+use crate::ColumnPos;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct RegionPos {

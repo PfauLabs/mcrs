@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::QuartPos;
+use crate::quart_pos::QuartPos;
 use mcrs_voxel::BlockPos;
 use sha2::{Digest, Sha256};
 use std::array;

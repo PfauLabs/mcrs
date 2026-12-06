@@ -1,7 +1,7 @@
 use glam::IVec3;
+use mcrs_minecraft_biome::quart_pos::QuartPos;
 use mcrs_minecraft_biome::zoom::{FiddleCache, obfuscate_seed, quart_cell};
 use mcrs_minecraft_chunk::{PalettedContainer, VoxelPalette};
-use mcrs_minecraft_core::QuartPos;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_voxel::BlockPos;
 

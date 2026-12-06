@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_atomic_file::{force_directory, temp_path};
-use mcrs_minecraft_core::RegionPos;
 use mcrs_voxel::ColumnPos;
+use mcrs_voxel::RegionPos;
 
 use crate::directory_entry::DirectoryEntry;
 use crate::placed_record::{PlacedRecord, Stored};

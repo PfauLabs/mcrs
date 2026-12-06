@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcrs_minecraft_core::RegionPos;
+use mcrs_voxel::RegionPos;
 
 use crate::AnvilError;
 use crate::directory_entry::DirectoryEntry;

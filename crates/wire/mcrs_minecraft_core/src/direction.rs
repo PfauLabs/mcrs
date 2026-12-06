@@ -32,10 +32,6 @@ impl Axis {
     }
 }
 
-pub fn dist_manhattan(a: IVec3, b: IVec3) -> i32 {
-    (a - b).abs().element_sum()
-}
-
 impl Direction {
     pub const HORIZONTAL: [Direction; 4] = [
         Direction::North,

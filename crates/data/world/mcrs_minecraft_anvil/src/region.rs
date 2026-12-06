@@ -18,8 +18,8 @@ use crate::region_layout::{
 use crate::sector_record::Record;
 use crate::{AnvilError, ErrorKind};
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::RegionPos;
 use mcrs_voxel::ColumnPos;
+use mcrs_voxel::RegionPos;
 
 pub const REGION_SIDE: i32 = 32;
 

@@ -12,7 +12,6 @@ use mcrs_minecraft_anvil::{
     SynchronousWrites, write_chunk,
 };
 use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
-use mcrs_minecraft_core::RegionPos;
 use mcrs_minecraft_heightmap::build_column_heightmaps;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_worldgen_density::program::Workspace;
@@ -21,6 +20,7 @@ use mcrs_minecraft_worldgen_density_function::{
 };
 use mcrs_minecraft_worldgen_generator::staging::FilledSnapshot;
 use mcrs_voxel::ColumnPos;
+use mcrs_voxel::RegionPos;
 use serde::Serialize;
 
 use crate::game_data::GameData;

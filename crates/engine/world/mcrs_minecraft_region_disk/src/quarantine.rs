@@ -1,8 +1,8 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-use mcrs_minecraft_core::RegionPos;
 use mcrs_voxel::ColumnPos;
+use mcrs_voxel::RegionPos;
 
 pub(crate) fn quarantine_region(
     root: &Path,

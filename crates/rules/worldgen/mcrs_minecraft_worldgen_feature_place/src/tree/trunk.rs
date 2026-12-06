@@ -13,8 +13,12 @@ use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
 use super::provider::StateProvider;
 
-pub use mcrs_minecraft_core::{Axis, dist_manhattan};
+pub use mcrs_minecraft_core::Axis;
 use mcrs_voxel::BlockPos;
+
+pub fn dist_manhattan(a: IVec3, b: IVec3) -> i32 {
+    (a - b).abs().element_sum()
+}
 
 pub fn random_horizontal<R: Random>(rng: &mut R) -> Direction {
     Direction::HORIZONTAL
