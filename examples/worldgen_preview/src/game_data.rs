@@ -13,7 +13,7 @@ use mcrs_minecraft_datapack::{
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_game_registries::dimension::{Dimensions, bake};
-use mcrs_minecraft_game_registries::packs::DATAPACK_REPORT;
+use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_game_registries::world_preset_keys::NORMAL;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
@@ -52,7 +52,11 @@ impl GameData {
             .extend(REPOSITORY_PACKS.map(str::to_owned));
         add_vanilla_worldgen(&mut additions)?;
         let extra = std::mem::take(&mut additions.declarations);
-        let declarations = declarations(&packs.read(DATAPACK_REPORT)?, extra)?;
+        let reports = Reports {
+            datapack: &packs.read(DATAPACK_REPORT)?,
+            registries: &packs.read(REGISTRY_REPORT)?,
+        };
+        let declarations = declarations(reports, extra)?;
         let builder =
             RegistriesBuilder::new(declarations).map_err(|error| anyhow::anyhow!("{error}"))?;
         let Loaded {

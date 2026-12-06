@@ -2,15 +2,22 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_datapack::PackSource;
+use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registry_load::{
     load_received, sent_by, test_packs, test_registries,
 };
 use mcrs_minecraft_registries::{NetworkSnapshot, Registries};
 
-const REPORT: &[u8] = include_bytes!(concat!(
-    env!("MCRS_WORKSPACE_ROOT"),
-    "/assets/mcrs/reports/datapack.json"
-));
+const REPORTS: Reports<'static> = Reports {
+    datapack: include_bytes!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/reports/datapack.json"
+    )),
+    registries: include_bytes!(concat!(
+        env!("MCRS_WORKSPACE_ROOT"),
+        "/assets/mcrs/reports/registries.json"
+    )),
+};
 
 type Contents = BTreeMap<String, (Vec<String>, Vec<(String, Vec<u16>)>)>;
 
@@ -46,7 +53,7 @@ fn a_client_holds_the_synced_registries_and_tags_the_server_holds() {
             .map(|(key, _)| key.to_string())
             .chain(received.tags.iter().map(|(key, _)| key.to_string()))
             .collect();
-        let (client, _) = load_received(REPORT, &received, local)
+        let (client, _) = load_received(REPORTS, &received, local)
             .unwrap_or_else(|error| panic!("known {known}: {error}"));
         assert_eq!(
             contents(&client, &sent),
@@ -70,8 +77,8 @@ fn files_stand_for_the_data_sent(left_out: impl Fn(&ResourceLocationBuf) -> bool
         snapshot.registry_data(false).map(<[u8]>::to_vec).collect()
     };
     let packs = test_packs();
-    let (from_files, _) = load_received(REPORT, &without, Some(&packs)).unwrap();
-    let (from_data, _) = load_received(REPORT, &with_data, None).unwrap();
+    let (from_files, _) = load_received(REPORTS, &without, Some(&packs)).unwrap();
+    let (from_data, _) = load_received(REPORTS, &with_data, None).unwrap();
     let pairs = resent(&from_files).into_iter().zip(resent(&from_data));
     for ((registry, _), (from_files, from_data)) in with_data.registries.iter().zip(pairs) {
         assert!(from_files == from_data, "{registry}");

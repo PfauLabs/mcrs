@@ -1,4 +1,5 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_registry_catalog::Names;
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use std::collections::BTreeMap;
 
 use crate::chat_type::ChatType;
@@ -37,6 +38,7 @@ use mcrs_minecraft_sound::BlockSoundSet;
 use serde::Deserialize;
 
 use crate::declaration_error::DeclarationError;
+use crate::packs::Reports;
 
 macro_rules! spawning_variants {
     ($($file:ident as $value:ident),+ $(,)?) => {
@@ -133,7 +135,8 @@ struct Flags {
 fn data_registries(
     report: &[u8],
 ) -> Result<BTreeMap<ResourceLocationBuf, Stage>, DeclarationError> {
-    let report: DatapackReport = serde_json::from_slice(report)?;
+    let report: DatapackReport =
+        serde_json::from_slice(report).map_err(DeclarationError::Datapack)?;
     Ok(report
         .registries
         .into_iter()
@@ -149,19 +152,74 @@ fn data_registries(
         .collect())
 }
 
-pub fn declarations(
+#[derive(Deserialize)]
+struct ReportedRegistry<'a> {
+    #[serde(borrow, default)]
+    entries: BTreeMap<&'a str, ReportedEntry>,
+}
+
+#[derive(Deserialize)]
+struct ReportedEntry {
+    protocol_id: usize,
+}
+
+pub fn reported_names(
     report: &[u8],
+    registry: ResourceLocation<'_>,
+) -> Result<Vec<ResourceLocationBuf>, DeclarationError> {
+    let report: BTreeMap<&str, ReportedRegistry<'_>> =
+        serde_json::from_slice(report).map_err(DeclarationError::Registries)?;
+    names_by_protocol_id(&report, registry)
+}
+
+fn names_by_protocol_id(
+    report: &BTreeMap<&str, ReportedRegistry<'_>>,
+    registry: ResourceLocation<'_>,
+) -> Result<Vec<ResourceLocationBuf>, DeclarationError> {
+    let reported = report
+        .iter()
+        .find(|&(&key, _)| registry == key)
+        .map(|(_, reported)| reported)
+        .ok_or_else(|| DeclarationError::Unreported(registry.to_buf()))?;
+    let mut names: Vec<Option<ResourceLocationBuf>> = vec![None; reported.entries.len()];
+    for (&name, entry) in &reported.entries {
+        let name = ResourceLocationBuf::read(name).map_err(|_| DeclarationError::InvalidName {
+            registry: registry.to_buf(),
+            name: name.to_owned(),
+        })?;
+        match names.get_mut(entry.protocol_id) {
+            Some(slot @ None) => *slot = Some(name),
+            _ => {
+                return Err(DeclarationError::ProtocolId {
+                    registry: registry.to_buf(),
+                    name,
+                    protocol_id: entry.protocol_id,
+                });
+            }
+        }
+    }
+    Ok(names.into_iter().flatten().collect())
+}
+
+pub fn declarations(
+    reports: Reports<'_>,
     extra: Vec<Declaration>,
 ) -> Result<Vec<Declaration>, DeclarationError> {
+    let reported: BTreeMap<&str, ReportedRegistry<'_>> =
+        serde_json::from_slice(reports.registries).map_err(DeclarationError::Registries)?;
     let mut fixed = Vec::new();
-    for (key, names) in mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
-        .iter()
-        .chain(crate::registry_keys::STATIC_REGISTRIES)
-    {
+    for &(key, names) in mcrs_minecraft_registry_catalog::STATIC_REGISTRIES {
+        let names = match names {
+            Names::Listed(names) => names.iter().map(|&name| name.into()).collect(),
+            Names::Reported => names_by_protocol_id(&reported, key)?,
+        };
+        fixed.push(Declaration::fixed(key.into(), names));
+    }
+    for (key, names) in crate::registry_keys::STATIC_REGISTRIES {
         let names = names.iter().map(|&name| name.into()).collect();
         fixed.push(Declaration::fixed((*key).into(), names));
     }
-    let stages = data_registries(report)?;
+    let stages = data_registries(reports.datapack)?;
     let sources = DeclarationSources {
         typed: typed_declarations(),
         extra,

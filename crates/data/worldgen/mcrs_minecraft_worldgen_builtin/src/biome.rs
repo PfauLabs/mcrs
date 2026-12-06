@@ -15,7 +15,8 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::attribute_id::*;
 use mcrs_minecraft_environment::{MobSpawnSettings, Operation};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocationBuf};
-use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
+use mcrs_minecraft_sound_key::registry_keys::SoundEvent;
+use mcrs_minecraft_sound_key::sound_event_keys;
 use mcrs_minecraft_value_provider::IntProvider;
 use serde::Serialize;
 
@@ -155,17 +156,19 @@ impl Mobs {
     }
 }
 
+type SoundKey = ResourceKey<'static, SoundEvent>;
+
 #[derive(Serialize)]
 pub struct Music {
-    sound: &'static str,
+    sound: SoundKey,
     min_delay: i32,
     max_delay: i32,
 }
 
 impl Music {
-    pub fn game(sound: SoundEvent) -> Self {
+    pub fn game(sound: SoundKey) -> Self {
         Music {
-            sound: sound.as_static_str(),
+            sound,
             min_delay: 12000,
             max_delay: 24000,
         }
@@ -183,7 +186,7 @@ pub struct BackgroundMusic {
 }
 
 impl BackgroundMusic {
-    pub fn of(sound: SoundEvent) -> Self {
+    pub fn of(sound: SoundKey) -> Self {
         BackgroundMusic {
             default: Some(Music::game(sound)),
             ..Default::default()
@@ -192,9 +195,9 @@ impl BackgroundMusic {
 
     pub fn overworld_with_underwater() -> Self {
         BackgroundMusic {
-            default: Some(Music::game(SoundEvent::MusicGame)),
-            creative: Some(Music::game(SoundEvent::MusicCreative)),
-            underwater: Some(Music::game(SoundEvent::MusicUnderWater)),
+            default: Some(Music::game(sound_event_keys::MUSIC_GAME)),
+            creative: Some(Music::game(sound_event_keys::MUSIC_CREATIVE)),
+            underwater: Some(Music::game(sound_event_keys::MUSIC_UNDER_WATER)),
         }
     }
 }
@@ -202,7 +205,7 @@ impl BackgroundMusic {
 pub trait BiomeMusic: Sized {
     fn background_music(self, music: BackgroundMusic) -> Self;
 
-    fn music(self, sound: SoundEvent) -> Self {
+    fn music(self, sound: SoundKey) -> Self {
         self.background_music(BackgroundMusic::of(sound))
     }
 }
@@ -254,8 +257,8 @@ const BIOMES: &[BiomeRow] = {
         (biome_keys::CHERRY_GROVE, || o::meadow_or_cherry_grove(true)),
         (biome_keys::GROVE, o::grove),
         (biome_keys::SNOWY_SLOPES, o::snowy_slopes),
-        (biome_keys::FROZEN_PEAKS, || o::peaks(SoundEvent::MusicOverworldFrozenPeaks, 25)),
-        (biome_keys::JAGGED_PEAKS, || o::peaks(SoundEvent::MusicOverworldJaggedPeaks, 10)),
+        (biome_keys::FROZEN_PEAKS, || o::peaks(sound_event_keys::MUSIC_OVERWORLD_FROZEN_PEAKS, 25)),
+        (biome_keys::JAGGED_PEAKS, || o::peaks(sound_event_keys::MUSIC_OVERWORLD_JAGGED_PEAKS, 10)),
         (biome_keys::STONY_PEAKS, o::stony_peaks),
         (biome_keys::RIVER, || o::river(false)),
         (biome_keys::FROZEN_RIVER, || o::river(true)),

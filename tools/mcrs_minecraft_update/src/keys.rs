@@ -118,6 +118,11 @@ pub fn generate(
                     "{registry}: only a static registry with entries is keyed by an enum of them"
                 ));
             }
+            Some(ValueType::Reported(_)) if !static_entries => {
+                return Err(format!(
+                    "{registry}: only a static registry with entries reads its names from the registry report"
+                ));
+            }
             Some(ValueType::Defined(_) | ValueType::Marker(_)) if static_entries => {
                 return Err(format!(
                     "{registry}: a static registry with entries is keyed by an enum of them"
@@ -130,13 +135,19 @@ pub fn generate(
             ValueType::Enum(name) | ValueType::NoStdEnum(name) => {
                 format!("crate::{module}_keys::{name}")
             }
-            ValueType::Marker(name) => format!("crate::{REGISTRY_KEYS}::{name}"),
+            ValueType::Marker(name) | ValueType::Reported(name) => {
+                format!("crate::{REGISTRY_KEYS}::{name}")
+            }
         });
         let value = value.as_deref();
         let marker = owner.and_then(|owner| match owner.value {
-            ValueType::Marker(name) => Some(name),
+            ValueType::Marker(name) | ValueType::Reported(name) => Some(name),
             _ => None,
         });
+        let reported = matches!(
+            owner.map(|owner| &owner.value),
+            Some(ValueType::Reported(_))
+        );
         let target = targets
             .entry(krate.to_owned())
             .or_insert_with(|| Target::new(krate, key_crate));
@@ -146,6 +157,10 @@ pub fn generate(
         }
 
         let text = match (report, entries) {
+            (Some(report), _) if reported && wanted.keys() => {
+                key_module::reported_keys(registry, value, report)?
+            }
+            (Some(_), _) if reported => None,
             (Some(report), _) if !report.entries.is_empty() => {
                 if let Some((name, invocation)) = enumerated {
                     Some(key_module::enum_module(registry, invocation, name, report)?)
@@ -178,6 +193,12 @@ pub fn generate(
                 ));
             }
             let entries_module = target.entries_module(&module);
+            if reported && crates.own_lists.contains(krate) {
+                return Err(format!(
+                    "{registry}: {krate} lists its own static registries, so the catalog cannot read \
+                     the names of this registry from the registry report"
+                ));
+            }
             let entries = match enumerated {
                 _ if report.entries.is_empty() => None,
                 Some((name, _)) => Some(format!("{entries_module}::{name}::ENTRIES")),
@@ -193,15 +214,13 @@ pub fn generate(
             } else {
                 let entries =
                     entries.map_or_else(|| "&[]".to_owned(), |entries| target.path(&entries));
+                let names = catalog::names(reported, &entries);
                 let location = if target.owned() {
                     format!("{}.location()", target.key_path(&key))
                 } else {
                     target.key_path(&key)
                 };
-                statics.push((
-                    report.protocol_id,
-                    format!("    ({location}, {entries}),\n"),
-                ));
+                statics.push((report.protocol_id, format!("    ({location}, {names}),\n")));
                 static_owners.insert(krate.to_owned());
             }
         }
@@ -306,9 +325,15 @@ mod tests {
             files[CATALOG_LIB],
             "use mcrs_minecraft_resource::ResourceLocation;\n\
              \n\
-             pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, &[ResourceLocation<'static>])] = &[(\n\
+             #[derive(Clone, Copy, Debug)]\n\
+             pub enum Names {\n\
+             \x20   Listed(&'static [ResourceLocation<'static>]),\n\
+             \x20   Reported,\n\
+             }\n\
+             \n\
+             pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[(\n\
              \x20   mcrs_minecraft_keys::BLOCK,\n\
-             \x20   mcrs_minecraft_keys::block::ENTRIES,\n\
+             \x20   Names::Listed(mcrs_minecraft_keys::block::ENTRIES),\n\
              )];\n"
         );
         assert_eq!(
@@ -533,7 +558,7 @@ mod tests {
         assert!(!module.contains("pub use "), "{module}");
         assert!(module.contains("impl Registered for crate::fruit_keys::Fruit {"));
         assert!(files[CATALOG_LIB].contains(
-            "&[(\n    mcrs_minecraft_food::registry_keys::FRUIT.location(),\n    mcrs_minecraft_food::fruit_keys::Fruit::ENTRIES,\n)];\n"
+            "&[(\n    mcrs_minecraft_food::registry_keys::FRUIT.location(),\n    Names::Listed(mcrs_minecraft_food::fruit_keys::Fruit::ENTRIES),\n)];\n"
         ));
         assert!(files[CATALOG_MANIFEST].contains("\nmcrs_minecraft_food.workspace = true\n"));
     }
@@ -553,9 +578,49 @@ mod tests {
             ("minecraft:worldgen/biome", ValueType::Enum("Fruit")),
             ("minecraft:block", ValueType::Defined("crate::Block")),
             ("minecraft:block", ValueType::Marker("Block")),
+            ("minecraft:none", ValueType::Reported("Fruit")),
+            ("minecraft:worldgen/biome", ValueType::Reported("Fruit")),
         ] {
             assert_refused(owned(statics, data, &[owner(registry, value)]), &[registry]);
         }
+    }
+
+    #[test]
+    fn a_reported_registry_is_an_empty_enum_with_the_read_keys_and_no_listed_names() {
+        let files = owned(
+            &[(
+                "minecraft:sound_event",
+                &[
+                    ("minecraft:music.game", 1),
+                    ("minecraft:block.stone.break", 0),
+                ],
+            )],
+            &[],
+            &[Owner {
+                registry: "minecraft:sound_event",
+                krate: "mcrs_minecraft_food",
+                value: ValueType::Reported("SoundEvent"),
+                constants: Constants::Keys,
+            }],
+        )
+        .unwrap();
+
+        let module = &files["crates/mcrs_minecraft_food/src/registry_keys.rs"];
+        assert!(module.contains("pub enum SoundEvent {}\n"), "{module}");
+        assert_eq!(
+            files["crates/mcrs_minecraft_food/src/sound_event_keys.rs"],
+            "use mcrs_minecraft_resource::{ResourceKey, rl};\n\
+             \n\
+             pub const MUSIC_GAME: ResourceKey<'static, crate::registry_keys::SoundEvent> =\n\
+             \x20   ResourceKey::new(rl!(\"minecraft:music.game\"));\n"
+        );
+        assert!(
+            files[CATALOG_LIB].contains(
+                "mcrs_minecraft_food::registry_keys::SOUND_EVENT.location(),\n    Names::Reported,\n"
+            ),
+            "{}",
+            files[CATALOG_LIB]
+        );
     }
 
     #[test]

@@ -15,6 +15,7 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundLevelParticles, ParticleRandomization};
 use mcrs_minecraft_protocol_game::item::{ArgbInt, ComponentPatch, RgbInt, Template};
 use mcrs_minecraft_registries::{FromWire, Wire};
+use mcrs_minecraft_registry_catalog::Names;
 use mcrs_voxel::BlockPos;
 
 use crate::item::harness::{block_lookup, hex, named, read_json};
@@ -76,9 +77,12 @@ fn particle_type_wire_ids_and_position_sources_match_the_golden() {
         );
     }
 
-    let (_, sources) = mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
+    let sources = mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
         .iter()
-        .find(|(key, _)| *key == "minecraft:position_source_type")
+        .find_map(|&(key, names)| match names {
+            Names::Listed(names) if key == "minecraft:position_source_type" => Some(names),
+            _ => None,
+        })
         .unwrap();
     let names: Vec<String> = sources.iter().map(ToString::to_string).collect();
     assert_eq!(names, ["minecraft:block", "minecraft:entity"]);

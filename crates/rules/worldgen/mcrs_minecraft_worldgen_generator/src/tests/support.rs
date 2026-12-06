@@ -251,13 +251,20 @@ pub fn registries_over(leading: &[&str]) -> Registries {
     use std::collections::HashMap;
     use std::sync::Mutex;
 
+    use mcrs_minecraft_game_registries::packs::Reports;
     use mcrs_minecraft_game_registries::registry_load::{load_received, sent_by};
     use mcrs_minecraft_registry_receive::Received;
 
-    const REPORT: &[u8] = include_bytes!(concat!(
-        env!("MCRS_WORKSPACE_ROOT"),
-        "/assets/mcrs/reports/datapack.json"
-    ));
+    const REPORTS: Reports<'static> = Reports {
+        datapack: include_bytes!(concat!(
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/datapack.json"
+        )),
+        registries: include_bytes!(concat!(
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/registries.json"
+        )),
+    };
     static SENT: OnceLock<Received> = OnceLock::new();
     static OVER: OnceLock<Mutex<HashMap<Vec<String>, Registries>>> = OnceLock::new();
 
@@ -318,7 +325,7 @@ pub fn registries_over(leading: &[&str]) -> Registries {
             }
         }
     }
-    let (loaded, _) = load_received(REPORT, &received, None)
+    let (loaded, _) = load_received(REPORTS, &received, None)
         .unwrap_or_else(|error| panic!("the renumbered biomes do not load: {error}"));
     over.insert(key, loaded.clone());
     loaded

@@ -27,11 +27,25 @@ pub fn above_catalog(
     Ok(above)
 }
 
+pub fn names(reported: bool, entries: &str) -> String {
+    if reported {
+        "Names::Reported".to_owned()
+    } else {
+        format!("Names::Listed({entries})")
+    }
+}
+
 pub fn catalog_file(statics: &[String]) -> String {
     let mut out = String::from(
         "use mcrs_minecraft_resource::ResourceLocation;\n\
          \n\
-         pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, &[ResourceLocation<'static>])] = &[\n",
+         #[derive(Clone, Copy, Debug)]\n\
+         pub enum Names {\n    \
+             Listed(&'static [ResourceLocation<'static>]),\n    \
+             Reported,\n\
+         }\n\
+         \n\
+         pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[\n",
     );
     for line in statics {
         out.push_str(line);
@@ -88,9 +102,11 @@ mod tests {
     fn a_static_registry_without_entries_is_listed_and_has_no_module() {
         let files = generated(&[("minecraft:none", &[]), ("minecraft:block", BLOCK)], &[]).unwrap();
 
-        assert!(files[CATALOG_LIB].contains("    (mcrs_minecraft_keys::NONE, &[]),\n"));
+        assert!(
+            files[CATALOG_LIB].contains("    (mcrs_minecraft_keys::NONE, Names::Listed(&[])),\n")
+        );
         assert!(files[CATALOG_LIB].contains(
-            "    (\n        mcrs_minecraft_keys::BLOCK,\n        mcrs_minecraft_keys::block::ENTRIES,\n    ),\n"
+            "    (\n        mcrs_minecraft_keys::BLOCK,\n        Names::Listed(mcrs_minecraft_keys::block::ENTRIES),\n    ),\n"
         ));
         assert!(!files.contains_key("src/none.rs"));
     }

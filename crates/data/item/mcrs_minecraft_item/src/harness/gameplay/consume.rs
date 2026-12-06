@@ -5,7 +5,6 @@ use crate::harness::{Sample, entry, list_set, one_set};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::SoundEventValue;
-use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use std::sync::Arc;
 
 impl Sample for Consumable {
@@ -130,7 +129,7 @@ fn every_consume_effect() -> Vec<ConsumeEffect> {
             directional_particles: false,
         },
         ConsumeEffect::PlaySound {
-            sound: Ref::Id(SoundEvent::EntityItemBreak.id()),
+            sound: Ref::Id(entry("entity.item.break")),
         },
         ConsumeEffect::PlaySound {
             sound: Ref::Inline(Arc::new(ding_sound())),

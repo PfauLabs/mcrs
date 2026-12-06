@@ -1,5 +1,5 @@
 use crate::component::BreakSound;
-use crate::harness::Sample;
+use crate::harness::{Sample, entry};
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::{Sound, SoundEventValue};
@@ -31,7 +31,7 @@ fn sound_holder_tags(sound: &Sound<Resolved>) -> Vec<(&'static str, u8)> {
 
 fn sound_holder_samples() -> Vec<Sound<Resolved>> {
     vec![
-        Ref::Id(mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id()),
+        Ref::Id(entry("entity.item.break")),
         Ref::Inline(Arc::new(SoundEventValue {
             sound_id: rl!("mcrs:custom").to_buf(),
             range: None,

@@ -78,7 +78,7 @@ pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:sound_event",
         krate: "mcrs_minecraft_sound_key",
-        value: ValueType::Enum("SoundEvent"),
+        value: ValueType::Reported("SoundEvent"),
         constants: Constants::Keys,
     },
     Owner {

@@ -7,7 +7,7 @@ use anyhow::Context;
 use mcrs_minecraft_block::definition::{self, BlockDefinitions, CORPUS_DIRECTORY};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{DirectoryPacks, Level, PackDiagnostic, PackSource};
-use mcrs_minecraft_game_registries::packs::DATAPACK_REPORT;
+use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot_table::{LootIssue, LootTables, add_loot_tables};
@@ -72,7 +72,11 @@ fn run() -> anyhow::Result<Findings> {
     let mut additions = RegistryAdditions::default();
     add_loot_tables(&mut additions);
     let extra = std::mem::take(&mut additions.declarations);
-    let declarations = declarations(&packs.read(DATAPACK_REPORT)?, extra)?;
+    let reports = Reports {
+        datapack: &packs.read(DATAPACK_REPORT)?,
+        registries: &packs.read(REGISTRY_REPORT)?,
+    };
+    let declarations = declarations(reports, extra)?;
     let builder =
         RegistriesBuilder::new(declarations).map_err(|error| anyhow::anyhow!("{error}"))?;
     let Loaded {

@@ -8,8 +8,10 @@ impl Registered for crate::registry_keys::BlockSoundSet {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:block_sound_set"));
 }
 
-pub const SOUND_EVENT: RegistryKey<crate::sound_event_keys::SoundEvent> =
-    <crate::sound_event_keys::SoundEvent as Registered>::REGISTRY;
-impl Registered for crate::sound_event_keys::SoundEvent {
+pub enum SoundEvent {}
+
+pub const SOUND_EVENT: RegistryKey<crate::registry_keys::SoundEvent> =
+    <crate::registry_keys::SoundEvent as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::SoundEvent {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:sound_event"));
 }

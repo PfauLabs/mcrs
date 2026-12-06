@@ -3,6 +3,7 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, CatVariant};
 use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_fixtures::fixture;
+use mcrs_minecraft_registry_catalog::Names;
 use mcrs_minecraft_resource::Registered;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use std::collections::HashMap;
@@ -56,11 +57,14 @@ fn loaded_names<R: Registered>() -> Vec<String> {
 }
 
 fn report_names(registry: &str) -> Vec<String> {
-    let (_, names) = mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
+    let listed = mcrs_minecraft_registry_catalog::STATIC_REGISTRIES
         .iter()
-        .find(|(key, _)| *key == registry)
-        .unwrap_or_else(|| panic!("{registry} is not a static registry"));
-    names.iter().map(ToString::to_string).collect()
+        .find_map(|&(key, names)| match names {
+            Names::Listed(names) if key == registry => Some(names),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{registry} is not a static registry with listed names"));
+    listed.iter().map(ToString::to_string).collect()
 }
 
 #[test]

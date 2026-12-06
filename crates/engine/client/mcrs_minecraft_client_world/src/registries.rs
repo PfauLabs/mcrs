@@ -19,6 +19,7 @@ use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClockPlugin, WorldClocks};
 use mcrs_minecraft_game_registries::item_table_inputs::ItemTableInputs;
 use mcrs_minecraft_game_registries::loaded_items::LoadedItems;
+use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_item::Items;
@@ -42,10 +43,16 @@ use crate::receive_error::ReceiveError;
 use crate::received::{received, received_tags};
 use crate::session::session_boundary;
 
-const DATAPACK_REPORT: &[u8] = include_bytes!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../../../assets/mcrs/reports/datapack.json"
-));
+const REPORTS: Reports<'static> = Reports {
+    datapack: include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../../assets/mcrs/reports/datapack.json"
+    )),
+    registries: include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../../assets/mcrs/reports/registries.json"
+    )),
+};
 
 #[derive(Resource)]
 pub struct LocalCorpus(DirectoryPacks);
@@ -176,7 +183,7 @@ pub fn load_registries(
     configuration: &LastConfiguration,
     corpus: Option<&LocalCorpus>,
 ) -> Result<(Registries, Diagnostics), ReceiveError> {
-    let builder = RegistriesBuilder::new(declarations(DATAPACK_REPORT, Vec::new())?)
+    let builder = RegistriesBuilder::new(declarations(REPORTS, Vec::new())?)
         .map_err(ReceiveError::Registries)?;
     let vanilla = corpus.filter(|_| configuration.vanilla_known);
     let read = vanilla.map(|corpus| {
@@ -370,7 +377,7 @@ mod tests {
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_registries::{Diagnostics, Registries};
 
-    use super::{ClientRegistriesPlugin, DATAPACK_REPORT, install};
+    use super::{ClientRegistriesPlugin, REPORTS, install};
     use crate::item_table_cache::ItemTableCache;
 
     static WITHOUT_ONE_BLOCK_TAG: LazyLock<Registries> = LazyLock::new(|| {
@@ -381,7 +388,7 @@ mod tests {
             .find(|(registry, _)| *registry == "minecraft:block")
             .unwrap();
         block_tags.pop().unwrap();
-        load_received(DATAPACK_REPORT, &received, None).unwrap().0
+        load_received(REPORTS, &received, None).unwrap().0
     });
 
     #[derive(Debug, PartialEq, Eq)]

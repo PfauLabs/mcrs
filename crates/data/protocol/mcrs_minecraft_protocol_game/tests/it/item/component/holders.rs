@@ -15,7 +15,7 @@ use mcrs_minecraft_protocol_game::item::{
 use mcrs_minecraft_registries::{Named, Ref};
 use mcrs_minecraft_resource::rl;
 
-use crate::item::harness::{from_json, hex, lookup, named, nbt_tree, persistent_json};
+use crate::item::harness::{entry, from_json, hex, lookup, named, nbt_tree, persistent_json};
 
 static GOLDEN: LazyLock<String> = LazyLock::new(|| fixture("item_holders").text());
 
@@ -114,9 +114,7 @@ fn reference_only_kinds_still_carry_the_entry_inline_on_the_wire() {
     wire_only(
         "jukebox_playable_direct",
         JukeboxPlayable(WireRef(Ref::Inline(Arc::new(JukeboxSong {
-            sound_event: Ref::Id(
-                mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id(),
-            ),
+            sound_event: Ref::Id(entry("entity.item.break")),
             description: Text::text("Song"),
             length_in_seconds: 12.5,
             comparator_output: Bounded(7),

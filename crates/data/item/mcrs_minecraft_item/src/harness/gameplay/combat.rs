@@ -3,12 +3,11 @@ use crate::component::{
     BlocksAttacks, DamageReduction, ItemDamageFunction, KineticCondition, KineticWeapon,
     PiercingWeapon, is_zero,
 };
-use crate::harness::{Sample, list_set, one_set, tag_set};
+use crate::harness::{Sample, entry, list_set, one_set, tag_set};
 use mcrs_minecraft_core::codec;
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::{Sound, SoundEventValue};
-use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use std::sync::Arc;
 
 impl Sample for BlocksAttacks {
@@ -139,12 +138,12 @@ impl Sample for KineticWeapon {
                 forward_movement: 0.5,
                 damage_multiplier: 2.0,
                 sound: Some(item_break()),
-                hit_sound: Some(Ref::Id(SoundEvent::ItemArmorEquipGeneric.id())),
+                hit_sound: Some(Ref::Id(entry("item.armor.equip_generic"))),
             },
         ]
     }
 }
 
 fn item_break() -> Sound<Resolved> {
-    Ref::Id(SoundEvent::EntityItemBreak.id())
+    Ref::Id(entry("entity.item.break"))
 }

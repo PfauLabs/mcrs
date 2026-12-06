@@ -8,6 +8,11 @@ const UNNAMED_ENTRIES: [(&str, &str); 2] = [
     ("minecraft:loot_table", "minecraft:entities/"),
 ];
 
+const NAMED_ENTRIES: [(&str, &str); 2] = [
+    ("minecraft:sound_event", "minecraft:ambient."),
+    ("minecraft:sound_event", "minecraft:music."),
+];
+
 pub fn definition_text(
     out: &mut String,
     registry: &str,
@@ -97,6 +102,28 @@ pub fn enum_module(
     }
     out.push_str("}\n");
     Ok(out)
+}
+
+pub fn reported_keys(
+    registry: &str,
+    value: Option<&str>,
+    report: &registries::Registry,
+) -> Result<Option<String>, String> {
+    by_protocol_id(registry, report)?;
+    let named: BTreeSet<String> = report
+        .entries
+        .keys()
+        .filter(|name| {
+            NAMED_ENTRIES
+                .iter()
+                .any(|&(named, prefix)| named == registry && name.starts_with(prefix))
+        })
+        .cloned()
+        .collect();
+    if named.is_empty() {
+        return Ok(None);
+    }
+    named_constants(registry, value, "ResourceKey", &named).map(Some)
 }
 
 pub fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {

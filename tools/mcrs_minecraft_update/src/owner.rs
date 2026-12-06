@@ -30,6 +30,7 @@ pub enum ValueType {
     Enum(&'static str),
     NoStdEnum(&'static str),
     Marker(&'static str),
+    Reported(&'static str),
 }
 
 #[derive(Default)]

@@ -1,10 +1,9 @@
 use crate::component::{EquipmentSlot, Equippable};
-use crate::harness::{Sample, list_set, one_set, tag_set};
+use crate::harness::{Sample, entry, list_set, one_set, tag_set};
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, STRING_ID};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_sound::SoundEventValue;
-use mcrs_minecraft_sound_key::sound_event_keys::SoundEvent;
 use std::sync::Arc;
 
 impl Sample for Equippable {
@@ -37,7 +36,7 @@ impl Sample for Equippable {
             Equippable::new(EquipmentSlot::Head),
             Equippable {
                 slot: EquipmentSlot::OffHand,
-                equip_sound: Some(Ref::Id(SoundEvent::ItemArmorEquipIron.id())),
+                equip_sound: Some(Ref::Id(entry("item.armor.equip_iron"))),
                 asset_id: Some(rl!("minecraft:iron").to_buf()),
                 camera_overlay: Some(rl!("minecraft:misc/pumpkinblur").to_buf()),
                 allowed_entities: Some(list_set(&["zombie", "pig"])),

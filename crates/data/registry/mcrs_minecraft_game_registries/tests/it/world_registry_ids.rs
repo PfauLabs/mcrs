@@ -5,8 +5,8 @@ use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::item::WireLookup;
-use mcrs_minecraft_registries::{FromWire, Resolved};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_registries::{FromWire, Resolved, Resolver};
+use mcrs_minecraft_resource::{Id, ResourceKeyBuf, rl};
 
 use crate::common::loaded_names;
 
@@ -89,8 +89,8 @@ fn unknown_wire_id_is_refused_and_holder_id_round_trips() {
     let error = checked::<Sound>(&ctx, &past("minecraft:sound_event", 1)).unwrap_err();
     assert!(error.contains("minecraft:sound_event"), "{error}");
 
-    let sound =
-        Sound::Id(mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id());
+    let item_break = ResourceKeyBuf::from_location(rl!("minecraft:entity.item.break").to_buf());
+    let sound = Sound::Id(registries.id(&item_break).unwrap());
     let mut wire = Vec::new();
     sound.to_wire(&ctx).unwrap().encode(&mut wire).unwrap();
     assert_eq!(checked::<Sound>(&ctx, &wire).unwrap(), sound);

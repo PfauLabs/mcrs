@@ -11,7 +11,8 @@ use mcrs_minecraft_item::{
     UseEffects,
 };
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_registries::Ref;
+use mcrs_minecraft_registries::{Ref, Resolver};
+use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 
@@ -192,7 +193,11 @@ fn the_plainest_item_carries_the_common_components() {
     assert_eq!(
         map.get::<BreakSound>(),
         Some(&BreakSound(Ref::Id(
-            mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::EntityItemBreak.id()
+            test_registries()
+                .id(&ResourceKeyBuf::from_location(
+                    rl!("minecraft:entity.item.break").to_buf()
+                ))
+                .unwrap()
         )))
     );
     assert_eq!(

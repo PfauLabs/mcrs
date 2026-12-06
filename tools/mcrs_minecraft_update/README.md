@@ -182,6 +182,12 @@ modules are:
   owner that `OWNERS` marks as `NoStdEnum` depends on
   `mcrs_minecraft_static_registry` and declares the feature
   `std = ["mcrs_minecraft_static_registry/std"]`;
+- a static registry that `OWNERS` marks as `Reported` is an empty enum in
+  `registry_keys.rs`. No crate reads the protocol id of its entries at compile
+  time. The catalog lists it as `Names::Reported`, and the load reads its names
+  from `registries.json` in the order of the protocol ids. Its module holds
+  `ResourceKey` constants only for the name prefixes that `NAMED_ENTRIES` of
+  `src/key_module.rs` lists, because a constant with no reader is not written;
 - a data registry with entries in `names.json` is a module of `ResourceKey`
   constants, except `minecraft:recipe` and `minecraft:advancement`.
 
@@ -210,7 +216,8 @@ the prefix `BRIGADIER_`. Any other digit-leading name, a namespace without a
 rule and two names that make one constant stop the generator with the name.
 
 `crates/data/registry/mcrs_minecraft_registry_catalog`, manifest included, is generated as
-well: `STATIC_REGISTRIES` lists every static registry with its `ENTRIES`. The
+well: `STATIC_REGISTRIES` lists every static registry with its `ENTRIES` as
+`Names::Listed`, or with `Names::Reported`. The
 catalog depends only on the crates that own a static registry. An owner that
 depends on the catalog cannot own a static registry. The catalog stays below
 world generation: an owner in `OWN_LISTS` of `src/owners.rs` gets the

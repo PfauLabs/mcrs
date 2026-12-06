@@ -10,14 +10,14 @@ use mcrs_minecraft_worldgen_feature::placement::DecorationStep::{
 #[derive(Serialize)]
 struct AmbientSounds {
     #[serde(rename = "loop")]
-    looped: &'static str,
+    looped: SoundKey,
     mood: AmbientMood,
     additions: AmbientAdditions,
 }
 
 #[derive(Serialize)]
 struct AmbientMood {
-    sound: &'static str,
+    sound: SoundKey,
     tick_delay: i32,
     block_search_extent: i32,
     offset: f64,
@@ -25,7 +25,7 @@ struct AmbientMood {
 
 #[derive(Serialize)]
 struct AmbientAdditions {
-    sound: &'static str,
+    sound: SoundKey,
     tick_chance: f64,
 }
 
@@ -41,17 +41,17 @@ struct Particle {
     kind: &'static str,
 }
 
-fn ambient_sounds(looped: SoundEvent, mood: SoundEvent, additions: SoundEvent) -> AmbientSounds {
+fn ambient_sounds(looped: SoundKey, mood: SoundKey, additions: SoundKey) -> AmbientSounds {
     AmbientSounds {
-        looped: looped.as_static_str(),
+        looped,
         mood: AmbientMood {
-            sound: mood.as_static_str(),
+            sound: mood,
             tick_delay: 6000,
             block_search_extent: 8,
             offset: 2.0,
         },
         additions: AmbientAdditions {
-            sound: additions.as_static_str(),
+            sound: additions,
             tick_chance: 0.0111,
         },
     }
@@ -70,14 +70,14 @@ macro_rules! nether_biome {
     ($music:ident, $looped:ident, $mood:ident, $additions:ident, $fog_color:expr, $mobs:expr, $generation:expr) => {
         base_biome($mobs, $generation)
             .with(FOG_COLOR, HexRgb::of($fog_color))
-            .music(SoundEvent::$music)
+            .music(sound_event_keys::$music)
             .modified(
                 AMBIENT_SOUNDS,
                 Operation::Override,
                 ambient_sounds(
-                    SoundEvent::$looped,
-                    SoundEvent::$mood,
-                    SoundEvent::$additions,
+                    sound_event_keys::$looped,
+                    sound_event_keys::$mood,
+                    sound_event_keys::$additions,
                 ),
             )
     };
@@ -145,10 +145,10 @@ pub fn nether_wastes() -> Draft {
     );
     default_mushrooms(&mut g);
     nether_biome!(
-        MusicNetherNetherWastes,
-        AmbientNetherWastesLoop,
-        AmbientNetherWastesMood,
-        AmbientNetherWastesAdditions,
+        MUSIC_NETHER_NETHER_WASTES,
+        AMBIENT_NETHER_WASTES_LOOP,
+        AMBIENT_NETHER_WASTES_MOOD,
+        AMBIENT_NETHER_WASTES_ADDITIONS,
         -13432824,
         m,
         g
@@ -171,10 +171,10 @@ pub fn soul_sand_valley() -> Draft {
     );
     g.feature(LocalModifications, placed_feature_keys::BASALT_PILLAR);
     nether_biome!(
-        MusicNetherSoulSandValley,
-        AmbientSoulSandValleyLoop,
-        AmbientSoulSandValleyMood,
-        AmbientSoulSandValleyAdditions,
+        MUSIC_NETHER_SOUL_SAND_VALLEY,
+        AMBIENT_SOUL_SAND_VALLEY_LOOP,
+        AMBIENT_SOUL_SAND_VALLEY_MOOD,
+        AMBIENT_SOUL_SAND_VALLEY_ADDITIONS,
         -14989499,
         m,
         g
@@ -221,10 +221,10 @@ pub fn basalt_deltas() -> Draft {
         );
     ancient_debris(&mut g);
     nether_biome!(
-        MusicNetherBasaltDeltas,
-        AmbientBasaltDeltasLoop,
-        AmbientBasaltDeltasMood,
-        AmbientBasaltDeltasAdditions,
+        MUSIC_NETHER_BASALT_DELTAS,
+        AMBIENT_BASALT_DELTAS_LOOP,
+        AMBIENT_BASALT_DELTAS_MOOD,
+        AMBIENT_BASALT_DELTAS_ADDITIONS,
         -9937040,
         m,
         g
@@ -253,10 +253,10 @@ pub fn crimson_forest() -> Draft {
         ],
     );
     nether_biome!(
-        MusicNetherCrimsonForest,
-        AmbientCrimsonForestLoop,
-        AmbientCrimsonForestMood,
-        AmbientCrimsonForestAdditions,
+        MUSIC_NETHER_CRIMSON_FOREST,
+        AMBIENT_CRIMSON_FOREST_LOOP,
+        AMBIENT_CRIMSON_FOREST_MOOD,
+        AMBIENT_CRIMSON_FOREST_ADDITIONS,
         -13434109,
         m,
         g
@@ -285,10 +285,10 @@ pub fn warped_forest() -> Draft {
         ],
     );
     nether_biome!(
-        MusicNetherWarpedForest,
-        AmbientWarpedForestLoop,
-        AmbientWarpedForestMood,
-        AmbientWarpedForestAdditions,
+        MUSIC_NETHER_WARPED_FOREST,
+        AMBIENT_WARPED_FOREST_LOOP,
+        AMBIENT_WARPED_FOREST_MOOD,
+        AMBIENT_WARPED_FOREST_ADDITIONS,
         -15071974,
         m,
         g

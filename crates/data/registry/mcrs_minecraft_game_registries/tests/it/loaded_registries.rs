@@ -9,6 +9,8 @@ use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_game_registries::packs::Reports;
+use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::registry_load::{
     RegistryLoadError, every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
 };
@@ -527,12 +529,18 @@ fn an_unreadable_registry_file_is_a_report_entry_naming_its_path() {
 
 #[test]
 fn an_extra_declaration_takes_the_stage_the_report_gives_its_key_or_keeps_its_own() {
-    let report = include_bytes!(concat!(
-        env!("MCRS_WORKSPACE_ROOT"),
-        "/assets/mcrs/reports/datapack.json"
-    ));
+    let reports = Reports {
+        datapack: include_bytes!(concat!(
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/datapack.json"
+        )),
+        registries: include_bytes!(concat!(
+            env!("MCRS_WORKSPACE_ROOT"),
+            "/assets/mcrs/reports/registries.json"
+        )),
+    };
     let declarations = mcrs_minecraft_game_registries::registries::declarations(
-        report,
+        reports,
         vec![
             Declaration::names_only(rl!("minecraft:trade_set").into(), Stage::Reloadable),
             Declaration::names_only(rl!("test:extra").into(), Stage::Reloadable),
@@ -549,6 +557,36 @@ fn an_extra_declaration_takes_the_stage_the_report_gives_its_key_or_keeps_its_ow
     };
     assert_eq!(stages("minecraft:trade_set"), [Stage::World]);
     assert_eq!(stages("test:extra"), [Stage::Reloadable]);
+}
+
+#[test]
+fn reported_names_follow_the_protocol_ids_and_a_bad_report_is_refused() {
+    let registry = rl!("test:sound");
+    let names = reported_names(
+        br#"{"test:sound":{"entries":{"test:a":{"protocol_id":1},"test:b":{"protocol_id":0}}}}"#,
+        registry,
+    )
+    .unwrap();
+    assert_eq!(names, [rl!("test:b").to_buf(), rl!("test:a").to_buf()]);
+
+    for (report, expected) in [
+        (r#"{"test:other":{"entries":{}}}"#, "test:sound"),
+        (
+            r#"{"test:sound":{"entries":{"test:a":{"protocol_id":0},"test:b":{"protocol_id":2}}}}"#,
+            "test:b: the protocol id 2",
+        ),
+        (
+            r#"{"test:sound":{"entries":{"test:a":{"protocol_id":0},"test:b":{"protocol_id":0}}}}"#,
+            "test:b: the protocol id 0",
+        ),
+        (
+            r#"{"test:sound":{"entries":{"Not A Name":{"protocol_id":0}}}}"#,
+            "Not A Name",
+        ),
+    ] {
+        let error = reported_names(report.as_bytes(), registry).unwrap_err();
+        assert!(error.to_string().contains(expected), "{report}: {error}");
+    }
 }
 
 fn json_at(path: &Path) -> serde_json::Value {

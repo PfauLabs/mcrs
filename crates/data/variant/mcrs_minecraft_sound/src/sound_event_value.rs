@@ -9,10 +9,10 @@ use mcrs_minecraft_wire::{Decode, Encode};
 use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "registry")]
-use mcrs_minecraft_sound_key::sound_event_keys;
+use mcrs_minecraft_sound_key::registry_keys::SoundEvent;
 
 #[cfg(feature = "registry")]
-pub type Sound<M> = Ref<M, sound_event_keys::SoundEvent, SoundEventValue>;
+pub type Sound<M> = Ref<M, SoundEvent, SoundEventValue>;
 
 #[derive(Clone, Debug, Serialize, Deserialize, Encode, Decode)]
 pub struct SoundEventValue {

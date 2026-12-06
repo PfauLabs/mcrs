@@ -20,7 +20,7 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use crate::packs::DATAPACK_REPORT;
+use crate::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use crate::registries::declarations;
 
 pub fn load_registries(
@@ -35,20 +35,23 @@ pub fn load_stacked(
     source: &dyn PackSource,
     mut additions: RegistryAdditions,
 ) -> Result<Loaded, RegistryLoadError> {
-    let report = source.read(DATAPACK_REPORT)?;
+    let reports = Reports {
+        datapack: &source.read(DATAPACK_REPORT)?,
+        registries: &source.read(REGISTRY_REPORT)?,
+    };
     let extra = std::mem::take(&mut additions.declarations);
-    let declarations = declarations(&report, extra)
+    let declarations = declarations(reports, extra)
         .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
     let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
     load_packs(source, builder, additions)
 }
 
 pub fn load_received(
-    report: &[u8],
+    reports: Reports<'_>,
     received: &Received,
     vanilla: Option<&dyn PackSource>,
 ) -> Result<(Registries, Diagnostics), RegistryLoadError> {
-    let declarations = declarations(report, Vec::new())
+    let declarations = declarations(reports, Vec::new())
         .map_err(|error| RegistryLoadError::Declarations(error.to_string()))?;
     let builder = RegistriesBuilder::new(declarations).map_err(RegistryLoadError::Load)?;
     let read = vanilla.map(|source| move |path: &str| read_vanilla(source, path));

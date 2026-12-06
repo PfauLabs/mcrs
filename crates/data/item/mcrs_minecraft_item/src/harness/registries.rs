@@ -2,8 +2,10 @@ use mcrs_minecraft_registries::{IdSet, Namer, Resolver};
 use mcrs_minecraft_resource::{
     Id, Registered, RegistryKey, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf,
 };
+use serde::Deserialize;
 use std::any::TypeId;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+use std::fs;
 use std::sync::LazyLock;
 
 struct SampleRegistry {
@@ -151,15 +153,42 @@ sample_registries_table! {
 }
 
 fn build_sample_registries() -> SampleRegistries {
-    let sounds = mcrs_minecraft_sound_key::sound_event_keys::SoundEvent::ENTRIES
-        .iter()
-        .map(|&name| name.into())
-        .collect();
     build_listed_registries(SampleRegistries::default()).with(
         mcrs_minecraft_sound_key::registry_keys::SOUND_EVENT,
-        sounds,
+        reported_sound_events(),
         &[],
     )
+}
+
+#[derive(Deserialize)]
+struct RegistryReport {
+    #[serde(rename = "minecraft:sound_event")]
+    sound_event: ReportedRegistry,
+}
+
+#[derive(Deserialize)]
+struct ReportedRegistry {
+    entries: BTreeMap<ResourceLocationBuf, ReportedEntry>,
+}
+
+#[derive(Deserialize)]
+struct ReportedEntry {
+    protocol_id: u16,
+}
+
+fn reported_sound_events() -> Vec<ResourceLocationBuf> {
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../../assets/mcrs/reports/registries.json"
+    );
+    let bytes = fs::read(path).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let report: RegistryReport =
+        serde_json::from_slice(&bytes).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let mut names: Vec<(u16, ResourceLocationBuf)> = (report.sound_event.entries.into_iter())
+        .map(|(name, entry)| (entry.protocol_id, name))
+        .collect();
+    names.sort();
+    names.into_iter().map(|(_, name)| name).collect()
 }
 
 pub fn sample_registries() -> &'static SampleRegistries {
