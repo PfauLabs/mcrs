@@ -205,24 +205,6 @@ pub const OWNERS: &[Owner] = &[
         constants: Constants::None,
     },
     Owner {
-        registry: "minecraft:enchantment_provider",
-        krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::enchantment_provider::EnchantmentProvider"),
-        constants: Constants::None,
-    },
-    Owner {
-        registry: "minecraft:villager_trade",
-        krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::villager_trade::VillagerTrade"),
-        constants: Constants::None,
-    },
-    Owner {
-        registry: "minecraft:trade_set",
-        krate: "mcrs_minecraft_game_registries",
-        value: ValueType::Defined("crate::villager_trade::TradeSet"),
-        constants: Constants::None,
-    },
-    Owner {
         registry: "minecraft:worldgen/world_preset",
         krate: "mcrs_minecraft_game_registries",
         value: ValueType::Defined("crate::worldgen::world_preset::WorldPreset"),

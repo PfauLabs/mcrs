@@ -12,7 +12,6 @@ pub mod world_preset_keys;
 pub mod world_preset_tag_keys;
 mod declaration_error;
 pub mod dimension;
-pub mod enchantment_provider;
 pub mod entity;
 pub mod item;
 pub mod item_table_inputs;
@@ -28,7 +27,6 @@ pub mod test_corpus;
 mod test_registries;
 pub mod test_types;
 pub mod variant;
-pub mod villager_trade;
 pub mod worldgen;
 
 pub use declaration_error::DeclarationError;

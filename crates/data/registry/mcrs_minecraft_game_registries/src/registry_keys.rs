@@ -6,12 +6,6 @@ impl Registered for crate::chat_type::ChatType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:chat_type"));
 }
 
-pub const ENCHANTMENT_PROVIDER: RegistryKey<crate::enchantment_provider::EnchantmentProvider> =
-    <crate::enchantment_provider::EnchantmentProvider as Registered>::REGISTRY;
-impl Registered for crate::enchantment_provider::EnchantmentProvider {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:enchantment_provider"));
-}
-
 pub const SULFUR_CUBE_ARCHETYPE: RegistryKey<crate::sulfur_cube_archetype::SulfurCubeArchetype> =
     <crate::sulfur_cube_archetype::SulfurCubeArchetype as Registered>::REGISTRY;
 impl Registered for crate::sulfur_cube_archetype::SulfurCubeArchetype {
@@ -40,18 +34,6 @@ pub const TEST_INSTANCE_TYPE: RegistryKey<crate::test_instance_type_keys::TestIn
     <crate::test_instance_type_keys::TestInstanceType as Registered>::REGISTRY;
 impl Registered for crate::test_instance_type_keys::TestInstanceType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:test_instance_type"));
-}
-
-pub const TRADE_SET: RegistryKey<crate::villager_trade::TradeSet> =
-    <crate::villager_trade::TradeSet as Registered>::REGISTRY;
-impl Registered for crate::villager_trade::TradeSet {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:trade_set"));
-}
-
-pub const VILLAGER_TRADE: RegistryKey<crate::villager_trade::VillagerTrade> =
-    <crate::villager_trade::VillagerTrade as Registered>::REGISTRY;
-impl Registered for crate::villager_trade::VillagerTrade {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:villager_trade"));
 }
 
 pub const WORLD_PRESET: RegistryKey<crate::worldgen::world_preset::WorldPreset> =
