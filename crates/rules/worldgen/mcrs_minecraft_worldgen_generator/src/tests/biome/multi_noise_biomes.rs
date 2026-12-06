@@ -13,6 +13,7 @@ use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
+use crate::biome_grid::BiomeGrid;
 use crate::modern_carvers::climate_target_at;
 use crate::multi_noise_biomes::{
     BiomeNames, BiomeTableError, MultiNoiseBiomeTable, PresetBiomeTables, UnknownEntry,
@@ -492,7 +493,7 @@ fn a_fill_group_lends_each_column_the_quarts_it_samples_alone() {
             let climate =
                 ClimateBox::sample(&router, &table, group.iter().copied(), &sections).unwrap();
             for &col in group {
-                let grid = climate.window(col).unwrap().to_grid();
+                let grid = BiomeGrid::from_window(climate.window(col).unwrap());
                 let (volume, ids) = column_quarts_sampled_alone(&router, &table, col, &sections);
                 assert_eq!(grid.volume, volume, "seed {seed} column {col:?}");
                 assert!(
@@ -556,7 +557,8 @@ fn a_climate_tie_resolves_in_a_fill_group_as_in_the_column_alone() {
     let group = ClimateBox::sample(&router, &table, [left, right], &sections).unwrap();
     let alone = ClimateBox::sample(&router, &table, [right], &sections).unwrap();
     assert!(
-        group.window(right).unwrap().to_grid().ids == alone.window(right).unwrap().to_grid().ids,
+        BiomeGrid::from_window(group.window(right).unwrap()).ids
+            == BiomeGrid::from_window(alone.window(right).unwrap()).ids,
         "the right column reads a tie through the history of the left one"
     );
 }

@@ -5,8 +5,8 @@ use mcrs_minecraft_core::QuartPos;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_voxel::BlockPos;
 
+use crate::biome_grid::BiomeGrid;
 use crate::biome_upscale::upscale_biomes;
-use crate::multi_noise_biomes::BiomeGrid;
 
 type Container = VoxelPalette<u8, 16>;
 

@@ -3,8 +3,8 @@ use mcrs_minecraft_chunk::VoxelPalette;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 use super::multi_noise_biomes::overworld_table;
+use crate::biome_grid::BiomeGrid;
 use crate::biome_upscale::upscale_biomes;
-use crate::multi_noise_biomes::BiomeGrid;
 use crate::multi_noise_grid;
 use crate::stored_biomes::{column_cell, present_biomes, stored_biome, stored_biomes_between};
 use crate::tests::build_settings_router;

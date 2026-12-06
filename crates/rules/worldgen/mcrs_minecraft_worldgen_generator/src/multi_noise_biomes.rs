@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use crate::biome_window::BiomeWindow;
 use crate::ids::require_registry;
 use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome::climate::{ClimateCursor, ParameterList, ParameterPoint, TargetPoint};
@@ -10,7 +9,6 @@ use mcrs_minecraft_biome::{
     registry_keys::BIOME, registry_keys::MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,
 };
 use mcrs_minecraft_biome_file::BiomeFile;
-use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries};
 use mcrs_minecraft_resource::{Id, NarrowError, ResourceLocation, ResourceLocationBuf};
 
@@ -51,23 +49,6 @@ fn narrow_biome(id: Id<Biome>) -> Result<u8, NarrowError> {
         registry: BIOME.location().to_string(),
         ..error
     })
-}
-
-pub struct BiomeGrid {
-    pub volume: SampleGrid,
-    pub ids: Vec<u8>,
-}
-
-impl BiomeGrid {
-    #[inline]
-    pub fn get(&self, x: i32, y: i32, z: i32) -> u8 {
-        self.ids[self.volume.index_unchecked(x, y, z)]
-    }
-
-    #[must_use]
-    pub fn window(&self) -> BiomeWindow<'_> {
-        BiomeWindow::new(self.volume, self.volume, 0, 0, &self.ids)
-    }
 }
 
 pub struct MultiNoiseBiomeTable {

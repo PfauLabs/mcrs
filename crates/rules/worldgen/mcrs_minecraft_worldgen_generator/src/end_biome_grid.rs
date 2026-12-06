@@ -4,7 +4,7 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::EROSION;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 
-use crate::multi_noise_biomes::BiomeGrid;
+use crate::biome_grid::BiomeGrid;
 use crate::structures::index::{EndBiomes, is_central_end_chunk};
 
 pub(crate) fn end_biome_grid(

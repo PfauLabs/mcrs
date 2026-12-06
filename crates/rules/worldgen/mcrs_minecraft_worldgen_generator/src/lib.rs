@@ -14,7 +14,7 @@
 )]
 
 use crate::biome_upscale::upscale_biomes;
-use crate::multi_noise_biomes::{BiomeGrid, MultiNoiseBiomeTable};
+use crate::multi_noise_biomes::MultiNoiseBiomeTable;
 use crate::structures::index::EndBiomes;
 use glam::IVec3;
 use mcrs_minecraft_biome::registry_keys::BIOME;
@@ -905,7 +905,7 @@ pub fn multi_noise_grid(
     block_z: i32,
     y_sections: &[i32],
 ) -> Option<BiomeGrid> {
-    let copy = |window: BiomeWindow<'_>| window.to_grid();
+    let copy = BiomeGrid::from_window;
     with_column_window(
         noise_router,
         table,
@@ -1304,7 +1304,9 @@ pub use ring_cubes::RingCubes;
 pub mod beta_caves;
 pub use beta_caves::{BetaCaveBlockIds, apply_beta_carvers};
 pub mod beta_ores;
+mod biome_grid;
 pub(crate) mod biome_upscale;
+pub use biome_grid::BiomeGrid;
 mod biome_window;
 pub use biome_window::BiomeWindow;
 mod climate_box;

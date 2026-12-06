@@ -22,13 +22,14 @@ use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseTerrain;
+use mcrs_minecraft_worldgen_generator::BiomeGrid;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     ColumnCarving, GenerationPlanner, PlanCarving, PlanInputs,
 };
 use mcrs_minecraft_worldgen_generator::modern_carvers::{
     CarverBiomeTable, ModernCarverBlockIds, TerrainCarving,
 };
-use mcrs_minecraft_worldgen_generator::multi_noise_biomes::{BiomeGrid, MultiNoiseBiomeTable};
+use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_generator::{
     ColumnBlocks, NO_TOP, SurfaceIds, SurfaceStates, apply_material_surface, fill_column_dense_any,
     multi_noise_grid, multi_noise_palettes,
