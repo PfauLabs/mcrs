@@ -30,10 +30,10 @@ enforce and what the model would not do by default.
 
 ## Crates and modules
 
-- **Prefer small crates.** A crate is one abstraction, ideally a handful of
-  files. Split a crate only when a dependency forces the split: a part that
-  needs a heavy dependency makes every user of the other parts pay for it.
-  Do not split by topic alone.
+- **Prefer small crates.** A crate is one abstraction. The `src/` of a crate holds at most 15
+  entries with `lib.rs`. Split a crate only into parts that each have a dependency of their own
+  or a user of their own. Do not split to lower the count alone. No crate keeps a
+  `wide-directory` finding. RFD 14 gives the rule and its tests.
 - **Flat layout.** All `.rs` files of a crate go in `src/`, with no
   subdirectories. If you need `foo/mod.rs`, the crate is too big: make
   `foo.rs`, `foo_bar.rs` and so on, or split the crate. Older crates with
@@ -162,6 +162,7 @@ Run the checklist on `git diff origin/main...HEAD` and report findings as
    layering, comments outside `examples/`.
 2. Crate scope: deps a user pays for, a subdirectory in `src/`, a crate that
    holds more than one abstraction.
+   A new crate: its own dependency or its own user (RFD 14).
 3. Module layout: code in non-leaf modules, file names, two public paths.
 4. Signatures: bool params, tuples, magic values, `&Vec`/`&String`, std
    traits.

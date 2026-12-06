@@ -115,13 +115,10 @@ The maintainer decided these points. The numbers are the numbers of this page.
 11. **The atlas is a Bevy `Image` asset** with `RenderAssetUsages::RENDER_WORLD`. The main world
     rasterises a missed glyph into `GlyphUploads`. `FontCells` and `GuiAtlasImage` end.
     `Font::unifont_cell` is the one path to a unifont cell.
-12. **A dependency or a natural boundary of meaning forces a split.** No crate exists for a
-    topic alone. 15 entries is the default threshold of `deslop-please`, not a rule of the
-    project. It is a soft guide. A crate above it splits only where a natural boundary exists.
-    If no boundary exists, the `wide-directory` finding of that crate is accepted. No crate is
-    provisional, and no review after a step decides the map. The skill `rust-style` says to split
-    a crate only when a dependency forces the split. By the decision of the maintainer, this
-    determination overrides that rule for this RFD.
+12. **The crate rule of RFD 14 applies.** Each crate of this RFD has at most 15 entries in
+    `src/`, and each part has a dependency of its own or a user of its own. No finding of
+    `wide-directory` is accepted. No crate is provisional, and no review after a step decides
+    the map.
 13. **Redesign a part before its move. Move a part as soon as its redesign is done.** A pure move
     step edits only `use` paths and `Cargo.toml`. Step 6 is a redesign step, not a pure move: it
     creates `resource_pack` and changes the font loader. A move waits for the crates that the

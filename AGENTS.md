@@ -248,6 +248,7 @@ this file wins.
 - **Prefer small crates.** A crate is one abstraction; its files sit flat in
   `src/`. `lib.rs` and every module with submodules hold only `mod` lines and
   re-exports. A file is named after its primary item.
+  The crate rule of RFD 14 gives the limit of 15 entries and the tests of a split.
 - A bool parameter that reads as a bare `true` at the call site is an enum. A
   returned tuple that is not a pair by nature is a struct.
 - **No comments outside `examples/`**, except `// SAFETY:`. The commit check of
