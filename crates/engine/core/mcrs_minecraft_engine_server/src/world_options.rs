@@ -6,7 +6,7 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_shared::{DefaultGameMode, DimensionGenerators};
 use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
 use mcrs_minecraft_engine_world::world::world_save::WorldSave;

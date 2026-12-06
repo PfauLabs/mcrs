@@ -1,6 +1,6 @@
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::prelude::{Component, ContainsEntity, Entity};
-use mcrs_minecraft_dimension::DimensionType;
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::SectionPos;
 

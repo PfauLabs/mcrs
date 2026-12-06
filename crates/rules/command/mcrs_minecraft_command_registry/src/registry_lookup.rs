@@ -1,17 +1,18 @@
 use mcrs_minecraft_block::definition::schema::BlockProperty;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
 use mcrs_minecraft_command_argument::ResourceOrTag;
-use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_registries::{Names, Registries};
 use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DimensionClock<'a> {
     pub dimension_type: Option<&'a ResourceLocationBuf>,
-    pub clock: Option<Id<WorldClock>>,
+    pub clock: Option<Id<WorldClockKey>>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -147,7 +148,7 @@ impl<'a> RegistryLookup<'a> {
         })
     }
 
-    pub fn clock(&self, name: Option<ResourceLocation<'_>>) -> Option<Id<WorldClock>> {
+    pub fn clock(&self, name: Option<ResourceLocation<'_>>) -> Option<Id<WorldClockKey>> {
         match name {
             None => self.dimension_clock()?.clock,
             Some(name) => self
@@ -159,13 +160,13 @@ impl<'a> RegistryLookup<'a> {
         }
     }
 
-    pub fn clock_name(&self, clock: Id<WorldClock>) -> Option<&'a ResourceLocationBuf> {
+    pub fn clock_name(&self, clock: Id<WorldClockKey>) -> Option<&'a ResourceLocationBuf> {
         self.registries?.registry::<WorldClock>()?.name(clock)
     }
 
     pub fn timelines(
         &self,
-        clock: Option<Id<WorldClock>>,
+        clock: Option<Id<WorldClockKey>>,
     ) -> impl Iterator<Item = (&'a ResourceLocationBuf, &'a Timeline)> + use<'a> {
         self.registries
             .and_then(|registries| registries.registry::<Timeline>())

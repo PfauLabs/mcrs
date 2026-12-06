@@ -15,7 +15,7 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::world::World;
 use bevy_state::prelude::State;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_dimension::Dimension as DimensionKind;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKind;
 use mcrs_minecraft_engine_edge::{Answers, deliver_answers};
 use mcrs_minecraft_engine_host::{DimCells, DimSubAppHandle};
 use mcrs_minecraft_engine_server::{Placement, WorldCells, runner};

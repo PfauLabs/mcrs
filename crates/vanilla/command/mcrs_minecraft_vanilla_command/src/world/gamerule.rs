@@ -8,7 +8,8 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_game_rule::{GameRule, GameRuleValueType};
+use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 
 use super::server_change::ServerChange;
@@ -47,7 +48,7 @@ pub(crate) fn build(
         .id()?;
     let mut values = [[ValueNode::Absent; 2]; RULES];
     for (&rule, slot) in GameRule::ALL.iter().zip(values.iter_mut()) {
-        let definition = rule.definition();
+        let definition = GameRuleDefinition::of(rule);
         if !definition.required_features.is_empty() {
             continue;
         }
@@ -82,14 +83,14 @@ pub(crate) fn build(
 }
 
 fn value_text(rule: GameRule, value: i32) -> String {
-    match rule.definition().value {
+    match GameRuleDefinition::of(rule).value {
         GameRuleValueType::Bool { .. } => (value != 0).to_string(),
         GameRuleValueType::Int { .. } => value.to_string(),
     }
 }
 
 fn result_of(rule: GameRule, value: i32) -> i32 {
-    match rule.definition().value {
+    match GameRuleDefinition::of(rule).value {
         GameRuleValueType::Bool { .. } => i32::from(value != 0),
         GameRuleValueType::Int { .. } => value,
     }

@@ -10,7 +10,7 @@ use mcrs_voxel::SectionPos;
 #[derive(Bundle)]
 pub struct DimensionBundle {
     pub dimension: Dimension,
-    pub key: ResourceKeyBuf<mcrs_minecraft_dimension::Dimension>,
+    pub key: ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>,
     pub type_config: DimensionTypeConfig,
     pub chunk_index: SectionIndex,
     pub loading: ColumnLoading,
@@ -20,7 +20,7 @@ pub struct DimensionBundle {
 
 impl DimensionBundle {
     pub fn new(
-        key: ResourceKeyBuf<mcrs_minecraft_dimension::Dimension>,
+        key: ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>,
         type_config: DimensionTypeConfig,
     ) -> Self {
         let min_section_y = type_config.min_y >> SectionPos::BITS;

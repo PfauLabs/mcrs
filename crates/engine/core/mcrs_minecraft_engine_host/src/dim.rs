@@ -4,7 +4,7 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellId;
-use mcrs_minecraft_dimension::Dimension as DimensionKey;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
 use mcrs_minecraft_engine_world::world::sub_app::DimDespawnQueue;
 use mcrs_minecraft_resource::ResourceKeyBuf;

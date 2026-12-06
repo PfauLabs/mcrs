@@ -29,7 +29,7 @@ use mcrs_minecraft_chunk::{
     BlockLight, ChunkBlocks, ColumnHeights, PalettedContainer, SkyLight, VoxelId, VoxelPalette,
 };
 use mcrs_minecraft_core::RegionPos;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };

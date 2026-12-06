@@ -1,7 +1,8 @@
 use mcrs_minecraft_game_rule::{
-    AnyGameRule, GameRule, GameRuleCategory, GameRulePreset, GameRuleValueType, GameRuleValues,
+    AnyGameRule, GameRuleCategory, GameRulePreset, GameRuleValueType, GameRuleValues,
     InvalidGameRuleValue, McrsGameRule,
 };
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_resource::rl;
 
 #[test]

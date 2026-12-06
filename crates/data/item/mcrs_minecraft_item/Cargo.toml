@@ -32,7 +32,6 @@ mcrs_minecraft_recipe_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_registries.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_sound_key.workspace = true
@@ -55,6 +54,7 @@ crc32c.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_worldgen_fixtures.workspace = true

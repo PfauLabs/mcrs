@@ -4,7 +4,7 @@ use bevy_app::{App, Plugin, SubApp};
 use bevy_ecs::prelude::{Entity, Resource};
 use bevy_ecs::schedule::SystemSet;
 
-use mcrs_minecraft_dimension::{Dimension, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
@@ -12,7 +12,7 @@ pub struct DimensionLabel(pub Entity);
 
 #[derive(Debug, Clone)]
 pub struct DimSpawnRequest {
-    pub dimension: ResourceKeyBuf<mcrs_minecraft_dimension::Dimension>,
+    pub dimension: ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>,
     pub dimension_type: Id<DimensionType>,
 }
 

@@ -25,7 +25,7 @@ use mcrs_minecraft_falling_block::Replaceable;
 use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::TargetCell;
 use mcrs_minecraft_falling_block::WorldHeight;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_physics::block_at;
 use mcrs_minecraft_vanilla_block_place::Spot;

@@ -5,7 +5,7 @@ use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};
 
 use crate::dimension::DimensionEntry;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

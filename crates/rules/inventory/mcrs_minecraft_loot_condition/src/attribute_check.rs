@@ -1,8 +1,8 @@
 use core::fmt;
 
 use glam::DVec3;
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{AttributeType, AttributeValue, default_value, info};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::de::value::{MapAccessDeserializer, SeqAccessDeserializer};
 use serde::de::{self, IntoDeserializer, MapAccess, SeqAccess, Visitor};

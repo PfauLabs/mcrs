@@ -48,7 +48,9 @@ impl PlayerDat {
         Some([yaw.extract_float()?, pitch.extract_float()?])
     }
 
-    pub fn dimension(&self) -> Option<ResourceKeyBuf<mcrs_minecraft_dimension::Dimension>> {
+    pub fn dimension(
+        &self,
+    ) -> Option<ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>> {
         let text = self.get(DIMENSION)?.extract_string()?;
         let location = text.parse::<ResourceLocationBuf>().ok()?;
         Some(ResourceKeyBuf::from_location(location))
@@ -73,7 +75,7 @@ impl Default for PlayerDat {
         root.put(
             DIMENSION,
             NbtTag::String(
-                mcrs_minecraft_dimension::dimension_keys::OVERWORLD
+                mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
                     .to_buf()
                     .to_string(),
             ),

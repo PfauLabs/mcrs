@@ -364,12 +364,6 @@ fn keys_files(
     )?;
     let appended = [
         AppendedImpl {
-            registry: game_rules::REGISTRY,
-            definitions: game_rules::DEFINITIONS,
-            enum_file: game_rules::ENUM_FILE,
-            implementation: game_rules::definition_impl,
-        },
-        AppendedImpl {
             registry: potions::POTION,
             definitions: potions::POTION_DEFINITIONS,
             enum_file: potions::POTION_ENUM_FILE,
@@ -383,21 +377,37 @@ fn keys_files(
         },
     ];
     for appended in appended {
-        let path = root.join(appended.definitions);
-        let json = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
-        registries::check_definition_keys(
-            &registries,
-            appended.registry,
-            appended.definitions,
-            &json,
-        )?;
+        let json = definitions_json(root, &registries, appended.registry, appended.definitions)?;
         let source = files
             .get_mut(appended.enum_file)
             .ok_or_else(|| format!("{}: not generated", appended.enum_file))?;
         source.push_str(&(appended.implementation)(&json)?);
         *source = rustfmt::rustfmt(appended.enum_file, source)?;
     }
+    let json = definitions_json(
+        root,
+        &registries,
+        game_rules::REGISTRY,
+        game_rules::DEFINITIONS,
+    )?;
+    let definition_file = rustfmt::rustfmt(
+        game_rules::DEFINITION_FILE,
+        &game_rules::definition_impl(&json)?,
+    )?;
+    files.insert(game_rules::DEFINITION_FILE.to_owned(), definition_file);
     Ok(files)
+}
+
+fn definitions_json(
+    root: &Path,
+    registries: &registries::Report,
+    registry: &str,
+    definitions: &str,
+) -> Result<String, String> {
+    let path = root.join(definitions);
+    let json = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
+    registries::check_definition_keys(registries, registry, definitions, &json)?;
+    Ok(json)
 }
 
 struct AppendedImpl {

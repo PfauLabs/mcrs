@@ -7,8 +7,8 @@ use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_environment::Timeline;
-use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::Timeline;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::registry_load::{
@@ -31,7 +31,7 @@ use mcrs_minecraft_resource::{
 use mcrs_minecraft_worldgen_fixtures::{corpus_path, packs, vanilla_dir};
 
 use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named, write_named};
-use mcrs_minecraft_dimension::DimensionType;
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_noise::proto::NoiseParam;
 use mcrs_minecraft_worldgen_density_function::DensityFunctionHolder;

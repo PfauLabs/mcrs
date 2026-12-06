@@ -13,7 +13,7 @@ use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_player::ArmourSlot;
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_inventory_player::OFF_HAND;

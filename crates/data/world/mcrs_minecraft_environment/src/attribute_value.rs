@@ -6,14 +6,14 @@ use mcrs_minecraft_registries::Named;
 use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 
-use crate::activity_keys::Activity;
 use crate::color;
-use crate::environment_attribute_keys::EnvironmentAttribute;
 use crate::kind::{AttributeType, info};
 use crate::mob_spawns::MobSpawnSettings;
 use crate::value::{
     AmbientParticle, AmbientSounds, BackgroundMusic, BedRule, BedRuleCondition, MoonPhase, TriState,
 };
+use mcrs_minecraft_environment_key::activity_keys::Activity;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum AttributeValue {

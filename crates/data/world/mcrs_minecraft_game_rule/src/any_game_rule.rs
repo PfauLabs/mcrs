@@ -1,6 +1,7 @@
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::{GameRule, GameRuleDefinition, McrsGameRule};
+use crate::{GameRuleDefinition, McrsGameRule};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
 pub enum AnyGameRule {
@@ -34,7 +35,7 @@ impl AnyGameRule {
     #[must_use]
     pub const fn definition(self) -> &'static GameRuleDefinition {
         match self {
-            Self::Vanilla(r) => r.definition(),
+            Self::Vanilla(r) => GameRuleDefinition::of(r),
             Self::Mcrs(r) => r.definition(),
         }
     }

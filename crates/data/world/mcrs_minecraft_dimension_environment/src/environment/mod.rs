@@ -4,11 +4,15 @@ use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 
 use crate::dimension_type::{DimensionTypeEnvironment, DimensionTypeFile};
-use mcrs_minecraft_dimension::{Dimension, DimensionType, Skybox};
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_dimension::{DimensionType, Skybox};
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType as DimensionTypeKey};
 use mcrs_minecraft_environment::{AttributeValue, Interpolation, ModifierMap, default_value, info};
 use mcrs_minecraft_environment::{Timeline, Track};
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_key::registry_keys::{
+    Timeline as TimelineKey, WorldClock as WorldClockKey,
+};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(Resource))]
@@ -101,7 +105,7 @@ impl<'a> DimensionEnvironment<'a> {
             skybox: dimension_type.skybox,
             can_have_weather: dimension_type.has_skylight
                 && !dimension_type.has_ceiling
-                && *dimension != mcrs_minecraft_dimension::dimension_keys::THE_END,
+                && *dimension != mcrs_minecraft_dimension_key::dimension_keys::THE_END,
         }
     }
 }
@@ -110,7 +114,7 @@ impl<'a> DimensionEnvironment<'a> {
 #[cfg_attr(feature = "bevy", derive(Resource))]
 pub struct DimensionAttributes {
     skybox: Skybox,
-    clocks: Vec<Id<WorldClock>>,
+    clocks: Vec<Id<WorldClockKey>>,
     stacks: Vec<AttributeStack>,
 }
 
@@ -135,7 +139,7 @@ impl DimensionAttributes {
             })
             .collect();
 
-        let mut clocks: Vec<Id<WorldClock>> = Vec::new();
+        let mut clocks: Vec<Id<WorldClockKey>> = Vec::new();
         for timeline in timelines {
             if timeline.clock.index() >= clock_count {
                 return Err(EnvironmentError::UnknownClock);
@@ -167,13 +171,13 @@ impl DimensionAttributes {
     pub fn of_dimension(
         registries: &Registries,
         dimension: &ResourceKeyBuf<Dimension>,
-        dimension_type: Id<DimensionType>,
+        dimension_type: Id<DimensionTypeKey>,
     ) -> Result<Self, EnvironmentError> {
         let timelines = registries
             .registry::<Timeline>()
             .ok_or(EnvironmentError::MissingRegistry("timeline"))?;
         let timeline_tags = registries
-            .tags::<Timeline>()
+            .tags::<TimelineKey>()
             .ok_or(EnvironmentError::MissingRegistry("timeline"))?;
         let world_clocks = registries
             .registry::<WorldClock>()
@@ -218,7 +222,7 @@ impl DimensionAttributes {
     }
 
     #[must_use]
-    pub fn clocks(&self) -> &[Id<WorldClock>] {
+    pub fn clocks(&self) -> &[Id<WorldClockKey>] {
         &self.clocks
     }
 

@@ -8,6 +8,7 @@ use mcrs_minecraft_protocol_game::text::Text;
 
 use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
+use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_game::clientbound::{
@@ -34,7 +35,7 @@ fn set_times(packets: &[PacketPayload]) -> Vec<ClientboundSetTime> {
         .collect()
 }
 
-fn clock_id(server: &PlayServer, clock: &str) -> Id<WorldClock> {
+fn clock_id(server: &PlayServer, clock: &str) -> Id<WorldClockKey> {
     server
         .app
         .world()

@@ -1,16 +1,12 @@
 pub mod any_game_rule;
-#[rustfmt::skip]
-pub mod game_rule_keys;
+mod game_rule_definition;
 pub mod invalid_game_rule_value;
 pub mod mcrs_game_rule;
 pub mod preset;
-#[rustfmt::skip]
-pub mod registry_keys;
 
 use mcrs_minecraft_resource::ResourceLocation;
 
 pub use any_game_rule::AnyGameRule;
-pub use game_rule_keys::GameRule;
 pub use invalid_game_rule_value::InvalidGameRuleValue;
 pub use mcrs_game_rule::McrsGameRule;
 pub use preset::{GameRulePreset, GameRuleValues};
@@ -52,6 +48,7 @@ pub struct GameRuleDefinition {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
     #[test]
     fn every_rule_reads_its_dumped_definition() {
@@ -81,7 +78,7 @@ mod tests {
             ),
         ];
         for (rule, category, value) in cases {
-            let definition = rule.definition();
+            let definition = GameRuleDefinition::of(rule);
             assert_eq!(
                 (definition.category, definition.value),
                 (category, value),
@@ -90,7 +87,7 @@ mod tests {
         }
         let gated: Vec<_> = GameRule::ALL
             .iter()
-            .filter(|rule| !rule.definition().required_features.is_empty())
+            .filter(|rule| !GameRuleDefinition::of(**rule).required_features.is_empty())
             .collect();
         assert_eq!(gated, [&GameRule::MaxMinecartSpeed]);
     }

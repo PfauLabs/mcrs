@@ -8,9 +8,9 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::attribute_value::AttributeValue;
-use crate::environment_attribute_keys::EnvironmentAttribute;
 use crate::kind::{AttributeType, info};
 use crate::operation::{Argument, Operation};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AttributeError {

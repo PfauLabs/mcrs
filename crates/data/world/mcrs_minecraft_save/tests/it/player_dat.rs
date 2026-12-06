@@ -56,7 +56,7 @@ fn the_vanilla_file_reads_and_rewrites_with_every_key() {
     assert_eq!(dat.rotation(), Some([90.0, -12.5]));
     assert_eq!(
         dat.dimension().as_ref(),
-        Some(&mcrs_minecraft_dimension::dimension_keys::OVERWORLD.to_buf())
+        Some(&mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.to_buf())
     );
     assert_eq!(
         dat.get("SelectedItemSlot").and_then(NbtTag::extract_int),

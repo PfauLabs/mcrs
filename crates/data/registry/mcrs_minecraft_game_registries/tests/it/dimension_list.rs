@@ -1,4 +1,4 @@
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake, bake_list};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;

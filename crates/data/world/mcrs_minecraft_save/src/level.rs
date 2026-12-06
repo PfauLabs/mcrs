@@ -4,7 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_game_rule::{GameRule, GameRuleValueType};
+use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_nbt::nbt_int_array;
 use mcrs_minecraft_registries::{
     Named, Refs, Registries, Resolve, ResolveError, Resolved, registry_value,
@@ -15,7 +16,7 @@ use uuid::Uuid;
 
 use mcrs_minecraft_game_registries::dimension::DimensionEntry;
 
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_environment::ClockTime;
 
 #[derive(Debug, thiserror::Error)]
@@ -71,7 +72,7 @@ pub struct RespawnData {
 impl Default for RespawnData {
     fn default() -> Self {
         Self {
-            dimension: mcrs_minecraft_dimension::dimension_keys::OVERWORLD.into(),
+            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             pos: [0, 0, 0],
             yaw: 0.0,
             pitch: 0.0,
@@ -218,7 +219,7 @@ impl GameRules {
     }
 
     pub fn set(&mut self, rule: GameRule, value: i32) {
-        let value = match rule.definition().value {
+        let value = match GameRuleDefinition::of(rule).value {
             GameRuleValueType::Bool { .. } => i32::from(value != 0),
             GameRuleValueType::Int { min, max, .. } => value.clamp(min, max),
         };
@@ -242,7 +243,7 @@ impl Serialize for GameRules {
         use serde::ser::SerializeMap;
         let mut map = serializer.serialize_map(Some(self.0.len()))?;
         for &(rule, value) in &self.0 {
-            match rule.definition().value {
+            match GameRuleDefinition::of(rule).value {
                 GameRuleValueType::Bool { .. } => {
                     map.serialize_entry(rule.as_static_str(), &(value != 0))?;
                 }
@@ -314,7 +315,7 @@ impl<'de> Deserialize<'de> for GameRules {
                     let Some(rule) = GameRule::read(&key) else {
                         return Err(A::Error::custom(format!("unknown field `{key}`")));
                     };
-                    let value = match rule.definition().value {
+                    let value = match GameRuleDefinition::of(rule).value {
                         GameRuleValueType::Bool { .. } => map
                             .next_value::<RuleValue>()
                             .ok()

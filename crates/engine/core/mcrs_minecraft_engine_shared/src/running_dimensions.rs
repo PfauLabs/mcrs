@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_dimension::{Dimension as DimensionKey, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension as DimensionKey, DimensionType};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 
 use crate::dimension_order;

@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::tick::GameTickSystems;
 use mcrs_minecraft_engine_world::tick_pace::{TickPace, tick_runs_normally};
 use mcrs_minecraft_environment::AdvanceTime;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 use mcrs_minecraft_engine_shared::{
     OutboundPlayerPacket, PacketTarget, ServerEdit, Weather, to_target,

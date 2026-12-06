@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_dimension::{Dimension, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
@@ -65,7 +65,7 @@ fn check<'a, P: Encode + Decode<'a> + PartialEq + std::fmt::Debug>(
 }
 
 fn overworld() -> ResourceKeyBuf<Dimension> {
-    mcrs_minecraft_dimension::dimension_keys::OVERWORLD.into()
+    mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into()
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn respawn_equals_the_reference_bytes() {
     let expected = ClientboundRespawn {
         player_spawn_info: PlayerSpawnInfo {
             dimension_type_id: dimension_type(&fixture, "minecraft:the_nether"),
-            dimension: mcrs_minecraft_dimension::dimension_keys::THE_NETHER.into(),
+            dimension: mcrs_minecraft_dimension_key::dimension_keys::THE_NETHER.into(),
             game_mode: GameMode::Survival,
             prev_game_mode: OptGameMode(None),
             is_flat: true,

@@ -1,4 +1,7 @@
-use crate::{AnyGameRule, GameRule, GameRuleValueType, InvalidGameRuleValue, McrsGameRule};
+use crate::{
+    AnyGameRule, GameRuleDefinition, GameRuleValueType, InvalidGameRuleValue, McrsGameRule,
+};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum GameRulePreset {
@@ -31,7 +34,7 @@ impl GameRulePreset {
     #[must_use]
     pub const fn value_of_vanilla(self, rule: GameRule) -> i32 {
         match self {
-            Self::Java => match rule.definition().value {
+            Self::Java => match GameRuleDefinition::of(rule).value {
                 GameRuleValueType::Bool { default } => default as i32,
                 GameRuleValueType::Int { default, .. } => default,
             },
@@ -40,7 +43,7 @@ impl GameRulePreset {
                 GameRule::RespawnRadius => 5,
                 GameRule::PlayersNetherPortalDefaultDelay => 0,
                 GameRule::MaxSnowAccumulationHeight => 8,
-                _ => match rule.definition().value {
+                _ => match GameRuleDefinition::of(rule).value {
                     GameRuleValueType::Bool { default } => default as i32,
                     GameRuleValueType::Int { default, .. } => default,
                 },
@@ -135,7 +138,7 @@ impl GameRuleValues {
 
     #[inline]
     pub fn set_vanilla(&mut self, rule: GameRule, value: i32) -> Result<(), InvalidGameRuleValue> {
-        if !rule.definition().value.accepts(value) {
+        if !GameRuleDefinition::of(rule).value.accepts(value) {
             return Err(InvalidGameRuleValue {
                 rule: rule.into(),
                 value,

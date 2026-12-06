@@ -39,7 +39,6 @@ tracing.workspace = true
 [dev-dependencies]
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_fixtures.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_game_mode.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -47,3 +46,4 @@ mcrs_minecraft_resource.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 uuid.workspace = true
+mcrs_minecraft_dimension_key.workspace = true

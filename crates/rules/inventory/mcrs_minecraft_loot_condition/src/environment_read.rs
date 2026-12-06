@@ -1,5 +1,5 @@
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{AttributeType, AttributeValue, default_value, info};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 

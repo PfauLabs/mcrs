@@ -292,8 +292,11 @@ pub struct ClientboundLightUpdate<'a> {
 pub struct ClientboundLogin {
     pub player_id: i32,
     pub hardcore: bool,
-    pub dimensions:
-        Vec<mcrs_minecraft_resource::ResourceKeyBuf<mcrs_minecraft_dimension::Dimension>>,
+    pub dimensions: Vec<
+        mcrs_minecraft_resource::ResourceKeyBuf<
+            mcrs_minecraft_dimension_key::registry_keys::Dimension,
+        >,
+    >,
     pub max_players: VarInt,
     pub chunk_radius: VarInt,
     pub simulation_distance: VarInt,

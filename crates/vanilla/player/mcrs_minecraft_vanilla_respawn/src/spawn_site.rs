@@ -3,7 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::{Query, Res, SystemParam};
 use glam::DVec3;
 use mcrs_minecraft_collision_table::BlockWorld;
-use mcrs_minecraft_dimension::dimension_keys::OVERWORLD;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_physics::PhysicsTables;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, RunningDimension, RunningDimensions, SavedSpawn,
@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_world::world::storage::column::{ColumnIndex, ColumnPos
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_heightmap::{MotionHeightmap, SolidHeightmap, SurfaceHeightmap};
 use mcrs_voxel::BlockPos;
 

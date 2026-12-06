@@ -3,9 +3,8 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_world::game_pause::pause_ends;
 use mcrs_minecraft_engine_world::tick::GameTickSystems;
 use mcrs_minecraft_engine_world::tick_pace::tick_runs_normally;
-use mcrs_minecraft_environment::{
-    AdvanceTime, ClockTime, WorldClock, WorldClockSystems, WorldClocks,
-};
+use mcrs_minecraft_environment::{AdvanceTime, ClockTime, WorldClockSystems, WorldClocks};
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_protocol::{VarInt, VarLong};
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_resource::Id;

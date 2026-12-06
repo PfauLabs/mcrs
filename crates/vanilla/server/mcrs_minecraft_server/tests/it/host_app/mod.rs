@@ -19,7 +19,7 @@ use bevy_time::{Fixed, Time, TimePlugin};
 use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_edge::{
     Answers, DimInputs, DimInputsPlugin, HostAnchorRef, SessionBundle, SessionConnection,
     deliver_answers,

@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_environment::AttributeValue;
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_predicate::BlockHost;
 
 pub trait EnvironmentView {

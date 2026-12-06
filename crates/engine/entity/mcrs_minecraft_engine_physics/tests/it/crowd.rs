@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_physics::FLOOR;
 use mcrs_minecraft_engine_physics::TestScene;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_physics::Body;
 use mcrs_minecraft_physics::Category;
 use mcrs_minecraft_physics::EntityState;

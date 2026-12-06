@@ -7,8 +7,8 @@ use serde::ser::{SerializeMap, SerializeStruct};
 use serde::{Deserializer, Serialize, Serializer};
 
 use crate::easing::{Easing, NamedEasing};
-use crate::environment_attribute_keys::EnvironmentAttribute;
 use crate::{Argument, AttributeValue, Operation, info, read_argument};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Keyframe {

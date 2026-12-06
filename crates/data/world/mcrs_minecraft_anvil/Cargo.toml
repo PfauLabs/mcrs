@@ -23,6 +23,7 @@ serde.workspace = true
 thiserror.workspace = true
 flate2.workspace = true
 lz4-java-wrc = "0.2.0"
+mcrs_minecraft_chunk_key.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_anvil = { workspace = true, features = ["bench-helpers"] }

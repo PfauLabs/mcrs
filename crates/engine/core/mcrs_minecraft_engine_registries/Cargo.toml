@@ -42,7 +42,6 @@ mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"]
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -57,6 +56,8 @@ glam = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
 tracing-subscriber = "0.3"
+mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
 
 [features]
 test-support = ["mcrs_minecraft_game_registries/test-support"]

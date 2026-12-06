@@ -5,8 +5,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::codec::{Bounded, is_default};
 use mcrs_minecraft_dimension::{CardinalLight, DimensionType, Skybox};
 use mcrs_minecraft_environment::ModifierMap;
-use mcrs_minecraft_environment::Timeline;
-use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::{Timeline, WorldClock};
 use mcrs_minecraft_registries::{IdSet, Named, Refs, Resolve, Resolved};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
@@ -88,7 +87,7 @@ pub struct DimensionTypeFile<M: Refs = Resolved> {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for DimensionTypeFile {
-    type Registry = mcrs_minecraft_dimension::DimensionType;
+    type Registry = mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 }
 
 impl<'de> Deserialize<'de> for DimensionTypeFile<Named> {

@@ -27,7 +27,7 @@ mod written_batch;
 pub use chunk::{Chunk, ChunkDecodeReport, LIGHT_BYTES, Light, Section, parse as parse_chunk};
 pub use chunk_read::ChunkRead;
 pub use held_header::HeldHeader;
-pub use mcrs_minecraft_chunk::chunk_status_keys::ChunkStatus;
+pub use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 pub use method_recovery::MethodRecovery;
 pub use palette::{PaletteLookup, Properties};
 pub use record::{BlendingData, Heightmaps, UpgradeData};

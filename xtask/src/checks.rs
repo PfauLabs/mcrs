@@ -59,7 +59,7 @@ const NO_STD_PACKAGES: [&str; 26] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 170] = [
+const NO_BEVY_PACKAGES: [&str; 174] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -88,6 +88,7 @@ const NO_BEVY_PACKAGES: [&str; 170] = [
     "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_chat_client",
     "mcrs_minecraft_chunk",
+    "mcrs_minecraft_chunk_key",
     "mcrs_minecraft_container_click",
     "mcrs_minecraft_container_gesture",
     "mcrs_minecraft_creative_content",
@@ -117,6 +118,7 @@ const NO_BEVY_PACKAGES: [&str; 170] = [
     "mcrs_minecraft_decorated_pot_pattern_key",
     "mcrs_minecraft_dimension",
     "mcrs_minecraft_dimension_environment",
+    "mcrs_minecraft_dimension_key",
     "mcrs_minecraft_enchantment",
     "mcrs_minecraft_enchantment_key",
     "mcrs_minecraft_entity",
@@ -128,11 +130,13 @@ const NO_BEVY_PACKAGES: [&str; 170] = [
     "mcrs_minecraft_entity_type_key",
     "mcrs_minecraft_entity_visual",
     "mcrs_minecraft_environment",
+    "mcrs_minecraft_environment_key",
     "mcrs_minecraft_falling_block",
     "mcrs_minecraft_fixtures",
     "mcrs_minecraft_fog",
     "mcrs_minecraft_game_mode",
     "mcrs_minecraft_game_rule",
+    "mcrs_minecraft_game_rule_key",
     "mcrs_minecraft_heightmap",
     "mcrs_minecraft_instrument",
     "mcrs_minecraft_inventory_click",

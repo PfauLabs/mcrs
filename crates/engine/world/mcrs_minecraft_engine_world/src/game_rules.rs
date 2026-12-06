@@ -1,5 +1,6 @@
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_game_rule::{GameRule, GameRuleValueType};
+use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
 pub struct GameRules(Vec<i32>);
@@ -9,7 +10,7 @@ impl Default for GameRules {
         Self(
             GameRule::ALL
                 .iter()
-                .map(|rule| match rule.definition().value {
+                .map(|rule| match GameRuleDefinition::of(*rule).value {
                     GameRuleValueType::Bool { default } => i32::from(default),
                     GameRuleValueType::Int { default, .. } => default,
                 })

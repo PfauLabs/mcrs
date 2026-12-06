@@ -1,11 +1,12 @@
 use bevy_app::{App, AppExit};
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_server::DimensionWorldsPlugin;
 use mcrs_minecraft_engine_world::world::sub_app::DimSpawnQueue;
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
+use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions};
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;
@@ -128,8 +129,9 @@ fn the_startup_tables_and_clocks_exist_after_the_first_update(app: &App) {
         "the clocks held after the first update differ from the registry's"
     );
     for (id, _, _) in registered.iter() {
-        let id = mcrs_minecraft_resource::Id::<WorldClock>::checked(id.number(), registered.len())
-            .unwrap();
+        let id =
+            mcrs_minecraft_resource::Id::<WorldClockKey>::checked(id.number(), registered.len())
+                .unwrap();
         assert!(clocks.get(id).is_some(), "{id:?} is not seeded");
     }
 }

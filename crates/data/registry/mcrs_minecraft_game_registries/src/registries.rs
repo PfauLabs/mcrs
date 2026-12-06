@@ -17,10 +17,10 @@ use mcrs_minecraft_biome_file::{BiomeFile, NetworkBiome};
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_block_transformer::BlockTransformer;
 use mcrs_minecraft_decorated_pot_pattern::DecoratedPotPattern;
-use mcrs_minecraft_dimension::registry_keys::DIMENSION;
 use mcrs_minecraft_dimension_environment::dimension_type::{
     DimensionTypeFile, NetworkDimensionType,
 };
+use mcrs_minecraft_dimension_key::registry_keys::DIMENSION;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_entity::variant::{

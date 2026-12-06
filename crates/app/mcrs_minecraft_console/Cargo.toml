@@ -12,7 +12,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
@@ -24,3 +23,4 @@ bevy_app.workspace = true
 bevy_ecs.workspace = true
 flume.workspace = true
 tracing.workspace = true
+mcrs_minecraft_dimension_key.workspace = true

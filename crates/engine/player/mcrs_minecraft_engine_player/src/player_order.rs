@@ -4,7 +4,7 @@ use bevy_ecs::message::{Message, Messages};
 use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
-use mcrs_minecraft_dimension::Dimension as DimensionKey;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_engine_world::world::dimension::Dimension;

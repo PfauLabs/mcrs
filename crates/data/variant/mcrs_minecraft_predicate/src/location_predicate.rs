@@ -1,5 +1,5 @@
 use mcrs_minecraft_biome::Biome;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_item::component::predicate::BlockPredicate;
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved};

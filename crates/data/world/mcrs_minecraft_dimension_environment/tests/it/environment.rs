@@ -11,12 +11,11 @@ use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
 use mcrs_minecraft_resource::{Registered, TagId, TagKeyBuf};
 use mcrs_minecraft_worldgen_fixtures::vanilla_dir;
 
-use mcrs_minecraft_dimension::Dimension;
-use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_dimension_environment::dimension_type::{
     DimensionTypeEnvironment, DimensionTypeFile,
 };
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute as A;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute as A;
 
 const NOON: i64 = 6000;
 const MIDNIGHT: i64 = 18000;
@@ -74,7 +73,12 @@ fn clock_count() -> usize {
     ShippedClocks::new().0.len()
 }
 
-fn dimension_type(name: &str) -> (DimensionType, DimensionTypeEnvironment) {
+fn dimension_type(
+    name: &str,
+) -> (
+    mcrs_minecraft_dimension::DimensionType,
+    DimensionTypeEnvironment,
+) {
     read::<DimensionTypeFile>("dimension_type", name).split()
 }
 

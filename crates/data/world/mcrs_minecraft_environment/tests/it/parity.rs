@@ -6,12 +6,12 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Named;
 use serde_json::Value;
 
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{
     Argument, AttributeType, AttributeValue, Interpolation, Operation, read_argument,
 };
 use mcrs_minecraft_environment::{ClockTime, ClockTimeMarker};
 use mcrs_minecraft_environment::{Easing, NamedEasing, Timeline};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 static ARTEFACT: LazyLock<Value> =
     LazyLock::new(|| serde_json::from_slice(&fixture("environment").bytes()).unwrap());

@@ -77,7 +77,7 @@ fn position_of(packets: &[PacketPayload], wanted: impl Fn(&PacketPayload) -> boo
         .unwrap_or_else(|| panic!("{packets:?}"))
 }
 
-fn the_end() -> ResourceKeyBuf<mcrs_minecraft_dimension::Dimension> {
+fn the_end() -> ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension> {
     ResourceKeyBuf::from_location(ResourceLocationBuf::read("minecraft:the_end").unwrap())
 }
 

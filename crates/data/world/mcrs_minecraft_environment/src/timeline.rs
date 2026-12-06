@@ -1,17 +1,17 @@
 use std::collections::{BTreeMap, HashMap};
 
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_registries::{
     DataDeclaration, Declaration, Named, Refs, Registry, Resolve, Resolved, registry_value,
 };
-use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
+use mcrs_minecraft_resource::{Id, RegistryValue, ResourceLocationBuf};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::WorldClock;
-use crate::environment_attribute_keys::EnvironmentAttribute;
 use crate::info;
 use crate::time_marker::TimeMarker;
 use crate::track::{Track, deserialize_tracks, serialize_tracks};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 fn positive_period<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
     match Option::<i64>::deserialize(d)? {
@@ -45,6 +45,10 @@ pub struct Timeline<M: Refs = Resolved> {
         skip_serializing_if = "BTreeMap::is_empty"
     )]
     pub tracks: BTreeMap<EnvironmentAttribute, Track>,
+}
+
+impl RegistryValue for Timeline {
+    type Registry = mcrs_minecraft_environment_key::registry_keys::Timeline;
 }
 
 impl<M: Refs> Timeline<M> {
@@ -95,7 +99,7 @@ impl Serialize for Timeline<Named> {
 impl Timeline {
     pub fn declaration() -> DataDeclaration<Self> {
         Declaration::data::<Self>().validate(|registry, registries| {
-            let clocks = registries.registry::<WorldClock>();
+            let clocks = registries.registry::<crate::WorldClock>();
             check_time_markers(registry, |clock| {
                 clocks
                     .and_then(|clocks| clocks.name(clock))

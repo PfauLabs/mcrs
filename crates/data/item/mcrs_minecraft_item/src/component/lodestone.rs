@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::codec::default_true;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_voxel::BlockPos;
 use serde::{Deserialize, Serialize};

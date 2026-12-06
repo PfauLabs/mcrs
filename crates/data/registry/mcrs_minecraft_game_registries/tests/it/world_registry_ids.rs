@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use mcrs_minecraft_dimension::DimensionType;
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::item::WireLookup;

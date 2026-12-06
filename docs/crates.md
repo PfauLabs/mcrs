@@ -73,6 +73,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
 - `mcrs_minecraft_block_transformer`: The block transformer registry value and its keys
 
+### chunk
+
+- `mcrs_minecraft_chunk`: Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys
+- `mcrs_minecraft_chunk_key`: The keys of the chunk status registry
+
 ### decorated
 
 - `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value
@@ -82,6 +87,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_dimension`: The dimension and dimension type registry values
 - `mcrs_minecraft_dimension_environment`: Dimension types and the environment attribute layers of a dimension
+- `mcrs_minecraft_dimension_key`: The keys of the dimension, dimension type and chunk generator registries
 
 ### enchantment
 
@@ -96,11 +102,17 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_entity_key`: The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it
 - `mcrs_minecraft_entity_type_key`: The keys of the entity type registry and of its tags
 
+### environment
+
+- `mcrs_minecraft_environment`: Environment attributes, timelines and world clocks
+- `mcrs_minecraft_environment_key`: The keys of the timeline, world clock, activity and environment attribute registries
+
 ### game
 
 - `mcrs_minecraft_game_mode`: The game modes of a player, their names and their wire forms, and the abilities that a game mode gives
 - `mcrs_minecraft_game_registries`: The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys
 - `mcrs_minecraft_game_rule`: Game rules, their categories, value types, defaults and bounds
+- `mcrs_minecraft_game_rule_key`: The keys of the game rule registry
 
 ### item
 
@@ -153,12 +165,10 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_attribute_key`: The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers
 - `mcrs_minecraft_banner_pattern`: The banner pattern registry value, its keys and its tag keys
 - `mcrs_minecraft_bedrock_protocol_game`: Bedrock Edition game packets: StartGame, Text, MovePlayer, PlayerAuthInput, SetTime, UpdateBlock, ChunkColumn
-- `mcrs_minecraft_chunk`: Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys
 - `mcrs_minecraft_client_jar`: Locates, downloads and unpacks the vanilla client jar
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes
-- `mcrs_minecraft_environment`: Environment attributes, timelines and world clocks
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
 - `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, with their entries and tags

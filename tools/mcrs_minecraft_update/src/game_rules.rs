@@ -6,7 +6,8 @@ use serde::Deserialize;
 use crate::constant_name;
 
 pub const DEFINITIONS: &str = "assets/mcrs/registry_definition/game_rule.json";
-pub const ENUM_FILE: &str = "crates/data/world/mcrs_minecraft_game_rule/src/game_rule_keys.rs";
+pub const DEFINITION_FILE: &str =
+    "crates/data/world/mcrs_minecraft_game_rule/src/game_rule_definition.rs";
 pub const REGISTRY: &str = "minecraft:game_rule";
 
 #[derive(Deserialize)]
@@ -34,12 +35,13 @@ pub fn definition_impl(json: &str) -> Result<String, String> {
     let definitions: BTreeMap<String, Definition> =
         serde_json::from_str(json).map_err(|error| format!("{DEFINITIONS}: {error}"))?;
     let mut out = String::from(
-        "\nuse crate::{GameRuleCategory, GameRuleDefinition, GameRuleValueType};\n\
+        "use crate::{GameRuleCategory, GameRuleDefinition, GameRuleValueType};\n\
+         use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;\n\
          use mcrs_minecraft_resource::rl;\n\n\
-         impl GameRule {\n\
+         impl GameRuleDefinition {\n\
          #[expect(clippy::too_many_lines, reason = \"one arm per game rule the game ships\")]\n\
-         pub const fn definition(self) -> &'static GameRuleDefinition {\n\
-         match self {\n",
+         pub const fn of(rule: GameRule) -> &'static Self {\n\
+         match rule {\n",
     );
     for (name, definition) in &definitions {
         let rule = constant_name::variant(&constant_name::constant(REGISTRY, name)?);
@@ -77,7 +79,7 @@ pub fn definition_impl(json: &str) -> Result<String, String> {
             .collect();
         let _ = write!(
             out,
-            "Self::{rule} => &GameRuleDefinition {{\n\
+            "GameRule::{rule} => &GameRuleDefinition {{\n\
              category: GameRuleCategory::{category},\n\
              value: {value},\n\
              required_features: &[{features}],\n\

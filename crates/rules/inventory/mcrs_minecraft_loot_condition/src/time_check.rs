@@ -1,6 +1,6 @@
 use core::num::NonZeroI64;
 
-use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_predicate::PredicateScratch;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_resource::Id;

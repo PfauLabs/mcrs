@@ -4,10 +4,11 @@ use std::fmt;
 
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_core::codec::{Bounded, default_true, int_value, is_default, is_true};
-use mcrs_minecraft_dimension::Dimension;
-use mcrs_minecraft_environment::Timeline;
-use mcrs_minecraft_environment::WorldClock;
-use mcrs_minecraft_game_rule::{GameRule, GameRuleValueType};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_environment_key::registry_keys::Timeline;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
+use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::{Ref, Refs, Resolved, dispatch, registry_value};
 use serde::de::{DeserializeSeed, Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -129,7 +130,7 @@ impl<'de> Deserialize<'de> for GameRuleMap {
                     let rule = GameRule::read(name.as_str())
                         .ok_or_else(|| A::Error::custom(format_args!("{name} is no GameRule")))?;
                     let value = map
-                        .next_value_seed(RuleKind(rule.definition().value))
+                        .next_value_seed(RuleKind(GameRuleDefinition::of(rule).value))
                         .map_err(|e| A::Error::custom(format_args!("game rule {name}: {e}")))?;
                     rules.insert(rule, value);
                 }
@@ -146,11 +147,11 @@ type NonNegative = Bounded<0, { i32::MAX }, 0>;
 type Padding = Bounded<0, 128, 0>;
 
 fn overworld() -> ResourceKeyBuf<Dimension> {
-    mcrs_minecraft_dimension::dimension_keys::OVERWORLD.into()
+    mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into()
 }
 
 fn is_overworld(dimension: &ResourceKeyBuf<Dimension>) -> bool {
-    *dimension == mcrs_minecraft_dimension::dimension_keys::OVERWORLD
+    *dimension == mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD
 }
 
 fn unrotated() -> Rotation {

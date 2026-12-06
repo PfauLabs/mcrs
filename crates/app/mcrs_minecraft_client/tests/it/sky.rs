@@ -11,8 +11,8 @@ use mcrs_minecraft_render::{RenderDistance, SkyUniform, WorldFog};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
 
 use crate::boot::{boot, receive_registries, received_id};
-use mcrs_minecraft_dimension::DimensionType;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 
 fn sky(app: &App) -> Option<(SkyUniform, String)> {
     let environment = app.world().get_resource::<SkyEnvironment>()?;
@@ -52,7 +52,7 @@ fn a_dimension_named_unlike_its_type_gets_its_types_sky() {
     app.world_mut()
         .entity_mut(connection)
         .insert(CurrentDimension {
-            key: mcrs_minecraft_dimension::dimension_keys::OVERWORLD.into(),
+            key: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             dimension_type: nether,
         });
     app.update();

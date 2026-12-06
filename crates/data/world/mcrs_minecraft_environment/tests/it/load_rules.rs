@@ -2,8 +2,8 @@ use mcrs_minecraft_registries::Named;
 use serde_json::json;
 
 use mcrs_minecraft_environment::Timeline;
-use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{Argument, AttributeValue, ModifierMap, Operation, argb_hex};
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 fn track_with_ticks(ticks: &[u32]) -> serde_json::Value {
     let keyframes: Vec<serde_json::Value> = ticks

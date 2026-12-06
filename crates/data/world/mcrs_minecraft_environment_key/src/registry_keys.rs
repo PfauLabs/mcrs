@@ -13,12 +13,18 @@ impl Registered for crate::environment_attribute_keys::EnvironmentAttribute {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:environment_attribute"));
 }
 
-pub const TIMELINE: RegistryKey<crate::Timeline> = <crate::Timeline as Registered>::REGISTRY;
-impl Registered for crate::Timeline {
+pub enum Timeline {}
+
+pub const TIMELINE: RegistryKey<crate::registry_keys::Timeline> =
+    <crate::registry_keys::Timeline as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::Timeline {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:timeline"));
 }
 
-pub const WORLD_CLOCK: RegistryKey<crate::WorldClock> = <crate::WorldClock as Registered>::REGISTRY;
-impl Registered for crate::WorldClock {
+pub enum WorldClock {}
+
+pub const WORLD_CLOCK: RegistryKey<crate::registry_keys::WorldClock> =
+    <crate::registry_keys::WorldClock as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::WorldClock {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:world_clock"));
 }

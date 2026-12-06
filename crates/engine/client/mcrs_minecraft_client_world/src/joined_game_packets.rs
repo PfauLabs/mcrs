@@ -176,9 +176,9 @@ fn on_set_entity_data(
 mod tests {
     use super::*;
     use mcrs_minecraft_datapack::ReadError;
-    use mcrs_minecraft_dimension::dimension_keys::{OVERWORLD, THE_NETHER};
-    use mcrs_minecraft_dimension::registry_keys::DIMENSION_TYPE;
-    use mcrs_minecraft_dimension::{Dimension, DimensionType};
+    use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_NETHER};
+    use mcrs_minecraft_dimension_key::registry_keys::DIMENSION_TYPE;
+    use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
     use mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT;
     use mcrs_minecraft_entity_data_key::registry_keys::CatVariant;
     use mcrs_minecraft_game_mode::GameMode;

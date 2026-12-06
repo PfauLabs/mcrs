@@ -26,6 +26,7 @@ mcrs_minecraft_nbt.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+mcrs_minecraft_environment_key.workspace = true
 
 [features]
 default = []

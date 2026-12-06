@@ -1,7 +1,7 @@
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_shared::{
     GameProfile, PersistedRegistry, PersistedSnapshot, SavedSpawn, SpawnOverride,
 };

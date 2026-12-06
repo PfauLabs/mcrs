@@ -3,7 +3,7 @@ use bevy_ecs::prelude::Resource;
 use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
 
 use crate::Timeline;
-use crate::world_clocks::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClockTimeMarker {

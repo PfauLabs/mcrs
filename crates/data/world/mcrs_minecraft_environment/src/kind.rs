@@ -1,4 +1,4 @@
-use crate::environment_attribute_keys::EnvironmentAttribute;
+use mcrs_minecraft_environment_key::environment_attribute_keys::EnvironmentAttribute;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AttributeType {

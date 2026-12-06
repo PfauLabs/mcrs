@@ -22,7 +22,6 @@ mcrs_command_reader.workspace = true
 mcrs_command_syntax.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_player.workspace = true
@@ -40,3 +39,4 @@ bytes.workspace = true
 rustc-hash.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+mcrs_minecraft_dimension_key.workspace = true

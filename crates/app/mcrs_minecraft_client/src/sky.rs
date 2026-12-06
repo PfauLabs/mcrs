@@ -17,6 +17,7 @@ use mcrs_minecraft_dimension_environment::environment::{
 };
 use mcrs_minecraft_environment::MoonPhase;
 use mcrs_minecraft_environment::{WorldClock, WorldClocks};
+use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
 use crate::camera::PlayerCamera;
 use crate::vanilla::VanillaAssets;
@@ -132,7 +133,7 @@ pub struct SkyEnvironment {
     attributes: DimensionAttributes,
     layout: SkyLayout,
     statics: SkyStatic,
-    clock: Option<Id<mcrs_minecraft_environment::WorldClock>>,
+    clock: Option<Id<WorldClockKey>>,
     min_y: f32,
 }
 
@@ -769,7 +770,7 @@ mod sky_regression {
         let overworld_clock = mcrs_minecraft_registries::Resolver::id(
             mcrs_minecraft_game_registries::registry_load::test_registries(),
             &ResourceKeyBuf::from_location(
-                mcrs_minecraft_environment::world_clock_keys::OVERWORLD
+                mcrs_minecraft_environment_key::world_clock_keys::OVERWORLD
                     .location()
                     .into(),
             ),

@@ -1,5 +1,5 @@
 use crate::GlobalPos;
-use mcrs_minecraft_dimension::{Dimension, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::OptGameMode;
 use mcrs_minecraft_protocol::{Bounded, VarInt};

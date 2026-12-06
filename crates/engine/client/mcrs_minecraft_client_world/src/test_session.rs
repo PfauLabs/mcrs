@@ -3,7 +3,7 @@ use bevy::prelude::*;
 #[cfg(not(target_family = "wasm"))]
 use bytes::BytesMut;
 use mcrs_minecraft_chunk::PalettedContainer;
-use mcrs_minecraft_dimension::dimension_keys::OVERWORLD;
+use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_network::ConnectionState;

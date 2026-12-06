@@ -1,5 +1,5 @@
-use mcrs_minecraft_dimension::Dimension;
-use mcrs_minecraft_dimension::dimension_keys::{OVERWORLD, THE_END, THE_NETHER};
+use mcrs_minecraft_dimension_key::dimension_keys::{OVERWORLD, THE_END, THE_NETHER};
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 pub(crate) fn rank(key: &ResourceKeyBuf<Dimension>) -> (u8, &str) {

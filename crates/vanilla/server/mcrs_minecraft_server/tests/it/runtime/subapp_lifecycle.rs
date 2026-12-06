@@ -15,6 +15,7 @@ use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
 use mcrs_minecraft_engine_world::world::sub_app::DimDespawnQueue;
 use mcrs_minecraft_environment::{ClockTime, WorldClockPlugin, WorldClocks};
+use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries, Resolver};
 use mcrs_minecraft_resource::Id;
@@ -121,8 +122,8 @@ fn world_clock_count(app: &App) -> usize {
         .len()
 }
 
-fn overworld_clock(app: &App) -> Id<WorldClock> {
-    let overworld = mcrs_minecraft_environment::world_clock_keys::OVERWORLD;
+fn overworld_clock(app: &App) -> Id<WorldClockKey> {
+    let overworld = mcrs_minecraft_environment_key::world_clock_keys::OVERWORLD;
     Resolver::id(
         &**app.world().resource::<CurrentRegistries>(),
         &overworld.into(),

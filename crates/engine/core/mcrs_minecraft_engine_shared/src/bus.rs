@@ -50,7 +50,7 @@ pub struct InboundPlayerPacket {
 pub struct InboundPlayerSpawn {
     pub session: PlayerSession,
     pub snapshot: PersistedSnapshot,
-    pub dimensions: Arc<[ResourceKeyBuf<mcrs_minecraft_dimension::Dimension>]>,
+    pub dimensions: Arc<[ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>]>,
 }
 
 #[derive(Message, Clone, Debug)]

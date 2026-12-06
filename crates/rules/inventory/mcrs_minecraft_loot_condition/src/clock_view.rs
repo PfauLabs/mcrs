@@ -1,4 +1,4 @@
-use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_resource::Id;
 

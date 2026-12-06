@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::With;
 use bevy_ecs::system::{Query, Res, SystemParam};
-use mcrs_minecraft_dimension::Dimension as DimensionKey;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_entity_key::{BirthSource, EntityUuid};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 

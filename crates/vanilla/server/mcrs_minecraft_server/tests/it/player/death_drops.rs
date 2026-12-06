@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;

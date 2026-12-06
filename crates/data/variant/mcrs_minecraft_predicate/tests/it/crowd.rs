@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::FluidState;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;

@@ -1,16 +1,10 @@
 #[rustfmt::skip]
-pub mod chunk_generator_keys;
-#[rustfmt::skip]
-pub mod dimension_keys;
-#[rustfmt::skip]
-pub mod dimension_type_keys;
-#[rustfmt::skip]
 pub mod registry_keys;
 
 use mcrs_minecraft_block_key::block_keys::Block;
 pub use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_registries::IdSet;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource::{Id, RegistryValue};
 use mcrs_minecraft_value_provider::IntProvider;
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +30,15 @@ pub enum NoiseSettings {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Dimension {
-    pub dimension_type: Id<crate::DimensionType>,
+    pub dimension_type: Id<mcrs_minecraft_dimension_key::registry_keys::DimensionType>,
+}
+
+impl RegistryValue for Dimension {
+    type Registry = mcrs_minecraft_dimension_key::registry_keys::Dimension;
+}
+
+impl RegistryValue for DimensionType {
+    type Registry = mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 }
 
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

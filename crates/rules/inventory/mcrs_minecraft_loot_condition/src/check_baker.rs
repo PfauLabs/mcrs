@@ -2,7 +2,7 @@ use core::num::NonZeroI64;
 
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
-use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_predicate::DamageSourcePredicate;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};

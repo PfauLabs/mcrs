@@ -2,7 +2,7 @@ use crate::dimension_entry::DimensionEntry;
 use crate::player_entry::PlayerEntry;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_dimension::Dimension;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 use rustc_hash::FxHashMap;

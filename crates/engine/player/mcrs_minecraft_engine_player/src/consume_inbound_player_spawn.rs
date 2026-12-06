@@ -16,7 +16,7 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
-use mcrs_minecraft_dimension::Dimension as DimensionKey;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, DefaultOpLevel, GameProfile, GameTime, InboundPlayerSpawn, OpLevelAnnounced,
     OpList, OutboundPlayerAttached, OutboundPlayerPacket, PacketPayload, PersistedSnapshot,
@@ -32,7 +32,7 @@ use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeId, 
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::SimulationDistance;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundPlayerAbilities};
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;

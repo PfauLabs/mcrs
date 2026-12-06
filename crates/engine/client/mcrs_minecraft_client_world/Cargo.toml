@@ -34,7 +34,6 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_datapack.workspace = true
-mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
@@ -70,6 +69,8 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_asset",
     "bevy_log",
 ] }
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_environment_key.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }

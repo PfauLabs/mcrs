@@ -10,7 +10,8 @@ use crate::player::read_player_dat;
 use mcrs_minecraft_game_registries::dimension::Dimensions;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
-use mcrs_minecraft_game_rule::{GameRule, GameRuleValueType};
+use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 const OBSERVED_UUID_INTS: [i32; 4] = [-1495452199, -11581732, -1243709312, 65080886];
 const OBSERVED_UUID_FILE_NAME: &str = "a6dd35d9-ff4f-46dc-b5de-808003e10e36";
@@ -172,7 +173,7 @@ fn level_dat_reads_the_fields_we_consume() {
     assert_eq!(
         level.spawn,
         RespawnData {
-            dimension: mcrs_minecraft_dimension::dimension_keys::OVERWORLD.into(),
+            dimension: mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.into(),
             pos: [0, 70, 64],
             yaw: 0.0,
             pitch: 0.0,
@@ -351,7 +352,7 @@ fn an_unknown_key_fails_every_file_kind_by_name() {
 fn game_rules_all_keys() -> NbtCompound {
     let mut payload = NbtCompound::new();
     for &rule in GameRule::ALL {
-        match rule.definition().value {
+        match GameRuleDefinition::of(rule).value {
             GameRuleValueType::Bool { default } => payload.put_bool(rule.as_static_str(), !default),
             GameRuleValueType::Int { default, .. } => {
                 payload.put_int(rule.as_static_str(), default);
@@ -769,9 +770,11 @@ fn world_gen_settings_keep_their_dimensions() {
     let _ = std::fs::remove_dir_all(&world);
     let mut dimensions = normal_dimensions();
     let extra =
-        ResourceKeyBuf::<mcrs_minecraft_dimension::Dimension>::from_location(clock("test:extra"));
+        ResourceKeyBuf::<mcrs_minecraft_dimension_key::registry_keys::Dimension>::from_location(
+            clock("test:extra"),
+        );
     let overworld =
-        dimensions[&mcrs_minecraft_dimension::dimension_keys::OVERWORLD.to_buf()].clone();
+        dimensions[&mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD.to_buf()].clone();
     dimensions.insert(extra, overworld);
     let settings = WorldGenSettings {
         seed: -7,
@@ -851,7 +854,12 @@ fn game_rules_read_integers_and_booleans_from_a_self_describing_format() {
     let flag = GameRule::ALL
         .iter()
         .copied()
-        .find(|rule| matches!(rule.definition().value, GameRuleValueType::Bool { .. }))
+        .find(|rule| {
+            matches!(
+                GameRuleDefinition::of(*rule).value,
+                GameRuleValueType::Bool { .. }
+            )
+        })
         .unwrap();
     let rules = GameRules::deserialize(MapDeserializer::<_, Error>::new(
         [(flag.as_static_str(), true)].into_iter(),
@@ -865,7 +873,7 @@ fn a_set_game_rule_value_round_trips() {
     let mut rules = GameRules::default();
     rules.set(GameRule::AdvanceTime, 2);
     rules.set(GameRule::RandomTickSpeed, i32::MIN);
-    let min = match GameRule::RandomTickSpeed.definition().value {
+    let min = match GameRuleDefinition::of(GameRule::RandomTickSpeed).value {
         GameRuleValueType::Int { min, .. } => min,
         GameRuleValueType::Bool { .. } => i32::MIN,
     };

@@ -12,7 +12,7 @@ use bevy_ecs::world::World;
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_dimension::Dimension as DimensionKey;
+use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
 use mcrs_minecraft_engine_world::game_pause::GamePause;
 use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
@@ -59,7 +59,7 @@ use mcrs_minecraft_engine_world::block_drops::{
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_engine_world::world_seed::WorldSeed;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_region_disk::column_ticks::{ColumnTicks, StoredTick};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

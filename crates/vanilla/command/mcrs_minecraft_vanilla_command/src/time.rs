@@ -10,8 +10,8 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_command_registry::DimensionClock;
 use mcrs_minecraft_engine_shared::{EditClock, GameTime};
-use mcrs_minecraft_environment::registry_keys::WORLD_CLOCK;
-use mcrs_minecraft_environment::{ClockEdit, ClockTime, ClockTimeMarker, WorldClock, WorldClocks};
+use mcrs_minecraft_environment::{ClockEdit, ClockTime, ClockTimeMarker, WorldClocks};
+use mcrs_minecraft_environment_key::registry_keys::{WORLD_CLOCK, WorldClock};
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::{Text, TranslateArg};

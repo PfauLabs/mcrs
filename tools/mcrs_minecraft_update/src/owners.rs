@@ -12,10 +12,14 @@ pub const OWN_LISTS: &[&str] = &[
 
 pub const KEY_CRATES: &[&str] = &[
     "mcrs_minecraft_block_key",
+    "mcrs_minecraft_chunk_key",
     "mcrs_minecraft_decorated_pot_pattern_key",
+    "mcrs_minecraft_dimension_key",
     "mcrs_minecraft_enchantment_key",
     "mcrs_minecraft_entity_data_key",
     "mcrs_minecraft_entity_type_key",
+    "mcrs_minecraft_environment_key",
+    "mcrs_minecraft_game_rule_key",
     "mcrs_minecraft_item_component_key",
     "mcrs_minecraft_item_key",
     "mcrs_minecraft_loot",
@@ -29,14 +33,14 @@ pub const KEY_CRATES: &[&str] = &[
 pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:timeline",
-        krate: "mcrs_minecraft_environment",
-        value: ValueType::Defined("crate::Timeline"),
+        krate: "mcrs_minecraft_environment_key",
+        value: ValueType::Marker("Timeline"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:world_clock",
-        krate: "mcrs_minecraft_environment",
-        value: ValueType::Defined("crate::WorldClock"),
+        krate: "mcrs_minecraft_environment_key",
+        value: ValueType::Marker("WorldClock"),
         constants: Constants::Keys,
     },
     Owner {
@@ -233,14 +237,14 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:dimension",
-        krate: "mcrs_minecraft_dimension",
-        value: ValueType::Defined("crate::Dimension"),
+        krate: "mcrs_minecraft_dimension_key",
+        value: ValueType::Marker("Dimension"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:dimension_type",
-        krate: "mcrs_minecraft_dimension",
-        value: ValueType::Defined("crate::DimensionType"),
+        krate: "mcrs_minecraft_dimension_key",
+        value: ValueType::Marker("DimensionType"),
         constants: Constants::Keys,
     },
     Owner {
@@ -323,7 +327,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:chunk_status",
-        krate: "mcrs_minecraft_chunk",
+        krate: "mcrs_minecraft_chunk_key",
         value: ValueType::Enum("ChunkStatus"),
         constants: Constants::Keys,
     },
@@ -473,7 +477,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/chunk_generator",
-        krate: "mcrs_minecraft_dimension",
+        krate: "mcrs_minecraft_dimension_key",
         value: ValueType::Enum("ChunkGeneratorType"),
         constants: Constants::Keys,
     },
@@ -629,13 +633,13 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:activity",
-        krate: "mcrs_minecraft_environment",
+        krate: "mcrs_minecraft_environment_key",
         value: ValueType::Enum("Activity"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:environment_attribute",
-        krate: "mcrs_minecraft_environment",
+        krate: "mcrs_minecraft_environment_key",
         value: ValueType::Enum("EnvironmentAttribute"),
         constants: Constants::Keys,
     },
@@ -821,7 +825,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:game_rule",
-        krate: "mcrs_minecraft_game_rule",
+        krate: "mcrs_minecraft_game_rule_key",
         value: ValueType::Enum("GameRule"),
         constants: Constants::Keys,
     },

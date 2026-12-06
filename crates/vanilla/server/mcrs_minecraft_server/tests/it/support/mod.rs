@@ -6,7 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_state::state::State;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_dimension::{Dimension, DimensionType};
+use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
 use mcrs_minecraft_engine_player::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
@@ -86,7 +86,7 @@ pub fn dimension_list_with_extra() -> DimensionList {
         ResourceKeyBuf::from_location("test:extra".parse().unwrap()),
         DimensionEntry {
             dimension_type: dimension_type(
-                mcrs_minecraft_dimension::dimension_type_keys::OVERWORLD,
+                mcrs_minecraft_dimension_key::dimension_type_keys::OVERWORLD,
             ),
             generator: ChunkGenerator::Debug,
         },

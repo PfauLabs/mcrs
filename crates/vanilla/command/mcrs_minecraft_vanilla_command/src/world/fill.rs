@@ -12,7 +12,7 @@ use mcrs_minecraft_command_engine::{
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::voxel_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
-use mcrs_minecraft_game_rule::GameRule;
+use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
