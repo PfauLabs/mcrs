@@ -1,4 +1,4 @@
-mcrs_minecraft_registries::static_registry! {
+mcrs_minecraft_static_registry::static_registry! {
     pub enum MenuType;
     Generic9x1 = "minecraft:generic_9x1",
     Generic9x2 = "minecraft:generic_9x2",

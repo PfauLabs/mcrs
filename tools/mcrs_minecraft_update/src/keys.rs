@@ -33,6 +33,7 @@ pub enum ValueType {
 }
 
 const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
+const KEY_CRATE_ENUM_MACRO: &str = "mcrs_minecraft_static_registry::static_registry!";
 const NO_STD_ENUM_MACRO: &str = "#[cfg(feature = \"std\")]\n\
      use mcrs_minecraft_static_registry::static_registry;\n\
      #[cfg(not(feature = \"std\"))]\n\
@@ -45,17 +46,26 @@ const CATALOG_CRATE: &str = "mcrs_minecraft_registry_catalog";
 
 const REGISTRY_KEYS: &str = "registry_keys";
 
+#[derive(Default)]
+pub struct Crates {
+    pub above_catalog: BTreeSet<String>,
+    pub own_lists: BTreeSet<String>,
+    pub key_crates: BTreeSet<String>,
+}
+
 struct Target {
     krate: String,
+    key_crate: bool,
     definitions: String,
     modules: Vec<String>,
     statics: Vec<(u16, String)>,
 }
 
 impl Target {
-    fn new(krate: &str) -> Self {
+    fn new(krate: &str, key_crate: bool) -> Self {
         Target {
             krate: krate.to_owned(),
+            key_crate,
             definitions: String::new(),
             modules: Vec::new(),
             statics: Vec::new(),
@@ -108,8 +118,7 @@ pub fn generate(
     datapack: &names::Datapack,
     names: &names::Names,
     owners: &[Owner],
-    above_catalog: &BTreeSet<String>,
-    own_lists: &BTreeSet<String>,
+    crates: &Crates,
     dirs: &CrateDirs,
 ) -> Result<Files, String> {
     let named = registries
@@ -138,7 +147,7 @@ pub fn generate(
 
     let mut files = Files::new();
     let mut targets: BTreeMap<String, Target> = BTreeMap::new();
-    targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE));
+    targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE, false));
     let mut statics: Vec<(u16, String)> = Vec::new();
     let mut static_owners: BTreeSet<String> = BTreeSet::new();
     let mut claimed: BTreeMap<String, &str> = ["registry", "lib", "keys"]
@@ -167,9 +176,16 @@ pub fn generate(
         }
 
         let owner = owner_of.get(registry.as_str());
+        let krate = owner.map_or(KEYS_CRATE, |owner| owner.krate);
+        let key_crate = crates.key_crates.contains(krate);
+        let enum_macro = if key_crate {
+            KEY_CRATE_ENUM_MACRO
+        } else {
+            ENUM_MACRO
+        };
         let static_entries = report.is_some_and(|report| !report.entries.is_empty());
         let enumerated = match owner.map(|owner| &owner.value) {
-            Some(ValueType::Enum(name)) if static_entries => Some((*name, ENUM_MACRO)),
+            Some(ValueType::Enum(name)) if static_entries => Some((*name, enum_macro)),
             Some(ValueType::NoStdEnum(name)) if static_entries => Some((*name, NO_STD_ENUM_MACRO)),
             Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) => {
                 return Err(format!(
@@ -183,7 +199,6 @@ pub fn generate(
             }
             _ => None,
         };
-        let krate = owner.map_or(KEYS_CRATE, |owner| owner.krate);
         let value = owner.map(|owner| match owner.value {
             ValueType::Defined(value) => value.to_owned(),
             ValueType::Enum(name) | ValueType::NoStdEnum(name) => {
@@ -198,7 +213,7 @@ pub fn generate(
         });
         let target = targets
             .entry(krate.to_owned())
-            .or_insert_with(|| Target::new(krate));
+            .or_insert_with(|| Target::new(krate, key_crate));
         let key = module.to_ascii_uppercase();
         definition_text(&mut target.definitions, registry, &key, value, marker);
 
@@ -221,7 +236,7 @@ pub fn generate(
             _ => None,
         };
         if let Some(report) = report {
-            if above_catalog.contains(krate) && !own_lists.contains(krate) {
+            if crates.above_catalog.contains(krate) && !crates.own_lists.contains(krate) {
                 return Err(format!(
                     "{registry}: {krate} owns this static registry and depends on {CATALOG_CRATE}, \
                      so the catalog cannot list it"
@@ -233,7 +248,7 @@ pub fn generate(
                 Some((name, _)) => Some(format!("{entries_module}::{name}::ENTRIES")),
                 None => Some(format!("{entries_module}::ENTRIES")),
             };
-            if own_lists.contains(krate) {
+            if crates.own_lists.contains(krate) {
                 let entries =
                     entries.map_or_else(|| "&[]".to_owned(), |entries| format!("crate::{entries}"));
                 target.statics.push((
@@ -272,7 +287,18 @@ pub fn generate(
 
     for target in targets.values_mut() {
         target.modules.sort();
-        if target.owned() {
+        if target.key_crate {
+            target.modules.push(REGISTRY_KEYS.to_owned());
+            target.modules.sort();
+            files.insert(
+                target.source("lib", dirs)?,
+                key_crate_lib_file(&target.modules),
+            );
+            files.insert(
+                target.source(REGISTRY_KEYS, dirs)?,
+                registry_keys_file(target),
+            );
+        } else if target.owned() {
             files.insert(
                 target.source(REGISTRY_KEYS, dirs)?,
                 registry_keys_file(target),
@@ -425,8 +451,8 @@ fn unskipped(text: &str) -> String {
 
 fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, String> {
     let mut on_disk = Vec::new();
-    for krate in [KEYS_CRATE, CATALOG_CRATE] {
-        let dir = root.join(dirs.file(krate, "src")?);
+    for lib in files.keys().filter(|path| path.ends_with("/src/lib.rs")) {
+        let dir = root.join(lib.trim_end_matches("/lib.rs"));
         if dir.is_dir() {
             corpus::files_below(root, &dir, &mut on_disk)?;
         }
@@ -714,13 +740,20 @@ fn registry_keys_file(target: &Target) -> String {
     out
 }
 
-fn lib_file(modules: &[String]) -> String {
+fn module_lines(modules: &[String]) -> String {
     let mut out = String::new();
     for module in modules {
         out.push_str(&format!("#[rustfmt::skip]\npub mod {module};\n"));
     }
-    out.push_str("\npub use registry::*;\n");
     out
+}
+
+fn lib_file(modules: &[String]) -> String {
+    format!("{}\npub use registry::*;\n", module_lines(modules))
+}
+
+fn key_crate_lib_file(modules: &[String]) -> String {
+    module_lines(modules)
 }
 
 fn catalog_file(statics: &[String]) -> String {
@@ -881,8 +914,7 @@ mod tests {
             &datapack,
             &names,
             owners,
-            &BTreeSet::new(),
-            &BTreeSet::new(),
+            &Crates::default(),
             &dirs(),
         )
         .map(in_keys_crate)
@@ -1169,8 +1201,7 @@ mod tests {
             &datapack,
             &names,
             &[],
-            &BTreeSet::new(),
-            &BTreeSet::new(),
+            &Crates::default(),
             &dirs(),
         )
         .map(in_keys_crate)
@@ -1398,8 +1429,7 @@ mod tests {
                 &datapack,
                 &names,
                 &[],
-                &BTreeSet::new(),
-                &BTreeSet::new(),
+                &Crates::default(),
                 &dirs(),
             ),
             &["minecraft:block"],
@@ -1413,8 +1443,7 @@ mod tests {
                 &datapack,
                 &names,
                 &[],
-                &BTreeSet::new(),
-                &BTreeSet::new(),
+                &Crates::default(),
                 &dirs(),
             ),
             &["minecraft:worldgen/biome"],
@@ -1428,8 +1457,7 @@ mod tests {
                 &datapack,
                 &names,
                 &[],
-                &BTreeSet::new(),
-                &BTreeSet::new(),
+                &Crates::default(),
                 &dirs(),
             ),
             &["minecraft:worldgen/biome"],
@@ -1445,8 +1473,7 @@ mod tests {
                 &datapack,
                 &names,
                 &[],
-                &BTreeSet::new(),
-                &BTreeSet::new(),
+                &Crates::default(),
                 &dirs(),
             ),
             &["minecraft:block"],
@@ -1663,7 +1690,10 @@ mod tests {
             krate: "mcrs_minecraft_game_registries",
             value,
         };
-        let above = BTreeSet::from(["mcrs_minecraft_game_registries".to_owned()]);
+        let crates = Crates {
+            above_catalog: BTreeSet::from(["mcrs_minecraft_game_registries".to_owned()]),
+            ..Crates::default()
+        };
 
         let files = generate(
             &registries,
@@ -1673,8 +1703,7 @@ mod tests {
                 "minecraft:chat_type",
                 ValueType::Defined("crate::ChatType"),
             )],
-            &above,
-            &BTreeSet::new(),
+            &crates,
             &dirs(),
         )
         .unwrap();
@@ -1690,8 +1719,7 @@ mod tests {
                 &datapack,
                 &names,
                 &[owner("minecraft:block", ValueType::Enum("Block"))],
-                &above,
-                &BTreeSet::new(),
+                &crates,
                 &dirs(),
             ),
             &["minecraft:block", "mcrs_minecraft_game_registries"],
@@ -1706,18 +1734,12 @@ mod tests {
             krate: "mcrs_minecraft_worldgen_block",
             value: ValueType::Enum("Block"),
         };
-        let own = BTreeSet::from(["mcrs_minecraft_worldgen_block".to_owned()]);
+        let crates = Crates {
+            own_lists: BTreeSet::from(["mcrs_minecraft_worldgen_block".to_owned()]),
+            ..Crates::default()
+        };
 
-        let files = generate(
-            &registries,
-            &datapack,
-            &names,
-            &[owner],
-            &BTreeSet::new(),
-            &own,
-            &dirs(),
-        )
-        .unwrap();
+        let files = generate(&registries, &datapack, &names, &[owner], &crates, &dirs()).unwrap();
         assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_worldgen_block"));
         assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_worldgen_block"));
         let module = &files["crates/mcrs_minecraft_worldgen_block/src/registry_keys.rs"];
@@ -1725,6 +1747,51 @@ mod tests {
             module.contains("&[(BLOCK.location(), crate::block_keys::Block::ENTRIES)]"),
             "{module}"
         );
+    }
+
+    fn food_key_crate() -> Files {
+        let (registries, datapack, names) =
+            reports(&[("minecraft:fruit", &[("minecraft:apple", 0)])], &[]);
+        let owner = Owner {
+            registry: "minecraft:fruit",
+            krate: "mcrs_minecraft_food",
+            value: ValueType::Enum("Fruit"),
+        };
+        let crates = Crates {
+            key_crates: BTreeSet::from(["mcrs_minecraft_food".to_owned()]),
+            ..Crates::default()
+        };
+        generate(&registries, &datapack, &names, &[owner], &crates, &dirs()).unwrap()
+    }
+
+    #[test]
+    fn a_key_crate_gets_its_lib_and_the_static_registry_macro_of_its_own_crate() {
+        let files = food_key_crate();
+
+        assert_eq!(
+            files["crates/mcrs_minecraft_food/src/lib.rs"],
+            "#[rustfmt::skip]\n\
+             pub mod fruit_keys;\n\
+             #[rustfmt::skip]\n\
+             pub mod registry_keys;\n"
+        );
+        assert!(
+            files["crates/mcrs_minecraft_food/src/fruit_keys.rs"]
+                .starts_with("mcrs_minecraft_static_registry::static_registry! {\n"),
+        );
+    }
+
+    #[test]
+    fn a_source_of_a_key_crate_that_the_generator_no_longer_writes_is_deleted() {
+        let root = scratch("keys-key-crate");
+        let src = root.join("crates/mcrs_minecraft_food/src");
+        fs::create_dir_all(&src).unwrap();
+        fs::write(src.join("old.rs"), "").unwrap();
+
+        write(&root, &food_key_crate(), &dirs()).unwrap();
+
+        assert!(!src.join("old.rs").exists());
+        assert!(src.join("lib.rs").is_file());
     }
 
     #[test]
@@ -1799,8 +1866,7 @@ mod tests {
             &datapack,
             &names,
             &[],
-            &BTreeSet::new(),
-            &BTreeSet::new(),
+            &Crates::default(),
             &dirs(),
         )
         .unwrap();

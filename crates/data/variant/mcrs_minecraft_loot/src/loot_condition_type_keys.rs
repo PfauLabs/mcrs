@@ -1,4 +1,4 @@
-mcrs_minecraft_registries::static_registry! {
+mcrs_minecraft_static_registry::static_registry! {
     pub enum LootConditionType;
     Inverted = "minecraft:inverted",
     AnyOf = "minecraft:any_of",

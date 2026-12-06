@@ -185,6 +185,12 @@ modules are:
 - a data registry with entries in `names.json` is a module of `ResourceKey`
   constants, except `minecraft:recipe` and `minecraft:advancement`.
 
+`KEY_CRATES` in `src/owners.rs` lists the owners that hold nothing but generated
+files. The generator writes every file of the `src/` of such a crate, `lib.rs`
+included, deletes a file it no longer writes, and spells the enum macro as
+`mcrs_minecraft_static_registry::static_registry!`. A key crate depends only on
+`mcrs_minecraft_resource` and `mcrs_minecraft_static_registry` with its feature `std`.
+
 `crates/data/registry/mcrs_minecraft_keys` keys only the registries no crate owns, with
 locations in place of typed keys. A registry with tags in `names.json` also
 gets a tags module of `TagKey` constants, `<module>_tags` there and

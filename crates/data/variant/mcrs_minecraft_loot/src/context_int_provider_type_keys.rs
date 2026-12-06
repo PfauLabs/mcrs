@@ -1,4 +1,4 @@
-mcrs_minecraft_registries::static_registry! {
+mcrs_minecraft_static_registry::static_registry! {
     pub enum ContextIntProviderType;
     Abs = "minecraft:abs",
     Avg = "minecraft:avg",

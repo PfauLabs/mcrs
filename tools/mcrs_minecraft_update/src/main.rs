@@ -334,17 +334,23 @@ fn keys_files(
         &read
     };
     let registries = registries::read(&stored.join("registries.json"))?;
-    let above = keys::above_catalog(root, owners::OWNERS, dirs)?;
+    let crates = keys::Crates {
+        above_catalog: keys::above_catalog(root, owners::OWNERS, dirs)?,
+        own_lists: owners::OWN_LISTS
+            .iter()
+            .map(|krate| (*krate).to_owned())
+            .collect(),
+        key_crates: owners::KEY_CRATES
+            .iter()
+            .map(|krate| (*krate).to_owned())
+            .collect(),
+    };
     let mut files = keys::generate(
         &registries,
         &datapack_report(&stored)?,
         names,
         owners::OWNERS,
-        &above,
-        &owners::OWN_LISTS
-            .iter()
-            .map(|krate| (*krate).to_owned())
-            .collect(),
+        &crates,
         dirs,
     )?;
     let appended = [

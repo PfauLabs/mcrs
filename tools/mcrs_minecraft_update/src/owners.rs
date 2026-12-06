@@ -10,6 +10,13 @@ pub const OWN_LISTS: &[&str] = &[
     "mcrs_minecraft_worldgen_surface",
 ];
 
+pub const KEY_CRATES: &[&str] = &[
+    "mcrs_minecraft_item_key",
+    "mcrs_minecraft_loot",
+    "mcrs_minecraft_map_decoration",
+    "mcrs_minecraft_menu_key",
+];
+
 pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:timeline",
