@@ -1,6 +1,5 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
-use bevy::window::PrimaryWindow;
 use mcrs_minecraft_client_options::{
     ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, VIEW_DISTANCE_DEFAULT,
     VIEW_DISTANCE_RANGE,
@@ -9,6 +8,7 @@ use mcrs_minecraft_client_widget::{
     BUTTON_HEIGHT, CycleButton, DONE_BUTTON_WIDTH, GuiExtent, GuiInput, GuiRect, KeyModifiers,
     Slider, TooltipDelay, Widget, WidgetId, WidgetKind, WidgetValue,
 };
+use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
 
@@ -335,13 +335,13 @@ pub(crate) fn ctrl_wheel_gui_scale(
     mut scroll: ResMut<AccumulatedMouseScroll>,
     mut options: ResMut<ClientOptions>,
     menu: Option<Single<&mut Menu, With<TopScreen>>>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    size: Res<GuiSize>,
 ) {
     if !modifiers(&keys).control || scroll.delta.y == 0.0 {
         return;
     }
     let y = std::mem::take(&mut scroll.delta.y);
-    if let Some(scale) = wheel_gui_scale(options.gui_scale, max_gui_scale(&window), y) {
+    if let Some(scale) = wheel_gui_scale(options.gui_scale, max_gui_scale(&size), y) {
         options
             .reborrow()
             .map_unchanged(|options| &mut options.gui_scale)

@@ -1,7 +1,6 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
-use bevy::window::PrimaryWindow;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_widget::{GuiExtent, GuiInput, WidgetEvent};
 
@@ -15,23 +14,22 @@ use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_screen::ScreenStack;
 
 #[derive(SystemParam)]
-pub(crate) struct OptionSource<'w, 's> {
+pub(crate) struct OptionSource<'w> {
     size: Res<'w, GuiSize>,
     pointer: Res<'w, GuiPointer>,
     options: Res<'w, ClientOptions>,
     language: Res<'w, ClientLanguage>,
     font: Res<'w, Font>,
     time: Res<'w, Time<Real>>,
-    window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
 }
 
-impl OptionSource<'_, '_> {
+impl OptionSource<'_> {
     fn layout(&self) -> OptionLayout<'_> {
         OptionLayout {
             language: &self.language,
             font: &self.font,
             options: &self.options,
-            max_gui_scale: max_gui_scale(&self.window),
+            max_gui_scale: max_gui_scale(&self.size),
         }
     }
 

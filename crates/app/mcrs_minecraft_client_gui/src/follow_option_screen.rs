@@ -1,7 +1,7 @@
 use bevy::prelude::*;
-use bevy::window::PrimaryWindow;
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_widget::WidgetEvent;
+use mcrs_minecraft_gui_scene::GuiSize;
 
 use crate::max_gui_scale::max_gui_scale;
 use crate::menu::Menu;
@@ -15,12 +15,12 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
     mut screens: Query<&mut Menu, With<K>>,
     mut options: ResMut<ClientOptions>,
     keys: Res<ButtonInput<KeyCode>>,
-    window: Single<&Window, With<PrimaryWindow>>,
+    size: Res<GuiSize>,
     mut commands: Commands,
     mut changes: Local<Vec<WidgetEvent>>,
 ) {
     let input = OptionInput {
-        max_gui_scale: max_gui_scale(&window),
+        max_gui_scale: max_gui_scale(&size),
         modifiers: modifiers(&keys),
     };
     let mut next = *options;

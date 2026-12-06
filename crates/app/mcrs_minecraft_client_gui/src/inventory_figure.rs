@@ -1,5 +1,4 @@
 use bevy::prelude::*;
-use bevy::window::PrimaryWindow;
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::session::InSession;
@@ -22,7 +21,6 @@ use crate::figure_projection;
 use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::window_framebuffer;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
 
@@ -48,12 +46,6 @@ impl Plugin for InventoryFigurePlugin {
                                 any_match_filter::<(With<TopScreen>, With<ShowsFigure>)>.and_then(
                                     resource_changed::<GuiPointer>
                                         .or_else(resource_changed::<GuiSize>)
-                                        .or_else(
-                                            any_match_filter::<(
-                                                With<PrimaryWindow>,
-                                                Changed<Window>,
-                                            )>,
-                                        )
                                         .or_else(
                                             any_match_filter::<(
                                                 With<Player>,
@@ -107,7 +99,6 @@ pub(crate) fn pose_inventory_figure(
     top: Option<Single<&ShowsFigure, With<TopScreen>>>,
     size: Res<GuiSize>,
     pointer: Res<GuiPointer>,
-    window: Single<&Window, With<PrimaryWindow>>,
     player: Query<(&SyncedData, Option<&LocalMotion>), With<Player>>,
     mut figures: Query<
         (&mut Living, &mut Motion, &mut SyncedData),
@@ -130,7 +121,7 @@ pub(crate) fn pose_inventory_figure(
         clip_from_figure: figure_projection::clip_from_figure(
             points.feet,
             angles.tilt,
-            window_framebuffer(&window),
+            size.framebuffer,
             size.scale,
             placement.units_per_block,
         ),
@@ -174,7 +165,6 @@ mod tests {
                 framebuffer: UVec2::new(427, 240),
             });
         let world = app.world_mut();
-        world.spawn((Window::default(), PrimaryWindow));
         world.spawn((Player, SyncedData::default()));
         let entry = ScreenEntry {
             replace: ScreenReplace::None,

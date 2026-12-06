@@ -21,7 +21,7 @@ pub use gui_phase::GuiPhase;
 pub use gui_pointer::{GuiPointer, GuiPointerPlugin, GuiPointerSystems};
 pub use gui_quad::{GuiQuad, WHITE, inverted_sprite, sprite};
 pub use gui_scene_plugin::GuiScenePlugin;
-pub use gui_size::{GuiSize, window_framebuffer};
+pub use gui_size::GuiSize;
 pub use layer_due::{gui_clock, layer_due};
 pub use quad_sink::{QuadSink, QuadWriter};
 pub use scene_icon::SceneIcon;

@@ -36,7 +36,7 @@ pub(crate) fn write_gui_size(
     size.set_if_neq(GuiSize::of(window_framebuffer(&window), config.scale));
 }
 
-pub fn window_framebuffer(window: &Window) -> UVec2 {
+fn window_framebuffer(window: &Window) -> UVec2 {
     UVec2::new(
         window.physical_width().max(1),
         window.physical_height().max(1),
