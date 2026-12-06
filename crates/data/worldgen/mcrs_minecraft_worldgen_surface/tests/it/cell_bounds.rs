@@ -82,9 +82,9 @@ fn a_settled_cell_bound_contains_every_block_density_in_it() {
 #[test]
 fn a_settled_vein_cell_bound_contains_every_block_density_in_it() {
     let (router, material) = material_router(845).expect("the overworld material compiles");
-    let veins = material.veins();
-    assert!(!veins.is_empty(), "the overworld ships ore veins");
-    for (index, vein) in veins.iter().enumerate() {
+    assert!(material.vein_count() > 0, "the overworld ships ore veins");
+    for index in 0..material.vein_count() {
+        let vein = material.vein(index).unwrap();
         let bounds: &CellBounds = material.vein_cell_bounds(index).unwrap();
         let mut terms = Vec::new();
         let checked = check_root(&router, Some(bounds), vein.density, |corners, min, max| {

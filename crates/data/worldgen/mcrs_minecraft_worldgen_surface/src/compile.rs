@@ -1,7 +1,7 @@
 use crate::condition::{
     BiomeMaskId, CompiledCondition, CondId, Condition, NoiseId, RandomId, Scope,
 };
-use crate::noise_band::NoiseBands;
+use crate::noise_band::{NoiseBand, NoiseBands};
 use crate::op::{Op, VeinId};
 use crate::proto::{
     CaveSurface, MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
@@ -124,24 +124,81 @@ pub struct MaterialProgram {
 }
 
 impl MaterialProgram {
-    pub fn tape(&self) -> &[Op] {
-        &self.tape
+    #[inline]
+    pub fn op(&self, pc: usize) -> Option<Op> {
+        self.tape.get(pc).copied()
     }
 
-    pub(crate) fn noise_bands(&self) -> &NoiseBands {
-        &self.noise_bands
+    #[inline]
+    pub(crate) fn noise_band(&self, pc: usize) -> Option<NoiseBand<'_>> {
+        self.noise_bands.at(pc)
     }
 
-    pub fn conditions(&self) -> &[CompiledCondition] {
-        &self.conditions
+    #[inline]
+    pub fn condition(&self, condition: CondId) -> Option<&CompiledCondition> {
+        self.conditions.get(condition as usize)
     }
 
-    pub fn biome_sets(&self) -> &[BiomeMask] {
-        &self.biome_sets
+    pub fn condition_count(&self) -> usize {
+        self.conditions.len()
     }
 
-    pub fn veins(&self) -> &[OreVein] {
-        &self.veins
+    #[inline]
+    pub fn biome_set(&self, set: BiomeMaskId) -> Option<&BiomeMask> {
+        self.biome_sets.get(set as usize)
+    }
+
+    #[inline]
+    pub fn vein(&self, vein: usize) -> Option<&OreVein> {
+        self.veins.get(vein)
+    }
+
+    pub fn vein_count(&self) -> usize {
+        self.veins.len()
+    }
+
+    pub(crate) fn fold_biomes(&self, biomes: &[u16], folded: &mut Vec<Option<bool>>) {
+        folded.clear();
+        for condition in &self.conditions {
+            let value = match condition.kind {
+                Condition::Biome { set } => match self
+                    .biome_sets
+                    .get(set as usize)
+                    .map(|set| set.fold(biomes.iter().copied()))
+                {
+                    Some(Tri::Never) | None => Some(false),
+                    Some(Tri::Always) => Some(true),
+                    Some(Tri::Maybe) => None,
+                },
+                Condition::Not(inner) => folded
+                    .get(inner as usize)
+                    .copied()
+                    .flatten()
+                    .map(|value| !value),
+                _ => None,
+            };
+            folded.push(value);
+        }
+    }
+
+    pub(crate) fn plan_folded_jumps(&self, folded: &[Option<bool>], jumps: &mut Vec<u32>) {
+        let tape = &self.tape;
+        jumps.clear();
+        jumps.extend((0..tape.len()).map(|pc| pc as u32));
+        for pc in (0..tape.len()).rev() {
+            let Some(&Op::Guard { condition, skip_to }) = tape.get(pc) else {
+                continue;
+            };
+            let next = match folded.get(condition as usize) {
+                Some(&Some(true)) => pc + 1,
+                Some(&Some(false)) if skip_to as usize > pc => skip_to as usize,
+                _ => continue,
+            };
+            let to = jumps.get(next).copied().unwrap_or(next as u32);
+            if let Some(slot) = jumps.get_mut(pc) {
+                *slot = to;
+            }
+        }
     }
 
     #[inline]
@@ -215,6 +272,13 @@ impl MaterialProgram {
 
     pub fn clay_bands(&self) -> &[VoxelId; CLAY_BAND_COUNT] {
         &self.clay_bands
+    }
+
+    #[inline]
+    pub fn clay_band(&self, height: i32) -> Option<VoxelId> {
+        self.clay_bands
+            .get(height.rem_euclid(CLAY_BAND_COUNT as i32) as usize)
+            .copied()
     }
 
     pub fn random_at(&self, random: RandomId, pos: IVec3) -> Option<RandomSource> {
@@ -839,7 +903,7 @@ pub(crate) mod tests {
     #[test]
     fn every_guard_jumps_to_the_end_of_its_own_subtree() {
         let (_, material) = build("overworld");
-        let tape = material.tape();
+        let tape = &material.tape[..];
         fn walk(tape: &[Op], mut pc: usize, end: usize) {
             while pc < end {
                 match tape[pc] {
@@ -865,17 +929,17 @@ pub(crate) mod tests {
     fn the_shared_condition_files_intern_to_one_id_each() {
         let (_, material) = build("overworld");
 
-        let kind_of = |id: CondId| &material.conditions()[id as usize].kind;
+        let kind_of = |id: CondId| &material.conditions[id as usize].kind;
         let interned = |wanted: fn(&Condition) -> bool| {
             material
-                .conditions()
+                .conditions
                 .iter()
                 .filter(|condition| wanted(&condition.kind))
                 .count()
         };
         let guards_on = |wanted: fn(&Condition) -> bool| {
             material
-                .tape()
+                .tape
                 .iter()
                 .filter(|op| match op {
                     Op::Guard { condition, .. } => match kind_of(*condition) {
@@ -898,24 +962,24 @@ pub(crate) mod tests {
         );
 
         let guards = material
-            .tape()
+            .tape
             .iter()
             .filter(|op| matches!(op, Op::Guard { .. }))
             .count();
         assert!(
-            material.conditions().len() * 2 < guards,
+            material.conditions.len() * 2 < guards,
             "{} conditions for {guards} guards is not interning",
-            material.conditions().len()
+            material.conditions.len()
         );
 
         let distinct: BTreeSet<_> = material
-            .conditions()
+            .conditions
             .iter()
             .map(|condition| format!("{:?}", condition.kind))
             .collect();
         assert_eq!(
             distinct.len(),
-            material.conditions().len(),
+            material.conditions.len(),
             "two condition slots hold the same structure"
         );
     }
@@ -923,8 +987,8 @@ pub(crate) mod tests {
     #[test]
     fn each_condition_kind_carries_the_scope_the_design_assigns_it() {
         let (_, material) = build("overworld");
-        assert!(!material.conditions().is_empty());
-        for condition in material.conditions() {
+        assert!(!material.conditions.is_empty());
+        for condition in &material.conditions {
             let expected = match &condition.kind {
                 Condition::Steep | Condition::Hole => Scope::Xz,
                 Condition::NoiseThreshold { is_3d, .. } => {
@@ -940,7 +1004,7 @@ pub(crate) mod tests {
                 | Condition::Biome { .. }
                 | Condition::VerticalGradient { .. }
                 | Condition::AbovePreliminarySurface => Scope::Y,
-                Condition::Not(inner) => material.conditions()[*inner as usize].scope,
+                Condition::Not(inner) => material.conditions[*inner as usize].scope,
             };
             assert_eq!(
                 condition.scope, expected,
@@ -950,11 +1014,11 @@ pub(crate) mod tests {
         }
 
         let has_3d = material
-            .conditions()
+            .conditions
             .iter()
             .any(|c| matches!(c.kind, Condition::NoiseThreshold { is_3d: true, .. }));
         let has_2d = material
-            .conditions()
+            .conditions
             .iter()
             .any(|c| matches!(c.kind, Condition::NoiseThreshold { is_3d: false, .. }));
         assert!(
@@ -963,7 +1027,7 @@ pub(crate) mod tests {
         );
         assert!(
             material
-                .conditions()
+                .conditions
                 .iter()
                 .any(|c| matches!(c.kind, Condition::AbovePreliminarySurface)),
             "the overworld rule uses above_preliminary_surface"
@@ -973,12 +1037,12 @@ pub(crate) mod tests {
     #[test]
     fn every_vein_density_function_is_a_root_and_samples() {
         let (router, material) = build("overworld");
-        assert_eq!(material.veins().len(), 2, "copper and iron");
+        assert_eq!(material.veins.len(), 2, "copper and iron");
 
         let mut workspace = Workspace::new();
         let volume = SampleGrid::point(IVec3::new(9, 40, -13));
         let mut out = [0.0f32];
-        for vein in material.veins() {
+        for vein in &material.veins {
             for root in [vein.density, vein.richness, vein.filler_gap] {
                 assert!(root >= 8, "vein roots come after the eight terrain roots");
                 router.fill_roots(&mut workspace, &volume, &[root], &mut out);
@@ -1107,7 +1171,7 @@ pub(crate) mod tests {
             );
         }
 
-        let threshold = material.conditions().iter().find_map(|c| match c.kind {
+        let threshold = material.conditions.iter().find_map(|c| match c.kind {
             Condition::NoiseThreshold { noise, .. }
                 if noise == material.surface_noise(SurfaceNoise::Surface) =>
             {

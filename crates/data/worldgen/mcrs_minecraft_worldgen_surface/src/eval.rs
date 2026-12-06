@@ -1,4 +1,4 @@
-use crate::compile::{CLAY_BAND_COUNT, MaterialProgram, SurfaceNoise, Tri};
+use crate::compile::{MaterialProgram, SurfaceNoise, Tri};
 use crate::condition::{CompiledCondition, CondId, Condition, NoiseId, Scope};
 use crate::noise_band::NoiseBand;
 use crate::op::{Op, VeinId};
@@ -261,38 +261,17 @@ where
         scratch.conditions.clear();
         scratch
             .conditions
-            .resize(program.conditions().len(), (0, false));
+            .resize(program.condition_count(), (0, false));
         scratch.noises.clear();
         scratch.noises.resize(program.noise_count(), (0, 0.0));
 
         scratch.run_splits.clear();
         scratch
             .run_splits
-            .resize(program.conditions().len(), RunSplit::default());
+            .resize(program.condition_count(), RunSplit::default());
 
-        scratch.folded.clear();
-        for condition in program.conditions() {
-            let folded = match condition.kind {
-                Condition::Biome { set } => match program
-                    .biome_sets()
-                    .get(set as usize)
-                    .map(|set| set.fold(biomes.iter().copied()))
-                {
-                    Some(Tri::Never) | None => Some(false),
-                    Some(Tri::Always) => Some(true),
-                    Some(Tri::Maybe) => None,
-                },
-                Condition::Not(inner) => scratch
-                    .folded
-                    .get(inner as usize)
-                    .copied()
-                    .flatten()
-                    .map(|value| !value),
-                _ => None,
-            };
-            scratch.folded.push(folded);
-        }
-        plan_folded_jumps(program, scratch);
+        program.fold_biomes(biomes, &mut scratch.folded);
+        program.plan_folded_jumps(&scratch.folded, &mut scratch.folded_jumps);
 
         let preliminary = SampleGrid::dense(IVec3::new(16, 1, 16), IVec3::new(block_x, 0, block_z));
         scratch.preliminary.clear();
@@ -690,7 +669,7 @@ where
 
     fn split_point(&mut self, condition: CondId, piece: Piece) -> Option<i32> {
         let inside = |at: i32| (at > piece.lo && at <= piece.hi).then_some(at);
-        match self.program.conditions().get(condition as usize)?.kind {
+        match self.program.condition(condition)?.kind {
             Condition::Not(inner) => self.split_point(inner, piece),
             Condition::VerticalGradient {
                 true_at_and_below,
@@ -720,7 +699,7 @@ where
     }
 
     fn reads_biome(&self, condition: CondId) -> bool {
-        match self.program.conditions().get(condition as usize) {
+        match self.program.condition(condition) {
             Some(CompiledCondition {
                 kind: Condition::Biome { .. },
                 ..
@@ -759,11 +738,11 @@ where
                     false_at_and_above,
                 },
             ..
-        }) = self.program.conditions().get(condition as usize)
+        }) = self.program.condition(condition)
         else {
             if self.memoise
                 && !self.chunkwide
-                && let Some(band) = self.program.noise_bands().at(guard)
+                && let Some(band) = self.program.noise_band(guard)
                 && band.is_3d
                 && self.settle_band(band, piece, out)
             {
@@ -803,7 +782,7 @@ where
 
     fn settle_band(
         &mut self,
-        band: NoiseBand,
+        band: NoiseBand<'_>,
         piece: Piece,
         out: &mut Vec<(i32, i32, SettledState)>,
     ) -> bool {
@@ -821,7 +800,7 @@ where
         let mut pending = std::mem::take(&mut self.scratch.band_pending);
         self.settling_band = true;
         let mut settled = true;
-        for target in program.noise_bands().targets(band) {
+        for target in band.thresholds.targets() {
             let outcome = match self.settle_from(target, piece) {
                 Settled::Answer(state) => BandOutcome::Settled(state),
                 Settled::Open { .. } => {
@@ -857,7 +836,7 @@ where
                 &self.scratch.band_ys,
                 &mut self.scratch.column,
             );
-            let thresholds = program.noise_bands().thresholds(band);
+            let thresholds = band.thresholds;
             let mut run: Option<(i32, i32, SettledState)> = None;
             let values = self.scratch.band_values.iter().rev();
             for (y, &value) in (lo..=hi).rev().zip(values) {
@@ -894,10 +873,10 @@ where
         let program = self.program;
         loop {
             pc = self.past_folded(pc);
-            let Some(op) = program.tape().get(pc) else {
+            let Some(op) = program.op(pc) else {
                 break;
             };
-            match *op {
+            match op {
                 Op::Guard { condition, skip_to } => match self.over(condition, piece) {
                     Some(true) => pc += 1,
                     Some(false) => pc = skip_to as usize,
@@ -929,7 +908,7 @@ where
             return Some(value);
         }
         let program = self.program;
-        let compiled = program.conditions().get(condition as usize)?;
+        let compiled = program.condition(condition)?;
         match compiled.kind {
             Condition::VerticalGradient {
                 true_at_and_below,
@@ -946,7 +925,7 @@ where
             }
             Condition::Not(inner) => self.over(inner, piece).map(|value| !value),
             Condition::Biome { set } => {
-                let set = program.biome_sets().get(set as usize)?;
+                let set = program.biome_set(set)?;
                 if let Some(biome) = biome {
                     return Some(set.contains(biome));
                 }
@@ -993,7 +972,7 @@ where
         let (ceiling_y, water) = (self.run_ceiling, self.water_level);
         let top = self.run_top + self.run_depth - 1;
         let program = self.program;
-        let compiled = program.conditions().get(condition as usize)?;
+        let compiled = program.condition(condition)?;
         if self.chunkwide {
             return matches!(compiled.kind, Condition::AbovePreliminarySurface)
                 .then_some(Split::Always(false));
@@ -1114,16 +1093,16 @@ where
             if self.memoise {
                 pc = self.past_folded(pc);
             }
-            let Some(op) = program.tape().get(pc) else {
+            let Some(op) = program.op(pc) else {
                 break;
             };
-            match *op {
+            match op {
                 Op::Guard { condition, skip_to } => {
                     if self.memoise
-                        && let Some(band) = program.noise_bands().at(pc)
+                        && let Some(band) = program.noise_band(pc)
                     {
                         let value = self.noise(band.noise, band.is_3d);
-                        pc = program.noise_bands().select(band, value);
+                        pc = band.thresholds.select(value);
                     } else if self.test(condition) {
                         pc += 1;
                     } else {
@@ -1308,7 +1287,7 @@ where
         let (Some(&layout), Some(bounds), Some(ore_vein)) = (
             self.scratch.vein_layout.get(vein),
             program.vein_cell_bounds(vein),
-            program.veins().get(vein),
+            program.vein(vein),
         ) else {
             return true;
         };
@@ -1491,7 +1470,7 @@ where
 
     fn compute(&mut self, condition: CondId) -> bool {
         let program = self.program;
-        let Some(compiled) = program.conditions().get(condition as usize) else {
+        let Some(compiled) = program.condition(condition) else {
             return false;
         };
         match compiled.kind {
@@ -1528,8 +1507,7 @@ where
             Condition::Biome { set } => {
                 let biome = self.biome();
                 program
-                    .biome_sets()
-                    .get(set as usize)
+                    .biome_set(set)
                     .is_some_and(|set| set.contains(biome))
             }
             Condition::NoiseThreshold {
@@ -1591,7 +1569,7 @@ where
         if let Some(&Some(value)) = self.scratch.folded.get(condition as usize) {
             return value;
         }
-        let Some(compiled) = self.program.conditions().get(condition as usize) else {
+        let Some(compiled) = self.program.condition(condition) else {
             return false;
         };
         let stamp = match compiled.scope {
@@ -1620,17 +1598,14 @@ where
             false,
         );
         let offset = ((noise as f32 * 4.0) + 0.5).floor() as i32;
-        self.program
-            .clay_bands()
-            .get((y + offset).rem_euclid(CLAY_BAND_COUNT as i32) as usize)
-            .copied()
+        self.program.clay_band(y + offset)
     }
 
     pub(crate) fn ore_vein(&mut self, vein: VeinId) -> Option<VoxelId> {
         if !self.vein_possible(vein as usize) {
             return None;
         }
-        let ore_vein = *self.program.veins().get(vein as usize)?;
+        let ore_vein = *self.program.vein(vein as usize)?;
         let density = self.prefilled(vein as usize, ore_vein.density);
         if density <= 0.0 {
             return None;
@@ -1649,27 +1624,6 @@ where
             })
         } else {
             Some(ore_vein.filler)
-        }
-    }
-}
-
-fn plan_folded_jumps(program: &MaterialProgram, scratch: &mut MaterialScratch) {
-    let tape = program.tape();
-    let jumps = &mut scratch.folded_jumps;
-    jumps.clear();
-    jumps.extend((0..tape.len()).map(|pc| pc as u32));
-    for pc in (0..tape.len()).rev() {
-        let Some(&Op::Guard { condition, skip_to }) = tape.get(pc) else {
-            continue;
-        };
-        let next = match scratch.folded.get(condition as usize) {
-            Some(&Some(true)) => pc + 1,
-            Some(&Some(false)) if skip_to as usize > pc => skip_to as usize,
-            _ => continue,
-        };
-        let to = jumps.get(next).copied().unwrap_or(next as u32);
-        if let Some(slot) = jumps.get_mut(pc) {
-            *slot = to;
         }
     }
 }
@@ -1698,14 +1652,14 @@ fn plan_veins(
     scratch.vein_values.clear();
     scratch
         .vein_values
-        .resize(program.veins().len() * points, 0.0);
+        .resize(program.vein_count() * points, 0.0);
     scratch.vein_cells.clear();
     scratch.vein_rows.clear();
     scratch.vein_layout.clear();
     scratch.vein_strip.clear();
     scratch.vein_lattice_for = None;
 
-    for (index, vein) in program.veins().iter().enumerate() {
+    for index in 0..program.vein_count() {
         let at = scratch.vein_cells.len();
         scratch.vein_strip.push(at);
         let Some(grid) = program.vein_grid(index) else {
@@ -1717,9 +1671,10 @@ fn plan_veins(
             });
             scratch.vein_rows.push(CELL_OPEN);
             scratch.vein_cells.push(CELL_OPEN);
-            if let Some(row) = scratch
-                .vein_values
-                .get_mut(index * points..(index + 1) * points)
+            if let Some(vein) = program.vein(index)
+                && let Some(row) = scratch
+                    .vein_values
+                    .get_mut(index * points..(index + 1) * points)
             {
                 router.fill_roots(&mut scratch.workspace, veins, &[vein.density], row);
             }
@@ -1888,7 +1843,7 @@ mod tests {
         let mut scratch = MaterialScratch::default();
         let mut workspace = Workspace::default();
         let mut density = Vec::new();
-        let mut positive = vec![0usize; material.veins().len()];
+        let mut positive = vec![0usize; material.vein_count()];
 
         for chunk in 0..12 {
             let block_x = chunk * 16 * 37 - 2048;
@@ -1905,7 +1860,7 @@ mod tests {
                 &[0],
             );
             let layouts = eval.scratch.vein_layout.clone();
-            let veins = material.veins().iter().zip(&layouts);
+            let veins = (0..).map_while(|index| material.vein(index)).zip(&layouts);
             for ((vein, layout), seen) in veins.zip(&mut positive) {
                 let grid = SampleGrid::new(
                     IVec3::new(8, height, 8),

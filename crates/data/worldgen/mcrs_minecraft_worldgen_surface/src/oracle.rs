@@ -317,7 +317,7 @@ mod tests {
     const RULES: [(&str, bool); 3] = [("bandlands", true), ("ore_vein", true), ("ore_vein", false)];
 
     fn tested_biomes(material: &MaterialProgram) -> Vec<u16> {
-        let sets = material.biome_sets();
+        let sets: Vec<_> = (0..).map_while(|set| material.biome_set(set)).collect();
         let mut ids: Vec<u16> = (0..256u16)
             .filter(|id| sets.iter().any(|set| set.contains(*id)))
             .collect();
