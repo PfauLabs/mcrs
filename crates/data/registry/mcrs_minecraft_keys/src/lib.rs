@@ -7,10 +7,6 @@ pub mod creative_mode_tab;
 #[rustfmt::skip]
 pub mod debug_subscription;
 #[rustfmt::skip]
-pub mod flat_level_generator_preset;
-#[rustfmt::skip]
-pub mod flat_level_generator_preset_tags;
-#[rustfmt::skip]
 pub mod game_event;
 #[rustfmt::skip]
 pub mod game_event_tags;
@@ -40,8 +36,6 @@ pub mod sensor_type;
 pub mod test_function;
 #[rustfmt::skip]
 pub mod ticket_type;
-#[rustfmt::skip]
-pub mod trial_spawner;
 #[rustfmt::skip]
 pub mod trigger_type;
 

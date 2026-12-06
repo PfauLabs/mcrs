@@ -5,8 +5,6 @@ pub mod dimension_keys;
 #[rustfmt::skip]
 pub mod dimension_type_keys;
 #[rustfmt::skip]
-pub mod noise_settings_keys;
-#[rustfmt::skip]
 pub mod registry_keys;
 
 use mcrs_minecraft_block::block_keys::Block;

@@ -191,6 +191,13 @@ included, deletes a file it no longer writes, and spells the enum macro as
 `mcrs_minecraft_static_registry::static_registry!`. A key crate depends only on
 `mcrs_minecraft_resource` and `mcrs_minecraft_static_registry` with its feature `std`.
 
+Each row of `OWNERS` states in `constants` which constant files the owner needs:
+`Keys`, `Tags`, `Both` or `None`. A row states a file only when a crate reads
+it. The generator writes the other files of that owner no more and deletes
+those it wrote before. A registry with an `Enum` value type needs `Keys`, because
+its `ENTRIES` is the list that the catalog reads; the generator refuses a row
+that says otherwise.
+
 `crates/data/registry/mcrs_minecraft_keys` keys only the registries no crate owns, with
 locations in place of typed keys. A registry with tags in `names.json` also
 gets a tags module of `TagKey` constants, `<module>_tags` there and

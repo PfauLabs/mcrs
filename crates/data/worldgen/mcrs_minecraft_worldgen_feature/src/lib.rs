@@ -3,8 +3,6 @@ pub mod feature_keys;
 #[rustfmt::skip]
 pub mod feature_size_type_keys;
 #[rustfmt::skip]
-pub mod feature_tag_keys;
-#[rustfmt::skip]
 pub mod feature_type_keys;
 #[rustfmt::skip]
 pub mod foliage_placer_type_keys;

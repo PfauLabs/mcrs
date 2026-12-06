@@ -1,8 +1,0 @@
-use mcrs_minecraft_resource::{ResourceKey, rl};
-
-pub const BLOCK_FAST_COOKING: ResourceKey<'static, crate::registry_keys::LootCondition> =
-    ResourceKey::new(rl!("minecraft:block/fast_cooking"));
-pub const TOOL_CAN_SHEAR: ResourceKey<'static, crate::registry_keys::LootCondition> =
-    ResourceKey::new(rl!("minecraft:tool/can_shear"));
-pub const TOOL_CAN_SILK_TOUCH: ResourceKey<'static, crate::registry_keys::LootCondition> =
-    ResourceKey::new(rl!("minecraft:tool/can_silk_touch"));

@@ -12,33 +12,15 @@ pub mod dialog_action_type_keys;
 #[rustfmt::skip]
 pub mod dialog_body_type_keys;
 #[rustfmt::skip]
-pub mod dialog_keys;
-#[rustfmt::skip]
-pub mod dialog_tag_keys;
-#[rustfmt::skip]
 pub mod dialog_type_keys;
-#[rustfmt::skip]
-pub mod enchantment_keys;
-#[rustfmt::skip]
-pub mod enchantment_tag_keys;
 #[rustfmt::skip]
 pub mod input_control_type_keys;
 #[rustfmt::skip]
-pub mod instrument_keys;
-#[rustfmt::skip]
 pub mod instrument_tag_keys;
-#[rustfmt::skip]
-pub mod jukebox_song_keys;
-#[rustfmt::skip]
-pub mod painting_variant_keys;
 #[rustfmt::skip]
 pub mod painting_variant_tag_keys;
 #[rustfmt::skip]
 pub mod registry_keys;
-#[rustfmt::skip]
-pub mod trim_material_keys;
-#[rustfmt::skip]
-pub mod trim_pattern_keys;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 #[expect(

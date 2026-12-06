@@ -1,6 +1,4 @@
 #[rustfmt::skip]
-pub mod material_condition_keys;
-#[rustfmt::skip]
 pub mod material_condition_type_keys;
 #[rustfmt::skip]
 pub mod material_rule_keys;

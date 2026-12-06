@@ -31,6 +31,7 @@ mod game_rules;
 mod gradle;
 mod keys;
 mod names;
+mod owner;
 mod owners;
 mod potions;
 mod registries;
@@ -334,7 +335,7 @@ fn keys_files(
         &read
     };
     let registries = registries::read(&stored.join("registries.json"))?;
-    let crates = keys::Crates {
+    let crates = owner::Crates {
         above_catalog: keys::above_catalog(root, owners::OWNERS, dirs)?,
         own_lists: owners::OWN_LISTS
             .iter()

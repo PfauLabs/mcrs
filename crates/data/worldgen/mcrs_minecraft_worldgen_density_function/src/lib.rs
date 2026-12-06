@@ -1,6 +1,4 @@
 #[rustfmt::skip]
-pub mod density_function_keys;
-#[rustfmt::skip]
 pub mod density_function_type_keys;
 #[rustfmt::skip]
 pub mod registry_keys;

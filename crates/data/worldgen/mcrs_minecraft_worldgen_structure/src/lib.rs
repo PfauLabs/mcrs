@@ -7,8 +7,6 @@ pub mod registry_keys;
 #[rustfmt::skip]
 pub mod structure_placement_keys;
 #[rustfmt::skip]
-pub mod structure_set_keys;
-#[rustfmt::skip]
 pub mod structure_type_keys;
 pub mod blueprint;
 pub mod frozen;

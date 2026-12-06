@@ -6,6 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 use crate::crate_dirs::CrateDirs;
+use crate::owner::{Constants, Crates, Owner, ValueType};
 use crate::{corpus, names, registries};
 
 pub type Files = BTreeMap<String, String>;
@@ -18,19 +19,6 @@ const UNNAMED_ENTRIES: [(&str, &str); 2] = [
 ];
 const PREFIXES: [(&str, &str); 2] = [("minecraft", ""), ("brigadier", "BRIGADIER_")];
 const WORDS: [(&str, &str); 3] = [("5", "FIVE"), ("11", "ELEVEN"), ("13", "THIRTEEN")];
-
-pub struct Owner {
-    pub registry: &'static str,
-    pub krate: &'static str,
-    pub value: ValueType,
-}
-
-pub enum ValueType {
-    Defined(&'static str),
-    Enum(&'static str),
-    NoStdEnum(&'static str),
-    Marker(&'static str),
-}
 
 const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
 const KEY_CRATE_ENUM_MACRO: &str = "mcrs_minecraft_static_registry::static_registry!";
@@ -45,13 +33,6 @@ const KEYS_CRATE: &str = "mcrs_minecraft_keys";
 const CATALOG_CRATE: &str = "mcrs_minecraft_registry_catalog";
 
 const REGISTRY_KEYS: &str = "registry_keys";
-
-#[derive(Default)]
-pub struct Crates {
-    pub above_catalog: BTreeSet<String>,
-    pub own_lists: BTreeSet<String>,
-    pub key_crates: BTreeSet<String>,
-}
 
 struct Target {
     krate: String,
@@ -184,7 +165,17 @@ pub fn generate(
             ENUM_MACRO
         };
         let static_entries = report.is_some_and(|report| !report.entries.is_empty());
+        let wanted = match owner {
+            Some(owner) => owner.constants,
+            None if report.is_some() => Constants::Both,
+            None => Constants::None,
+        };
         let enumerated = match owner.map(|owner| &owner.value) {
+            Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) if !wanted.keys() => {
+                return Err(format!(
+                    "{registry}: an enum is the identity of a static registry, so its row needs the keys"
+                ));
+            }
             Some(ValueType::Enum(name)) if static_entries => Some((*name, enum_macro)),
             Some(ValueType::NoStdEnum(name)) if static_entries => Some((*name, NO_STD_ENUM_MACRO)),
             Some(ValueType::Enum(_) | ValueType::NoStdEnum(_)) => {
@@ -225,7 +216,9 @@ pub fn generate(
                     Some(static_names_module(registry, report)?)
                 }
             }
-            (None, Some(entries)) if !NO_CONSTANTS.contains(&registry.as_str()) => {
+            (None, Some(entries))
+                if wanted.keys() && !NO_CONSTANTS.contains(&registry.as_str()) =>
+            {
                 let named = nameable(registry, entries);
                 if named.is_empty() {
                     None
@@ -275,7 +268,7 @@ pub fn generate(
             files.insert(target.source(&entries_module, dirs)?, text);
             target.modules.push(entries_module);
         }
-        if let Some(tags) = tags {
+        if let Some(tags) = tags.filter(|_| wanted.tags()) {
             let tags_module = target.tags_module(&module);
             files.insert(
                 target.source(&tags_module, dirs)?,
@@ -907,6 +900,29 @@ mod tests {
             .collect()
     }
 
+    fn in_food_crate(files: Files) -> Files {
+        files
+            .into_iter()
+            .map(
+                |(path, text)| match path.strip_prefix("crates/mcrs_minecraft_food/") {
+                    Some(path) => (path.to_owned(), text),
+                    None => (path, text),
+                },
+            )
+            .collect()
+    }
+
+    fn food_owns(data: Data, constants: Constants) -> Vec<Owner> {
+        data.iter()
+            .map(|(registry, _)| Owner {
+                registry: Box::leak((*registry).to_owned().into_boxed_str()),
+                krate: "mcrs_minecraft_food",
+                value: ValueType::Defined("crate::Thing"),
+                constants,
+            })
+            .collect()
+    }
+
     fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, String> {
         let (registries, datapack, names) = reports(statics, data);
         generate(
@@ -921,7 +937,7 @@ mod tests {
     }
 
     fn generated(statics: Statics, data: Data) -> Result<Files, String> {
-        owned(statics, data, &[])
+        owned(statics, data, &food_owns(data, Constants::Both)).map(in_food_crate)
     }
 
     fn constants(files: &Files, path: &str) -> Vec<String> {
@@ -957,10 +973,11 @@ mod tests {
             [
                 CATALOG_MANIFEST,
                 CATALOG_LIB,
-                "src/biome.rs",
+                "src/biome_keys.rs",
                 "src/block.rs",
                 "src/lib.rs",
-                "src/registry.rs"
+                "src/registry.rs",
+                "src/registry_keys.rs"
             ]
         );
         assert_eq!(
@@ -975,8 +992,6 @@ mod tests {
         assert_eq!(
             files["src/lib.rs"],
             "#[rustfmt::skip]\n\
-             pub mod biome;\n\
-             #[rustfmt::skip]\n\
              pub mod block;\n\
              #[rustfmt::skip]\n\
              pub mod registry;\n\
@@ -987,8 +1002,12 @@ mod tests {
             files["src/registry.rs"],
             "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
              \n\
-             pub const BLOCK: ResourceLocation<'static> = rl!(\"minecraft:block\");\n\
-             pub const BIOME: ResourceLocation<'static> = rl!(\"minecraft:worldgen/biome\");\n"
+             pub const BLOCK: ResourceLocation<'static> = rl!(\"minecraft:block\");\n"
+        );
+        assert!(
+            files["src/registry_keys.rs"].contains("pub const BIOME: RegistryKey<crate::Thing>"),
+            "{}",
+            files["src/registry_keys.rs"]
         );
         assert_eq!(
             files["src/block.rs"],
@@ -1000,10 +1019,10 @@ mod tests {
              pub const ENTRIES: &[ResourceLocation<'static>] = &[AIR, STONE];\n"
         );
         assert_eq!(
-            files["src/biome.rs"],
-            "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
+            files["src/biome_keys.rs"],
+            "use mcrs_minecraft_resource::{ResourceKey, rl};\n\
              \n\
-             pub const PLAINS: ResourceLocation<'static> = rl!(\"minecraft:plains\");\n"
+             pub const PLAINS: ResourceKey<'static, crate::Thing> = ResourceKey::new(rl!(\"minecraft:plains\"));\n"
         );
     }
 
@@ -1049,7 +1068,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            constants(&files, "src/jukebox_song.rs"),
+            constants(&files, "src/jukebox_song_keys.rs"),
             [
                 "ELEVEN",
                 "THIRTEEN",
@@ -1063,10 +1082,9 @@ mod tests {
             ["BRIGADIER_BOOL", "ENTITY"]
         );
         assert!(
-            files["src/jukebox_song.rs"]
-                .contains("pub const FIVE: ResourceLocation<'static> = rl!(\"minecraft:5\");"),
+            files["src/jukebox_song_keys.rs"].contains("ResourceKey::new(rl!(\"minecraft:5\"))"),
             "{}",
-            files["src/jukebox_song.rs"]
+            files["src/jukebox_song_keys.rs"]
         );
     }
 
@@ -1145,7 +1163,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            constants(&files, "src/loot_table.rs"),
+            constants(&files, "src/loot_table_keys.rs"),
             ["CHESTS_SIMPLE_DUNGEON", "GAMEPLAY_FISHING"]
         );
     }
@@ -1158,8 +1176,8 @@ mod tests {
         )
         .unwrap();
 
-        assert!(!files.contains_key("src/loot_table.rs"));
-        assert!(!files["src/lib.rs"].contains("loot_table"));
+        assert!(!files.contains_key("src/loot_table_keys.rs"));
+        assert!(files["src/registry_keys.rs"].contains("pub const LOOT_TABLE: RegistryKey<"));
     }
 
     #[test]
@@ -1173,12 +1191,9 @@ mod tests {
         )
         .unwrap();
 
-        assert!(files["src/registry.rs"].contains(
-            "pub const ITEM_MODIFIER: ResourceLocation<'static> = rl!(\"minecraft:item_modifier\");"
-        ));
-        assert!(!files.contains_key("src/item_modifier.rs"));
-        assert!(!files["src/lib.rs"].contains("item_modifier"));
-        assert!(files.contains_key("src/biome.rs"));
+        assert!(files["src/registry_keys.rs"].contains("pub const ITEM_MODIFIER: RegistryKey<"));
+        assert!(!files.contains_key("src/item_modifier_keys.rs"));
+        assert!(files.contains_key("src/biome_keys.rs"));
     }
 
     fn generated_with_tags(
@@ -1200,11 +1215,12 @@ mod tests {
             &registries,
             &datapack,
             &names,
-            &[],
+            &food_owns(data, Constants::Both),
             &Crates::default(),
             &dirs(),
         )
         .map(in_keys_crate)
+        .map(in_food_crate)
     }
 
     #[test]
@@ -1224,11 +1240,12 @@ mod tests {
             [
                 CATALOG_MANIFEST,
                 CATALOG_LIB,
-                "src/biome.rs",
+                "src/biome_keys.rs",
                 "src/block.rs",
                 "src/block_tags.rs",
                 "src/lib.rs",
-                "src/registry.rs"
+                "src/registry.rs",
+                "src/registry_keys.rs"
             ]
         );
         assert!(files["src/lib.rs"].contains("pub mod block_tags;"));
@@ -1257,16 +1274,19 @@ mod tests {
         .unwrap();
 
         assert_eq!(
-            constants(&files, "src/biome_tags.rs"),
+            constants(&files, "src/biome_tag_keys.rs"),
             [
                 "ALLOWS_SURFACE_SLIME_SPAWNS",
                 "HAS_STRUCTURE_VILLAGE",
                 "IS_OCEAN"
             ]
         );
-        assert!(files["src/biome_tags.rs"].contains(
-            "pub const HAS_STRUCTURE_VILLAGE: ResourceLocation<'static> = rl!(\"minecraft:has_structure/village\");"
-        ));
+        assert!(
+            files["src/biome_tag_keys.rs"]
+                .contains("TagKey::new(rl!(\"minecraft:has_structure/village\"))"),
+            "{}",
+            files["src/biome_tag_keys.rs"]
+        );
     }
 
     #[test]
@@ -1359,15 +1379,11 @@ mod tests {
         )
         .unwrap();
 
-        assert!(
-            files["src/registry.rs"].contains("pub const ADVANCEMENT: ResourceLocation<'static>")
-        );
-        assert!(files["src/registry.rs"].contains("pub const RECIPE: ResourceLocation<'static>"));
-        assert!(!files.contains_key("src/advancement.rs"));
-        assert!(!files.contains_key("src/recipe.rs"));
-        assert!(!files["src/lib.rs"].contains("advancement"));
-        assert!(!files["src/lib.rs"].contains("recipe"));
-        assert!(files.contains_key("src/biome.rs"));
+        assert!(files["src/registry_keys.rs"].contains("pub const ADVANCEMENT: RegistryKey<"));
+        assert!(files["src/registry_keys.rs"].contains("pub const RECIPE: RegistryKey<"));
+        assert!(!files.contains_key("src/advancement_keys.rs"));
+        assert!(!files.contains_key("src/recipe_keys.rs"));
+        assert!(files.contains_key("src/biome_keys.rs"));
     }
 
     #[test]
@@ -1388,14 +1404,12 @@ mod tests {
         for (registry, module, key) in rows {
             let files = generated(&[], &[(registry, &["minecraft:x"])]).unwrap();
             assert!(
-                files.contains_key(&format!("src/{module}.rs")),
+                files.contains_key(&format!("src/{module}_keys.rs")),
                 "{registry}"
             );
-            let names = &files["src/registry.rs"];
+            let names = &files["src/registry_keys.rs"];
             assert!(
-                names.contains(&format!(
-                    "pub const {key}: ResourceLocation<'static> = rl!(\"{registry}\");"
-                )),
+                names.contains(&format!("pub const {key}: RegistryKey<")),
                 "{names}"
             );
         }
@@ -1550,6 +1564,7 @@ mod tests {
                 registry: "minecraft:worldgen/biome",
                 krate: "mcrs_minecraft_biome",
                 value: ValueType::Defined("crate::Biome"),
+                constants: Constants::Both,
             }],
         )
         .unwrap();
@@ -1582,6 +1597,7 @@ mod tests {
                 registry: "minecraft:worldgen/biome",
                 krate: "mcrs_minecraft_biome",
                 value: ValueType::Marker("Biome"),
+                constants: Constants::Both,
             }],
         )
         .unwrap();
@@ -1620,6 +1636,7 @@ mod tests {
                 registry: "minecraft:fruit",
                 krate: "mcrs_minecraft_food",
                 value: ValueType::Enum("Fruit"),
+                constants: Constants::Both,
             }],
         )
         .unwrap();
@@ -1649,6 +1666,7 @@ mod tests {
             registry,
             krate: "mcrs_minecraft_food",
             value,
+            constants: Constants::Both,
         };
         let statics: Statics = &[("minecraft:none", &[]), ("minecraft:block", BLOCK)];
         let data: Data = &[("minecraft:worldgen/biome", &["minecraft:plains"])];
@@ -1674,6 +1692,7 @@ mod tests {
                 registry: "minecraft:fruit",
                 krate: "mcrs_minecraft_food",
                 value: ValueType::Enum("Fruit"),
+                constants: Constants::Both,
             }],
         );
         assert_refused(result, &["minecraft:foo_1_2", "minecraft:foo_12", "Foo12"]);
@@ -1689,6 +1708,7 @@ mod tests {
             registry,
             krate: "mcrs_minecraft_game_registries",
             value,
+            constants: Constants::Both,
         };
         let crates = Crates {
             above_catalog: BTreeSet::from(["mcrs_minecraft_game_registries".to_owned()]),
@@ -1733,6 +1753,7 @@ mod tests {
             registry: "minecraft:block",
             krate: "mcrs_minecraft_worldgen_block",
             value: ValueType::Enum("Block"),
+            constants: Constants::Both,
         };
         let crates = Crates {
             own_lists: BTreeSet::from(["mcrs_minecraft_worldgen_block".to_owned()]),
@@ -1756,6 +1777,7 @@ mod tests {
             registry: "minecraft:fruit",
             krate: "mcrs_minecraft_food",
             value: ValueType::Enum("Fruit"),
+            constants: Constants::Both,
         };
         let crates = Crates {
             key_crates: BTreeSet::from(["mcrs_minecraft_food".to_owned()]),
@@ -1795,11 +1817,88 @@ mod tests {
     }
 
     #[test]
+    fn an_owner_gets_only_the_constant_files_its_row_asks_for() {
+        let data: Data = &[("minecraft:worldgen/biome", &["minecraft:plains"])];
+        let rows = [
+            (Constants::None, false, false),
+            (Constants::Keys, true, false),
+            (Constants::Tags, false, true),
+            (Constants::Both, true, true),
+        ];
+        for (constants, keys, tags) in rows {
+            let (registries, datapack, mut names) = reports(&[], data);
+            names.tags = BTreeMap::from([(
+                "minecraft:worldgen/biome".to_owned(),
+                BTreeSet::from(["minecraft:is_ocean".to_owned()]),
+            )]);
+
+            let files = generate(
+                &registries,
+                &datapack,
+                &names,
+                &food_owns(data, constants),
+                &Crates::default(),
+                &dirs(),
+            )
+            .unwrap();
+
+            let held = |module: &str| {
+                files.contains_key(&format!("crates/mcrs_minecraft_food/src/{module}.rs"))
+            };
+            assert_eq!(held("biome_keys"), keys);
+            assert_eq!(held("biome_tag_keys"), tags);
+            assert!(held("registry_keys"));
+        }
+    }
+
+    #[test]
+    fn a_data_registry_that_no_crate_owns_gets_its_name_and_no_constant_files() {
+        let (registries, datapack, mut names) =
+            reports(&[], &[("minecraft:worldgen/biome", &["minecraft:plains"])]);
+        names.tags = BTreeMap::from([(
+            "minecraft:worldgen/biome".to_owned(),
+            BTreeSet::from(["minecraft:is_ocean".to_owned()]),
+        )]);
+
+        let files = generate(
+            &registries,
+            &datapack,
+            &names,
+            &[],
+            &Crates::default(),
+            &dirs(),
+        )
+        .map(in_keys_crate)
+        .unwrap();
+
+        assert!(files["src/registry.rs"].contains("pub const BIOME: ResourceLocation<'static>"));
+        assert!(!files.contains_key("src/biome.rs"));
+        assert!(!files.contains_key("src/biome_tags.rs"));
+    }
+
+    #[test]
+    fn an_enum_row_without_the_keys_stops_generation() {
+        let result = owned(
+            &[("minecraft:fruit", &[("minecraft:apple", 0)])],
+            &[],
+            &[Owner {
+                registry: "minecraft:fruit",
+                krate: "mcrs_minecraft_food",
+                value: ValueType::Enum("Fruit"),
+                constants: Constants::Tags,
+            }],
+        );
+
+        assert_refused(result, &["minecraft:fruit"]);
+    }
+
+    #[test]
     fn an_owner_of_an_unknown_registry_stops_generation() {
         let owner = |registry| Owner {
             registry,
             krate: "mcrs_minecraft_biome",
             value: ValueType::Defined("crate::Biome"),
+            constants: Constants::Both,
         };
         let data: Data = &[("minecraft:worldgen/biome", &["minecraft:plains"])];
         assert_refused(
