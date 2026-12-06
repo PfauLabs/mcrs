@@ -85,9 +85,7 @@ impl SharedFrames {
                 append: SharedAppend::FrameReused,
             }));
         }
-        self.encoder.clear();
-        self.encoder.set_compression(compression);
-        self.encoder.append_encoded(packet)?;
+        self.encoder.append_encoded(packet, compression)?;
         let frame = self.encoder.take().freeze();
         entry.frames.push(ThresholdFrame {
             compression,

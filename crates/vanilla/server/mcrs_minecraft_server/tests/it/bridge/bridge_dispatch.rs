@@ -199,10 +199,18 @@ fn section_blocks_update_encodes() {
 
     let mut decoder = PacketDecoder::new();
     decoder.queue_bytes(BytesMut::from(&rx.try_recv().expect("one blob")[..]));
-    let frame = decoder.try_next_packet().unwrap().expect("one frame");
+    let frame = decoder
+        .try_next_packet(CompressionThreshold::default())
+        .unwrap()
+        .expect("one frame");
     assert_eq!(frame.id, ClientboundSectionBlocksUpdate::ID);
     assert_eq!(&frame.body[..], &body[..]);
-    assert!(decoder.try_next_packet().unwrap().is_none());
+    assert!(
+        decoder
+            .try_next_packet(CompressionThreshold::default())
+            .unwrap()
+            .is_none()
+    );
 }
 
 #[test]
@@ -254,19 +262,20 @@ fn a_shared_column_is_framed_once_for_each_threshold() {
     for (_, rx, threshold) in &mut sockets {
         let mut decoder = PacketDecoder::new();
         decoder.queue_bytes(BytesMut::from(&rx.try_recv().unwrap()[..]));
+        let mut compression = CompressionThreshold::default();
         if let Some(threshold) = threshold {
-            let announce = decoder.try_next_packet().unwrap().unwrap();
+            let announce = decoder.try_next_packet(compression).unwrap().unwrap();
             assert_eq!(announce.id, LoginCompression::ID);
-            decoder.set_compression(CompressionThreshold(*threshold));
+            compression = CompressionThreshold(*threshold);
         }
-        let frame = decoder.try_next_packet().unwrap().unwrap();
+        let frame = decoder.try_next_packet(compression).unwrap().unwrap();
         assert_eq!(frame.id, expected_id, "threshold {threshold:?}");
         assert_eq!(
             &frame.body[..],
             &expected_body[..],
             "threshold {threshold:?}"
         );
-        assert!(decoder.try_next_packet().unwrap().is_none());
+        assert!(decoder.try_next_packet(compression).unwrap().is_none());
     }
 }
 
@@ -327,7 +336,10 @@ fn wire_of(blob: &[u8]) -> Vec<Wire> {
     let mut decoder = PacketDecoder::new();
     decoder.queue_bytes(BytesMut::from(blob));
     let mut wire = Vec::new();
-    while let Some(frame) = decoder.try_next_packet().unwrap() {
+    while let Some(frame) = decoder
+        .try_next_packet(CompressionThreshold::default())
+        .unwrap()
+    {
         let mut body = &frame.body[..];
         wire.push(match frame.id {
             ClientboundBlockUpdate::ID => Wire::Update(

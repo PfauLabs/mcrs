@@ -8,7 +8,6 @@ use crate::{CompressionThreshold, Encode, Packet};
 pub struct PacketEncoder {
     buf: BytesMut,
     deflate: Option<Deflate>,
-    threshold: CompressionThreshold,
 }
 
 impl PacketEncoder {
@@ -16,7 +15,11 @@ impl PacketEncoder {
         Self::default()
     }
 
-    pub fn append_packet<P>(&mut self, pkt: &P) -> anyhow::Result<()>
+    pub fn append_packet<P>(
+        &mut self,
+        pkt: &P,
+        threshold: CompressionThreshold,
+    ) -> anyhow::Result<()>
     where
         P: Packet + Encode,
     {
@@ -27,31 +30,23 @@ impl PacketEncoder {
             return Err(error.into());
         }
 
-        encode_frame(&mut self.buf, start, self.threshold, &mut self.deflate)?;
+        encode_frame(&mut self.buf, start, threshold, &mut self.deflate)?;
         Ok(())
     }
 
-    pub fn append_encoded(&mut self, packet: &[u8]) -> anyhow::Result<()> {
+    pub fn append_encoded(
+        &mut self,
+        packet: &[u8],
+        threshold: CompressionThreshold,
+    ) -> anyhow::Result<()> {
         let start = self.buf.len();
         self.buf.extend_from_slice(packet);
-        encode_frame(&mut self.buf, start, self.threshold, &mut self.deflate)?;
+        encode_frame(&mut self.buf, start, threshold, &mut self.deflate)?;
         Ok(())
     }
 
     pub fn take(&mut self) -> BytesMut {
         self.buf.split()
-    }
-
-    pub fn clear(&mut self) {
-        self.buf.clear();
-    }
-
-    pub fn set_compression(&mut self, threshold: CompressionThreshold) {
-        self.threshold = threshold;
-    }
-
-    pub fn compression(&self) -> CompressionThreshold {
-        self.threshold
     }
 }
 
@@ -73,15 +68,6 @@ pub trait WritePacket {
     fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
     where
         P: Packet + Encode;
-}
-
-impl WritePacket for PacketEncoder {
-    fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
-    where
-        P: Packet + Encode,
-    {
-        self.append_packet(packet)
-    }
 }
 
 #[cfg(test)]
@@ -132,18 +118,11 @@ mod tests {
         Raw((0..encoded_len - 1).map(|i| (i * 7 % 251) as u8).collect())
     }
 
-    fn encoder(threshold: i32) -> PacketEncoder {
-        let mut encoder = PacketEncoder::new();
-        encoder.set_compression(CompressionThreshold(threshold));
-        encoder
-    }
-
-    fn read_all(encoder: &mut PacketEncoder, threshold: i32) -> Vec<(i32, Bytes)> {
+    fn read_all(encoder: &mut PacketEncoder, threshold: CompressionThreshold) -> Vec<(i32, Bytes)> {
         let mut decoder = PacketDecoder::new();
-        decoder.set_compression(CompressionThreshold(threshold));
         decoder.queue_bytes(encoder.take());
         let mut frames = Vec::new();
-        while let Some(frame) = decoder.try_next_packet().unwrap() {
+        while let Some(frame) = decoder.try_next_packet(threshold).unwrap() {
             frames.push((frame.id, frame.body));
         }
         frames
@@ -172,16 +151,19 @@ mod tests {
             ),
         ];
         for (threshold, encoded_len, error) in cases {
-            let mut encoder = encoder(threshold);
+            let at = CompressionThreshold(threshold);
+            let mut encoder = PacketEncoder::new();
             let first = packet_of(300);
             let last = packet_of(40);
-            encoder.append_packet(&first).unwrap();
+            encoder.append_packet(&first, at).unwrap();
             let before = encoder.buf.clone();
 
-            assert!(encoder.append_packet(&Failing).is_err());
+            assert!(encoder.append_packet(&Failing, at).is_err());
             assert_eq!(encoder.buf, before, "threshold {threshold}");
 
-            let refused = encoder.append_packet(&packet_of(encoded_len)).unwrap_err();
+            let refused = encoder
+                .append_packet(&packet_of(encoded_len), at)
+                .unwrap_err();
             assert_eq!(
                 refused.downcast_ref::<FrameError>(),
                 Some(&error),
@@ -189,9 +171,9 @@ mod tests {
             );
             assert_eq!(encoder.buf, before, "threshold {threshold}");
 
-            encoder.append_packet(&last).unwrap();
+            encoder.append_packet(&last, at).unwrap();
             assert_eq!(
-                read_all(&mut encoder, threshold),
+                read_all(&mut encoder, at),
                 [expected(&first), expected(&last)],
                 "threshold {threshold}"
             );

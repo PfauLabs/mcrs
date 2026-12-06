@@ -63,10 +63,9 @@ fn every_frame_the_game_wrote_decodes_to_its_body() {
         assert_eq!(&decompressed[..], &expected[..], "{label}");
 
         let mut decoder = PacketDecoder::new();
-        decoder.set_compression(threshold);
         decoder.queue_bytes(BytesMut::from(&bytes[..]));
         let packet = decoder
-            .try_next_packet()
+            .try_next_packet(threshold)
             .unwrap_or_else(|e| panic!("{label}: {e}"))
             .unwrap_or_else(|| panic!("{label}: no packet"));
         assert_eq!(packet.id, 0, "{label}");
@@ -86,14 +85,15 @@ fn a_stream_the_game_wrote_decodes_across_its_compression_switch() {
     let mut decoder = PacketDecoder::new();
     decoder.queue_bytes(BytesMut::from(&bytes[..]));
 
-    let first = decoder.try_next_packet().unwrap().unwrap();
+    let off = CompressionThreshold::default();
+    let first = decoder.try_next_packet(off).unwrap().unwrap();
     assert_eq!(first.id, 0);
     assert_eq!(&first.body[..], &body(3)[1..]);
 
-    decoder.set_compression(CompressionThreshold(256));
-    let second = decoder.try_next_packet().unwrap().unwrap();
+    let on = CompressionThreshold(256);
+    let second = decoder.try_next_packet(on).unwrap().unwrap();
     assert_eq!(second.id, 0);
     assert_eq!(&second.body[..], &body(300)[1..]);
 
-    assert!(decoder.try_next_packet().unwrap().is_none());
+    assert!(decoder.try_next_packet(on).unwrap().is_none());
 }

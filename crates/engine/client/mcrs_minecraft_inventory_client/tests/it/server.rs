@@ -15,11 +15,11 @@ use mcrs_minecraft_network::client::ClientNetworkPlugin;
 use mcrs_minecraft_network::client::JoinRequest;
 use mcrs_minecraft_network::client::finish_configuration;
 use mcrs_minecraft_protocol::Bounded;
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::PacketEncoder;
-use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
 use mcrs_minecraft_protocol::decode::PacketFrame;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
@@ -109,7 +109,11 @@ impl Server {
 
     fn next_frame(&mut self) -> PacketFrame {
         loop {
-            if let Some(frame) = self.decoder.try_next_packet().expect("a frame decodes") {
+            if let Some(frame) = self
+                .decoder
+                .try_next_packet(CompressionThreshold::default())
+                .expect("a frame decodes")
+            {
                 return frame;
             }
             let mut buffer = [0; 1024];
@@ -123,7 +127,9 @@ impl Server {
 
     fn send(&mut self, packet: &(impl Encode + Packet)) {
         let mut encoder = PacketEncoder::new();
-        encoder.write_packet(packet);
+        encoder
+            .append_packet(packet, CompressionThreshold::default())
+            .expect("the packet encodes");
         self.stream
             .write_all(&encoder.take())
             .expect("the server sends");

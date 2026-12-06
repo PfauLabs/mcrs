@@ -31,7 +31,7 @@ use mcrs_minecraft_protocol::packets::table::{
     Row, configuration_serverbound, login_serverbound, row_of,
 };
 use mcrs_minecraft_protocol::packets::{configuration, game};
-use mcrs_minecraft_protocol::{Encode, VarInt};
+use mcrs_minecraft_protocol::{CompressionThreshold, Encode, VarInt};
 use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundEditBook, ServerboundSetCreativeModeSlot,
 };
@@ -463,7 +463,12 @@ fn a_malformed_frame_disconnects_its_client_in_the_protocol_of_its_state() {
         while let Ok(blob) = outgoing.try_recv() {
             frames.queue_bytes(BytesMut::from(&blob[..]));
         }
-        let received: Vec<_> = std::iter::from_fn(|| frames.try_next_packet().unwrap()).collect();
+        let received: Vec<_> = std::iter::from_fn(|| {
+            frames
+                .try_next_packet(CompressionThreshold::default())
+                .unwrap()
+        })
+        .collect();
         let [received] = received.as_slice() else {
             panic!("{state:?}: {received:?}");
         };
@@ -621,7 +626,12 @@ fn a_packet_past_the_nbt_budget_of_the_plugin_disconnects_and_is_not_delivered()
         while let Ok(blob) = outgoing.try_recv() {
             frames.queue_bytes(BytesMut::from(&blob[..]));
         }
-        let received: Vec<_> = std::iter::from_fn(|| frames.try_next_packet().unwrap()).collect();
+        let received: Vec<_> = std::iter::from_fn(|| {
+            frames
+                .try_next_packet(CompressionThreshold::default())
+                .unwrap()
+        })
+        .collect();
         let [received] = received.as_slice() else {
             panic!("{name} {budget}: {received:?}");
         };

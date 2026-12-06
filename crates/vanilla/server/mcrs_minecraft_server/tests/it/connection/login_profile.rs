@@ -70,6 +70,7 @@ struct Client {
     connection: Entity,
     outgoing: OutboundReceiver,
     decoder: PacketDecoder,
+    compression: CompressionThreshold,
     switch_mode: SwitchMode,
 }
 
@@ -85,11 +86,10 @@ impl Client {
             self.decoder.queue_bytes(BytesMut::from(&blob[..]));
         }
         std::iter::from_fn(|| {
-            let frame = self.decoder.try_next_packet().unwrap()?;
+            let frame = self.decoder.try_next_packet(self.compression).unwrap()?;
             if frame.id == LoginCompression::ID && self.switch_mode == SwitchMode::Immediate {
                 let packet = LoginCompression::decode(&mut &frame.body[..]).unwrap();
-                self.decoder
-                    .set_compression(CompressionThreshold(packet.threshold.0));
+                self.compression = CompressionThreshold(packet.threshold.0);
             }
             Some(frame)
         })
@@ -115,6 +115,7 @@ fn connect_with(app: &mut App, switch_mode: SwitchMode) -> Client {
         connection,
         outgoing,
         decoder: PacketDecoder::new(),
+        compression: CompressionThreshold::default(),
         switch_mode,
     }
 }

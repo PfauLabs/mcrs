@@ -9,6 +9,7 @@ use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_server::configuration::{AwaitingKnownPacks, start_configuration};
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
+use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::decode::PacketDecoder;
@@ -85,7 +86,12 @@ fn the_first_configuration_frame_is_the_brand() {
     while let Ok(blob) = outgoing.try_recv() {
         decoder.queue_bytes(BytesMut::from(&blob[..]));
     }
-    let frames: Vec<_> = std::iter::from_fn(|| decoder.try_next_packet().unwrap()).collect();
+    let frames: Vec<_> = std::iter::from_fn(|| {
+        decoder
+            .try_next_packet(CompressionThreshold::default())
+            .unwrap()
+    })
+    .collect();
 
     let ids: Vec<i32> = frames.iter().map(|frame| frame.id).collect();
     assert_eq!(

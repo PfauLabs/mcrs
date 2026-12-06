@@ -178,11 +178,15 @@ fn packets(records: &[u8]) -> impl Iterator<Item = &[u8]> {
 
 pub(crate) struct FrameWriter {
     encoder: PacketEncoder,
+    compression: CompressionThreshold,
 }
 
 impl FrameWriter {
-    pub(crate) fn new(encoder: PacketEncoder) -> Self {
-        Self { encoder }
+    pub(crate) fn new(encoder: PacketEncoder, compression: CompressionThreshold) -> Self {
+        Self {
+            encoder,
+            compression,
+        }
     }
 
     pub(crate) fn frame_into(&mut self, batch: OutboundBatch, chunks: &mut Vec<Bytes>) {
@@ -198,7 +202,7 @@ impl FrameWriter {
                     self.take_into(chunks);
                     chunks.push(frame);
                 }
-                OutboundPart::Compression(threshold) => self.encoder.set_compression(threshold),
+                OutboundPart::Compression(threshold) => self.compression = threshold,
             }
         }
         self.take_into(chunks);
@@ -212,7 +216,7 @@ impl FrameWriter {
     }
 
     fn append(&mut self, packet: &[u8]) {
-        if let Err(error) = self.encoder.append_encoded(packet) {
+        if let Err(error) = self.encoder.append_encoded(packet, self.compression) {
             warn!("a packet could not be framed: {error:#}");
         }
     }
@@ -230,7 +234,7 @@ impl OutboundReceiver {
     pub(crate) fn new(batches: tokio::sync::mpsc::Receiver<OutboundBatch>) -> Self {
         Self {
             batches,
-            frames: FrameWriter::new(PacketEncoder::new()),
+            frames: FrameWriter::new(PacketEncoder::new(), CompressionThreshold::default()),
             chunks: Vec::new(),
         }
     }

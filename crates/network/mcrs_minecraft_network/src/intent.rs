@@ -3,8 +3,6 @@ use crate::server::SharedNetworkStateInner;
 use crate::{SharedNetworkState, StatusPlayers, SwitchMode};
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_protocol::Bounded;
-use mcrs_minecraft_protocol::PacketEncoder;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::login::clientbound::ClientboundLoginDisconnect;
@@ -12,6 +10,7 @@ use mcrs_minecraft_protocol::packets::ping::clientbound::PongResponse;
 use mcrs_minecraft_protocol::packets::ping::serverbound::PingRequest;
 use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
 use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, PacketEncoder};
 use mcrs_minecraft_text::Text;
 use rand::seq::SliceRandom;
 use serde::Serialize;
@@ -162,6 +161,9 @@ pub(crate) fn status_frame(
     };
     let json = serde_json::to_string(&status)?;
     let mut encoder = PacketEncoder::new();
-    encoder.append_packet(&StatusResponse { json: &json })?;
+    encoder.append_packet(
+        &StatusResponse { json: &json },
+        CompressionThreshold::default(),
+    )?;
     Ok(encoder.take().freeze())
 }

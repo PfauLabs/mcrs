@@ -58,7 +58,7 @@ impl FrameError {
     }
 }
 
-pub struct Deflate {
+pub(crate) struct Deflate {
     compress: Compress,
     scratch: Vec<u8>,
 }
@@ -125,7 +125,7 @@ fn deflate_stream(
     }
 }
 
-pub fn encode_frame(
+pub(crate) fn encode_frame(
     buf: &mut BytesMut,
     start: usize,
     threshold: CompressionThreshold,

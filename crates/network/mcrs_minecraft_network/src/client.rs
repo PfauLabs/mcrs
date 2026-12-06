@@ -645,6 +645,7 @@ mod tests {
     use bevy_app::Update;
     use bevy_ecs::prelude::ResMut;
     use bytes::BytesMut;
+    use mcrs_minecraft_protocol::CompressionThreshold;
     use mcrs_minecraft_protocol::Decode;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol::decode::PacketDecoder;
@@ -879,7 +880,12 @@ mod tests {
             while let Ok(blob) = self.outgoing.try_recv() {
                 decoder.queue_bytes(BytesMut::from(&blob[..]));
             }
-            std::iter::from_fn(|| decoder.try_next_packet().unwrap()).collect()
+            std::iter::from_fn(|| {
+                decoder
+                    .try_next_packet(CompressionThreshold::default())
+                    .unwrap()
+            })
+            .collect()
         }
 
         fn sent_ids(&mut self) -> Vec<i32> {

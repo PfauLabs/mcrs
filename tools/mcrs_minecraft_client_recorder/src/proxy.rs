@@ -7,7 +7,6 @@ use std::net::TcpStream;
 use std::time::Duration;
 use std::time::Instant;
 
-use bytes::BufMut;
 use bytes::Bytes;
 use bytes::BytesMut;
 use flate2::Decompress;
@@ -15,11 +14,9 @@ use mcrs_minecraft_client_ticks::Event;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::Encode;
-use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol::PacketEncoder;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::frame::Deflate;
 use mcrs_minecraft_protocol::frame::decompress;
-use mcrs_minecraft_protocol::frame::encode_frame;
 use mcrs_minecraft_protocol::frame::split_frame;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
@@ -77,7 +74,7 @@ pub(crate) struct Connection {
     client: Inbound,
     server: Inbound,
     stored: CompressionThreshold,
-    deflate: Option<Deflate>,
+    encoder: PacketEncoder,
     in_bundle: bool,
     unprobed: Vec<(u64, Event)>,
     probes: VecDeque<Probe>,
@@ -113,7 +110,7 @@ impl Connection {
             client: inbound(client),
             server: inbound(server),
             stored: CompressionThreshold::default(),
-            deflate: None,
+            encoder: PacketEncoder::new(),
             in_bundle: false,
             unprobed: Vec::new(),
             probes: VecDeque::new(),
@@ -223,7 +220,7 @@ impl Connection {
                 for packet in packets {
                     let mut body = &packet[..];
                     let id = VarInt::decode(&mut body)?.0;
-                    let frame = reframe(&packet, self.client.threshold, &mut self.deflate)?;
+                    let frame = reframe(&packet, self.client.threshold, &mut self.encoder)?;
                     self.play_frame(id, body, frame, out)?;
                 }
                 return Ok(());
@@ -334,10 +331,9 @@ impl Connection {
     fn probe(&mut self) -> anyhow::Result<()> {
         let id = self.next_probe;
         self.next_probe = self.next_probe.wrapping_add(1);
-        let mut packet = BytesMut::new();
-        ClientboundPing { id }.encode_with_id((&mut packet).writer())?;
-        encode_frame(&mut packet, 0, self.server.threshold, &mut self.deflate)?;
-        self.client.outgoing.extend_from_slice(&packet);
+        self.encoder
+            .append_packet(&ClientboundPing { id }, self.server.threshold)?;
+        self.client.outgoing.extend_from_slice(&self.encoder.take());
         self.probes.push_back(Probe {
             id,
             events: mem::take(&mut self.unprobed),
@@ -389,11 +385,10 @@ fn next_frame(inbound: &mut Inbound) -> anyhow::Result<Option<Bytes>> {
 fn reframe(
     packet: &[u8],
     threshold: CompressionThreshold,
-    deflate: &mut Option<Deflate>,
+    encoder: &mut PacketEncoder,
 ) -> anyhow::Result<Bytes> {
-    let mut packet = BytesMut::from(packet);
-    encode_frame(&mut packet, 0, threshold, deflate)?;
-    Ok(split_frame(&mut packet)?)
+    encoder.append_encoded(packet, threshold)?;
+    Ok(split_frame(&mut encoder.take())?)
 }
 
 fn send_frame(outgoing: &mut Vec<u8>, frame: &[u8]) -> anyhow::Result<()> {

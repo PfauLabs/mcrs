@@ -98,32 +98,26 @@ fn heightmaps() -> Vec<(VarInt, Cow<'static, [u64]>)> {
         .collect()
 }
 
-fn encoder_at(threshold: i32) -> PacketEncoder {
-    let mut encoder = PacketEncoder::new();
-    encoder.set_compression(CompressionThreshold(threshold));
-    encoder
-}
-
 macro_rules! frame_cells {
     ($group:expr, $name:literal, $packet:expr) => {{
         let packet = $packet;
         for (suffix, threshold) in [("off", -1), ("256", 256)] {
+            let threshold = CompressionThreshold(threshold);
             let wire = {
-                let mut encoder = encoder_at(threshold);
-                encoder.append_packet(&packet)?;
+                let mut encoder = PacketEncoder::new();
+                encoder.append_packet(&packet, threshold)?;
                 encoder.take()
             };
             let mut decoder = PacketDecoder::new();
-            decoder.set_compression(CompressionThreshold(threshold));
             decoder.queue_bytes(wire.clone());
             decoder
-                .try_next_packet()?
+                .try_next_packet(threshold)?
                 .context(concat!($name, " does not decode as a whole frame"))?;
 
             $group.bench_function(format!("{}_encode_{suffix}", $name), |b| {
                 b.iter(|| {
-                    let mut encoder = encoder_at(threshold);
-                    black_box(encoder.append_packet(black_box(&packet)))
+                    let mut encoder = PacketEncoder::new();
+                    black_box(encoder.append_packet(black_box(&packet), threshold))
                         .map(|()| black_box(encoder.take()))
                 });
             });
@@ -133,9 +127,8 @@ macro_rules! frame_cells {
                     || wire.clone(),
                     |input| {
                         let mut decoder = PacketDecoder::new();
-                        decoder.set_compression(CompressionThreshold(threshold));
                         decoder.queue_bytes(input);
-                        black_box(decoder.try_next_packet())
+                        black_box(decoder.try_next_packet(threshold))
                     },
                     BatchSize::LargeInput,
                 );

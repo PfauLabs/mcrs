@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
 use mcrs_minecraft_protocol::packets::status::serverbound::StatusRequest;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Bounded, PacketEncoder, VarInt};
+use mcrs_minecraft_protocol::{Bounded, CompressionThreshold, PacketEncoder, VarInt};
 use serde::Deserialize;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
@@ -190,16 +190,20 @@ fn a_disabled_status_closes_without_a_packet() {
         },
         vec![],
     );
+    let uncompressed = CompressionThreshold::default();
     let mut request = PacketEncoder::new();
     request
-        .append_packet(&ServerboundHandshake {
-            protocol_version: VarInt(VERSION.protocol_version),
-            server_address: Bounded("127.0.0.1"),
-            server_port: address.port(),
-            intent: Intent::Status,
-        })
+        .append_packet(
+            &ServerboundHandshake {
+                protocol_version: VarInt(VERSION.protocol_version),
+                server_address: Bounded("127.0.0.1"),
+                server_port: address.port(),
+                intent: Intent::Status,
+            },
+            uncompressed,
+        )
         .unwrap();
-    request.append_packet(&StatusRequest).unwrap();
+    request.append_packet(&StatusRequest, uncompressed).unwrap();
 
     let received = tokio::runtime::Runtime::new().unwrap().block_on(async {
         tokio::time::timeout(Duration::from_secs(10), async {

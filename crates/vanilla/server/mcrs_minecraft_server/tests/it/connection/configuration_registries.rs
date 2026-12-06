@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol::packets::configuration::{
     ClientboundRegistryData, ClientboundUpdateTags,
 };
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
-use mcrs_minecraft_protocol::{Decode, Encode, Packet};
+use mcrs_minecraft_protocol::{CompressionThreshold, Decode, Encode, Packet};
 use mcrs_minecraft_registries::{CurrentRegistries, NetworkSnapshot, Origin, Registries};
 use mcrs_minecraft_registry_load::RegistryAdditions;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -451,17 +451,21 @@ fn a_known_pack_reply_is_compared_with_the_offer_that_connection_received() {
     while let Ok(blob) = outgoing.try_recv() {
         decoder.queue_bytes(BytesMut::from(&blob[..]));
     }
-    let without_data: usize = std::iter::from_fn(|| decoder.try_next_packet().unwrap())
-        .filter(|frame| frame.id == ClientboundRegistryData::ID)
-        .map(|frame| {
-            let packet = ClientboundRegistryData::decode(&mut &frame.body[..]).unwrap();
-            packet
-                .entries
-                .iter()
-                .filter(|entry| entry.data.is_none())
-                .count()
-        })
-        .sum();
+    let without_data: usize = std::iter::from_fn(|| {
+        decoder
+            .try_next_packet(CompressionThreshold::default())
+            .unwrap()
+    })
+    .filter(|frame| frame.id == ClientboundRegistryData::ID)
+    .map(|frame| {
+        let packet = ClientboundRegistryData::decode(&mut &frame.body[..]).unwrap();
+        packet
+            .entries
+            .iter()
+            .filter(|entry| entry.data.is_none())
+            .count()
+    })
+    .sum();
     assert!(
         without_data > 0,
         "the reply matched the offer the connection received, so vanilla entries go without data"
@@ -528,7 +532,12 @@ fn every_join_writes_the_registry_bytes_the_load_encoded() {
         while let Ok(blob) = outgoing.try_recv() {
             decoder.queue_bytes(BytesMut::from(&blob[..]));
         }
-        let frames: Vec<_> = std::iter::from_fn(|| decoder.try_next_packet().unwrap()).collect();
+        let frames: Vec<_> = std::iter::from_fn(|| {
+            decoder
+                .try_next_packet(CompressionThreshold::default())
+                .unwrap()
+        })
+        .collect();
         let registry_data: Vec<&[u8]> = frames
             .iter()
             .filter(|frame| frame.id == ClientboundRegistryData::ID)

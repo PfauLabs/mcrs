@@ -23,9 +23,7 @@ use mcrs_minecraft_protocol::packets::login::clientbound::{
     ClientboundLoginDisconnect, ClientboundLoginFinished, ClientboundLoginFinishedWithOptions,
     LoginCompression, OptionFlags,
 };
-use mcrs_minecraft_protocol::packets::login::serverbound::{
-    ServerboundHello, ServerboundLoginAcknowledged,
-};
+use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundHello;
 use mcrs_minecraft_protocol::resource_pack::KnownPack;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -115,7 +113,6 @@ async fn log_in<S: ByteStream>(
     })
     .await?;
 
-    let mut stored_threshold = CompressionThreshold(0);
     let (profile, options) = loop {
         let (id, body) = io.recv_frame().await?;
         if id == ClientboundLoginDisconnect::ID {
@@ -124,10 +121,7 @@ async fn log_in<S: ByteStream>(
         } else if id == LoginCompression::ID {
             let threshold =
                 CompressionThreshold(decode_body::<LoginCompression>(&body)?.threshold.0);
-            match switch_mode {
-                SwitchMode::Immediate => io.set_compression(threshold),
-                SwitchMode::Acknowledged => stored_threshold = threshold,
-            }
+            io.compression_announced(threshold, switch_mode);
         } else if id == ClientboundLoginFinished::ID {
             let (profile, options) = match switch_mode {
                 SwitchMode::Immediate => (
@@ -154,14 +148,7 @@ async fn log_in<S: ByteStream>(
     if options.cipher() {
         bail!("the server asked for encryption; only offline login is supported");
     }
-    let compression = options.compression().then_some(stored_threshold);
-    if let Some(threshold) = compression {
-        io.set_inbound_compression(threshold);
-    }
-    io.send_packet(&ServerboundLoginAcknowledged).await?;
-    if let Some(threshold) = compression {
-        io.set_outbound_compression(threshold);
-    }
+    io.acknowledge_login(options).await?;
     Ok((profile, switch_mode))
 }
 
@@ -253,19 +240,34 @@ impl Configuration {
 mod tests {
     use super::*;
     use mcrs_minecraft_protocol::decode::PacketDecoder;
+    use mcrs_minecraft_protocol::packets::login::serverbound::ServerboundLoginAcknowledged;
     use mcrs_minecraft_protocol::packets::status::clientbound::StatusResponse;
     use mcrs_minecraft_protocol::profile::GameProfile;
-    use mcrs_minecraft_protocol::{Decode, PacketEncoder};
+    use mcrs_minecraft_protocol::{Decode, Encode, PacketEncoder};
     use std::borrow::Cow;
     use std::time::Duration;
 
+    const UNCOMPRESSED: CompressionThreshold = CompressionThreshold(-1);
+
+    struct Written(PacketEncoder);
+
+    impl WritePacket for Written {
+        fn write_packet_fallible<P>(&mut self, packet: &P) -> anyhow::Result<()>
+        where
+            P: Packet + Encode,
+        {
+            self.0.append_packet(packet, UNCOMPRESSED)
+        }
+    }
+
     #[test]
     fn the_client_sends_brand_then_mod_list_then_client_information() {
-        let mut encoder = PacketEncoder::new();
-        write_first_configuration_packets(&mut encoder, 11);
+        let mut written = Written(PacketEncoder::new());
+        write_first_configuration_packets(&mut written, 11);
         let mut decoder = PacketDecoder::new();
-        decoder.queue_bytes(encoder.take());
-        let frames: Vec<_> = std::iter::from_fn(|| decoder.try_next_packet().unwrap()).collect();
+        decoder.queue_bytes(written.0.take());
+        let frames: Vec<_> =
+            std::iter::from_fn(|| decoder.try_next_packet(UNCOMPRESSED).unwrap()).collect();
 
         let ids: Vec<i32> = frames.iter().map(|frame| frame.id).collect();
         assert_eq!(
@@ -333,7 +335,7 @@ mod tests {
                     ServerboundLoginAcknowledged::ID,
                     "an uncompressed acknowledgement"
                 );
-                io.set_compression(CompressionThreshold(256));
+                io.compression_announced(CompressionThreshold(256), SwitchMode::Immediate);
                 io.send_packet(&ClientboundFinishConfiguration)
                     .await
                     .unwrap();

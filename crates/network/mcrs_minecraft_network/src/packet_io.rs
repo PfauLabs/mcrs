@@ -66,6 +66,9 @@ pub struct PacketIo<S> {
     enc: PacketEncoder,
     dec: PacketDecoder,
     buf: Bytes,
+    inbound: CompressionThreshold,
+    outbound: CompressionThreshold,
+    announced: CompressionThreshold,
 }
 
 const READ_BUF_SIZE: usize = 4096;
@@ -110,25 +113,41 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             enc: PacketEncoder::new(),
             dec: PacketDecoder::new(),
             buf: Bytes::new(),
+            inbound: CompressionThreshold::default(),
+            outbound: CompressionThreshold::default(),
+            announced: CompressionThreshold(0),
         }
     }
 
-    pub fn set_compression(&mut self, threshold: CompressionThreshold) {
-        self.set_inbound_compression(threshold);
-        self.set_outbound_compression(threshold);
+    pub fn compression_announced(
+        &mut self,
+        threshold: CompressionThreshold,
+        switch_mode: SwitchMode,
+    ) {
+        match switch_mode {
+            SwitchMode::Immediate => {
+                self.inbound = threshold;
+                self.outbound = threshold;
+            }
+            SwitchMode::Acknowledged => self.announced = threshold,
+        }
     }
 
-    pub fn set_inbound_compression(&mut self, threshold: CompressionThreshold) {
-        self.dec.set_compression(threshold);
-    }
-
-    pub fn set_outbound_compression(&mut self, threshold: CompressionThreshold) {
-        self.enc.set_compression(threshold);
+    pub async fn acknowledge_login(&mut self, options: OptionFlags) -> anyhow::Result<()> {
+        let compression = options.compression().then_some(self.announced);
+        if let Some(threshold) = compression {
+            self.inbound = threshold;
+        }
+        self.send_packet(&ServerboundLoginAcknowledged).await?;
+        if let Some(threshold) = compression {
+            self.outbound = threshold;
+        }
+        Ok(())
     }
 
     pub async fn recv_frame(&mut self) -> anyhow::Result<(i32, Bytes)> {
         loop {
-            if let Some(frame) = self.dec.try_next_packet()? {
+            if let Some(frame) = self.dec.try_next_packet(self.inbound)? {
                 return Ok((frame.id, frame.body));
             }
 
@@ -152,7 +171,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
     where
         P: Packet + Encode,
     {
-        self.enc.append_packet(pkt)?;
+        self.enc.append_packet(pkt, self.outbound)?;
         self.flush().await
     }
 
@@ -197,13 +216,13 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             mpsc::channel::<OutboundBatch>(OUTBOUND_CHANNEL_CAPACITY);
         let signal = Arc::new(WriterSignal::default());
 
-        let queue = WriterQueue::new(self.enc.compression());
+        let queue = WriterQueue::new(self.outbound);
         let (reader, writer) = self.stream.split_stream();
         let (inbound_switch, switches) = mpsc::unbounded_channel();
         let writer = writer_loop(
             outgoing_receiver,
             writer,
-            FrameWriter::new(self.enc),
+            FrameWriter::new(self.enc, self.outbound),
             Arc::clone(&signal),
         );
 
@@ -212,6 +231,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             tokio::spawn(read_until_closed(
                 reader,
                 self.dec,
+                self.inbound,
                 switches,
                 incoming_sender,
             ));
@@ -222,6 +242,7 @@ impl<S: AsyncRead + AsyncWrite + Unpin> PacketIo<S> {
             wasm_bindgen_futures::spawn_local(reader_loop(
                 reader,
                 self.dec,
+                self.inbound,
                 switches,
                 incoming_sender,
             ));
@@ -249,7 +270,7 @@ impl<S> WritePacket for PacketIo<S> {
     where
         P: Encode + Packet,
     {
-        self.enc.append_packet(packet)
+        self.enc.append_packet(packet, self.outbound)
     }
 }
 
@@ -265,12 +286,13 @@ pub(crate) fn decode_body<'a, P: Decode<'a> + Packet>(body: &'a [u8]) -> anyhow:
 async fn read_until_closed<R: AsyncRead + Unpin>(
     mut reader: R,
     dec: PacketDecoder,
+    threshold: CompressionThreshold,
     switches: mpsc::UnboundedReceiver<InboundSwitch>,
     incoming_sender: InboundSender,
 ) {
     let connection = incoming_sender.packets.clone();
     tokio::select! {
-        () = reader_loop(&mut reader, dec, switches, incoming_sender) => {}
+        () = reader_loop(&mut reader, dec, threshold, switches, incoming_sender) => {}
         () = connection.closed() => {}
     }
     drop(connection);
@@ -284,6 +306,7 @@ async fn read_until_closed<R: AsyncRead + Unpin>(
 async fn reader_loop<R: AsyncRead + Unpin>(
     mut reader: R,
     mut dec: PacketDecoder,
+    mut compression: CompressionThreshold,
     switches: mpsc::UnboundedReceiver<InboundSwitch>,
     mut incoming_sender: InboundSender,
 ) {
@@ -295,7 +318,7 @@ async fn reader_loop<R: AsyncRead + Unpin>(
     loop {
         while let Some(receiver) = &mut switches {
             match receiver.try_recv() {
-                Ok(InboundSwitch::Now(threshold)) => dec.set_compression(threshold),
+                Ok(InboundSwitch::Now(threshold)) => compression = threshold,
                 Ok(InboundSwitch::After {
                     packet_id,
                     threshold,
@@ -305,7 +328,7 @@ async fn reader_loop<R: AsyncRead + Unpin>(
                 Err(mpsc::error::TryRecvError::Disconnected) => switches = None,
             }
         }
-        let frame = match dec.try_next_packet() {
+        let frame = match dec.try_next_packet(compression) {
             Ok(Some(frame)) => frame,
             Ok(None) => {
                 buf.reserve(READ_BUF_SIZE);
@@ -332,7 +355,7 @@ async fn reader_loop<R: AsyncRead + Unpin>(
         if let Some((packet_id, threshold)) = after
             && frame.id == packet_id
         {
-            dec.set_compression(threshold);
+            compression = threshold;
             after = None;
         }
 
@@ -670,18 +693,16 @@ mod tests {
     fn compressed_inbound_packets_wait_for_payload_budget_and_resume_in_order() {
         let threshold = CompressionThreshold(1);
         let mut encoder = PacketEncoder::new();
-        encoder.set_compression(threshold);
         for id in 1..=3 {
             let packet = vec![id; 3 * 1024 * 1024];
-            encoder.append_encoded(&packet).unwrap();
+            encoder.append_encoded(&packet, threshold).unwrap();
         }
         let wire = encoder.take();
-        let mut decoder = PacketDecoder::new();
-        decoder.set_compression(threshold);
+        let decoder = PacketDecoder::new();
         let (_switch, switches) = mpsc::unbounded_channel();
         let inbound = Inbound::FromClient;
         let (sender, mut receiver) = inbound::channel(inbound.capacity(), inbound.payload_budget());
-        let mut reading = Box::pin(reader_loop(&wire[..], decoder, switches, sender));
+        let mut reading = Box::pin(reader_loop(&wire[..], decoder, threshold, switches, sender));
         let mut context = Context::from_waker(Waker::noop());
 
         for expected in 1..=3 {
@@ -725,14 +746,17 @@ mod tests {
                     })
                     .await
                     .unwrap();
-                writer.set_compression(CompressionThreshold(256));
+                writer.compression_announced(CompressionThreshold(256), SwitchMode::Immediate);
                 writer.send_packet(&ping).await.unwrap();
                 writer.send_packet(&status).await.unwrap();
 
                 let (id, frame) = reader.recv_frame().await.unwrap();
                 assert_eq!(id, LoginCompression::ID);
                 let compression = LoginCompression::decode(&mut &frame[..]).unwrap();
-                reader.set_compression(CompressionThreshold(compression.threshold.0));
+                reader.compression_announced(
+                    CompressionThreshold(compression.threshold.0),
+                    SwitchMode::Immediate,
+                );
 
                 let (id, frame) = reader.recv_frame().await.unwrap();
                 assert_eq!(id, PingRequest::ID);
@@ -818,7 +842,9 @@ mod tests {
         assert!(connection.send_written_deferred(&mut wakes));
         wakes.wake_all();
         let mut expected = PacketEncoder::new();
-        expected.append_packet(&ping).unwrap();
+        expected
+            .append_packet(&ping, CompressionThreshold::default())
+            .unwrap();
         let expected = expected.take();
 
         runtime.block_on(async {
@@ -880,9 +906,13 @@ mod tests {
             let status = StatusResponse { json: &json };
 
             let mut enc = PacketEncoder::new();
-            enc.append_packet(&ServerboundLoginAcknowledged).unwrap();
-            enc.set_compression(CompressionThreshold(256));
-            enc.append_packet(&status).unwrap();
+            enc.append_packet(
+                &ServerboundLoginAcknowledged,
+                CompressionThreshold::default(),
+            )
+            .unwrap();
+            enc.append_packet(&status, CompressionThreshold(256))
+                .unwrap();
             peer.write_all(&enc.take()).await.unwrap();
 
             let first = next_received(&mut connection).await;

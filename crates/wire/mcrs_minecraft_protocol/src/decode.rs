@@ -11,7 +11,6 @@ use crate::frame::{decompress, split_frame};
 pub struct PacketDecoder {
     buf: BytesMut,
     inflater: Option<Decompress>,
-    threshold: CompressionThreshold,
 }
 
 impl PacketDecoder {
@@ -19,13 +18,16 @@ impl PacketDecoder {
         Self::default()
     }
 
-    pub fn try_next_packet(&mut self) -> anyhow::Result<Option<PacketFrame>> {
+    pub fn try_next_packet(
+        &mut self,
+        threshold: CompressionThreshold,
+    ) -> anyhow::Result<Option<PacketFrame>> {
         let frame = match split_frame(&mut self.buf) {
             Ok(frame) => frame,
             Err(error) if error.is_incomplete() => return Ok(None),
             Err(error) => return Err(error.into()),
         };
-        let packet = decompress(frame, self.threshold, &mut self.inflater)?;
+        let packet = decompress(frame, threshold, &mut self.inflater)?;
 
         let mut rest = &packet[..];
         let id = VarInt::decode(&mut rest)
@@ -34,10 +36,6 @@ impl PacketDecoder {
         let body = packet.slice(packet.len() - rest.len()..);
 
         Ok(Some(PacketFrame { id, body }))
-    }
-
-    pub fn set_compression(&mut self, threshold: CompressionThreshold) {
-        self.threshold = threshold;
     }
 
     pub fn queue_bytes(&mut self, bytes: BytesMut) {
@@ -78,15 +76,16 @@ mod tests {
         buf
     }
 
-    fn decoder(threshold: i32, input: &[u8]) -> PacketDecoder {
+    const OFF: CompressionThreshold = CompressionThreshold(-1);
+
+    fn decoder(input: &[u8]) -> PacketDecoder {
         let mut decoder = PacketDecoder::new();
-        decoder.set_compression(CompressionThreshold(threshold));
         decoder.queue_bytes(BytesMut::from(input));
         decoder
     }
 
     fn assert_decodes(decoder: &mut PacketDecoder, packet: &[u8]) {
-        let frame = decoder.try_next_packet().unwrap().unwrap();
+        let frame = decoder.try_next_packet(OFF).unwrap().unwrap();
         assert_eq!(frame.id, i32::from(PACKET_ID));
         assert_eq!(&frame.body[..], &packet[1..]);
     }
@@ -97,20 +96,22 @@ mod tests {
         let frame = frame_of(&packet, -1);
         let mut decoder = PacketDecoder::new();
 
-        assert!(decoder.try_next_packet().unwrap().is_none());
+        assert!(decoder.try_next_packet(OFF).unwrap().is_none());
         decoder.queue_bytes(BytesMut::from(&frame[..1]));
-        assert!(decoder.try_next_packet().unwrap().is_none());
+        assert!(decoder.try_next_packet(OFF).unwrap().is_none());
         decoder.queue_bytes(BytesMut::from(&frame[1..frame.len() / 2]));
-        assert!(decoder.try_next_packet().unwrap().is_none());
+        assert!(decoder.try_next_packet(OFF).unwrap().is_none());
         decoder.queue_bytes(BytesMut::from(&frame[frame.len() / 2..]));
         assert_decodes(&mut decoder, &packet);
-        assert!(decoder.try_next_packet().unwrap().is_none());
+        assert!(decoder.try_next_packet(OFF).unwrap().is_none());
 
         for input in [&[0x80, 0x80, 0x80, 0x01][..], &[0x00][..]] {
             for threshold in [-1, 256] {
-                let mut decoder = self::decoder(threshold, input);
+                let mut decoder = self::decoder(input);
                 assert!(
-                    decoder.try_next_packet().is_err(),
+                    decoder
+                        .try_next_packet(CompressionThreshold(threshold))
+                        .is_err(),
                     "{input:?} at threshold {threshold}"
                 );
             }
@@ -119,7 +120,7 @@ mod tests {
 
     #[test]
     fn an_empty_packet_is_refused() {
-        let mut decoder = decoder(256, &[0x01, 0x00]);
-        assert!(decoder.try_next_packet().is_err());
+        let mut decoder = decoder(&[0x01, 0x00]);
+        assert!(decoder.try_next_packet(CompressionThreshold(256)).is_err());
     }
 }

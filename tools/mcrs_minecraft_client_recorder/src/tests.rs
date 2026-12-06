@@ -14,8 +14,8 @@ use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::CompressionThreshold;
 use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::PacketDecoder;
+use mcrs_minecraft_protocol::PacketEncoder;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol::frame::encode_frame;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::intent::serverbound::ServerboundHandshake;
 use mcrs_minecraft_protocol::packets::table::configuration_clientbound;
@@ -48,20 +48,15 @@ impl Peer {
             .encode(&mut packet)
             .unwrap();
         packet.extend_from_slice(body);
-        let mut frame = BytesMut::from(&packet[..]);
-        encode_frame(
-            &mut frame,
-            0,
-            CompressionThreshold(self.threshold),
-            &mut None,
-        )
-        .unwrap();
-        self.stream.write_all(&frame).unwrap();
+        let mut encoder = PacketEncoder::new();
+        encoder
+            .append_encoded(&packet, CompressionThreshold(self.threshold))
+            .unwrap();
+        self.stream.write_all(&encoder.take()).unwrap();
     }
 
     fn compress(&mut self) {
         self.threshold = 0;
-        self.decoder.set_compression(CompressionThreshold(0));
     }
 
     fn received(&mut self) -> Vec<(i32, Vec<u8>)> {
@@ -70,7 +65,11 @@ impl Peer {
             self.decoder.queue_bytes(BytesMut::from(&chunk[..read]));
         }
         let mut packets = Vec::new();
-        while let Some(frame) = self.decoder.try_next_packet().unwrap() {
+        while let Some(frame) = self
+            .decoder
+            .try_next_packet(CompressionThreshold(self.threshold))
+            .unwrap()
+        {
             packets.push((frame.id, frame.body.to_vec()));
         }
         packets

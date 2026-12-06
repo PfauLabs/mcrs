@@ -29,9 +29,9 @@ use mcrs_minecraft_protocol::packets::login::clientbound::{
 use mcrs_minecraft_protocol::profile::GameProfile;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 #[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::{PacketEncoder, WritePacket};
+use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
+use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
@@ -240,7 +240,11 @@ impl Server {
 
     pub(crate) fn next_frame(&mut self) -> PacketFrame {
         loop {
-            if let Some(frame) = self.decoder.try_next_packet().unwrap() {
+            if let Some(frame) = self
+                .decoder
+                .try_next_packet(CompressionThreshold::default())
+                .unwrap()
+            {
                 return frame;
             }
             let mut buffer = [0; 1024];
@@ -252,7 +256,9 @@ impl Server {
 
     pub(crate) fn send(&mut self, packet: &(impl Encode + Packet)) {
         let mut encoder = PacketEncoder::new();
-        encoder.write_packet(packet);
+        encoder
+            .append_packet(packet, CompressionThreshold::default())
+            .unwrap();
         self.stream.write_all(&encoder.take()).unwrap();
     }
 }
