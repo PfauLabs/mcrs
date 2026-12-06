@@ -64,8 +64,15 @@ Each count comes from `ls <crate>/src | wc -l`.
 
 ## Determination
 
-None yet. The maintainer settled the rules in RFD 14. The maintainer has not decided the cuts of
-this RFD.
+The maintainer settled the rules in RFD 14. The maintainer has not decided the cuts of this RFD.
+The maintainer settled one detail:
+
+1. **The test scene of `goals` goes to a fixtures crate.** The goal tests and the bench of
+   `goals` both use the scene, so `tests/` is not its home (determination 19 of RFD 14). The
+   crate is `mcrs_minecraft_mob_fixtures` in `tools/`. It holds the scene as `pub` items. It is
+   a dev-dependency of `goals`. An item that no user of the scene reads is deleted.
+
+Each other detail of this RFD is proposed.
 
 ## Proposal
 
@@ -167,10 +174,10 @@ Determination 15 asks for a witness for each pair:
   its list.
 - **The change first.** `goals/src/pig_pen.rs` is the only file of `goals` that names a stage
   item. `pig_pen.rs` and `flat_ground.rs` are a test scene behind the feature `testing`.
-  Determination 19 moves them out of `src/`. Only `goals` uses them, so they go to the `tests/`
-  directory of `goals`. The bench `benches/pig_stage.rs` takes the same files with a `#[path]`
-  module. The feature `testing` ends. `mcrs_minecraft_entity` and `brain_stage` become
-  dev-dependencies of `goals`. `goals` goes from 14 to 12 entries.
+  Determination 19 moves them out of `src/`. The goal tests and the bench `benches/pig_stage.rs`
+  both use them, so they go to the new crate `mcrs_minecraft_mob_fixtures` in `tools/`, as
+  determination 1 states. The feature `testing` ends. `mob_fixtures` and, after the cut,
+  `brain_stage` become dev-dependencies of `goals`. `goals` goes from 14 to 12 entries.
 - The test modules `tests/it/decision_pipeline.rs` and `tests/it/stage_relocate.rs` move to
   `brain_stage`. `keyed_random.rs` and `selector.rs` stay.
 - New `pub` items: 0. Each `pub(crate)` item is in `tile_brains.rs`, and only files of the stage
@@ -322,7 +329,8 @@ behaviour. The order inside the list is free, except where an item says "after".
    owner row of the key generator. Run the generator
    and check that `attribute_keys.rs` and `registry_keys.rs` do not change.
 4. **`refactor(goals): move the pig pen scene out of src`.** Move `pig_pen.rs` and
-   `flat_ground.rs` to `tests/`. End the feature `testing`. Change the bench.
+   `flat_ground.rs` to the new crate `mob_fixtures` in `tools/`. End the feature `testing`. The
+   tests and the bench take the new crate.
 5. **`refactor(brain): split the mob view and the stage out of the brain`.** After item 4. Move
    the 3 view files to `mob_view` and the 12 stage files to `brain_stage`. Move the two test
    modules of the stage.
@@ -397,9 +405,6 @@ migration of `AGENTS.md` open.
    `LandingSite::read`) and `WaterContact` into `after_move.rs` (a parameter of
    `Fall::after_move`). Each of these two files keeps another item, so neither move changes the
    count. Does a type stay in its own file when that file returns it?
-4. **The test scene of `goals`.** The bench and the test binary both use the scene. A `#[path]`
-   module lets the bench read a file of `tests/`. Is this the accepted form, or does the scene go
-   to a fixtures crate?
 
 ## What would reopen this
 
