@@ -25,6 +25,7 @@ paths:
   - "crates/wire/mcrs_minecraft_wire/**"
   - "crates/data/world/mcrs_minecraft_save/**"
   - "crates/data/world/mcrs_minecraft_anvil/**"
+  - "crates/data/world/mcrs_atomic_file/**"
 ---
 
 # Serde is the codec

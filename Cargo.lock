@@ -4210,6 +4210,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_atomic_file"
+version = "0.5.8"
+
+[[package]]
 name = "mcrs_command"
 version = "0.5.8"
 dependencies = [
@@ -4269,6 +4273,7 @@ dependencies = [
  "criterion",
  "flate2",
  "lz4-java-wrc",
+ "mcrs_atomic_file",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_block",
  "mcrs_minecraft_chunk",
@@ -7199,6 +7204,7 @@ dependencies = [
 name = "mcrs_minecraft_region_disk"
 version = "0.5.8"
 dependencies = [
+ "mcrs_atomic_file",
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",
  "mcrs_minecraft_biome_file",
@@ -7365,7 +7371,7 @@ version = "0.5.8"
 dependencies = [
  "icu_properties",
  "libc",
- "mcrs_minecraft_anvil",
+ "mcrs_atomic_file",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_environment",

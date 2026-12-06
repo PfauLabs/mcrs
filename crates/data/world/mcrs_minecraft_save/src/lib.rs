@@ -17,7 +17,7 @@ pub use level::{
     write_birth_clock, write_game_rules, write_level_dat, write_weather, write_world_clocks,
     write_world_gen_settings,
 };
-pub use mcrs_minecraft_anvil::write_atomic;
+pub use mcrs_atomic_file::write_atomic;
 pub use new_world::{NewWorld, NewWorldMode, create_world};
 pub use player::{PlayerDat, parse_player_dat, player_dat_path, read_player_dat, write_player_dat};
 pub use save_lock::SaveLock;

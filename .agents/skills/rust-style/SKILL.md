@@ -127,7 +127,7 @@ Search these crates before you write a helper. One line: need, crate, item.
 - Resource location parsing: `mcrs_minecraft_resource`; `ResourceLocation::read`.
 - Var-int: `mcrs_minecraft_wire`; `VarInt`.
 - Random sources: `mcrs_minecraft_random`; `Random`.
-- Atomic file write: `mcrs_minecraft_anvil`; `write_atomic`.
+- Atomic file write: `mcrs_atomic_file`; `write_atomic`.
 
 ## Documentation and comments
 

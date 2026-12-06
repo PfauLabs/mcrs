@@ -14,10 +14,10 @@ use mcrs_engine_store::{
 };
 pub use mcrs_minecraft_anvil::{RecordCompression, SynchronousWrites};
 
+use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::{
     AnvilError, Chunk, ErrorKind, Heightmaps, HeldHeader, PaletteLookup, PaletteNames, Properties,
     RecordPayload, RegionFile, RegionRecord, SavedBlockTick, SavedFluidTick, Section,
-    force_directory,
 };
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::block_keys::Block;

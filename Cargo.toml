@@ -293,6 +293,7 @@ mcrs_minecraft_light_engine = { path = "crates/rules/world/mcrs_minecraft_light_
 mcrs_minecraft_light_color = { path = "crates/rules/world/mcrs_minecraft_light_color", default-features = false }
 mcrs_minecraft_vanilla_light = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_light" }
 mcrs_minecraft_vanilla_worldgen = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_worldgen" }
+mcrs_atomic_file = { path = "crates/data/world/mcrs_atomic_file" }
 mcrs_minecraft_anvil = { path = "crates/data/world/mcrs_minecraft_anvil" }
 mcrs_minecraft_chunk = { path = "crates/data/world/mcrs_minecraft_chunk", default-features = false }
 mcrs_minecraft_heightmap = { path = "crates/data/world/mcrs_minecraft_heightmap", default-features = false }

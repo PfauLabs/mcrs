@@ -11,7 +11,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_anvil.workspace = true
+mcrs_atomic_file.workspace = true
 mcrs_minecraft_core.workspace = true
 icu_properties = { version = "2.1.2", default-features = false, features = ["compiled_data"] }
 mcrs_minecraft_dimension.workspace = true

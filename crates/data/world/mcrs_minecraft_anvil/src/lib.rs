@@ -1,10 +1,8 @@
-mod atomic;
 mod chunk;
 mod chunk_read;
 mod directory_entry;
 #[cfg(any(test, feature = "bench-helpers"))]
 pub mod fixture;
-mod force_directory;
 mod held_header;
 mod method_recovery;
 mod palette;
@@ -31,10 +29,8 @@ mod unforced;
 mod write;
 mod written_batch;
 
-pub use atomic::write_atomic;
 pub use chunk::{Chunk, ChunkDecodeReport, LIGHT_BYTES, Light, Section, parse as parse_chunk};
 pub use chunk_read::ChunkRead;
-pub use force_directory::force_directory;
 pub use held_header::HeldHeader;
 pub use mcrs_minecraft_chunk::chunk_status_keys::ChunkStatus;
 pub use method_recovery::MethodRecovery;

@@ -1,0 +1,11 @@
+[package]
+name = "mcrs_atomic_file"
+description = "Atomic file replacement: write a temporary file beside the target, sync it and rename it, and sync a directory"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
