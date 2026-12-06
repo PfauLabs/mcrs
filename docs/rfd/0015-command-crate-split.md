@@ -735,8 +735,8 @@ The finding on the syntax crate stays until step 8. No baseline line is added fo
 5. Settled by determination 13: the new crate has the name `mcrs_command_reader`. The section
    "Options not chosen" rejects this name for the whole syntax crate. It now names the one
    abstraction of the crate.
-6. `select.rs` gets a private copy of the one line of `recycle` (determination 17). Is that
-   copy accepted, as the copy of `is_whitespace` is?
+6. Settled by determination 17: `select.rs` keeps its private one-line function. It serves
+   buffers of `EntityView` lifetimes, and those buffers hold no `Suggestion`.
 7. The three questions to the author of the specification, in section "Parity plan of the list
    grammar". Question 1 blocks step 2 of section "Migration of the redesign".
 
