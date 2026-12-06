@@ -9,7 +9,7 @@ use mcrs_minecraft_client_widget::LengthUnit;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_menu_geometry::CreativeGeometry;
+use mcrs_minecraft_menu_geometry::CreativeRows;
 use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabIndex;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
@@ -93,17 +93,11 @@ impl CreativeScreenState {
     }
 
     pub fn wheel(&mut self, vertical: f64, content: &CreativeTabContent) {
-        if !self.can_scroll(content) {
-            return;
-        }
-        let rows = f64::from(CreativeGeometry::row_count(self.content(content).len()));
-        self.scroll = (self.scroll - vertical / rows).clamp(0.0, 1.0);
+        self.scroll = self.rows(content).wheel(self.scroll, vertical);
     }
 
     pub fn drag_scroll(&mut self, top: i32, mouse_y: f64, content: &CreativeTabContent) {
-        if self.can_scroll(content) {
-            self.scroll = CreativeGeometry::scroll_from_drag(top, mouse_y);
-        }
+        self.scroll = self.rows(content).drag(self.scroll, top, mouse_y);
     }
 
     pub fn edit_search(&mut self, content: &CreativeTabContent, edit: impl FnOnce(&mut EditBox)) {
@@ -123,16 +117,9 @@ impl CreativeScreenState {
             self.apply_selection(CreativeTabIndex::FIRST, SearchReset::Clear, content);
             return;
         }
-        let before = CreativeGeometry::row_count(self.content_len);
-        let first_row = CreativeGeometry::first_row(self.scroll, before);
-        let len = self.content(content).len();
-        let rows = CreativeGeometry::row_count(len);
-        self.scroll = if rows >= 1 {
-            (f64::from(first_row) / f64::from(rows)).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        self.content_len = len;
+        let before = CreativeRows::of(self.selected_tab().kind, self.content_len);
+        self.scroll = self.rows(content).keep_first_row(before, self.scroll);
+        self.content_len = self.content(content).len();
     }
 
     #[must_use]
@@ -185,13 +172,17 @@ impl CreativeScreenState {
 
     #[must_use]
     pub fn can_scroll(&self, content: &CreativeTabContent) -> bool {
-        CreativeGeometry::can_scroll(self.selected_tab().kind, self.content(content).len())
+        self.rows(content).can_scroll()
     }
 
     #[must_use]
     pub fn first_row(&self, content: &CreativeTabContent) -> i32 {
-        let rows = CreativeGeometry::row_count(self.content(content).len());
-        CreativeGeometry::first_row(self.scroll, rows)
+        self.rows(content).first_row(self.scroll)
+    }
+
+    #[must_use]
+    pub(crate) fn rows(&self, content: &CreativeTabContent) -> CreativeRows {
+        CreativeRows::of(self.selected_tab().kind, self.content(content).len())
     }
 
     #[must_use]
@@ -200,7 +191,7 @@ impl CreativeScreenState {
         slot: u16,
         content: &'a CreativeTabContent,
     ) -> Option<&'a ItemStack> {
-        let index = CreativeGeometry::content_index(slot, self.first_row(content))?;
+        let index = self.rows(content).content_index(self.scroll, slot)?;
         self.content(content).get(index)
     }
 
@@ -209,7 +200,7 @@ impl CreativeScreenState {
         if self.selected_tab().kind != CreativeTabKind::Search {
             return None;
         }
-        let index = CreativeGeometry::content_index(slot, self.first_row(content))?;
+        let index = self.rows(content).content_index(self.scroll, slot)?;
         self.result.get(index).copied()
     }
 

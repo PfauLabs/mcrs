@@ -8,7 +8,7 @@ use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeTabIndex};
+use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabIndex};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::creative_item_tooltip::request_creative_item_tooltip;
@@ -87,7 +87,7 @@ fn hover_point(app: &mut App, target: Target) -> IVec2 {
                 });
             });
             let slot = found.unwrap_or_else(|| panic!("the grid shows {name}"));
-            CreativeGeometry::grid_slot(slot).unwrap()
+            CreativeHit::GridSlot(slot).corner().unwrap()
         }
         Target::Hotbar(name) => {
             let world = app.world_mut();
@@ -101,9 +101,9 @@ fn hover_point(app: &mut App, target: Target) -> IVec2 {
                 .spawn_stack(stack)
                 .put_at(player, HOTBAR_INVENTORY_SLOT);
             world.flush();
-            CreativeGeometry::hotbar_slot(HOTBAR_COLUMN).unwrap()
+            CreativeHit::HotbarSlot(HOTBAR_COLUMN).corner().unwrap()
         }
-        Target::Destroy => CreativeGeometry::DESTROY_SLOT,
+        Target::Destroy => CreativeHit::DestroySlot.corner().unwrap(),
     };
     let window = CreativeGeometry::window(427, 240);
     IVec2::new(window.x + corner.x + 8, window.y + corner.y + 8)

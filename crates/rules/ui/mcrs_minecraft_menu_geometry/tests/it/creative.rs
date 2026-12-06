@@ -3,6 +3,7 @@ use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_menu_geometry::CREATIVE_TABS;
 use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeHit;
+use mcrs_minecraft_menu_geometry::CreativeRows;
 use mcrs_minecraft_menu_geometry::CreativeTabIndex;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
@@ -68,28 +69,49 @@ fn the_tab_row_and_column_name_the_sprites() {
 #[test]
 fn the_slots_have_their_item_positions() {
     let cases = [
-        (CreativeGeometry::grid_slot(0), Some((9, 18))),
-        (CreativeGeometry::grid_slot(8), Some((153, 18))),
-        (CreativeGeometry::grid_slot(44), Some((153, 90))),
-        (CreativeGeometry::grid_slot(45), None),
-        (CreativeGeometry::hotbar_slot(8), Some((153, 112))),
-        (CreativeGeometry::hotbar_slot(9), None),
-        (CreativeGeometry::inventory_entry(4), None),
-        (CreativeGeometry::inventory_entry(5), Some((54, 6))),
-        (CreativeGeometry::inventory_entry(8), Some((108, 33))),
-        (CreativeGeometry::inventory_entry(9), Some((9, 54))),
-        (CreativeGeometry::inventory_entry(35), Some((153, 90))),
-        (CreativeGeometry::inventory_entry(36), Some((9, 112))),
-        (CreativeGeometry::inventory_entry(44), Some((153, 112))),
-        (CreativeGeometry::inventory_entry(45), Some((35, 20))),
-        (CreativeGeometry::inventory_entry(46), None),
+        (CreativeHit::GridSlot(0), Some((9, 18))),
+        (CreativeHit::GridSlot(8), Some((153, 18))),
+        (CreativeHit::GridSlot(44), Some((153, 90))),
+        (CreativeHit::GridSlot(45), None),
+        (CreativeHit::HotbarSlot(8), Some((153, 112))),
+        (CreativeHit::HotbarSlot(9), None),
+        (CreativeHit::InventoryEntry(4), None),
+        (CreativeHit::InventoryEntry(5), Some((54, 6))),
+        (CreativeHit::InventoryEntry(8), Some((108, 33))),
+        (CreativeHit::InventoryEntry(9), Some((9, 54))),
+        (CreativeHit::InventoryEntry(35), Some((153, 90))),
+        (CreativeHit::InventoryEntry(36), Some((9, 112))),
+        (CreativeHit::InventoryEntry(44), Some((153, 112))),
+        (CreativeHit::InventoryEntry(45), Some((35, 20))),
+        (CreativeHit::InventoryEntry(46), None),
+        (CreativeHit::DestroySlot, Some((173, 112))),
+        (CreativeHit::ScrollBar, None),
     ];
-    for (index, (corner, expected)) in cases.into_iter().enumerate() {
+    for (hit, expected) in cases {
         assert_eq!(
-            corner,
+            hit.corner(),
             expected.map(|(x, y)| GuiPoint::new(x, y)),
-            "case {index}"
+            "{hit:?}"
         );
+    }
+}
+
+#[test]
+fn the_tab_kind_places_its_slots_in_draw_order() {
+    let grid_then_hotbar: Vec<_> = (0..45)
+        .map(CreativeHit::GridSlot)
+        .chain((0..9).map(CreativeHit::HotbarSlot))
+        .collect();
+    let inventory: Vec<_> = (5..=45).map(CreativeHit::InventoryEntry).collect();
+    let cases = [
+        (CreativeTabKind::Items, &grid_then_hotbar),
+        (CreativeTabKind::SavedHotbars, &grid_then_hotbar),
+        (CreativeTabKind::Search, &grid_then_hotbar),
+        (CreativeTabKind::SurvivalInventory, &inventory),
+    ];
+    for (kind, expected) in cases {
+        let slots: Vec<_> = CreativeGeometry::slots(kind).collect();
+        assert_eq!(&slots, expected, "{kind:?}");
     }
 }
 
@@ -174,25 +196,27 @@ fn the_hover_rectangle_gives_the_tab_title() {
 
 #[test]
 fn the_scroll_offset_selects_the_first_row_and_the_thumb() {
-    assert_eq!(CreativeGeometry::row_count(45), 0);
-    assert_eq!(CreativeGeometry::row_count(46), 1);
-    assert_eq!(CreativeGeometry::first_row(0.5, 3), 2);
-    assert_eq!(CreativeGeometry::first_row(0.49, 3), 1);
-    assert_eq!(CreativeGeometry::first_row(1.0, -5), 0);
-    assert_eq!(CreativeGeometry::thumb(1.0).y, 113);
-    assert_eq!(CreativeGeometry::scroll_from_drag(52, 52.0 + 25.5), 0.0);
-    assert_eq!(CreativeGeometry::scroll_from_drag(52, 52.0 + 122.5), 1.0);
-    assert_eq!(CreativeGeometry::scroll_from_drag(52, 52.0 + 74.0), 0.5);
+    use CreativeTabKind::*;
+    let scrolls = CreativeRows::of(Items, 46);
+    assert_eq!(CreativeRows::of(Items, 45).first_row(1.0), 0);
+    assert_eq!(scrolls.first_row(1.0), 1);
+    assert_eq!(CreativeRows::of(Items, 72).first_row(0.5), 2);
+    assert_eq!(CreativeRows::of(Items, 72).first_row(0.49), 1);
+    assert_eq!(CreativeRows::of(Items, 0).first_row(1.0), 0);
+    assert_eq!(scrolls.thumb(1.0).map(|thumb| thumb.rect.y), Some(113));
+    assert_eq!(scrolls.drag(0.3, 52, 52.0 + 25.5), 0.0);
+    assert_eq!(scrolls.drag(0.3, 52, 52.0 + 122.5), 1.0);
+    assert_eq!(scrolls.drag(0.3, 52, 52.0 + 74.0), 0.5);
+    assert_eq!(CreativeRows::of(Items, 45).drag(0.3, 52, 52.0 + 74.0), 0.3);
     assert_eq!(
-        CreativeGeometry::thumb_sprite(CreativeTabKind::Items, 46),
+        scrolls.thumb(0.0).map(|thumb| thumb.sprite),
         Some(CreativeGeometry::SCROLLER)
     );
     assert_eq!(
-        CreativeGeometry::thumb_sprite(CreativeTabKind::Search, 45),
+        CreativeRows::of(Search, 45)
+            .thumb(0.0)
+            .map(|thumb| thumb.sprite),
         Some(CreativeGeometry::SCROLLER_DISABLED)
     );
-    assert_eq!(
-        CreativeGeometry::thumb_sprite(CreativeTabKind::SurvivalInventory, 100),
-        None
-    );
+    assert_eq!(CreativeRows::of(SurvivalInventory, 100).thumb(0.0), None);
 }

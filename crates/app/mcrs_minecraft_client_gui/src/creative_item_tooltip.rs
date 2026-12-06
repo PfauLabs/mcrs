@@ -18,7 +18,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{Color, IntoText, Text};
 
-use crate::creative_screen_draw::{self, CreativeLayer, ENTRY_SIZE};
+use crate::creative_screen_draw::{CreativeLayer, ENTRY_SIZE};
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
 use crate::menu_item_tooltip::{
@@ -112,7 +112,7 @@ pub(crate) fn request_creative_item_tooltip(
                     TooltipSlot::Entry(entry),
                 )
             };
-            let corner = creative_screen_draw::slot_corner(hit)?;
+            let corner = hit.corner()?;
             Some(HoveredItem {
                 menu,
                 slot,

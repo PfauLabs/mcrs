@@ -23,7 +23,9 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{NameLookup, NameTable, write_wire};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::{CREATIVE_TABS, CreativeGeometry, CreativeTabIndex};
+use mcrs_minecraft_menu_geometry::{
+    CREATIVE_TABS, CreativeGeometry, CreativeHit, CreativeTabIndex,
+};
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::{Decode, Encode};
@@ -660,10 +662,10 @@ fn gui_point(pointer: Pointer) -> IVec2 {
             let rect = CreativeGeometry::SEARCH_BOX;
             return IVec2::new(window.x + rect.x + rect.width - 2, window.y + rect.y + 4);
         }
-        Pointer::Grid(slot) => CreativeGeometry::grid_slot(slot).unwrap(),
-        Pointer::Hotbar(column) => CreativeGeometry::hotbar_slot(column).unwrap(),
-        Pointer::Inventory(entry) => CreativeGeometry::inventory_entry(entry).unwrap(),
-        Pointer::Destroy => CreativeGeometry::DESTROY_SLOT,
+        Pointer::Grid(slot) => CreativeHit::GridSlot(slot).corner().unwrap(),
+        Pointer::Hotbar(column) => CreativeHit::HotbarSlot(column).corner().unwrap(),
+        Pointer::Inventory(entry) => CreativeHit::InventoryEntry(entry).corner().unwrap(),
+        Pointer::Destroy => CreativeHit::DestroySlot.corner().unwrap(),
     };
     IVec2::new(window.x + corner.x, window.y + corner.y) + 8
 }

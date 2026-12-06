@@ -42,11 +42,6 @@ use mcrs_minecraft_gui_screen::{FigurePlacement, ShowsFigure};
 #[require(GuiLayer = GuiLayer::new(GuiBand::Screen, 4), Tooltip)]
 pub struct CreativeLayer;
 
-const GRID_SLOTS: u16 = 45;
-const HOTBAR_COLUMNS: u16 = 9;
-const HOTBAR_MENU_START: u16 = 36;
-const FIRST_INVENTORY_ENTRY: u16 = 5;
-const LAST_INVENTORY_ENTRY: u16 = 45;
 pub(crate) const ENTRY_SIZE: i32 = 16;
 const HIGHLIGHT_INSET: i32 = 4;
 const HIGHLIGHT_SIZE: i32 = 24;
@@ -220,13 +215,8 @@ fn creative_screen(
             &mut |part| edit_box_draw::draw_edit_box_part(frame.atlas, frame.font, part, &mut out),
         );
     }
-    let len = state.content(frame.content).len();
-    if let Some(thumb) = CreativeGeometry::thumb_sprite(tab.kind, len) {
-        out.push(local_sprite(
-            top_left,
-            CreativeGeometry::thumb(state.scroll()),
-            thumb.path(),
-        ));
+    if let Some(thumb) = state.rows(frame.content).thumb(state.scroll()) {
+        out.push(local_sprite(top_left, thumb.rect, thumb.sprite.path()));
     }
     out.push(local_sprite(
         top_left,
@@ -284,48 +274,25 @@ fn draw_slots(
     hit: CreativeHit,
 ) {
     let top_left = point(window);
-    let highlight = slot_corner(hit).map(|corner| top_left + point(corner));
+    let highlight = hit.corner().map(|corner| top_left + point(corner));
     if let Some(at) = highlight {
         layer.push(highlight_sprite(at, "container/slot_highlight_back"));
     }
-    if kind == CreativeTabKind::SurvivalInventory {
-        for index in FIRST_INVENTORY_ENTRY..=LAST_INVENTORY_ENTRY {
-            if let Some(corner) = CreativeGeometry::inventory_entry(index) {
-                draw_entry(frame, top_left + point(corner), index, layer);
-            }
-        }
-    } else {
-        for slot in 0..GRID_SLOTS {
-            let corner = CreativeGeometry::grid_slot(slot);
-            let stack = frame.state.grid_stack(slot, frame.content);
-            if let (Some(corner), Some(stack)) = (corner, stack) {
-                let at = top_left + point(corner);
+    for slot in CreativeGeometry::slots(kind) {
+        let Some(corner) = slot.corner() else {
+            continue;
+        };
+        let at = top_left + point(corner);
+        if let CreativeHit::GridSlot(index) = slot {
+            if let Some(stack) = frame.state.grid_stack(index, frame.content) {
                 icons.draw_stack(layer, at, stack, Overlays::Stack);
             }
-        }
-        for column in 0..HOTBAR_COLUMNS {
-            if let Some(corner) = CreativeGeometry::hotbar_slot(column) {
-                let at = top_left + point(corner);
-                draw_entry(frame, at, HOTBAR_MENU_START + column, layer);
-            }
+        } else if let Some(index) = slot.menu_index() {
+            draw_entry(frame, at, index, layer);
         }
     }
     if let Some(at) = highlight {
         layer.push(highlight_sprite(at, "container/slot_highlight_front"));
-    }
-}
-
-pub(crate) fn slot_corner(hit: CreativeHit) -> Option<GuiPoint> {
-    match hit {
-        CreativeHit::GridSlot(slot) => CreativeGeometry::grid_slot(slot),
-        CreativeHit::HotbarSlot(column) => CreativeGeometry::hotbar_slot(column),
-        CreativeHit::InventoryEntry(index) => CreativeGeometry::inventory_entry(index),
-        CreativeHit::DestroySlot => Some(CreativeGeometry::DESTROY_SLOT),
-        CreativeHit::Tab(_)
-        | CreativeHit::ScrollBar
-        | CreativeHit::SearchBox
-        | CreativeHit::Empty
-        | CreativeHit::Outside => None,
     }
 }
 
