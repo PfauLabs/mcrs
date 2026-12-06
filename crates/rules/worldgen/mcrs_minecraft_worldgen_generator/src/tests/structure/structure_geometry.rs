@@ -28,7 +28,7 @@ use super::structure_pieces::{read_box, read_nbt};
 use super::structures::frozen_shared;
 use super::template_manifest::{parse_state, resolve};
 use super::template_parity::{canonical, fnv, program, state_named, written};
-use crate::feature_program::RunScratch;
+use crate::generator::RunScratch;
 use crate::heightmap_kind;
 use crate::structures::place::{column_clip, place_start};
 use crate::tests::corpus_state_of;
@@ -592,7 +592,7 @@ mod exhaustive {
                     &mut rng,
                     liquid,
                 );
-                let (spawns, _) = run.finish();
+                let spawns = run.spawns;
                 let block_entities = std::mem::take(&mut region.block_entities);
                 faults.extend(compare_chunk(
                     &format!("{label} chunk {:?}", chunk.chunk),

@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::{frozen_shared, preset};
 use crate::base_height;
-use crate::feature_program::Resolver;
+use crate::resolver::Resolver;
 use crate::structures::index::{BiomeLookup, EndBiomes, StructureIndex};
 use crate::structures::live_sets;
 use crate::tests::{biome_registry, block_tags, blocks, build_settings_router, corpus_climate};

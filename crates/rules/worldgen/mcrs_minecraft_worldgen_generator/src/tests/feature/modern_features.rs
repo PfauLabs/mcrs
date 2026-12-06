@@ -14,7 +14,7 @@ use mcrs_voxel::ColumnPos;
 use crate::ColumnBlocks;
 use crate::feature_program::FeatureProgram;
 use crate::features::FeatureTables;
-use crate::stages::{ColumnProgram, ColumnRegion, FillContext, dimension_y_sections, run_column};
+use crate::stages::{ColumnProgram, ColumnRegion, FillContext, dimension_y_sections};
 use crate::staging::RegionSnapshots;
 
 use crate::tests::{
@@ -116,7 +116,7 @@ fn run_tables(tables: FeatureTables, center: ColumnPos) -> Vec<(ColumnPos, Vec<(
     let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, &y_sections);
     let mut cubes = crate::RingCubes::default();
     let mut region = ColumnRegion::new(&snapshots, &mut column, &ctx, &mut cubes);
-    run_column(&ctx, &mut region, 0, &[], &mut DecorationScratch::default());
+    region.run(0, &[], &mut DecorationScratch::default());
     region
         .finish()
         .into_iter()
@@ -279,7 +279,7 @@ fn the_empty_fluid_matches_every_state_that_holds_no_fluid() {
     use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, StateQuery};
 
     let registries = biome_registry(&[BIOME]);
-    let resolver = crate::feature_program::Resolver::new(
+    let resolver = crate::resolver::Resolver::new(
         &blocks().0,
         &registries,
         0,
@@ -338,7 +338,7 @@ fn a_spring_places_its_fluid_state_as_the_fluid_blocks_level() {
         ] {
             let state: FluidState = serde_json::from_str(json).expect("a fluid state");
             assert_eq!(
-                crate::feature_program::spring_state(&state, resolver),
+                resolver.spring_state(&state),
                 Some(corpus_state(resolver, block, &[("level", level)])),
                 "{json}"
             );
@@ -346,17 +346,16 @@ fn a_spring_places_its_fluid_state_as_the_fluid_blocks_level() {
     });
 }
 
-fn fluid_resolver_test<F: FnOnce(&crate::feature_program::Resolver<'_>)>(test: F) {
+fn fluid_resolver_test<F: FnOnce(&crate::resolver::Resolver<'_>)>(test: F) {
     let registries = biome_registry(&[BIOME]);
     let providers = std::collections::BTreeMap::new();
-    let resolver =
-        crate::feature_program::Resolver::new(&blocks().0, &registries, 0, &[], &providers)
-            .expect("the corpus resolves");
+    let resolver = crate::resolver::Resolver::new(&blocks().0, &registries, 0, &[], &providers)
+        .expect("the corpus resolves");
     test(&resolver);
 }
 
 fn corpus_state(
-    resolver: &crate::feature_program::Resolver<'_>,
+    resolver: &crate::resolver::Resolver<'_>,
     name: &str,
     properties: &[(&str, &str)],
 ) -> VoxelId {

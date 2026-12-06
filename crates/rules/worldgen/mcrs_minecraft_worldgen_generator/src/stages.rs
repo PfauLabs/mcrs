@@ -269,7 +269,7 @@ impl FillContext {
 
     #[must_use]
     pub fn structure_steps(&self, rung: usize) -> Option<Range<usize>> {
-        let steps = self.features()?.rungs().get(rung).cloned()?;
+        let steps = self.features()?.rung_steps(rung)?;
         self.structures
             .as_deref()?
             .places_in(&steps)
@@ -285,7 +285,7 @@ impl FillContext {
     }
 
     pub fn rungs(&self) -> usize {
-        self.features().map_or(0, |program| program.rungs().len())
+        self.features().map_or(0, FeatureProgram::rung_count)
     }
 }
 
@@ -918,75 +918,79 @@ impl WorldGenVolume for ColumnRegion<'_> {
     }
 }
 
-pub fn run_column(
-    ctx: &FillContext,
-    region: &mut ColumnRegion,
-    rung: usize,
-    starts: &[(ColumnPos, Start)],
-    decoration: &mut DecorationScratch,
-) {
-    let col = region.center();
-    let Some(program) = ctx.features() else {
-        return;
-    };
-    let Some(steps) = program.rungs().get(rung).cloned() else {
-        return;
-    };
+impl ColumnRegion<'_> {
+    pub fn run(
+        &mut self,
+        rung: usize,
+        starts: &[(ColumnPos, Start)],
+        decoration: &mut DecorationScratch,
+    ) {
+        let ctx = self.ctx;
+        let region = self;
+        let col = region.center();
+        let Some(program) = ctx.features() else {
+            return;
+        };
+        let Some(steps) = program.rung_steps(rung) else {
+            return;
+        };
 
-    let mut slots: Vec<usize> = Vec::new();
-    for snapshot in region.snapshots {
-        for section in snapshot.sections.iter().flatten() {
-            section.1.for_each_distinct(|biome| {
-                if let Some(slot) = program.slot_of(u16::from(biome))
-                    && !slots.contains(&slot)
-                {
-                    slots.push(slot);
-                }
-            });
+        let mut slots: Vec<usize> = Vec::new();
+        for snapshot in region.snapshots {
+            for section in snapshot.sections.iter().flatten() {
+                section.1.for_each_distinct(|biome| {
+                    if let Some(slot) = program.slot_of(u16::from(biome))
+                        && !slots.contains(&slot)
+                    {
+                        slots.push(slot);
+                    }
+                });
+            }
         }
-    }
-    let present = program.present(&slots);
-    let starts = match &ctx.structures {
-        Some(index) if index.places_in(&steps) => starts,
-        _ => &[],
-    };
-    if starts.is_empty() && present[steps.clone()].iter().all(FixedBitSet::is_clear) {
-        return;
-    }
+        let present = program.present(&slots);
+        let starts = match &ctx.structures {
+            Some(index) if index.places_in(&steps) => starts,
+            _ => &[],
+        };
+        if starts.is_empty() && present[steps.clone()].iter().all(FixedBitSet::is_clear) {
+            return;
+        }
 
-    let Some(terrain) = ctx.terrain.as_deref() else {
-        return;
-    };
-    let router = &terrain.router;
-    let origin = BlockPos::new(col.x * 16, router.noise.min_y, col.z * 16);
-    let seed = decoration_seed(router.world_seed as i64, origin.x, origin.z);
-    let clip = column_clip(col, &ctx.y_sections);
-    let DecorationScratch { placer, pool } = decoration;
-    let mut run = program.run(std::mem::take(pool));
-    for step in steps {
-        if let Some(index) = &ctx.structures {
-            let frozen = &index.tables().frozen;
-            place_structures(frozen, program, &mut run, region, starts, step, clip, seed);
+        let Some(terrain) = ctx.terrain.as_deref() else {
+            return;
+        };
+        let router = &terrain.router;
+        let origin = BlockPos::new(col.x * 16, router.noise.min_y, col.z * 16);
+        let seed = decoration_seed(router.world_seed as i64, origin.x, origin.z);
+        let clip = column_clip(col, &ctx.y_sections);
+        let DecorationScratch { placer, pool } = decoration;
+        let mut run = program.run(std::mem::take(pool));
+        for step in steps {
+            if let Some(index) = &ctx.structures {
+                let frozen = &index.tables().frozen;
+                place_structures(frozen, program, &mut run, region, starts, step, clip, seed);
+            }
+            decorate(
+                &present,
+                step..step + 1,
+                |step, index| program.chain(step, index),
+                |biome, step, index| program.carries(biome, step, index),
+                region,
+                placer,
+                origin,
+                seed,
+                |(step, index), region, rng, at| match program.generator_at(step, index) {
+                    Some(generator) => {
+                        let carries = |biome: u16| program.carries(biome, step, index);
+                        generator.place(&mut run, region, rng, at, &carries)
+                    }
+                    None => false,
+                },
+            );
         }
-        decorate(
-            &present,
-            step..step + 1,
-            |step, index| program.chain(step, index),
-            |biome, step, index| program.carries(biome, step, index),
-            region,
-            placer,
-            origin,
-            seed,
-            |(step, index), region, rng, at| match program.generator_at(step, index) {
-                Some(generator) => {
-                    let carries = |biome: u16| program.carries(biome, step, index);
-                    generator.place(&mut run, region, rng, at, &carries)
-                }
-                None => false,
-            },
-        );
+        region.entities = run.spawns;
+        *pool = run.scratch;
     }
-    (region.entities, *pool) = run.finish();
 }
 
 pub(crate) fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
@@ -1126,7 +1130,7 @@ pub fn run_region(
     column.reset(&centre.y_sections);
     column.unpack(&centre.sections);
     let mut region = ColumnRegion::new(snapshots, column, ctx, cubes);
-    run_column(ctx, &mut region, rung, starts, decoration);
+    region.run(rung, starts, decoration);
     region.finish()
 }
 

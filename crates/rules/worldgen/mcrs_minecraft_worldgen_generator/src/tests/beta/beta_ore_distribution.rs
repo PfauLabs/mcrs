@@ -131,7 +131,7 @@ fn the_populate_feature_is_the_populate_step() {
 
     use crate::ColumnBlocks;
     use crate::beta_ores::apply_beta_ores_in;
-    use crate::stages::{ColumnRegion, run_column};
+    use crate::stages::ColumnRegion;
 
     let terrain = crate::tests::build_beta_router();
     let seed = terrain.router.world_seed as i64;
@@ -166,8 +166,7 @@ fn the_populate_feature_is_the_populate_step() {
             .collect::<Vec<_>>()
     };
     let ids = BetaOreBlockIds::resolve(crate::tests::corpus());
-    let through_program =
-        writes(&|region| run_column(&ctx, region, 0, &[], &mut DecorationScratch::default()));
+    let through_program = writes(&|region| region.run(0, &[], &mut DecorationScratch::default()));
     let direct = writes(&|region| apply_beta_ores_in(region, center.x, center.z, seed, &ids));
 
     assert!(

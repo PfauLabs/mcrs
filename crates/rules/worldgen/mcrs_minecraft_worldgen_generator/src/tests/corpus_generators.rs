@@ -15,8 +15,10 @@ use mcrs_minecraft_worldgen_feature::compile::CompiledPlacedFeature;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
 
 #[cfg(test)]
-use crate::feature_program::{FeatureProgram, Generator, Nested, RunScratch};
+use crate::feature_program::FeatureProgram;
 use crate::features::FeatureTables;
+#[cfg(test)]
+use crate::generator::{Generator, Nested, RunScratch};
 #[cfg(test)]
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 
@@ -200,7 +202,7 @@ fn the_noise_state_providers_resolve_to_a_sampler() {
         let registries = biome_registry(&[BIOME]);
         let compiled = crate::trees::compile_provider(
             &proto,
-            &crate::feature_program::Resolver::new(
+            &crate::resolver::Resolver::new(
                 &blocks().0,
                 &registries,
                 0,

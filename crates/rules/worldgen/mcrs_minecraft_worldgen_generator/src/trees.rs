@@ -1,3 +1,6 @@
+use crate::resolver::FaceSupport;
+use crate::resolver::face_support;
+use crate::resolver::with_property;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_block_predicate::state_properties::{StatePropertiesPredicate, ValueMatcher};
 use mcrs_minecraft_registries::{Named, Ref};
@@ -16,9 +19,7 @@ use mcrs_minecraft_block_predicate::provider::{
 };
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::voxel_shape::{
-    FACE_MASK_EMPTY, FACE_MASK_FULL, FACE_RESOLUTION, FaceMask, VoxelShape,
-};
+use mcrs_minecraft_core::voxel_shape::{FACE_MASK_FULL, VoxelShape};
 use mcrs_minecraft_noise::normal as normal_noise;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::Id;
@@ -42,39 +43,9 @@ use mcrs_minecraft_worldgen_feature_place::tree::trunk::{TreeStates, Trunk};
 use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, LeafDistances, TreeTables};
 use mcrs_voxel::BlockStateId;
 
-use super::feature_program::{Resolver, missing, set, union_masks};
+use crate::resolver::{Resolver, empty_mask, missing, set, state_of, union_masks};
 
 type Compiled<T> = Result<T, FeatureCompileError>;
-
-fn empty_mask(blocks: &BlockDefinitions) -> FixedBitSet {
-    FixedBitSet::with_capacity(blocks.state_count())
-}
-
-pub(super) fn with_property<'a>(
-    blocks: &'a BlockDefinitions,
-    property: &'a str,
-) -> impl Iterator<Item = (VoxelId, &'a PropertyValue)> + 'a {
-    blocks.blocks().iter().flat_map(move |entry| {
-        (0..entry.state_count).filter_map(move |offset| {
-            let id = entry.state_at(offset)?;
-            let value = entry.value_of(id, property)?;
-            Some((VoxelId::from(id.number()), value))
-        })
-    })
-}
-
-pub(super) fn state_of(
-    blocks: &BlockDefinitions,
-    block: Id<Block>,
-    properties: &[(&str, &str)],
-) -> Option<VoxelId> {
-    let entry = blocks.entry(block)?;
-    let mut id = entry.default_state_id;
-    for (name, value) in properties {
-        id = entry.with_text(id, name, value)?;
-    }
-    Some(VoxelId::from(id.number()))
-}
 
 pub fn build_tree_tables(resolver: &Resolver<'_>) -> Compiled<TreeTables> {
     let blocks = resolver.blocks;
@@ -194,58 +165,6 @@ fn leaf_distances(blocks: &BlockDefinitions, resolver: &Resolver<'_>) -> Compile
         table.insert(state, 0, [state; 7]);
     }
     Ok(table)
-}
-
-pub(crate) struct FaceSupport {
-    sturdy_up: FixedBitSet,
-    any_up: FixedBitSet,
-    pub(crate) center_down: FixedBitSet,
-    center_up: FixedBitSet,
-}
-
-fn covers_center(mask: &FaceMask) -> bool {
-    const LO: usize = FACE_RESOLUTION * 7 / 16;
-    const HI: usize = FACE_RESOLUTION * 9 / 16;
-    (LO..HI).all(|v| {
-        (LO..HI).all(|u| {
-            let bit = v * FACE_RESOLUTION + u;
-            mask[bit >> 6] >> (bit & 63) & 1 == 1
-        })
-    })
-}
-
-pub(crate) fn face_support(blocks: &BlockDefinitions) -> FaceSupport {
-    let mut answers: HashMap<u32, [bool; 4]> = HashMap::default();
-    let mut out = FaceSupport {
-        sturdy_up: empty_mask(blocks),
-        any_up: empty_mask(blocks),
-        center_down: empty_mask(blocks),
-        center_up: empty_mask(blocks),
-    };
-    for state in blocks.states() {
-        let shape = blocks.state(state).collision_shape;
-        let answer = *answers.entry(shape.0).or_insert_with(|| {
-            let voxels = VoxelShape::from_boxes(blocks.shape(shape));
-            let up = voxels.face_mask(mcrs_minecraft_core::Direction::Up);
-            [
-                *up == FACE_MASK_FULL,
-                *up != FACE_MASK_EMPTY,
-                covers_center(voxels.face_mask(mcrs_minecraft_core::Direction::Down)),
-                covers_center(up),
-            ]
-        });
-        for (holds, mask) in answer.iter().zip([
-            &mut out.sturdy_up,
-            &mut out.any_up,
-            &mut out.center_down,
-            &mut out.center_up,
-        ]) {
-            if *holds {
-                mask.insert(state.index());
-            }
-        }
-    }
-    out
 }
 
 pub(crate) fn survive_rules(resolver: &Resolver<'_>) -> Compiled<HashMap<Id<Block>, SurviveRule>> {
@@ -505,9 +424,7 @@ pub(super) fn compile_provider(
     r: &Resolver<'_>,
 ) -> Compiled<StateProvider> {
     let direct: &DirectBlockStateProvider<Named> = match provider {
-        Ref::Id(key) => r.block_state_providers.get(key.location()).ok_or_else(|| {
-            FeatureCompileError::UnknownBlockStateProvider(key.location().clone())
-        })?,
+        Ref::Id(key) => r.block_state_provider(key.location())?,
         Ref::Inline(direct) => direct,
     };
     let typed: &TypedBlockStateProvider<Named> = match direct {

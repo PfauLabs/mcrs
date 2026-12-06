@@ -20,9 +20,9 @@ use mcrs_voxel::ColumnPos;
 #[cfg(test)]
 use crate::ColumnBlocks;
 use crate::feature_program::FeatureProgram;
-#[cfg(test)]
-use crate::feature_program::Generator;
 use crate::features::FeatureTables;
+#[cfg(test)]
+use crate::generator::Generator;
 #[cfg(test)]
 use crate::stages::{ColumnRegion, FillContext, decoration_seed, dimension_y_sections};
 #[cfg(test)]

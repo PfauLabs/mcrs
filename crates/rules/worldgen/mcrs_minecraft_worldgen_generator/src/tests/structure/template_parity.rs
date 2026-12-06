@@ -37,7 +37,8 @@ use mcrs_voxel::BlockPos;
 
 use super::structures::frozen_shared;
 use super::template_manifest::{freeze, parse_state, resolve};
-use crate::feature_program::{FeatureProgram, RunScratch};
+use crate::feature_program::FeatureProgram;
+use crate::generator::RunScratch;
 use crate::structures::place::place_element;
 use crate::tests::corpus_state_of;
 use crate::tests::{biome_registry, blocks, build_program_with, corpus, corpus_features, one_step};
@@ -833,7 +834,6 @@ mod exhaustive {
                     &mut rng,
                     liquid,
                 );
-                let _ = run.finish();
                 let entities = std::mem::take(&mut region.block_entities);
                 let outcome = Outcome {
                     placed,
@@ -899,7 +899,6 @@ mod exhaustive {
                     IVec3::from_array(case.position).into(),
                     &|_| true,
                 );
-                let _ = run.finish();
                 let entities = std::mem::take(&mut region.block_entities);
                 let outcome = Outcome {
                     placed,
@@ -917,7 +916,7 @@ mod exhaustive {
     fn every_ruined_portal_chain_places_as_the_reference_does() {
         let dump = dump();
         let registries = biome_registry(&[BIOME]);
-        let resolver = crate::feature_program::Resolver::new(
+        let resolver = crate::resolver::Resolver::new(
             &blocks().0,
             &registries,
             WORLD_SEED,

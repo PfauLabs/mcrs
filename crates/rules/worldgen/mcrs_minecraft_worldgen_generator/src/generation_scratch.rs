@@ -1,6 +1,6 @@
 use crate::ColumnBlocks;
 use crate::column_caches::ColumnCaches;
-use crate::feature_program::RunScratch;
+use crate::generator::RunScratch;
 use crate::ring_cubes::RingCubes;
 use mcrs_minecraft_worldgen_feature::placer::PlacerScratch;
 use mcrs_minecraft_worldgen_surface::MaterialScratch;

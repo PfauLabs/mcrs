@@ -1,5 +1,5 @@
 use super::template_parity::{block_entity_types, feature_program, region};
-use crate::feature_program::RunScratch;
+use crate::generator::RunScratch;
 use crate::tests::corpus_features;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
