@@ -10,8 +10,8 @@ use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_voxel::ColumnPos;
 
 use crate::modern_carvers::{
-    CarverBiomeTable, ColumnSpan, RegionPos, SourceTile, SourceTileKey, SourceWindow, carve_region,
-    carving_mask,
+    CarverBiomeTable, CarverRegionPos, ColumnSpan, SourceTile, SourceTileKey, SourceWindow,
+    carve_region, carving_mask,
 };
 use crate::structures::index::{MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex};
 
@@ -53,7 +53,7 @@ pub struct ColumnPlan {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlanKey {
     SourceTile(SourceTileKey),
-    Region(RegionPos),
+    Region(CarverRegionPos),
     StartTile(StartTile),
 }
 
@@ -65,7 +65,7 @@ pub struct PlanTicket {
 
 enum PlanWork {
     SourceTile(SourceTileKey),
-    Region(RegionPos, SourceWindow),
+    Region(CarverRegionPos, SourceWindow),
     StartTile(StartTile),
 }
 
@@ -76,7 +76,7 @@ pub struct PlanJob {
 
 enum Planned {
     SourceTile(SourceTileKey, Box<SourceTile>),
-    Region(RegionPos, Box<[CarvingMask]>),
+    Region(CarverRegionPos, Box<[CarvingMask]>),
     StartTile(StartTile, Box<[(ColumnPos, Start)]>),
 }
 
@@ -169,11 +169,11 @@ const RETAIN_SLACK: usize = 64;
 pub struct GenerationPlanner {
     epoch: u32,
     source_tiles: HashMap<SourceTileKey, Entry<SourceTile>>,
-    regions: HashMap<RegionPos, Entry<Box<[CarvingMask]>>>,
+    regions: HashMap<CarverRegionPos, Entry<Box<[CarvingMask]>>>,
     start_tiles: HashMap<StartTile, Entry<Box<[(ColumnPos, Start)]>>>,
     kept_after_retain: usize,
     keep_source_tiles: HashSet<SourceTileKey>,
-    keep_regions: HashSet<RegionPos>,
+    keep_regions: HashSet<CarverRegionPos>,
     keep_start_tiles: HashSet<StartTile>,
 }
 
@@ -531,7 +531,7 @@ impl GenerationPlanner {
     fn request_region(
         &mut self,
         table: &CarverBiomeTable,
-        region: RegionPos,
+        region: CarverRegionPos,
         jobs: &mut Vec<PlanJob>,
     ) -> Readiness {
         match self.regions.get(&region) {
@@ -584,12 +584,12 @@ fn start_tiles_reaching(columns: ColumnSpan) -> impl Iterator<Item = StartTile> 
 fn regions_covering(
     table: &CarverBiomeTable,
     columns: ColumnSpan,
-) -> impl Iterator<Item = RegionPos> {
+) -> impl Iterator<Item = CarverRegionPos> {
     let low = table
         .region_of(ColumnPos::new(columns.min_x, columns.min_z))
         .region;
     let high = table
         .region_of(ColumnPos::new(columns.max_x, columns.max_z))
         .region;
-    (low.x..=high.x).flat_map(move |x| (low.z..=high.z).map(move |z| RegionPos { x, z }))
+    (low.x..=high.x).flat_map(move |x| (low.z..=high.z).map(move |z| CarverRegionPos { x, z }))
 }

@@ -166,14 +166,14 @@ impl SourceWindow {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct RegionPos {
+pub struct CarverRegionPos {
     pub x: i32,
     pub z: i32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RegionSlot {
-    pub region: RegionPos,
+    pub region: CarverRegionPos,
     pub slot: usize,
 }
 
@@ -270,7 +270,7 @@ impl CarverBiomeTable {
     pub fn region_of(&self, column: ColumnPos) -> RegionSlot {
         let width = self.width;
         RegionSlot {
-            region: RegionPos {
+            region: CarverRegionPos {
                 x: column.x.div_euclid(width),
                 z: column.z.div_euclid(width),
             },
@@ -280,7 +280,7 @@ impl CarverBiomeTable {
     }
 
     #[must_use]
-    pub fn region_columns(&self, region: RegionPos) -> ColumnSpan {
+    pub fn region_columns(&self, region: CarverRegionPos) -> ColumnSpan {
         let width = self.width;
         ColumnSpan {
             min_x: region.x * width,
@@ -474,7 +474,7 @@ pub(crate) fn carve_sources(
 }
 
 pub(crate) fn carve_region(
-    region: RegionPos,
+    region: CarverRegionPos,
     world_seed: i64,
     biomes: &CarverBiomeTable,
     window: &SourceWindow,
