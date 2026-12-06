@@ -158,9 +158,9 @@ The maintainer decided these points.
    build the other part, through its normal dependencies. One side is enough for a pair.
    `mcrs_minecraft_command` is the witness of the graph crate against the parse crate and of the
    syntax crate against the parse crate. The witness of the syntax crate against the graph crate
-   is the crate `command_coordinate`. That crate must not name `mcrs_minecraft_command`, because
-   `mcrs_minecraft_command` names the graph crate. Section "Status" gives the state of this
-   witness.
+   is the crate `mcrs_minecraft_command_coordinate`. That crate must not name
+   `mcrs_minecraft_command`, because `mcrs_minecraft_command` names the graph crate. Section
+   "Status" gives the proof of this witness.
 9. **Public surface of the graph crate.** `GraphBuilder::redirect(node, target, modifier)` sets
    the redirect of a node and its optional modifier in one call. The modifier is a pair of the
    handler and the `ForkMode`. `GraphBuilder::modifies` and
@@ -180,6 +180,25 @@ The maintainer decided these points.
       read on `StringSpan` returns a `SyntaxError`. Then the two types know each other in a
       circle, and the lint reports the circle as a `tangle`.
     - No trait, no wrapper and no forwarder is added to change a count of the lint.
+    - `eq_ignore_case` is not an item of the syntax crate. The entity search of
+      `mcrs_minecraft_command_argument_vanilla` is its one user, and the comparison lives there.
+11. **The coordinate crate takes values, not the command source.** The resolve functions take
+    the position, the look and the anchor position as values. The implementation of `ErrorText`
+    for the coordinates error stays above the coordinate crate. The details below are proposed
+    by the author and are on the branch.
+    - `Coordinates::position(origin, anchor, look)`, `RotationValue::resolve(origin)` and
+      `ColumnCoordinates::block(origin)` are the signatures. A caller reads the values from its
+      `Source`. `Source::look` is a new function that gives the look.
+    - `Vec3Argument` implements `Argument<S>` for each source type `S`, as the other coordinate
+      arguments do.
+    - `CoordinatesError::translation_key` is a new function that gives the translation key of
+      an error. The argument set of `mcrs_minecraft_command_argument_vanilla` makes the text
+      component from the key. The error is `non_exhaustive`, so a match in another crate needs
+      a wildcard arm with a text of its own. The other choice removes that attribute and
+      keeps the keys above.
+    - Thus `mcrs_minecraft_command_coordinate` names `mcrs_command_syntax`,
+      `mcrs_minecraft_core`, `mcrs_minecraft_numeric` and `glam`. It names neither
+      `mcrs_minecraft_command` nor `mcrs_minecraft_text`.
 
 The maintainer approved this direction. The state is `discussion` because the review pass of RFD
 1 has not run and the maintainer has not published the RFD.
@@ -189,7 +208,7 @@ The maintainer approved this direction. The state is `discussion` because the re
 ### Crate map
 
 The three crates are in `crates/rules/command/`, in layer 4. That directory goes from 5 to 7
-crates, and to 8 with `command_coordinate`. Each crate is `#![no_std]` with `alloc`. No crate has
+crates, and to 8 with `mcrs_minecraft_command_coordinate`. Each crate is `#![no_std]` with `alloc`. No crate has
 a dependency outside the three, as today.
 
 | Crate | Entries of `src/` | Files | Depends on |
@@ -351,8 +370,9 @@ Each step is one pull request.
      `mcrs_command`.
    - Checks: `cargo run -p xtask -- commit` passes, `cargo nextest run --workspace` passes, and
      `grep -c '^wide-directory' .deslop-please.allow` is 1 less than before.
-4. **The cut of `command_coordinate`** (group D of RFD 14). It names `mcrs_command_syntax` in
-   place of `mcrs_command`. It is in the same crate group as step 3, so step 3 goes first.
+4. **The cut of `mcrs_minecraft_command_coordinate`** (group D of RFD 14). It names
+   `mcrs_command_syntax` in place of `mcrs_command`. It is in the same crate group as step 3, so
+   step 3 goes first. Determination 11 gives the changes that the cut needs.
 
 Step 2 reverses one part of commit `cf20f1f4f`, which made `check` a method of `Graph`.
 
@@ -471,3 +491,125 @@ Five of the 13 files of `command_coordinate` import `mcrs_minecraft_command`:
 they are not syntax items: `Source` holds the command level, and `ErrorText` returns a text
 component. `mcrs_minecraft_command` names the graph crate in `packet.rs` and `permission.rs`
 only. This is a question to the maintainer.
+
+2026-12-06, third entry: step 4 of section "Migration" ran on the branch. The state of the work
+is a stop for the maintainer, because the finding on the syntax crate stays.
+
+**The pair witness of the syntax crate against the graph crate.** The witness is real.
+`mcrs_minecraft_command_coordinate` holds the 13 files of the crate map and their two test
+files. No file of the 13 imports one of the 7 other files of
+`mcrs_minecraft_command_argument`, and no other file imports one of the 13. The proof is the
+inverse dependency tree, with normal dependencies only:
+
+| Command | `mcrs_minecraft_command_coordinate` in the output |
+|-|-|
+| `cargo tree -i mcrs_command_syntax -e normal --prefix none` | yes |
+| `cargo tree -i mcrs_command_graph -e normal --prefix none` | no |
+| `cargo tree -i mcrs_command -e normal --prefix none` | no |
+
+The cut of the coordinate crate has its own witness. `mcrs_minecraft_command_registry` builds
+`mcrs_minecraft_command_argument` and does not build the coordinate crate. The same command
+with `-i mcrs_minecraft_command_coordinate` does not print `mcrs_minecraft_command_registry`.
+
+The coordinate crate uses `std`. `mcrs_minecraft_core` enables the feature `std` of `glam`, and
+the floor of a block position needs the float functions of `std`.
+
+**The lint after step 4.** `deslop-please` reports no finding on the coordinate crate. The line
+`wide-directory crates/rules/command/mcrs_minecraft_command_argument/src/` is fixed, and the
+commit deletes it. That `src/` holds 8 entries.
+
+**The trials on the surface of the syntax crate.** The lint reports a crate when three
+conditions hold: it shows more than 7 functions, one of its lists is longer than 7, and it does
+not hide more functions than it shows. A list is the things that the crate shows, or the shown
+functions of one thing. Each number below comes from `deslop-please`, unless the row says "on
+paper". The lint reads the source without the compiler, so a call of a removed function gives a
+wrong count. The trees of trials 0 and 1 pass `cargo check --workspace --all-targets`. On the
+trees of trials 2 and 3, `cargo check --workspace` reports one error and stops: the system
+`chat_input::chat_keys` of `mcrs_minecraft_client_gui` allocates at 16 sites, and its
+expectation states 15. The private copy of `recycle` in `mcrs_minecraft_chat_client` is the
+cause. The check did not reach the crates that it had not started, and the tests of trials 2
+and 3 were not built.
+
+| Trial | Change | Things | `Reader` | Shown of all | Kept |
+|-|-|-|-|-|-|
+| 0 | the state after determination 10 | 13 | 14 | 42 of 59 | - |
+| 1 | `eq_ignore_case` moves to its one user | 12 | 14 | 41 of 58 | yes |
+| 2 | `recycle` and `is_whitespace` become private copies in their users; `Suggestion::new` becomes a struct literal | 9 | 14 | 38 of 56 | no |
+| 3 | trial 2, and `Reader::new` becomes `Reader::at(input, 0)`, and `peek_is` and `at_end` become calls of `peek` | 9 | 11 | 35 of 53 | no |
+| 4 | trial 3, and `read_string` becomes a function of `StringValue` | 9 | 10 | on paper | no |
+| 5 | a cut of the syntax crate into a reader crate and a suggestion crate | - | - | on paper | no |
+
+- **Trial 2 is not kept.** A private copy in each user breaks the rule against a second copy.
+  `recycle` has users in three crates, and 7 of its 13 calls work on buffers that hold no
+  suggestion (`select.rs` of `mcrs_minecraft_vanilla_command`). `mcrs_minecraft_snbt` holds a
+  private function equal to `is_whitespace`. `docs/crates.md` names no crate that owns one of
+  the two functions. `Suggestion` is `non_exhaustive`, and a struct literal removes that
+  attribute from a public type. A new home of `recycle` must keep the count of allocation sites
+  of `chat_input::chat_keys`.
+- **Trial 3 is not kept.** It changes 77 call sites outside the tests, and the finding stays.
+- **Trial 4 makes no circle.** `LibraryError` holds a `StringSpan`, and `StringSpan` names
+  neither `StringValue` nor `SyntaxError`. The earlier circle came from a read on `StringSpan`.
+- **Trial 5 has no witness.** `mcrs_command`, `mcrs_minecraft_command` and
+  `mcrs_minecraft_command_coordinate` are the lowest users of the syntax crate. Each of them
+  names the reader and a suggestion type. Each other user depends on one of the three. So no
+  crate builds one side without the other side, and RFD 14, determination 14, does not allow the
+  cut. The cut also leaves the list of `Reader` as it is.
+
+**The finding that stays.** After the trials that change no meaning, two lists are too long, and
+the crate hides 18 functions and shows 35.
+
+- The crate shows 9 things: `Reader`, `StringValue`, `Span`, `SyntaxError`, `BoolArgument`,
+  `SuggestionBuilder`, `SuggestionText`, `SuggestionList` and `starts_with_ignore_case`.
+  - `BoolArgument::read` and `BoolArgument::suggest` each have one user. The user of the read
+    can call `Argument::parse` and `SyntaxError::map_into`. That needs a new
+    `From<Infallible>` for `EntityError`, as `ArgumentError` has one. The user of `suggest` can
+    hold its one line, and then the words `true` and `false` are in two crates. With the two
+    changes the crate shows 8 things. The author did not make them, because their one purpose
+    is the count.
+  - `starts_with_ignore_case` is the match rule of 4 calls of `suggest_matching`, and 2 other
+    functions call it. `suggest_matching` takes a rule of the shape `fn(&str, &str) -> bool`.
+    `text_matches` and `identifier_matches` of `mcrs_minecraft_command` have the same shape.
+    A method of `SuggestionText` does not have that shape, so each of the 4 calls then needs a
+    closure.
+- `Reader` shows 10 functions: `at`, `peek`, `remaining`, `set_cursor`, `read` (through
+  `skip`), `read_while`, `read_unquoted`, `skip_whitespace`, `expect` and `read_number`.
+  - A number has no type of the crate that can own `read_number`. A function of the trait
+    `Number` or of `NumberArgument` adds a thing.
+  - `skip_whitespace` has 43 calls. Without it, each call names `is_whitespace`, which is then
+    a thing.
+  - Three more changes give 7 functions on paper: `at`, `peek`, `read`, `read_while`,
+    `skip_whitespace`, `expect` and `read_number`. `read_unquoted` becomes a function of
+    `StringValue` (13 calls). `remaining` goes, and its 2 calls in `bounds.rs` read the input
+    from the cursor. `set_cursor` goes: 21 of its 26 calls return to a saved cursor, and a saved
+    copy of the reader does that. The 5 other calls jump forward and build a new reader with
+    `Reader::at`.
+  - The sum of trials 3 and 4 and these changes is about 137 call sites outside the tests. Each
+    call site gets longer, and no function of the crate does more work.
+
+The reader is a set of small operations on a cursor. Each user of the crate is a parser that
+calls them one character at a time. The crate has little to hide. The changes above move
+functions between types and move text to the call sites. The list of things stays at 8 or 9.
+
+**Options for the maintainer.** No option is on the branch. No line for the finding is in the
+baseline.
+
+1. **A suggestion buffer that the syntax crate owns.** One type holds the vector between two
+   inputs and gives the builder and the sorted list. It hides `recycle`, `Suggestion::new`,
+   `SuggestionBuilder::new` and `SuggestionList::build`. The entity selection keeps its own
+   buffers. `recycle` and `Suggestion` are no longer things, and the new type is a thing, so the
+   list gets one shorter. It does not change the list of `Reader`.
+2. **A canonical crate for `is_whitespace`.** `mcrs_minecraft_snbt` and the chat input use the
+   same rule. A crate of layer 1 owns it, and that crate needs an RFD.
+3. **Token reads on the value types.** `StringValue` reads a quoted and an unquoted string, and
+   one trait reads a `bool` and each number. `Reader` keeps the cursor operations. The trait
+   is a new thing, so the list of things does not get shorter. The finding stays.
+4. **Grammar in the syntax crate.** The block predicate and the entity options of
+   `mcrs_minecraft_command_argument_vanilla` read the same lists of `name=value` pairs in
+   brackets, with the same return of the cursor on an error. The syntax crate takes that
+   grammar, and its users call fewer cursor operations. Then the crate can hide more than it
+   shows. This option needs a specification of the grammar and its own RFD.
+5. **One crate for the syntax and the parse.** It removes the witness of determination 8 and
+   reverses determination 1. The author does not propose it.
+
+Option 4 is the one option that changes what the crate hides. Options 1 and 2 shorten the list
+of things, and they are correct with or without option 4.
