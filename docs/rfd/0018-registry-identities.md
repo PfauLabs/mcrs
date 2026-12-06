@@ -11,8 +11,10 @@ Read this RFD before you add a data registry, change the owner table of the key 
 split a crate that owns a registry value.
 
 The maintainer has made no determination on this RFD. Section "Determination" lists the
-determinations of RFD 14 and RFD 16 that bind it. The text marks each other detail as "proposed".
-The author read the facts on the branch `deslop` at commit `ac73fb02f`. No build and no test ran.
+determinations of RFD 14 and RFD 16 that bind it. The owner delegated the seven open questions to
+the coordinator. Section "Settled questions" gives each answer. The text marks each other
+detail as "proposed". The author read the facts on the branch `deslop` at commit `ac73fb02f`. No
+build and no test ran.
 
 ## Problem
 
@@ -115,7 +117,7 @@ this check is `item` for `decorated_pot_pattern`, which names the type in a macr
 ## Determination
 
 The maintainer has made no determination on this RFD. These determinations of other RFDs bind
-it.
+it. The answers of section "Settled questions" follow from them.
 
 - RFD 14, determination 8: the meaning test reads the full normal dependency tree.
 - RFD 14, determination 10: generated key files live in `<domain>_key` crates, and
@@ -147,7 +149,9 @@ Proposed:
    cannot exist. The last pull request of the migration deletes the impl.
 4. **The owner table has no `Defined` rows.** A row is `Enum`, `NoStdEnum` or `Marker`. The last
    pull request deletes the variant `Defined`.
-5. **The identity takes the name that the id sites use today.** The value type keeps its name.
+5. **The identity takes the name that the id sites use today.** The one exception is a name that
+   the clean-room rule forbids (section "Settled questions", question 4). The value type keeps its
+   name.
    Thus an id site changes only its import path, and a value site does not change. Two crates can
    then have a type of one name. The workspace has this case today: the identity of
    `worldgen/structure` in `entity` and its value in `worldgen_structure`.
@@ -202,7 +206,6 @@ gets one key crate. A domain that is over the count is cut along pair witnesses.
 | `mcrs_minecraft_item_component_key` | `item` | 8 | 10 | the catalog only |
 | `mcrs_minecraft_enchantment_key` | `enchantment`; one identity of `item` | 6 | 8 | the catalog only |
 | `mcrs_minecraft_recipe_key` | `recipe`; one identity of `item` | 4 | 6 | the catalog only |
-| `mcrs_minecraft_entity_attribute_key` | `entity_attribute` | 1 | 3 | the catalog only |
 | `mcrs_minecraft_environment_key` | `environment` | 3 | 5 | the catalog only |
 | `mcrs_minecraft_particle_key` | `particle` | 2 | 4 | the catalog only |
 | `mcrs_minecraft_predicate_key` | `predicate` | 3 | 5 | the catalog only |
@@ -210,9 +213,23 @@ gets one key crate. A domain that is over the count is cut along pair witnesses.
 | `mcrs_minecraft_chunk_key` | `chunk` | 1 | 3 | the catalog only |
 | `mcrs_minecraft_game_rule_key` | `game_rule` | 1 | 3 | the catalog only |
 
-That is 18 new crates: 7 with a production reader that `grep` confirmed, 1 with `item` as its
-reader through a macro, and 10 with the catalog as the only reader. Open question 1 is about the
-last 10.
+That is 17 new crates: 7 with a production reader that `grep` confirmed, 1 with `item` as its
+reader through a macro, and 9 with the catalog as the only reader. The catalog is a witness for
+these 9 (section "Settled questions", question 1).
+
+RFD 17 makes `mcrs_minecraft_attribute_key` from `mcrs_minecraft_entity_attribute`. That crate
+also holds the two generated files of `minecraft:attribute`, `attribute_keys.rs` and
+`registry_keys.rs`, and it has 15 entries. This RFD makes no `entity_attribute_key`. The owner row
+of `minecraft:attribute` names `mcrs_minecraft_attribute_key`, and the crate stays at 15 entries.
+That crate holds 12 hand-written files beside its generated files, as a value crate does. The
+generator does not write its `lib.rs`, and its tree is larger than the tree of a key crate. The
+generated files of the row stay in `mcrs_minecraft_entity_attribute` until the cut of RFD 17
+lands.
+
+RFD 17 keeps the generated keys of `minecraft:worldgen/structure_piece` in
+`mcrs_minecraft_structure_piece`. This RFD keeps them there too. Only `worldgen_builtin` reads the
+list of their keys, and the catalog does not. A `structure_piece_key` crate has a witness when the
+catalog reads it in place of `worldgen_builtin`. The cut waits for that change.
 
 Four key crates exist and stay: `mcrs_minecraft_item_key`, `mcrs_minecraft_menu_key`,
 `mcrs_minecraft_loot` and `mcrs_minecraft_map_decoration`. Only their macro path changes.
@@ -227,8 +244,8 @@ Four key crates exist and stay: `mcrs_minecraft_item_key`, `mcrs_minecraft_menu_
 
 The 14 identities of the second row have no reader that does not build the value. A key crate
 for them has no witness, so it fails the meaning test. Five of the seven crates write their own
-list of static registries, and the catalog does not read them. Open question 2 is about this
-row.
+list of static registries, and the catalog does not read them. Determination 13 of RFD 14 wins
+for this row (section "Settled questions", question 2).
 
 Six identities move to the domain of their value. The identities of `worldgen/carver`,
 `worldgen/placed_feature`, `worldgen/structure` and `worldgen/noise_settings` are hand-written in
@@ -261,7 +278,8 @@ condition type. That is 12 key files and 14 entries.
 A finer cut into a variant key crate, a damage type key crate and a villager key crate fails
 today. No production crate builds with one of them and without the others. The cut of the value
 crate `entity` can add such a witness: a value crate of one part holds its own keys and not the
-keys of the other parts. The RFD of that cut decides it. Open question 3.
+keys of the other parts. The RFD of that cut decides it. The name `entity_data_key` stays
+(section "Settled questions", question 3).
 
 The name `mcrs_minecraft_entity_key` is taken by the simulation keys of an entity.
 
@@ -298,7 +316,7 @@ Proposed: no. The catalog stays, and it reads key crates only.
   hold the order.
 - **The cost goes without the change.** The catalog is wide today because the key enums live in
   value crates. After this RFD it names key crates, and two crates that this RFD does not change
-  (open questions 5 and 6).
+  (`item_component` and `potion`, section "Settled questions", questions 5 and 6).
 - **No load work.** The table is a `const`. A report needs a file and a parse before the first
   registry exists. A proxy that only relays registry data needs the names and no data pack.
 - **The unread enums have a path already.** RFD 16, stage B, writes the names of a static
@@ -310,9 +328,11 @@ names the key crates that depend on the catalog as their only reader.
 
 ### Fit with RFD 14
 
-- **Count.** Each key crate has 14 entries or fewer. Each sub-group directory stays at 15 or
-  fewer: `data/block` 5, `data/entity` 9, `data/item` 13, `data/variant` 13, `data/world` 13,
-  `data/worldgen` 13. The numbers are the counts of today plus the new crates.
+- **Count.** Each key crate of this RFD has 14 entries or fewer. `mcrs_minecraft_attribute_key`
+  of RFD 17 has 15 and takes the generated files of `minecraft:attribute` without a new entry.
+  Each sub-group directory stays at 15 or fewer: `data/block` 5, `data/entity` 9, `data/item` 13,
+  `data/variant` 13, `data/world` 13, `data/worldgen` 13. The numbers are the counts of today plus
+  the new crates. `data/entity` counts `attribute_key` of RFD 17 once.
 - **Meaning.** Each key crate is a lower part. Its witness is in the last column of the table of
   section "The key crates".
 - **No exception.** This RFD adds no line to `.deslop-please.allow` and asks for none.
@@ -349,8 +369,9 @@ builds alone.
 1. **The generator.** Add the key crate target, the macro path and the constant files of a
    `Marker` row. Change the four key crates that exist. Remove the 44 files with no reader and
    the three rows of item 6 of section "The model".
-2. **Entity.** `entity_type_key`, `mob_effect_key`, `entity_data_key`, `entity_attribute_key`.
-   `item`, `potion`, `predicate` and `command_argument_vanilla` name the key crates.
+2. **Entity.** `entity_type_key`, `mob_effect_key`, `entity_data_key`. The owner row of
+   `minecraft:attribute` names `attribute_key` of RFD 17. `item`, `potion`, `predicate` and
+   `command_argument_vanilla` name the key crates.
 3. **Item.** `item_component_key`, `enchantment_key`, `recipe_key`,
    `decorated_pot_pattern_key`. The files `recipe.rs` and `enchantment.rs` of `item` go.
 4. **Block and sound.** `block_key`, `sound_key`.
@@ -410,38 +431,44 @@ because `AGENTS.md` allows no test that reads source text.
   section "The variant files".
 - **A finer cut of the entity keys now.** It has no pair witness today.
 
-## Open questions
+## Settled questions
 
-1. **A key crate that only the catalog reads.** Ten proposed key crates have no other reader
-   that does not build the value. Determination 10 of RFD 14 names the catalog as the reader of
-   each key crate, so this RFD proposes all ten. Without `item_component_key`, `item` ends at 26
-   entries and not at 19. Does the maintainer confirm that the catalog is a witness?
-2. **An identity with no reader below its value.** For 14 identities this RFD keeps the generated
-   `registry_keys.rs` in the value crate, because a key crate has no witness. The text of
-   determination 10 puts each generated key file in a key crate. Which determination wins?
-   Proposed: determination 13, so no crate exists without a reader.
-3. **The name and the later cut of `mcrs_minecraft_entity_data_key`.** The crate holds what the
-   strict test cannot separate today. Is the name right? Does the RFD that cuts `entity` cut this
-   crate again, with the new value crates as witnesses?
-4. **The names of the identities.** Item 5 of section "The model" keeps the names of today.
-   RFD 16 changed one name because it was a class name of the game's code. A specification
-   author must check the 49 names before the first pull request.
-5. **The enum of `data_component_type`.** `mcrs_minecraft_item_component` has an inherent impl
-   on this generated enum, so the file cannot move while the impl is inherent. The crate keeps
-   its one key file in this RFD. Does its group RFD change the impl to free functions?
-6. **`mcrs_minecraft_potion`.** The crate is two key files and one value type with no reader
-   outside the crate. This RFD changes only its dependency, from `entity` to `mob_effect_key`.
-   Its group RFD decides the value type.
-7. **The feature `registry` of `mcrs_minecraft_sound`.** The generator has a list of crates that
-   gate their key enum behind this feature. Does the feature move to `sound_key`, or does it end?
+The owner delegated the open questions of the first draft to the coordinator. The coordinator
+decided them by the layer rule of `AGENTS.md`: a user takes any prefix and pays for nothing above
+it.
+
+1. **A key crate that only the catalog reads.** The catalog is a witness. It is a production
+   crate, and it builds each key crate without the value crate. So the 9 key crates with the
+   catalog as their only reader stay in the table. Without `item_component_key`, `item` ends at 26
+   entries and not at 19.
+2. **An identity with no reader below its value.** Determination 13 of RFD 14 wins over the text
+   of determination 10. An identity with no reader below its value stays in the generated
+   `registry_keys.rs` of the value crate, and no key crate exists for it. This covers the 14
+   identities of the second row of the table "Where the 52 identities go".
+3. **The name of `mcrs_minecraft_entity_data_key`.** The name stays. A later RFD may cut the
+   crate again, with the new value crates of the cut of `entity` as witnesses.
+4. **The names of the identities.** The coordinator checked the names of the 52 `Defined` types,
+   and so the 49 identities that remain, against the list of forbidden names that the `commit-msg`
+   hook uses. One name matches: the type of `minecraft:worldgen/processor_list`. The identity of this
+   registry is `ProcessorList`. The value type that has the old name in
+   `mcrs_minecraft_worldgen_feature` gets the same new name in the pull request that adds its
+   explicit `impl RegistryValue`. No other name matches. This RFD does not write the old name.
+5. **The enum of `data_component_type`.** The pull request that meets this crate decides the
+   change of its inherent impl. Until then, the crate keeps its one key file. An unread item goes,
+   by determination 13.
+6. **`mcrs_minecraft_potion`.** The pull request that meets this crate decides its value type.
+   Until then, only its dependency changes, from `entity` to `mob_effect_key`. An unread item
+   goes, by determination 13.
+7. **The feature `registry` of `mcrs_minecraft_sound`.** The pull request that makes
+   `sound_key` decides it. An unread item goes, by determination 13.
 
 ## What would reopen this
 
 - A derive or a trait bound needs a bound on an identity that an empty enum cannot meet.
 - `cargo tree -i` after a pull request does not show a witness that the scan predicted. Then the
   key crate of that row merges into its neighbour, or its files stay in the value crate.
-- The catalog ends, or the names of the static registries move into it. Then the ten key crates
-  of open question 1 have no reader, and their files go back or go away.
+- The catalog ends, or the names of the static registries move into it. Then the nine key crates
+  of settled question 1 have no reader, and their files go back or go away.
 - Code needs a value of an identity that this RFD removes. Then the registry gets a value type
   and a `Marker` row.
 - A new snapshot adds a registry to `entity_data_key` and its key file has a reader. The crate
