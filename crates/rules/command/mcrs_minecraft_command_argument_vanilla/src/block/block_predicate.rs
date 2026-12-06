@@ -1,6 +1,6 @@
 use super::block_lookup::BlockLookup;
 use super::error::{BlockError, BlockSubject};
-use mcrs_command::{Argument, Reader, StringSpan, StringValue, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::registry_keys::BLOCK;

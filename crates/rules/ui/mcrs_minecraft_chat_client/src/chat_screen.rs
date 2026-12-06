@@ -12,7 +12,7 @@ use crate::outcome::Outcome;
 use crate::outgoing::Outgoing;
 use crate::signing::Signing;
 use crate::style_click::StyleClick;
-use mcrs_command::Span;
+use mcrs_command_syntax::Span;
 use mcrs_minecraft_client_widget::{
     Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, GuiRect, LengthUnit,
 };

@@ -5,7 +5,7 @@ use crate::select::SelectionBuffers;
 use crate::set::VanillaCommands;
 use bevy_ecs::prelude::*;
 use bevy_math::DVec3;
-use mcrs_command::{ArgumentHandle, BuildError, NodeId};
+use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::{
     BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,

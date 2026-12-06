@@ -1,9 +1,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{In, ResMut, Resource, With};
 use bevy_math::{BVec3, DVec3};
-use mcrs_command::{
-    ArgumentHandle, BuildError, ErrorKind, IntegerArgument, LibraryError, Limits, NodeId,
-};
+use mcrs_command::Limits;
+use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
+use mcrs_command_syntax::{ErrorKind, IntegerArgument, LibraryError};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_engine::{
     AppCommandsExt, Call, CommandEvent, CommandLimits, CommandOutput, CommandPlugin,
@@ -526,7 +526,7 @@ fn a_command_whose_nodes_clash_is_not_registered_at_all() {
         matches!(
             clash,
             Err(mcrs_minecraft_command_engine::RegistrationError::Tree(
-                mcrs_command::BuildError::Conflict { .. }
+                mcrs_command_graph::BuildError::Conflict { .. }
             ))
         ),
         "{:?}",

@@ -1,5 +1,5 @@
 use crate::{OP, read};
-use mcrs_command::{LibraryError, SyntaxError};
+use mcrs_command_syntax::{LibraryError, SyntaxError};
 use mcrs_minecraft_command_argument::{TimeArgument, TimeError};
 
 #[test]

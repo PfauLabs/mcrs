@@ -1,5 +1,5 @@
 use crate::max_input::MAX_INPUT;
-use mcrs_command::is_whitespace;
+use mcrs_command_syntax::is_whitespace;
 
 pub fn normalize(input: &str, out: &mut String) {
     out.clear();

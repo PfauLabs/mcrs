@@ -1,6 +1,6 @@
 use crate::command_level::CommandLevel;
 use crate::source::Source;
-use mcrs_command::Requirement;
+use mcrs_command_graph::Requirement;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PermissionCheck {

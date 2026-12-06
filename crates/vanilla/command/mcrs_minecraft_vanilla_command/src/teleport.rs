@@ -4,7 +4,7 @@ use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, select, targets_o
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
-use mcrs_command::{ArgumentHandle, BuildError, NodeId};
+use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::EntityAnchorArgument;
 use mcrs_minecraft_command_argument::{RotationArgument, Vec3Argument};

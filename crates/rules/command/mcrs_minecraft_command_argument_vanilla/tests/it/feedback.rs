@@ -1,5 +1,4 @@
-use mcrs_command::Span;
-use mcrs_command::SyntaxError;
+use mcrs_command_syntax::{Span, SyntaxError};
 use mcrs_minecraft_command::error_feedback;
 use mcrs_minecraft_command_argument::CoordinatesError;
 use mcrs_minecraft_command_argument::KeywordError;

@@ -1,7 +1,7 @@
 use crate::coordinate_reader::{Centre, read_world, separator};
 use crate::coordinates_error::CoordinatesError;
 use crate::rotation_value::RotationValue;
-use mcrs_command::{Argument, Reader, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SyntaxError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct RotationArgument;

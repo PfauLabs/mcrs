@@ -1,6 +1,6 @@
 use crate::command_set::CommandSet;
 use crate::handlers::HandlerKey;
-use mcrs_command::{ArgumentHandle, BuildError, ForkMode, GraphBuilder, NodeId};
+use mcrs_command_graph::{ArgumentHandle, BuildError, ForkMode, GraphBuilder, NodeId};
 use mcrs_minecraft_command::PermissionCheck;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

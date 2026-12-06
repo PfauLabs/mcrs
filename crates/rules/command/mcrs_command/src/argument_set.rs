@@ -1,7 +1,5 @@
 use crate::context_view::ContextView;
-use crate::error::SyntaxError;
-use crate::reader::Reader;
-use crate::suggest::SuggestionBuilder;
+use mcrs_command_syntax::{Reader, SuggestionBuilder, SyntaxError};
 
 pub trait ArgumentSet<S> {
     type Error: Copy;

@@ -1,5 +1,5 @@
-use crate::node_id::NodeId;
-use crate::span::Span;
+use mcrs_command_graph::NodeId;
+use mcrs_command_syntax::Span;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Entry {

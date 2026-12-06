@@ -1,5 +1,5 @@
 use core::convert::Infallible;
-use mcrs_command::{
+use mcrs_command_syntax::{
     Argument, Reader, StringArgument, StringValue, SuggestionBuilder, SyntaxError,
     starts_with_ignore_case,
 };

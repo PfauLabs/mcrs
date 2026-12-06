@@ -5,9 +5,11 @@ use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
 use crate::vanilla_lookup::VanillaLookup;
 use core::fmt;
-use mcrs_command::{
-    Argument, ArgumentSet, BoolArgument, Contains, ContextView, DoubleArgument, FloatArgument,
-    Graph, IntegerArgument, LongArgument, Reader, StringArgument, SuggestionBuilder, SyntaxError,
+use mcrs_command::{ArgumentSet, ContextView};
+use mcrs_command_graph::{Contains, Graph};
+use mcrs_command_syntax::{
+    Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument, Reader,
+    StringArgument, SuggestionBuilder, SyntaxError,
 };
 use mcrs_minecraft_block::registry_keys::BLOCK;
 use mcrs_minecraft_command::{PermissionCheck, Source, WireArgument};

@@ -2,11 +2,10 @@ use crate::abilities::ChatAbilities;
 use crate::entries::{Entries, Tooltip, is_separator};
 use crate::key::Key;
 use crate::suggestion_menu::SuggestionMenu;
-use mcrs_command::Span;
-use mcrs_command::{
-    ArgumentSet, Node, NodeId, NodeKind, ParseResult, ParseScratch, Presence, Suggestion,
-    SuggestionBuilder, SuggestionList, SuggestionParent, SuggestionText, UsageDepth,
-    starts_with_ignore_case,
+use mcrs_command::{ArgumentSet, ParseResult, ParseScratch, SuggestionParent};
+use mcrs_command_graph::{Node, NodeId, NodeKind, Presence, UsageDepth};
+use mcrs_command_syntax::{
+    Span, Suggestion, SuggestionBuilder, SuggestionList, SuggestionText, starts_with_ignore_case,
 };
 use mcrs_minecraft_command::{Source, text_matches};
 use mcrs_minecraft_command_argument_vanilla::{
@@ -414,9 +413,9 @@ impl CommandInput {
         let children = cx
             .tree
             .node(parent)
-            .map(mcrs_command::Node::children)
+            .map(mcrs_command_graph::Node::children)
             .unwrap_or_default();
-        let mut local = mcrs_command::recycle(mem::take(&mut self.local));
+        let mut local = mcrs_command_syntax::recycle(mem::take(&mut self.local));
         let mut needs_server = false;
         let mut builder = SuggestionBuilder::new(truncated, start, &mut local);
         for child in children.iter().filter_map(|&child| cx.tree.node(child)) {
@@ -455,7 +454,7 @@ impl CommandInput {
             self.entries.fill(&list, |&key| Tooltip::Key(key));
             None
         };
-        self.local = mcrs_command::recycle(local);
+        self.local = mcrs_command_syntax::recycle(local);
         if request.is_none() {
             self.finish(cx);
         }
@@ -606,7 +605,7 @@ impl CommandInput {
         }
         let truncated = input.get(..self.caret).unwrap_or_default();
         let start = truncated.rfind(is_separator).map_or(0, |index| index + 1);
-        let mut local = mcrs_command::recycle(mem::take(&mut self.local));
+        let mut local = mcrs_command_syntax::recycle(mem::take(&mut self.local));
         let mut builder = SuggestionBuilder::new(truncated, start, &mut local);
         let names = cx
             .source
@@ -616,7 +615,7 @@ impl CommandInput {
         builder.suggest_matching(names, text_matches);
         let list = SuggestionList::build(truncated, &mut local);
         self.entries.fill(&list, |&key| Tooltip::Key(key));
-        self.local = mcrs_command::recycle(local);
+        self.local = mcrs_command_syntax::recycle(local);
         self.ready = true;
     }
 

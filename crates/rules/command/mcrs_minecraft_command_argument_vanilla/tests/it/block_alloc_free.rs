@@ -1,5 +1,5 @@
 use crate::block::{read, suggest_block};
-use mcrs_command::Suggestion;
+use mcrs_command_syntax::Suggestion;
 use mcrs_test_alloc::allocations;
 
 #[test]

@@ -4217,8 +4217,18 @@ version = "0.5.8"
 name = "mcrs_command"
 version = "0.5.8"
 dependencies = [
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_test_alloc",
 ]
+
+[[package]]
+name = "mcrs_command_graph"
+version = "0.5.8"
+
+[[package]]
+name = "mcrs_command_syntax"
+version = "0.5.8"
 
 [[package]]
 name = "mcrs_engine_cell"
@@ -4523,6 +4533,8 @@ version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_minecraft_block",
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_command",
@@ -4966,7 +4978,8 @@ name = "mcrs_minecraft_command"
 version = "0.5.8"
 dependencies = [
  "glam",
- "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_minecraft_command_tree",
  "mcrs_minecraft_core",
  "mcrs_minecraft_nbt",
@@ -4982,6 +4995,8 @@ version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_minecraft_command",
  "mcrs_minecraft_core",
  "mcrs_minecraft_game_mode",
@@ -4997,6 +5012,8 @@ version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_minecraft_block",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
@@ -5030,6 +5047,8 @@ dependencies = [
  "bevy_ecs",
  "bytes",
  "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_minecraft_command",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_dimension",
@@ -7480,6 +7499,8 @@ dependencies = [
  "glam",
  "libc",
  "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_engine_link",
  "mcrs_engine_store",
  "mcrs_minecraft_anvil",
@@ -7821,7 +7842,8 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "bevy_math",
- "mcrs_command",
+ "mcrs_command_graph",
+ "mcrs_command_syntax",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_block",

@@ -1,7 +1,7 @@
 use crate::coordinate_reader::{Completeness, read_block, read_coordinates, suggest_coordinates};
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
-use mcrs_command::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BlockPosArgument;

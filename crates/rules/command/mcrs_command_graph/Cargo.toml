@@ -1,0 +1,13 @@
+[package]
+name = "mcrs_command_graph"
+description = "A command graph with typed argument handles, its builder and its usage text, generic over the arguments, the requirement and the handler"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true

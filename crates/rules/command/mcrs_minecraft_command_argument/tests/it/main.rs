@@ -3,7 +3,7 @@ mod coordinates;
 mod keyword;
 mod time;
 
-use mcrs_command::{Argument, Reader, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SyntaxError};
 use mcrs_minecraft_command::{CommandLevel, NoLookup, Source};
 
 pub const OP: Source<'static, NoLookup> = Source::new(CommandLevel::Gamemasters, &NoLookup);

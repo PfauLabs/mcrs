@@ -2,7 +2,7 @@ use super::error::EntityError;
 use super::invertible::Invertible;
 use super::option_key::Key;
 use super::selector::{Order, Selector, SelectorKind, Target};
-use mcrs_command::{Reader, SyntaxError};
+use mcrs_command_syntax::{Reader, SyntaxError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Next {

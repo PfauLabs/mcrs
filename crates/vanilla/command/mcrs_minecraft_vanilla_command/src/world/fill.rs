@@ -1,7 +1,7 @@
 use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_command::{ArgumentHandle, BuildError, NodeId};
+use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::{BlockPosArgument, Coordinates, block_floor};

@@ -1,7 +1,7 @@
 use crate::set::VanillaCommands;
 use bevy_app::SubApp;
 use bevy_ecs::prelude::*;
-use mcrs_command::{BuildError, NodeId};
+use mcrs_command_graph::{BuildError, NodeId};
 use mcrs_minecraft_command_engine::{
     Call, CommandOutput, CommandRegistrar, CommandResult, CommandTargets, Feedback, PlayerEntry,
 };

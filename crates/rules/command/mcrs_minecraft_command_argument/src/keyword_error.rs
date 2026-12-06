@@ -1,5 +1,5 @@
 use core::fmt;
-use mcrs_command::Span;
+use mcrs_command_syntax::Span;
 use mcrs_minecraft_command::{ErrorText, span_text};
 use mcrs_minecraft_text::Text;
 

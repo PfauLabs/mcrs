@@ -1,5 +1,4 @@
-use mcrs_command::Span;
-use mcrs_command::SuggestionList;
+use mcrs_command_syntax::{Span, SuggestionList};
 use mcrs_minecraft_protocol_game::text::Text;
 use std::ops::Range;
 

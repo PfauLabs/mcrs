@@ -1,7 +1,7 @@
 use crate::coordinate_reader::{read_block, separator};
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
-use mcrs_command::{Argument, Reader, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SyntaxError};
 use mcrs_minecraft_command::Source;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

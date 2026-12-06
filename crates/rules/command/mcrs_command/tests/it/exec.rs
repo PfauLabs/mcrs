@@ -1,7 +1,6 @@
 use crate::{Builder, OPEN, TestGraph};
-use mcrs_command::{
-    Chain, End, Executor, Failure, ForkMode, Limits, NodeId, ParseScratch, SourceLists, execute,
-};
+use mcrs_command::{Chain, End, Executor, Failure, Limits, ParseScratch, SourceLists, execute};
+use mcrs_command_graph::{ForkMode, NodeId};
 
 const SAY: u32 = 0;
 const BAD: u32 = 1;

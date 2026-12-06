@@ -1,5 +1,5 @@
 use core::fmt;
-use mcrs_command::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::{
     Lookup, ResourceError, Source, SpannedIdentifier, identifier_matches,
     prefixed_identifier_matches, read_identifier, suggest_prefixed,

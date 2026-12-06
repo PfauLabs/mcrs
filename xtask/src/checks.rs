@@ -30,8 +30,10 @@ const WASM32_PACKAGES: [&str; 13] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 23] = [
+const NO_STD_PACKAGES: [&str; 25] = [
     "mcrs_command",
+    "mcrs_command_graph",
+    "mcrs_command_syntax",
     "mcrs_minecraft_bedrock_wire",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_brain",
@@ -56,9 +58,11 @@ const NO_STD_PACKAGES: [&str; 23] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 157] = [
+const NO_BEVY_PACKAGES: [&str; 159] = [
     "mcrs_atomic_file",
     "mcrs_command",
+    "mcrs_command_graph",
+    "mcrs_command_syntax",
     "mcrs_engine_cell",
     "mcrs_engine_link",
     "mcrs_engine_muxer",

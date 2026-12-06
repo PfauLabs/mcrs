@@ -1,7 +1,6 @@
 use crate::{OP, read};
 use glam::{BVec3, DVec3};
-use mcrs_command::Span;
-use mcrs_command::{LibraryError, SuggestionBuilder, SuggestionList, SyntaxError};
+use mcrs_command_syntax::{LibraryError, Span, SuggestionBuilder, SuggestionList, SyntaxError};
 use mcrs_minecraft_command_argument::{
     BlockPosArgument, Coordinates, CoordinatesError, RotationArgument, SwizzleArgument,
     Vec3Argument, WorldCoordinate, align, block_floor, rotation_toward,
@@ -94,7 +93,7 @@ fn vec3_completes_the_fields_that_the_input_lacks() {
         ("1x", &[]),
     ];
     for (input, expected) in cases {
-        let mut out = Vec::<mcrs_command::Suggestion<'_, ()>>::new();
+        let mut out = Vec::<mcrs_command_syntax::Suggestion<'_, ()>>::new();
         Vec3Argument.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
         let texts: Vec<String> = SuggestionList::build(input, &mut out)
             .iter()

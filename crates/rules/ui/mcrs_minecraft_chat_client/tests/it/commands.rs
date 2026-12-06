@@ -1,6 +1,5 @@
 use crate::{Tree, Wire, context, greedy, source};
-use mcrs_command::Span;
-use mcrs_command::{ErrorKind, LibraryError};
+use mcrs_command_syntax::{ErrorKind, LibraryError, Span};
 use mcrs_minecraft_chat_client::{
     ChatScreen, CommandInput, Highlight, Hint, History, InputStyle, Key, Request, RequestIds,
     TabDirection,

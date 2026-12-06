@@ -1,5 +1,5 @@
 use super::state::SelectorResult;
-use mcrs_command::Reader;
+use mcrs_command_syntax::Reader;
 
 pub(crate) fn read_map(
     reader: &mut Reader<'_>,

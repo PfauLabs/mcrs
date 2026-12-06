@@ -15,6 +15,8 @@ workspace = true
 [dependencies]
 mcrs_minecraft_resource.workspace = true
 mcrs_command.workspace = true
+mcrs_command_graph.workspace = true
+mcrs_command_syntax.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_numeric.workspace = true

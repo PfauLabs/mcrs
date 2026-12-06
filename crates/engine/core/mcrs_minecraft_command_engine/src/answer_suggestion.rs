@@ -5,7 +5,8 @@ use crate::context::CommandContext;
 use crate::source_state::{PlayerLevels, player_source};
 use bevy_ecs::prelude::{Local, ResMut};
 use bevy_ecs::system::InRef;
-use mcrs_command::{ParseScratch, Suggestion, SuggestionList};
+use mcrs_command::ParseScratch;
+use mcrs_command_syntax::{Suggestion, SuggestionList};
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_engine_shared::PacketPayload;
 use mcrs_minecraft_game_mode::GameMode;
@@ -54,7 +55,7 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
     let scratch = &mut *scratch;
     let start = usize::from(text.starts_with('/'));
     let parse = scratch.parse.parse(graph, text, start, &source);
-    let mut suggestions = mcrs_command::recycle(std::mem::take(&mut scratch.suggestions));
+    let mut suggestions = mcrs_command_syntax::recycle(std::mem::take(&mut scratch.suggestions));
     parse.suggest(graph, &source, &mut suggestions);
     let list = SuggestionList::build(text, &mut suggestions);
     let reply = mcrs_minecraft_command::suggestion_reply(text, &list);
@@ -77,5 +78,5 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
         *player,
         PacketPayload::CommandSuggestions(packet),
     ));
-    scratch.suggestions = mcrs_command::recycle(suggestions);
+    scratch.suggestions = mcrs_command_syntax::recycle(suggestions);
 }

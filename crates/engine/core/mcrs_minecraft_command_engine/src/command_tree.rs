@@ -4,7 +4,7 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bytes::Bytes;
-use mcrs_command::{Graph, GraphBuilder};
+use mcrs_command_graph::{Graph, GraphBuilder};
 use mcrs_minecraft_command::{CommandLevel, NoLookup, PermissionCheck, Source};
 use mcrs_minecraft_engine_shared::{
     OpLevelAnnounced, OutboundPlayerPacket, PacketPayload, PlayerOpLevel,

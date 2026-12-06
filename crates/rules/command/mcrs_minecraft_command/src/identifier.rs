@@ -1,7 +1,7 @@
 use crate::error::ResourceError;
-use mcrs_command::Span;
-use mcrs_command::starts_with_ignore_case;
-use mcrs_command::{Reader, SuggestionBuilder, SuggestionText, SyntaxError};
+use mcrs_command_syntax::{
+    Reader, Span, SuggestionBuilder, SuggestionText, SyntaxError, starts_with_ignore_case,
+};
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

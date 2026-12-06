@@ -155,6 +155,8 @@ flume.workspace = true
 mcrs_minecraft_light_engine = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_command_tree.workspace = true
 mcrs_command.workspace = true
+mcrs_command_graph.workspace = true
+mcrs_command_syntax.workspace = true
 mcrs_minecraft_command_argument_vanilla.workspace = true
 mcrs_minecraft_chat_client.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }

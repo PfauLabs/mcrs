@@ -7,7 +7,8 @@ use crate::running_command::RunningCommand;
 use crate::source_state::SourceState;
 use bevy_ecs::prelude::Res;
 use bevy_ecs::system::{StaticSystemParam, SystemParam};
-use mcrs_command::{Argument, ArgumentHandle, Contains, Reader};
+use mcrs_command_graph::{ArgumentHandle, Contains};
+use mcrs_command_syntax::{Argument, Reader};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_pose::Pose;
 

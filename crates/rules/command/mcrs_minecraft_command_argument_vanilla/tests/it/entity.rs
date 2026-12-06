@@ -1,7 +1,8 @@
 use crate::{GUEST, OP, read};
 use glam::DVec3;
-use mcrs_command::Span;
-use mcrs_command::{LibraryError, StringSpan, SuggestionBuilder, SuggestionList, SyntaxError};
+use mcrs_command_syntax::{
+    LibraryError, Span, StringSpan, SuggestionBuilder, SuggestionList, SyntaxError,
+};
 use mcrs_minecraft_command::{ErrorText, Source};
 use mcrs_minecraft_command_argument_vanilla::{
     Candidate, EntityArgument, EntityBounds, EntityError, Target,

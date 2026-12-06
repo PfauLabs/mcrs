@@ -44,7 +44,6 @@ module-cycle mcrs_minecraft_worldgen_generator::biome_window,mcrs_minecraft_worl
 module-cycle mcrs_minecraft_worldgen_structure::hardcoded,mcrs_minecraft_worldgen_structure::jigsaw,mcrs_minecraft_worldgen_structure::orient,mcrs_minecraft_worldgen_structure::piece,mcrs_minecraft_worldgen_structure::site
 module-cycle mcrs_minecraft_worldgen_surface::compile,mcrs_minecraft_worldgen_surface::noise_band
 module-cycle mcrs_molang::accesses,mcrs_molang::bytecode,mcrs_molang::compile,mcrs_molang::emit,mcrs_molang::lower,mcrs_molang::lower_branch,mcrs_molang::lower_call,mcrs_molang::scalar
-shallow-module mcrs_command
 shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
 shallow-module mcrs_minecraft_gui_primitives
@@ -113,7 +112,6 @@ wide-directory crates/render/gui/mcrs_minecraft_font/src/
 wide-directory crates/render/world/mcrs_minecraft_mesh/src/
 wide-directory crates/render/world/mcrs_minecraft_model/src/
 wide-directory crates/render/world/mcrs_minecraft_render/src/
-wide-directory crates/rules/command/mcrs_command/src/
 wide-directory crates/rules/command/mcrs_minecraft_command_argument/src/
 wide-directory crates/rules/entity/mcrs_minecraft_entity_visual/src/
 wide-directory crates/rules/entity/mcrs_minecraft_physics/src/

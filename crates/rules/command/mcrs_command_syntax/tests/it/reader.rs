@@ -1,5 +1,4 @@
-use mcrs_command::Span;
-use mcrs_command::{LibraryError, Reader, StringValue, SyntaxError};
+use mcrs_command_syntax::{LibraryError, Reader, Span, StringValue, SyntaxError};
 use std::convert::Infallible;
 
 type Result<T> = std::result::Result<T, SyntaxError<Infallible>>;
@@ -218,7 +217,7 @@ fn booleans_are_read_as_strings() {
         (
             "True",
             Err(SyntaxError::library(
-                LibraryError::InvalidBool(mcrs_command::StringSpan {
+                LibraryError::InvalidBool(mcrs_command_syntax::StringSpan {
                     span: Span::new(0, 4),
                     quoted: false,
                 }),

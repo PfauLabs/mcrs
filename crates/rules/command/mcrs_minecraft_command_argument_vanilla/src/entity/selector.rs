@@ -1,4 +1,4 @@
-use mcrs_command::StringValue;
+use mcrs_command_syntax::StringValue;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use uuid::Uuid;

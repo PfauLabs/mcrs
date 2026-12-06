@@ -1,6 +1,7 @@
 use crate::permission::PermissionCheck;
 use crate::source::Source;
-use mcrs_command::{Graph, NodeId, NodeKind, SuggestionList};
+use mcrs_command_graph::{Graph, NodeId, NodeKind};
+use mcrs_command_syntax::SuggestionList;
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;

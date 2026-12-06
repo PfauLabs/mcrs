@@ -1,14 +1,11 @@
 use crate::argument_set::ArgumentSet;
 use crate::context_view::{ContextView, Entry, SuggestionParent, contexts};
-use crate::error::{LibraryError, SyntaxError};
-use crate::graph::Graph;
-use crate::node_id::NodeId;
-use crate::node_kind::NodeKind;
-use crate::reader::{Reader, SEPARATOR};
-use crate::requirement::Requirement;
-use crate::span::Span;
-use crate::suggest::{Suggestion, SuggestionBuilder, starts_with_ignore_case};
 use alloc::vec::Vec;
+use mcrs_command_graph::{Graph, NodeId, NodeKind, Requirement};
+use mcrs_command_syntax::{
+    LibraryError, Reader, SEPARATOR, Span, Suggestion, SuggestionBuilder, SyntaxError,
+    starts_with_ignore_case,
+};
 
 const MAX_DEPTH: usize = 512;
 

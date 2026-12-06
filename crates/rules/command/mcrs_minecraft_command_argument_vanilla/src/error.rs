@@ -1,7 +1,7 @@
 use crate::block::BlockError;
 use crate::entity::EntityError;
 use core::fmt;
-use mcrs_command::SyntaxError;
+use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{ErrorText, ResourceError, snbt_text};
 use mcrs_minecraft_command_argument::CoordinatesError;
 use mcrs_minecraft_command_argument::KeywordError;

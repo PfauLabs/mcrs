@@ -2,9 +2,9 @@ use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::vanilla_argument::VanillaArgument;
 use crate::vanilla_lookup::VanillaLookup;
 use core::fmt;
-use mcrs_command::{
-    ArgumentSet, BuildError, ContextView, Graph, GraphBuilder, NodeId, Reader, SuggestionBuilder,
-};
+use mcrs_command::{ArgumentSet, ContextView};
+use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
+use mcrs_command_syntax::{Reader, SuggestionBuilder};
 use mcrs_minecraft_command::{Lookup, Source, identifier_matches};
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
 use mcrs_minecraft_keys::command_argument_type as parser;

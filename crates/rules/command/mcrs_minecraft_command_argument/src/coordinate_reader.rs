@@ -1,7 +1,7 @@
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
-use mcrs_command::{
+use mcrs_command_syntax::{
     LibraryError, Reader, SEPARATOR, SuggestionBuilder, SuggestionText, SyntaxError,
 };
 

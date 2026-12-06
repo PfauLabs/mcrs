@@ -3,12 +3,12 @@
 mod alloc_free;
 mod exec;
 mod parse;
-mod reader;
 mod suggest;
 
-use mcrs_command::{
-    Argument, ArgumentSet, BoolArgument, Contains, Graph, GraphBuilder, IntegerArgument, NodeId,
-    Reader, Requirement, StringArgument, SuggestionBuilder, SyntaxError,
+use mcrs_command::ArgumentSet;
+use mcrs_command_graph::{Contains, Graph, GraphBuilder, NodeId, Requirement};
+use mcrs_command_syntax::{
+    Argument, BoolArgument, IntegerArgument, Reader, StringArgument, SuggestionBuilder, SyntaxError,
 };
 use std::convert::Infallible;
 

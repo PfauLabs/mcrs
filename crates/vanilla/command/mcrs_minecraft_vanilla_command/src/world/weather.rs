@@ -1,6 +1,6 @@
 use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
-use mcrs_command::{ArgumentHandle, BuildError, NodeId};
+use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::TimeArgument;
 use mcrs_minecraft_command_engine::{

@@ -1,6 +1,6 @@
 use super::block_lookup::BlockLookup;
 use super::block_predicate::{BlockPredicateArgument, Stage, entries, read};
-use mcrs_command::{
+use mcrs_command_syntax::{
     Reader, StringValue, SuggestionBuilder, SuggestionText, starts_with_ignore_case,
 };
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};

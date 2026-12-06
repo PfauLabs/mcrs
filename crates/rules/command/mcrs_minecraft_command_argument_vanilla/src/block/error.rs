@@ -1,6 +1,5 @@
 use core::fmt;
-use mcrs_command::Span;
-use mcrs_command::StringSpan;
+use mcrs_command_syntax::{Span, StringSpan};
 use mcrs_minecraft_command::{
     ErrorText, ResourceError, identifier_string, identifier_text, snbt_text, string_text,
 };

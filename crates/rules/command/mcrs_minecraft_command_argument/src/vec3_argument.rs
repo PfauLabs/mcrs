@@ -3,7 +3,7 @@ use crate::coordinate_reader::{
 };
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
-use mcrs_command::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::Source;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

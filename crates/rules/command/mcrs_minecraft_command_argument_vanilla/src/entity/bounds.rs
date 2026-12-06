@@ -1,7 +1,6 @@
 use super::error::EntityError;
 use super::state::{SelectorResult, error, rewind};
-use mcrs_command::Span;
-use mcrs_command::{LibraryError, Reader, SyntaxError};
+use mcrs_command_syntax::{LibraryError, Reader, Span, SyntaxError};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 pub(crate) trait BoundNumber: Copy + PartialOrd {

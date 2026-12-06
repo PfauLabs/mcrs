@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_command"
-description = "A command tree, a parser and suggestions that agree with Brigadier, without allocation on the parse"
+description = "Parses a command line against a command graph, gives suggestions and runs the stages of a parse, without allocation on the parse"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -11,6 +11,10 @@ doctest = false
 
 [lints]
 workspace = true
+
+[dependencies]
+mcrs_command_graph.workspace = true
+mcrs_command_syntax.workspace = true
 
 [dev-dependencies]
 mcrs_test_alloc.workspace = true

@@ -1,6 +1,5 @@
 use core::fmt;
-use mcrs_command::Span;
-use mcrs_command::{ErrorKind, LibraryError, StringSpan, StringValue, SyntaxError};
+use mcrs_command_syntax::{ErrorKind, LibraryError, Span, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::SnbtError;

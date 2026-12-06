@@ -1,11 +1,10 @@
 use crate::context_view::{Entry, contexts};
-use crate::graph::Graph;
-use crate::node_id::NodeId;
 use crate::parse::ParseResult;
-use crate::span::Span;
 use alloc::vec::Vec;
 use core::fmt;
 use core::mem;
+use mcrs_command_graph::{Graph, Node, NodeId};
+use mcrs_command_syntax::Span;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Stage<H> {
@@ -42,7 +41,7 @@ impl<H: Copy> Chain<H> {
             let node = context.last().and_then(|(node, _)| graph.node(node));
             Stage {
                 modifier: node.and_then(|node| node.modifier().copied()),
-                forks: node.is_some_and(super::node::Node::forks),
+                forks: node.is_some_and(Node::forks),
                 command: node.and_then(|node| node.command().copied()),
             }
         });

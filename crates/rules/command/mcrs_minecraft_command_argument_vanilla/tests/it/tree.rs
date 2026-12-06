@@ -1,5 +1,7 @@
 use crate::{GUEST, OP};
-use mcrs_command::{GraphBuilder, NodeId, ParseScratch, SuggestionList};
+use mcrs_command::ParseScratch;
+use mcrs_command_graph::{GraphBuilder, NodeId};
+use mcrs_command_syntax::SuggestionList;
 use mcrs_minecraft_command::{
     CommandLevel, PermissionCheck, PlayerTree, player_tree, suggestion_reply,
 };

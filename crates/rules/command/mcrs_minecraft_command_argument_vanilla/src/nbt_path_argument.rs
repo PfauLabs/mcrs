@@ -1,4 +1,4 @@
-use mcrs_command::{Argument, Reader, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, SyntaxError};
 use mcrs_minecraft_nbt_path::{NbtPath, NbtPathError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

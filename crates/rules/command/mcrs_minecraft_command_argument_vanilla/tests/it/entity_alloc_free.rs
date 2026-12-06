@@ -1,6 +1,6 @@
 use crate::entity::{Mob, world};
 use crate::{OP, read};
-use mcrs_command::{Suggestion, SuggestionBuilder};
+use mcrs_command_syntax::{Suggestion, SuggestionBuilder};
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_test_alloc::allocations;
 
