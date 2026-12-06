@@ -162,6 +162,8 @@ fn a_predicate_reads_a_block_or_a_tag_and_its_property_list() {
         ),
         ("oak_stairs[ facing = north ]", block("oak_stairs"), 28),
         ("oak_stairs[facing=north,]", block("oak_stairs"), 25),
+        ("oak_stairs[ ]", block("oak_stairs"), 13),
+        ("#logs[axis=y ]", tag("logs"), 14),
         ("oak_stairs[\"facing\"=\"north\"]", block("oak_stairs"), 28),
         ("#logs[foo=bar]", tag("logs"), 14),
     ];
@@ -308,6 +310,25 @@ fn a_predicate_fails_with_the_key_and_the_position_of_its_rule() {
 }
 
 #[test]
+fn a_property_list_stops_at_the_cursor_that_its_step_names() {
+    let unclosed = key("argument.block.property.unclosed", &[]);
+    let novalue = |name: &str, of: &str| key("argument.block.property.novalue", &[name, of]);
+    let cases = [
+        (
+            "oak_stairs[facing ]",
+            novalue("facing", "minecraft:oak_stairs"),
+            18,
+        ),
+        ("oak_stairs[facing=north ", unclosed.clone(), 24),
+        ("oak_stairs[facing=north,", unclosed, 24),
+        ("#logs[axis ]", novalue("axis", "#minecraft:logs"), 6),
+    ];
+    for (input, text, position) in cases {
+        assert_eq!(message(input), Ok((text, position)), "{input}");
+    }
+}
+
+#[test]
 fn a_data_compound_fails_with_the_key_and_the_position_of_the_snbt_read() {
     let cases = [
         ("stone{", key("argument.literal.incorrect", &["\""]), 6),
@@ -414,7 +435,7 @@ fn suggestions(input: &str) -> (Span, Vec<String>) {
 #[test]
 fn suggestions_follow_the_stage_the_read_reached() {
     let every = "oak_stairs[facing=north,half=top,shape=straight,waterlogged=false";
-    let cases: [(&str, usize, &[&str]); 18] = [
+    let cases: [(&str, usize, &[&str]); 20] = [
         (
             "",
             0,
@@ -449,6 +470,12 @@ fn suggestions_follow_the_stage_the_read_reached() {
             24,
             &["half=", "shape=", "waterlogged="],
         ),
+        (
+            "oak_stairs[facing=north, ",
+            25,
+            &["half=", "shape=", "waterlogged="],
+        ),
+        ("#logs[axis=y, ", 14, &[]),
         ("wheat", 5, &["["]),
         ("#logs[axis", 6, &["axis="]),
         ("#logs[", 6, &["]", "axis="]),

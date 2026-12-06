@@ -84,7 +84,13 @@ fn options_follow_the_grammar_of_the_brackets() {
         ("@e[type=cow,]", Ok(())),
         ("@e[type=!cow,type=!pig]", Ok(())),
         ("@e[y_rotation=350..10]", Ok(())),
+        ("@e[ ]", Ok(())),
+        ("@e[type ]", invalid(E::OptionsValueless(key(3, 7)), 3)),
+        ("@e[type]", invalid(E::OptionsValueless(key(3, 7)), 3)),
+        ("@e[type=cow ]", Ok(())),
         ("@e[type=cow", invalid(E::OptionsUnterminated, 11)),
+        ("@e[type=cow ", invalid(E::OptionsUnterminated, 12)),
+        ("@e[type=cow,", invalid(E::OptionsUnterminated, 12)),
         ("@e[type=cow x]", invalid(E::OptionsUnterminated, 12)),
         ("@e[,type=cow]", invalid(E::OptionsUnknown(key(3, 3)), 3)),
         (
@@ -399,10 +405,11 @@ fn suggestions_follow_the_place_where_the_read_stopped() {
         suggestions("@e[type=!cow,type=armadi").1,
         Vec::<String>::new()
     );
-    let keys: [(&str, usize, &[&str], &[&str]); 4] = [
+    let keys: [(&str, usize, &[&str], &[&str]); 5] = [
         ("@e[", 3, &["limit=", "sort=", "type="], &["]"]),
         ("@e[ ", 4, &["limit=", "type="], &["]"]),
         ("@e[type=cow,", 12, &["limit=", "tag="], &["]", "type="]),
+        ("@e[type=cow, ", 13, &["limit=", "tag="], &["]", "type="]),
         ("@s[", 3, &["type=", "tag="], &["]", "limit=", "sort="]),
     ];
     for (input, start, present, absent) in keys {
