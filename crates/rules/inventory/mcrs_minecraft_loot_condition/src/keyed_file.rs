@@ -21,7 +21,7 @@ impl<K, V> Default for KeyedFile<K, V> {
 
 struct Entries<K, V>(PhantomData<KeyedFile<K, V>>);
 
-impl<'de, K: Deserialize<'de>, V: Deserialize<'de>> Visitor<'de> for Entries<K, V> {
+impl<'de, K: Deserialize<'de> + PartialEq, V: Deserialize<'de>> Visitor<'de> for Entries<K, V> {
     type Value = KeyedFile<K, V>;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -29,15 +29,20 @@ impl<'de, K: Deserialize<'de>, V: Deserialize<'de>> Visitor<'de> for Entries<K, 
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<KeyedFile<K, V>, A::Error> {
-        let mut entries = Vec::new();
-        while let Some((key, value)) = map.next_entry()? {
-            entries.push(KeyedEntry { key, value });
+        let mut entries: Vec<KeyedEntry<K, V>> = Vec::new();
+        while let Some((key, value)) = map.next_entry::<K, V>()? {
+            match entries.iter_mut().find(|entry| entry.key == key) {
+                Some(entry) => entry.value = value,
+                None => entries.push(KeyedEntry { key, value }),
+            }
         }
         Ok(KeyedFile(entries))
     }
 }
 
-impl<'de, K: Deserialize<'de>, V: Deserialize<'de>> Deserialize<'de> for KeyedFile<K, V> {
+impl<'de, K: Deserialize<'de> + PartialEq, V: Deserialize<'de>> Deserialize<'de>
+    for KeyedFile<K, V>
+{
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_map(Entries(PhantomData))
     }
