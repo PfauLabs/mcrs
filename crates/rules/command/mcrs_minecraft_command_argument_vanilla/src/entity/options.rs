@@ -5,8 +5,9 @@ use super::list_option::ListOption;
 use super::option_key::{KEYS, Key};
 use super::option_map::{read_map, read_progress, read_unquoted_key};
 use super::scalar_option::read_scalar;
-use super::state::{Next, SelectorResult, State, error, rewind};
+use super::state::{Next, SelectorResult, State, rewind};
 use super::type_option::read_type;
+use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt};
 use mcrs_command_syntax::{Reader, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
 use mcrs_minecraft_game_mode::GameMode;
@@ -111,65 +112,84 @@ fn read_value<'a>(
     Ok(())
 }
 
+struct OptionPairs<'s, 'a, F> {
+    state: &'s mut State<'a>,
+    visit: &'s mut F,
+    options_start: usize,
+}
+
+impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
+    type Error = EntityError;
+    type Resolved = Key;
+    type Value = ();
+    const NO_VALUE: NoValueAt = NoValueAt::NameStart;
+    const UNCLOSED: UnclosedAt = UnclosedAt::End;
+
+    fn reached(&mut self, step: Reached<Key>, cursor: usize) {
+        let next = match step {
+            Reached::Name { .. } | Reached::Key => Next::Key,
+            Reached::Equals => return,
+            Reached::Value { resolved, .. } => match resolved {
+                Key::Sort => Next::Sort,
+                Key::GameMode => Next::GameMode,
+                Key::Type => Next::Type,
+                _ => Next::Nothing,
+            },
+            Reached::AfterValue => Next::AfterValue,
+        };
+        self.state.stop_at(next, cursor);
+    }
+
+    fn name(&mut self, reader: &Reader<'a>, name: StringSpan) -> Result<Key, EntityError> {
+        let text = StringValue::new(reader.input(), name);
+        let Some(key) = KEYS
+            .iter()
+            .find(|entry| text == entry.name)
+            .map(|entry| entry.key)
+        else {
+            return Err(EntityError::OptionsUnknown(name));
+        };
+        if !self.state.available(key) {
+            return Err(EntityError::OptionsInapplicable(name));
+        }
+        Ok(key)
+    }
+
+    fn no_value(&self, name: StringSpan) -> EntityError {
+        EntityError::OptionsValueless(name)
+    }
+
+    fn value(&mut self, reader: &mut Reader<'a>, name: StringSpan, key: Key) -> SelectorResult<()> {
+        read_value(
+            reader,
+            self.state,
+            key,
+            name,
+            self.options_start,
+            self.visit,
+        )
+    }
+
+    fn unclosed(&self) -> EntityError {
+        EntityError::OptionsUnterminated
+    }
+}
+
 pub(crate) fn read_options<'a>(
     reader: &mut Reader<'a>,
     state: &mut State<'a>,
     visit: &mut impl FnMut(ListOption<'a>),
 ) -> SelectorResult<()> {
     let options_start = reader.cursor();
-    reader.skip_whitespace();
-    loop {
-        state.stop_at(Next::Key, reader.cursor());
-        if reader.at_end() || reader.peek_is(']') {
-            break;
-        }
-        reader.skip_whitespace();
-        state.stop_at(Next::Key, reader.cursor());
-        let key_start = reader.cursor();
-        let key_span = reader.read_string()?;
-        let name = StringValue::new(reader.input(), key_span);
-        let Some(key) = KEYS
-            .iter()
-            .find(|entry| name == entry.name)
-            .map(|entry| entry.key)
-        else {
-            return rewind(reader, key_start, EntityError::OptionsUnknown(key_span));
-        };
-        if !state.available(key) {
-            return rewind(
-                reader,
-                key_start,
-                EntityError::OptionsInapplicable(key_span),
-            );
-        }
-        reader.skip_whitespace();
-        if !reader.peek_is('=') {
-            return rewind(reader, key_start, EntityError::OptionsValueless(key_span));
-        }
-        reader.skip();
-        reader.skip_whitespace();
-        let next = match key {
-            Key::Sort => Next::Sort,
-            Key::GameMode => Next::GameMode,
-            Key::Type => Next::Type,
-            _ => Next::Nothing,
-        };
-        state.stop_at(next, reader.cursor());
-        read_value(reader, state, key, key_span, options_start, visit)?;
-        reader.skip_whitespace();
-        state.stop_at(Next::AfterValue, reader.cursor());
-        if reader.at_end() || reader.peek_is(']') {
-            break;
-        }
-        if !reader.peek_is(',') {
-            return error(EntityError::OptionsUnterminated, reader.cursor());
-        }
-        reader.skip();
-    }
-    if reader.at_end() {
-        return error(EntityError::OptionsUnterminated, reader.cursor());
-    }
-    reader.skip();
+    let mut pairs = PairList::open(
+        reader,
+        OptionPairs {
+            state: &mut *state,
+            visit,
+            options_start,
+        },
+    );
+    while pairs.next(reader)?.is_some() {}
     state.stop_at(Next::Nothing, reader.cursor());
     Ok(())
 }

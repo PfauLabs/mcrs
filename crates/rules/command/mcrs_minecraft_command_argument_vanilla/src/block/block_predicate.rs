@@ -1,5 +1,6 @@
 use super::block_lookup::BlockLookup;
 use super::error::{BlockError, BlockSubject};
+use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt, entries};
 use mcrs_command_syntax::{Argument, Reader, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
@@ -70,37 +71,6 @@ fn value_text_is(value: &PropertyValue, text: StringValue<'_>) -> bool {
     }
 }
 
-pub(crate) fn entries(
-    input: &str,
-    list: Option<usize>,
-) -> impl Iterator<Item = (StringSpan, StringSpan)> + '_ {
-    let mut reader = list.map(|start| {
-        let mut reader = Reader::at(input, start);
-        reader.skip();
-        reader
-    });
-    core::iter::from_fn(move || {
-        let reader = reader.as_mut()?;
-        reader.skip_whitespace();
-        if reader.at_end() || reader.peek_is(']') {
-            return None;
-        }
-        let name = reader.read_string::<BlockError>().ok()?;
-        reader.skip_whitespace();
-        if !reader.peek_is('=') {
-            return None;
-        }
-        reader.skip();
-        reader.skip_whitespace();
-        let value = reader.read_string::<BlockError>().ok()?;
-        reader.skip_whitespace();
-        if reader.peek_is(',') {
-            reader.skip();
-        }
-        Some((name, value))
-    })
-}
-
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) enum Stage<'a> {
     #[default]
@@ -137,85 +107,180 @@ pub(crate) enum Stage<'a> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BlockPredicateArgument;
 
-fn block_entry<'a>(
-    reader: &mut Reader<'a>,
-    properties: &[BlockProperty],
+struct BlockPairs<'s, 'a> {
+    stage: &'s mut Stage<'a>,
+    properties: &'s [BlockProperty],
     block: SpannedIdentifier<'a>,
-    named: &mut u64,
-    stage: &mut Stage<'a>,
-) -> Result<(), SyntaxError<BlockError>> {
-    let SpannedIdentifier {
-        identifier: id,
-        span: block_span,
-    } = block;
-    reader.skip_whitespace();
-    let name_start = reader.cursor();
-    let name = reader.read_string()?;
-    let name_text = StringValue::new(reader.input(), name);
-    let Some(index) = properties
-        .iter()
-        .position(|property| name_text == *property.name)
-    else {
-        reader.set_cursor(name_start);
-        return Err(SyntaxError::argument(
-            BlockError::PropertyUnknown {
-                block: block_span,
-                name,
-            },
-            name_start,
-        ));
-    };
-    let bit = 1u64
-        .checked_shl(u32::try_from(index).unwrap_or(u32::MAX))
-        .unwrap_or(0);
-    if *named & bit != 0 {
-        reader.set_cursor(name_start);
-        return Err(SyntaxError::argument(
-            BlockError::PropertyDuplicate {
-                name,
-                subject: BlockSubject::Block(block_span),
-            },
-            name_start,
-        ));
+    list: usize,
+    named: u64,
+}
+
+impl<'a> Pairs<'a> for BlockPairs<'_, 'a> {
+    type Error = BlockError;
+    type Resolved = usize;
+    type Value = StringSpan;
+    const NO_VALUE: NoValueAt = NoValueAt::Cursor;
+    const UNCLOSED: UnclosedAt = UnclosedAt::End;
+
+    fn reached(&mut self, step: Reached<usize>, _cursor: usize) {
+        let block = self.block.identifier;
+        match step {
+            Reached::Name { first } => {
+                *self.stage = Stage::BlockName {
+                    block,
+                    list: self.list,
+                    first,
+                };
+            }
+            Reached::Key => {}
+            Reached::Equals => *self.stage = Stage::BlockEquals,
+            Reached::Value { resolved, .. } => {
+                *self.stage = Stage::BlockValue {
+                    block,
+                    property: resolved,
+                };
+            }
+            Reached::AfterValue => {
+                *self.stage = Stage::BlockAfterValue {
+                    block,
+                    list: self.list,
+                };
+            }
+        }
     }
-    *named |= bit;
-    reader.skip_whitespace();
-    *stage = Stage::BlockEquals;
-    if reader.at_end() || !reader.peek_is('=') {
-        return Err(SyntaxError::argument(
-            BlockError::PropertyNoValue {
-                name,
-                subject: BlockSubject::Block(block_span),
-            },
-            reader.cursor(),
-        ));
-    }
-    reader.skip();
-    reader.skip_whitespace();
-    *stage = Stage::BlockValue {
-        block: id,
-        property: index,
-    };
-    let value_start = reader.cursor();
-    let value = reader.read_string()?;
-    let valid = properties.get(index).is_some_and(|property| {
-        property
-            .values
+
+    fn name(&mut self, reader: &Reader<'a>, name: StringSpan) -> Result<usize, BlockError> {
+        let text = StringValue::new(reader.input(), name);
+        let block = self.block.span;
+        let Some(index) = self
+            .properties
             .iter()
-            .any(|known| value_text_is(known, StringValue::new(reader.input(), value)))
-    });
-    if !valid {
-        reader.set_cursor(value_start);
-        return Err(SyntaxError::argument(
-            BlockError::PropertyInvalid {
-                block: block_span,
-                value,
+            .position(|property| text == *property.name)
+        else {
+            return Err(BlockError::PropertyUnknown { block, name });
+        };
+        let bit = 1u64
+            .checked_shl(u32::try_from(index).unwrap_or(u32::MAX))
+            .unwrap_or(0);
+        if self.named & bit != 0 {
+            return Err(BlockError::PropertyDuplicate {
                 name,
-            },
-            value_start,
-        ));
+                subject: BlockSubject::Block(block),
+            });
+        }
+        self.named |= bit;
+        Ok(index)
     }
-    Ok(())
+
+    fn no_value(&self, name: StringSpan) -> BlockError {
+        BlockError::PropertyNoValue {
+            name,
+            subject: BlockSubject::Block(self.block.span),
+        }
+    }
+
+    fn value(
+        &mut self,
+        reader: &mut Reader<'a>,
+        name: StringSpan,
+        property: usize,
+    ) -> Result<StringSpan, SyntaxError<BlockError>> {
+        let start = reader.cursor();
+        let value = reader.read_string()?;
+        let text = StringValue::new(reader.input(), value);
+        let valid = self.properties.get(property).is_some_and(|property| {
+            property
+                .values
+                .iter()
+                .any(|known| value_text_is(known, text))
+        });
+        if !valid {
+            reader.set_cursor(start);
+            return Err(SyntaxError::argument(
+                BlockError::PropertyInvalid {
+                    block: self.block.span,
+                    value,
+                    name,
+                },
+                start,
+            ));
+        }
+        Ok(value)
+    }
+
+    fn unclosed(&self) -> BlockError {
+        BlockError::PropertyUnclosed
+    }
+}
+
+struct TagPairs<'s, 'a> {
+    stage: &'s mut Stage<'a>,
+    tag: SpannedIdentifier<'a>,
+    list: usize,
+}
+
+impl<'a> Pairs<'a> for TagPairs<'_, 'a> {
+    type Error = BlockError;
+    type Resolved = ();
+    type Value = StringSpan;
+    const NO_VALUE: NoValueAt = NoValueAt::NameStart;
+    const UNCLOSED: UnclosedAt = UnclosedAt::ValueStart;
+
+    fn reached(&mut self, step: Reached<()>, _cursor: usize) {
+        let tag = self.tag.identifier;
+        match step {
+            Reached::Name { first } => {
+                *self.stage = Stage::TagName {
+                    tag,
+                    list: self.list,
+                    first,
+                };
+            }
+            Reached::Value { name, .. } => {
+                *self.stage = Stage::TagValue {
+                    tag,
+                    list: self.list,
+                    name,
+                };
+            }
+            Reached::Key | Reached::Equals | Reached::AfterValue => {}
+        }
+    }
+
+    fn name(&mut self, reader: &Reader<'a>, name: StringSpan) -> Result<(), BlockError> {
+        let input = reader.input();
+        let text = StringValue::new(input, name);
+        let duplicate = entries(input, Some(self.list))
+            .take_while(|(earlier, _)| earlier.span.start < name.span.start)
+            .any(|(earlier, _)| StringValue::new(input, earlier).chars().eq(text.chars()));
+        if duplicate {
+            return Err(BlockError::PropertyDuplicate {
+                name,
+                subject: BlockSubject::Tag(self.tag.span),
+            });
+        }
+        Ok(())
+    }
+
+    fn no_value(&self, name: StringSpan) -> BlockError {
+        BlockError::PropertyNoValue {
+            name,
+            subject: BlockSubject::Tag(self.tag.span),
+        }
+    }
+
+    fn value(
+        &mut self,
+        reader: &mut Reader<'a>,
+        _name: StringSpan,
+        (): (),
+    ) -> Result<StringSpan, SyntaxError<BlockError>> {
+        reader.read_string()
+    }
+
+    fn unclosed(&self) -> BlockError {
+        BlockError::PropertyUnclosed
+    }
 }
 
 fn block_list<'a, L: BlockLookup>(
@@ -225,43 +290,19 @@ fn block_list<'a, L: BlockLookup>(
     stage: &mut Stage<'a>,
 ) -> Result<(), SyntaxError<BlockError>> {
     let id = block.identifier;
-    let properties = lookup.block_properties(id).unwrap_or_default();
     let list = reader.cursor();
     reader.skip();
-    reader.skip_whitespace();
-    let mut named: u64 = 0;
-    let mut first = true;
-    loop {
-        *stage = Stage::BlockName {
-            block: id,
+    let mut pairs = PairList::open(
+        reader,
+        BlockPairs {
+            stage: &mut *stage,
+            properties: lookup.block_properties(id).unwrap_or_default(),
+            block,
             list,
-            first,
-        };
-        if reader.peek_is(']') || reader.at_end() {
-            break;
-        }
-        block_entry(reader, properties, block, &mut named, stage)?;
-        *stage = Stage::BlockAfterValue { block: id, list };
-        reader.skip_whitespace();
-        if reader.at_end() || reader.peek_is(']') {
-            break;
-        }
-        if !reader.peek_is(',') {
-            return Err(SyntaxError::argument(
-                BlockError::PropertyUnclosed,
-                reader.cursor(),
-            ));
-        }
-        reader.skip();
-        first = false;
-    }
-    if reader.at_end() {
-        return Err(SyntaxError::argument(
-            BlockError::PropertyUnclosed,
-            reader.cursor(),
-        ));
-    }
-    reader.skip();
+            named: 0,
+        },
+    );
+    while pairs.next(reader)?.is_some() {}
     *stage = Stage::AfterList(ResourceOrTag::Entry(id));
     Ok(())
 }
@@ -271,85 +312,18 @@ fn tag_list<'a>(
     tag: SpannedIdentifier<'a>,
     stage: &mut Stage<'a>,
 ) -> Result<(), SyntaxError<BlockError>> {
-    let id = tag.identifier;
     let list = reader.cursor();
     reader.skip();
-    reader.skip_whitespace();
-    let mut value_start = None;
-    let mut first = true;
-    loop {
-        *stage = Stage::TagName {
-            tag: id,
+    let mut pairs = PairList::open(
+        reader,
+        TagPairs {
+            stage: &mut *stage,
+            tag,
             list,
-            first,
-        };
-        if reader.peek_is(']') || reader.at_end() {
-            break;
-        }
-        reader.skip_whitespace();
-        let name_start = reader.cursor();
-        let name = reader.read_string()?;
-        let name_text = StringValue::new(reader.input(), name);
-        let duplicate = entries(reader.input(), Some(list))
-            .take_while(|(earlier, _)| earlier.span.start < name_start)
-            .any(|(earlier, _)| {
-                StringValue::new(reader.input(), earlier)
-                    .chars()
-                    .eq(name_text.chars())
-            });
-        let subject = BlockSubject::Tag(tag.span);
-        if duplicate {
-            reader.set_cursor(name_start);
-            return Err(SyntaxError::argument(
-                BlockError::PropertyDuplicate { name, subject },
-                name_start,
-            ));
-        }
-        reader.skip_whitespace();
-        if reader.at_end() || !reader.peek_is('=') {
-            reader.set_cursor(name_start);
-            return Err(SyntaxError::argument(
-                BlockError::PropertyNoValue { name, subject },
-                name_start,
-            ));
-        }
-        reader.skip();
-        reader.skip_whitespace();
-        *stage = Stage::TagValue {
-            tag: id,
-            list,
-            name,
-        };
-        value_start = Some(reader.cursor());
-        reader.read_string()?;
-        reader.skip_whitespace();
-        if reader.at_end() {
-            break;
-        }
-        value_start = None;
-        if reader.peek_is(']') {
-            break;
-        }
-        if !reader.peek_is(',') {
-            return Err(SyntaxError::argument(
-                BlockError::PropertyUnclosed,
-                reader.cursor(),
-            ));
-        }
-        reader.skip();
-        first = false;
-    }
-    if reader.at_end() {
-        if let Some(start) = value_start {
-            reader.set_cursor(start);
-        }
-        return Err(SyntaxError::argument(
-            BlockError::PropertyUnclosed,
-            reader.cursor(),
-        ));
-    }
-    reader.skip();
-    *stage = Stage::AfterList(ResourceOrTag::Tag(id));
+        },
+    );
+    while pairs.next(reader)?.is_some() {}
+    *stage = Stage::AfterList(ResourceOrTag::Tag(tag.identifier));
     Ok(())
 }
 

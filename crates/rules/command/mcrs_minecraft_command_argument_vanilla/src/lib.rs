@@ -4,6 +4,7 @@ mod entity;
 mod error;
 mod nbt_compound_argument;
 mod nbt_path_argument;
+mod pair_list;
 mod vanilla_argument;
 mod vanilla_lookup;
 
