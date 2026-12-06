@@ -631,11 +631,12 @@ mod tests {
 
     fn settle<D: DiskStore>(
         end: &mut InlineEnd<StoreStage<D>>,
+        stage: &mut StoreStage<D>,
     ) -> Vec<StageOutput<D::Key, D::Chunk>> {
         let mut outputs = Vec::new();
         loop {
-            outputs.extend(end.step());
-            if !end.stage().has_work() {
+            outputs.extend(end.step(stage));
+            if !stage.has_work() {
                 return outputs;
             }
         }
@@ -691,42 +692,45 @@ mod tests {
         let mut disk = MapDisk::default();
         disk.chunks.insert(7, version(3, "recovered"));
         disk.recovered = Some(7);
-        let mut end = InlineEnd::new(StoreStage::new(disk));
-        end.receive(StoreInput::Get { key: 7 });
-        assert_eq!(settle(&mut end), [found(7, 3, "recovered")]);
-        assert_eq!(end.stage().disk.record_writes, [7]);
+        let mut stage = StoreStage::new(disk);
+        let mut end = InlineEnd::new();
+        stage.receive(StoreInput::Get { key: 7 });
+        assert_eq!(settle(&mut end, &mut stage), [found(7, 3, "recovered")]);
+        assert_eq!(stage.disk.record_writes, [7]);
     }
 
     #[test]
     fn a_get_does_not_keep_a_chunk_that_only_the_disk_holds() {
         let mut disk = MapDisk::default();
         disk.chunks.insert(7, version(3, "first"));
-        let mut end = InlineEnd::new(StoreStage::new(disk));
-        end.receive(StoreInput::Get { key: 7 });
-        let first: Vec<_> = end.step().collect();
-        end.stage_mut().disk.chunks.insert(7, version(4, "second"));
-        end.receive(StoreInput::Get { key: 7 });
-        let second: Vec<_> = end.step().collect();
+        let mut stage = StoreStage::new(disk);
+        let mut end = InlineEnd::new();
+        stage.receive(StoreInput::Get { key: 7 });
+        let first: Vec<_> = end.step(&mut stage).collect();
+        stage.disk.chunks.insert(7, version(4, "second"));
+        stage.receive(StoreInput::Get { key: 7 });
+        let second: Vec<_> = end.step(&mut stage).collect();
         assert_eq!(first, [found(7, 3, "first")]);
         assert_eq!(second, [found(7, 4, "second")]);
     }
 
     #[test]
     fn a_step_answers_every_waiting_get_and_then_writes_one_batch() {
-        let mut end = InlineEnd::new(StoreStage::new(MapDisk::default()));
+        let mut stage = StoreStage::new(MapDisk::default());
+        let mut end = InlineEnd::new();
         for key in 0..10 {
-            end.receive(put(key, 1, "cold"));
+            stage.receive(put(key, 1, "cold"));
         }
-        end.receive(put(40, 1, "other region"));
-        end.receive(StoreInput::Get { key: 1 });
-        let batch: Vec<_> = end.step().collect();
+        stage.receive(put(40, 1, "other region"));
+        stage.receive(StoreInput::Get { key: 1 });
+        let batch: Vec<_> = end.step(&mut stage).collect();
         assert_eq!(batch, [found(1, 1, "cold")]);
-        assert_eq!(end.stage().disk.reads, 0);
-        assert_eq!(end.stage().disk.batches, [Vec::from_iter(0..10)]);
+        assert_eq!(stage.disk.reads, 0);
+        assert_eq!(stage.disk.batches, [Vec::from_iter(0..10)]);
 
-        end.receive(StoreInput::Get { key: 70 });
-        end.receive(StoreInput::Get { key: 71 });
-        let late: Vec<_> = end.step().collect();
+        stage.receive(StoreInput::Get { key: 70 });
+        stage.receive(StoreInput::Get { key: 71 });
+        let late: Vec<_> = end.step(&mut stage).collect();
         assert_eq!(
             late,
             [
@@ -734,7 +738,7 @@ mod tests {
                 StageOutput::Answer(StoreOutput::Missing { key: 71 }),
             ]
         );
-        assert_eq!(end.stage().disk.batches, [Vec::from_iter(0..10), vec![40]]);
+        assert_eq!(stage.disk.batches, [Vec::from_iter(0..10), vec![40]]);
     }
 
     #[test]
@@ -767,26 +771,28 @@ mod tests {
                 sizes: sizes.clone(),
                 ..MapDisk::default()
             };
-            let mut end = InlineEnd::new(StoreStage::new(disk));
+            let mut stage = StoreStage::new(disk);
+            let mut end = InlineEnd::new();
             for &(key, chunk) in puts {
-                end.receive(put(key, 1, chunk));
+                stage.receive(put(key, 1, chunk));
             }
-            assert!(settle(&mut end).is_empty());
-            assert_eq!(end.stage().disk.batches, expected, "{puts:?}");
+            assert!(settle(&mut end, &mut stage).is_empty());
+            assert_eq!(stage.disk.batches, expected, "{puts:?}");
         }
     }
 
     #[test]
     fn a_batch_takes_32_ready_columns_of_its_region_past_the_columns_of_another_region() {
-        let mut end = InlineEnd::new(StoreStage::new(MapDisk::default()));
+        let mut stage = StoreStage::new(MapDisk::default());
+        let mut end = InlineEnd::new();
         let keys = INTERLEAVED..INTERLEAVED + 80;
         for key in keys.clone() {
-            end.receive(put(key, 1, "interleaved"));
+            stage.receive(put(key, 1, "interleaved"));
         }
-        assert!(settle(&mut end).is_empty());
+        assert!(settle(&mut end, &mut stage).is_empty());
         let (even, odd): (Vec<u32>, Vec<u32>) = keys.partition(|key| key % 2 == 0);
         assert_eq!(
-            end.stage().disk.batches,
+            stage.disk.batches,
             [&even[..32], &odd[..32], &even[32..], &odd[32..]]
         );
     }
@@ -797,22 +803,23 @@ mod tests {
             encodes: EncodeMode::Deferred,
             ..MapDisk::default()
         };
-        let mut end = InlineEnd::new(StoreStage::new(disk));
+        let mut stage = StoreStage::new(disk);
+        let mut end = InlineEnd::new();
         for key in [1, 2, 40, 3] {
-            end.receive(put(key, 1, "cold"));
+            stage.receive(put(key, 1, "cold"));
         }
-        assert!(settle(&mut end).is_empty());
-        let mut started = mem::take(&mut end.stage_mut().disk.started);
+        assert!(settle(&mut end, &mut stage).is_empty());
+        let mut started = mem::take(&mut stage.disk.started);
         let first = started.remove(0);
         for started in started {
             started.end.finish(Ok(started.chunk));
         }
-        assert!(settle(&mut end).is_empty());
-        assert_eq!(end.stage().disk.batches, [vec![2, 3], vec![40]]);
+        assert!(settle(&mut end, &mut stage).is_empty());
+        assert_eq!(stage.disk.batches, [vec![2, 3], vec![40]]);
 
         first.end.finish(Ok(first.chunk));
-        assert!(settle(&mut end).is_empty());
-        assert_eq!(end.stage().disk.batches, [vec![2, 3], vec![40], vec![1]]);
+        assert!(settle(&mut end, &mut stage).is_empty());
+        assert_eq!(stage.disk.batches, [vec![2, 3], vec![40], vec![1]]);
     }
 
     #[test]
@@ -828,29 +835,31 @@ mod tests {
 
     #[test]
     fn the_oldest_dirty_column_is_written_first_with_its_latest_chunk() {
-        let mut end = InlineEnd::new(StoreStage::new(MapDisk::default()));
-        end.receive(put(40, 1, "first"));
-        end.receive(put(1, 1, "a"));
-        end.receive(put(40, 2, "second"));
-        end.receive(put(2, 1, "b"));
-        assert!(settle(&mut end).is_empty());
-        let disk = &end.stage().disk;
+        let mut stage = StoreStage::new(MapDisk::default());
+        let mut end = InlineEnd::new();
+        stage.receive(put(40, 1, "first"));
+        stage.receive(put(1, 1, "a"));
+        stage.receive(put(40, 2, "second"));
+        stage.receive(put(2, 1, "b"));
+        assert!(settle(&mut end, &mut stage).is_empty());
+        let disk = &stage.disk;
         assert_eq!(disk.record_writes, [40, 1, 2]);
         assert_eq!(disk.chunks.get(&40), Some(&version(2, "second")));
     }
 
     #[test]
     fn a_flush_forces_one_file_per_step_after_its_record_writes_and_then_answers() {
-        let mut end = InlineEnd::new(StoreStage::new(MapDisk::default()));
-        end.receive(put(4, 1, "cold"));
-        end.receive(put(40, 1, "cold"));
-        end.receive(StoreInput::Flush);
-        end.receive(put(70, 1, "after the flush"));
+        let mut stage = StoreStage::new(MapDisk::default());
+        let mut end = InlineEnd::new();
+        stage.receive(put(4, 1, "cold"));
+        stage.receive(put(40, 1, "cold"));
+        stage.receive(StoreInput::Flush);
+        stage.receive(put(70, 1, "after the flush"));
 
         let mut steps = Vec::new();
         for _ in 0..5 {
-            let outputs: Vec<_> = end.step().collect();
-            let disk = &end.stage().disk;
+            let outputs: Vec<_> = end.step(&mut stage).collect();
+            let disk = &stage.disk;
             steps.push((outputs, disk.record_writes.clone(), disk.forced.clone()));
         }
         let flushed = || vec![StageOutput::Flushed { ok: true }];
@@ -865,9 +874,12 @@ mod tests {
             ]
         );
 
-        end.stage_mut().disk.failing_force = true;
-        end.receive(StoreInput::Flush);
-        assert_eq!(settle(&mut end), [StageOutput::Flushed { ok: false }]);
+        stage.disk.failing_force = true;
+        stage.receive(StoreInput::Flush);
+        assert_eq!(
+            settle(&mut end, &mut stage),
+            [StageOutput::Flushed { ok: false }]
+        );
     }
 
     #[test]
@@ -876,50 +888,60 @@ mod tests {
             failing_region: Some(0),
             ..MapDisk::default()
         };
-        let mut end = InlineEnd::new(StoreStage::new(disk));
-        end.receive(put(1, 1, "damaged region"));
-        end.receive(put(40, 1, "healthy region"));
-        assert!(settle(&mut end).is_empty());
-        assert_eq!(end.stage().disk.record_writes, [1, 40]);
+        let mut stage = StoreStage::new(disk);
+        let mut end = InlineEnd::new();
+        stage.receive(put(1, 1, "damaged region"));
+        stage.receive(put(40, 1, "healthy region"));
+        assert!(settle(&mut end, &mut stage).is_empty());
+        assert_eq!(stage.disk.record_writes, [1, 40]);
 
-        end.receive(StoreInput::Get { key: 1 });
-        end.receive(put(41, 1, "another healthy column"));
-        assert_eq!(settle(&mut end), [found(1, 1, "damaged region")]);
-        assert_eq!(end.stage().disk.record_writes, [1, 40, 41]);
-
-        end.receive(put(2, 1, "same damaged region"));
-        assert!(settle(&mut end).is_empty());
+        stage.receive(StoreInput::Get { key: 1 });
+        stage.receive(put(41, 1, "another healthy column"));
         assert_eq!(
-            end.stage().disk.batches,
+            settle(&mut end, &mut stage),
+            [found(1, 1, "damaged region")]
+        );
+        assert_eq!(stage.disk.record_writes, [1, 40, 41]);
+
+        stage.receive(put(2, 1, "same damaged region"));
+        assert!(settle(&mut end, &mut stage).is_empty());
+        assert_eq!(
+            stage.disk.batches,
             [vec![1], vec![40], vec![41], vec![1], vec![2]]
         );
 
-        end.receive(StoreInput::Flush);
-        assert_eq!(settle(&mut end), [StageOutput::Flushed { ok: false }]);
-        assert_eq!(end.stage().disk.record_writes, [1, 40, 41, 1, 2, 1, 2]);
-        assert_eq!(end.stage().disk.encoded, [1, 40, 41, 1, 2, 1, 2]);
-
-        end.stage_mut().disk.failing_region = None;
-        end.receive(StoreInput::Flush);
-        assert_eq!(settle(&mut end), [StageOutput::Flushed { ok: true }]);
+        stage.receive(StoreInput::Flush);
         assert_eq!(
-            end.stage().disk.chunks.get(&1),
+            settle(&mut end, &mut stage),
+            [StageOutput::Flushed { ok: false }]
+        );
+        assert_eq!(stage.disk.record_writes, [1, 40, 41, 1, 2, 1, 2]);
+        assert_eq!(stage.disk.encoded, [1, 40, 41, 1, 2, 1, 2]);
+
+        stage.disk.failing_region = None;
+        stage.receive(StoreInput::Flush);
+        assert_eq!(
+            settle(&mut end, &mut stage),
+            [StageOutput::Flushed { ok: true }]
+        );
+        assert_eq!(
+            stage.disk.chunks.get(&1),
             Some(&version(1, "damaged region"))
         );
     }
 
     #[test]
     fn a_memory_disk_keeps_its_chunks_through_a_flush() {
-        let mut end = InlineEnd::new(StoreStage::new(crate::MemoryDisk::<
-            u32,
-            &'static str,
-            Failure,
-        >::new()));
-        end.receive(put(4, 1, "edit"));
-        end.receive(StoreInput::Flush);
-        assert_eq!(settle(&mut end), [StageOutput::Flushed { ok: true }]);
-        end.receive(StoreInput::Get { key: 4 });
-        assert_eq!(settle(&mut end), [found(4, 1, "edit")]);
+        let mut stage = StoreStage::new(crate::MemoryDisk::<u32, &'static str, Failure>::new());
+        let mut end = InlineEnd::new();
+        stage.receive(put(4, 1, "edit"));
+        stage.receive(StoreInput::Flush);
+        assert_eq!(
+            settle(&mut end, &mut stage),
+            [StageOutput::Flushed { ok: true }]
+        );
+        stage.receive(StoreInput::Get { key: 4 });
+        assert_eq!(settle(&mut end, &mut stage), [found(4, 1, "edit")]);
     }
 
     #[test]
@@ -928,20 +950,24 @@ mod tests {
             encodes: EncodeMode::Deferred,
             ..MapDisk::default()
         };
-        let mut end = InlineEnd::new(StoreStage::new(disk));
-        end.receive(put(1, 1, "first"));
-        assert!(settle(&mut end).is_empty());
-        end.receive(put(1, 1, "same revision"));
-        end.receive(StoreInput::Flush);
-        assert!(settle(&mut end).is_empty());
-        assert_eq!(end.stage().disk.encoded, [1, 1]);
+        let mut stage = StoreStage::new(disk);
+        let mut end = InlineEnd::new();
+        stage.receive(put(1, 1, "first"));
+        assert!(settle(&mut end, &mut stage).is_empty());
+        stage.receive(put(1, 1, "same revision"));
+        stage.receive(StoreInput::Flush);
+        assert!(settle(&mut end, &mut stage).is_empty());
+        assert_eq!(stage.disk.encoded, [1, 1]);
 
-        let started = mem::take(&mut end.stage_mut().disk.started);
+        let started = mem::take(&mut stage.disk.started);
         for started in started.into_iter().rev() {
             started.end.finish(Ok(started.chunk));
         }
-        assert_eq!(settle(&mut end), [StageOutput::Flushed { ok: true }]);
-        let disk = &end.stage().disk;
+        assert_eq!(
+            settle(&mut end, &mut stage),
+            [StageOutput::Flushed { ok: true }]
+        );
+        let disk = &stage.disk;
         assert_eq!(disk.record_writes, [1]);
         assert_eq!(disk.chunks.get(&1), Some(&version(1, "same revision")));
     }
@@ -952,17 +978,21 @@ mod tests {
             skipped: Some(1),
             ..MapDisk::default()
         };
-        let mut end = InlineEnd::new(StoreStage::new(disk));
-        end.receive(put(1, 1, "skipped"));
-        end.receive(put(2, 1, "written"));
-        end.receive(StoreInput::Flush);
-        assert_eq!(settle(&mut end), [StageOutput::Flushed { ok: true }]);
-        end.receive(StoreInput::Get { key: 1 });
+        let mut stage = StoreStage::new(disk);
+        let mut end = InlineEnd::new();
+        stage.receive(put(1, 1, "skipped"));
+        stage.receive(put(2, 1, "written"));
+        stage.receive(StoreInput::Flush);
         assert_eq!(
-            settle(&mut end),
+            settle(&mut end, &mut stage),
+            [StageOutput::Flushed { ok: true }]
+        );
+        stage.receive(StoreInput::Get { key: 1 });
+        assert_eq!(
+            settle(&mut end, &mut stage),
             [StageOutput::Answer(StoreOutput::Missing { key: 1 })]
         );
-        let disk = &end.stage().disk;
+        let disk = &stage.disk;
         assert_eq!(disk.encoded, [2]);
         assert_eq!(disk.record_writes, [2]);
     }
@@ -1081,19 +1111,16 @@ mod tests {
                 unreadable,
                 ..MapDisk::default()
             };
-            let mut end = InlineEnd::new(StoreStage::new(disk));
+            let mut stage = StoreStage::new(disk);
+            let mut end = InlineEnd::new();
             let mut outputs = Vec::new();
             for input in inputs {
-                end.receive(input);
-                outputs.extend(settle(&mut end));
+                stage.receive(input);
+                outputs.extend(settle(&mut end, &mut stage));
             }
             assert_eq!(outputs, expected, "{name}");
             assert!(
-                end.stage()
-                    .disk
-                    .chunks
-                    .values()
-                    .all(|chunk| chunk.chunk != "gen"),
+                stage.disk.chunks.values().all(|chunk| chunk.chunk != "gen"),
                 "{name}: a provisional chunk reached the disk"
             );
         }

@@ -5,6 +5,7 @@ use crate::reply::Reply;
 use crate::stage::Stage;
 
 pub(crate) struct ThreadEnd<S: Stage> {
+    stage: S,
     end: InlineEnd<S>,
     inputs: Receiver<S::Input>,
     replies: Sender<Reply<S::Output>>,
@@ -21,7 +22,8 @@ impl<S: Stage> ThreadEnd<S> {
         wake: Option<Sender<()>>,
     ) -> Self {
         Self {
-            end: InlineEnd::new(stage),
+            stage,
+            end: InlineEnd::new(),
             inputs,
             replies,
             wake,
@@ -32,8 +34,8 @@ impl<S: Stage> ThreadEnd<S> {
 
     pub(crate) fn run(mut self) {
         loop {
-            if !self.end.stage().has_work()
-                && let Some(input) = self.end.wait_for(&self.inputs)
+            if !self.stage.has_work()
+                && let Some(input) = self.end.wait_for(&mut self.stage, &self.inputs)
             {
                 self.receive(input);
             }
@@ -52,19 +54,19 @@ impl<S: Stage> ThreadEnd<S> {
 
     fn receive(&mut self, input: S::Input) {
         self.seen = self.seen.wrapping_add(1);
-        self.end.receive(input);
+        self.stage.receive(input);
     }
 
     fn step(&mut self) -> Result<(), SendError<Reply<S::Output>>> {
         let mut emitted = false;
-        for output in self.end.step() {
+        for output in self.end.step(&mut self.stage) {
             emitted = true;
             self.replies.send(Reply::Output(output))?;
         }
         if emitted && let Some(wake) = &self.wake {
             let _ = wake.try_send(());
         }
-        if self.seen != self.reported && self.end.is_idle() {
+        if self.seen != self.reported && self.stage.is_idle() {
             self.replies.send(Reply::Answered { seen: self.seen })?;
             self.reported = self.seen;
         }

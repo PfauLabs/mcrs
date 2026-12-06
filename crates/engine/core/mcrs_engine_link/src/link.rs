@@ -18,7 +18,7 @@ pub struct Link<S: Stage> {
 }
 
 enum FarEnd<S: Stage> {
-    Inline(InlineEnd<S>),
+    Inline { stage: S, end: InlineEnd<S> },
     Thread(ThreadLink<S>),
 }
 
@@ -38,7 +38,10 @@ impl<S: Stage> Link<S> {
 
     fn place(stage: S, placement: Placement, wake: Option<Sender<()>>) -> Self {
         let far = match placement {
-            Placement::Inline => FarEnd::Inline(InlineEnd::new(stage)),
+            Placement::Inline => FarEnd::Inline {
+                stage,
+                end: InlineEnd::new(),
+            },
             Placement::Thread => spawn(stage, wake),
         };
         Self {
@@ -51,7 +54,7 @@ impl<S: Stage> Link<S> {
 
     pub fn send(&mut self, input: S::Input) {
         match &mut self.far {
-            FarEnd::Inline(end) => end.receive(input),
+            FarEnd::Inline { stage, .. } => stage.receive(input),
             FarEnd::Thread(link) => {
                 if link.inputs.send(input).is_err() {
                     return;
@@ -63,12 +66,12 @@ impl<S: Stage> Link<S> {
 
     fn take_in(&mut self) {
         match &mut self.far {
-            FarEnd::Inline(end) => {
+            FarEnd::Inline { stage, end } => {
                 if self.answered == self.sent {
                     return;
                 }
-                end.run(&mut self.held);
-                if end.is_idle() {
+                end.run(stage, &mut self.held);
+                if stage.is_idle() {
                     self.answered = self.sent;
                 }
             }
@@ -105,7 +108,7 @@ impl<S: Stage> Link<S> {
     pub fn has_replies(&self) -> bool {
         !self.held.is_empty()
             || match &self.far {
-                FarEnd::Inline(_) => !self.is_answered(),
+                FarEnd::Inline { .. } => !self.is_answered(),
                 FarEnd::Thread(link) => !link.replies.is_empty(),
             }
     }
@@ -118,7 +121,7 @@ impl<S: Stage> Link<S> {
     #[must_use]
     pub fn inline_stage(&self) -> Option<&S> {
         match &self.far {
-            FarEnd::Inline(end) => Some(end.stage()),
+            FarEnd::Inline { stage, .. } => Some(stage),
             FarEnd::Thread(_) => None,
         }
     }

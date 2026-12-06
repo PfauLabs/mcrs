@@ -156,15 +156,16 @@ fn force_eviction(
 
 fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region, usize) {
     let y_sections = &dim.ctx.y_sections;
-    let mut end = InlineEnd::new(GenerationStage::new(
+    let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: drive.in_flight,
             max_dispatch_per_pass: drive.batch,
             ..Default::default()
         },
         all_rows(y_sections),
-    ));
-    end.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
 
     let rungs = dim.ctx.rungs();
     let requests = ordered(wanted, drive.order);
@@ -176,10 +177,10 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
     loop {
         if let Some(&col) = requests.get(next) {
             next += 1;
-            end.receive(view_want(col));
+            stage.receive(view_want(col));
         }
 
-        for answer in end.step() {
+        for answer in end.step(&mut stage) {
             let column = answer.column;
             let Some(rows) = generated_blocks(answer) else {
                 panic!("{drive:?} dropped {column:?} with no view sent");
@@ -187,7 +188,7 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
             generated.entry(column).or_default().extend(rows);
         }
 
-        let generation = end.stage_mut();
+        let generation = &mut stage;
         match drive.evict {
             Evict::OnTicks if firings < EVICT_FIRINGS => {
                 let n = force_eviction(generation, wanted, drive.evict, false, rungs);
@@ -216,10 +217,10 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
         {
             break;
         }
-        if end.stage().has_work() {
+        if stage.has_work() {
             continue;
         }
-        let ended = end.wait();
+        let ended = end.wait(&mut stage);
         assert!(
             ended || !all_requested,
             "{drive:?} stopped with nothing on the pool before it generated the region"
@@ -229,7 +230,7 @@ fn run_parallel(dim: &Dimension, wanted: &[ColumnPos], drive: Drive) -> (Region,
     let standing: Vec<(ColumnPos, Column)> = wanted
         .iter()
         .filter_map(|col| {
-            let merged = end.stage().store.merged(*col)?;
+            let merged = stage.store.merged(*col)?;
             Some((*col, decode(&merged.sections)))
         })
         .collect();
@@ -700,23 +701,27 @@ fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
         .flat_map(|x| (-8..-4).map(move |z| ColumnPos::new(x, z)))
         .collect();
     for (num_threads, filling) in [(1, 16), (64, 2)] {
-        let mut end = InlineEnd::new(GenerationStage::new(
+        let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 2,
                 max_dispatch_per_pass: 2,
                 num_threads,
             },
             all_rows(&ctx.y_sections),
-        ));
-        end.receive(GenerationInput::Context(Box::new(ctx.clone())));
+        );
+        let mut end = InlineEnd::new();
+        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         for &col in &square {
-            end.receive(view_want(col));
+            stage.receive(view_want(col));
         }
-        end.receive(view_want(ColumnPos::new(8, -8)));
-        assert_eq!(end.step().count(), 0, "no column is generated yet");
+        stage.receive(view_want(ColumnPos::new(8, -8)));
+        assert_eq!(
+            end.step(&mut stage).count(),
+            0,
+            "no column is generated yet"
+        );
 
-        let mut started: Vec<(i32, i32)> = end
-            .stage()
+        let mut started: Vec<(i32, i32)> = stage
             .in_flight
             .iter()
             .filter_map(|stage| match stage {
@@ -765,16 +770,17 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
     use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
 
     let ctx = bare_fill_context(Arc::new(build_beta_router()));
-    let mut end = InlineEnd::new(GenerationStage::new(
+    let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: 64,
             max_dispatch_per_pass: 64,
             num_threads: 2,
         },
         all_rows(&ctx.y_sections),
-    ));
-    end.receive(GenerationInput::Context(Box::new(ctx)));
-    end.receive(GenerationInput::Views(vec![ChunkTrackingView {
+    );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(ctx)));
+    stage.receive(GenerationInput::Views(vec![ChunkTrackingView {
         center: mcrs_voxel::SectionPos::new(100, 0, 100),
         distance: 2,
         vert_distance: 8,
@@ -782,13 +788,13 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
         max_section_y: i32::MAX,
     }]));
     let col = ColumnPos::new(0, 0);
-    end.receive(view_want(col));
+    stage.receive(view_want(col));
     let mut answered = false;
     for _ in 0..10_000 {
-        answered |= end.step().any(|answer| {
+        answered |= end.step(&mut stage).any(|answer| {
             answer.column == col && matches!(answer.outcome, GenerationOutcome::Generated(_))
         });
-        if answered || !end.wait() {
+        if answered || !end.wait(&mut stage) {
             break;
         }
     }
@@ -800,36 +806,38 @@ fn a_fill_that_finishes_outside_every_view_is_not_staged() {
     use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
 
     let ctx = bare_fill_context(Arc::new(build_beta_router()));
-    let mut end = InlineEnd::new(GenerationStage::new(
+    let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: 1,
             max_dispatch_per_pass: 1,
             num_threads: 1,
         },
         all_rows(&ctx.y_sections),
-    ));
-    end.receive(GenerationInput::Context(Box::new(ctx)));
-    let col = ColumnPos::new(0, 0);
-    end.receive(view_want(col));
-    assert_eq!(end.step().count(), 0, "no column is generated yet");
-    assert!(
-        end.stage().is_in_flight(col),
-        "the fill of the column started"
     );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(ctx)));
+    let col = ColumnPos::new(0, 0);
+    stage.receive(view_want(col));
+    assert_eq!(
+        end.step(&mut stage).count(),
+        0,
+        "no column is generated yet"
+    );
+    assert!(stage.is_in_flight(col), "the fill of the column started");
 
-    end.receive(GenerationInput::Views(vec![ChunkTrackingView {
+    stage.receive(GenerationInput::Views(vec![ChunkTrackingView {
         center: mcrs_voxel::SectionPos::new(100, 0, 100),
         distance: 2,
         vert_distance: 8,
         min_section_y: i32::MIN,
         max_section_y: i32::MAX,
     }]));
-    while !end.stage().in_flight.is_empty() {
-        end.wait();
-        let _ = end.step().count();
+    while !stage.in_flight.is_empty() {
+        end.wait(&mut stage);
+        let _ = end.step(&mut stage).count();
     }
     assert_eq!(
-        end.stage().store.stage(col),
+        stage.store.stage(col),
         None,
         "the fill of a column that left every view is not staged"
     );
@@ -840,15 +848,16 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
     let ctx = fill_context(Consumer::ModernOre).ctx;
     assert!(ctx.rungs() > 0, "the neighbours of the column feed it");
     for centers in [[0, 1_000], [1_000, 2_000]] {
-        let mut end = InlineEnd::new(GenerationStage::new(
+        let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 1,
                 max_dispatch_per_pass: 1,
                 num_threads: 1,
             },
             all_rows(&ctx.y_sections),
-        ));
-        end.receive(GenerationInput::Context(Box::new(ctx.clone())));
+        );
+        let mut end = InlineEnd::new();
+        stage.receive(GenerationInput::Context(Box::new(ctx.clone())));
         let col = ColumnPos::new(0, 0);
         let view = |center: i32| ChunkTrackingView {
             center: mcrs_voxel::SectionPos::new(center, 0, center),
@@ -857,18 +866,18 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
             min_section_y: i32::MIN,
             max_section_y: i32::MAX,
         };
-        end.receive(view_want(col));
-        end.receive(GenerationInput::Want {
+        stage.receive(view_want(col));
+        stage.receive(GenerationInput::Want {
             column: col,
             pin: GenerationPin::Ticket,
         });
-        let reach = end.stage().fill_reach();
+        let reach = stage.fill_reach();
         let mut staged: BTreeMap<ColumnPos, Stage> = BTreeMap::new();
         let mut generated = false;
         for step in 0..2_000 {
             let center = centers[step % 2];
-            end.receive(GenerationInput::Views(vec![view(center)]));
-            for answer in end.step() {
+            stage.receive(GenerationInput::Views(vec![view(center)]));
+            for answer in end.step(&mut stage) {
                 assert_eq!(
                     answer.column, col,
                     "{centers:?}: only the pinned column is wanted"
@@ -884,7 +893,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
                 break;
             }
             for neighbour in col.square(reach) {
-                let now = end.stage().store.stage(neighbour);
+                let now = stage.store.stage(neighbour);
                 if let Some(&before) = staged.get(&neighbour) {
                     assert!(
                         now.is_some_and(|now| now >= before),
@@ -895,7 +904,7 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
                     staged.insert(neighbour, now);
                 }
             }
-            end.wait();
+            end.wait(&mut stage);
         }
         assert!(
             generated,
@@ -914,33 +923,36 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
     for mut ctx in [alone, laddered] {
         let rungs = ctx.rungs();
         ctx.terrain = None;
-        let mut end = InlineEnd::new(GenerationStage::new(
+        let mut stage = GenerationStage::new(
             SchedulerConfig {
                 max_in_flight: 1,
                 max_dispatch_per_pass: 1,
                 num_threads: 1,
             },
             all_rows(&ctx.y_sections),
-        ));
-        end.receive(GenerationInput::Context(Box::new(ctx)));
+        );
+        let mut end = InlineEnd::new();
+        stage.receive(GenerationInput::Context(Box::new(ctx)));
         let col = ColumnPos::new(0, 0);
         for ask in 0..2 {
-            end.receive(view_want(col));
+            stage.receive(view_want(col));
             let mut answers = Vec::new();
             for _ in 0..1_000 {
-                answers.extend(end.step().filter_map(|answer| match answer.outcome {
-                    GenerationOutcome::Failed => Some(answer.column),
-                    _ => None,
-                }));
+                answers.extend(
+                    end.step(&mut stage)
+                        .filter_map(|answer| match answer.outcome {
+                            GenerationOutcome::Failed => Some(answer.column),
+                            _ => None,
+                        }),
+                );
                 assert!(
-                    rungs == 0 || !end.stage().is_in_flight(col),
+                    rungs == 0 || !stage.is_in_flight(col),
                     "a neighbour fails before the column itself fills"
                 );
-                if !end.wait() && !end.stage().has_work() {
+                if !end.wait(&mut stage) && !stage.has_work() {
                     break;
                 }
             }
-            let stage = end.stage();
             assert_eq!(answers, [col], "{rungs} rungs, ask {ask}");
             assert!(
                 stage.priority_index.is_empty(),
@@ -956,18 +968,19 @@ fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
 fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
     let ctx = fill_context(Consumer::ModernOre).ctx;
     assert!(ctx.rungs() > 0, "the neighbours of the column feed it");
-    let mut end = InlineEnd::new(GenerationStage::new(
+    let mut stage = GenerationStage::new(
         SchedulerConfig {
             max_in_flight: 1,
             max_dispatch_per_pass: 1,
             num_threads: 1,
         },
         all_rows(&ctx.y_sections),
-    ));
-    end.receive(GenerationInput::Context(Box::new(ctx)));
+    );
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(ctx)));
     let wanted = [ColumnPos::new(0, 0), ColumnPos::new(1, 0)];
     for col in wanted {
-        end.receive(view_want(col));
+        stage.receive(view_want(col));
     }
     let released = |stage: &GenerationStage, col: ColumnPos| {
         !stage.is_in_flight(col)
@@ -985,19 +998,18 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
     let mut failed = None;
     let mut answered = Vec::new();
     for step in 0..2_000 {
-        answered.extend(end.step().map(|answer| answer.column));
-        if failed.is_none() {
-            let stage = end.stage();
-            if let Some(col) = wanted.into_iter().find(|&col| released(stage, col)) {
-                end.stage_mut().fail(col);
-                failed = Some(col);
-            }
+        answered.extend(end.step(&mut stage).map(|answer| answer.column));
+        if failed.is_none()
+            && let Some(col) = wanted.into_iter().find(|&col| released(&stage, col))
+        {
+            stage.fail(col);
+            failed = Some(col);
         }
         if failed.is_some_and(|col| answered.contains(&col)) {
             break;
         }
         assert!(
-            end.wait() || end.stage().has_work(),
+            end.wait(&mut stage) || stage.has_work(),
             "step {step}: the stage went idle with {failed:?} unanswered"
         );
     }
@@ -1224,25 +1236,22 @@ fn generated_monument_column() -> (Dimension, GenerationAnswer) {
 #[test]
 fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_structures() {
     let dim = fill_context(MONUMENT);
-    let mut end = InlineEnd::new(GenerationStage::new(
-        SchedulerConfig::default(),
-        all_rows(&dim.ctx.y_sections),
-    ));
-    end.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    let mut stage = GenerationStage::new(SchedulerConfig::default(), all_rows(&dim.ctx.y_sections));
+    let mut end = InlineEnd::new();
+    stage.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
     let column = dim.centre;
     let mut structures = Vec::new();
     for _ in 0..2 {
-        end.receive(view_want(column));
+        stage.receive(view_want(column));
         let mut answered = None;
         for _ in 0..10_000 {
-            answered = end.step().find(|answer| answer.column == column);
-            if answered.is_some() || !end.wait() {
+            answered = end.step(&mut stage).find(|answer| answer.column == column);
+            if answered.is_some() || !end.wait(&mut stage) {
                 break;
             }
         }
         let answer = answered.expect("the column was answered");
         structures.push(stored(answer).expect("the column was stored").structures);
-        let stage = end.stage_mut();
         let ctx = stage.ctx.clone().expect("the context arrived");
         let inputs = ctx.plan_inputs().expect("the dimension plans its columns");
         stage.planner.retain(&inputs, [], 0);

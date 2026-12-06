@@ -8,78 +8,68 @@ use crate::tasks::Tasks;
 use crate::waited::Waited;
 
 pub struct InlineEnd<S: Stage> {
-    stage: S,
     tasks: Tasks<S::TaskOutput>,
     outputs: Vec<S::Output>,
 }
 
+impl<S: Stage> Default for InlineEnd<S> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<S: Stage> InlineEnd<S> {
     #[must_use]
-    pub fn new(stage: S) -> Self {
+    pub fn new() -> Self {
         Self {
-            stage,
             tasks: Tasks::new(),
             outputs: Vec::new(),
         }
     }
 
-    #[must_use]
-    pub fn stage(&self) -> &S {
-        &self.stage
-    }
-
-    pub fn stage_mut(&mut self) -> &mut S {
-        &mut self.stage
-    }
-
-    pub fn receive(&mut self, input: S::Input) {
-        self.stage.receive(input);
-    }
-
-    pub fn step(&mut self) -> Drain<'_, S::Output> {
+    pub fn step(&mut self, stage: &mut S) -> Drain<'_, S::Output> {
         while let Some(outcome) = self.tasks.try_take() {
-            self.stage.finish(outcome);
+            stage.finish(outcome);
         }
-        self.stage
-            .step(&mut Step::new(&mut self.outputs, &mut self.tasks));
+        stage.step(&mut Step::new(&mut self.outputs, &mut self.tasks));
         self.outputs.drain(..)
     }
 
-    pub fn wait(&mut self) -> bool {
+    pub fn wait(&mut self, stage: &mut S) -> bool {
         let Some(outcome) = self.tasks.wait() else {
             return false;
         };
-        self.stage.finish(outcome);
+        stage.finish(outcome);
         true
     }
 
-    pub(crate) fn run(&mut self, held: &mut VecDeque<S::Output>) {
+    pub(crate) fn run(&mut self, stage: &mut S, held: &mut VecDeque<S::Output>) {
         loop {
-            held.extend(self.step());
-            if self.stage.has_work() {
+            held.extend(self.step(stage));
+            if stage.has_work() {
                 continue;
             }
-            if self.stage.is_idle() {
+            if stage.is_idle() {
                 return;
             }
-            if !self.wait() {
+            if !self.wait(stage) {
                 return;
             }
         }
     }
 
-    pub(crate) fn wait_for(&mut self, inputs: &Receiver<S::Input>) -> Option<S::Input> {
+    pub(crate) fn wait_for(
+        &mut self,
+        stage: &mut S,
+        inputs: &Receiver<S::Input>,
+    ) -> Option<S::Input> {
         match self.tasks.select(inputs) {
             Waited::Input(input) => Some(input),
             Waited::Outcome(outcome) => {
-                self.stage.finish(outcome);
+                stage.finish(outcome);
                 None
             }
             Waited::Closed => None,
         }
-    }
-
-    pub(crate) fn is_idle(&self) -> bool {
-        self.stage.is_idle()
     }
 }
