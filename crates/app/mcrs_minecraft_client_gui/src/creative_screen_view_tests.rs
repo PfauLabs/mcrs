@@ -160,6 +160,7 @@ pub(crate) fn creative_app() -> App {
             width: 427,
             height: 240,
             scale: 1,
+            framebuffer: UVec2::new(427, 240),
         })
         .insert_resource(GuiPointer::default())
         .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())

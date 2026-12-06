@@ -82,6 +82,7 @@ mod tests {
             width: 427,
             height: 240,
             scale: 1,
+            framebuffer: UVec2::new(427, 240),
         })
         .add_plugins((ItemPlugin::default(), PlayerHoldersPlugin))
         .add_systems(Update, place_container_figure);

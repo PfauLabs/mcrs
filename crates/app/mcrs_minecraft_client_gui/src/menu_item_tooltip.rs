@@ -401,6 +401,7 @@ mod tests {
                 width: GUI.width,
                 height: GUI.height,
                 scale: 1,
+                framebuffer: UVec2::new(GUI.width.unsigned_abs(), GUI.height.unsigned_abs()),
             })
             .insert_resource(GuiPointer::default())
             .init_resource::<Time<Real>>()

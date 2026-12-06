@@ -339,6 +339,7 @@ mod tests {
                 width: case.width,
                 height: case.height,
                 scale: 1,
+                framebuffer: UVec2::new(case.width.unsigned_abs(), case.height.unsigned_abs()),
             };
             let mut quads = Vec::new();
             match case.bar {

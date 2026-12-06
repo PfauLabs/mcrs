@@ -294,6 +294,7 @@ mod tests {
                 width: GUI.width,
                 height: GUI.height,
                 scale: 1,
+                framebuffer: UVec2::new(GUI.width.unsigned_abs(), GUI.height.unsigned_abs()),
             })
             .insert_resource(GuiPointer::default())
             .init_resource::<ClientOptions>()
@@ -479,6 +480,10 @@ mod tests {
                 .unwrap()
                 .resolution
                 .set_physical_resolution(width, height);
+            app.world_mut()
+                .resource_mut::<GuiSize>()
+                .map_unchanged(|size| &mut size.framebuffer)
+                .set_if_neq(UVec2::new(width, height));
         }
 
         fn gui_scale(app: &App) -> (u32, String) {
@@ -674,12 +679,14 @@ mod tests {
             );
 
             resize_window(&mut app, 1920, 1080);
+            let framebuffer = app.world().resource::<GuiSize>().framebuffer;
             app.world_mut()
                 .resource_mut::<GuiSize>()
                 .set_if_neq(GuiSize {
                     width: GUI.width,
                     height: 150,
                     scale: 1,
+                    framebuffer,
                 });
             let list_offset = |app: &App| {
                 let menu = shown_menu(app.world()).unwrap();
@@ -696,6 +703,23 @@ mod tests {
             hold_key(&mut app, KeyCode::ShiftLeft, Key::Shift);
             click(&mut app, 100, 85);
             assert_eq!(gui_scale(&app), (3, "GUI Scale: 3".to_owned()));
+        }
+
+        #[test]
+        fn a_framebuffer_that_lowers_the_auto_scale_caps_the_shown_gui_scale() {
+            let mut app = game_app();
+            app.world_mut().resource_mut::<ClientOptions>().gui_scale = 3;
+            open_sub_screen(&mut app, &[VIDEO_BUTTON]);
+            fn shown_choice(app: &App) -> Option<WidgetValue<'_>> {
+                shown_menu(app.world())
+                    .unwrap()
+                    .widgets
+                    .value(video_settings_screen::GUI_SCALE)
+            }
+            assert_eq!(shown_choice(&app), Some(WidgetValue::Choice(3)));
+            resize_window(&mut app, 959, 720);
+            app.update();
+            assert_eq!(shown_choice(&app), Some(WidgetValue::Choice(2)));
         }
 
         #[test]
@@ -718,12 +742,14 @@ mod tests {
             let mut app = game_app();
             open_sub_screen(&mut app, &[VIDEO_BUTTON]);
             click(&mut app, 100, 85);
+            let framebuffer = app.world().resource::<GuiSize>().framebuffer;
             app.world_mut()
                 .resource_mut::<GuiSize>()
                 .set_if_neq(GuiSize {
                     width: 854,
                     height: 480,
                     scale: 1,
+                    framebuffer,
                 });
             app.update();
             let menu = shown_menu(app.world()).unwrap();

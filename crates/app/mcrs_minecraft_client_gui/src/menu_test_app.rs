@@ -88,6 +88,7 @@ pub(crate) fn game_app() -> App {
         width: GUI.width,
         height: GUI.height,
         scale: 1,
+        framebuffer: UVec2::new(1280, 720),
     })
     .insert_resource(GuiPointer::default())
     .insert_resource(ClientLanguage::load(ResourceSet::corpus().files()).unwrap())

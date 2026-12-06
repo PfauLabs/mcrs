@@ -224,7 +224,7 @@ mod tests {
     use crate::corpus_language::corpus_language;
     use crate::menu_test_app::ATLAS;
     use bevy::app::App;
-    use bevy::math::Vec2;
+    use bevy::math::{UVec2, Vec2};
     use mcrs_minecraft_engine_inventory_menu::MenuParts;
     use mcrs_minecraft_engine_inventory_menu::MenuTitle;
     use mcrs_minecraft_engine_inventory_menu::Menus;
@@ -269,6 +269,7 @@ mod tests {
         width: 427,
         height: 240,
         scale: 2,
+        framebuffer: UVec2::new(854, 480),
     };
 
     static ICON: LazyLock<SlotIcon> = LazyLock::new(|| {

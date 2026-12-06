@@ -8,6 +8,7 @@ pub struct GuiSize {
     pub width: i32,
     pub height: i32,
     pub scale: u32,
+    pub framebuffer: UVec2,
 }
 
 impl GuiSize {
@@ -22,6 +23,7 @@ impl GuiSize {
             width: framebuffer.x.div_ceil(scale) as i32,
             height: framebuffer.y.div_ceil(scale) as i32,
             scale,
+            framebuffer,
         }
     }
 }
@@ -52,7 +54,8 @@ mod tests {
             GuiSize {
                 width: 428,
                 height: 240,
-                scale: 2
+                scale: 2,
+                framebuffer: UVec2::new(855, 480),
             }
         );
         assert_eq!(GuiSize::auto_scale(UVec2::new(854, 480)), 2);
@@ -64,8 +67,14 @@ mod tests {
             GuiSize {
                 width: 427,
                 height: 240,
-                scale: 2
+                scale: 2,
+                framebuffer: UVec2::new(854, 480),
             }
+        );
+        assert_ne!(
+            GuiSize::of(UVec2::new(960, 720), 2),
+            GuiSize::of(UVec2::new(959, 720), 2),
+            "the same GUI extent and scale over a framebuffer that lowers the auto scale"
         );
     }
 }

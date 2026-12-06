@@ -37,6 +37,7 @@ impl Plugin for OptionsPlugin {
                 .run_if(any_match_filter::<(With<VideoSettingsScreen>, With<TopScreen>)>)
                 .in_set(MenuOptionsSystems)
                 .after(InputSystems)
+                .after(GuiPointerSystems)
                 .before(MenuInputSystems),
         )
         .add_systems(

@@ -95,6 +95,7 @@ mod tests {
 
     use bevy::app::App;
     use bevy::prelude::DetectChanges;
+    use bevy::prelude::UVec2;
     use bevy::prelude::World;
     use bevy::prelude::{ButtonInput, KeyCode};
     use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuParts, Menus};
@@ -266,6 +267,10 @@ mod tests {
                 width: gui_test_assets::GUI.width,
                 height: gui_test_assets::GUI.height,
                 scale: 1,
+                framebuffer: UVec2::new(
+                    gui_test_assets::GUI.width.unsigned_abs(),
+                    gui_test_assets::GUI.height.unsigned_abs(),
+                ),
             })
             .insert_resource(GuiPointer::new(bevy::math::DVec2::ZERO))
             .init_resource::<ButtonInput<KeyCode>>()

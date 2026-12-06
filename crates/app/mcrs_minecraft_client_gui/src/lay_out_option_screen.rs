@@ -48,7 +48,10 @@ impl OptionSource<'_, '_> {
     }
 
     fn rearranges(&self, menu: &Menu, extent: GuiExtent) -> bool {
-        menu.widgets.screen() != extent || self.options.is_changed() || self.language.is_changed()
+        menu.widgets.screen() != extent
+            || self.size.is_changed()
+            || self.options.is_changed()
+            || self.language.is_changed()
     }
 }
 

@@ -191,6 +191,7 @@ mod tests {
         use super::*;
         use crate::menu_draw::draw_menu;
         use crate::menu_test_app::ATLAS;
+        use bevy::math::UVec2;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
         use mcrs_minecraft_gui_scene::GuiSize;
 
@@ -198,6 +199,7 @@ mod tests {
             width: 427,
             height: 240,
             scale: 2,
+            framebuffer: UVec2::new(854, 480),
         };
         const LIST: WidgetId = WidgetId(1);
 

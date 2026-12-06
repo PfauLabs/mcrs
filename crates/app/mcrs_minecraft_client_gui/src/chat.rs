@@ -526,6 +526,7 @@ mod tests {
                     width: 400,
                     height: 240,
                     scale: 1,
+                    framebuffer: UVec2::new(400, 240),
                 })
                 .insert_resource(GuiTick(1))
                 .insert_resource(chat)
@@ -564,6 +565,7 @@ mod tests {
                 width: 400,
                 height: 240,
                 scale: 2,
+                framebuffer: UVec2::new(800, 480),
             };
             let mut out = Vec::new();
             chat_lines(

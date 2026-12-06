@@ -177,6 +177,7 @@ mod tests {
         width: 320,
         height: 240,
         scale: 2,
+        framebuffer: UVec2::new(640, 480),
     };
 
     fn menu(widget: Widget, mouse: GuiPoint) -> Menu {

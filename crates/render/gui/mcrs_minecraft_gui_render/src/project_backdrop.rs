@@ -133,6 +133,7 @@ mod tests {
         width: 427,
         height: 240,
         scale: 1,
+        framebuffer: UVec2::new(427, 240),
     };
 
     fn backdrop_app(world: WorldShown) -> App {

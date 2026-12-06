@@ -402,6 +402,7 @@ mod tests {
                 width: 480,
                 height: 270,
                 scale: 1,
+                framebuffer: UVec2::new(480, 270),
             })
             .insert_resource(GuiTick(0))
             .init_resource::<Time<Real>>();
@@ -680,6 +681,7 @@ mod tests {
             width,
             height,
             scale: 1,
+            framebuffer: UVec2::new(width.unsigned_abs(), height.unsigned_abs()),
         };
         let mut quads = Vec::new();
         push_crosshair(size, indicator, &mut quads);

@@ -64,6 +64,7 @@ mod tests {
                 width: GUI.width,
                 height: 400,
                 scale: 1,
+                framebuffer: UVec2::new(GUI.width.unsigned_abs(), 400),
             });
         click(&mut app, 220, 205);
         assert_eq!(app.should_exit(), Some(AppExit::Success));
