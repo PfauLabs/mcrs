@@ -967,8 +967,7 @@ impl ColumnRegion<'_> {
         let mut run = program.run(std::mem::take(pool));
         for step in steps {
             if let Some(index) = &ctx.structures {
-                let frozen = &index.tables().frozen;
-                place_structures(frozen, program, &mut run, region, starts, step, clip, seed);
+                place_structures(index, program, &mut run, region, starts, step, clip, seed);
             }
             decorate(
                 &present,

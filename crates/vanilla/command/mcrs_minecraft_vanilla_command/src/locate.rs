@@ -147,8 +147,7 @@ fn structure(
 ) -> Result<(Text, i32), CommandFailure> {
     let invalid = || not_found("commands.locate.structure.invalid", value);
     let index = fill.and_then(|fill| fill.structures.as_deref());
-    let frozen = index.map(|index| &index.tables().frozen);
-    let id_of = |name: &ResourceLocationBuf| frozen?.structure_ids.get(name).copied();
+    let id_of = |name: &ResourceLocationBuf| index?.structure_named(name);
     let lookup = context.lookup().registry_lookup();
     let structures: Vec<StructureId> = lookup
         .ids(STRUCTURE.location(), value)
@@ -157,15 +156,14 @@ fn structure(
         .iter()
         .filter_map(|&id| id_of(lookup.name(STRUCTURE.location(), id)?))
         .collect();
-    let (Some(index), Some(frozen)) = (index, frozen) else {
+    let Some(index) = index else {
         return Err(not_found("commands.locate.structure.not_found", value));
     };
     let (at, structure) = index
         .locate(origin, &structures)
         .ok_or_else(|| not_found("commands.locate.structure.not_found", value))?;
-    let entry = frozen
-        .structures
-        .get(usize::from(structure.0))
+    let entry = index
+        .structure(structure)
         .map_or_else(String::new, |structure| structure.id.to_string());
     Ok(found(
         "commands.locate.structure.success",

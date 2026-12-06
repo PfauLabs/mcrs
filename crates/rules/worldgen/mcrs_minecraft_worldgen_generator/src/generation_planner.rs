@@ -32,8 +32,7 @@ pub struct PlanInputs<'a> {
 
 impl PlanInputs<'_> {
     fn structures(&self) -> Option<&StructureIndex> {
-        self.structures
-            .filter(|index| !index.tables().live.is_empty())
+        self.structures.filter(|index| index.has_live_sets())
     }
 }
 

@@ -17,7 +17,6 @@ use mcrs_minecraft_worldgen_generator::staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore,
 };
 use mcrs_minecraft_worldgen_generator::task::ColumnSource;
-use mcrs_minecraft_worldgen_structure::piece::PieceContext;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::collections::BTreeSet;
@@ -609,10 +608,9 @@ fn structures_for(
         );
         return ChunkStructures::default();
     };
-    let frozen = &index.tables().frozen;
     let mut structures = ChunkStructures::default();
     for (start_column, start) in starts {
-        let Some(structure) = frozen.structure(start.structure) else {
+        let Some(structure) = index.structure(start.structure) else {
             continue;
         };
         let id = structure.id.clone();
@@ -624,10 +622,7 @@ fn structures_for(
         if start_column != column {
             continue;
         }
-        let context = PieceContext {
-            frozen,
-            structure: start.structure,
-        };
+        let context = index.piece_context(start.structure);
         let pieces = start
             .pieces
             .iter()

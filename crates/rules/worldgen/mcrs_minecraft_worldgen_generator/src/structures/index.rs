@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::BoundingBox;
-use mcrs_minecraft_resource::{Id, ResourceKey};
+use mcrs_minecraft_resource::{Id, ResourceKey, ResourceLocationBuf};
 use mcrs_voxel::{BlockPos, ColumnPos};
 use std::collections::HashMap;
 use std::ops::Range;
@@ -37,9 +37,11 @@ use crate::stages::extent;
 use crate::{HeightProbe, base_column, base_height, first_free_kind, heightmap_kind};
 use mcrs_minecraft_biome::{Biome, DecorationStep};
 use mcrs_minecraft_heightmap::HeightmapPredicates;
-use mcrs_minecraft_worldgen_structure::frozen::{DimensionStructureTables, SetId, StructureId};
+use mcrs_minecraft_worldgen_structure::frozen::{
+    DimensionStructureTables, FrozenStructure, FrozenStructures, SetId, StructureId,
+};
 use mcrs_minecraft_worldgen_structure::locate::{LocatePlacement, MAX_SEARCH_RADIUS, locate};
-use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, Start};
+use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, PieceContext, Start};
 use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, Site, SiteWorld, layout, site};
 
 #[derive(Clone)]
@@ -264,8 +266,31 @@ impl StructureIndex {
         }
     }
 
-    pub fn tables(&self) -> &DimensionStructureTables {
-        &self.tables
+    #[must_use]
+    pub fn has_live_sets(&self) -> bool {
+        !self.tables.live.is_empty()
+    }
+
+    #[must_use]
+    pub fn structure(&self, id: StructureId) -> Option<&FrozenStructure> {
+        self.tables.frozen.structure(id)
+    }
+
+    #[must_use]
+    pub fn structure_named(&self, name: &ResourceLocationBuf) -> Option<StructureId> {
+        self.tables.frozen.structure_ids.get(name).copied()
+    }
+
+    #[must_use]
+    pub fn piece_context(&self, structure: StructureId) -> PieceContext<'_> {
+        PieceContext {
+            frozen: &self.tables.frozen,
+            structure,
+        }
+    }
+
+    pub(super) fn frozen(&self) -> &FrozenStructures {
+        &self.tables.frozen
     }
 
     pub fn rings(&self, set: SetId) -> Option<&[ColumnPos]> {
