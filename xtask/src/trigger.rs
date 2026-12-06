@@ -1,6 +1,7 @@
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Check {
     Comments,
+    RegistryModel,
     Parity,
     Fmt,
     Clippy,
@@ -21,6 +22,7 @@ impl Check {
     pub const fn name(self) -> &'static str {
         match self {
             Check::Comments => "comments",
+            Check::RegistryModel => "registry-model",
             Check::Parity => "parity",
             Check::Fmt => "fmt",
             Check::Clippy => "clippy",
@@ -52,7 +54,7 @@ impl Check {
 
     #[cfg(test)]
     pub const fn is_git_only(self) -> bool {
-        matches!(self, Check::Comments | Check::Parity)
+        matches!(self, Check::Comments | Check::RegistryModel | Check::Parity)
     }
 }
 
@@ -100,7 +102,7 @@ impl Trigger {
         match self {
             Trigger::Edit => "after a file is written: formatting of the changed files",
             Trigger::Commit => {
-                "before a commit: no comments outside examples, fixture parity, formatting"
+                "before a commit: no comments outside examples, no registry identity written by hand, fixture parity, formatting"
             }
             Trigger::Push => {
                 "before a push: the commit checks and the ECS lints of the workspace; ci runs clippy, the tests and the builds"
@@ -148,13 +150,22 @@ impl Trigger {
 pub const fn checks(trigger: Trigger) -> &'static [Check] {
     use Check::{
         Clippy, Comments, CrateMap, Debt, EcsLint, ExampleDependencies, Fmt, Keys,
-        LayerDependencies, Layers, NoBevy, NoStd, Parity, Test, Wasm32,
+        LayerDependencies, Layers, NoBevy, NoStd, Parity, RegistryModel, Test, Wasm32,
     };
     match trigger {
         Trigger::Edit => &[Fmt],
-        Trigger::Commit => &[Comments, Parity, Fmt],
-        Trigger::Push => &[Comments, Parity, Fmt, EcsLint],
-        Trigger::Lint => &[Comments, Parity, Fmt, Keys, CrateMap, EcsLint, Debt],
+        Trigger::Commit => &[Comments, RegistryModel, Parity, Fmt],
+        Trigger::Push => &[Comments, RegistryModel, Parity, Fmt, EcsLint],
+        Trigger::Lint => &[
+            Comments,
+            RegistryModel,
+            Parity,
+            Fmt,
+            Keys,
+            CrateMap,
+            EcsLint,
+            Debt,
+        ],
         Trigger::Clippy => &[Clippy],
         Trigger::Test | Trigger::Full | Trigger::Gpu => &[Test],
         Trigger::Portability => &[

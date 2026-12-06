@@ -1,5 +1,8 @@
 use crate::scope::{self, Head};
+use crate::source;
 use std::path::Path;
+use syn::visit::{self, Visit};
+use syn::{Attribute, Item, ItemFn, ItemImpl, ItemMod};
 
 pub(crate) const MARKED: [&str; 3] = [
     "crates/**/src/*_keys.rs",
@@ -138,6 +141,126 @@ pub(crate) fn check(
         "{} marked files; regenerating the key sources changed nothing",
         marked.count
     ))
+}
+
+const TEST_DIRECTORIES: [&str; 2] = ["tests", "benches"];
+
+pub(crate) enum Selection<'a> {
+    Every,
+    Changed(&'a [String]),
+}
+
+fn is_test_path(path: &str) -> bool {
+    path.split('/')
+        .any(|segment| TEST_DIRECTORIES.contains(&segment))
+}
+
+fn is_cfg_test(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("cfg")
+            && attr.meta.require_list().is_ok_and(|list| {
+                list.tokens
+                    .clone()
+                    .into_iter()
+                    .any(|t| t.to_string() == "test")
+            })
+    })
+}
+
+fn is_registered(item: &ItemImpl) -> bool {
+    item.trait_
+        .as_ref()
+        .and_then(|(_, path, _)| path.segments.last())
+        .is_some_and(|segment| segment.ident == "Registered")
+}
+
+#[derive(Default)]
+struct Impls(Vec<usize>);
+
+impl<'ast> Visit<'ast> for Impls {
+    fn visit_item_mod(&mut self, item: &'ast ItemMod) {
+        if !is_cfg_test(&item.attrs) {
+            visit::visit_item_mod(self, item);
+        }
+    }
+
+    fn visit_item_fn(&mut self, item: &'ast ItemFn) {
+        if !is_cfg_test(&item.attrs) {
+            visit::visit_item_fn(self, item);
+        }
+    }
+
+    fn visit_item_impl(&mut self, item: &'ast ItemImpl) {
+        if is_cfg_test(&item.attrs) {
+            return;
+        }
+        if is_registered(item) {
+            self.0.push(source::line(item.impl_token.span));
+        }
+        visit::visit_item_impl(self, item);
+    }
+}
+
+fn defines_static_registry(file: &syn::File) -> bool {
+    file.items.iter().any(|item| {
+        matches!(item, Item::Macro(item) if item.mac.path.segments.last()
+            .is_some_and(|segment| segment.ident == "static_registry"))
+    })
+}
+
+fn hand_written_impls(path: &str, text: &str) -> Result<Vec<usize>, String> {
+    if is_marked(path) || is_test_path(path) || !text.contains("Registered") {
+        return Ok(Vec::new());
+    }
+    let file = source::parse(path, text)?;
+    if defines_static_registry(&file) {
+        return Ok(Vec::new());
+    }
+    let mut impls = Impls::default();
+    impls.visit_file(&file);
+    Ok(impls.0)
+}
+
+fn registry_model_paths(
+    repo: &Path,
+    head: &Head,
+    selection: &Selection,
+) -> Result<Vec<String>, String> {
+    let mut rust = source::rust_files(repo, head)?;
+    if let Selection::Changed(changed) = selection {
+        rust.retain(|path| changed.contains(path));
+    }
+    Ok(rust)
+}
+
+pub(crate) fn check_registry_model(
+    repo: &Path,
+    head: &Head,
+    selection: &Selection,
+) -> Result<String, String> {
+    let paths = registry_model_paths(repo, head, selection)?;
+    let files = source::read_files(repo, head, &paths)?;
+    let mut found = Vec::new();
+    for (path, text) in &files {
+        for line in hand_written_impls(path, text)? {
+            found.push(format!("{path}:{line}: impl Registered written by hand"));
+        }
+    }
+    if found.is_empty() {
+        return Ok(format!(
+            "{} files; no registry identity written by hand",
+            files.len()
+        ));
+    }
+    found.insert(
+        0,
+        "these files implement Registered, and the key generator did not write them:".to_owned(),
+    );
+    found.push(
+        "fix: give the registry a Marker row in tools/mcrs_minecraft_update/src/owners.rs, run cargo run -p mcrs_minecraft_update -- keys, and implement RegistryValue for the value type"
+            .to_owned(),
+    );
+    Err(found.join("\n"))
 }
 
 #[cfg(test)]
@@ -315,6 +438,41 @@ mod tests {
             };
             assert_eq!(verdict, row.passes, "{}: {text}", row.name);
             assert!(text.contains(row.fragment), "{}: {text}", row.name);
+        }
+    }
+
+    const GENERATED: &str = "crates/data/x/mcrs_minecraft_x/src/registry_keys.rs";
+    const WRITTEN: &str = "crates/data/x/mcrs_minecraft_x/src/thing.rs";
+    const IMPL: &str =
+        "impl Registered for Thing {\n    const REGISTRY: RegistryKey<Self> = KEY;\n}\n";
+
+    fn found(path: &str, text: &str) -> Vec<usize> {
+        hand_written_impls(path, text).unwrap()
+    }
+
+    #[test]
+    fn an_impl_is_rejected_outside_a_generated_file_and_test_code() {
+        let in_test_module = format!("#[cfg(test)]\nmod tests {{\n{IMPL}}}\n");
+        let in_test_function = format!("#[cfg(test)]\nfn fixture() {{\n{IMPL}}}\n");
+        let with_registry = format!("static_registry! {{\n    pub enum Thing;\n}}\n{IMPL}");
+        let by_path = "impl mcrs_minecraft_resource::Registered for Thing {}\n".to_owned();
+        let rows = [
+            (WRITTEN, IMPL.to_owned(), vec![1]),
+            (WRITTEN, by_path, vec![1]),
+            (WRITTEN, format!("fn a() {{}}\n{IMPL}"), vec![2]),
+            (GENERATED, IMPL.to_owned(), vec![]),
+            ("crates/x/tests/it/support.rs", IMPL.to_owned(), vec![]),
+            (WRITTEN, in_test_module, vec![]),
+            (WRITTEN, in_test_function, vec![]),
+            (WRITTEN, with_registry, vec![]),
+            (
+                WRITTEN,
+                "impl RegistryValue for Thing {}\n".to_owned(),
+                vec![],
+            ),
+        ];
+        for (path, text, expected) in rows {
+            assert_eq!(found(path, &text), expected, "{path}: {text}");
         }
     }
 }

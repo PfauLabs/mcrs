@@ -552,6 +552,7 @@ impl Context {
     pub fn run(&self, check: Check) -> Outcome {
         match check {
             Check::Comments => crate::comments::check(&self.root, &self.head),
+            Check::RegistryModel => self.registry_model(),
             Check::Parity => self.parity_check(),
             Check::Fmt => self.fmt(),
             Check::Keys => keys::check(
@@ -765,6 +766,14 @@ impl Context {
                 linked.join(", ")
             ))
         }
+    }
+
+    fn registry_model(&self) -> Outcome {
+        if self.trigger != Trigger::Commit {
+            return keys::check_registry_model(&self.root, &self.head, &keys::Selection::Every);
+        }
+        let changed = scope::changed_paths(&self.root, self.base()?, &self.head)?;
+        keys::check_registry_model(&self.root, &self.head, &keys::Selection::Changed(&changed))
     }
 
     fn parity_check(&self) -> Outcome {
