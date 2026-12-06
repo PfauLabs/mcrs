@@ -1,14 +1,10 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::bytecode::{Expression, Instr, Program, Reg};
-use crate::diagnostic::Span;
-use crate::input_range::InputRange;
-use crate::layout::{Bank, VariableSlot};
-use crate::math::{BinaryFn, EaseDirection, EaseShape, TernaryFn, UnaryFn};
+use mcrs_molang::math::{BinaryFn, EaseDirection, EaseShape, TernaryFn, UnaryFn};
+use mcrs_molang::{Bank, Expression, Instr, Program, QuerySlot, Rate, Reg, Span, VariableSlot};
+
 use crate::pure_program::{PureInput, PureInstr, PureProgram, Register};
-use crate::query::QuerySlot;
-use crate::value::Rate;
 
 const EXP_LIMIT: f32 = 88.0;
 const EXP2_LIMIT: f32 = 127.0;
@@ -476,5 +472,124 @@ fn ease_in_domain(direction: EaseDirection, shape: EaseShape, t: InputRange) -> 
             power.max <= EXP2_LIMIT
         }
         _ => true,
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InputRange {
+    pub min: f32,
+    pub max: f32,
+}
+
+impl InputRange {
+    pub const FINITE: Self = Self::new(f32::MIN, f32::MAX);
+    pub const ANY: Self = Self::new(f32::NEG_INFINITY, f32::INFINITY);
+    pub const BOOLEAN: Self = Self::new(0.0, 1.0);
+    const EMPTY: Self = Self::new(f32::INFINITY, f32::NEG_INFINITY);
+
+    #[must_use]
+    pub const fn new(min: f32, max: f32) -> Self {
+        Self { min, max }
+    }
+
+    #[must_use]
+    pub const fn point(value: f32) -> Self {
+        Self::new(value, value)
+    }
+
+    #[must_use]
+    pub fn union(self, other: Self) -> Self {
+        Self::new(self.min.min(other.min), self.max.max(other.max))
+    }
+
+    #[must_use]
+    pub fn contains(self, value: f32) -> bool {
+        self.min <= value && value <= self.max
+    }
+
+    fn monotone(self, function: impl Fn(f32) -> f32) -> Self {
+        Self::from_corners(&[function(self.min), function(self.max)])
+    }
+
+    fn from_corners(corners: &[f32]) -> Self {
+        let mut range = Self::EMPTY;
+        for corner in corners {
+            if corner.is_nan() {
+                return Self::ANY;
+            }
+            range = range.union(Self::point(*corner));
+        }
+        range
+    }
+
+    fn largest_magnitude(self) -> f32 {
+        self.min.abs().max(self.max.abs())
+    }
+
+    fn add(self, other: Self) -> Self {
+        Self::from_corners(&[self.min + other.min, self.max + other.max])
+    }
+
+    fn subtract(self, other: Self) -> Self {
+        Self::from_corners(&[self.min - other.max, self.max - other.min])
+    }
+
+    fn multiply(self, other: Self) -> Self {
+        Self::from_corners(&[
+            self.min * other.min,
+            self.min * other.max,
+            self.max * other.min,
+            self.max * other.max,
+        ])
+    }
+
+    fn divide(self, other: Self) -> Self {
+        if other.contains(0.0) {
+            return Self::ANY;
+        }
+        Self::from_corners(&[
+            self.min / other.min,
+            self.min / other.max,
+            self.max / other.min,
+            self.max / other.max,
+        ])
+    }
+
+    fn negate(self) -> Self {
+        Self::new(-self.max, -self.min)
+    }
+
+    fn abs(self) -> Self {
+        if self.min >= 0.0 {
+            self
+        } else if self.max <= 0.0 {
+            self.negate()
+        } else {
+            Self::new(0.0, self.largest_magnitude())
+        }
+    }
+
+    fn min_with(self, other: Self) -> Self {
+        Self::new(self.min.min(other.min), self.max.min(other.max))
+    }
+
+    fn max_with(self, other: Self) -> Self {
+        Self::new(self.min.max(other.min), self.max.max(other.max))
+    }
+
+    fn any_sign(self) -> Self {
+        let magnitude = self.largest_magnitude();
+        Self::new(-magnitude, magnitude)
+    }
+
+    fn remainder(self, divisor: Self) -> Self {
+        let bound = self.largest_magnitude().min(divisor.largest_magnitude());
+        if self.min >= 0.0 {
+            Self::new(0.0, bound)
+        } else if self.max <= 0.0 {
+            Self::new(-bound, 0.0)
+        } else {
+            Self::new(-bound, bound)
+        }
     }
 }

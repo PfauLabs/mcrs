@@ -1,8 +1,8 @@
 use mcrs_molang::{
-    Arguments, ChannelClass, CompileOptions, InputRange, Milestone, PureInput, QueryDeclaration,
-    QueryRegistry, QuerySlot, Rate, StateReason, UseContext, ValueType, VariableLayout,
-    compile_text,
+    Arguments, CompileOptions, Milestone, QueryDeclaration, QueryRegistry, QuerySlot, Rate,
+    UseContext, ValueType, VariableLayout, compile_text,
 };
+use mcrs_molang_gpu::{ChannelClass, InputRange, PureInput, StateReason};
 
 fn classify(text: &str) -> ChannelClass {
     let mut registry = QueryRegistry::new(UseContext::Entity);

@@ -6060,6 +6060,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_pack",
  "mcrs_molang",
+ "mcrs_molang_gpu",
  "mcrs_molang_vm",
  "naga",
  "nv-flip",
@@ -8919,20 +8920,11 @@ dependencies = [
 name = "mcrs_molang"
 version = "0.5.8"
 dependencies = [
- "anyhow",
- "bytemuck",
- "criterion",
- "futures-lite",
  "hashbrown 0.16.1",
  "libm",
- "mcrs_molang",
  "mcrs_molang_fixtures",
- "mcrs_molang_vm",
- "naga",
- "proptest",
  "serde",
  "serde_json",
- "wgpu",
 ]
 
 [[package]]
@@ -8951,6 +8943,24 @@ version = "0.5.8"
 dependencies = [
  "mcrs_molang",
  "proptest",
+]
+
+[[package]]
+name = "mcrs_molang_gpu"
+version = "0.5.8"
+dependencies = [
+ "anyhow",
+ "bytemuck",
+ "futures-lite",
+ "libm",
+ "mcrs_molang",
+ "mcrs_molang_fixtures",
+ "mcrs_molang_vm",
+ "naga",
+ "proptest",
+ "serde",
+ "serde_json",
+ "wgpu",
 ]
 
 [[package]]

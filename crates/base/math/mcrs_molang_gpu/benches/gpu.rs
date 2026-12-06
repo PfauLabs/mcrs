@@ -9,10 +9,10 @@ use wgpu::CommandEncoderDescriptor;
 use wgpu::PipelineCompilationOptions;
 
 use mcrs_molang::{
-    Arguments, ChannelClass, CompileOptions, InputRange, Milestone, PureInput, PureProgram,
-    QueryDeclaration, QueryRegistry, QueryScope, Rate, UseContext, ValueType, VariableLayout,
-    compile_text,
+    Arguments, CompileOptions, Milestone, QueryDeclaration, QueryRegistry, QueryScope, Rate,
+    UseContext, ValueType, VariableLayout, compile_text,
 };
+use mcrs_molang_gpu::{ChannelClass, InputRange, PureInput, PureProgram};
 use wgpu::{
     BindGroup, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType,
     BufferDescriptor, BufferUsages, CommandEncoder, ComputePassDescriptor,
@@ -158,7 +158,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
 }
 
 fn fast_library() -> String {
-    mcrs_molang::wgsl::LIBRARY
+    mcrs_molang_gpu::LIBRARY
         .replace(
             "fn molang_opaque(x: f32) -> f32 { return bitcast<f32>(bitcast<u32>(x) | molang_zero); }",
             "fn molang_opaque(x: f32) -> f32 { return x; }",
@@ -427,11 +427,11 @@ fn main() -> anyhow::Result<()> {
     let mut variants: Vec<(String, String)> =
         vec![("records only".to_owned(), kernel("", "", baseline_body))];
     for (name, channel) in [("walk", &walk), ("thirty nodes", &thirty)] {
-        let function = mcrs_molang::wgsl::lower(&channel.program, "channel");
+        let function = mcrs_molang_gpu::lower(&channel.program, "channel");
         let body = format!("value = channel({});", channel.arguments);
         variants.push((
             format!("{name}, bit-exact"),
-            kernel(mcrs_molang::wgsl::LIBRARY, &function, &body),
+            kernel(mcrs_molang_gpu::LIBRARY, &function, &body),
         ));
         variants.push((
             format!("{name}, no barriers"),

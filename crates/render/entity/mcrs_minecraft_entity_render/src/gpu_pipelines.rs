@@ -112,7 +112,7 @@ impl Pipelines {
             .map(|(index, definition)| {
                 let pose = definition.program.as_ref().ok().map(|program| {
                     let source = header.clone()
-                        + mcrs_molang::wgsl::LIBRARY
+                        + mcrs_molang_gpu::LIBRARY
                         + &program.wgsl
                         + &POSE
                             .replace("#{PALETTE}", &definition.palette.len().max(1).to_string())
@@ -710,7 +710,7 @@ mod tests {
         for (index, definition) in library.definitions.iter().enumerate() {
             let program = definition.program.as_ref().unwrap();
             let pose = header.clone()
-                + mcrs_molang::wgsl::LIBRARY
+                + mcrs_molang_gpu::LIBRARY
                 + &program.wgsl
                 + &POSE
                     .replace("#{PALETTE}", &definition.palette.len().max(1).to_string())

@@ -1,4 +1,4 @@
-use mcrs_molang::{PureInstr, PureProgram, Register};
+use mcrs_molang_gpu::{PureInstr, PureProgram, Register};
 
 mod gpu_math;
 

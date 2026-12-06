@@ -39,7 +39,8 @@ mcrs_minecraft_resource_pack.workspace = true
 mcrs_minecraft_entity_model.workspace = true
 mcrs_minecraft_pack_file.workspace = true
 mcrs_minecraft_render_controller.workspace = true
-mcrs_molang = { workspace = true, features = ["wgsl"] }
+mcrs_molang.workspace = true
+mcrs_molang_gpu.workspace = true
 mcrs_molang_vm.workspace = true
 serde.workspace = true
 serde_json.workspace = true

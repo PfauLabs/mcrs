@@ -1,7 +1,8 @@
 use mcrs_molang::{
-    Arguments, ChannelClass, CompileOptions, InputRange, Milestone, PureProgram, QueryDeclaration,
-    QueryRegistry, Rate, UseContext, ValueType, VariableLayout, compile_text,
+    Arguments, CompileOptions, Milestone, QueryDeclaration, QueryRegistry, Rate, UseContext,
+    ValueType, VariableLayout, compile_text,
 };
+use mcrs_molang_gpu::{ChannelClass, InputRange, PureProgram};
 
 fn pure(text: &str) -> PureProgram {
     let mut registry = QueryRegistry::new(UseContext::Entity);
@@ -41,9 +42,9 @@ const EVERY_FORM: [&str; 12] = [
 
 #[test]
 fn the_library_and_every_lowered_form_validate_with_naga() {
-    let mut source = String::from(mcrs_molang::wgsl::LIBRARY);
+    let mut source = String::from(mcrs_molang_gpu::LIBRARY);
     for (index, text) in EVERY_FORM.iter().enumerate() {
-        source.push_str(&mcrs_molang::wgsl::lower(
+        source.push_str(&mcrs_molang_gpu::lower(
             &pure(text),
             &format!("channel_{index}"),
         ));

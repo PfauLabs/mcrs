@@ -1,7 +1,8 @@
 use alloc::string::String;
 use core::fmt::Write;
 
-use crate::math::{BinaryFn, EaseDirection, EaseShape, TernaryFn, UnaryFn};
+use mcrs_molang::math::{BinaryFn, EaseDirection, EaseShape, TernaryFn, UnaryFn};
+
 use crate::pure_program::{PureInstr, PureProgram};
 
 pub const LIBRARY: &str = include_str!("library.wgsl");

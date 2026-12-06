@@ -226,6 +226,7 @@ mcrs_minecraft_block_break = { path = "crates/rules/world/mcrs_minecraft_block_b
 mcrs_minecraft_block_support = { path = "crates/rules/world/mcrs_minecraft_block_support" }
 mcrs_molang = { path = "crates/base/math/mcrs_molang" }
 mcrs_molang_fixtures = { path = "tools/mcrs_molang_fixtures" }
+mcrs_molang_gpu = { path = "crates/base/math/mcrs_molang_gpu" }
 mcrs_molang_vm = { path = "crates/base/math/mcrs_molang_vm" }
 mcrs_minecraft_entity_animation = { path = "crates/render/entity/mcrs_minecraft_entity_animation" }
 mcrs_minecraft_render_controller = { path = "crates/render/world/mcrs_minecraft_render_controller" }

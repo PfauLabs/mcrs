@@ -4,7 +4,8 @@ use glam::Vec3;
 use mcrs_minecraft_entity_animation::{
     AnimateTarget, Channel, Clip, EntityQuery, Keyframe, LerpMode, LoopMode, Rig, TimeUpdate,
 };
-use mcrs_molang::{ChannelClass, Expression, InputRange, PureInput, QuerySlot, Value};
+use mcrs_molang::{Expression, QuerySlot, Value};
+use mcrs_molang_gpu::{ChannelClass, InputRange, PureInput};
 
 use crate::records::{CLIP_SLOTS, INPUT_VALUES};
 
@@ -464,7 +465,7 @@ impl Generator<'_> {
                     let name = format!("channel_{}", self.next_function);
                     self.next_function += 1;
                     self.functions
-                        .push_str(&mcrs_molang::wgsl::lower(&program, &name));
+                        .push_str(&mcrs_molang_gpu::lower(&program, &name));
                     let mut call = format!("{name}(frame.opaque_zero");
                     for input in program.inputs() {
                         let argument = match input {

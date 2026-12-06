@@ -1,8 +1,7 @@
 use alloc::vec::Vec;
 
-use crate::layout::VariableSlot;
-use crate::math::{BinaryFn, TernaryFn, UnaryFn};
-use crate::query::QuerySlot;
+use mcrs_molang::math::{BinaryFn, TernaryFn, UnaryFn};
+use mcrs_molang::{QuerySlot, VariableSlot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Register(pub(crate) u16);

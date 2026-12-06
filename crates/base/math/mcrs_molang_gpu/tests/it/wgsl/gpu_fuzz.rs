@@ -4,10 +4,11 @@ use wgpu::CommandEncoderDescriptor;
 use wgpu::ComputePassDescriptor;
 
 use mcrs_molang::math::{BinaryFn, EaseDirection, EaseShape, Easing, TernaryFn, UnaryFn};
-use mcrs_molang::wgsl::{LIBRARY, lower};
 use mcrs_molang::{
-    ChannelClass, CompileOptions, Expression, InputRange, Milestone, PureInput, PureInstr,
-    PureProgram, QueryRegistry, Source, Value, VariableLayout, compile,
+    CompileOptions, Expression, Milestone, QueryRegistry, Source, Value, VariableLayout, compile,
+};
+use mcrs_molang_gpu::{
+    ChannelClass, InputRange, LIBRARY, PureInput, PureInstr, PureProgram, lower,
 };
 use mcrs_molang_vm::{QueryValues, ScalarVm, Subject, Variables};
 use proptest::strategy::{Strategy, ValueTree};

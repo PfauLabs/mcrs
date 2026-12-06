@@ -11,6 +11,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### molang
 
 - `mcrs_molang`: Molang compiler and its compiled form, independent of any game host
+- `mcrs_molang_gpu`: Classifier of Molang expressions for the GPU, the pure program and its WGSL text
 - `mcrs_molang_vm`: Scalar evaluator of the programs that the Molang compiler makes
 
 ### Other
