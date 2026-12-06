@@ -2,14 +2,15 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
+use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_resource::{
     Id, MissingRef, Namer, Registered, RegistryValue, ResolveError, Resolver, ResourceKeyBuf,
     ResourceLocation, ResourceLocationBuf, TagId, TagKeyBuf,
 };
 
-use crate::declaration::Codec;
 use crate::origin::Origin;
 use crate::registry::{Entries, Names, Registry};
+use crate::source::Source;
 use crate::tags::{TagTable, Tags};
 
 pub(crate) fn key_of<R: Registered>() -> ResourceLocation<'static> {
@@ -34,6 +35,24 @@ impl Stage {
 }
 
 pub(crate) type Erased = Arc<dyn Any + Send + Sync>;
+
+pub(crate) trait Codec: Send + Sync {
+    fn non_empty(&self) -> bool;
+    fn synced(&self) -> bool;
+    fn decode(
+        &self,
+        names: &Arc<Names>,
+        sources: Vec<Source<'_>>,
+        registries: &Registries,
+    ) -> Result<Erased, Vec<(usize, ResolveError)>>;
+    fn validate(&self, registry: &Erased, registries: &Registries) -> Vec<(usize, String)>;
+    fn encode(
+        &self,
+        registry: &Erased,
+        at: usize,
+        registries: &Registries,
+    ) -> Result<NbtTag, String>;
+}
 
 #[derive(Clone)]
 pub(crate) enum Kind {
@@ -133,8 +152,8 @@ impl Registries {
         Arc::ptr_eq(&a.tables, &b.tables)
     }
 
-    pub(crate) fn tables(&self) -> &[Table] {
-        &self.tables
+    pub(crate) fn tables(&self) -> impl Iterator<Item = &Table> {
+        self.tables.iter()
     }
 
     pub(crate) fn table(&self, key: ResourceLocation<'_>) -> Option<&Table> {

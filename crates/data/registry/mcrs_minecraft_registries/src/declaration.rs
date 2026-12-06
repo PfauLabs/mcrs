@@ -8,7 +8,7 @@ use mcrs_minecraft_resource::{Registered, Resolve, ResolveError, ResourceLocatio
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::registries::{Erased, Kind, Registries, Stage};
+use crate::registries::{Codec, Erased, Kind, Registries, Stage};
 use crate::registry::{DataValue, Names, Registry};
 use crate::source::Source;
 
@@ -42,24 +42,6 @@ fn encode<T: Resolve<Named: Serialize>>(
 ) -> Result<NbtTag, String> {
     let named = value.name(registries).map_err(|error| error.to_string())?;
     mcrs_minecraft_nbt::to_nbt_tag(&named).map_err(|error| error.to_string())
-}
-
-pub(crate) trait Codec: Send + Sync {
-    fn non_empty(&self) -> bool;
-    fn synced(&self) -> bool;
-    fn decode(
-        &self,
-        names: &Arc<Names>,
-        sources: Vec<Source<'_>>,
-        registries: &Registries,
-    ) -> Result<Erased, Vec<(usize, ResolveError)>>;
-    fn validate(&self, registry: &Erased, registries: &Registries) -> Vec<(usize, String)>;
-    fn encode(
-        &self,
-        registry: &Erased,
-        at: usize,
-        registries: &Registries,
-    ) -> Result<NbtTag, String>;
 }
 
 struct Network<V> {

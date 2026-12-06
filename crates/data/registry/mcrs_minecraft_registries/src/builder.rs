@@ -120,7 +120,7 @@ impl RegistriesBuilder {
 
     #[must_use]
     pub fn reload(previous: &Registries) -> Self {
-        let declarations = (previous.tables().iter())
+        let declarations = (previous.tables())
             .map(|table| Declaration {
                 key: table.key.clone(),
                 stage: table.stage,

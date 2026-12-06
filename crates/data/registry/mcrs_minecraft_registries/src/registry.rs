@@ -63,12 +63,16 @@ impl Names {
         &self.names
     }
 
+    pub(crate) fn numbered(&self) -> impl Iterator<Item = (u16, &ResourceLocationBuf)> {
+        (0..=u16::MAX).zip(self.names.iter())
+    }
+
     pub(crate) fn iter_ids<R>(
         &self,
     ) -> impl Iterator<Item = (Id<R>, &ResourceLocationBuf)> + use<'_, R> {
         let len = self.len();
-        (self.names.iter().zip(0..=u16::MAX))
-            .filter_map(move |(name, number)| Some((Id::checked(number, len)?, name)))
+        self.numbered()
+            .filter_map(move |(number, name)| Some((Id::checked(number, len)?, name)))
     }
 
     pub(crate) fn origin(&self, number: u16) -> Option<usize> {

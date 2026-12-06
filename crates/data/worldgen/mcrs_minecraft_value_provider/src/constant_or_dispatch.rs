@@ -1,4 +1,4 @@
-use mcrs_minecraft_registries::dispatch::Buffered;
+use mcrs_minecraft_registries::dispatch::{Buffered, BufferedDeserializer};
 use serde::de::{self, MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer};
 use std::fmt;
@@ -49,7 +49,7 @@ impl<'de, V: Deserialize<'de>, D: Deserialize<'de>> ConstantOrDispatch<V, D> {
                 let buffered = Buffered::deserialize(value::MapAccessDeserializer::new(map))?;
                 let typed = matches!(&buffered, Buffered::Map(entries)
                     if entries.iter().any(|(key, _)| matches!(key, Buffered::Str(key) if key == "type")));
-                let deserializer = buffered.deserializer(self.human_readable);
+                let deserializer = BufferedDeserializer::new(buffered, self.human_readable);
                 if typed {
                     D::deserialize(deserializer).map(ConstantOrDispatch::Dispatched)
                 } else {

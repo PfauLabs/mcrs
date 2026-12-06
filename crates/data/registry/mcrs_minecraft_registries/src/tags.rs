@@ -57,6 +57,10 @@ impl TagTable {
         self.tags.len()
     }
 
+    pub(crate) fn resolved_count(&self) -> usize {
+        self.index.len()
+    }
+
     pub(crate) fn names(&self) -> impl Iterator<Item = &ResourceLocationBuf> {
         self.tags.iter().map(|tag| &tag.name)
     }
@@ -136,7 +140,7 @@ impl<R> Tags<R> {
 impl<R> fmt::Debug for Tags<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Tags")
-            .field("tags", &self.table.index.len())
+            .field("tags", &self.table.resolved_count())
             .finish()
     }
 }

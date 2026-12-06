@@ -164,28 +164,20 @@ impl<'de> Visitor<'de> for Capture {
     }
 }
 
-impl Buffered {
-    pub fn deserializer<E>(self, human_readable: bool) -> BufferedDeserializer<E> {
-        BufferedDeserializer {
-            value: self,
-            human_readable,
-            error: PhantomData,
-        }
-    }
-}
-
-impl<E: de::Error> IntoDeserializer<'_, E> for Buffered {
-    type Deserializer = BufferedDeserializer<E>;
-
-    fn into_deserializer(self) -> BufferedDeserializer<E> {
-        self.deserializer(true)
-    }
-}
-
 pub struct BufferedDeserializer<E> {
     value: Buffered,
     human_readable: bool,
     error: PhantomData<fn() -> E>,
+}
+
+impl<E> BufferedDeserializer<E> {
+    pub fn new(value: Buffered, human_readable: bool) -> Self {
+        Self {
+            value,
+            human_readable,
+            error: PhantomData,
+        }
+    }
 }
 
 struct Items<E> {
@@ -203,7 +195,7 @@ impl<'de, E: de::Error> SeqAccess<'de> for Items<E> {
     ) -> Result<Option<T::Value>, E> {
         match self.iter.next() {
             Some(item) => seed
-                .deserialize(item.deserializer(self.human_readable))
+                .deserialize(BufferedDeserializer::new(item, self.human_readable))
                 .map(Some),
             None => Ok(None),
         }
@@ -228,7 +220,7 @@ impl<'de, E: de::Error> MapAccess<'de> for Entries<E> {
         match self.iter.next() {
             Some((key, value)) => {
                 self.value = Some(value);
-                seed.deserialize(key.deserializer(self.human_readable))
+                seed.deserialize(BufferedDeserializer::new(key, self.human_readable))
                     .map(Some)
             }
             None => Ok(None),
@@ -240,7 +232,7 @@ impl<'de, E: de::Error> MapAccess<'de> for Entries<E> {
             .value
             .take()
             .ok_or_else(|| E::custom("value is missing"))?;
-        seed.deserialize(value.deserializer(self.human_readable))
+        seed.deserialize(BufferedDeserializer::new(value, self.human_readable))
     }
 
     fn size_hint(&self) -> Option<usize> {
@@ -291,7 +283,10 @@ impl<'de, E: de::Error> VariantAccess<'de> for ArrayVariant<E> {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, E> {
-        seed.deserialize(Buffered::Array(self.kind, self.payload).deserializer(self.human_readable))
+        seed.deserialize(BufferedDeserializer::new(
+            Buffered::Array(self.kind, self.payload),
+            self.human_readable,
+        ))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _visitor: V) -> Result<V::Value, E> {
@@ -328,7 +323,8 @@ impl<'de, E: de::Error> EnumAccess<'de> for EntryVariant<E> {
         self,
         seed: V,
     ) -> Result<(V::Value, EntryValue<E>), E> {
-        let variant = seed.deserialize(self.name.deserializer(self.human_readable))?;
+        let variant =
+            seed.deserialize(BufferedDeserializer::new(self.name, self.human_readable))?;
         let value = EntryValue {
             value: self.value,
             human_readable: self.human_readable,
@@ -358,13 +354,11 @@ impl<'de, E: de::Error> VariantAccess<'de> for EntryValue<E> {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, E> {
-        seed.deserialize(self.value.deserializer(self.human_readable))
+        seed.deserialize(BufferedDeserializer::new(self.value, self.human_readable))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, visitor: V) -> Result<V::Value, E> {
-        self.value
-            .deserializer::<E>(self.human_readable)
-            .deserialize_seq(visitor)
+        BufferedDeserializer::<E>::new(self.value, self.human_readable).deserialize_seq(visitor)
     }
 
     fn struct_variant<V: Visitor<'de>>(
@@ -372,9 +366,7 @@ impl<'de, E: de::Error> VariantAccess<'de> for EntryValue<E> {
         _fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, E> {
-        self.value
-            .deserializer::<E>(self.human_readable)
-            .deserialize_any(visitor)
+        BufferedDeserializer::<E>::new(self.value, self.human_readable).deserialize_any(visitor)
     }
 }
 
@@ -397,7 +389,9 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
         match self.value {
             Buffered::Unit => visitor.visit_unit(),
             Buffered::Absent => visitor.visit_none(),
-            Buffered::Present(inner) => visitor.visit_some(inner.deserializer(human_readable)),
+            Buffered::Present(inner) => {
+                visitor.visit_some(BufferedDeserializer::new(*inner, human_readable))
+            }
             Buffered::Bool(value) => visitor.visit_bool(value),
             Buffered::I8(value) => visitor.visit_i8(value),
             Buffered::I16(value) => visitor.visit_i16(value),
@@ -412,9 +406,10 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
             Buffered::Char(value) => visitor.visit_char(value),
             Buffered::Str(value) => visitor.visit_string(value),
             Buffered::Bytes(value) => visitor.visit_byte_buf(value),
-            Buffered::Array(kind, payload) => Buffered::Seq(elements(kind, &payload))
-                .deserializer(human_readable)
-                .deserialize_any(visitor),
+            Buffered::Array(kind, payload) => {
+                BufferedDeserializer::new(Buffered::Seq(elements(kind, &payload)), human_readable)
+                    .deserialize_any(visitor)
+            }
             Buffered::Seq(items) => {
                 let length = items.len();
                 let mut access = Items {
@@ -448,7 +443,9 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, E> {
         match self.value {
             Buffered::Unit | Buffered::Absent => visitor.visit_none(),
-            Buffered::Present(inner) => visitor.visit_some(inner.deserializer(self.human_readable)),
+            Buffered::Present(inner) => {
+                visitor.visit_some(BufferedDeserializer::new(*inner, self.human_readable))
+            }
             _ => visitor.visit_some(self),
         }
     }
@@ -468,7 +465,7 @@ impl<'de, E: de::Error> Deserializer<'de> for BufferedDeserializer<E> {
                     error: PhantomData,
                 })
             }
-            value => visitor.visit_newtype_struct(value.deserializer(human_readable)),
+            value => visitor.visit_newtype_struct(BufferedDeserializer::new(value, human_readable)),
         }
     }
 
@@ -630,7 +627,10 @@ impl<'de> VariantAccess<'de> for Body {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, Error> {
-        seed.deserialize(Buffered::Map(self.entries).deserializer(self.human_readable))
+        seed.deserialize(BufferedDeserializer::new(
+            Buffered::Map(self.entries),
+            self.human_readable,
+        ))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, _len: usize, _visitor: V) -> Result<V::Value, Error> {
@@ -642,8 +642,7 @@ impl<'de> VariantAccess<'de> for Body {
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        Buffered::Map(self.entries)
-            .deserializer(self.human_readable)
+        BufferedDeserializer::new(Buffered::Map(self.entries), self.human_readable)
             .deserialize_struct("", fields, visitor)
     }
 }

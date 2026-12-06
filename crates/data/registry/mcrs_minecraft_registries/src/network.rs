@@ -2,10 +2,9 @@ use mcrs_minecraft_nbt::serializer::WriteAdaptor;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::Registries;
-use crate::declaration::Codec;
 use crate::diagnostics::{Diagnostic, Diagnostics};
 use crate::origin::Origin;
-use crate::registries::{Kind, Table};
+use crate::registries::{Codec, Kind, Table};
 use crate::tags::TagTable;
 
 #[derive(Debug)]
@@ -86,7 +85,7 @@ fn registry_data(
     };
     let origins = registries.origins(table.stage);
     let mut entries = Vec::with_capacity(table.names.len());
-    for (name, number) in table.names.all().iter().zip(0..=u16::MAX) {
+    for (number, name) in table.names.numbered() {
         let mut data = Vec::new();
         let encoded = (codec.encode(values, usize::from(number), registries)).and_then(|tag| {
             (tag.serialize(&mut WriteAdaptor::new(&mut data))).map_err(|e| e.to_string())
