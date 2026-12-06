@@ -1,12 +1,12 @@
-pub use mcrs_minecraft_anvil::piece::{
+use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_resource::ResourceLocationBuf;
+pub use mcrs_minecraft_structure_piece::piece::{
     DoorTag, GridTag, Junction, PortalProperties, SavedPiece, SmallDoor, StairsDownTag,
 };
-use mcrs_minecraft_anvil::piece::{
+use mcrs_minecraft_structure_piece::piece::{
     MonumentBuildingTag, MonumentChildTag, MonumentRoomTag, RegistryId, SavedPoolElement,
     SavedProcessors, SavedSingleElement,
 };
-use mcrs_minecraft_nbt::tag::NbtTag;
-use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::fmt;
 
 use glam::IVec3;
@@ -2825,7 +2825,7 @@ mod tests {
         let pieces = every_piece_type();
         assert_eq!(
             pieces.len(),
-            mcrs_minecraft_anvil::structure_piece_keys::StructurePieceType::ALL.len()
+            mcrs_minecraft_structure_piece::structure_piece_keys::StructurePieceType::ALL.len()
         );
         for piece in pieces {
             let id = piece.get_string("id").unwrap().to_owned();

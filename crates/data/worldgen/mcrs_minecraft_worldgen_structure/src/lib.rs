@@ -21,7 +21,7 @@ pub mod placement;
 pub mod site;
 pub mod spawn_condition;
 
-pub use mcrs_minecraft_anvil::piece::{OceanTemperature, PortalPlacement};
+pub use mcrs_minecraft_structure_piece::piece::{OceanTemperature, PortalPlacement};
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;

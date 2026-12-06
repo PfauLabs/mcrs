@@ -6,10 +6,7 @@ pub mod fixture;
 mod held_header;
 mod method_recovery;
 mod palette;
-pub mod piece;
 mod placed_record;
-#[rustfmt::skip]
-pub mod registry_keys;
 mod record;
 mod record_compression;
 mod record_method;
@@ -20,8 +17,6 @@ mod region_layout;
 mod region_record;
 mod retrogen;
 mod sector_record;
-#[rustfmt::skip]
-pub mod structure_piece_keys;
 mod structures;
 mod synchronous_writes;
 mod ticks;
@@ -35,7 +30,6 @@ pub use held_header::HeldHeader;
 pub use mcrs_minecraft_chunk::chunk_status_keys::ChunkStatus;
 pub use method_recovery::MethodRecovery;
 pub use palette::{PaletteLookup, Properties};
-pub use piece::SavedPiece;
 pub use record::{BlendingData, Heightmaps, UpgradeData};
 pub use record_compression::RecordCompression;
 pub use record_method::RecordMethod;

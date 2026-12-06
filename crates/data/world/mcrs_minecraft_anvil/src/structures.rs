@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::piece::SavedPiece;
+use mcrs_minecraft_structure_piece::piece::SavedPiece;
 use mcrs_voxel::ColumnPos;
 use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::ser::SerializeMap;

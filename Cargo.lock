@@ -4280,8 +4280,8 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_structure_piece",
  "mcrs_voxel",
  "serde",
  "thiserror 2.0.18",
@@ -7218,6 +7218,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
@@ -7491,6 +7492,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_simulation",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_text",
  "mcrs_minecraft_text_flatten",
  "mcrs_minecraft_vanilla_attributes",
@@ -7596,6 +7598,17 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "mcrs_minecraft_structure_piece"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_registries",
+ "mcrs_minecraft_resource",
+ "serde",
 ]
 
 [[package]]
@@ -8085,6 +8098,7 @@ dependencies = [
  "mcrs_minecraft_region_disk",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_volume",
  "mcrs_minecraft_worldgen_aquifer",
  "mcrs_minecraft_worldgen_builtin",
@@ -8185,7 +8199,6 @@ dependencies = [
 name = "mcrs_minecraft_worldgen_builtin"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_anvil",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_biome_file",
@@ -8204,6 +8217,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_sound",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_carver",
  "mcrs_minecraft_worldgen_density_function",
@@ -8319,7 +8333,6 @@ dependencies = [
  "bytes",
  "fixedbitset",
  "glam",
- "mcrs_minecraft_anvil",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
@@ -8333,6 +8346,7 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_volume",
  "mcrs_minecraft_worldgen_density_function",
@@ -8486,7 +8500,6 @@ dependencies = [
  "fixedbitset",
  "glam",
  "hashbrown 0.16.1",
- "mcrs_minecraft_anvil",
  "mcrs_minecraft_biome",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
@@ -8501,6 +8514,7 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_structure_piece",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_feature",

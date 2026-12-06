@@ -22,7 +22,7 @@ const STATIC_REGISTRIES: [&[(
     mcrs_minecraft_resource::ResourceLocation<'static>,
     &[mcrs_minecraft_resource::ResourceLocation<'static>],
 )]; 6] = [
-    mcrs_minecraft_anvil::registry_keys::STATIC_REGISTRIES,
+    mcrs_minecraft_structure_piece::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_carver::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_density_function::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_feature::registry_keys::STATIC_REGISTRIES,

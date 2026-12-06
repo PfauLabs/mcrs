@@ -41,6 +41,7 @@ sources:
   - crates/engine/core/mcrs_engine_tile_delta/Cargo.toml
   - crates/data/world/mcrs_atomic_file/Cargo.toml
   - crates/data/world/mcrs_minecraft_anvil/Cargo.toml
+  - crates/data/world/mcrs_minecraft_structure_piece/Cargo.toml
   - crates/engine/core/mcrs_minecraft_assets/Cargo.toml
   - crates/data/variant/mcrs_minecraft_banner_pattern/Cargo.toml
   - crates/wire/bedrock/mcrs_minecraft_bedrock_protocol/Cargo.toml
@@ -448,6 +449,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_simulation` | Block simulation kernels: the step and update chain over a volume, their queues and ordering policies | yes | - | - |
 | `mcrs_minecraft_sound` | Sound events | yes | - | - |
 | `mcrs_minecraft_static_registry` | The StaticEntry trait and the helpers that number the entries of a static registry by protocol id | yes | - | - |
+| `mcrs_minecraft_structure_piece` | The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys | yes | - | yes |
 | `mcrs_minecraft_swing` | Pure arm-swing cooldown window and status-effect duration scaling | yes | yes | - |
 | `mcrs_minecraft_text_bedrock` | A text component as a Bedrock formatted string or rawtext: dynamic parts resolved on the server, and the features Bedrock lacks counted | yes | - | - |
 | `mcrs_minecraft_text_flatten` | Styled text runs with Drawn and Plain projections, inherited styles and translations, plus a plain-string helper | yes | - | - |

@@ -8,6 +8,7 @@ paths:
   - "crates/data/world/mcrs_minecraft_heightmap/**"
   - "crates/data/world/mcrs_minecraft_anvil/**"
   - "crates/data/world/mcrs_atomic_file/**"
+  - "crates/data/world/mcrs_minecraft_structure_piece/**"
   - "crates/base/vocab/mcrs_voxel/**"
   - "crates/engine/core/mcrs_engine_store/**"
   - "crates/engine/world/mcrs_minecraft_engine_world/**"

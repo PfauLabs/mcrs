@@ -1,8 +1,8 @@
 use crate::keys::{Owner, ValueType};
 
 pub const OWN_LISTS: &[&str] = &[
-    "mcrs_minecraft_anvil",
     "mcrs_minecraft_game_registries",
+    "mcrs_minecraft_structure_piece",
     "mcrs_minecraft_worldgen_carver",
     "mcrs_minecraft_worldgen_density_function",
     "mcrs_minecraft_worldgen_feature",
@@ -358,7 +358,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/structure_piece",
-        krate: "mcrs_minecraft_anvil",
+        krate: "mcrs_minecraft_structure_piece",
         value: ValueType::Enum("StructurePieceType"),
     },
     Owner {

@@ -30,6 +30,7 @@ mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_anvil.workspace = true
+mcrs_minecraft_structure_piece.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_worldgen_aquifer.workspace = true
 mcrs_minecraft_worldgen_density.workspace = true

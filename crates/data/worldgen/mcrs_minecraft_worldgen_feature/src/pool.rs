@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::proto::{PlacedFeature, StructureProcessorList, WrappedProcessors};
 use crate::template::Projection;
 
-pub use mcrs_minecraft_anvil::piece::LiquidSettings;
+pub use mcrs_minecraft_structure_piece::piece::LiquidSettings;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

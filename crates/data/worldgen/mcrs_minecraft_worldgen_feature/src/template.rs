@@ -694,7 +694,7 @@ pub fn zero_position_with_transform(
     zero_pos + IVec3::new(dx, 0, dz)
 }
 
-pub use mcrs_minecraft_anvil::piece::Projection;
+pub use mcrs_minecraft_structure_piece::piece::Projection;
 
 #[cfg(test)]
 mod tests {

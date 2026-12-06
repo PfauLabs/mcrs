@@ -1171,7 +1171,7 @@ mod tests {
 
     #[test]
     fn unknown_block_entities_and_structures_round_trip() {
-        use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, SavedPiece, StructureStart};
+        use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, StructureStart};
         use mcrs_minecraft_nbt::compound::NbtCompound;
         use mcrs_minecraft_resource::ResourceLocationBuf;
         use mcrs_minecraft_volume::TickUrgency;
@@ -1185,7 +1185,7 @@ mod tests {
         raw.put_int("y", 2);
         raw.put_int("z", 3);
         let id = ResourceLocationBuf::read("minecraft:test_structure").unwrap();
-        let piece = SavedPiece::BuriedTreasure {
+        let piece = mcrs_minecraft_structure_piece::piece::SavedPiece::BuriedTreasure {
             bounds: [0, 1, 2, 3, 4, 5],
             orientation: -1,
             gen_depth: 0,
