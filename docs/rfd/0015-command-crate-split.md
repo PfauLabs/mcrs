@@ -975,6 +975,19 @@ crates and the name `mcrs_command_reader`. The specification answers questions 1
 section "Parity plan of the list grammar": ARG-ENT-004 and ARG-ENT-011 give the rows for
 whitespace after a `,` and after the `[`.
 
-- `recycle` has one owner. No crate keeps a private copy of it.
+- `recycle` has one owner. Open question 6 asks where that owner is, because `select.rs` needs the
+  function for buffers that hold no suggestion.
 - The work follows the steps of section "Migration of the redesign", with the rows of the parity
   plan first and the `fix` commit before the `refactor` commits.
+
+2026-12-06, sixth entry: steps 1 to 6 and 8 of section "Migration of the redesign" ran on the
+branch `deslop-rfd-command`. Step 7 did not run. `recycle` is still a function of the syntax crate.
+
+- `deslop-please mcrs_command_reader` reports no finding.
+- `deslop-please mcrs_command_syntax` reports one finding: 19 of 25 functions shown, 8 things.
+  The eighth thing is `recycle`. `Suggestion::recycle` removes it, but `select.rs` of
+  `mcrs_minecraft_vanilla_command` then has no function for its buffers of `EntityView`.
+- `deslop-please mcrs_minecraft_command_argument_vanilla` reports the tangle of `read_options`
+  with 8 things in place of 7. `OptionPairs` is the new member: `read_options` builds it and its
+  `value` calls `read_value`.
+- `cargo tree -i mcrs_command_reader -e normal --prefix none` does not print `mcrs_command`.
