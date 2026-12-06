@@ -430,7 +430,7 @@ fn the_open_clears_the_search_and_the_scroll_and_keeps_the_tab() {
         screen.edit_search(content, |search| {
             search.insert("st");
         });
-        screen.wheel(-1.0, content);
+        screen.wheel(-1.0);
     };
     creative(&mut app, |screen, content| {
         screen.select(

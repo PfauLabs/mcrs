@@ -9,10 +9,11 @@ use mcrs_minecraft_client_widget::LengthUnit;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_menu_geometry::CreativeRows;
+use mcrs_minecraft_menu_geometry::CreativeScroll;
 use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabIndex;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
+use mcrs_minecraft_menu_geometry::CreativeThumb;
 
 use crate::creative_tab_content::CreativeTabContent;
 use crate::creative_tab_view::CreativeTabView;
@@ -41,8 +42,7 @@ enum SearchReset {
 #[derive(Resource, Clone, Debug)]
 pub struct CreativeScreenState {
     selected: CreativeTabIndex,
-    scroll: f64,
-    content_len: usize,
+    scroll: CreativeScroll,
     search: EditBox,
     searched: String,
     result: Vec<usize>,
@@ -55,8 +55,7 @@ impl Default for CreativeScreenState {
         search.focus(0);
         Self {
             selected: CreativeTabIndex::FIRST,
-            scroll: 0.0,
-            content_len: 0,
+            scroll: CreativeScroll::top(CreativeTabIndex::FIRST.tab().kind, 0),
             search,
             searched: String::new(),
             result: Vec::new(),
@@ -92,20 +91,19 @@ impl CreativeScreenState {
         self.apply_selection(tab, reset, content);
     }
 
-    pub fn wheel(&mut self, vertical: f64, content: &CreativeTabContent) {
-        self.scroll = self.rows(content).wheel(self.scroll, vertical);
+    pub fn wheel(&mut self, vertical: f64) {
+        self.scroll.wheel(vertical);
     }
 
-    pub fn drag_scroll(&mut self, top: i32, mouse_y: f64, content: &CreativeTabContent) {
-        self.scroll = self.rows(content).drag(self.scroll, top, mouse_y);
+    pub fn drag_scroll(&mut self, top: i32, mouse_y: f64) {
+        self.scroll.drag(top, mouse_y);
     }
 
     pub fn edit_search(&mut self, content: &CreativeTabContent, edit: impl FnOnce(&mut EditBox)) {
         edit(&mut self.search);
         if self.search.text() != self.searched {
             self.match_search(content);
-            self.scroll = 0.0;
-            self.content_len = self.content(content).len();
+            self.scroll_to_top(content);
         }
     }
 
@@ -117,9 +115,8 @@ impl CreativeScreenState {
             self.apply_selection(CreativeTabIndex::FIRST, SearchReset::Clear, content);
             return;
         }
-        let before = CreativeRows::of(self.selected_tab().kind, self.content_len);
-        self.scroll = self.rows(content).keep_first_row(before, self.scroll);
-        self.content_len = self.content(content).len();
+        let content_len = self.content(content).len();
+        self.scroll.change_content(content_len);
     }
 
     #[must_use]
@@ -134,7 +131,7 @@ impl CreativeScreenState {
 
     #[must_use]
     pub fn scroll(&self) -> f64 {
-        self.scroll
+        self.scroll.fraction()
     }
 
     #[must_use]
@@ -171,18 +168,13 @@ impl CreativeScreenState {
     }
 
     #[must_use]
-    pub fn can_scroll(&self, content: &CreativeTabContent) -> bool {
-        self.rows(content).can_scroll()
+    pub fn can_scroll(&self) -> bool {
+        self.scroll.can_scroll()
     }
 
     #[must_use]
-    pub fn first_row(&self, content: &CreativeTabContent) -> i32 {
-        self.rows(content).first_row(self.scroll)
-    }
-
-    #[must_use]
-    pub(crate) fn rows(&self, content: &CreativeTabContent) -> CreativeRows {
-        CreativeRows::of(self.selected_tab().kind, self.content(content).len())
+    pub(crate) fn thumb(&self) -> Option<CreativeThumb> {
+        self.scroll.thumb()
     }
 
     #[must_use]
@@ -191,16 +183,16 @@ impl CreativeScreenState {
         slot: u16,
         content: &'a CreativeTabContent,
     ) -> Option<&'a ItemStack> {
-        let index = self.rows(content).content_index(self.scroll, slot)?;
+        let index = self.scroll.content_index(slot)?;
         self.content(content).get(index)
     }
 
     #[must_use]
-    pub fn grid_search_entry(&self, slot: u16, content: &CreativeTabContent) -> Option<usize> {
+    pub fn grid_search_entry(&self, slot: u16) -> Option<usize> {
         if self.selected_tab().kind != CreativeTabKind::Search {
             return None;
         }
-        let index = self.rows(content).content_index(self.scroll, slot)?;
+        let index = self.scroll.content_index(slot)?;
         self.result.get(index).copied()
     }
 
@@ -217,8 +209,11 @@ impl CreativeScreenState {
         if self.search.text() != self.searched {
             self.match_search(content);
         }
-        self.scroll = 0.0;
-        self.content_len = self.content(content).len();
+        self.scroll_to_top(content);
+    }
+
+    fn scroll_to_top(&mut self, content: &CreativeTabContent) {
+        self.scroll = CreativeScroll::top(self.selected_tab().kind, self.content(content).len());
     }
 
     fn match_search(&mut self, content: &CreativeTabContent) {

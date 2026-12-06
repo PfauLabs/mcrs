@@ -192,7 +192,7 @@ fn the_wheel_scrolls_by_rows_only_when_the_content_exceeds_the_grid() {
         let content = sized(row.len);
         let mut state = opened(&content);
         for vertical in row.wheel {
-            state.wheel(*vertical, &content);
+            state.wheel(*vertical);
         }
         let case = format!("{} stacks, wheel {:?}", row.len, row.wheel);
         assert_scroll(state.scroll(), row.scroll, &case);
@@ -213,7 +213,7 @@ struct ChangeRow {
     before: usize,
     wheel: f64,
     after: usize,
-    first_row: i32,
+    first_shown: usize,
     scroll: f64,
 }
 
@@ -224,28 +224,28 @@ fn a_change_of_the_content_keeps_the_first_visible_row() {
             before: 100,
             wheel: -3.0,
             after: 200,
-            first_row: 3,
+            first_shown: 27,
             scroll: 3.0 / 18.0,
         },
         ChangeRow {
             before: 100,
             wheel: -3.0,
             after: 46,
-            first_row: 1,
+            first_shown: 9,
             scroll: 1.0,
         },
         ChangeRow {
             before: 100,
             wheel: -7.0,
             after: 100,
-            first_row: 7,
+            first_shown: 63,
             scroll: 1.0,
         },
         ChangeRow {
             before: 100,
             wheel: -3.0,
             after: 40,
-            first_row: 0,
+            first_shown: 0,
             scroll: 0.0,
         },
     ];
@@ -253,7 +253,7 @@ fn a_change_of_the_content_keeps_the_first_visible_row() {
         let before = sized(row.before);
         let after = sized(row.after);
         let mut state = opened(&before);
-        state.wheel(row.wheel, &before);
+        state.wheel(row.wheel);
         state.content_changed(&after);
         let case = format!("{} to {} stacks", row.before, row.after);
         assert_eq!(
@@ -261,10 +261,11 @@ fn a_change_of_the_content_keeps_the_first_visible_row() {
             BUILDING_BLOCKS,
             "{case}: the selected tab"
         );
-        assert_eq!(
-            state.first_row(&after),
-            row.first_row,
-            "{case}: the first row"
+        let shown = state.grid_stack(0, &after);
+        let expected = after.tab_list(BUILDING_BLOCKS).get(row.first_shown);
+        assert!(
+            ItemStack::exact_option(shown, expected),
+            "{case}: the first grid slot shows {shown:?}, expected {expected:?}"
         );
         assert_scroll(state.scroll(), row.scroll, &case);
     }
@@ -299,7 +300,7 @@ fn a_selection_resets_the_scroll_and_the_search_text() {
                 state.edit_search(content, |search| {
                     search.insert("st");
                 });
-                state.wheel(-1.0, content);
+                state.wheel(-1.0);
                 state.select(SEARCH, content);
             },
             selected: SEARCH,
@@ -308,7 +309,7 @@ fn a_selection_resets_the_scroll_and_the_search_text() {
         SelectRow {
             name: "the same items tab",
             steps: |state, content| {
-                state.wheel(-3.0, content);
+                state.wheel(-3.0);
                 state.select(BUILDING_BLOCKS, content);
             },
             selected: BUILDING_BLOCKS,
@@ -329,7 +330,7 @@ fn a_selection_resets_the_scroll_and_the_search_text() {
         SelectRow {
             name: "the saved hotbars tab",
             steps: |state, content| {
-                state.wheel(-3.0, content);
+                state.wheel(-3.0);
                 state.select(SAVED_HOTBARS, content);
             },
             selected: SAVED_HOTBARS,
@@ -569,7 +570,7 @@ fn the_search_text_filters_the_search_list_by_name_id_and_tag() {
     for row in rows {
         let mut state = opened(&VANILLA);
         state.select(SEARCH, &VANILLA);
-        state.wheel(-5.0, &VANILLA);
+        state.wheel(-5.0);
         state.edit_search(&VANILLA, |search| {
             search.insert(row.text);
         });

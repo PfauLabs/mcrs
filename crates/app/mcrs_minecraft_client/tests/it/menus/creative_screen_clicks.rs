@@ -87,7 +87,7 @@ enum CreativeFlag {
 #[derive(Clone, Copy, Debug)]
 enum Scroll {
     Offset(f64),
-    FirstRow(i32),
+    FirstShown(usize),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -326,7 +326,7 @@ const ROWS: &[Row] = &[
     },
     Row {
         frames: &[&[over(Pointer::Grid(DIRT_SLOT)), Event::Wheel(-1.0)]],
-        scroll: Scroll::FirstRow(1),
+        scroll: Scroll::FirstShown(9),
         ..row(
             "one notch of the wheel moves the grid one row",
             NATURAL_BLOCKS_TAB,
@@ -914,11 +914,12 @@ fn assert_scroll_and_search(world: &World, row: &Row) {
             row.name,
             screen.scroll()
         ),
-        Scroll::FirstRow(first) => {
-            assert_eq!(
-                screen.first_row(content),
-                first,
-                "{}: the first row",
+        Scroll::FirstShown(first) => {
+            let shown = screen.grid_stack(0, content);
+            let expected = screen.content(content).get(first);
+            assert!(
+                ItemStack::exact_option(shown, expected),
+                "{}: the first grid slot shows {shown:?}, expected {expected:?}",
                 row.name
             );
         }

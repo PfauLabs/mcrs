@@ -215,7 +215,7 @@ fn creative_screen(
             &mut |part| edit_box_draw::draw_edit_box_part(frame.atlas, frame.font, part, &mut out),
         );
     }
-    if let Some(thumb) = state.rows(frame.content).thumb(state.scroll()) {
+    if let Some(thumb) = state.thumb() {
         out.push(local_sprite(top_left, thumb.rect, thumb.sprite.path()));
     }
     out.push(local_sprite(

@@ -135,7 +135,7 @@ pub(crate) fn request_creative_item_tooltip(
     } else {
         TooltipView::Standard
     };
-    let added = added_parts(hit, kind, &creative, &content);
+    let added = added_parts(hit, kind, &creative);
     let style = TooltipStyle {
         view,
         detail: menu_item_tooltip::tooltip_detail(&config),
@@ -162,7 +162,6 @@ fn added_parts(
     hit: CreativeHit,
     kind: CreativeTabKind,
     creative: &CreativeScreenState,
-    content: &CreativeTabContent,
 ) -> AddedParts {
     match (hit, kind) {
         (CreativeHit::GridSlot(_), CreativeTabKind::Items) => AddedParts::None,
@@ -170,7 +169,7 @@ fn added_parts(
             if creative.search_text().starts_with('#') =>
         {
             creative
-                .grid_search_entry(slot, content)
+                .grid_search_entry(slot)
                 .map_or(AddedParts::Tabs, |entry| AddedParts::TabsAndTags { entry })
         }
         _ => AddedParts::Tabs,

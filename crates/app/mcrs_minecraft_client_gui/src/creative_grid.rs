@@ -27,6 +27,6 @@ impl<'a> CreativeGrid<'a> {
     }
 
     pub(crate) fn can_scroll(self) -> bool {
-        self.state.can_scroll(self.content)
+        self.state.can_scroll()
     }
 }

@@ -3,7 +3,7 @@ use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_menu_geometry::CREATIVE_TABS;
 use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeHit;
-use mcrs_minecraft_menu_geometry::CreativeRows;
+use mcrs_minecraft_menu_geometry::CreativeScroll;
 use mcrs_minecraft_menu_geometry::CreativeTabIndex;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
@@ -197,26 +197,40 @@ fn the_hover_rectangle_gives_the_tab_title() {
 #[test]
 fn the_scroll_offset_selects_the_first_row_and_the_thumb() {
     use CreativeTabKind::*;
-    let scrolls = CreativeRows::of(Items, 46);
-    assert_eq!(CreativeRows::of(Items, 45).first_row(1.0), 0);
-    assert_eq!(scrolls.first_row(1.0), 1);
-    assert_eq!(CreativeRows::of(Items, 72).first_row(0.5), 2);
-    assert_eq!(CreativeRows::of(Items, 72).first_row(0.49), 1);
-    assert_eq!(CreativeRows::of(Items, 0).first_row(1.0), 0);
-    assert_eq!(scrolls.thumb(1.0).map(|thumb| thumb.rect.y), Some(113));
-    assert_eq!(scrolls.drag(0.3, 52, 52.0 + 25.5), 0.0);
-    assert_eq!(scrolls.drag(0.3, 52, 52.0 + 122.5), 1.0);
-    assert_eq!(scrolls.drag(0.3, 52, 52.0 + 74.0), 0.5);
-    assert_eq!(CreativeRows::of(Items, 45).drag(0.3, 52, 52.0 + 74.0), 0.3);
+    let dragged = |len: usize, mouse_y: f64| {
+        let mut scroll = CreativeScroll::top(Items, len);
+        scroll.drag(52, mouse_y);
+        scroll
+    };
+    let at_bottom = dragged(46, 52.0 + 122.5);
+    assert_eq!(at_bottom.content_index(0), Some(9));
+    assert_eq!(dragged(72, 52.0 + 74.0).content_index(0), Some(18));
     assert_eq!(
-        scrolls.thumb(0.0).map(|thumb| thumb.sprite),
+        dragged(72, 52.0 + 25.5 + 0.49 * 97.0).content_index(0),
+        Some(9)
+    );
+    let mut emptied = at_bottom;
+    emptied.change_content(0);
+    assert_eq!(emptied.content_index(0), Some(0));
+    assert_eq!(at_bottom.thumb().map(|thumb| thumb.rect.y), Some(113));
+    assert_eq!(dragged(46, 52.0 + 25.5).fraction(), 0.0);
+    assert_eq!(at_bottom.fraction(), 1.0);
+    assert_eq!(dragged(46, 52.0 + 74.0).fraction(), 0.5);
+    assert_eq!(dragged(45, 52.0 + 74.0).fraction(), 0.0);
+    let mut fits = CreativeScroll::top(Items, 45);
+    fits.wheel(-1.0);
+    assert_eq!(fits.content_index(0), Some(0));
+    assert_eq!(
+        CreativeScroll::top(Items, 46)
+            .thumb()
+            .map(|thumb| thumb.sprite),
         Some(CreativeGeometry::SCROLLER)
     );
     assert_eq!(
-        CreativeRows::of(Search, 45)
-            .thumb(0.0)
+        CreativeScroll::top(Search, 45)
+            .thumb()
             .map(|thumb| thumb.sprite),
         Some(CreativeGeometry::SCROLLER_DISABLED)
     );
-    assert_eq!(CreativeRows::of(SurvivalInventory, 100).thumb(0.0), None);
+    assert_eq!(CreativeScroll::top(SurvivalInventory, 100).thumb(), None);
 }

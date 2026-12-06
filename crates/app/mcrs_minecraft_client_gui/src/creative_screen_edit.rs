@@ -37,11 +37,11 @@ impl CreativeScreenEdit<'_> {
     }
 
     pub(crate) fn wheel(&mut self, vertical: f64) {
-        self.with(|screen, content| screen.wheel(vertical, content));
+        self.with(|screen, _| screen.wheel(vertical));
     }
 
     pub(crate) fn drag_scroll(&mut self, top: i32, mouse_y: f64) {
-        self.with(|screen, content| screen.drag_scroll(top, mouse_y, content));
+        self.with(|screen, _| screen.drag_scroll(top, mouse_y));
     }
 
     fn with(&mut self, change: impl FnOnce(&mut CreativeScreenState, &CreativeTabContent)) {
