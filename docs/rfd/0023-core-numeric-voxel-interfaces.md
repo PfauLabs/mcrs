@@ -1,7 +1,7 @@
 # RFD 23: Narrow the interfaces of the core, numeric and voxel crates
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: crate, core, numeric, voxel
 
 This RFD gives the design that closes the `shallow-module` findings of `mcrs_minecraft_core`,
@@ -453,21 +453,20 @@ The check of the last step:
 - **A version crate now.** Determination 16.
 - **A rename of the core crate.** 74 manifests name it, and no count needs it.
 
-## Open questions
+## Rulings
 
-1. **The serde helpers.** About 17 functions of `mcrs_minecraft_codec` have outside callers
-   through serde attributes. The lint sees 7. A design that passes the full count replaces the
-   `with` functions by wrapper types, and it touches each field that uses one. Does that design
-   get an RFD of its own, or does the lint count decide?
-2. **The block box and `Direction::id`.** Which rule gives way for `BoundingBox`: determination
-   2 (option A), or the time limit of the finding (option D)? Does tool three or determination 2
-   apply to `Direction::id`? The line of the core crate depends on both answers.
-3. **`mcrs_minecraft_noise` as the home of `sign` and `ln`.** Determination 8 gives two user
-   crates to one function. It holds when the coordinator accepts the lower user of a chain as the
-   owner. The line of the numeric crate depends on it: with the two functions kept, the crate
-   shows 9 things.
-4. **The result of `ColumnPos::min_block`.** A `BlockPos` with a `y` that 6 calls do not use, or
-   an `IVec2` whose `y` is the z coordinate, as `From<IVec2> for ColumnPos` reads it today.
+The coordinator gives these rulings on 2026-12-07.
+
+1. **The serde helpers.** The lint count decides. Each `with` module is one adapter, and the
+   adapters do not share state. Wrapper types do not make the interface narrower. If the lint
+   learns to count serde attribute strings, a new RFD replaces the adapters.
+2. **The block box.** Option D applies. Determination 2 does not give way. The light engine and
+   the structure crates each get an RFD for a geometry type of their own. Step 9 waits for both.
+   `Direction::id` becomes `direction as usize` over declared discriminants. Tool three applies.
+3. **`mcrs_minecraft_noise` as the home of `sign` and `ln`.** Accepted. The lower user of a
+   chain is the owner.
+4. **The result of `ColumnPos::min_block`.** A `BlockPos`. The caller gives the `y`. An `IVec2`
+   whose `y` is the z coordinate is not accepted.
 
 ## What would reopen this
 
@@ -503,7 +502,6 @@ the coordinator makes the determination. Its objections go here.
 
 ## Status
 
-2026-12-07: the author proposes this RFD. Determinations 1 to 16 are proposed. Determination 12
-holds a choice that the author does not make, and determination 13 holds one for `id`. The
-findings of the numeric and voxel crates close without that choice. The finding of the core crate
-does not. The state is discussion.
+2026-12-07: the author proposes this RFD. Determinations 1 to 16 are proposed. The same day the
+coordinator gives the rulings of section "Rulings" and publishes the RFD. Steps 2 to 8 can start.
+Step 9 waits for the two RFDs of ruling 2.
