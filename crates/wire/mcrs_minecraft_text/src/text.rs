@@ -6,8 +6,8 @@ use std::str::FromStr;
 use std::{fmt, ops};
 
 use mcrs_minecraft_core::codec::{ArgbInt, non_empty, optional_flag};
-use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::from_tag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
 use mcrs_minecraft_wire::{Decode, Encode, Result, wire_as_named};
