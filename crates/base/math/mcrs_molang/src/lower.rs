@@ -8,11 +8,9 @@ use hashbrown::HashMap;
 use crate::diagnostic::{Diagnostic, ErrorKind, Span, Warning};
 use crate::ir::{Function, Op, Region, ValueId};
 use crate::layout::VariableLayout;
-use crate::lower_call::PureQuery;
-use crate::lowering::{Lowered, Lowering, Temp};
+use crate::lowering::{Lowered, Lowering, PureQuery, ResourceSet, Temp};
 use crate::math::{BinaryFn, UnaryFn};
 use crate::query::{Argument, Literal, QueryHost};
-use crate::resource::ResourceSet;
 use crate::syntax::{
     BinaryOp, Body, Expr, ExprKind, Stmt, StmtKind, Syntax, UnaryOp, VariableSpace,
 };
