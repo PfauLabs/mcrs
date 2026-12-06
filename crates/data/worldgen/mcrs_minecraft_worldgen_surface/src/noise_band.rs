@@ -1,4 +1,5 @@
-use crate::compile::{CompiledCondition, Condition, NoiseId, Op};
+use crate::condition::{CompiledCondition, Condition, NoiseId};
+use crate::op::Op;
 use std::iter;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

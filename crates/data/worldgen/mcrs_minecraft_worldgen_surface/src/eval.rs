@@ -1,8 +1,7 @@
-use crate::compile::{
-    CLAY_BAND_COUNT, CompiledCondition, CondId, Condition, MaterialProgram, NoiseId, Op, Scope,
-    SurfaceNoise, Tri, VeinId,
-};
+use crate::compile::{CLAY_BAND_COUNT, MaterialProgram, SurfaceNoise, Tri};
+use crate::condition::{CompiledCondition, CondId, Condition, NoiseId, Scope};
 use crate::noise_band::NoiseBand;
+use crate::op::{Op, VeinId};
 use crate::residual::{Fill, GradientFill, Residual, Segment};
 use crate::settled_state::SettledState;
 use crate::vein_grid::VeinGrid;

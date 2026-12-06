@@ -7,8 +7,10 @@ pub mod material_rule_type_keys;
 #[rustfmt::skip]
 pub mod registry_keys;
 pub mod compile;
+pub mod condition;
 pub mod eval;
 mod noise_band;
+pub mod op;
 #[cfg(test)]
 mod oracle;
 pub mod proto;

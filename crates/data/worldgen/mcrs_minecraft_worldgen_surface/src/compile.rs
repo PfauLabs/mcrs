@@ -1,4 +1,8 @@
+use crate::condition::{
+    BiomeMaskId, CompiledCondition, CondId, Condition, NoiseId, RandomId, Scope,
+};
 use crate::noise_band::NoiseBands;
+use crate::op::{Op, VeinId};
 use crate::proto::{
     CaveSurface, MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
 };
@@ -6,7 +10,7 @@ use crate::vein_grid::VeinGrid;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_noise::proto::{HashableF64, NoiseHolder, NoiseParam};
+use mcrs_minecraft_noise::proto::{NoiseHolder, NoiseParam};
 use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_random::{PositionalRandom, Random, RandomSource};
 use mcrs_minecraft_registries::KeySet;
@@ -23,12 +27,6 @@ use mcrs_minecraft_worldgen_density_router::RouterBuilder;
 use mcrs_minecraft_worldgen_density_router::{NoiseRouter, RouterBlocks};
 use std::collections::{BTreeMap, HashMap};
 
-pub type CondId = u32;
-pub type NoiseId = u32;
-pub type BiomeMaskId = u32;
-pub type VeinId = u32;
-pub type RandomId = u32;
-
 pub const CLAY_BAND_COUNT: usize = 192;
 
 pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, NoiseParam>; 9] = [
@@ -42,64 +40,6 @@ pub const SURFACE_NOISE_NAMES: [ResourceKey<'static, NoiseParam>; 9] = [
     mcrs_minecraft_noise::noise_keys::ICEBERG_PILLAR_ROOF,
     mcrs_minecraft_noise::noise_keys::ICEBERG_SURFACE,
 ];
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Op {
-    Guard { condition: CondId, skip_to: u32 },
-    Block { state: VoxelId },
-    Bandlands,
-    OreVein { vein: VeinId },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Scope {
-    Xz,
-    Y,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub enum Condition {
-    StoneDepth {
-        offset: i32,
-        add_surface_depth: bool,
-        secondary_depth_range: i32,
-        ceiling: bool,
-    },
-    Water {
-        offset: i32,
-        surface_depth_multiplier: i32,
-        add_stone_depth: bool,
-    },
-    YAbove {
-        anchor: i32,
-        surface_depth_multiplier: i32,
-        add_stone_depth: bool,
-    },
-    Biome {
-        set: BiomeMaskId,
-    },
-    NoiseThreshold {
-        noise: NoiseId,
-        min: HashableF64,
-        max: HashableF64,
-        is_3d: bool,
-    },
-    VerticalGradient {
-        random: RandomId,
-        true_at_and_below: i32,
-        false_at_and_above: i32,
-    },
-    Steep,
-    Hole,
-    AbovePreliminarySurface,
-    Not(CondId),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CompiledCondition {
-    pub kind: Condition,
-    pub scope: Scope,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct OreVein {

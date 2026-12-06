@@ -1,4 +1,4 @@
-use crate::compile::RandomId;
+use crate::condition::RandomId;
 use crate::settled_state::SettledState;
 
 #[derive(Clone, Copy)]

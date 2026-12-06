@@ -1,5 +1,6 @@
-use crate::compile::{MaterialInputs, MaterialProgram, VeinId};
+use crate::compile::{MaterialInputs, MaterialProgram};
 use crate::eval::{MaterialEval, NO_WATER};
+use crate::op::VeinId;
 use crate::proto::{
     CaveSurface, MaterialCondition, MaterialConditionHolder, MaterialRule, MaterialRuleHolder,
 };
