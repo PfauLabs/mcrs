@@ -1,6 +1,5 @@
 use glam::IVec3;
-use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::Rotation;
+use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
@@ -66,7 +65,7 @@ where
     let branches = rng.next_i32_bound(2) + 2;
     let mut directions = [
         claw,
-        claw.clockwise(),
+        Rotation::Clockwise90.rotate(claw),
         Rotation::Counterclockwise90.rotate(claw),
     ];
     shuffle(&mut directions, rng);
@@ -182,7 +181,7 @@ mod tests {
         let branches = replay.next_i32_bound(2) + 2;
         let mut directions = [
             claw,
-            claw.clockwise(),
+            Rotation::Clockwise90.rotate(claw),
             Rotation::Counterclockwise90.rotate(claw),
         ];
         shuffle(&mut directions, &mut replay);

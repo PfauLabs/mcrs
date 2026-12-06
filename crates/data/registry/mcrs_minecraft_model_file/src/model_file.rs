@@ -233,7 +233,7 @@ fn normalized(id: &str) -> Result<String, ModelFileError> {
 
 #[must_use]
 pub fn direction_named(name: &str) -> Option<Direction> {
-    Direction::all()
+    Direction::ALL
         .into_iter()
         .find(|direction| direction.name() == name)
 }

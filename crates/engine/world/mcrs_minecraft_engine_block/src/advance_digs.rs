@@ -105,7 +105,7 @@ pub(crate) fn advance_digs(
                         } else {
                             HIT_EVENT
                         };
-                        let face = dig.face.id() as i32;
+                        let face = dig.face as i32;
                         changes.write(observed(pos, level_event(effect, pos, face), None));
                     }
                     digging.dig = Some(dig);

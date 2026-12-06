@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry, BlockStateFlags};
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 const MENU_BLOCKS: [&str; 21] = [
@@ -132,9 +132,9 @@ fn other_half(entry: &BlockEntry, state: BlockStateId) -> Option<OtherHalf> {
             .is_some_and(|v| v.renders_to(direction.name()))
     })?;
     let (other, toward) = if entry.value_of(state, TYPE)?.renders_to(LEFT) {
-        (RIGHT, facing.clockwise())
+        (RIGHT, Rotation::Clockwise90.rotate(facing))
     } else if entry.value_of(state, TYPE)?.renders_to(RIGHT) {
-        (LEFT, facing.clockwise().opposite())
+        (LEFT, Rotation::Clockwise90.rotate(facing).opposite())
     } else {
         return None;
     };

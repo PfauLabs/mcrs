@@ -226,7 +226,7 @@ fn grow_crystals<W: WorldGenVolume>(
         else {
             continue;
         };
-        for (direction, &[dry, wet]) in Direction::all().into_iter().zip(&crystal.states) {
+        for (direction, &[dry, wet]) in Direction::ALL.into_iter().zip(&crystal.states) {
             let at = spot + direction.normal();
             let target = volume.get(at).0 as usize;
             if !config.cluster_growable.contains(target) {

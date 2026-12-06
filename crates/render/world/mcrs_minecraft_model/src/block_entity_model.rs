@@ -461,7 +461,7 @@ fn quad<'a>(
 fn nearest(normal: Vec3) -> Direction {
     let mut best = Direction::Up;
     let mut best_dot = f32::NEG_INFINITY;
-    for direction in Direction::all() {
+    for direction in Direction::ALL {
         let dot = normal.dot(direction.normal().as_vec3());
         if dot > best_dot {
             best_dot = dot;

@@ -114,7 +114,7 @@ impl VoxelShape {
             };
         }
 
-        let face_masks = Direction::all().map(|dir| {
+        let face_masks = Direction::ALL.map(|dir| {
             let (axis, positive) = prepared_box::face_axis(dir);
             let (u, v) = prepared_box::tangent_axes(axis);
             let mut mask = FACE_MASK_EMPTY;

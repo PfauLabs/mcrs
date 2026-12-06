@@ -31,7 +31,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 
 fn direction_named(name: &str) -> Option<Direction> {
-    Direction::all().into_iter().find(|d| d.name() == name)
+    Direction::ALL.into_iter().find(|d| d.name() == name)
 }
 
 fn rail_shape(shape: &str, f: impl Fn(Direction) -> Direction) -> Option<String> {

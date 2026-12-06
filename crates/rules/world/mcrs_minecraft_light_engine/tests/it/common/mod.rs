@@ -225,7 +225,7 @@ impl Reference {
                 let mut best_block = registry.emission(here).get();
                 let mut best_sky = if sky_source[i] { 15 } else { 0 };
 
-                for dir in Direction::all() {
+                for dir in Direction::ALL {
                     let q = offset(p, dir);
                     if !inside(q) {
                         continue;

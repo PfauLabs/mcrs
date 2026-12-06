@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_feature::template::PaletteState;
 
@@ -190,7 +190,7 @@ fn gate_connects(state: &PaletteState, side: Direction) -> bool {
 }
 
 fn counter_clockwise(side: Direction) -> Direction {
-    side.clockwise().opposite()
+    Rotation::Clockwise90.rotate(side).opposite()
 }
 
 fn stair_state(grid: &World, pos: Pos) -> Option<PaletteState> {

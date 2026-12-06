@@ -327,7 +327,7 @@ pub fn glowstone_among_torches(centre: SectionPos) -> (Neighbourhood, BlockPos) 
     let mut world = Neighbourhood::air(centre);
     let glowstone = BlockPos::new(8, centre.y * 16 + 8, 8);
     world.set(glowstone, GLOWSTONE);
-    for dir in mcrs_minecraft_core::Direction::all() {
+    for dir in mcrs_minecraft_core::Direction::ALL {
         world.set(glowstone + dir.normal(), TORCH);
     }
     (world, glowstone)

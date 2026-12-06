@@ -130,16 +130,16 @@ impl ItemStack {
 }
 
 fn facing_id<S: serde::Serializer>(facing: &Direction, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_i8(facing.id() as i8)
+    serializer.serialize_i8(*facing as i8)
 }
 
 fn facing_from_id<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Direction, D::Error> {
     let id = i8::deserialize(deserializer)?;
-    Direction::all()
+    Direction::ALL
         .into_iter()
-        .find(|direction| direction.id() == id as usize)
+        .find(|direction| *direction as usize == id as usize)
         .ok_or_else(|| serde::de::Error::custom(format!("no direction has the id {id}")))
 }
 

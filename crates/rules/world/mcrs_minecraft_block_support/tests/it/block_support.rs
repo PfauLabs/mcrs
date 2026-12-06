@@ -229,8 +229,7 @@ fn a_subject_stays_on_the_bases_its_predicate_accepts() {
 #[test]
 fn a_shape_update_runs_the_test_only_from_a_tested_direction() {
     let unsupported = |subject| {
-        Direction::all()
-            .map(|from| support().stays_after_update(state(subject), P, from, world(&[])))
+        Direction::ALL.map(|from| support().stays_after_update(state(subject), P, from, world(&[])))
     };
     let cases = [
         ("torch", [false, true, true, true, true, true]),

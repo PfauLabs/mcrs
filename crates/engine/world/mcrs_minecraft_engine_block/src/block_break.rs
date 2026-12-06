@@ -183,7 +183,7 @@ fn other_part(blocks: &BlockDefinitions, state: BlockStateId, pos: BlockPos) -> 
         _ => None,
     };
     let facing = || {
-        Direction::all()
+        Direction::ALL
             .into_iter()
             .find(|direction| Some(direction.name()) == text("facing"))
             .map(|direction| direction.normal())

@@ -109,7 +109,7 @@ fn baked_faces_agree_with_the_reference_client() {
             }
         };
         let culls: Vec<Option<Direction>> = std::iter::once(None)
-            .chain(Direction::all().map(Some))
+            .chain(Direction::ALL.map(Some))
             .collect();
         for cull in culls {
             let ours: Vec<&ElementFace> = ours.iter().filter(|face| face.cull == cull).collect();

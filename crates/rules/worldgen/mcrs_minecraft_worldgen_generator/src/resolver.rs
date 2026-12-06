@@ -214,7 +214,7 @@ pub(crate) fn horizontal_facings(
 fn vine_states(blocks: &BlockDefinitions) -> Option<[VoxelId; 6]> {
     let default = state_of(blocks, Block::Vine.id(), &[])?;
     let mut states = [default; 6];
-    for (index, direction) in Direction::all().into_iter().enumerate() {
+    for (index, direction) in Direction::ALL.into_iter().enumerate() {
         if direction != Direction::Down {
             states[index] = state_of(blocks, Block::Vine.id(), &[(direction.name(), "true")])?;
         }
@@ -225,7 +225,7 @@ fn vine_states(blocks: &BlockDefinitions) -> Option<[VoxelId; 6]> {
 pub(crate) fn multiface_states(blocks: &BlockDefinitions, block: &str) -> Option<MultifaceStates> {
     let entry = blocks.block(block)?;
     let mut by_faces = [[VoxelId(0); 64]; 2];
-    let mut faces_high_first = Direction::all().map(|direction| direction.name());
+    let mut faces_high_first = Direction::ALL.map(|direction| direction.name());
     faces_high_first.reverse();
     for (waterlogged, row) in by_faces.iter_mut().enumerate() {
         for (faces, slot) in row.iter_mut().enumerate() {
@@ -243,7 +243,7 @@ pub(crate) fn multiface_states(blocks: &BlockDefinitions, block: &str) -> Option
     let mut of_state = FxHashMap::default();
     for id in (0..entry.state_count).filter_map(|offset| entry.state_at(offset)) {
         let mut faces = 0u8;
-        for (bit, direction) in Direction::all().into_iter().enumerate() {
+        for (bit, direction) in Direction::ALL.into_iter().enumerate() {
             if entry
                 .value_of(id, direction.name())
                 .is_some_and(|value| value.renders_to("true"))
@@ -369,7 +369,7 @@ impl ShapeMasks {
                 let voxels = VoxelShape::from_boxes(blocks.shape(shape));
                 (
                     voxels.occludes_full_block(),
-                    mcrs_minecraft_core::Direction::all()
+                    mcrs_minecraft_core::Direction::ALL
                         .map(|face| *voxels.face_mask(face) == FACE_MASK_FULL),
                 )
             })

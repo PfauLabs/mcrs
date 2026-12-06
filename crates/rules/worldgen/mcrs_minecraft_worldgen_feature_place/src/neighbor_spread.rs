@@ -37,7 +37,7 @@ pub fn place_random_neighbor_spread<W: WorldGenVolume>(
         }
 
         let mut neighbours = 0;
-        for direction in Direction::all() {
+        for direction in Direction::ALL {
             let neighbour = pos + direction.normal();
             if volume.holds(&cfg.accepted_neighbors, neighbour) {
                 neighbours += 1;

@@ -131,19 +131,19 @@ impl SpreadTable {
 
     #[inline]
     pub fn step(&self, index: CellIndex, dir: Direction) -> Option<CellIndex> {
-        let shift = match dir.id() >> 1 {
+        let shift = match dir as usize >> 1 {
             0 => 8,
             1 => 4,
             _ => 0,
         };
-        let forward = dir.id() & 1 == 1;
+        let forward = dir as usize & 1 == 1;
         let local = (index >> shift) & 15;
         if local != if forward { 15 } else { 0 } {
             let cell = 1u32 << shift;
             return Some(if forward { index + cell } else { index - cell });
         }
         let entry = self.sections.get((index >> LOCAL_BITS) as usize)?;
-        let neighbour = *entry.neighbours.get(dir.id())?;
+        let neighbour = *entry.neighbours.get(dir as usize)?;
         (neighbour != NO_SECTION)
             .then(|| (neighbour << LOCAL_BITS) | ((index & LOCAL_MASK) ^ (15 << shift)))
     }
@@ -196,7 +196,7 @@ mod tests {
     #[test]
     fn a_step_moves_one_block_along_its_own_axis_inside_and_across_a_section_seam() {
         let (layout, table) = fixture();
-        let inside = Direction::all().map(|dir| (BlockPos::new(20, 20, 20), dir));
+        let inside = Direction::ALL.map(|dir| (BlockPos::new(20, 20, 20), dir));
         let across_a_seam = [
             (BlockPos::new(15, 20, 20), Direction::East),
             (BlockPos::new(16, 20, 20), Direction::West),

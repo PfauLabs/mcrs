@@ -294,7 +294,7 @@ fn recursive_corridor(
             }
         }
     }
-    let (cx, cz) = step(heading.clockwise());
+    let (cx, cz) = step(Rotation::Clockwise90.rotate(heading));
     let (ccx, ccz) = step(Rotation::Counterclockwise90.rotate(heading));
     grid.set_if(x + cx, y + cz, CLEAR, ROOM);
     grid.set_if(x + ccx, y + ccz, CLEAR, ROOM);
@@ -770,24 +770,24 @@ impl Placer<'_> {
                     if corridor_or_flagged(x, y - 1) {
                         self.add(
                             mansion!("carpet_north"),
-                            rotation.rotate(Direction::East).relative(pos, 1) + IVec3::Y,
+                            pos + rotation.rotate(Direction::East).normal() * 1 + IVec3::Y,
                             rotation,
                             Mirror::None,
                         );
                     }
                     if corridor_or_flagged(x + 1, y) {
-                        let at = rotation.rotate(Direction::South).relative(pos, 1);
-                        let at = rotation.rotate(Direction::East).relative(at, 5) + IVec3::Y;
+                        let at = pos + rotation.rotate(Direction::South).normal() * 1;
+                        let at = at + rotation.rotate(Direction::East).normal() * 5 + IVec3::Y;
                         self.add(mansion!("carpet_east"), at, rotation, Mirror::None);
                     }
                     if corridor_or_flagged(x, y + 1) {
-                        let at = rotation.rotate(Direction::South).relative(pos, 5);
-                        let at = rotation.rotate(Direction::West).relative(at, 1);
+                        let at = pos + rotation.rotate(Direction::South).normal() * 5;
+                        let at = at + rotation.rotate(Direction::West).normal() * 1;
                         self.add(south_piece, at, rotation, Mirror::None);
                     }
                     if corridor_or_flagged(x - 1, y) {
-                        let at = rotation.rotate(Direction::West).relative(pos, 1);
-                        let at = rotation.rotate(Direction::North).relative(at, 1);
+                        let at = pos + rotation.rotate(Direction::West).normal() * 1;
+                        let at = at + rotation.rotate(Direction::North).normal() * 1;
                         self.add(west_piece, at, rotation, Mirror::None);
                     }
                 }
@@ -835,12 +835,10 @@ impl Placer<'_> {
                         None
                     };
 
-                    let room_pos = rotation
-                        .rotate(Direction::South)
-                        .relative(floor_origin, 8 + (y - self.start_y) * 8);
-                    let room_pos = rotation
-                        .rotate(Direction::East)
-                        .relative(room_pos, -1 + (x - self.start_x) * 8);
+                    let room_pos = floor_origin
+                        + rotation.rotate(Direction::South).normal() * (8 + (y - self.start_y) * 8);
+                    let room_pos = room_pos
+                        + rotation.rotate(Direction::East).normal() * (-1 + (x - self.start_x) * 8);
                     let wall_or_door = |side: Direction| {
                         if door_dir == Some(side) {
                             door_piece
@@ -857,12 +855,12 @@ impl Placer<'_> {
                         );
                     }
                     if grid.get(x + 1, y) == CORRIDOR && !third_floor_start_room {
-                        let at = rotation.rotate(Direction::East).relative(room_pos, 8);
+                        let at = room_pos + rotation.rotate(Direction::East).normal() * 8;
                         self.add(wall_or_door(Direction::East), at, rotation, Mirror::None);
                     }
                     if grid.is_house(x, y + 1) && !is_room_id(rooms, x, y + 1, room_id) {
-                        let at = rotation.rotate(Direction::South).relative(room_pos, 7);
-                        let at = rotation.rotate(Direction::East).relative(at, 7);
+                        let at = room_pos + rotation.rotate(Direction::South).normal() * 7;
+                        let at = at + rotation.rotate(Direction::East).normal() * 7;
                         self.add(
                             wall_or_door(Direction::South),
                             at,
@@ -871,8 +869,8 @@ impl Placer<'_> {
                         );
                     }
                     if grid.get(x, y - 1) == CORRIDOR && !third_floor_start_room {
-                        let at = rotation.rotate(Direction::North).relative(room_pos, 1);
-                        let at = rotation.rotate(Direction::East).relative(at, 7);
+                        let at = room_pos + rotation.rotate(Direction::North).normal() * 1;
+                        let at = at + rotation.rotate(Direction::East).normal() * 7;
                         self.add(
                             wall_or_door(Direction::North),
                             at,
@@ -892,7 +890,7 @@ impl Placer<'_> {
                             self.add_room_2x2_secret(room_pos, rotation, pool);
                         }
                         (ROOM_2X2, Some(door_dir)) => {
-                            let mut room_dir = door_dir.clockwise();
+                            let mut room_dir = Rotation::Clockwise90.rotate(door_dir);
                             let (sx, sz) = step(room_dir);
                             if !is_room_id(rooms, x + sx, y + sz, room_id) {
                                 room_dir = room_dir.opposite();
@@ -907,12 +905,9 @@ impl Placer<'_> {
     }
 
     fn grid_pos(&self, origin: IVec3, rotation: Rotation, x: i32, y: i32) -> IVec3 {
-        let pos = rotation
-            .rotate(Direction::South)
-            .relative(origin, 8 + (y - self.start_y) * 8);
-        rotation
-            .rotate(Direction::East)
-            .relative(pos, (x - self.start_x) * 8)
+        let pos =
+            origin + rotation.rotate(Direction::South).normal() * (8 + (y - self.start_y) * 8);
+        pos + rotation.rotate(Direction::East).normal() * ((x - self.start_x) * 8)
     }
 
     #[cfg_attr(
@@ -939,7 +934,7 @@ impl Placer<'_> {
             let (ccx, ccz) = step(Rotation::Counterclockwise90.rotate(heading));
             if !grid.is_house(x + hx, y + hz) {
                 self.traverse_turn(data);
-                heading = heading.clockwise();
+                heading = Rotation::Clockwise90.rotate(heading);
                 if x != end_x || y != end_y || start_heading != heading {
                     self.traverse_wall_piece(data);
                 }
@@ -977,10 +972,12 @@ impl Placer<'_> {
         above: Option<&Grid>,
     ) {
         let is_above = |x: i32, y: i32| above.is_some_and(|above| above.is_house(x, y));
-        let east = |pos: IVec3, count: i32| rotation.rotate(Direction::East).relative(pos, count);
-        let south = |pos: IVec3, count: i32| rotation.rotate(Direction::South).relative(pos, count);
-        let west = |pos: IVec3, count: i32| rotation.rotate(Direction::West).relative(pos, count);
-        let north = |pos: IVec3, count: i32| rotation.rotate(Direction::North).relative(pos, count);
+        let east = |pos: IVec3, count: i32| pos + rotation.rotate(Direction::East).normal() * count;
+        let south =
+            |pos: IVec3, count: i32| pos + rotation.rotate(Direction::South).normal() * count;
+        let west = |pos: IVec3, count: i32| pos + rotation.rotate(Direction::West).normal() * count;
+        let north =
+            |pos: IVec3, count: i32| pos + rotation.rotate(Direction::North).normal() * count;
         for y in 0..SIZE as i32 {
             for x in 0..SIZE as i32 {
                 let position = self.grid_pos(roof_origin, rotation, x, y);
@@ -1193,62 +1190,39 @@ impl Placer<'_> {
         let west = data.rotation.rotate(Direction::West);
         self.add(
             mansion!("entrance"),
-            west.relative(data.position, 9),
+            data.position + west.normal() * 9,
             data.rotation,
             Mirror::None,
         );
-        data.position = data
-            .rotation
-            .rotate(Direction::South)
-            .relative(data.position, 16);
+        data.position += data.rotation.rotate(Direction::South).normal() * 16;
     }
 
     fn traverse_wall_piece(&mut self, data: &mut PlacementData) {
         self.add(
             data.wall,
-            data.rotation
-                .rotate(Direction::East)
-                .relative(data.position, 7),
+            data.position + data.rotation.rotate(Direction::East).normal() * 7,
             data.rotation,
             Mirror::None,
         );
-        data.position = data
-            .rotation
-            .rotate(Direction::South)
-            .relative(data.position, 8);
+        data.position += data.rotation.rotate(Direction::South).normal() * 8;
     }
 
     fn traverse_turn(&mut self, data: &mut PlacementData) {
-        data.position = data
-            .rotation
-            .rotate(Direction::South)
-            .relative(data.position, -1);
+        data.position += data.rotation.rotate(Direction::South).normal() * -1;
         self.add(
             mansion!("wall_corner"),
             data.position,
             data.rotation,
             Mirror::None,
         );
-        data.position = data
-            .rotation
-            .rotate(Direction::South)
-            .relative(data.position, -7);
-        data.position = data
-            .rotation
-            .rotate(Direction::West)
-            .relative(data.position, -6);
+        data.position += data.rotation.rotate(Direction::South).normal() * -7;
+        data.position += data.rotation.rotate(Direction::West).normal() * -6;
         data.rotation = data.rotation.rotated(Rotation::Clockwise90);
     }
 
     fn traverse_inner_turn(&mut self, data: &mut PlacementData) {
-        data.position = data
-            .rotation
-            .rotate(Direction::South)
-            .relative(data.position, 6);
-        data.position = data
-            .rotation
-            .rotate(Direction::East)
-            .relative(data.position, 8);
+        data.position += data.rotation.rotate(Direction::South).normal() * 6;
+        data.position += data.rotation.rotate(Direction::East).normal() * 8;
         data.rotation = data.rotation.rotated(Rotation::Counterclockwise90);
     }
 
@@ -1288,10 +1262,10 @@ impl Placer<'_> {
         stairs: bool,
     ) {
         use Direction::{East, North, South, Up, West};
-        let east = |count: i32| rotation.rotate(East).relative(room_pos, count);
-        let south = |pos: IVec3, count: i32| rotation.rotate(South).relative(pos, count);
-        let north = |pos: IVec3, count: i32| rotation.rotate(North).relative(pos, count);
-        let west = |count: i32| rotation.rotate(West).relative(room_pos, count);
+        let east = |count: i32| room_pos + rotation.rotate(East).normal() * count;
+        let south = |pos: IVec3, count: i32| pos + rotation.rotate(South).normal() * count;
+        let north = |pos: IVec3, count: i32| pos + rotation.rotate(North).normal() * count;
+        let west = |count: i32| room_pos + rotation.rotate(West).normal() * count;
         let Some(room_dir) = room_dir else {
             return;
         };
@@ -1427,8 +1401,8 @@ impl Placer<'_> {
             (West, South) => (15, 0, rotation, Mirror::FrontBack),
             _ => (0, 0, rotation, Mirror::None),
         };
-        let pos = rotation.rotate(East).relative(room_pos, east);
-        let pos = rotation.rotate(South).relative(pos, south);
+        let pos = room_pos + rotation.rotate(East).normal() * east;
+        let pos = pos + rotation.rotate(South).normal() * south;
         let name = pool.room_2x2(self.rng);
         if let Some(name) = name {
             self.add(name, pos, rot, mirror);
@@ -1436,7 +1410,7 @@ impl Placer<'_> {
     }
 
     fn add_room_2x2_secret(&mut self, room_pos: IVec3, rotation: Rotation, pool: FloorRooms) {
-        let pos = rotation.rotate(Direction::East).relative(room_pos, 1);
+        let pos = room_pos + rotation.rotate(Direction::East).normal() * 1;
         self.add(pool.room_2x2_secret(), pos, rotation, Mirror::None);
     }
 }

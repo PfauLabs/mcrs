@@ -43,7 +43,7 @@ pub fn bake_elements(
     let turn = QuarterTurn::of(transform);
     let mut faces = Vec::new();
     for element in elements {
-        for direction in Direction::all() {
+        for direction in Direction::ALL {
             let Some(entry) = element.face(direction) else {
                 continue;
             };
@@ -244,7 +244,7 @@ fn element_matrix(turn: ElementTurn, rescale: bool) -> DMat3 {
 fn facing(normal: DVec3) -> Direction {
     let mut best = Direction::Up;
     let mut best_dot = 0.0;
-    for direction in Direction::all() {
+    for direction in Direction::ALL {
         let dot = normal.dot(self::normal(direction));
         if dot > best_dot {
             best = direction;
@@ -258,7 +258,7 @@ fn facing(normal: DVec3) -> Direction {
 pub fn nearest(vector: DVec3) -> Direction {
     let mut best = Direction::Down;
     let mut best_dot = f64::NEG_INFINITY;
-    for direction in Direction::all() {
+    for direction in Direction::ALL {
         let dot = vector.dot(normal(direction));
         if dot > best_dot {
             best = direction;

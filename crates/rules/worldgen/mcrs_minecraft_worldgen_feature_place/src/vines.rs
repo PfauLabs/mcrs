@@ -7,7 +7,7 @@ pub fn place_vines<W: WorldGenVolume>(vine: &[VoxelId; 6], volume: &mut W, at: B
     if !volume.is_air(at) {
         return false;
     }
-    for (direction, &state) in Direction::all().into_iter().zip(vine) {
+    for (direction, &state) in Direction::ALL.into_iter().zip(vine) {
         if direction == Direction::Down {
             continue;
         }

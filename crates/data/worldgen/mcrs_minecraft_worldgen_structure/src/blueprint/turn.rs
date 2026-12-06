@@ -4,7 +4,7 @@ use mcrs_minecraft_worldgen_feature::template::PaletteState;
 use super::Turn;
 
 pub(super) fn direction(name: &str) -> Option<Direction> {
-    Direction::all().into_iter().find(|d| d.name() == name)
+    Direction::ALL.into_iter().find(|d| d.name() == name)
 }
 
 impl Turn {

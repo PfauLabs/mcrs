@@ -6,12 +6,12 @@ use std::ops::BitAndAssign;
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Direction {
-    Down,
-    Up,
-    North,
-    South,
-    West,
-    East,
+    Down = 0,
+    Up = 1,
+    North = 2,
+    South = 3,
+    West = 4,
+    East = 5,
 }
 
 #[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -33,6 +33,15 @@ impl Axis {
 }
 
 impl Direction {
+    pub const ALL: [Direction; 6] = [
+        Direction::Down,
+        Direction::Up,
+        Direction::North,
+        Direction::South,
+        Direction::West,
+        Direction::East,
+    ];
+
     pub const HORIZONTAL: [Direction; 4] = [
         Direction::North,
         Direction::East,
@@ -40,7 +49,7 @@ impl Direction {
         Direction::West,
     ];
 
-    pub const fn clockwise(self) -> Direction {
+    pub(crate) const fn clockwise(self) -> Direction {
         match self {
             Direction::North => Direction::East,
             Direction::East => Direction::South,
@@ -66,10 +75,6 @@ impl Direction {
         matches!(self, Direction::Up | Direction::South | Direction::East)
     }
 
-    pub fn relative(self, pos: IVec3, count: i32) -> IVec3 {
-        pos + self.normal() * count
-    }
-
     pub const fn normal(&self) -> IVec3 {
         match self {
             Direction::Down => IVec3::NEG_Y,
@@ -78,17 +83,6 @@ impl Direction {
             Direction::South => IVec3::Z,
             Direction::West => IVec3::NEG_X,
             Direction::East => IVec3::X,
-        }
-    }
-
-    pub const fn id(&self) -> usize {
-        match self {
-            Direction::Down => 0,
-            Direction::Up => 1,
-            Direction::North => 2,
-            Direction::South => 3,
-            Direction::West => 4,
-            Direction::East => 5,
         }
     }
 
@@ -122,17 +116,6 @@ impl Direction {
             _ => Direction::East,
         }
     }
-
-    pub const fn all() -> [Direction; 6] {
-        [
-            Direction::Down,
-            Direction::Up,
-            Direction::North,
-            Direction::South,
-            Direction::West,
-            Direction::East,
-        ]
-    }
 }
 
 impl std::fmt::Display for Direction {
@@ -144,7 +127,7 @@ impl std::fmt::Display for Direction {
 impl From<Direction> for usize {
     #[inline]
     fn from(dir: Direction) -> Self {
-        dir.id()
+        dir as usize
     }
 }
 
@@ -163,7 +146,7 @@ impl Debug for DirectionSet {
         let mut first = true;
         write!(f, "{:b}", self.0)?;
         write!(f, "[")?;
-        for direction in &Direction::all() {
+        for direction in &Direction::ALL {
             if self.contains(*direction) {
                 if !first {
                     write!(f, ", ")?;
@@ -223,7 +206,7 @@ impl Iterator for DirectionSetIter {
     type Item = Direction;
 
     fn next(&mut self) -> Option<Self::Item> {
-        while let Some(&direction) = Direction::all().get(self.1) {
+        while let Some(&direction) = Direction::ALL.get(self.1) {
             self.1 += 1;
             if self.0.contains(direction) {
                 return Some(direction);

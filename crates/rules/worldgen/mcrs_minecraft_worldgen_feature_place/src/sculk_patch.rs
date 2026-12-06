@@ -111,7 +111,7 @@ fn can_spread_from<W: WorldGenVolume>(
     if !holds(&volume.world().air_states, state) && state != volume.world().water {
         return false;
     }
-    Direction::all().into_iter().any(|direction| {
+    Direction::ALL.into_iter().any(|direction| {
         holds(
             &volume.world().sturdy_up,
             volume.get(origin + direction.normal()),
@@ -247,7 +247,7 @@ fn regrow<W: WorldGenVolume>(
     faces: u8,
 ) -> bool {
     let mut grown = 0u8;
-    for direction in Direction::all() {
+    for direction in Direction::ALL {
         if faces & face_bit(direction) != 0
             && holds(
                 &volume.world().sturdy_up,
@@ -277,11 +277,11 @@ fn spread_all<W: WorldGenVolume>(
 ) -> bool {
     let source_faces = config.vein.faces_of(source).map(|(faces, _)| faces);
     let mut placed = false;
-    for from_face in Direction::all() {
+    for from_face in Direction::ALL {
         if source_faces.is_some_and(|faces| faces & face_bit(from_face) == 0) {
             continue;
         }
-        for spread in Direction::all() {
+        for spread in Direction::ALL {
             placed |= spread_toward(
                 config,
                 volume,
@@ -424,7 +424,7 @@ fn attempt_place_sculk<W: WorldGenVolume>(
             DEFAULT_SPREAD_ORDER,
         );
         let skip = support.opposite();
-        for direction in Direction::all() {
+        for direction in Direction::ALL {
             if direction == skip {
                 continue;
             }
@@ -531,7 +531,7 @@ fn on_discharged<W: WorldGenVolume>(
     let Some((mut faces, waterlogged)) = config.vein.faces_of(state) else {
         return;
     };
-    for direction in Direction::all() {
+    for direction in Direction::ALL {
         if faces & face_bit(direction) != 0
             && volume.holds(&config.sculk_states, pos + direction.normal())
         {
@@ -618,7 +618,7 @@ fn has_substrate_access<W: WorldGenVolume>(
     let Some((faces, _)) = config.vein.faces_of(state) else {
         return false;
     };
-    Direction::all().into_iter().any(|direction| {
+    Direction::ALL.into_iter().any(|direction| {
         faces & face_bit(direction) != 0
             && volume.holds(&config.substrate, pos + direction.normal())
     })

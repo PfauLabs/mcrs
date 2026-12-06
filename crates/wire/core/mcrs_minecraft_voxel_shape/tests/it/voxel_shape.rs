@@ -25,7 +25,7 @@ fn set_bits(mask: &FaceMask) -> u32 {
 fn a_full_cube_occludes_against_an_empty_shape() {
     let b = VoxelShape::block();
     let e = VoxelShape::empty();
-    for dir in Direction::all() {
+    for dir in Direction::ALL {
         assert!(b.face_occludes(e, dir), "block against empty on {dir}");
         assert!(e.face_occludes(b, dir), "empty against block on {dir}");
     }
@@ -120,7 +120,7 @@ fn from_boxes_canonicalises_the_two_singleton_cases() {
 fn a_box_reaching_outside_the_unit_cube_is_clipped() {
     let overhanging = VoxelShape::from_boxes(&[aabb([-0.25, -0.25, -0.25], [1.25, 0.5, 1.25])]);
     let slab = bottom_slab();
-    for dir in Direction::all() {
+    for dir in Direction::ALL {
         assert_eq!(
             overhanging.face_mask(dir),
             slab.face_mask(dir),
@@ -155,7 +155,7 @@ fn interning_dedupes_equal_shapes_and_reuses_the_singletons() {
 fn an_off_grid_coordinate_rounds_to_the_nearest_cell() {
     let coarse = VoxelShape::from_boxes(&[aabb([0.0, 0.0, 0.0], [1.0, 0.51, 1.0])]);
     let slab = bottom_slab();
-    for dir in Direction::all() {
+    for dir in Direction::ALL {
         assert_eq!(coarse.face_mask(dir), slab.face_mask(dir), "face {dir}");
     }
 }

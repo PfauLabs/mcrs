@@ -176,7 +176,7 @@ fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &W, pos: BlockPos) -
     if holds(&cfg.contents_block, state) || holds(&cfg.cannot_replace, state) {
         return false;
     }
-    Direction::all()
+    Direction::ALL
         .into_iter()
         .all(|direction| volume.is_air(pos + direction.normal()) == (direction == Direction::Up))
 }

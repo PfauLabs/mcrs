@@ -260,7 +260,7 @@ fn should_skip_air_check(rng: &mut WorldgenRandom, discard_chance_on_air_exposur
 }
 
 fn is_adjacent_to_air<W: WorldGenVolume>(volume: &W, pos: BlockPos) -> bool {
-    Direction::all()
+    Direction::ALL
         .into_iter()
         .any(|direction| volume.is_air(pos + direction.normal()))
 }

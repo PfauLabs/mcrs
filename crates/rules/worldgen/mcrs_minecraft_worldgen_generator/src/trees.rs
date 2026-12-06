@@ -359,7 +359,7 @@ fn on_facing_face(blocks: &BlockDefinitions, entry: &BlockEntry) -> Compiled<Sur
         .filter_map(|offset| entry.state_at(offset))
         .map(|state| {
             match entry.value_of(state, "facing") {
-                Some(PropertyValue::Str(name)) => Direction::all()
+                Some(PropertyValue::Str(name)) => Direction::ALL
                     .into_iter()
                     .find(|direction| direction.name() == name.as_ref()),
                 _ => None,
@@ -378,11 +378,11 @@ fn on_facing_face(blocks: &BlockDefinitions, entry: &BlockEntry) -> Compiled<Sur
         let shape = blocks.state(state).collision_shape;
         let answer = *answers.entry(shape.0).or_insert_with(|| {
             let voxels = VoxelShape::from_boxes(blocks.shape(shape));
-            Direction::all().map(|direction| *voxels.face_mask(direction) == FACE_MASK_FULL)
+            Direction::ALL.map(|direction| *voxels.face_mask(direction) == FACE_MASK_FULL)
         });
-        for direction in Direction::all() {
-            if answer.get(direction.id()).copied().unwrap_or(false)
-                && let Some(mask) = sturdy.get_mut(direction.id())
+        for direction in Direction::ALL {
+            if answer.get(direction as usize).copied().unwrap_or(false)
+                && let Some(mask) = sturdy.get_mut(direction as usize)
             {
                 mask.insert(state.index());
             }

@@ -388,7 +388,7 @@ fn mark(side: &mut SideCells, rows: (f32, f32), columns: (f32, f32), out: bool) 
 }
 
 fn sturdy_faces(quads: &[BakedFace], layers: &[u16], sprites: &SpriteRegistry) -> u8 {
-    let mut sides = [[0u16; FACE_GRID]; Direction::all().len()];
+    let mut sides = [[0u16; FACE_GRID]; Direction::ALL.len()];
     for quad in quads {
         let Some(dir) = quad.face.cull else { continue };
         let Some(&layer) = layers.get(quad.sprite) else {
@@ -402,7 +402,7 @@ fn sturdy_faces(quads: &[BakedFace], layers: &[u16], sprites: &SpriteRegistry) -
         }
     }
     let mut mask = 0;
-    for (dir, side) in Direction::all().into_iter().zip(&sides) {
+    for (dir, side) in Direction::ALL.into_iter().zip(&sides) {
         if side.iter().all(|row| *row == u16::MAX) {
             mask |= 1 << dir as u8;
         }
@@ -471,7 +471,7 @@ fn face_group(positions: &[Vec3; 4]) -> Option<u8> {
     let normal = (positions[1] - positions[0])
         .cross(positions[2] - positions[0])
         .normalize_or_zero();
-    if let Some(dir) = Direction::all()
+    if let Some(dir) = Direction::ALL
         .into_iter()
         .find(|dir| normal.dot(dir.normal().as_vec3()) >= 1.0 - 1e-4)
     {
@@ -480,7 +480,7 @@ fn face_group(positions: &[Vec3; 4]) -> Option<u8> {
     let diagonal = DIAGONALS
         .iter()
         .position(|&[x, z]| normal.dot(Vec3::new(x, 0.0, z).normalize()) >= 1.0 - 1e-4)?;
-    Some(Direction::all().len() as u8 + diagonal as u8)
+    Some(Direction::ALL.len() as u8 + diagonal as u8)
 }
 
 fn tint_of(state: &BlockStateKey, layer: Option<u32>) -> Tint {
@@ -770,7 +770,7 @@ mod tests {
 
     fn closed(name: &str, props: &[(&str, &str)]) -> Vec<&'static str> {
         let sturdy = bake_state(name, props).sturdy;
-        Direction::all()
+        Direction::ALL
             .into_iter()
             .filter(|dir| sturdy >> *dir as u8 & 1 == 1)
             .map(|dir| dir.name())
@@ -828,7 +828,7 @@ mod tests {
 
     #[test]
     fn a_quad_joins_the_face_group_it_squarely_points_along() {
-        for dir in Direction::all() {
+        for dir in Direction::ALL {
             let face = cube_corners(dir);
             assert_eq!(
                 face_group(&face),
@@ -851,7 +851,7 @@ mod tests {
         );
         let group = face_group(&pane).expect("a plant's pane points along a diagonal");
         assert!(
-            group >= Direction::all().len() as u8,
+            group >= Direction::ALL.len() as u8,
             "a pane must not be filed under an axis, it would vanish from one side"
         );
         let mirrored = [pane[3], pane[2], pane[1], pane[0]];

@@ -90,7 +90,7 @@ impl<'de> Deserialize<'de> for Offset {
         if axes == [0, 0, 0] {
             return Ok(Offset(None));
         }
-        Direction::all()
+        Direction::ALL
             .into_iter()
             .find(|direction| direction.normal().to_array() == axes)
             .map(|direction| Offset(Some(direction)))
@@ -219,7 +219,7 @@ fn short_form<E: de::Error>(conditions: Vec<ConditionRepr>) -> Result<Vec<Placem
         .map(|condition| {
             let allowed_faces = condition
                 .allowed_faces
-                .unwrap_or_else(|| Direction::all().to_vec());
+                .unwrap_or_else(|| Direction::ALL.to_vec());
             if allowed_faces.is_empty() {
                 return Err(E::custom("`allowed_faces` is empty"));
             }
@@ -299,7 +299,7 @@ mod tests {
         let PlacementRule::Conditions(conditions) = short.rule else {
             panic!("{short:?}");
         };
-        assert_eq!(conditions[0].allowed_faces, Direction::all().to_vec());
+        assert_eq!(conditions[0].allowed_faces, Direction::ALL.to_vec());
         assert!(conditions[0].block_filter[0].tag);
         assert_eq!(short.tested_directions, None);
 

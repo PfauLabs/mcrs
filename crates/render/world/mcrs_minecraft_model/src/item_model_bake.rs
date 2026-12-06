@@ -355,7 +355,7 @@ fn nearest_direction(normal: Vec3) -> Option<Direction> {
     if !normal.is_finite() || normal == Vec3::ZERO {
         return None;
     }
-    Direction::all().into_iter().max_by(|a, b| {
+    Direction::ALL.into_iter().max_by(|a, b| {
         normal
             .dot(a.normal().as_vec3())
             .total_cmp(&normal.dot(b.normal().as_vec3()))

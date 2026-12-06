@@ -50,7 +50,7 @@ pub fn holds(mask: &FixedBitSet, state: VoxelId) -> bool {
 }
 
 pub fn random_direction(rng: &mut WorldgenRandom) -> Direction {
-    Direction::all()
+    Direction::ALL
         .get(rng.next_i32_bound(6) as usize)
         .copied()
         .unwrap_or(Direction::Down)

@@ -22,7 +22,7 @@ impl Decode<'_> for BlockStateNumber {
 
 impl Encode for Direction {
     fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(self.id() as i32).encode(w)
+        VarInt(*self as i32).encode(w)
     }
 }
 

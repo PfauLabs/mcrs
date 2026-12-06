@@ -135,7 +135,7 @@ pub fn rotation_table(layouts: &[BlockLayout]) -> HashMap<Id<Block>, Rotations> 
                 base: layout.base,
                 stride: property.stride,
                 count: property.values.len() as u16,
-                by_direction: Direction::all().map(|direction| {
+                by_direction: Direction::ALL.map(|direction| {
                     property
                         .values
                         .iter()

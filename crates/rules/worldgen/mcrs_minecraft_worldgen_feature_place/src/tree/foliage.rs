@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
@@ -457,7 +457,7 @@ impl Foliage {
         let log_pos = origin - IVec3::Y;
 
         for along_edge in Direction::HORIZONTAL {
-            let to_edge = along_edge.clockwise();
+            let to_edge = Rotation::Clockwise90.rotate(along_edge);
             let offset_to_edge = if to_edge.is_positive() {
                 current_radius + offset
             } else {

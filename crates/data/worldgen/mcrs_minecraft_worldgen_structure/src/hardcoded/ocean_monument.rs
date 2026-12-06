@@ -107,7 +107,7 @@ impl Graph {
         if let Some(stamp) = self.scan_index.get_mut(room) {
             *stamp = scan;
         }
-        for direction in Direction::all() {
+        for direction in Direction::ALL {
             if let Some(next) = self.past(room, direction)
                 && self.opening(room, direction)
                 && self.scan_index.get(next) != Some(&scan)

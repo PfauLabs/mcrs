@@ -62,7 +62,7 @@ pub fn paint_buried_treasure<W: WorldGenVolume, R: Random>(
             } else {
                 current
             };
-            for direction in Direction::all() {
+            for direction in Direction::ALL {
                 let relative = pos + direction.normal();
                 if !c.volume.holds(&b.open, relative) {
                     continue;

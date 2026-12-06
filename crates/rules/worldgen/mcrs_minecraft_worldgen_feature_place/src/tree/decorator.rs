@@ -4,7 +4,7 @@ use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
@@ -472,7 +472,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
         }
         let shuffled = shuffled(&self.logs, rng);
         let target = shuffled.into_iter().find(|pos| {
-            Direction::all()
+            Direction::ALL
                 .iter()
                 .all(|side| self.holds(&self.tables.states.logs, *pos + side.normal()))
         });
@@ -594,7 +594,7 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
 
     fn place_mushrooms_on_standing_tree(&mut self, rng: &mut WorldgenRandom, base_y: i32) {
         let first = random_horizontal(rng);
-        let sides = [first, first.clockwise()];
+        let sides = [first, Rotation::Clockwise90.rotate(first)];
         for index in 0..self.logs.len() {
             let Some(&log) = self.logs.get(index) else {
                 break;

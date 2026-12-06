@@ -244,21 +244,21 @@ impl LightJob {
                         }
                     }
                 }
-                for dir in Direction::all() {
+                for dir in Direction::ALL {
                     if !layout
                         .section_neighbour(section_index, dir)
                         .is_some_and(|next| new_sections.get(next).copied().unwrap_or(false))
                     {
                         continue;
                     }
-                    let fixed = if dir.id() & 1 == 1 {
+                    let fixed = if dir as usize & 1 == 1 {
                         SectionPos::MASK
                     } else {
                         0
                     };
                     for a in 0..SectionPos::SIZE {
                         for b in 0..SectionPos::SIZE {
-                            let local_index = match dir.id() >> 1 {
+                            let local_index = match dir as usize >> 1 {
                                 0 => (fixed << 8) | (a << 4) | b,
                                 1 => (a << 8) | (fixed << 4) | b,
                                 _ => (a << 8) | (b << 4) | fixed,

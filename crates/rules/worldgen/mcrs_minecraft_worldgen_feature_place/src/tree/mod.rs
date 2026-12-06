@@ -297,7 +297,7 @@ fn update_leaves<W: WorldGenVolume>(
         }
         shape.mark(pos);
 
-        for direction in Direction::all() {
+        for direction in Direction::ALL {
             let neighbour = pos + direction.normal();
             if !shape.is_unmarked(neighbour) {
                 continue;

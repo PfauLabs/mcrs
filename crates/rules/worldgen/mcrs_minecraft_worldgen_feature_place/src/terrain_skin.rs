@@ -80,7 +80,7 @@ pub fn place_blue_ice<W: WorldGenVolume>(
     {
         return false;
     }
-    let beside_packed_ice = Direction::all()[1..]
+    let beside_packed_ice = Direction::ALL[1..]
         .iter()
         .any(|direction| volume.get(at + direction.normal()) == cfg.packed_ice);
     if !beside_packed_ice {
@@ -111,7 +111,7 @@ pub fn place_blue_ice<W: WorldGenVolume>(
         {
             continue;
         }
-        for direction in Direction::all() {
+        for direction in Direction::ALL {
             let neighbour = pos + direction.normal();
             if volume.get(neighbour) == cfg.blue_ice {
                 volume.set(pos, cfg.blue_ice);

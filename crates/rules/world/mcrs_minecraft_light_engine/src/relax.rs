@@ -22,7 +22,7 @@ fn spread(
     let (Some(level), Some(from_packed)) = (field.get(from), table.packed(from)) else {
         return (raised, count);
     };
-    for dir in Direction::all() {
+    for dir in Direction::ALL {
         let Some(to) = table.step(from, dir) else {
             continue;
         };

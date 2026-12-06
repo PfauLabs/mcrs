@@ -96,7 +96,7 @@ impl SurviveRule {
                 .and_then(|index| facing.get(usize::from(index)))
                 .is_some_and(|facing| {
                     sturdy
-                        .get(facing.id())
+                        .get(*facing as usize)
                         .is_some_and(|mask| holds(mask, get(p - facing.normal())))
                 }),
             SurviveRule::SupportedBy { offset_y, supports } => {

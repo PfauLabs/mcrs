@@ -29,7 +29,7 @@ pub fn random_horizontal<R: Random>(rng: &mut R) -> Direction {
 }
 
 pub fn all_shuffled(rng: &mut WorldgenRandom) -> [Direction; 6] {
-    let mut faces = Direction::all();
+    let mut faces = Direction::ALL;
     mcrs_minecraft_random::shuffle(&mut faces, rng);
     faces
 }
@@ -1363,7 +1363,7 @@ mod tests {
 
         let mut sorted = shuffled;
         sorted.sort_by_key(|direction| *direction as u8);
-        assert_eq!(sorted, Direction::all());
+        assert_eq!(sorted, Direction::ALL);
     }
 
     #[test]

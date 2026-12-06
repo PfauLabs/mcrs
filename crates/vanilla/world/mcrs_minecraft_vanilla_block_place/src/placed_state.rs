@@ -1,7 +1,7 @@
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::BlockStateId;
 
@@ -72,7 +72,7 @@ fn facing(block: Id<Block>, entry: &BlockEntry, click: &Click, stairs: bool) -> 
         } else if block == Block::Observer.id() {
             click.look()
         } else if anvil {
-            horizontal.clockwise()
+            Rotation::Clockwise90.rotate(horizontal)
         } else if stairs || entry.properties.index_of("in_wall").is_some() {
             horizontal
         } else if has_value(entry, "facing", "up") {
