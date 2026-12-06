@@ -586,6 +586,37 @@ The feature `test-support` of `mcrs_minecraft_game_registries` calls both constr
 `src/test_registries.rs`. RFD 14, determination 19, moves that file out of `src/`. Until then the
 feature reaches the two input crates through optional dependencies.
 
+## Implementation of steps 2 to 4
+
+Steps 2 to 4 are implemented. This section lists each place where the code differs from the text
+above. The text above stays as the record of the design.
+
+- `Registries::stack` and `known_packs` do not exist. `Loaded.stack` holds the pack stack. The new
+  resource `KnownPacks` in `mcrs_minecraft_engine_registries` serves `start_configuration`.
+- `Origin` keeps one field, `known: bool`.
+- `Typed` is in `mcrs_minecraft_datapack`.
+- `mcrs_minecraft_registry_receive` depends on `mcrs_minecraft_datapack`, because it uses
+  `ReadError`.
+- `mcrs_minecraft_engine_registries` has the function `load_registries(source, additions)`. It
+  makes the builder and calls `load_packs`.
+- `receive` takes `known: Option<impl Fn>`.
+- `mcrs_minecraft_client_world` has the error type `ReceiveError`.
+- The test-support loaders are in `mcrs_minecraft_game_registries`.
+- The receive tests are in the receive crate.
+- The loot functions `add_*` still take `&mut RegistryAdditions`. So `mcrs_minecraft_loot_condition`
+  and `mcrs_minecraft_loot_table` depend on the load crate. This is an open point for RFD 19.
+  Registration by owner removes that dependency.
+- The `tangle` line of `declaration` and `registries` is smaller than before, but it stays. The
+  line is replaced by its own subset in `.deslop-please.allow`.
+
+The witness table of section "Fit with RFD 14" has these entry counts after step 4.
+
+| Crate | Entries | Lint count |
+|-|-|-|
+| `mcrs_minecraft_registry_load` | 7 | 7 |
+| `mcrs_minecraft_registry_receive` | 2 | 2 |
+| `mcrs_minecraft_registries` | 15 | 14 |
+
 ## Options not chosen
 
 - **Free functions in a sibling crate, with the internals public.** About 40 items become
