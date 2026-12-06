@@ -1,4 +1,18 @@
-use crate::CreativeBackground;
+use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::rl;
+
+use crate::BackgroundPart;
+use crate::TextureRect;
+
+pub(crate) const WINDOW_WIDTH: i32 = 195;
+pub(crate) const WINDOW_HEIGHT: i32 = 136;
+const ITEMS: ResourceLocation<'static> =
+    rl!("minecraft:textures/gui/container/creative_inventory/tab_items.png");
+const ITEM_SEARCH: ResourceLocation<'static> =
+    rl!("minecraft:textures/gui/container/creative_inventory/tab_item_search.png");
+const INVENTORY: ResourceLocation<'static> =
+    rl!("minecraft:textures/gui/container/creative_inventory/tab_inventory.png");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CreativeTabKind {
@@ -15,16 +29,27 @@ impl CreativeTabKind {
     }
 
     #[must_use]
-    pub const fn has_scroll_bar(self) -> bool {
+    pub(crate) const fn has_scroll_bar(self) -> bool {
         !matches!(self, Self::SurvivalInventory)
     }
 
     #[must_use]
-    pub const fn background(self) -> CreativeBackground {
-        match self {
-            Self::Search => CreativeBackground::ItemSearch,
-            Self::SurvivalInventory => CreativeBackground::Inventory,
-            Self::Items | Self::SavedHotbars => CreativeBackground::Items,
-        }
+    pub const fn background(self) -> BackgroundPart {
+        let texture = match self {
+            Self::Search => ITEM_SEARCH,
+            Self::SurvivalInventory => INVENTORY,
+            Self::Items | Self::SavedHotbars => ITEMS,
+        };
+        BackgroundPart::new(
+            texture,
+            TextureRect::new(0, 0, WINDOW_WIDTH, WINDOW_HEIGHT),
+            GuiPoint::new(0, 0),
+        )
+    }
+
+    pub fn backgrounds() -> impl Iterator<Item = BackgroundPart> {
+        [Self::Items, Self::Search, Self::SurvivalInventory]
+            .into_iter()
+            .map(Self::background)
     }
 }

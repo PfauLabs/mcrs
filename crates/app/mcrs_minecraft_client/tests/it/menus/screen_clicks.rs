@@ -15,6 +15,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenStack};
 use mcrs_minecraft_inventory_client::{HandInput, MenuAction, MenuInput};
+use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_network::event::Received;
@@ -630,9 +631,10 @@ fn gui_point(pointer: Pointer) -> IVec2 {
     };
     match pointer {
         Pointer::Entry(entry) => entry_centre(MenuGeometry::INVENTORY, entry),
-        Pointer::ChestEntry(entry) => {
-            entry_centre(MenuGeometry::of(MenuType::Generic9x3).unwrap(), entry)
-        }
+        Pointer::ChestEntry(entry) => entry_centre(
+            MenuGeometry::of_layout(&MenuLayout::of(MenuType::Generic9x3).unwrap()).unwrap(),
+            entry,
+        ),
         Pointer::EmptyArea => WINDOW_CORNER + IVec2::new(7, 84),
         Pointer::Outside => WINDOW_CORNER + IVec2::new(-10, 20),
         Pointer::RecipeBookButton => WINDOW_CORNER + IVec2::new(104, 61),

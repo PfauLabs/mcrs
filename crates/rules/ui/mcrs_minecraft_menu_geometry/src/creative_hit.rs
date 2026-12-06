@@ -1,6 +1,6 @@
 use mcrs_minecraft_client_widget::GuiPoint;
 
-use crate::CreativeTabIndex;
+use crate::CreativeTab;
 use crate::grid::Grid;
 
 pub(crate) const GRID_COLUMNS: u16 = 9;
@@ -34,7 +34,7 @@ const MAIN_INVENTORY: Grid = Grid {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CreativeHit {
-    Tab(CreativeTabIndex),
+    Tab(CreativeTab),
     GridSlot(u16),
     HotbarSlot(u16),
     InventoryEntry(u16),

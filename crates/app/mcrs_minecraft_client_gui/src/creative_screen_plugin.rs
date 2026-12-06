@@ -12,7 +12,7 @@ use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeTabKind};
+use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -187,12 +187,12 @@ fn rebuild_creative_content(
 
 pub(crate) fn place_creative_figure(
     size: Res<GuiSize>,
-    state: Res<CreativeScreenState>,
+    (state, content): (Res<CreativeScreenState>, Res<CreativeTabContent>),
     mut screens: Query<&mut ShowsFigure, With<CreativeScreen>>,
 ) {
-    let origin = point(CreativeGeometry::window(size.width, size.height));
+    let origin = point(state.geometry(*size, &content).window());
     let placement =
-        creative_figure(state.selected_tab().kind).map(|placement| placed_at(placement, origin));
+        creative_figure(state.selected().kind()).map(|placement| placed_at(placement, origin));
     for mut figure in &mut screens {
         figure.set_if_neq(ShowsFigure(placement));
     }
@@ -203,7 +203,7 @@ fn capture_search_keys(
     mut keyboard: MessageReader<KeyboardInput>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
 ) {
-    if screen.selected_tab().kind != CreativeTabKind::Search {
+    if screen.selected().kind() != CreativeTabKind::Search {
         keyboard.clear();
         return;
     }

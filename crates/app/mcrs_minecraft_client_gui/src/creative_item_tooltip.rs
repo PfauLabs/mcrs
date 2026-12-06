@@ -13,7 +13,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::TooltipView;
-use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabKind};
+use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTabKind};
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_text::{Color, IntoText, Text};
@@ -91,9 +91,10 @@ pub(crate) fn request_creative_item_tooltip(
         index: 0,
     };
     let pointer = pointer.point();
-    let window = CreativeGeometry::window(size.width, size.height);
-    let kind = creative.selected_tab().kind;
-    let hit = CreativeGeometry::hit(window, pointer, kind, content.visible_tabs());
+    let geometry = creative.geometry(*size, &content);
+    let window = geometry.window();
+    let kind = creative.selected().kind();
+    let hit = geometry.hit(pointer);
     let menu = player_menus.open();
     let hovered = menu
         .filter(|_| occupant(cursor).is_none())
@@ -188,7 +189,7 @@ fn push_added_parts(
     }
     let tabs = content
         .tabs_holding(stack)
-        .map(|tab| Text::translate(tab.tab().title_key, Vec::new()).color(Color::BLUE));
+        .map(|tab| Text::translate(tab.title_key(), Vec::new()).color(Color::BLUE));
     parts.extend(tabs);
     if let AddedParts::TabsAndTags { entry } = added {
         let query = SearchQuery::new(search_text);

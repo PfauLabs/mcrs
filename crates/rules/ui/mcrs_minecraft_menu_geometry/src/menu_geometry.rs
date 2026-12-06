@@ -44,8 +44,7 @@ impl MenuGeometry {
         labels: None,
     };
 
-    #[must_use]
-    pub const fn of(menu: MenuType) -> Option<Self> {
+    const fn of(menu: MenuType) -> Option<Self> {
         match menu {
             MenuType::Generic9x1 => Some(generic_rows(1)),
             MenuType::Generic9x2 => Some(generic_rows(2)),

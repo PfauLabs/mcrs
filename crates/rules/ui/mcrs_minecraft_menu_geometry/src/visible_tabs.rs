@@ -1,7 +1,7 @@
-use crate::CREATIVE_TABS;
 use crate::CreativeTab;
-use crate::CreativeTabIndex;
 use crate::CreativeTabKind;
+use crate::creative_tab_entry::CreativeTabEntry;
+use crate::creative_tabs::CREATIVE_TABS;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct VisibleTabs(u16);
@@ -13,7 +13,7 @@ impl VisibleTabs {
     pub const fn always() -> Self {
         let mut visible = Self::NONE;
         let mut index = 0;
-        let mut tabs: &[CreativeTab] = &CREATIVE_TABS;
+        let mut tabs: &[CreativeTabEntry] = &CREATIVE_TABS;
         while let [tab, rest @ ..] = tabs {
             if !matches!(tab.kind, CreativeTabKind::Items) {
                 visible = visible.with_bit(index);
@@ -25,12 +25,12 @@ impl VisibleTabs {
     }
 
     #[must_use]
-    pub const fn with(self, tab: CreativeTabIndex) -> Self {
+    pub const fn with(self, tab: CreativeTab) -> Self {
         self.with_bit(tab.index())
     }
 
     #[must_use]
-    pub const fn contains(self, tab: CreativeTabIndex) -> bool {
+    pub const fn contains(self, tab: CreativeTab) -> bool {
         match bit(tab.index()) {
             Some(bit) => self.0 & bit != 0,
             None => false,

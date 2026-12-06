@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_inventory_click::MenuTargets;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_gui_screen::CHAT_KEY;
 use mcrs_minecraft_inventory_client::InventoryClientSet;
-use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTabIndex};
+use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTab};
 
 use crate::click_state::{
     self, ClickOutputs, ClickState, FrameEnd, Gestures, InventoryClickSystems, LocalStacks,
@@ -17,7 +17,7 @@ use crate::click_state::{
 };
 use crate::creative_clicks::CreativeClicks;
 use crate::creative_grid::CreativeGrid;
-use crate::creative_pointer::{self, CreativePointer};
+use crate::creative_pointer::CreativePointer;
 use crate::creative_screen_edit::CreativeScreenEdit;
 use crate::creative_screen_input::{self, ScrollDrag, SearchPress};
 use crate::gesture_input::{GestureInput, MenuStacksView};
@@ -62,7 +62,7 @@ impl ScreenInput for CreativeEvent {
 
 #[derive(Clone, Debug)]
 enum CreativeEnd {
-    TabReleased(CreativeTabIndex),
+    TabReleased(CreativeTab),
     Search(SearchInput),
 }
 
@@ -83,18 +83,14 @@ impl CreativePress {
 
     fn follow_pointer(self, at: CreativePointer, tabs: &mut CreativeScreenEdit) {
         if self.scroll == ScrollDrag::Dragging {
-            tabs.drag_scroll(at.top, at.mouse.y);
+            tabs.drag_scroll(at);
         }
         if matches!(self.search, SearchPress::Held(_)) {
             tabs.edit_search(&SearchInput::Drag, at);
         }
     }
 
-    fn select_tab(
-        &mut self,
-        frame: &mut GestureInput,
-        tab: CreativeTabIndex,
-    ) -> FrameEnd<CreativeEnd> {
+    fn select_tab(&mut self, frame: &mut GestureInput, tab: CreativeTab) -> FrameEnd<CreativeEnd> {
         self.scroll = ScrollDrag::Idle;
         frame.skip_release();
         FrameEnd::Other(CreativeEnd::TabReleased(tab))
@@ -121,9 +117,7 @@ impl CreativePress {
             }
         }
         match event {
-            CreativeEvent::SelectSearchTab => {
-                Some(self.select_tab(frame, CreativeTabIndex::SEARCH))
-            }
+            CreativeEvent::SelectSearchTab => Some(self.select_tab(frame, CreativeTab::SEARCH)),
             CreativeEvent::Screen(ScreenEvent::Press(button)) => {
                 self.press(frame, button, hover, modifiers, at)
             }
@@ -220,7 +214,10 @@ fn click_in_creative_menu(
     }
     let open = stacks.open_menu();
     let (size, gui_pointer) = (pointer.size(), pointer.gui_pointer());
-    let at = creative_pointer::creative_pointer(size, gui_pointer);
+    let at = CreativePointer {
+        size,
+        mouse: gui_pointer.at(),
+    };
     let clicks = world_and_outputs.p0().1;
     let grid = clicks.grid();
     let hover = match grid {

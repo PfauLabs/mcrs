@@ -1,4 +1,5 @@
 use bevy::math::IVec2;
+use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::{BackgroundPart, MenuGeometry};
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 
@@ -7,8 +8,9 @@ use mcrs_minecraft_gui_atlas::StitchRequest;
 pub(crate) fn container_backgrounds() -> impl Iterator<Item = StitchRequest> {
     MenuType::ALL
         .iter()
-        .filter_map(|kind| MenuGeometry::of(*kind))
-        .chain([MenuGeometry::INVENTORY])
+        .filter_map(|kind| MenuLayout::of(*kind))
+        .chain([MenuLayout::INVENTORY])
+        .filter_map(|layout| MenuGeometry::of_layout(&layout))
         .flat_map(|geometry| geometry.background())
         .filter_map(background_request)
 }

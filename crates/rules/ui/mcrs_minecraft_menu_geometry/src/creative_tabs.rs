@@ -1,13 +1,13 @@
 use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_resource::rl;
 
-use crate::CreativeTab;
-use crate::CreativeTabAlignment;
 use crate::CreativeTabKind;
-use crate::CreativeTabRow;
+use crate::creative_tab_alignment::CreativeTabAlignment;
+use crate::creative_tab_entry::CreativeTabEntry;
+use crate::creative_tab_row::CreativeTabRow;
 
-pub const CREATIVE_TABS: [CreativeTab; 14] = [
-    CreativeTab {
+pub(crate) const CREATIVE_TABS: [CreativeTabEntry; 14] = [
+    CreativeTabEntry {
         id: creative_mode_tab::BUILDING_BLOCKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Top,
@@ -16,7 +16,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.buildingBlocks",
         icon: rl!("minecraft:bricks"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::COLORED_BLOCKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Top,
@@ -25,7 +25,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.coloredBlocks",
         icon: rl!("minecraft:cyan_wool"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::NATURAL_BLOCKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Top,
@@ -34,7 +34,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.natural",
         icon: rl!("minecraft:grass_block"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::FUNCTIONAL_BLOCKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Top,
@@ -43,7 +43,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.functional",
         icon: rl!("minecraft:oak_sign"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::REDSTONE_BLOCKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Top,
@@ -52,7 +52,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.redstone",
         icon: rl!("minecraft:redstone"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::HOTBAR,
         kind: CreativeTabKind::SavedHotbars,
         row: CreativeTabRow::Top,
@@ -61,7 +61,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.hotbar",
         icon: rl!("minecraft:bookshelf"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::SEARCH,
         kind: CreativeTabKind::Search,
         row: CreativeTabRow::Top,
@@ -70,7 +70,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.search",
         icon: rl!("minecraft:compass"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::TOOLS_AND_UTILITIES,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Bottom,
@@ -79,7 +79,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.tools",
         icon: rl!("minecraft:diamond_pickaxe"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::COMBAT,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Bottom,
@@ -88,7 +88,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.combat",
         icon: rl!("minecraft:netherite_sword"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::FOOD_AND_DRINKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Bottom,
@@ -97,7 +97,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.foodAndDrink",
         icon: rl!("minecraft:golden_apple"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::INGREDIENTS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Bottom,
@@ -106,7 +106,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.ingredients",
         icon: rl!("minecraft:iron_ingot"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::SPAWN_EGGS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Bottom,
@@ -115,7 +115,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.spawnEggs",
         icon: rl!("minecraft:creeper_spawn_egg"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::OP_BLOCKS,
         kind: CreativeTabKind::Items,
         row: CreativeTabRow::Bottom,
@@ -124,7 +124,7 @@ pub const CREATIVE_TABS: [CreativeTab; 14] = [
         title_key: "itemGroup.op",
         icon: rl!("minecraft:command_block"),
     },
-    CreativeTab {
+    CreativeTabEntry {
         id: creative_mode_tab::INVENTORY,
         kind: CreativeTabKind::SurvivalInventory,
         row: CreativeTabRow::Bottom,

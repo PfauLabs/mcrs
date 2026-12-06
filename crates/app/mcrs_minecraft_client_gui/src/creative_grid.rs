@@ -17,13 +17,17 @@ impl<'a> CreativeGrid<'a> {
     }
 
     pub(crate) fn hit(self, width: i32, height: i32, pointer: GuiPoint) -> CreativeHit {
-        let window = CreativeGeometry::window(width, height);
-        let selected = self.state.selected_tab().kind;
-        CreativeGeometry::hit(window, pointer, selected, self.content.visible_tabs())
+        CreativeGeometry::new(
+            width,
+            height,
+            self.state.selected(),
+            self.content.visible_tabs(),
+        )
+        .hit(pointer)
     }
 
     pub(crate) fn searches(self) -> bool {
-        self.state.selected_tab().kind == CreativeTabKind::Search
+        self.state.selected().kind() == CreativeTabKind::Search
     }
 
     pub(crate) fn can_scroll(self) -> bool {

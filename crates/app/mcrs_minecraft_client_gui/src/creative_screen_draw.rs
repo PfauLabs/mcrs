@@ -1,7 +1,7 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{EditBoxFrame, GuiPoint, GuiRect};
+use mcrs_minecraft_client_widget::{EditBoxFrame, GuiRect};
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_container_gesture::DragPreview;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_menu_geometry::{
-    CreativeGeometry, CreativeHit, CreativeTabIndex, CreativeTabKind, VisibleTabs,
+    CreativeGeometry, CreativeHit, CreativeTab, CreativeTabKind, CreativeTabPicture,
 };
 use mcrs_minecraft_player_holders::PlayerHolders;
 
@@ -101,7 +101,7 @@ pub(crate) fn draw_creative_screen(
         figure: figure.and_then(|figure| figure.0),
     };
     creative_screen(&frame, &icons, &text_tooltip, layer, request);
-    if creative.selected_tab().kind == CreativeTabKind::Search
+    if creative.selected().kind() == CreativeTabKind::Search
         && let Some(at) = creative.next_blink_ms(now_ms)
     {
         layer.redraw_at(at);
@@ -110,14 +110,14 @@ pub(crate) fn draw_creative_screen(
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TextTarget {
-    Tab(CreativeTabIndex),
+    Tab(CreativeTab),
     DestroySlot,
 }
 
 impl TextTarget {
     fn key(self) -> &'static str {
         match self {
-            Self::Tab(tab) => tab.tab().title_key,
+            Self::Tab(tab) => tab.title_key(),
             Self::DestroySlot => DESTROY_SLOT_KEY,
         }
     }
@@ -132,7 +132,7 @@ pub(crate) fn rebuild_creative_text(
     language: Res<ClientLanguage>,
     mut tooltip: ResMut<CreativeTextTooltip>,
 ) {
-    let targets = CreativeTabIndex::all()
+    let targets = CreativeTab::all()
         .map(TextTarget::Tab)
         .chain([TextTarget::DestroySlot]);
     tooltip.lines.clear();
@@ -184,33 +184,24 @@ fn creative_screen(
     layer: &mut GuiLayer,
     request: &mut Tooltip,
 ) {
-    let window = CreativeGeometry::window(frame.size.width, frame.size.height);
-    let top_left = point(window);
     let state = frame.state;
-    let tab = state.selected_tab();
-    let visible = frame.content.visible_tabs();
+    let geometry = state.geometry(frame.size, frame.content);
+    let top_left = point(geometry.window());
+    let tab = state.selected();
+    let kind = tab.kind();
     let mut out = layer.redraw();
-    for other in unselected_tabs(visible, state.selected()) {
-        out.push(local_sprite(
-            top_left,
-            other.tab().sprite_rect(),
-            other.tab().unselected_sprite().path(),
-        ));
+    for other in geometry.tabs().filter(|picture| picture.tab != tab) {
+        out.push(local_sprite(top_left, other.area, other.sprite.path()));
     }
-    menu_screen::background(
-        frame.atlas,
-        top_left,
-        tab.kind.background().part(),
-        &mut out,
-    );
+    menu_screen::background(frame.atlas, top_left, kind.background(), &mut out);
     if let Some(placement) = frame.figure {
         out.push(GuiQuad::Figure {
             rect: placement.rect,
         });
     }
-    if tab.kind == CreativeTabKind::Search {
+    if kind == CreativeTabKind::Search {
         state.draw_search(
-            EditBoxFrame::new(offset(window, CreativeGeometry::SEARCH_BOX), frame.now_ms),
+            EditBoxFrame::new(geometry.search_box(), frame.now_ms),
             &|text| frame.font.str_width(text),
             &mut |part| edit_box_draw::draw_edit_box_part(frame.atlas, frame.font, part, &mut out),
         );
@@ -218,37 +209,31 @@ fn creative_screen(
     if let Some(thumb) = state.thumb() {
         out.push(local_sprite(top_left, thumb.rect, thumb.sprite.path()));
     }
-    out.push(local_sprite(
-        top_left,
-        tab.sprite_rect(),
-        tab.selected_sprite().path(),
-    ));
-    if tab.kind.has_title() {
+    let selected = geometry.tabs().find(|picture| picture.tab == tab);
+    if let Some(picture) = selected {
+        out.push(local_sprite(top_left, picture.area, picture.sprite.path()));
+    }
+    if kind.has_title() {
         draw_str_without_shadow(
             frame.font,
             (top_left + point(CreativeGeometry::TITLE)).as_vec2(),
-            frame.language.get(tab.title_key),
+            frame.language.get(tab.title_key()),
             LABEL_COLOR,
             &mut out,
         );
     }
-    draw_tab_icon(frame, icons, layer, top_left, state.selected());
-    for other in unselected_tabs(visible, state.selected()) {
-        draw_tab_icon(frame, icons, layer, top_left, other);
+    let others = geometry.tabs().filter(|picture| picture.tab != tab);
+    for picture in selected.into_iter().chain(others) {
+        draw_tab_icon(frame, icons, layer, top_left, picture);
     }
-    let hit = CreativeGeometry::hit(window, frame.pointer.point(), tab.kind, visible);
-    draw_slots(frame, icons, layer, window, tab.kind, hit);
-    request_tab_tooltip(frame, text_tooltip, request, window);
+    let hit = geometry.hit(frame.pointer.point());
+    draw_slots(frame, icons, layer, geometry, hit);
+    if let Some(hovered) = geometry.tab_under(frame.pointer.point()) {
+        text_tooltip.request(TextTarget::Tab(hovered), frame.pointer, request);
+    }
     request_destroy_tooltip(frame, text_tooltip, request, hit);
     let carried = frame.carried();
     menu_screen::draw_carried(layer, carried, frame.drag, point(frame.pointer.point()));
-}
-
-fn unselected_tabs(
-    visible: VisibleTabs,
-    selected: CreativeTabIndex,
-) -> impl Iterator<Item = CreativeTabIndex> {
-    CreativeTabIndex::all().filter(move |tab| *tab != selected && visible.contains(*tab))
 }
 
 fn draw_tab_icon(
@@ -256,12 +241,12 @@ fn draw_tab_icon(
     icons: &ItemIcons,
     layer: &mut GuiLayer,
     top_left: IVec2,
-    tab: CreativeTabIndex,
+    picture: CreativeTabPicture,
 ) {
-    let Some(stack) = frame.content.tab_icon(tab) else {
+    let Some(stack) = frame.content.tab_icon(picture.tab) else {
         return;
     };
-    let at = top_left + point(tab.tab().icon_position());
+    let at = top_left + point(picture.icon);
     icons.draw_stack(layer, at, stack, Overlays::None);
 }
 
@@ -269,16 +254,15 @@ fn draw_slots(
     frame: &CreativeFrame,
     icons: &ItemIcons,
     layer: &mut GuiLayer,
-    window: GuiPoint,
-    kind: CreativeTabKind,
+    geometry: CreativeGeometry,
     hit: CreativeHit,
 ) {
-    let top_left = point(window);
+    let top_left = point(geometry.window());
     let highlight = hit.corner().map(|corner| top_left + point(corner));
     if let Some(at) = highlight {
         layer.push(highlight_sprite(at, "container/slot_highlight_back"));
     }
-    for slot in CreativeGeometry::slots(kind) {
+    for slot in geometry.slots() {
         let Some(corner) = slot.corner() else {
             continue;
         };
@@ -321,20 +305,6 @@ fn draw_entry(frame: &CreativeFrame, at: IVec2, index: u16, layer: &mut GuiLayer
     }
 }
 
-fn request_tab_tooltip(
-    frame: &CreativeFrame,
-    text_tooltip: &CreativeTextTooltip,
-    request: &mut Tooltip,
-    window: GuiPoint,
-) {
-    let Some(tab) =
-        CreativeGeometry::tab_under(window, frame.pointer.point(), frame.content.visible_tabs())
-    else {
-        return;
-    };
-    text_tooltip.request(TextTarget::Tab(tab), frame.pointer, request);
-}
-
 fn request_destroy_tooltip(
     frame: &CreativeFrame,
     text_tooltip: &CreativeTextTooltip,
@@ -349,15 +319,6 @@ fn request_destroy_tooltip(
 
 fn highlight_sprite(at: IVec2, region: &'static str) -> GuiQuad {
     mcrs_minecraft_gui_scene::sprite(at - HIGHLIGHT_INSET, IVec2::splat(HIGHLIGHT_SIZE), region)
-}
-
-pub(crate) fn offset(window: GuiPoint, rect: GuiRect) -> GuiRect {
-    GuiRect::new(
-        window.x.saturating_add(rect.x),
-        window.y.saturating_add(rect.y),
-        rect.width,
-        rect.height,
-    )
 }
 
 fn local_sprite(top_left: IVec2, rect: GuiRect, region: &'static str) -> GuiQuad {

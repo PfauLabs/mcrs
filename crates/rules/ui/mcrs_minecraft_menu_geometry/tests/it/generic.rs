@@ -145,7 +145,7 @@ fn the_window_and_the_entry_corners_follow_the_menu_type() {
     for case in CASES {
         let name = case.name;
         let geometry = match case.kind {
-            Some(kind) => MenuGeometry::of(kind).unwrap(),
+            Some(kind) => MenuGeometry::of_layout(&MenuLayout::of(kind).unwrap()).unwrap(),
             None => MenuGeometry::INVENTORY,
         };
         assert_eq!(
@@ -175,7 +175,8 @@ fn the_window_and_the_entry_corners_follow_the_menu_type() {
 
 #[test]
 fn the_background_and_the_labels_follow_the_menu_type() {
-    let dispenser = MenuGeometry::of(MenuType::Generic3x3).unwrap();
+    let dispenser =
+        MenuGeometry::of_layout(&MenuLayout::of(MenuType::Generic3x3).unwrap()).unwrap();
     assert_eq!(
         dispenser.background().collect::<Vec<_>>(),
         [BackgroundPart::new(
@@ -191,7 +192,7 @@ fn the_background_and_the_labels_follow_the_menu_type() {
 
 #[test]
 fn the_uncovered_rows_of_a_chest_are_in_the_window_but_on_no_entry() {
-    let geometry = MenuGeometry::of(MenuType::Generic9x3).unwrap();
+    let geometry = MenuGeometry::of_layout(&MenuLayout::of(MenuType::Generic9x3).unwrap()).unwrap();
     let window = geometry.window(427, 240);
     let cases = [
         (8, 71, Clicked::Nowhere),

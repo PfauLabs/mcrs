@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CreativeTabRow {
+pub(crate) enum CreativeTabRow {
     Top,
     Bottom,
 }

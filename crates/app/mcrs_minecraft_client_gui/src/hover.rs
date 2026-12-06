@@ -1,6 +1,6 @@
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_container_gesture::GestureHit;
-use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTabIndex};
+use mcrs_minecraft_menu_geometry::{CreativeHit, CreativeTab};
 
 use crate::creative_clicks;
 use crate::creative_grid::CreativeGrid;
@@ -36,7 +36,7 @@ impl Hover {
         }
     }
 
-    pub(crate) fn tab(self) -> Option<CreativeTabIndex> {
+    pub(crate) fn tab(self) -> Option<CreativeTab> {
         match self {
             Self::Creative(CreativeHit::Tab(tab)) => Some(tab),
             Self::RecipeBookButton | Self::Menu(_) | Self::Creative(_) => None,

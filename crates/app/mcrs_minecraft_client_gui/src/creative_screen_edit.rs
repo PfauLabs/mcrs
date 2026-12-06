@@ -2,7 +2,7 @@ use bevy::clipboard::Clipboard;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_menu_geometry::{CreativeTabIndex, CreativeTabKind};
+use mcrs_minecraft_menu_geometry::{CreativeTab, CreativeTabKind};
 
 use crate::creative_pointer::CreativePointer;
 use crate::creative_screen_state::CreativeScreenState;
@@ -24,12 +24,12 @@ pub(crate) struct CreativeScreenEdit<'w> {
 }
 
 impl CreativeScreenEdit<'_> {
-    pub(crate) fn select(&mut self, tab: CreativeTabIndex) {
+    pub(crate) fn select(&mut self, tab: CreativeTab) {
         let now_ms = self.time.as_deref().map(gui_clock);
         self.with(|screen, content| {
             screen.select(tab, content);
             if let Some(now_ms) = now_ms
-                && screen.selected_tab().kind == CreativeTabKind::Search
+                && screen.selected().kind() == CreativeTabKind::Search
             {
                 screen.focus_search(now_ms);
             }
@@ -40,8 +40,11 @@ impl CreativeScreenEdit<'_> {
         self.with(|screen, _| screen.wheel(vertical));
     }
 
-    pub(crate) fn drag_scroll(&mut self, top: i32, mouse_y: f64) {
-        self.with(|screen, _| screen.drag_scroll(top, mouse_y));
+    pub(crate) fn drag_scroll(&mut self, at: CreativePointer) {
+        self.with(|screen, content| {
+            let top = screen.geometry(at.size, content).window().y;
+            screen.drag_scroll(top, at.mouse.y);
+        });
     }
 
     fn with(&mut self, change: impl FnOnce(&mut CreativeScreenState, &CreativeTabContent)) {
@@ -56,12 +59,13 @@ impl CreativeScreenEdit<'_> {
         };
         let mut clipboard = self.clipboard.as_deref_mut();
         let width = menu_input::text_width(self.font.as_deref());
+        let search_box = screen.geometry(at.size, content).search_box();
         let mut copied = None;
         screen.edit_search(content, |edit| {
             copied = creative_search_edit::apply_search(
                 edit,
                 input,
-                at.search_box,
+                search_box,
                 at.mouse.x,
                 &width,
                 || edit_input::clipboard_text(clipboard.as_deref_mut()),

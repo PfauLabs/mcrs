@@ -16,7 +16,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::{NameLookup, NameTable};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::{CreativeTabIndex, CreativeTabRow};
+use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_model::resource_set::ResourceSet;
@@ -53,36 +53,37 @@ const OP_BLOCKS: usize = 12;
 const SURVIVAL_INVENTORY: usize = 13;
 const WINDOW: IVec2 = IVec2::new((427 - 195) / 2, (240 - 136) / 2);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Row {
+    Top,
+    Bottom,
+}
+
 struct TabRow {
-    row: CreativeTabRow,
+    row: Row,
     column: i32,
     x: i32,
     icon: &'static str,
 }
 
 const TABS: [TabRow; 14] = [
-    tab(CreativeTabRow::Top, 0, 0, "minecraft:bricks"),
-    tab(CreativeTabRow::Top, 1, 27, "minecraft:cyan_wool"),
-    tab(CreativeTabRow::Top, 2, 54, "minecraft:grass_block"),
-    tab(CreativeTabRow::Top, 3, 81, "minecraft:oak_sign"),
-    tab(CreativeTabRow::Top, 4, 108, "minecraft:redstone"),
-    tab(CreativeTabRow::Top, 5, 142, "minecraft:bookshelf"),
-    tab(CreativeTabRow::Top, 6, 169, "minecraft:compass"),
-    tab(CreativeTabRow::Bottom, 0, 0, "minecraft:diamond_pickaxe"),
-    tab(CreativeTabRow::Bottom, 1, 27, "minecraft:netherite_sword"),
-    tab(CreativeTabRow::Bottom, 2, 54, "minecraft:golden_apple"),
-    tab(CreativeTabRow::Bottom, 3, 81, "minecraft:iron_ingot"),
-    tab(
-        CreativeTabRow::Bottom,
-        4,
-        108,
-        "minecraft:creeper_spawn_egg",
-    ),
-    tab(CreativeTabRow::Bottom, 5, 142, "minecraft:command_block"),
-    tab(CreativeTabRow::Bottom, 6, 169, "minecraft:chest"),
+    tab(Row::Top, 0, 0, "minecraft:bricks"),
+    tab(Row::Top, 1, 27, "minecraft:cyan_wool"),
+    tab(Row::Top, 2, 54, "minecraft:grass_block"),
+    tab(Row::Top, 3, 81, "minecraft:oak_sign"),
+    tab(Row::Top, 4, 108, "minecraft:redstone"),
+    tab(Row::Top, 5, 142, "minecraft:bookshelf"),
+    tab(Row::Top, 6, 169, "minecraft:compass"),
+    tab(Row::Bottom, 0, 0, "minecraft:diamond_pickaxe"),
+    tab(Row::Bottom, 1, 27, "minecraft:netherite_sword"),
+    tab(Row::Bottom, 2, 54, "minecraft:golden_apple"),
+    tab(Row::Bottom, 3, 81, "minecraft:iron_ingot"),
+    tab(Row::Bottom, 4, 108, "minecraft:creeper_spawn_egg"),
+    tab(Row::Bottom, 5, 142, "minecraft:command_block"),
+    tab(Row::Bottom, 6, 169, "minecraft:chest"),
 ];
 
-const fn tab(row: CreativeTabRow, column: i32, x: i32, icon: &'static str) -> TabRow {
+const fn tab(row: Row, column: i32, x: i32, icon: &'static str) -> TabRow {
     TabRow {
         row,
         column,
@@ -93,13 +94,13 @@ const fn tab(row: CreativeTabRow, column: i32, x: i32, icon: &'static str) -> Ta
 
 impl TabRow {
     fn top(&self) -> bool {
-        self.row == CreativeTabRow::Top
+        self.row == Row::Top
     }
 
     fn row_name(&self) -> &'static str {
         match self.row {
-            CreativeTabRow::Top => "top",
-            CreativeTabRow::Bottom => "bottom",
+            Row::Top => "top",
+            Row::Bottom => "bottom",
         }
     }
 
@@ -344,10 +345,7 @@ fn the_creative_screen_draws_the_tabs_the_background_and_the_slots_of_the_select
         open_creative(app.world_mut());
         draw(&mut app);
         creative(&mut app, |screen, content| {
-            screen.select(
-                CreativeTabIndex::new(row.tab).expect("a creative tab"),
-                content,
-            );
+            screen.select(CreativeTab::new(row.tab).expect("a creative tab"), content);
         });
         draw(&mut app);
         assert_shown_figure(&mut app, &row);
@@ -433,10 +431,7 @@ fn the_open_clears_the_search_and_the_scroll_and_keeps_the_tab() {
         screen.wheel(-1.0);
     };
     creative(&mut app, |screen, content| {
-        screen.select(
-            CreativeTabIndex::new(SEARCH).expect("a creative tab"),
-            content,
-        );
+        screen.select(CreativeTab::new(SEARCH).expect("a creative tab"), content);
         type_and_scroll(screen, content);
     });
     draw(&mut app);

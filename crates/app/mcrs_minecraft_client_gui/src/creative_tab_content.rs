@@ -1,3 +1,5 @@
+use core::array;
+
 use bevy::prelude::Resource;
 use mcrs_minecraft_creative_content::BuiltCreativeContent;
 use mcrs_minecraft_creative_content::CreativeContent;
@@ -12,8 +14,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::CREATIVE_TABS;
-use mcrs_minecraft_menu_geometry::CreativeTabIndex;
+use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
 use mcrs_minecraft_registries::Registries;
@@ -38,7 +39,7 @@ pub struct CreativeTabContent {
     search: CreativeSearchIndex,
     visible: VisibleTabs,
     operator: OperatorCondition,
-    icons: [Option<ItemStack>; CREATIVE_TABS.len()],
+    icons: [Option<ItemStack>; CreativeTab::COUNT],
 }
 
 impl Default for CreativeTabContent {
@@ -48,7 +49,7 @@ impl Default for CreativeTabContent {
             search: CreativeSearchIndex::default(),
             visible: VisibleTabs::always(),
             operator: OperatorCondition::NotMet,
-            icons: [const { None }; CREATIVE_TABS.len()],
+            icons: [const { None }; CreativeTab::COUNT],
         }
     }
 }
@@ -80,14 +81,15 @@ impl CreativeTabContent {
             inputs.registries,
             inputs.language,
         );
-        let visible = CreativeTabIndex::all()
-            .filter(|index| {
-                let tab = index.tab();
-                tab.kind == CreativeTabKind::Items && !lists.tab_list(tab.id).is_empty()
+        let visible = CreativeTab::all()
+            .filter(|tab| {
+                tab.kind() == CreativeTabKind::Items && !lists.tab_list(tab.id()).is_empty()
             })
             .fold(VisibleTabs::always(), VisibleTabs::with);
-        let icons = CREATIVE_TABS.map(|tab| {
-            let id = inputs.items.id(NameTable::Item, tab.icon)?;
+        let icons = array::from_fn(|index| {
+            let id = inputs
+                .items
+                .id(NameTable::Item, CreativeTab::new(index)?.icon())?;
             Some(ItemStack::new(Kind(id), Count::new(1)?))
         });
         Self {
@@ -100,20 +102,20 @@ impl CreativeTabContent {
     }
 
     #[must_use]
-    pub fn tab_list(&self, tab: CreativeTabIndex) -> &[ItemStack] {
-        self.lists.tab_list(tab.tab().id)
+    pub fn tab_list(&self, tab: CreativeTab) -> &[ItemStack] {
+        self.lists.tab_list(tab.id())
     }
 
     pub fn tabs_holding<'a>(
         &'a self,
         stack: &'a ItemStack,
-    ) -> impl Iterator<Item = CreativeTabIndex> + 'a {
-        CreativeTabIndex::all().filter(move |tab| {
-            tab.tab().kind == CreativeTabKind::Items
+    ) -> impl Iterator<Item = CreativeTab> + 'a {
+        CreativeTab::all().filter(move |tab| {
+            tab.kind() == CreativeTabKind::Items
                 && self.visible.contains(*tab)
                 && self
                     .lists
-                    .tab_search_list(tab.tab().id)
+                    .tab_search_list(tab.id())
                     .iter()
                     .any(|held| held.same_components(stack))
         })
@@ -142,7 +144,7 @@ impl CreativeTabContent {
     }
 
     #[must_use]
-    pub fn tab_icon(&self, tab: CreativeTabIndex) -> Option<&ItemStack> {
+    pub fn tab_icon(&self, tab: CreativeTab) -> Option<&ItemStack> {
         self.icons.get(tab.index())?.as_ref()
     }
 

@@ -23,9 +23,7 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{NameLookup, NameTable, write_wire};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::{
-    CREATIVE_TABS, CreativeGeometry, CreativeHit, CreativeTabIndex,
-};
+use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::{Decode, Encode};
@@ -649,18 +647,21 @@ const ROWS: &[Row] = &[
 ];
 
 fn gui_point(pointer: Pointer) -> IVec2 {
-    let window = CreativeGeometry::window(GUI_WIDTH, GUI_HEIGHT);
+    let every_tab = CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with);
+    let geometry = CreativeGeometry::new(GUI_WIDTH, GUI_HEIGHT, CreativeTab::FIRST, every_tab);
+    let window = geometry.window();
     let corner = match pointer {
         Pointer::Tab(tab) => {
-            let rect = CREATIVE_TABS.get(tab).unwrap().click_rect();
+            let picture = geometry.tabs().find(|picture| picture.tab.index() == tab);
+            let rect = picture.unwrap().area;
             return IVec2::new(window.x, window.y)
                 + IVec2::new(rect.x + rect.width / 2, rect.y + rect.height / 2);
         }
         Pointer::Outside => return IVec2::new(window.x - 10, window.y + 20),
         Pointer::ScrollBar(y) => return IVec2::new(window.x + SCROLL_BAR_X, window.y + y),
         Pointer::SearchBox => {
-            let rect = CreativeGeometry::SEARCH_BOX;
-            return IVec2::new(window.x + rect.x + rect.width - 2, window.y + rect.y + 4);
+            let rect = geometry.search_box();
+            return IVec2::new(rect.x + rect.width - 2, rect.y + 4);
         }
         Pointer::Grid(slot) => CreativeHit::GridSlot(slot).corner().unwrap(),
         Pointer::Hotbar(column) => CreativeHit::HotbarSlot(column).corner().unwrap(),
@@ -863,10 +864,7 @@ fn set_up(world: &mut LocalWorld, row: &Row) {
         .resource_scope(|world, mut screen: Mut<CreativeScreenState>| {
             let content = world.resource::<CreativeTabContent>();
             screen.open(content);
-            screen.select(
-                CreativeTabIndex::new(row.tab).expect("a creative tab"),
-                content,
-            );
+            screen.select(CreativeTab::new(row.tab).expect("a creative tab"), content);
         });
     if row.server_cursor.is_some() {
         send_server_cursor(world, row.server_cursor);

@@ -90,8 +90,8 @@ pub(crate) fn menu_screen(
     let clicked = geometry.clicked_at(corner, pointer);
     let highlight = match clicked {
         Clicked::Entry(index) => geometry
-            .entry(index)
-            .map(|entry| top_left + point(entry) - 4),
+            .entry_area(index)
+            .map(|area| top_left + IVec2::new(area.x, area.y) - 4),
         Clicked::Outside | Clicked::Nowhere => None,
     };
     if let Some(at) = highlight {
@@ -603,7 +603,8 @@ mod tests {
         );
         let mut labels = MenuLabelText::default();
         labels.write(Some(&MenuTitle(Text::text("Chest"))), corpus_language());
-        let geometry = MenuGeometry::of(MenuType::Generic9x3).unwrap();
+        let geometry =
+            MenuGeometry::of_layout(&MenuLayout::of(MenuType::Generic9x3).unwrap()).unwrap();
         let top_left = IVec2::new((427 - 176) / 2, (240 - 168) / 2);
         let cursor = top_left + IVec2::new(8 + 3, 18 + 3);
         let mut layer = GuiLayer::new(GuiBand::Screen, 0);

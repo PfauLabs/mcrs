@@ -8,7 +8,7 @@ use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabIndex};
+use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::creative_item_tooltip::request_creative_item_tooltip;
@@ -105,7 +105,8 @@ fn hover_point(app: &mut App, target: Target) -> IVec2 {
         }
         Target::Destroy => CreativeHit::DestroySlot.corner().unwrap(),
     };
-    let window = CreativeGeometry::window(427, 240);
+    let window =
+        CreativeGeometry::new(427, 240, CreativeTab::FIRST, VisibleTabs::always()).window();
     IVec2::new(window.x + corner.x + 8, window.y + corner.y + 8)
 }
 
@@ -200,7 +201,7 @@ fn the_creative_screen_shows_the_item_tooltip_of_the_hovered_slot_with_the_creat
     for row in rows {
         let mut app = tooltip_app();
         creative(&mut app, |screen, content| {
-            screen.select(CreativeTabIndex::new(row.tab).unwrap(), content);
+            screen.select(CreativeTab::new(row.tab).unwrap(), content);
             screen.edit_search(content, |search| {
                 search.insert(row.search);
             });

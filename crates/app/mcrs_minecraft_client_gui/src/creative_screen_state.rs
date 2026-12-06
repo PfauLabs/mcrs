@@ -7,11 +7,12 @@ use mcrs_minecraft_client_widget::EditBoxLook;
 use mcrs_minecraft_client_widget::EditBoxPart;
 use mcrs_minecraft_client_widget::LengthUnit;
 use mcrs_minecraft_creative_content::SearchQuery;
+use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::FigurePlacement;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeScroll;
 use mcrs_minecraft_menu_geometry::CreativeTab;
-use mcrs_minecraft_menu_geometry::CreativeTabIndex;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::CreativeThumb;
 
@@ -41,7 +42,7 @@ enum SearchReset {
 
 #[derive(Resource, Clone, Debug)]
 pub struct CreativeScreenState {
-    selected: CreativeTabIndex,
+    selected: CreativeTab,
     scroll: CreativeScroll,
     search: EditBox,
     searched: String,
@@ -54,8 +55,8 @@ impl Default for CreativeScreenState {
         search.set_max_length(SEARCH_MAX_LENGTH, LengthUnit::CodeUnits);
         search.focus(0);
         Self {
-            selected: CreativeTabIndex::FIRST,
-            scroll: CreativeScroll::top(CreativeTabIndex::FIRST.tab().kind, 0),
+            selected: CreativeTab::FIRST,
+            scroll: CreativeScroll::top(CreativeTab::FIRST.kind(), 0),
             search,
             searched: String::new(),
             result: Vec::new(),
@@ -68,7 +69,7 @@ impl CreativeScreenState {
         let tab = if content.visible_tabs().contains(self.selected) {
             self.selected
         } else {
-            CreativeTabIndex::FIRST
+            CreativeTab::FIRST
         };
         self.search.set("");
         self.match_search(content);
@@ -79,11 +80,11 @@ impl CreativeScreenState {
         self.search.focus(now_ms);
     }
 
-    pub fn select(&mut self, tab: CreativeTabIndex, content: &CreativeTabContent) {
+    pub fn select(&mut self, tab: CreativeTab, content: &CreativeTabContent) {
         if !content.visible_tabs().contains(tab) {
             return;
         }
-        let reset = if tab == self.selected && self.selected_tab().kind == CreativeTabKind::Search {
+        let reset = if tab == self.selected && self.selected().kind() == CreativeTabKind::Search {
             SearchReset::Keep
         } else {
             SearchReset::Clear
@@ -109,10 +110,10 @@ impl CreativeScreenState {
 
     pub fn content_changed(&mut self, content: &CreativeTabContent) {
         self.match_search(content);
-        if self.selected_tab().kind == CreativeTabKind::Items
+        if self.selected().kind() == CreativeTabKind::Items
             && content.tab_list(self.selected).is_empty()
         {
-            self.apply_selection(CreativeTabIndex::FIRST, SearchReset::Clear, content);
+            self.apply_selection(CreativeTab::FIRST, SearchReset::Clear, content);
             return;
         }
         let content_len = self.content(content).len();
@@ -120,13 +121,18 @@ impl CreativeScreenState {
     }
 
     #[must_use]
-    pub fn selected(&self) -> CreativeTabIndex {
+    pub fn selected(&self) -> CreativeTab {
         self.selected
     }
 
     #[must_use]
-    pub fn selected_tab(&self) -> &'static CreativeTab {
-        self.selected.tab()
+    pub fn geometry(&self, size: GuiSize, content: &CreativeTabContent) -> CreativeGeometry {
+        CreativeGeometry::new(
+            size.width,
+            size.height,
+            self.selected,
+            content.visible_tabs(),
+        )
     }
 
     #[must_use]
@@ -155,7 +161,7 @@ impl CreativeScreenState {
 
     #[must_use]
     pub fn content<'a>(&'a self, content: &'a CreativeTabContent) -> CreativeTabView<'a> {
-        match self.selected_tab().kind {
+        match self.selected().kind() {
             CreativeTabKind::Items => CreativeTabView::Stacks(content.tab_list(self.selected)),
             CreativeTabKind::Search => CreativeTabView::Search {
                 content,
@@ -189,7 +195,7 @@ impl CreativeScreenState {
 
     #[must_use]
     pub fn grid_search_entry(&self, slot: u16) -> Option<usize> {
-        if self.selected_tab().kind != CreativeTabKind::Search {
+        if self.selected().kind() != CreativeTabKind::Search {
             return None;
         }
         let index = self.scroll.content_index(slot)?;
@@ -198,7 +204,7 @@ impl CreativeScreenState {
 
     fn apply_selection(
         &mut self,
-        tab: CreativeTabIndex,
+        tab: CreativeTab,
         reset: SearchReset,
         content: &CreativeTabContent,
     ) {
@@ -213,7 +219,7 @@ impl CreativeScreenState {
     }
 
     fn scroll_to_top(&mut self, content: &CreativeTabContent) {
-        self.scroll = CreativeScroll::top(self.selected_tab().kind, self.content(content).len());
+        self.scroll = CreativeScroll::top(self.selected().kind(), self.content(content).len());
     }
 
     fn match_search(&mut self, content: &CreativeTabContent) {

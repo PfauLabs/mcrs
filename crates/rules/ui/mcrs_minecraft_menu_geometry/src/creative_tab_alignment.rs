@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum CreativeTabAlignment {
+pub(crate) enum CreativeTabAlignment {
     Left,
     Right,
 }

@@ -1,12 +1,18 @@
 use mcrs_minecraft_client_widget::GuiRect;
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource::rl;
 
-use crate::CreativeGeometry;
 use crate::CreativeTabKind;
 use crate::CreativeThumb;
 use crate::creative_hit::GRID_COLUMNS;
 use crate::creative_hit::GRID_ROWS;
 use crate::creative_hit::GRID_SLOTS;
 
+pub(crate) const SCROLL_BAR: GuiRect = GuiRect::new(175, 18, 14, 112);
+pub(crate) const SCROLLER: ResourceLocation<'static> =
+    rl!("minecraft:container/creative_inventory/scroller");
+pub(crate) const SCROLLER_DISABLED: ResourceLocation<'static> =
+    rl!("minecraft:container/creative_inventory/scroller_disabled");
 const SCROLL_TRAVEL: f64 = 95.0;
 const DRAG_OFFSET: f64 = 25.5;
 const DRAG_TRAVEL: f64 = 97.0;
@@ -80,14 +86,13 @@ impl CreativeScroll {
             return None;
         }
         let sprite = if self.can_scroll() {
-            CreativeGeometry::SCROLLER
+            SCROLLER
         } else {
-            CreativeGeometry::SCROLLER_DISABLED
+            SCROLLER_DISABLED
         };
         let offset = (SCROLL_TRAVEL * self.fraction).floor() as i32;
-        let bar = CreativeGeometry::SCROLL_BAR;
         Some(CreativeThumb {
-            rect: GuiRect::new(bar.x, bar.y.saturating_add(offset), 12, 15),
+            rect: GuiRect::new(SCROLL_BAR.x, SCROLL_BAR.y.saturating_add(offset), 12, 15),
             sprite,
         })
     }

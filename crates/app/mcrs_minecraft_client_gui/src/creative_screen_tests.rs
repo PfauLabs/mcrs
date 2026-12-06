@@ -6,6 +6,7 @@ use bevy::input::keyboard::KeyboardInput;
 use bevy::input::keyboard::NativeKey;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_client_widget::GuiRect;
 use mcrs_minecraft_client_widget::{EditBoxFrame, EditBoxPart, KeyModifiers};
 use mcrs_minecraft_client_world::game_mode::PermissionLevel;
 use mcrs_minecraft_client_world::player::Player;
@@ -24,10 +25,10 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_menu_geometry::CREATIVE_TABS;
 use mcrs_minecraft_menu_geometry::CreativeGeometry;
-use mcrs_minecraft_menu_geometry::CreativeTabIndex;
+use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
+use mcrs_minecraft_menu_geometry::VisibleTabs;
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
@@ -47,21 +48,25 @@ use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 
-const BUILDING_BLOCKS: CreativeTabIndex = tab(0);
-const COLORED_BLOCKS: CreativeTabIndex = tab(1);
-const SAVED_HOTBARS: CreativeTabIndex = tab(5);
-const SEARCH: CreativeTabIndex = tab(6);
-const OP_BLOCKS: CreativeTabIndex = tab(12);
-const SURVIVAL_INVENTORY: CreativeTabIndex = tab(13);
+const BUILDING_BLOCKS: CreativeTab = tab(0);
+const COLORED_BLOCKS: CreativeTab = tab(1);
+const SAVED_HOTBARS: CreativeTab = tab(5);
+const SEARCH: CreativeTab = tab(6);
+const OP_BLOCKS: CreativeTab = tab(12);
+const SURVIVAL_INVENTORY: CreativeTab = tab(13);
 
-const fn tab(index: usize) -> CreativeTabIndex {
-    match CreativeTabIndex::new(index) {
+const fn tab(index: usize) -> CreativeTab {
+    match CreativeTab::new(index) {
         Some(tab) => tab,
         None => panic!("the creative tabs hold the index"),
     }
 }
 
 static REPORT: LazyLock<LoadedCreativeReport> = LazyLock::new(LoadedCreativeReport::embedded);
+
+fn search_box() -> GuiRect {
+    CreativeGeometry::new(195, 136, SEARCH, VisibleTabs::always()).search_box()
+}
 
 pub(crate) static VANILLA: LazyLock<CreativeTabContent> =
     LazyLock::new(|| vanilla(OperatorCondition::NotMet));
@@ -97,18 +102,17 @@ fn sized(building_blocks: usize) -> CreativeTabContent {
         "the registry has enough items"
     );
     let stacks = stacks.join(", ");
-    let tabs: Vec<String> = CREATIVE_TABS
-        .iter()
-        .filter(|tab| tab.kind == CreativeTabKind::Items)
+    let tabs: Vec<String> = CreativeTab::all()
+        .filter(|tab| tab.kind() == CreativeTabKind::Items)
         .map(|tab| {
-            let list = if tab.id == "minecraft:building_blocks" {
+            let list = if tab.id() == "minecraft:building_blocks" {
                 stacks.as_str()
             } else {
                 ""
             };
             format!(
                 r#""{}": {{ "needs_operator": false, "tab_list": [{list}], "search_list": [] }}"#,
-                tab.id
+                tab.id()
             )
         })
         .collect();
@@ -274,7 +278,7 @@ fn a_change_of_the_content_keeps_the_first_visible_row() {
 struct SelectRow {
     name: &'static str,
     steps: fn(&mut CreativeScreenState, &CreativeTabContent),
-    selected: CreativeTabIndex,
+    selected: CreativeTab,
     text: &'static str,
 }
 
@@ -460,7 +464,7 @@ fn a_search_key_keeps_the_caret_in_view_and_copies_only_a_selection() {
                 copied = creative_search_edit::apply_search(
                     edit,
                     &input,
-                    CreativeGeometry::SEARCH_BOX,
+                    search_box(),
                     0.0,
                     &width,
                     || None,
@@ -481,11 +485,9 @@ fn a_search_key_keeps_the_caret_in_view_and_copies_only_a_selection() {
             row.name
         );
         let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
-        state.draw_search(
-            EditBoxFrame::new(CreativeGeometry::SEARCH_BOX, 0),
-            &width,
-            &mut |part| parts.push(part),
-        );
+        state.draw_search(EditBoxFrame::new(search_box(), 0), &width, &mut |part| {
+            parts.push(part);
+        });
         let shown = parts
             .iter()
             .find_map(|part| match part {
@@ -511,7 +513,7 @@ fn the_search_caret_blinks_from_the_time_that_the_search_got_the_focus() {
     let shows = |now_ms: u64| {
         let mut parts: Vec<EditBoxPart<'_>> = Vec::new();
         state.draw_search(
-            EditBoxFrame::new(CreativeGeometry::SEARCH_BOX, now_ms),
+            EditBoxFrame::new(search_box(), now_ms),
             &width,
             &mut |part| parts.push(part),
         );
@@ -727,7 +729,7 @@ fn the_plugin_shows_the_operator_tab_only_with_the_permission_and_the_option() {
     );
 }
 
-fn select(app: &mut App, tab: CreativeTabIndex) {
+fn select(app: &mut App, tab: CreativeTab) {
     app.world_mut()
         .resource_scope(|world, mut screen: Mut<CreativeScreenState>| {
             screen.select(tab, world.resource::<CreativeTabContent>());

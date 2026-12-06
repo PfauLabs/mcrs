@@ -1,40 +1,58 @@
 use mcrs_minecraft_client_widget::GuiPoint;
 use mcrs_minecraft_keys::creative_mode_tab;
-use mcrs_minecraft_menu_geometry::CREATIVE_TABS;
 use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeHit;
 use mcrs_minecraft_menu_geometry::CreativeScroll;
-use mcrs_minecraft_menu_geometry::CreativeTabIndex;
+use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
+use mcrs_minecraft_resource::rl;
 
-const BUILDING_BLOCKS: CreativeTabIndex = tab(0);
-const COLORED_BLOCKS: CreativeTabIndex = tab(1);
-const SEARCH: CreativeTabIndex = tab(6);
-const INVENTORY: CreativeTabIndex = tab(13);
+const BUILDING_BLOCKS: CreativeTab = tab(0);
+const COLORED_BLOCKS: CreativeTab = tab(1);
+const SAVED_HOTBARS: CreativeTab = tab(5);
+const SEARCH: CreativeTab = tab(6);
+const INVENTORY: CreativeTab = tab(13);
 
 #[expect(
     clippy::panic,
     reason = "a constant evaluation fails the build for an index out of the tab table"
 )]
-const fn tab(index: usize) -> CreativeTabIndex {
-    match CreativeTabIndex::new(index) {
+const fn tab(index: usize) -> CreativeTab {
+    match CreativeTab::new(index) {
         Some(tab) => tab,
         None => panic!("the creative tabs hold the index"),
     }
 }
 
+fn tab_of(kind: CreativeTabKind) -> CreativeTab {
+    match kind {
+        CreativeTabKind::Items => BUILDING_BLOCKS,
+        CreativeTabKind::SavedHotbars => SAVED_HOTBARS,
+        CreativeTabKind::Search => SEARCH,
+        CreativeTabKind::SurvivalInventory => INVENTORY,
+    }
+}
+
+fn all_tabs() -> VisibleTabs {
+    CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with)
+}
+
 #[test]
 fn the_tabs_follow_the_registry_order() {
-    let ids: Vec<_> = CREATIVE_TABS.iter().map(|tab| tab.id).collect();
+    let ids: Vec<_> = CreativeTab::all().map(CreativeTab::id).collect();
     assert_eq!(ids, creative_mode_tab::ENTRIES);
 }
 
 #[test]
 fn the_tab_columns_give_the_x_positions() {
     let positions = [0, 27, 54, 81, 108, 142, 169];
-    for tab in &CREATIVE_TABS {
-        assert_eq!(tab.x(), positions[usize::from(tab.column)], "{}", tab.id);
+    let geometry = CreativeGeometry::new(427, 240, BUILDING_BLOCKS, all_tabs());
+    let pictures: Vec<_> = geometry.tabs().collect();
+    assert_eq!(pictures.len(), CreativeTab::COUNT);
+    for picture in pictures {
+        let column = picture.tab.index() % positions.len();
+        assert_eq!(picture.area.x, positions[column], "{}", picture.tab.id());
     }
 }
 
@@ -53,14 +71,18 @@ fn the_tab_row_and_column_name_the_sprites() {
             "tab_bottom_unselected_7",
         ),
     ];
-    for (index, selected, unselected) in cases {
-        let tab = index.tab();
+    for (tab, selected, unselected) in cases {
+        let sprite_when = |chosen: CreativeTab| {
+            let geometry = CreativeGeometry::new(427, 240, chosen, all_tabs());
+            let picture = geometry.tabs().find(|picture| picture.tab == tab).unwrap();
+            picture.sprite.path()
+        };
         assert_eq!(
-            tab.selected_sprite().path(),
+            sprite_when(tab),
             format!("container/creative_inventory/{selected}"),
         );
         assert_eq!(
-            tab.unselected_sprite().path(),
+            sprite_when(COLORED_BLOCKS),
             format!("container/creative_inventory/{unselected}"),
         );
     }
@@ -110,7 +132,8 @@ fn the_tab_kind_places_its_slots_in_draw_order() {
         (CreativeTabKind::SurvivalInventory, &inventory),
     ];
     for (kind, expected) in cases {
-        let slots: Vec<_> = CreativeGeometry::slots(kind).collect();
+        let geometry = CreativeGeometry::new(427, 240, tab_of(kind), VisibleTabs::always());
+        let slots: Vec<_> = geometry.slots().collect();
         assert_eq!(&slots, expected, "{kind:?}");
     }
 }
@@ -119,11 +142,11 @@ fn the_tab_kind_places_its_slots_in_draw_order() {
 fn the_pointer_hits_one_part_of_the_screen() {
     use CreativeHit::*;
     use CreativeTabKind::*;
-    let all = CreativeTabIndex::all().fold(VisibleTabs::always(), VisibleTabs::with);
-    let without_colored = CreativeTabIndex::all()
+    let all = CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with);
+    let without_colored = CreativeTab::all()
         .filter(|&tab| tab != COLORED_BLOCKS)
         .fold(VisibleTabs::NONE, VisibleTabs::with);
-    let window = CreativeGeometry::window(427, 240);
+    let window = CreativeGeometry::new(427, 240, BUILDING_BLOCKS, all).window();
     assert_eq!(window, GuiPoint::new(116, 52));
     let cases = [
         (0, 0, Items, all, Tab(BUILDING_BLOCKS)),
@@ -162,7 +185,7 @@ fn the_pointer_hits_one_part_of_the_screen() {
     for (x, y, selected, visible, hit) in cases {
         let pointer = GuiPoint::new(window.x + x, window.y + y);
         assert_eq!(
-            CreativeGeometry::hit(window, pointer, selected, visible),
+            CreativeGeometry::new(427, 240, tab_of(selected), visible).hit(pointer),
             hit,
             "(left + {x}, top + {y}) in {selected:?}"
         );
@@ -171,8 +194,12 @@ fn the_pointer_hits_one_part_of_the_screen() {
 
 #[test]
 fn the_hover_rectangle_gives_the_tab_title() {
-    let all = CreativeTabIndex::all().fold(VisibleTabs::always(), VisibleTabs::with);
+    let all = CreativeTab::all().fold(VisibleTabs::always(), VisibleTabs::with);
     let window = GuiPoint::new(10, 40);
+    assert_eq!(
+        CreativeGeometry::new(215, 216, BUILDING_BLOCKS, all).window(),
+        window
+    );
     let cases = [
         (2, -30, all, Some(BUILDING_BLOCKS)),
         (24, -2, all, Some(BUILDING_BLOCKS)),
@@ -187,7 +214,7 @@ fn the_hover_rectangle_gives_the_tab_title() {
     for (x, y, visible, tab) in cases {
         let pointer = GuiPoint::new(window.x + x, window.y + y);
         assert_eq!(
-            CreativeGeometry::tab_under(window, pointer, visible),
+            CreativeGeometry::new(215, 216, BUILDING_BLOCKS, visible).tab_under(pointer),
             tab,
             "(left + {x}, top + {y})"
         );
@@ -224,13 +251,15 @@ fn the_scroll_offset_selects_the_first_row_and_the_thumb() {
         CreativeScroll::top(Items, 46)
             .thumb()
             .map(|thumb| thumb.sprite),
-        Some(CreativeGeometry::SCROLLER)
+        Some(rl!("minecraft:container/creative_inventory/scroller"))
     );
     assert_eq!(
         CreativeScroll::top(Search, 45)
             .thumb()
             .map(|thumb| thumb.sprite),
-        Some(CreativeGeometry::SCROLLER_DISABLED)
+        Some(rl!(
+            "minecraft:container/creative_inventory/scroller_disabled"
+        ))
     );
     assert_eq!(CreativeScroll::top(SurvivalInventory, 100).thumb(), None);
 }
