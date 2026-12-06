@@ -32,9 +32,9 @@ pub fn condition(json: &str) -> Condition {
     let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA)
         .expect("the loot registries are declared");
     let file: ConditionFile = serde_json::from_str(json).expect(json);
-    let condition = baker.condition(&file);
-    assert_eq!(baker.drain_problems().collect::<Vec<_>>(), [], "{json}");
-    condition
+    let baked = baker.condition(&file);
+    assert_eq!(baked.report.problems, [], "{json}");
+    baked.value
 }
 
 pub fn empty_context<'a>() -> LootContext<'a, ()> {

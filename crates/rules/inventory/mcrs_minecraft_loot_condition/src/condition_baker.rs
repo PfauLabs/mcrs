@@ -1,6 +1,5 @@
 use core::mem;
 use core::num::NonZeroI64;
-use std::vec;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -20,6 +19,7 @@ use mcrs_minecraft_resource::{
     Id, Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
 };
 
+use crate::bake_report::BakeReport;
 use crate::condition::Condition;
 use crate::condition_file::{
     ConditionFile, ConditionForm, DispatchCaseFile, FloatProviderFile, IntProviderFile,
@@ -45,6 +45,7 @@ use crate::number_range::NumberRange;
 use crate::provider_form::ProviderForm;
 use crate::provider_set_file::{ProviderSetFile, ProviderTag};
 use crate::range_file::RangeFile;
+use crate::reported::Reported;
 use crate::score_target::ScoreTarget;
 use crate::score_target_file::{ScoreTargetFile, TypedScoreTarget};
 use crate::scores_file::ScoresFile;
@@ -61,9 +62,8 @@ pub struct ConditionBaker<'a> {
     float_providers: &'a Registry<FloatProviderFile>,
     items: ItemTable,
     smoke: Option<PredicateIssue>,
-    problems: Vec<ConditionProblem>,
+    report: BakeReport,
     chain: Vec<String>,
-    longest: usize,
     scope: ProviderScope,
     named: NamedSource<'a>,
 }
@@ -111,16 +111,18 @@ impl<'a> ConditionBaker<'a> {
             float_providers: LootRegistriesMissing::require::<FloatProviderFile>(registries)?,
             items,
             smoke,
-            problems: Vec::new(),
+            report: BakeReport::default(),
             chain: Vec::new(),
-            longest: 0,
             scope: ProviderScope::Outside,
             named,
         })
     }
 
-    pub fn take_longest_chain(&mut self) -> usize {
-        mem::take(&mut self.longest)
+    fn finish<T>(&mut self, value: T) -> Reported<T> {
+        Reported {
+            value,
+            report: mem::take(&mut self.report),
+        }
     }
 
     pub(crate) fn take_dependencies(&mut self) -> Vec<Dependency> {
@@ -130,15 +132,12 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub fn drain_problems(&mut self) -> vec::Drain<'_, ConditionProblem> {
-        self.problems.drain(..)
+    pub fn condition(&mut self, file: &ConditionFile) -> Reported<Condition> {
+        let test = self.test(file);
+        self.finish(Condition(test))
     }
 
-    pub fn condition(&mut self, file: &ConditionFile) -> Condition {
-        Condition(self.test(file))
-    }
-
-    pub(crate) fn test(&mut self, file: &ConditionFile) -> Test {
+    fn test(&mut self, file: &ConditionFile) -> Test {
         let typed = match &file.0 {
             ConditionForm::Key(key) => return self.predicate(key),
             ConditionForm::Inline(typed) => typed,
@@ -162,7 +161,7 @@ impl<'a> ConditionBaker<'a> {
             TypedCondition::MatchTool { predicate } => {
                 match predicate
                     .as_ref()
-                    .map(|predicate| self.item_predicate(predicate))
+                    .map(|predicate| self.tool_predicate(predicate))
                 {
                     None => Test::MatchTool(None),
                     Some(None) => Test::Never,
@@ -242,7 +241,8 @@ impl<'a> ConditionBaker<'a> {
             members.map(|id| names.name(id)).collect::<Option<Vec<_>>>()
         });
         let Some(members) = members else {
-            self.problems
+            self.report
+                .problems
                 .push(ConditionProblem::UnknownPredicate(format!(
                     "#{}",
                     tag.as_str()
@@ -279,7 +279,15 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub fn item_predicate(&mut self, named: &ItemPredicate<Named>) -> Option<BakedItemPredicate> {
+    pub fn item_predicate(
+        &mut self,
+        named: &ItemPredicate<Named>,
+    ) -> Reported<Option<BakedItemPredicate>> {
+        let predicate = self.tool_predicate(named);
+        self.finish(predicate)
+    }
+
+    fn tool_predicate(&mut self, named: &ItemPredicate<Named>) -> Option<BakedItemPredicate> {
         let predicate = self.resolved::<ItemPredicate>(Some("predicate"), named)?;
         let baked = BakedItemPredicate::bake(&predicate, self.registries, &self.items);
         self.baked(baked)
@@ -320,7 +328,9 @@ impl<'a> ConditionBaker<'a> {
         match self.smoke {
             None => Some(()),
             Some(issue) => {
-                self.problems.push(ConditionProblem::Predicate(issue));
+                self.report
+                    .problems
+                    .push(ConditionProblem::Predicate(issue));
                 None
             }
         }
@@ -338,7 +348,7 @@ impl<'a> ConditionBaker<'a> {
                     (Some(field), None) => field.to_owned(),
                     (None, path) => path.unwrap_or_default().to_owned(),
                 };
-                self.problems.push(ConditionProblem::Unresolved {
+                self.report.problems.push(ConditionProblem::Unresolved {
                     path,
                     message: error.message().to_owned(),
                 });
@@ -349,14 +359,19 @@ impl<'a> ConditionBaker<'a> {
 
     fn baked<B>(&mut self, baked: Result<B, PredicateIssue>) -> Option<B> {
         baked
-            .map_err(|issue| self.problems.push(ConditionProblem::Predicate(issue)))
+            .map_err(|issue| {
+                self.report
+                    .problems
+                    .push(ConditionProblem::Predicate(issue))
+            })
             .ok()
     }
 
     fn enchantment(&mut self, name: ResourceLocation<'_>) -> Option<Id<Enchantment>> {
         let id = self.lookup::<Enchantment>(name);
         if id.is_none() {
-            self.problems
+            self.report
+                .problems
                 .push(ConditionProblem::UnknownEnchantment(name.to_string()));
         }
         id
@@ -425,7 +440,8 @@ impl<'a> ConditionBaker<'a> {
     ) -> Test {
         let id = self.lookup::<WorldClock>(clock.as_location());
         if id.is_none() {
-            self.problems
+            self.report
+                .problems
                 .push(ConditionProblem::UnknownClock(clock.to_string()));
         }
         Test::TimeCheck(Box::new(TimeCheck {
@@ -493,12 +509,14 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    pub fn int_provider(&mut self, file: &IntProviderFile) -> IntProvider {
-        IntProvider(self.in_scope(|baker| baker.int_node(file)))
+    pub fn int_provider(&mut self, file: &IntProviderFile) -> Reported<IntProvider> {
+        let node = self.in_scope(|baker| baker.int_node(file));
+        self.finish(IntProvider(node))
     }
 
-    pub fn float_provider(&mut self, file: &FloatProviderFile) -> FloatProvider {
-        FloatProvider(self.in_scope(|baker| baker.float_node(file)))
+    pub fn float_provider(&mut self, file: &FloatProviderFile) -> Reported<FloatProvider> {
+        let node = self.in_scope(|baker| baker.float_node(file));
+        self.finish(FloatProvider(node))
     }
 
     fn condition_int(&mut self, part: &str, file: &IntProviderFile) -> IntNode {
@@ -810,7 +828,8 @@ impl<'a> ConditionBaker<'a> {
     fn non_empty<N>(&mut self, inputs: Option<Box<[N]>>) -> Option<Box<[N]>> {
         let inputs = inputs?;
         if inputs.is_empty() {
-            self.problems
+            self.report
+                .problems
                 .push(ConditionProblem::EmptyInputs(self.path(None)));
             return None;
         }
@@ -828,7 +847,8 @@ impl<'a> ConditionBaker<'a> {
             members.map(|id| names.name(id)).collect::<Option<Vec<_>>>()
         });
         if members.is_none() {
-            self.problems
+            self.report
+                .problems
                 .push(ConditionProblem::UnknownProvider(format!("#{}", tag.0)));
         }
         members
@@ -855,7 +875,10 @@ impl<'a> ConditionBaker<'a> {
             }
             (Some(index), NamedSource::Baked(entries)) => {
                 entries.reach(kind, index.index()).map(|reach| {
-                    self.longest = self.longest.max(steps.saturating_add(reach.below));
+                    self.report.longest_chain = self
+                        .report
+                        .longest_chain
+                        .max(steps.saturating_add(reach.below));
                     reach.reads
                 })
             }
@@ -865,7 +888,7 @@ impl<'a> ConditionBaker<'a> {
                 EntryKind::Predicate => ConditionProblem::UnknownPredicate,
                 EntryKind::Int | EntryKind::Float => ConditionProblem::UnknownProvider,
             };
-            self.problems.push(unknown(key.to_string()));
+            self.report.problems.push(unknown(key.to_string()));
             return None;
         };
         Some(reference(index.index(), reads))
@@ -874,11 +897,13 @@ impl<'a> ConditionBaker<'a> {
     fn step<N>(&mut self, part: &str, bake: impl FnOnce(&mut Self) -> N) -> Option<N> {
         if self.chain.len() + 1 >= CHAIN_LIMIT {
             let path = self.path(Some(part));
-            self.problems.push(ConditionProblem::ChainTooLong(path));
+            self.report
+                .problems
+                .push(ConditionProblem::ChainTooLong(path));
             return None;
         }
         self.chain.push(part.to_owned());
-        self.longest = self.longest.max(self.chain.len());
+        self.report.longest_chain = self.report.longest_chain.max(self.chain.len());
         let baked = bake(self);
         self.chain.pop();
         Some(baked)

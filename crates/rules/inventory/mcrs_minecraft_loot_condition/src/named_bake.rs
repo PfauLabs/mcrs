@@ -4,6 +4,7 @@ use mcrs_minecraft_predicate::SmokeTable;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
+use crate::bake_report::BakeReport;
 use crate::condition_baker::{CHAIN_LIMIT, ConditionBaker};
 use crate::condition_file::{ConditionFile, FloatProviderFile, IntProviderFile};
 use crate::condition_problem::ConditionProblem;
@@ -72,37 +73,42 @@ pub fn bake_named_entries(
     let mut links = Vec::new();
     let mut ints = Vec::new();
     for (_, name, file) in int_files.iter() {
-        let node = baker.int_provider(file).0;
+        let baked = baker.int_provider(file);
+        let node = baked.value.0;
         links.push(link(
             &mut baker,
             name,
             EntryKind::Int,
             node.reads(),
+            baked.report,
             &mut issues,
         ));
         ints.push(node);
     }
     let mut floats = Vec::new();
     for (_, name, file) in float_files.iter() {
-        let node = baker.float_provider(file).0;
+        let baked = baker.float_provider(file);
+        let node = baked.value.0;
         links.push(link(
             &mut baker,
             name,
             EntryKind::Float,
             node.reads(),
+            baked.report,
             &mut issues,
         ));
         floats.push(node);
     }
     let mut predicates = Vec::new();
     for (_, name, file) in predicate_files.iter() {
-        let node = baker.test(file);
-        let reads = node.reads();
+        let baked = baker.condition(file);
+        let node = baked.value.0;
         links.push(link(
             &mut baker,
             name,
             EntryKind::Predicate,
-            reads,
+            node.reads(),
+            baked.report,
             &mut issues,
         ));
         predicates.push(node);
@@ -129,9 +135,10 @@ fn link<'r>(
     name: &'r ResourceLocationBuf,
     kind: EntryKind,
     reads: ContextParams,
+    report: BakeReport,
     issues: &mut Vec<NamedIssue>,
 ) -> Link<'r> {
-    issues.extend(baker.drain_problems().map(|problem| NamedIssue {
+    issues.extend(report.problems.into_iter().map(|problem| NamedIssue {
         entry: name.clone(),
         kind: kind.member(),
         problem,
@@ -141,7 +148,7 @@ fn link<'r>(
         kind,
         reach: Reach {
             reads,
-            below: baker.take_longest_chain(),
+            below: report.longest_chain,
         },
         dependencies: baker.take_dependencies(),
     }

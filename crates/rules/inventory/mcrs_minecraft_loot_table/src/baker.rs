@@ -12,9 +12,9 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
-    Condition, ConditionBaker, ConditionFile, ContextParams, DynamicName, FloatProvider,
-    FloatProviderFile, IntProvider, IntProviderFile, LootRegistriesMissing, NamedEntries,
-    equipment_slots,
+    BakeReport, Condition, ConditionBaker, ConditionFile, ContextParams, DynamicName,
+    FloatProvider, FloatProviderFile, IntProvider, IntProviderFile, LootRegistriesMissing,
+    NamedEntries, Reported, equipment_slots,
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry};
 use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
@@ -113,6 +113,7 @@ impl<'a> Load<'a> {
             modifier_files: self.modifier_files,
             first_modifier: self.first_modifier,
             conditions: ConditionBaker::new(self.definitions, self.registries, self.entries)?,
+            held: BakeReport::default(),
             key_set,
             owner,
             kind,
@@ -203,7 +204,8 @@ pub(crate) struct Baker<'a, 'i> {
     files: &'a Registry<LootTableFile>,
     pub(crate) modifier_files: &'a Registry<ModifierFile<EntryFile>>,
     pub(crate) first_modifier: usize,
-    pub(crate) conditions: ConditionBaker<'a>,
+    conditions: ConditionBaker<'a>,
+    held: BakeReport,
     key_set: ContextKeySet,
     owner: usize,
     kind: IssueOwner,
@@ -460,36 +462,54 @@ impl Baker<'_, '_> {
 
     pub(crate) fn condition(&mut self, file: &ConditionFile, path: &str) -> Condition {
         let condition = self.conditions.condition(file);
+        let condition = self.hold(condition);
         self.take_problems(path);
         self.check(condition.reads(), path);
         condition
     }
 
     fn int_provider(&mut self, file: &IntProviderFile, path: &str) -> IntProvider {
-        let provider = self.conditions.int_provider(file);
+        let provider = self.held_int(file);
         self.take_problems(path);
         self.check(provider.reads(), path);
         provider
     }
 
     fn float_provider(&mut self, file: &FloatProviderFile, path: &str) -> FloatProvider {
-        let provider = self.conditions.float_provider(file);
+        let provider = self.held_float(file);
         self.take_problems(path);
         self.check(provider.reads(), path);
         provider
     }
 
-    pub(crate) fn take_problems(&mut self, path: &str) {
+    fn hold<T>(&mut self, baked: Reported<T>) -> T {
+        self.held.problems.extend(baked.report.problems);
+        self.held.longest_chain = self.held.longest_chain.max(baked.report.longest_chain);
+        baked.value
+    }
+
+    fn held_int(&mut self, file: &IntProviderFile) -> IntProvider {
+        let provider = self.conditions.int_provider(file);
+        self.hold(provider)
+    }
+
+    fn held_float(&mut self, file: &FloatProviderFile) -> FloatProvider {
+        let provider = self.conditions.float_provider(file);
+        self.hold(provider)
+    }
+
+    fn take_problems(&mut self, path: &str) {
         let problems = self
-            .conditions
-            .drain_problems()
+            .held
+            .problems
+            .drain(..)
             .map(|problem| (path.to_owned(), LootProblem::Condition(problem)));
         self.problems.extend(problems);
     }
 
-    pub(crate) fn check(&mut self, reads: ContextParams, path: &str) {
+    fn check(&mut self, reads: ContextParams, path: &str) {
         self.parts.reads = self.parts.reads.union(reads);
-        let length = self.conditions.take_longest_chain();
+        let length = mem::take(&mut self.held.longest_chain);
         if length > 0 {
             self.parts.chains.push(ChainPlace {
                 path: path.to_owned(),
@@ -582,7 +602,7 @@ impl Baker<'_, '_> {
             .map(|condition| self.condition(condition, &format!("{path}.condition")));
         let op = match &file.kind {
             ModifierKind::SetCount { count, add } => ModifierOp::SetCount {
-                count: self.conditions.int_provider(count),
+                count: self.held_int(count),
                 add: *add,
             },
             ModifierKind::ExplosionDecay => ModifierOp::ExplosionDecay,
@@ -598,8 +618,8 @@ impl Baker<'_, '_> {
             ModifierKind::LimitCount {
                 limit: LimitFile::Range { min, max },
             } => ModifierOp::Limit {
-                min: min.as_ref().map(|min| self.conditions.int_provider(min)),
-                max: max.as_ref().map(|max| self.conditions.int_provider(max)),
+                min: min.as_ref().map(|min| self.held_int(min)),
+                max: max.as_ref().map(|max| self.held_int(max)),
             },
             ModifierKind::ApplyBonus {
                 enchantment,
@@ -624,7 +644,7 @@ impl Baker<'_, '_> {
             ModifierKind::Discard => ModifierOp::Discard,
             ModifierKind::SetItem { item } => self.set_item(item, path),
             ModifierKind::SetDamage { damage, add } => ModifierOp::SetDamage {
-                damage: self.conditions.float_provider(damage),
+                damage: self.held_float(damage),
                 add: *add,
             },
             ModifierKind::EnchantRandomly {
@@ -642,7 +662,7 @@ impl Baker<'_, '_> {
                     .0
                     .iter()
                     .filter_map(|entry| {
-                        let level = self.conditions.int_provider(&entry.number);
+                        let level = self.held_int(&entry.number);
                         let enchantment = self.enchantment(entry.key.as_location(), path)?;
                         Some(SetLevel {
                             enchantment: enchantment_id(enchantment)?,
@@ -713,7 +733,7 @@ impl Baker<'_, '_> {
         ModifierOp::EnchantedCountIncrease(CountIncrease {
             enchantment,
             slots,
-            count: self.conditions.float_provider(count),
+            count: self.held_float(count),
             limit,
         })
     }
@@ -730,7 +750,7 @@ impl Baker<'_, '_> {
     }
 
     fn set_attribute(&mut self, file: &AttributeFile, path: &str) -> Option<SetAttribute> {
-        let amount = self.conditions.float_provider(&file.amount);
+        let amount = self.held_float(&file.amount);
         let attribute = self
             .lookup::<Attribute>(file.attribute.as_location())
             .and_then(|attribute| u16::try_from(attribute.index()).ok());
@@ -765,6 +785,7 @@ impl Baker<'_, '_> {
         path: &str,
     ) -> ModifierOp {
         let filter = self.conditions.item_predicate(filter);
+        let filter = self.hold(filter);
         self.take_problems(&format!("{path}.item_filter"));
         let on_pass = self.modifiers(on_pass, &format!("{path}.on_pass"));
         let on_fail = self.modifiers(on_fail, &format!("{path}.on_fail"));

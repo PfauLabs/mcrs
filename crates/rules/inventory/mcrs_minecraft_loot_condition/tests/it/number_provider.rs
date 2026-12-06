@@ -5,7 +5,7 @@ use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     ConditionBaker, ConditionProblem, ContextParam, FloatProvider, FloatProviderFile, IntProvider,
-    IntProviderFile, LootContext, LootInputs, MemberKind, NamedEntries, NamedIssue,
+    IntProviderFile, LootContext, LootInputs, MemberKind, NamedEntries, NamedIssue, Reported,
     add_loot_conditions, bake_named_entries, bounded,
 };
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
@@ -47,13 +47,12 @@ fn bake<T>(
     registries: &Registries,
     providers: &NamedEntries,
     json: &str,
-    bake: impl FnOnce(&mut ConditionBaker, &str) -> T,
+    bake: impl FnOnce(&mut ConditionBaker, &str) -> Reported<T>,
 ) -> (T, Vec<ConditionProblem>) {
     let mut baker = ConditionBaker::new(&test_corpus().0.0, registries, providers)
         .expect("the loot registries are declared");
     let baked = bake(&mut baker, json);
-    let problems = baker.drain_problems().collect();
-    (baked, problems)
+    (baked.value, baked.report.problems)
 }
 
 fn int(json: &str) -> IntProvider {

@@ -13,7 +13,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionBaker, ConditionFile, FloatProvider, FloatProviderFile, IntProvider,
-    IntProviderFile, LootContext, LootInputs, NamedEntries, Tool, bake_named_entries,
+    IntProviderFile, LootContext, LootInputs, NamedEntries, Reported, Tool, bake_named_entries,
 };
 use mcrs_minecraft_loot_table::{
     LootIssue, LootScratch, LootTableFile, LootTables, add_loot_tables,
@@ -475,10 +475,10 @@ fn source_file<T: serde::de::DeserializeOwned>(case: &Case) -> T {
     serde_json::from_str(text).expect("the source has the file form")
 }
 
-fn without_problems<T>(baker: &mut ConditionBaker, baked: T) -> Result<T, String> {
-    let problems: Vec<_> = baker.drain_problems().collect();
+fn without_problems<T>(baked: Reported<T>) -> Result<T, String> {
+    let problems = baked.report.problems;
     if problems.is_empty() {
-        Ok(baked)
+        Ok(baked.value)
     } else {
         Err(format!("bake problems {problems:?}"))
     }
@@ -495,7 +495,7 @@ fn condition(case: &Case) -> Result<Condition, String> {
     let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
         .expect("the loot registries are declared");
     let condition = baker.condition(&file);
-    without_problems(&mut baker, condition)
+    without_problems(condition)
 }
 
 fn int_provider(case: &Case) -> Result<IntProvider, String> {
@@ -503,7 +503,7 @@ fn int_provider(case: &Case) -> Result<IntProvider, String> {
     let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
         .expect("the loot registries are declared");
     let provider = baker.int_provider(&file);
-    without_problems(&mut baker, provider)
+    without_problems(provider)
 }
 
 fn float_provider(case: &Case) -> Result<FloatProvider, String> {
@@ -511,7 +511,7 @@ fn float_provider(case: &Case) -> Result<FloatProvider, String> {
     let mut baker = ConditionBaker::new(blocks(), loot_registries(), &ENTRIES)
         .expect("the loot registries are declared");
     let provider = baker.float_provider(&file);
-    without_problems(&mut baker, provider)
+    without_problems(provider)
 }
 
 fn replay(index: usize, case: &Case, replay: &Replay) -> Option<String> {
