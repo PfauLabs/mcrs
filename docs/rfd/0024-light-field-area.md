@@ -1,7 +1,7 @@
 # RFD 24: Give the light engine a field area in section coordinates
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: crate, core, light
 
 This RFD gives the light engine a geometry type of its own, `FieldArea`. It applies ruling 2 of
@@ -314,20 +314,14 @@ A step stops when `deslop-please` reports a new finding. Do not add an allow lin
   crate for a helper.
 - **Options A, B and C of RFD 23.** That RFD gives the defect of each.
 
-## Open questions
+## Rulings
 
-1. **Who counts the cells of the marking cost?** The count is the product of the three sides of
-   `influence.bounds()`, in blocks. It is the only call of `BoundingBox::cells` that stays.
-   - **Answer A.** The marking cost is a rule of the erase plan, as the Manhattan distance is the
-     rule of reach. An influence has more than one count of cells: the cells in reach, and the
-     cells of its bounds. The plan uses the second as an estimate. `Influence` computes it in a
-     private function from the sides of its core, each with 30 added. `BoundingBox::cells` ends.
-     The box reaches 7 functions after RFD 25.
-   - **Answer B.** The count of the blocks of a box is a property of the box, and determination 2
-     of RFD 23 keeps it. `BoundingBox::cells` stays with one caller. The box has 8 functions after
-     RFD 25, and RFD 23 needs one more change.
-   - The author proposes answer A and does not decide. Steps 2 and 3 are the same for both
-     answers.
+The coordinator gives this ruling on 2026-12-07.
+
+1. **Who counts the cells of the marking cost?** Answer A applies. The caller does not ask for
+   the cells of a box that it holds. It asks for the cost of an influence, and the influence
+   chooses the box. `Influence` computes the estimate in a private function.
+   `BoundingBox::cells` ends in step 4.
 
 ## What would reopen this
 
@@ -365,6 +359,6 @@ the coordinator makes the determination. The author records two objections of it
 
 ## Status
 
-2026-12-07: the author proposes this RFD. Determinations 1 to 8 keep each rule of RFD 23, and the
-coordinator approved such a design in advance. The open question waits for the ruling of the
-coordinator, so the state is discussion. Steps 2 and 3 do not depend on the answer. Step 4 does.
+2026-12-07: the author proposes this RFD. Determinations 1 to 8 keep each rule of RFD 23. The same
+day the coordinator gives the ruling of section "Rulings" and publishes the RFD. Steps 2 to 4 can
+start.
