@@ -1,7 +1,7 @@
 # RFD 14: The crate rule and the sub-group directories of a layer
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: crate, process
 
 This RFD is the prerequisite of the crate splits that remove the `wide-directory` findings. It
@@ -11,9 +11,10 @@ RFD before you split a crate, add a crate, or write the RFD of one of the groups
 
 This RFD holds no cut of a crate. Each group RFD holds the cuts of its crates.
 
-The maintainer stated the rule, refused each exception to it, and approved the crate map. Section
-"Determination" lists these points. The text marks each other detail as "proposed". The author
-read the facts on the branch `deslop` at commit `83cd776d5`.
+The maintainer stated the rule, refused each exception to it, and approved the crate map. On
+2026-12-06 the maintainer also accepted the sub-group directories and settled the open questions.
+Section "Determination" lists these points. The text marks each other detail as "proposed". The
+author read the facts on the branch `deslop` at commit `83cd776d5`.
 
 ## Problem
 
@@ -98,10 +99,23 @@ The maintainer decided these points.
    crate gets a new design, not an allowance.
 4. **The crate map of the groups A to I is approved** as the start of the group RFDs, with its
    table of sub-group directories.
+5. **The sub-group directories of section "Proposal" are accepted.** This includes
+   `crates/data/density` for the five density crates of RFD 13. It settles open question 4.
+6. **The loot crate and the command graph crate get a new design, not an exception.** This settles
+   open questions 1 and 2.
+   - Loot: the key generator writes the empty registry identities into `registry_keys.rs`. Stage A
+     of this work adds 15 entries. A later stage removes the eight type enums that no code reads.
+   - Command graph: the reported module cycle was false, because the check matched variant names
+     as types. The crate splits into `mcrs_command_graph`, `mcrs_command_syntax` and
+     `mcrs_command`.
+   - Each of the two designs gets its own RFD.
+7. **RFD 12, determinations 3 and 7, fail the meaning rule.** No exception applies. The split of
+   the text crate gets a new design. This settles open question 3.
 
 The author proposes the rest of this RFD: the exact tests of point 2, the texts of section
 "Proposal", the migration and the order. The author also counted the directories again with the
-crates of RFD 12 and RFD 13, which the approved table does not have.
+crates of RFD 12 and RFD 13, which the approved table does not have. Open questions 5 and 6 stay
+open.
 
 ## Proposal
 
@@ -216,7 +230,8 @@ The counts after all the approved cuts:
 | `crates/data/storage` | 9 |
 | `crates/data/world` | 7 |
 | `crates/data/feature` | 5 |
-| `crates/data/worldgen` | 15 |
+| `crates/data/worldgen` | 10 |
+| `crates/data/density` | 5 |
 | `crates/engine/host` | 6 |
 | `crates/engine/core` | 11 |
 | `crates/data/registry` | 13 |
@@ -230,8 +245,9 @@ These counts include the parts that the map marks as count-only. Item 2 of the r
 parts, so a group RFD can lower a count. A group RFD that adds a crate to a directory gives the
 new count of that directory.
 
-`crates/data/worldgen` ends at exactly 15. Open question 4 proposes a sub-group directory for
-the density crates.
+`crates/data/worldgen` ends at exactly 15 without the density crates. Determination 5 moves the 5
+density crates of RFD 13 to `crates/data/density`, which leaves 10. This changes the paths that
+RFD 13 states, and RFD 13 follows this RFD.
 
 A move changes no layer. `data/storage` and `data/feature` stay in layer 4, `engine/host` stays
 in layer 5, and each new directory of `wire` stays in layer 2.
@@ -293,10 +309,10 @@ give the order. A group can start earlier when each item of its column "Waits fo
 
 | Group | Subject | Waits for |
 |---|---|---|
-| A | Keys move to the crates that own them | Step 3 (`data/storage`, `data/feature`). The loot crate waits for its new design (open question 1). |
+| A | Keys move to the crates that own them | Step 3 (`data/storage`, `data/feature`). The loot crate waits for its new design (determination 6). |
 | B | Vocabulary of the wire layer | Step 2. RFD 12 merged. |
 | C | World data | Step 3. Group A, because one new crate takes files from a crate of A and from a crate of C. Group B, because one file of B moves into a crate that C cuts. |
-| D | Small rules crates | Group A, because one cut removes a dependency on a crate of A. The command graph crate waits for its new design (open question 2). |
+| D | Small rules crates | Group A, because one cut removes a dependency on a crate of A. The command graph crate waits for its new design (determination 6). |
 | E | Engine crates | Step 4. This RFD amends RFD 7. |
 | F | Vanilla crates and tools | Group E, because the new vanilla crates depend on the new engine crates. |
 | G | Attributes and registries | Nothing. One cut needs a code change first, and its RFD says which. |
@@ -333,19 +349,10 @@ needs an RFD with a new design. This RFD does not order those RFDs.
 
 ## Open questions
 
-1. **The loot crate of group A.** The map found no cut for it. Its new design is in progress in a
-   separate RFD. Group A does not cut this crate, and this RFD keeps no line for it.
-2. **The command graph crate of group D.** The map found no cut for it: its files form one
-   cycle. Its new design is in progress. Group D does not cut this crate, and this RFD keeps no
-   line for it.
-3. **RFD 12, determinations 3 and 7.** They allow the cut between content and events "for this
-   RFD only", on the authority of RFD 5, determination 12. RFD 12 says that the two crates have
-   the same dependencies and that no user builds less. The crate rule fails that cut. RFD 12 is
-   published, so it needs a dated note. The maintainer decides what the note says.
-4. **`crates/data/worldgen` ends at exactly 15 crates.** Proposed: a directory
-   `crates/data/density`
-   for the 5 density crates of RFD 13, which leaves 10. This changes the paths that RFD 13
-   states. The maintainer decides.
+1. Settled by determination 6: the loot crate gets a new design.
+2. Settled by determination 6: the command graph crate gets a new design.
+3. Settled by determination 7: the text split of RFD 12 gets a new design, with no exception.
+4. Settled by determination 5: `crates/data/density` holds the density crates.
 5. **The 13 count-only parts and the wording of the tests.** The author did not run the script
    of the map with the tests of section "The rule". The author checked the tests by hand against
    a sample of the marks. The own-user test reads the direct dependencies. Many parts depend on
@@ -377,3 +384,10 @@ the maintainer makes the determination. Its objections go here.
 - RFD 13: Split the density crate along its hot and cold paths. Not merged into this branch.
 - `.agents/skills/rust-style/SKILL.md`, section "Crates and modules".
 - `deslop-please` 0.2.0, `src/lint/layout.rs`: the definition of `wide-directory`.
+
+## Status
+
+2026-12-06: the maintainer made the determination. Determinations 5 to 7 record the answers to
+open questions 1 to 4. Open questions 5 and 6 stay open. The state is published. The RFD of the
+loot crate, the RFD of the command graph crate and the new design of the text split each need an
+own RFD. The texts of section "The texts that change" apply in step 1 of section "Migration".
