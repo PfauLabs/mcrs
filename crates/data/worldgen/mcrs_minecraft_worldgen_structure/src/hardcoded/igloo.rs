@@ -3,13 +3,12 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 
 use super::on_top_of_chunk_centre;
-use crate::frozen::{FrozenStructures, TemplateId};
 use crate::orient::random_rotation;
-use crate::piece::{IglooPiece, Piece};
+use crate::piece::{IglooPiece, IglooTemplate, Piece};
 use crate::site::{Context, Site, SiteWorld, Stub};
 
 pub const TEMPLATES: &[ResourceLocation<'static>] = &[
@@ -19,49 +18,6 @@ pub const TEMPLATES: &[ResourceLocation<'static>] = &[
 ];
 
 const LAYOUT_HEIGHT: i32 = 90;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IglooTemplate {
-    Top,
-    Middle,
-    Bottom,
-}
-
-impl IglooTemplate {
-    pub const fn location(self) -> ResourceLocation<'static> {
-        match self {
-            IglooTemplate::Top => rl!("minecraft:igloo/top"),
-            IglooTemplate::Middle => rl!("minecraft:igloo/middle"),
-            IglooTemplate::Bottom => rl!("minecraft:igloo/bottom"),
-        }
-    }
-
-    pub fn from_location(location: &ResourceLocationBuf) -> Option<Self> {
-        [Self::Top, Self::Middle, Self::Bottom]
-            .into_iter()
-            .find(|template| template.location() == *location)
-    }
-
-    pub fn id(self, frozen: &FrozenStructures) -> Option<TemplateId> {
-        frozen.template_id(self.location())
-    }
-
-    pub const fn pivot(self) -> IVec3 {
-        match self {
-            IglooTemplate::Top => IVec3::new(3, 5, 5),
-            IglooTemplate::Middle => IVec3::new(1, 3, 1),
-            IglooTemplate::Bottom => IVec3::new(3, 6, 7),
-        }
-    }
-
-    pub const fn offset(self) -> IVec3 {
-        match self {
-            IglooTemplate::Top => IVec3::ZERO,
-            IglooTemplate::Middle => IVec3::new(2, -3, 4),
-            IglooTemplate::Bottom => IVec3::new(0, -3, -2),
-        }
-    }
-}
 
 pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,

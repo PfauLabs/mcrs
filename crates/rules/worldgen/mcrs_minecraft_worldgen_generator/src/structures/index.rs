@@ -42,8 +42,10 @@ use mcrs_minecraft_worldgen_structure::frozen::{
     DimensionStructureTables, FrozenStructure, FrozenStructures, SetId, StructureId,
 };
 use mcrs_minecraft_worldgen_structure::locate::{LocatePlacement, MAX_SEARCH_RADIUS, locate};
-use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, PieceContext, Start};
-use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, Site, SiteWorld, layout, site};
+use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, Start};
+use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
+use mcrs_minecraft_worldgen_structure::plan::{layout, site};
+use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, Site, SiteWorld};
 
 #[derive(Clone)]
 pub enum BiomeLookup {

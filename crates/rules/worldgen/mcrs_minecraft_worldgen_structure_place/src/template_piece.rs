@@ -12,8 +12,7 @@ use mcrs_minecraft_worldgen_feature::template::{
 };
 use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_feature_place::template::CompiledChain;
-use mcrs_minecraft_worldgen_structure::hardcoded::igloo::IglooTemplate;
-use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, ShipwreckPiece};
+use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
 use mcrs_voxel::BlockPos;
 
 use crate::{block_mask, ignore_blocks, place_positional, state};

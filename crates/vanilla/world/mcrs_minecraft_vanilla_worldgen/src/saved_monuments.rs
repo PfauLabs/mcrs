@@ -3,7 +3,7 @@ use mcrs_minecraft_anvil::ChunkStructures;
 use mcrs_minecraft_engine_columns::{PendingColumnFacts, SectionChanged, TakenFromStore};
 use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_structure_piece::piece::SavedPiece;
-use mcrs_minecraft_worldgen_structure::piece::rebuild_monument_rooms;
+use mcrs_minecraft_worldgen_structure::piece_nbt::rebuild_monument_rooms;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use tracing::warn;
 

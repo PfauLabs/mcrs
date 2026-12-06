@@ -15,7 +15,9 @@ pub mod jigsaw;
 pub mod locate;
 pub mod orient;
 pub mod piece;
+pub mod piece_nbt;
 pub mod placement;
+pub mod plan;
 pub mod site;
 pub mod spawn_condition;
 

@@ -21,7 +21,8 @@ use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureKind};
 use mcrs_minecraft_worldgen_structure::piece::Start;
-use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, SiteWorld, layout, site};
+use mcrs_minecraft_worldgen_structure::plan::{layout, site};
+use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, SiteWorld};
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use super::structure_pieces::{read_box, read_nbt};

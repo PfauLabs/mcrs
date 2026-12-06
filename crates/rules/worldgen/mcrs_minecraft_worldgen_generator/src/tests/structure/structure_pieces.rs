@@ -10,7 +10,7 @@ use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::{Nbt, to_nbt_compound};
 use mcrs_minecraft_worldgen_fixtures::dump_string;
-use mcrs_minecraft_worldgen_structure::piece::PieceContext;
+use mcrs_minecraft_worldgen_structure::piece_nbt::PieceContext;
 use mcrs_voxel::ColumnPos;
 
 use super::structure_sites::{build_index, dimension};
@@ -134,7 +134,7 @@ mod exhaustive {
                 structure: id,
             };
             for (i, (piece, want)) in start.pieces.iter().zip(expected).enumerate() {
-                let got = to_nbt_compound(&piece.nbt(&context)).unwrap();
+                let got = to_nbt_compound(&context.nbt(piece)).unwrap();
                 assert_eq!(
                     comparable(&got),
                     comparable(want),

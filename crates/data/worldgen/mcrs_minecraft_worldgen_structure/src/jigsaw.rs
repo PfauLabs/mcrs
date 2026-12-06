@@ -1,20 +1,25 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::{BTreeMap, VecDeque};
+use std::sync::LazyLock;
 
 use crate::JigsawConfig;
+use crate::PoolAlias;
 use glam::IVec3;
-use mcrs_minecraft_block_entity::Joint;
+use mcrs_minecraft_block_entity::{EMPTY_LABEL, Joint};
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::BoundingBox;
-use mcrs_minecraft_core::Rotation;
+use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_random::{shuffle, shuffled};
-use mcrs_minecraft_worldgen_feature::template::Projection;
+use mcrs_minecraft_random::{Random, block_pos_seed, shuffle, shuffled};
+use mcrs_minecraft_value_provider::pick_weighted_by;
+use mcrs_minecraft_worldgen_feature::template::{JigsawBlock, Projection, bounding_box, transform};
 use mcrs_voxel::BlockPos;
 
 use super::frozen::{ElementId, FrozenElement, FrozenPool, FrozenStructures, PoolId};
+use super::orient::random_rotation;
 use super::piece::{JigsawPiece, Junction};
-use super::site::{Context, PlacedJigsaw, Site, SiteWorld, Stub, element_bounds, shuffled_jigsaws};
+use super::site::{CentrePiece, Context, Site, SiteWorld, Stub};
 
 const EXPANSION_HACK_MAX_HEIGHT: i32 = 16;
 
@@ -382,6 +387,232 @@ impl<W: SiteWorld> Assembly<'_, W> {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedJigsaw<'a> {
+    pub block: &'a JigsawBlock,
+    pub pos: IVec3,
+    pub front: Direction,
+    pub top: Direction,
+}
+
+impl PlacedJigsaw<'_> {
+    pub fn name(&self) -> Option<&ResourceLocationBuf> {
+        (!std::ptr::eq(self.block, &*FEATURE_JIGSAW)).then_some(&self.block.name)
+    }
+}
+
+static FEATURE_JIGSAW: LazyLock<JigsawBlock> = LazyLock::new(|| {
+    let label = EMPTY_LABEL.to_buf();
+    JigsawBlock {
+        pos: [0; 3],
+        front: Direction::Down,
+        top: Direction::South,
+        joint: Joint::Rollable,
+        name: label.clone(),
+        pool: mcrs_minecraft_worldgen_feature::template_pool_keys::EMPTY
+            .location()
+            .to_buf(),
+        target: label,
+        placement_priority: 0,
+        selection_priority: 0,
+        final_state: None,
+    }
+});
+
+pub(crate) fn jigsaw_site(
+    ctx: &mut Context<'_, impl SiteWorld>,
+    start_pool: PoolId,
+    config: &JigsawConfig,
+    rng: &mut LegacyRandom,
+) -> Option<(IVec3, Stub)> {
+    let frozen = ctx.frozen;
+    let structure = ctx.structure;
+    let chunk = ctx.chunk;
+    let start_y = config.start_height.sample(rng, ctx.height);
+    let start_pos = IVec3::new(chunk.min_block_x(), start_y, chunk.min_block_z());
+
+    let mut aliases = BTreeMap::new();
+    if !config.pool_aliases.is_empty() {
+        let mut alias_rng = LegacyRandom::new(ctx.seed as u64).fork_at(start_pos);
+        resolve_aliases(frozen, &config.pool_aliases, &mut alias_rng, &mut aliases);
+    }
+
+    let rotation = random_rotation(rng);
+    let pool = aliases
+        .get(&config.start_pool)
+        .copied()
+        .unwrap_or(start_pool);
+    let expanded = &frozen.pool(pool)?.expanded;
+    if expanded.is_empty() {
+        return None;
+    }
+    let element = *expanded.get(rng.next_i32_bound(expanded.len() as i32) as usize)?;
+    if matches!(frozen.element(element)?, FrozenElement::Empty) {
+        return None;
+    }
+
+    let anchored = match &config.start_jigsaw_name {
+        Some(name) => {
+            shuffled_jigsaws(frozen, element, start_pos, rotation, rng)
+                .into_iter()
+                .find(|jigsaw| jigsaw.name() == Some(name))?
+                .pos
+        }
+        None => start_pos,
+    };
+    let local_anchor = anchored - start_pos;
+    let adjusted = start_pos - local_anchor;
+    let bounds = element_bounds(frozen, element, adjusted, rotation)?;
+    let centre_x = (bounds.max.x + bounds.min.x) / 2;
+    let centre_z = (bounds.max.z + bounds.min.z) / 2;
+    let bottom_y = match config.project_start_to_heightmap {
+        None => adjusted.y,
+        Some(heightmap) => {
+            let max_y = ctx.accessor_min_y + ctx.accessor_height - 1;
+            if !ctx.world.column_admits(
+                centre_x,
+                centre_z,
+                ctx.accessor_min_y,
+                max_y,
+                &structure.biomes,
+            ) {
+                return None;
+            }
+            start_pos.y + ctx.world.free_height(centre_x, centre_z, heightmap)
+        }
+    };
+    let ground_level_delta = 1;
+    let lift = IVec3::new(0, bottom_y - (bounds.min.y + ground_level_delta), 0);
+    let centre = CentrePiece {
+        element,
+        position: adjusted + lift,
+        rotation,
+        bounds: bounds.moved(lift),
+        ground_level_delta,
+    };
+
+    let padding = &config.dimension_padding;
+    if padding.bottom() != 0 || padding.top() != 0 {
+        let floor = ctx.accessor_min_y + padding.bottom();
+        let ceiling = ctx.accessor_min_y + ctx.accessor_height - 1 - padding.top();
+        if centre.bounds.min.y < floor || centre.bounds.max.y > ceiling {
+            return None;
+        }
+    }
+
+    let position = IVec3::new(centre_x, bottom_y + local_anchor.y, centre_z);
+    Some((position, Stub::Jigsaw { centre, aliases }))
+}
+
+fn resolve_aliases(
+    frozen: &FrozenStructures,
+    bindings: &[PoolAlias],
+    rng: &mut LegacyRandom,
+    out: &mut BTreeMap<ResourceLocationBuf, PoolId>,
+) {
+    for binding in bindings {
+        match binding {
+            PoolAlias::Direct { alias, target } => {
+                if let Some(&pool) = frozen.pool_ids.get(target) {
+                    out.insert(alias.clone(), pool);
+                }
+            }
+            PoolAlias::Random { alias, targets } => {
+                if let Some(target) = pick_weighted_by(targets, |w| w.weight.0, rng)
+                    && let Some(&pool) = frozen.pool_ids.get(&target.data)
+                {
+                    out.insert(alias.clone(), pool);
+                }
+            }
+            PoolAlias::RandomGroup { groups } => {
+                if let Some(group) = pick_weighted_by(groups, |w| w.weight.0, rng) {
+                    resolve_aliases(frozen, &group.data, rng, out);
+                }
+            }
+        }
+    }
+}
+
+pub fn shuffled_jigsaws<'a>(
+    frozen: &'a FrozenStructures,
+    element: ElementId,
+    position: IVec3,
+    rotation: Rotation,
+    rng: &mut LegacyRandom,
+) -> Vec<PlacedJigsaw<'a>> {
+    let mut jigsaws: Vec<PlacedJigsaw<'a>> = match frozen.element(element) {
+        Some(FrozenElement::Single { template, .. }) => {
+            let Some(manifest) = frozen.manifest(*template) else {
+                return Vec::new();
+            };
+            let palettes = &manifest.jigsaws;
+            if palettes.is_empty() {
+                return Vec::new();
+            }
+            let palette = LegacyRandom::new(block_pos_seed(position))
+                .next_i32_bound(palettes.len() as i32) as usize;
+            let Some(palette) = palettes.get(palette) else {
+                return Vec::new();
+            };
+            palette
+                .iter()
+                .map(|block| PlacedJigsaw {
+                    block,
+                    pos: transform(
+                        IVec3::from(block.pos.map(i32::from)),
+                        Mirror::None,
+                        rotation,
+                        IVec3::ZERO,
+                    ) + position,
+                    front: rotation.rotate(block.front),
+                    top: rotation.rotate(block.top),
+                })
+                .collect()
+        }
+        Some(FrozenElement::List { elements, .. }) => {
+            return match elements.first() {
+                Some(&first) => shuffled_jigsaws(frozen, first, position, rotation, rng),
+                None => Vec::new(),
+            };
+        }
+        Some(FrozenElement::Feature { .. }) => {
+            return vec![PlacedJigsaw {
+                block: &FEATURE_JIGSAW,
+                pos: position,
+                front: Direction::Down,
+                top: Direction::South,
+            }];
+        }
+        Some(FrozenElement::Empty) | None => return Vec::new(),
+    };
+    shuffle(&mut jigsaws, rng);
+    jigsaws.sort_by_key(|jigsaw| std::cmp::Reverse(jigsaw.block.selection_priority));
+    jigsaws
+}
+
+pub fn element_bounds(
+    frozen: &FrozenStructures,
+    element: ElementId,
+    position: IVec3,
+    rotation: Rotation,
+) -> Option<BoundingBox> {
+    match frozen.element(element)? {
+        FrozenElement::Single { template, .. } => Some(bounding_box(
+            frozen.manifest(*template)?.size,
+            position,
+            rotation,
+            Mirror::None,
+            IVec3::ZERO,
+        )),
+        FrozenElement::List { elements, .. } => elements
+            .iter()
+            .filter_map(|inner| element_bounds(frozen, *inner, position, rotation))
+            .reduce(BoundingBox::union),
+        FrozenElement::Feature { .. } => Some(BoundingBox::point(position.into())),
+        FrozenElement::Empty => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -434,5 +665,24 @@ mod tests {
             order.push(pending.piece);
         }
         assert_eq!(order, [2, 4, 1, 3, 5]);
+    }
+
+    #[test]
+    fn a_list_element_with_no_elements_has_no_jigsaws() {
+        let frozen = FrozenStructures {
+            elements: vec![FrozenElement::List {
+                elements: Vec::new(),
+                projection: Projection::Rigid,
+            }],
+            ..FrozenStructures::default()
+        };
+        let mut rng = LegacyRandom::new(0);
+        let jigsaws =
+            shuffled_jigsaws(&frozen, ElementId(0), IVec3::ZERO, Rotation::None, &mut rng);
+        assert!(jigsaws.is_empty());
+        assert_eq!(
+            element_bounds(&frozen, ElementId(0), IVec3::ZERO, Rotation::None),
+            None
+        );
     }
 }

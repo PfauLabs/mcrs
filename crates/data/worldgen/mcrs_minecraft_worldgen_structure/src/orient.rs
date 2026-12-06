@@ -3,8 +3,6 @@ use mcrs_minecraft_core::{BoundingBox, Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_voxel::BlockPos;
 
-use crate::piece::{FortressPiece, MineshaftKind, MineshaftPiece, Piece, StrongholdPiece};
-
 pub fn random_rotation<R: Random>(rng: &mut R) -> Rotation {
     match rng.next_i32_bound(4) {
         0 => Rotation::None,
@@ -17,51 +15,6 @@ pub fn random_rotation<R: Random>(rng: &mut R) -> Rotation {
 pub trait Boxed {
     fn bounds(&self) -> BoundingBox;
     fn move_by(&mut self, delta: IVec3);
-}
-
-impl Boxed for Piece {
-    fn bounds(&self) -> BoundingBox {
-        Piece::bounds(self)
-    }
-
-    fn move_by(&mut self, delta: IVec3) {
-        Piece::move_by(self, delta);
-    }
-}
-
-impl Boxed for FortressPiece {
-    fn bounds(&self) -> BoundingBox {
-        self.bounds
-    }
-
-    fn move_by(&mut self, delta: IVec3) {
-        self.bounds = self.bounds.moved(delta);
-    }
-}
-
-impl Boxed for StrongholdPiece {
-    fn bounds(&self) -> BoundingBox {
-        self.bounds
-    }
-
-    fn move_by(&mut self, delta: IVec3) {
-        self.bounds = self.bounds.moved(delta);
-    }
-}
-
-impl Boxed for MineshaftPiece {
-    fn bounds(&self) -> BoundingBox {
-        self.bounds
-    }
-
-    fn move_by(&mut self, delta: IVec3) {
-        self.bounds = self.bounds.moved(delta);
-        if let MineshaftKind::Room { entrances } = &mut self.kind {
-            for entrance in entrances {
-                *entrance = entrance.moved(delta);
-            }
-        }
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
