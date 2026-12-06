@@ -26,7 +26,6 @@ impl Constants {
 }
 
 pub enum ValueType {
-    Defined(&'static str),
     Enum(&'static str),
     NoStdEnum(&'static str),
     Marker(&'static str),

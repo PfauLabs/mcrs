@@ -123,7 +123,7 @@ pub fn generate(
                     "{registry}: only a static registry with entries reads its names from the registry report"
                 ));
             }
-            Some(ValueType::Defined(_) | ValueType::Marker(_)) if static_entries => {
+            Some(ValueType::Marker(_)) if static_entries => {
                 return Err(format!(
                     "{registry}: a static registry with entries is keyed by an enum of them"
                 ));
@@ -131,7 +131,6 @@ pub fn generate(
             _ => None,
         };
         let value = owner.map(|owner| match owner.value {
-            ValueType::Defined(value) => value.to_owned(),
             ValueType::Enum(name) | ValueType::NoStdEnum(name) => {
                 format!("crate::{module}_keys::{name}")
             }
@@ -352,7 +351,8 @@ mod tests {
              pub const BLOCK: ResourceLocation<'static> = rl!(\"minecraft:block\");\n"
         );
         assert!(
-            files["src/registry_keys.rs"].contains("pub const BIOME: RegistryKey<crate::Thing>"),
+            files["src/registry_keys.rs"]
+                .contains("pub const BIOME: RegistryKey<crate::registry_keys::Thing>"),
             "{}",
             files["src/registry_keys.rs"]
         );
@@ -369,7 +369,8 @@ mod tests {
             files["src/biome_keys.rs"],
             "use mcrs_minecraft_resource::{ResourceKey, rl};\n\
              \n\
-             pub const PLAINS: ResourceKey<'static, crate::Thing> = ResourceKey::new(rl!(\"minecraft:plains\"));\n"
+             pub const PLAINS: ResourceKey<'static, crate::registry_keys::Thing> =\n\
+             \x20   ResourceKey::new(rl!(\"minecraft:plains\"));\n"
         );
     }
 
@@ -466,7 +467,7 @@ mod tests {
             &[Owner {
                 registry: "minecraft:worldgen/biome",
                 krate: "mcrs_minecraft_biome",
-                value: ValueType::Defined("crate::Biome"),
+                value: ValueType::Marker("Biome"),
                 constants: Constants::Both,
             }],
         )
@@ -478,14 +479,17 @@ mod tests {
             files["crates/data/worldgen/mcrs_minecraft_biome/src/registry_keys.rs"],
             "use mcrs_minecraft_resource::{Registered, RegistryKey, rl};\n\
              \n\
-             pub const BIOME: RegistryKey<crate::Biome> = <crate::Biome as Registered>::REGISTRY;\n\
-             impl Registered for crate::Biome {\n\
+             pub enum Biome {}\n\
+             \n\
+             pub const BIOME: RegistryKey<crate::registry_keys::Biome> =\n\
+             \x20   <crate::registry_keys::Biome as Registered>::REGISTRY;\n\
+             impl Registered for crate::registry_keys::Biome {\n\
              \x20   const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"minecraft:worldgen/biome\"));\n\
              }\n"
         );
         assert!(
             files["crates/data/worldgen/mcrs_minecraft_biome/src/biome_keys.rs"].contains(
-                "pub const PLAINS: ResourceKey<'static, crate::Biome> = ResourceKey::new(rl!(\"minecraft:plains\"));"
+                "pub const PLAINS: ResourceKey<'static, crate::registry_keys::Biome> =\n    ResourceKey::new(rl!(\"minecraft:plains\"));"
             )
         );
         assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_biome"));
@@ -576,7 +580,6 @@ mod tests {
         for (registry, value) in [
             ("minecraft:none", ValueType::Enum("Fruit")),
             ("minecraft:worldgen/biome", ValueType::Enum("Fruit")),
-            ("minecraft:block", ValueType::Defined("crate::Block")),
             ("minecraft:block", ValueType::Marker("Block")),
             ("minecraft:none", ValueType::Reported("Fruit")),
             ("minecraft:worldgen/biome", ValueType::Reported("Fruit")),
@@ -768,7 +771,7 @@ mod tests {
         let owner = |registry| Owner {
             registry,
             krate: "mcrs_minecraft_biome",
-            value: ValueType::Defined("crate::Biome"),
+            value: ValueType::Marker("Biome"),
             constants: Constants::Both,
         };
         let data: Data = &[("minecraft:worldgen/biome", &["minecraft:plains"])];

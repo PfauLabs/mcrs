@@ -132,10 +132,7 @@ mod tests {
             &registries,
             &datapack,
             &names,
-            &[owner(
-                "minecraft:chat_type",
-                ValueType::Defined("crate::ChatType"),
-            )],
+            &[owner("minecraft:chat_type", ValueType::Marker("ChatType"))],
             &crates,
             &dirs(),
         )

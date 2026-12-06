@@ -124,7 +124,7 @@ pub fn food_owns(data: Data, constants: Constants) -> Vec<Owner> {
         .map(|(registry, _)| Owner {
             registry: Box::leak((*registry).to_owned().into_boxed_str()),
             krate: "mcrs_minecraft_food",
-            value: ValueType::Defined("crate::Thing"),
+            value: ValueType::Marker("Thing"),
             constants,
         })
         .collect()
