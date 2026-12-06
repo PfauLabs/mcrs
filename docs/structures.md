@@ -615,7 +615,8 @@ after-place hook, which two structures define.
 
 **M6. Rungs.** The current ladder cuts the steps into rungs at
 `vegetal_decoration` and `top_layer_modification`
-(`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/feature_program.rs`, `CompiledFossil`, `CompiledElement`).
+(`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/feature_program.rs`, `rungs_of`, `CompiledElement`;
+`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generator.rs`, `CompiledFossil`).
 Every structure step — `underground_structures` 3, `surface_structures` 4,
 `strongholds` 5, `underground_decoration` 7 — lies in the first rung, so
 materialisation never straddles a cut and a structure's blocks are merged

@@ -49,7 +49,7 @@ wrapper matters: over a Xoroshiro source a 32-bit draw is the top
 the long draw composes each long from two such draws, the first
 shifted up 32 and the second added sign-extended,
 so each of the two longs costs two Xoroshiro longs and is not either of them.
-`decoration_seed` in `crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs`
+`decoration_seed` in `crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generator.rs`
 does exactly that, pinned against the per-chunk stream seeds the structure
 geometry fixture records. An object's seed is
 `decorationSeed + index + 10000·step`, and every
@@ -202,7 +202,7 @@ Delivered  the sections enter the ECS as SectionStage::Loaded
 ```
 
 `Filled` is the fill task (`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/stages.rs`,
-`fill_column`) plus the heightmap descent that follows it, run twice: once
+`fill_pooled`) plus the heightmap descent that follows it, run twice: once
 before carving for the pre-carve pair and once after for the final four (Wn3).
 `Delivered` is the delivery of the actor (`GenerationActor::deliver`). The
 dimension integrates the delivery in its column drain.
