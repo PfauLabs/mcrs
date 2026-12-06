@@ -18,7 +18,8 @@ use mcrs_minecraft_protocol_game::item::harness::sample_registries;
 use mcrs_minecraft_protocol_game::item::{ComponentPatch, ItemComponentValue, ItemDataComponent};
 use mcrs_minecraft_registries::FromWire;
 use mcrs_minecraft_registries::{IdSet, Named, Registries, Resolve, Resolver};
-use mcrs_minecraft_resource::{Id, Registered, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 pub use crate::common::{hex, nbt_tree};
 

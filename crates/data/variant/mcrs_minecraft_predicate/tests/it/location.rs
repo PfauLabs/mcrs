@@ -10,7 +10,8 @@ use mcrs_minecraft_predicate::{
 use mcrs_minecraft_registries::{
     Coverage, Declaration, Entry, RegistriesBuilder, RegistryInput, Resolve,
 };
-use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::grid::{Grid, definitions, id, registries, smoke, state};

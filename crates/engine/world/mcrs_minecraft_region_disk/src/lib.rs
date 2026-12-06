@@ -33,8 +33,8 @@ use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
 };
 use mcrs_minecraft_registries::{Registries, Registry};
-use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_volume::TickUrgency;
 use mcrs_voxel::RegionPos;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
@@ -676,19 +676,18 @@ fn container_of(
             .ok_or(RegionDiskError::UnknownBlock(only.number()))?;
         return Ok(PalettedContainer::Homogeneous(*id));
     }
-    let mut cells = Vec::with_capacity(SectionPos::VOLUME);
-    for y in 0..SectionPos::SIZE {
-        for z in 0..SectionPos::SIZE {
-            for x in 0..SectionPos::SIZE {
+    let mut cube = Box::new([[[VoxelId(0); SectionPos::SIZE]; SectionPos::SIZE]; SectionPos::SIZE]);
+    for (y, plane) in cube.iter_mut().enumerate() {
+        for (z, row) in plane.iter_mut().enumerate() {
+            for (x, cell) in row.iter_mut().enumerate() {
                 let state = blocks.get_cell(x, y, z).ok_or(RegionDiskError::Container)?;
-                cells.push(
-                    *map.get(&state.number())
-                        .ok_or(RegionDiskError::UnknownBlock(state.number()))?,
-                );
+                *cell = *map
+                    .get(&state.number())
+                    .ok_or(RegionDiskError::UnknownBlock(state.number()))?;
             }
         }
     }
-    PalettedContainer::from_cells(&cells).ok_or(RegionDiskError::Container)
+    Ok(PalettedContainer::from_cube(cube))
 }
 
 fn container_of_biomes(
@@ -701,19 +700,18 @@ fn container_of_biomes(
         let id = map.get(&only).ok_or(RegionDiskError::UnknownBiome(only))?;
         return Ok(PalettedContainer::Homogeneous(*id));
     }
-    let mut cells = Vec::with_capacity(SectionPos::VOLUME);
-    for y in 0..SectionPos::SIZE {
-        for z in 0..SectionPos::SIZE {
-            for x in 0..SectionPos::SIZE {
+    let mut cube = Box::new([[[0u8; SectionPos::SIZE]; SectionPos::SIZE]; SectionPos::SIZE]);
+    for (y, plane) in cube.iter_mut().enumerate() {
+        for (z, row) in plane.iter_mut().enumerate() {
+            for (x, cell) in row.iter_mut().enumerate() {
                 let value = biomes.get_cell(x, y, z).ok_or(RegionDiskError::Container)?;
-                cells.push(
-                    *map.get(&value)
-                        .ok_or(RegionDiskError::UnknownBiome(value))?,
-                );
+                *cell = *map
+                    .get(&value)
+                    .ok_or(RegionDiskError::UnknownBiome(value))?;
             }
         }
     }
-    PalettedContainer::from_cells(&cells).ok_or(RegionDiskError::Container)
+    Ok(PalettedContainer::from_cube(cube))
 }
 
 fn stored_blocks(

@@ -6,7 +6,8 @@ use mcrs_minecraft_biome::parameter_list::{MultiNoiseBiomeSourceParameterList, P
 use mcrs_minecraft_biome::source::{MultiNoiseBiomeEntry, MultiNoiseBiomeSource};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_registries::{Diagnostic, Diagnostics, Registries};
-use mcrs_minecraft_resource::{Id, NarrowError, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Id, NarrowError};
 use mcrs_minecraft_worldgen_key::registry_keys::{
     self, BIOME, Biome, MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST,
 };

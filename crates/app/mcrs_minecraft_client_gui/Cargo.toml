@@ -69,6 +69,7 @@ mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render_probe.workspace = true
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true

@@ -13,8 +13,8 @@ macro_rules! static_registry_core {
             pub const ENTRIES: &'static [::mcrs_minecraft_resource::ResourceLocation<'static>] =
                 &[$($crate::__rl!($location),)+];
 
-            pub const fn id(self) -> ::mcrs_minecraft_resource::Id<$name> {
-                match ::mcrs_minecraft_resource::Id::checked(self as u16, Self::ALL.len()) {
+            pub const fn id(self) -> ::mcrs_minecraft_resource_id::Id<$name> {
+                match ::mcrs_minecraft_resource_id::Id::checked(self as u16, Self::ALL.len()) {
                     Some(id) => id,
                     None => panic!("an entry's discriminant lies outside its own entry list"),
                 }
@@ -32,7 +32,7 @@ macro_rules! static_registry_core {
                 }
             }
 
-            pub const fn from_id(id: ::mcrs_minecraft_resource::Id<$name>) -> Option<$name> {
+            pub const fn from_id(id: ::mcrs_minecraft_resource_id::Id<$name>) -> Option<$name> {
                 Self::from_protocol_id(id.number())
             }
 
@@ -45,7 +45,7 @@ macro_rules! static_registry_core {
         }
 
         impl $crate::StaticEntry for $name {
-            fn id(self) -> ::mcrs_minecraft_resource::Id<$name> {
+            fn id(self) -> ::mcrs_minecraft_resource_id::Id<$name> {
                 $name::id(self)
             }
 
@@ -54,7 +54,7 @@ macro_rules! static_registry_core {
             }
         }
 
-        impl From<$name> for ::mcrs_minecraft_resource::Id<$name> {
+        impl From<$name> for ::mcrs_minecraft_resource_id::Id<$name> {
             fn from(entry: $name) -> Self {
                 entry.id()
             }

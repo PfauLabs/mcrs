@@ -10,7 +10,8 @@ use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_game::GlobalPos;
 use mcrs_minecraft_protocol_game::clientbound::*;
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
+use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 static GOLDEN: LazyLock<String> =

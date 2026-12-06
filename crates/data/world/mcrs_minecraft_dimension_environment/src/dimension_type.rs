@@ -7,7 +7,7 @@ use mcrs_minecraft_dimension::{CardinalLight, DimensionType, Skybox};
 use mcrs_minecraft_environment::ModifierMap;
 use mcrs_minecraft_environment_key::registry_keys::{Timeline, WorldClock};
 use mcrs_minecraft_registries::{IdSet, Named, Refs, Resolve, Resolved};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
 const Y_SIZE: i32 = (1 << 12) - 32;

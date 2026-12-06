@@ -1,8 +1,7 @@
 use std::io::Write;
 
-use mcrs_minecraft_resource::{
-    Id, ResourceKey, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf,
-};
+use mcrs_minecraft_resource::{ResourceKey, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::check_len::check_len;
 use crate::impls::encode_len;

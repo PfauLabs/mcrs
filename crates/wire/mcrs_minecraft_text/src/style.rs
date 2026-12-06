@@ -4,7 +4,8 @@ use std::fmt;
 use std::hash::Hash;
 
 use mcrs_minecraft_codec::{ArgbInt, optional_flag};
-use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::wire_as_named;
 use serde::de::{DeserializeOwned, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

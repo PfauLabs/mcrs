@@ -10,7 +10,8 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_item::ItemDefinitions;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::{Id, ResourceLocationBuf, TagKey, rl};
+use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey, rl};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 use serde::{Deserialize, Deserializer, Serialize, de};
 

@@ -2,7 +2,8 @@ use std::borrow::Cow;
 
 use mcrs_minecraft_codec::int_value;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::wire_as_named;
 use serde::{Deserialize, Deserializer, Serialize, de};
 

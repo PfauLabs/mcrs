@@ -130,7 +130,7 @@ fn the_startup_tables_and_clocks_exist_after_the_first_update(app: &App) {
     );
     for (id, _, _) in registered.iter() {
         let id =
-            mcrs_minecraft_resource::Id::<WorldClockKey>::checked(id.number(), registered.len())
+            mcrs_minecraft_resource_id::Id::<WorldClockKey>::checked(id.number(), registered.len())
                 .unwrap();
         assert!(clocks.get(id).is_some(), "{id:?} is not seeded");
     }

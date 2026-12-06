@@ -15,7 +15,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;

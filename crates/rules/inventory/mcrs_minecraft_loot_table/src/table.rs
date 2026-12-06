@@ -488,7 +488,7 @@ mod tests {
     use mcrs_minecraft_loot_condition::bake_named_entries;
     use mcrs_minecraft_predicate::BlockHost;
     use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-    use mcrs_minecraft_resource::Id;
+    use mcrs_minecraft_resource_id::Id;
 
     #[test]
     fn loot_mod_004_apply_bonus_without_a_tool_keeps_the_count_and_the_generator() {

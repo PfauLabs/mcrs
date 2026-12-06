@@ -34,7 +34,7 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundBlockUpdate, ClientboundSystemChatPacket,
 };
 use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};
 use mcrs_voxel::{BlockPos, BlockStateId};

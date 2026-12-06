@@ -131,7 +131,7 @@ fn the_server_sends_tag_members_in_tag_order() {
             .expect("a sent block tag is in the set");
         let in_tag_order: Vec<u16> = blocks
             .members(id)
-            .map(mcrs_minecraft_resource::Id::number)
+            .map(mcrs_minecraft_resource_id::Id::number)
             .collect();
         let sent: Vec<u16> = group.entries.iter().map(|member| member.0 as u16).collect();
         assert_eq!(sent, in_tag_order, "members of {}", group.name);

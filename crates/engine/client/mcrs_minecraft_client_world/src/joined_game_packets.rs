@@ -188,7 +188,8 @@ mod tests {
     use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_registries::{Declaration, RegistriesBuilder};
     use mcrs_minecraft_registry_receive::{Received, receive};
-    use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
+    use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+    use mcrs_minecraft_resource_id::Id;
 
     fn name(text: &str) -> ResourceLocationBuf {
         ResourceLocationBuf::read(text).unwrap()

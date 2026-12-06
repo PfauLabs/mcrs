@@ -1,6 +1,6 @@
 use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

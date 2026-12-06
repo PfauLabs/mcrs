@@ -1,6 +1,6 @@
 use std::fmt;
 
-use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use serde::Serialize;
 
 pub trait TextTypes: Value {

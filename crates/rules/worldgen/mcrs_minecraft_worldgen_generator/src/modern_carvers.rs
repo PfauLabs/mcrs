@@ -7,7 +7,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_worldgen_aquifer::aquifer::{FluidField, point_barrier};
 use mcrs_minecraft_worldgen_carver::beta::carve_beta_caves;

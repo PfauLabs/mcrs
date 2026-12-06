@@ -14,11 +14,15 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_molang_gpu`: Classifier of Molang expressions for the GPU, the pure program and its WGSL text
 - `mcrs_molang_vm`: Scalar evaluator of the programs that the Molang compiler makes
 
+### resource
+
+- `mcrs_minecraft_resource`: Resource locations, resource keys, tag keys and registry keys
+- `mcrs_minecraft_resource_id`: Registry ids, tag ids and their resolution from names and back
+
 ### Other
 
 - `mcrs_minecraft_numeric`: Bit-exact numeric operations: integer division, comparisons, powers and interpolation
 - `mcrs_minecraft_random`: The Random trait, the legacy and Xoroshiro generators, position seeds, shuffle and the worldgen random splitters
-- `mcrs_minecraft_resource`: Resource locations, resource keys, tag keys, registry keys and registry ids
 - `mcrs_minecraft_trig`: Bit-exact trigonometry: the sine tables and their three index paths, the arctangent and angle wrap
 - `mcrs_voxel`: Owns the block, section, local and column positions, the block box and the block state id of a voxel world; the chunk position type is ColumnPos
 

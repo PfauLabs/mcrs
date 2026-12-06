@@ -18,7 +18,7 @@ use mcrs_minecraft_environment::{ClockTime, WorldClockPlugin, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries, Resolver};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::host_app;
 use mcrs_minecraft_environment::WorldClock;

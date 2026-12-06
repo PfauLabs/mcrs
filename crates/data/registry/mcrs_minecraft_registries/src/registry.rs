@@ -3,9 +3,8 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_resource::{
-    Id, Registered, RegistryValue, Resolve, ResourceLocation, ResourceLocationBuf,
-};
+use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Id, Resolve};
 use serde::de::DeserializeOwned;
 
 pub(crate) const MAX_ENTRIES: usize = u16::MAX as usize + 1;

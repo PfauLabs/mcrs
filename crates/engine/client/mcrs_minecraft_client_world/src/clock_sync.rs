@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_environment::{WorldClockSystems, WorldClocks};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetTime;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClientGameTime(pub Option<i64>);

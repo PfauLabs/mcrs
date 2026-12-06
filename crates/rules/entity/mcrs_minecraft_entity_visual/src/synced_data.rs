@@ -2,7 +2,7 @@ use crate::NameText;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 const ON_FIRE: u8 = 1 << 0;

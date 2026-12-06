@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true

@@ -16,7 +16,8 @@ use mcrs_minecraft_protocol_game::clientbound::{
 };
 use mcrs_minecraft_protocol_game::text::{TextContent, TranslateArg};
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::{Id, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::host_app::{self, PlayServer};
 use crate::support::chats;

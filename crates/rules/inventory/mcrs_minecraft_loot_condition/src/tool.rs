@@ -2,7 +2,7 @@ use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component::{Builtin, EnchantmentLevel, Kind, PatchEntry};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_predicate::ItemSubject;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Clone, Copy, Debug)]
 pub enum Tool<'a> {

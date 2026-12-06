@@ -3,7 +3,8 @@ use std::fmt;
 use anyhow::ensure;
 use mcrs_minecraft_codec::{Validate, is_default};
 use mcrs_minecraft_registries::{Named, Refs, Resolve, Resolved, WireId};
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
+use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 use serde::de::{Error as _, MapAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

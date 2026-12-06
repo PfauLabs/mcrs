@@ -10,7 +10,7 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{
     ActiveEffect, EntityView, ItemSubject, LocationView, PredicateTables,
 };
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_key::registry_keys::Structure;
 use mcrs_voxel::{BlockPos, BlockStateId};

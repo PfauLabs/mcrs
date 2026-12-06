@@ -23,7 +23,8 @@ use mcrs_minecraft_loot_table::{
 use mcrs_minecraft_predicate::{BlockHost, DamageSource};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::fixture::{
     Around, blocks, context, exact_stacks, item, loot_registries, state, stream, tool,

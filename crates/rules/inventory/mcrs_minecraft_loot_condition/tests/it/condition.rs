@@ -20,7 +20,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{BlockHost, DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
-use mcrs_minecraft_resource::{Id, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 
 use crate::fixture::loot_registries;

@@ -68,7 +68,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_resource::Id;
+    use mcrs_minecraft_resource_id::Id;
 
     fn entry(index: u8, value: MetaDataValue<'static>) -> MetadataEntry<'static> {
         MetadataEntry { index, value }

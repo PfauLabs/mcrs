@@ -16,7 +16,8 @@ use mcrs_minecraft_protocol_game::clientbound::{
     AttributeSnapshot, ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
-use mcrs_minecraft_resource::{Id, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::{Client, add_entity};
 

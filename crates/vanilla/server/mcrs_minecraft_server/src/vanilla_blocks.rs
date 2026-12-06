@@ -19,7 +19,7 @@ use mcrs_minecraft_loot_table::{KeyedSeed, LootScratch, LootTables, add_loot_tab
 use mcrs_minecraft_predicate::BlockHost;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_load::RegistryAdditions;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, ChainLimit, KernelConfig, StepBlocks, StepSchedule,
 };

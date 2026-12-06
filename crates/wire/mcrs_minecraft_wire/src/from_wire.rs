@@ -1,4 +1,5 @@
-use mcrs_minecraft_resource::{Id, Namer, Registered, ResolveError, Resolver, ResourceLocationBuf};
+use mcrs_minecraft_resource::{Registered, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Id, Namer, ResolveError, Resolver};
 
 use crate::WireId;
 

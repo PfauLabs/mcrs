@@ -12,8 +12,8 @@ use mcrs_minecraft_command_registry::DimensionClock;
 use mcrs_minecraft_engine_shared::{EditClock, GameTime};
 use mcrs_minecraft_environment::{ClockEdit, ClockTime, ClockTimeMarker, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::{WORLD_CLOCK, WorldClock};
-use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Text, TranslateArg};
 
 const MIN_RATE: f32 = 1.0e-5;

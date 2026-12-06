@@ -14,7 +14,7 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_predicate::{BakedItemPredicate, PredicateScratch};
 use mcrs_minecraft_random::Random;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::item_rules::ItemRules;
 use crate::set_attribute::SetAttribute;

@@ -6,9 +6,9 @@ use mcrs_minecraft_block_key::block_tag_keys;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_block_key::fluid_tag_keys;
 use mcrs_minecraft_registries::Tags;
-use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 use std::fmt;
 

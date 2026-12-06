@@ -22,7 +22,8 @@ use mcrs_minecraft_loot_table::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_registries::{Registries, Resolver};
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::host_app::PlayServer;
 

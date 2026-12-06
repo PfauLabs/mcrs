@@ -4,7 +4,8 @@ use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_registries::{
     DataDeclaration, Declaration, Named, Refs, Registry, Resolve, Resolved, registry_value,
 };
-use mcrs_minecraft_resource::{Id, RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

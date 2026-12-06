@@ -7,7 +7,7 @@ use mcrs_minecraft_entity_visual::{
 use mcrs_minecraft_item::component::equippable::{EquipmentSlot, Equippable};
 use mcrs_minecraft_item::definition::Items;
 use mcrs_minecraft_render_controller::{RenderQuery, TextureChoice};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
 

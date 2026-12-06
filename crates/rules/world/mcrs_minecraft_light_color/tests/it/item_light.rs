@@ -7,7 +7,7 @@ use mcrs_minecraft_light_color::colors::LightColors;
 use mcrs_minecraft_light_color::item::{
     ItemLight, ItemLightError, ItemLightFile, ItemLights, WATER_SENSITIVE,
 };
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 
 use mcrs_minecraft_game_registries::registry_load::test_registries;

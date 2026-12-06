@@ -24,6 +24,7 @@ mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 uuid.workspace = true
 

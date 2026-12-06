@@ -23,7 +23,7 @@ use mcrs_minecraft_protocol_game::clientbound::{
 use mcrs_minecraft_protocol_game::light_codec::{ColumnLight, unpack_light_data};
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 use crate::column::Column;

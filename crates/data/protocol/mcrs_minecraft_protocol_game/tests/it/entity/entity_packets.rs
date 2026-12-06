@@ -24,7 +24,8 @@ use mcrs_minecraft_protocol_game::entity::{
 };
 use mcrs_minecraft_protocol_game::item::ComponentPatch;
 use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3, ProtoStack};
-use mcrs_minecraft_resource::{Id, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use uuid::Uuid;
 
 fn id<R>(number: u16) -> Id<R> {

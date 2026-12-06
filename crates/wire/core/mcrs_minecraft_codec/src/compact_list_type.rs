@@ -1,7 +1,7 @@
 use std::fmt;
 use std::io::Write;
 
-use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::{Decode, Encode, FromWire, Result, WireNames};
 use serde::de::{MapAccess, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};

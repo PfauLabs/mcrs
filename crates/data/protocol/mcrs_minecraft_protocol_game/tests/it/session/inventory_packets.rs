@@ -28,7 +28,7 @@ use mcrs_minecraft_protocol_game::item::{
 };
 use mcrs_minecraft_protocol_game::serverbound::*;
 use mcrs_minecraft_protocol_game::text::{RawText, Text};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 use crate::item::harness::{WireCodec, lookup, wire_form};

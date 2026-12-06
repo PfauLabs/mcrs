@@ -10,7 +10,7 @@ use mcrs_minecraft_predicate::{
     PredicateIssue, PredicateScratch,
 };
 use mcrs_minecraft_registries::{Named, Resolve};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockPos;
 
 use crate::crowd::{Crowd, Held, Mob, Worn, tables};

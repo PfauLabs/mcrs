@@ -4,7 +4,8 @@ use std::path::Path;
 
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_registries::{Declaration, Diagnostic, Missing, Referrer};
-use mcrs_minecraft_resource::{Id, TagKeyBuf};
+use mcrs_minecraft_resource::TagKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
 
 use crate::support::{

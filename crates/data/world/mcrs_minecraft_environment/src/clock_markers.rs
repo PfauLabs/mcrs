@@ -1,6 +1,7 @@
 #[cfg(feature = "bevy")]
 use bevy_ecs::prelude::Resource;
-use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;

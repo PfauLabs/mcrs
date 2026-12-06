@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 mcrs_minecraft_static_registry::static_registry! {
     pub enum Fruit;

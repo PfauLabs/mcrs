@@ -1,7 +1,8 @@
 #[cfg(feature = "bevy")]
 use bevy_ecs::prelude::Resource;
 use mcrs_minecraft_environment_key::registry_keys;
-use mcrs_minecraft_resource::{Id, RegistryValue};
+use mcrs_minecraft_resource::RegistryValue;
+use mcrs_minecraft_resource_id::Id;
 use serde::{Deserialize, Serialize};
 
 use crate::clock_time::ClockTime;

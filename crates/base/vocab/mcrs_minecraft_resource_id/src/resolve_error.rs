@@ -3,7 +3,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use core::fmt;
 
-use crate::ResourceLocationBuf;
+use mcrs_minecraft_resource::ResourceLocationBuf;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolveError {

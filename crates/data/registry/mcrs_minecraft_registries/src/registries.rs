@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{
-    Id, MissingRef, Namer, Registered, RegistryValue, ResolveError, Resolver, ResourceKeyBuf,
-    ResourceLocation, ResourceLocationBuf, TagId, TagKeyBuf,
+    Registered, RegistryValue, ResourceKeyBuf, ResourceLocation, ResourceLocationBuf, TagKeyBuf,
 };
+use mcrs_minecraft_resource_id::{Id, MissingRef, Namer, ResolveError, Resolver, TagId};
 
 use crate::origin::Origin;
 use crate::registry::{Entries, Names, Registry};

@@ -1,6 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
-use mcrs_minecraft_resource::{Id, ResourceKey};
+use mcrs_minecraft_resource::ResourceKey;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::EROSION;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;

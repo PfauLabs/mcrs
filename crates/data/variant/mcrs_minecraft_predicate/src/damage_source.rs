@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DamageSource<E> {

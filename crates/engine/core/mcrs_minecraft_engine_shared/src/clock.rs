@@ -1,7 +1,7 @@
 use bevy_ecs::prelude::{Event, Resource};
 use mcrs_minecraft_environment::ClockEdit;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Event, Clone, Copy, Debug, PartialEq)]
 pub struct EditClock {

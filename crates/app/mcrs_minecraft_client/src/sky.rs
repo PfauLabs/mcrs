@@ -8,7 +8,7 @@ use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use bevy::transform::TransformSystems;
 use mcrs_minecraft_client_world::joined_game::CurrentDimension;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::sky_state::{SkyField, SkyFrame, SkyKey, SkyLayout, SkyStatic, SkyTime, SkyValue};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;

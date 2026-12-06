@@ -27,7 +27,8 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::{CurrentRegistries, Ref};
 use mcrs_minecraft_registry_receive::Received;
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::boot::{boot, receive_registries, received_id};
 

@@ -26,7 +26,7 @@ pub fn possible_biomes(
     registries: &Registries,
     lists: &ParameterLists,
 ) -> Vec<ResourceLocationBuf> {
-    let named = |id: &mcrs_minecraft_resource::Id<
+    let named = |id: &mcrs_minecraft_resource_id::Id<
         mcrs_minecraft_worldgen_key::registry_keys::Biome,
     >| {
         Namer::name(registries, *id)

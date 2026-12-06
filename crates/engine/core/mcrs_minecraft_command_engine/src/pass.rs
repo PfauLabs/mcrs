@@ -31,7 +31,7 @@ use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Default)]
 pub(crate) struct PassBuffers {

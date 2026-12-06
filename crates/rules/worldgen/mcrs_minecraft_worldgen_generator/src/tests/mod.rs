@@ -302,7 +302,7 @@ pub fn preset_tables() -> &'static crate::multi_noise_biomes::PresetBiomeTables 
 
 pub fn parameter_list_id(
     name: impl std::fmt::Display,
-) -> mcrs_minecraft_resource::Id<
+) -> mcrs_minecraft_resource_id::Id<
     mcrs_minecraft_worldgen_key::registry_keys::MultiNoiseBiomeSourceParameterList,
 > {
     let name = name.to_string();

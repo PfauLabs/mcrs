@@ -14,7 +14,8 @@ use mcrs_minecraft_protocol_game::item::{
     ItemStackValue, Lore, MaxStackSize, ProtoStack, Template, Text, Unbreakable,
 };
 use mcrs_minecraft_registries::{FromWire, IdSet, Named, Ref, Resolved, Wire};
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf, rl};
+use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::item::harness::{
     custom_data, entry, json_of, list_set, lookup, named, one_set, read_json, registries, resolved,

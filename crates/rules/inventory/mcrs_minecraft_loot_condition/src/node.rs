@@ -9,7 +9,8 @@ use mcrs_minecraft_predicate::{
     BakedBlockPredicate, BakedDamageSourcePredicate, BakedEntityPredicate, BakedItemPredicate,
     BakedLocationPredicate,
 };
-use mcrs_minecraft_resource::{Id, ResourceLocationBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::attribute_check::AttributeCheck;
 use crate::context_param::ContextParam;

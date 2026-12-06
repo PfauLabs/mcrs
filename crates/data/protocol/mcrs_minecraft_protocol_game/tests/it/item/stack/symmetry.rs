@@ -11,7 +11,8 @@ use mcrs_minecraft_protocol_game::item::{
     ItemStackValue, PotDecorations, ProtoStack, SulfurCubeContent, Template, UseRemainder,
 };
 use mcrs_minecraft_registries::{FromWire, Named, Ref, Resolved, Wire};
-use mcrs_minecraft_resource::{Id, rl};
+use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource_id::Id;
 use rand::rngs::StdRng;
 use rand::seq::IndexedRandom;
 use rand::{RngExt, SeedableRng};

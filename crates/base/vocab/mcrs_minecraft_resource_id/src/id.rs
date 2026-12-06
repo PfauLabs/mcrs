@@ -10,7 +10,9 @@ use core::fmt;
 use core::hash::{Hash, Hasher};
 use core::marker::PhantomData;
 
-use crate::{Registered, ResolveError, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+
+use crate::ResolveError;
 
 macro_rules! dense_id {
     ($name:ident) => {

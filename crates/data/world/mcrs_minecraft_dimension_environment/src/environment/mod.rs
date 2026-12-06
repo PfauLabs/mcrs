@@ -1,7 +1,8 @@
 #[cfg(feature = "bevy")]
 use bevy_ecs::prelude::Resource;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
+use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::dimension_type::{DimensionTypeEnvironment, DimensionTypeFile};
 use mcrs_minecraft_dimension::{DimensionType, Skybox};

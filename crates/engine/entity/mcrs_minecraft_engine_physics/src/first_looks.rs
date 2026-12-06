@@ -11,8 +11,8 @@ use mcrs_minecraft_protocol_game::entity::MetaDataValue;
 use mcrs_minecraft_protocol_game::entity::MetadataEntry;
 use mcrs_minecraft_protocol_game::entity::MobLooks;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 
 const LEFT_HANDED: f64 = 0.05;
 

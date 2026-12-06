@@ -15,8 +15,8 @@ use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::TooltipInputs;
 use mcrs_minecraft_item_tooltip::TooltipView;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::Text;
 
 use mcrs_minecraft_font::ClientLanguage;

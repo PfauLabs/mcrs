@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_resource"
-description = "Resource locations, resource keys, tag keys, registry keys and registry ids"
+description = "Resource locations, resource keys, tag keys and registry keys"
 version.workspace = true
 edition.workspace = true
 

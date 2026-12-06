@@ -22,6 +22,7 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_nbt.workspace = true
 serde_json.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 
 [lints]
 workspace = true

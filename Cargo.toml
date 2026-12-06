@@ -143,6 +143,7 @@ mcrs_minecraft_resource = { path = "crates/base/vocab/mcrs_minecraft_resource" }
 mcrs_minecraft_core = { path = "crates/wire/core/mcrs_minecraft_core", default-features = false }
 mcrs_minecraft_voxel_shape = { path = "crates/wire/core/mcrs_minecraft_voxel_shape" }
 mcrs_minecraft_codec = { path = "crates/wire/core/mcrs_minecraft_codec" }
+mcrs_minecraft_resource_id = { path = "crates/base/vocab/mcrs_minecraft_resource_id" }
 mcrs_minecraft_attack_cooldown = { path = "crates/rules/entity/mcrs_minecraft_attack_cooldown" }
 mcrs_minecraft_damage = { path = "crates/rules/entity/mcrs_minecraft_damage" }
 mcrs_minecraft_numeric = { path = "crates/base/math/mcrs_minecraft_numeric" }
@@ -394,6 +395,7 @@ bevy_diagnostic = { version = "0.20.1", optional = true }
 [dev-dependencies]
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["test-support"] }
 bevy_state.workspace = true
@@ -585,6 +587,10 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_resource"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_resource_id"]
 opt-level = 3
 codegen-backend = "llvm"
 

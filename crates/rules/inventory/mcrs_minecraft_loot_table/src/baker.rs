@@ -17,7 +17,8 @@ use mcrs_minecraft_loot_condition::{
     NamedEntries, Reported, SetFile, TagName, equipment_slots,
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry};
-use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
+use mcrs_minecraft_resource::{Registered, ResourceLocation, ResourceLocationBuf, TagKey};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::element_file::ElementFile;
 use crate::issue_owner::IssueOwner;

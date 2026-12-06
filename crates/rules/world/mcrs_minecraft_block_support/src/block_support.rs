@@ -10,7 +10,8 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::direction::DirectionSet;
 use mcrs_minecraft_registries::{Registries, TagEntry, Tags};
-use mcrs_minecraft_resource::{Id, ResourceLocationBuf, TagKey};
+use mcrs_minecraft_resource::{ResourceLocationBuf, TagKey};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::face_test;

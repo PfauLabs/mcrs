@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::{Result, VarInt};
 use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 use mcrs_minecraft_protocol_game::entity::OptionalBlockState;
 use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use std::borrow::Cow;
 
 type Decoder = fn(&mut &[u8]) -> Result<()>;

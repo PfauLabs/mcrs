@@ -9,7 +9,7 @@ use mcrs_minecraft_noise::stack::{NoiseStack, Octave};
 use mcrs_minecraft_numeric::remap_clamped;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::{IntProvider, pick_weighted_by};
 use mcrs_minecraft_worldgen_feature::placer::{BlockLayout, Predicate, WorldGenVolume, with_digit};
 use mcrs_voxel::BlockPos;

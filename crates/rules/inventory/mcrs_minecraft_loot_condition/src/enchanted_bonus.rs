@@ -3,7 +3,7 @@ use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_predicate::{EntityView, ItemSubject};
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::tool::Tool;
 

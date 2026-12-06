@@ -1,6 +1,7 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_registries::{IdSet, Registries};
-use mcrs_minecraft_resource::{Id, Registered};
+use mcrs_minecraft_resource::Registered;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::predicate_issue::PredicateIssue;
 

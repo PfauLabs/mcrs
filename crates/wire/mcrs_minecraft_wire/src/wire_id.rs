@@ -3,7 +3,7 @@ use std::io::Write;
 use std::marker::PhantomData;
 
 use derive_where::derive_where;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::registry_id::{decode_registry_id, encode_registry_id};
 use crate::{Decode, Encode, Result};

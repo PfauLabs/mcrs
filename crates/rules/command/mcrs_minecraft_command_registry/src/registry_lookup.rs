@@ -7,7 +7,8 @@ use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_registries::{Names, Registries};
-use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DimensionClock<'a> {

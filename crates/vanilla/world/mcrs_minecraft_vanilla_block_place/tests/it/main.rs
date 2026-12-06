@@ -3,7 +3,7 @@
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_vanilla_block_place::{Click, Spot, placed_state, replaceable};
 use mcrs_voxel::BlockStateId;
 

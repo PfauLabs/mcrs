@@ -293,7 +293,7 @@ fn type_bits(types: &[EntityType], registries: &Registries) -> Result<FixedBitSe
     Ok(types
         .iter()
         .filter_map(|kind| entries.by_name(kind.location()))
-        .map(mcrs_minecraft_resource::Id::index)
+        .map(mcrs_minecraft_resource_id::Id::index)
         .collect())
 }
 

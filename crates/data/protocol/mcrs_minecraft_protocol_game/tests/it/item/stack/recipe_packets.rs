@@ -27,7 +27,8 @@ use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
 use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
 use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use mcrs_minecraft_registries::{FromWire, IdSet, Ref, Resolved, Wire};
-use mcrs_minecraft_resource::{Id, rl};
+use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::item::harness::{
     WireCodec, entry, hex, list_set, lookup, one_set, read_json, tag_set, wire_form,

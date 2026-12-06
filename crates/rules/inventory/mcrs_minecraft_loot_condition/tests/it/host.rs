@@ -10,7 +10,8 @@ use mcrs_minecraft_loot_condition::{
 };
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{EntityView, ItemSubject, LocationView};
-use mcrs_minecraft_resource::{Id, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::fixture::loot_registries;

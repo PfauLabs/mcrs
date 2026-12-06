@@ -6,9 +6,9 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_physics::PathType;
 use mcrs_minecraft_registries::Tags;
-use mcrs_minecraft_resource::Id;
-use mcrs_minecraft_resource::TagId;
 use mcrs_minecraft_resource::TagKey;
+use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_resource_id::TagId;
 use mcrs_voxel::BlockStateId;
 
 const PATH_TAGS: [(TagKey<'static, Block>, PathType); 9] = [

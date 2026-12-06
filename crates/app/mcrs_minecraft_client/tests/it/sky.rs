@@ -8,7 +8,8 @@ use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_fog::FogRamp;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_render::{RenderDistance, SkyUniform, WorldFog};
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 
 use crate::boot::{boot, receive_registries, received_id};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;

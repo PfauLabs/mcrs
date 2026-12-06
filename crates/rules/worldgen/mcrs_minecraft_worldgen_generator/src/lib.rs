@@ -28,7 +28,7 @@ use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::NarrowError;
+use mcrs_minecraft_resource_id::NarrowError;
 use mcrs_minecraft_worldgen::beard::{Beard, BeardScratch};
 use mcrs_minecraft_worldgen_aquifer::aquifer::FluidField;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;

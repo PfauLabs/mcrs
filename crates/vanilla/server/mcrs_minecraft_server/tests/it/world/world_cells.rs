@@ -46,7 +46,7 @@ use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, ServerboundPlayerAction};
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockUpdateFlags, RandomTicks, StepBlocks, StepSchedule, StepUpdates,
     StepWrites,

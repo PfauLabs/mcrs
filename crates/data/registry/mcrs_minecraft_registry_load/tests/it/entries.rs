@@ -4,7 +4,7 @@ use mcrs_minecraft_datapack::Typed;
 use mcrs_minecraft_datapack::{Level, PackDiagnostic};
 use mcrs_minecraft_registries::{Declaration, Diagnostic, Stage};
 use mcrs_minecraft_registry_load::insert_entry;
-use mcrs_minecraft_resource::Id;
+use mcrs_minecraft_resource_id::Id;
 
 use crate::support::{
     Damage, DamageType, LootTable, Packs, Things, damage, declarations, get, names, report_errors,

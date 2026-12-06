@@ -9,8 +9,9 @@ use mcrs_minecraft_registries::{
 };
 use mcrs_minecraft_registry_load::load;
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
+    Registered, RegistryKey, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };
+use mcrs_minecraft_resource_id::Id;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer, Serialize};
 

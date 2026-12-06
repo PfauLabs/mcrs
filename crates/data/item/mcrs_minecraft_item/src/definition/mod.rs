@@ -6,7 +6,8 @@ use crate::{ComponentMap, Template};
 #[cfg(feature = "bevy")]
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
 
 pub const CORPUS_DIRECTORY: &str = "mcrs/item_definition";

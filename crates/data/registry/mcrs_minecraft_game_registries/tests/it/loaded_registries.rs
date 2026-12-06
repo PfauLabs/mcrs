@@ -26,8 +26,9 @@ use mcrs_minecraft_registries::{
 };
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions};
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf, rl,
+    Registered, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };
+use mcrs_minecraft_resource_id::{Id, TagId};
 use mcrs_minecraft_worldgen_fixtures::{corpus_path, packs, vanilla_dir};
 
 use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named, write_named};

@@ -71,7 +71,7 @@ fn spawn_dim_subapp(app: &mut App, request: &DimSpawnRequest) -> Result<Entity, 
             .get_resource::<CurrentRegistries>()
             .and_then(|registries| registries.registry::<DimensionTypeFile>())
             .and_then(|types| {
-                let id = mcrs_minecraft_resource::Id::checked(
+                let id = mcrs_minecraft_resource_id::Id::checked(
                     request.dimension_type.number(),
                     types.len(),
                 )?;

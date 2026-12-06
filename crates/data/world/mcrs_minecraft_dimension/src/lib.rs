@@ -1,7 +1,8 @@
 use mcrs_minecraft_block_key::block_keys::Block;
 pub use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_registries::IdSet;
-use mcrs_minecraft_resource::{Id, RegistryValue};
+use mcrs_minecraft_resource::RegistryValue;
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_value_provider::IntProvider;
 use serde::{Deserialize, Serialize};
 

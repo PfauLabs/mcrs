@@ -155,7 +155,8 @@ use mcrs_minecraft_biome::TemperatureModifier;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_registries::{IdSet, KeySet, Registries, Registry, Resolve, Resolver, Tags};
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
@@ -186,7 +187,7 @@ pub fn material_biomes(
         let set = IdSet::<Biome>::resolve(set.clone(), registries).ok()?;
         Some(
             set.ids(tags.as_ref()?)
-                .map(mcrs_minecraft_resource::Id::number)
+                .map(mcrs_minecraft_resource_id::Id::number)
                 .collect(),
         )
     }

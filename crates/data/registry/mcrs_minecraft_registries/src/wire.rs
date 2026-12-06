@@ -2,7 +2,8 @@ use std::io::Write;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_resource::{Id, Registered, ResolveError, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::{Registered, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource_id::{Id, ResolveError};
 use mcrs_minecraft_wire::{
     Context, Decode, Encode, ErrorKind, FromWire, Result, VarInt, WireId, WireNames,
 };

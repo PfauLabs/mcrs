@@ -16,8 +16,9 @@ use mcrs_minecraft_predicate::{
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry, Resolve};
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
+    Registered, RegistryValue, ResourceLocation, ResourceLocationBuf, TagKey,
 };
+use mcrs_minecraft_resource_id::Id;
 
 use crate::bake_report::BakeReport;
 use crate::condition::Condition;

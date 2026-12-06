@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use derive_where::derive_where;
 use fixedbitset::FixedBitSet;
-use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf, TagId, TagKey};
+use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, TagKey};
+use mcrs_minecraft_resource_id::{Id, TagId};
 
 use crate::registry::MAX_ENTRIES;
 

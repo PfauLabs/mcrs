@@ -14,7 +14,7 @@ extern crate self as mcrs_minecraft_wire;
 pub mod __private {
     pub use crate::{Context, Decode, Encode, Error, ErrorKind, Result, VarInt};
     #[cfg(feature = "resource")]
-    pub use mcrs_minecraft_resource::{Resolve, ResolveError};
+    pub use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 }
 
 mod bounded;

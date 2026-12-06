@@ -60,7 +60,7 @@ pub fn build_dimension_router(
         let set = IdSet::<Biome>::resolve(set.clone(), registries).ok()?;
         Some(
             set.ids(biome_tags.as_ref()?)
-                .map(mcrs_minecraft_resource::Id::number)
+                .map(mcrs_minecraft_resource_id::Id::number)
                 .collect(),
         )
     };

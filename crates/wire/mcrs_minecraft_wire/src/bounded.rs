@@ -2,7 +2,7 @@ use std::fmt::Display;
 use std::ops::Deref;
 
 #[cfg(feature = "resource")]
-use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver};
+use mcrs_minecraft_resource_id::{Namer, Resolve, ResolveError, Resolver};
 
 #[cfg(feature = "resource")]
 use crate::{FromWire, WireNames};

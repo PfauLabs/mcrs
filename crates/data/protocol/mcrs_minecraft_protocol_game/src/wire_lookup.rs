@@ -1,8 +1,7 @@
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_registries::{BlockStates, Namer, Registries, ResolveError, Resolver};
-use mcrs_minecraft_resource::{
-    Id, Registered, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf,
-};
+use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource_id::{Id, TagId};
 
 #[derive(Clone, Copy)]
 pub struct WireLookup<'a> {

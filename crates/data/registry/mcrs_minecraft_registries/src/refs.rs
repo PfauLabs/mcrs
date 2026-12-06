@@ -3,10 +3,8 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use derive_where::derive_where;
-use mcrs_minecraft_resource::{
-    Id, Namer, Registered, Resolve, ResolveError, Resolver, ResourceKeyBuf, ResourceLocationBuf,
-    TagKeyBuf,
-};
+use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource_id::{Id, Namer, Resolve, ResolveError, Resolver};
 use mcrs_minecraft_wire::FromWire;
 use serde::de::value::{
     BoolDeserializer, F64Deserializer, I64Deserializer, MapAccessDeserializer,

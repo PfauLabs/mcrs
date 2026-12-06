@@ -5,7 +5,8 @@ use bevy_ecs::prelude::{Entity, Resource};
 use bevy_ecs::schedule::SystemSet;
 
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension, DimensionType};
-use mcrs_minecraft_resource::{Id, ResourceKeyBuf};
+use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_resource_id::Id;
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DimensionLabel(pub Entity);

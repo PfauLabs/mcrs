@@ -14,7 +14,8 @@ use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::definition::Items;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::{CurrentRegistries, Wire, WireId};
-use mcrs_minecraft_resource::{Id, ResourceLocation};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_id::Id;
 use serde::Deserialize;
 
 #[derive(Resource, Debug)]

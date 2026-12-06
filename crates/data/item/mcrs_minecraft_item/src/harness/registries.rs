@@ -1,7 +1,8 @@
 use mcrs_minecraft_registries::{IdSet, Namer, Resolver};
 use mcrs_minecraft_resource::{
-    Id, Registered, RegistryKey, ResourceKeyBuf, ResourceLocationBuf, TagId, TagKeyBuf,
+    Registered, RegistryKey, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf,
 };
+use mcrs_minecraft_resource_id::{Id, TagId};
 use serde::Deserialize;
 use std::any::TypeId;
 use std::collections::{BTreeMap, HashMap};

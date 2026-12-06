@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use mcrs_minecraft_datapack::{JsonError, read_json};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_resource::{Registered, Resolve, ResolveError, ResourceLocationBuf};
+use mcrs_minecraft_resource::{Registered, ResourceLocationBuf};
+use mcrs_minecraft_resource_id::{Resolve, ResolveError};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
