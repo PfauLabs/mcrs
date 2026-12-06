@@ -21,7 +21,7 @@ use mcrs_minecraft_client_world::chat::SendChat;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::food_level::FoodLevel;
 use mcrs_minecraft_client_world::frame_target;
-use mcrs_minecraft_client_world::frame_target::Targets;
+use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_client_world::local_motion;
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
@@ -69,7 +69,7 @@ pub(crate) struct OwnPlayer {
 pub(crate) struct ControlledClient<'w, 's> {
     connections: Query<'w, 's, (&'static ConnectionState, Has<JoinedGame>)>,
     player: Query<'w, 's, OwnPlayer, With<Player>>,
-    entities: Query<'w, 's, Targets, Without<Player>>,
+    entities: Query<'w, 's, Targets, Pickable>,
     columns: Option<Res<'w, ColumnStore>>,
     blocks: Option<Res<'w, Blocks>>,
     meshed: Option<Res<'w, Meshed>>,

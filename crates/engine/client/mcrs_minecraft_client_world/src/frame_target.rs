@@ -1,6 +1,7 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -27,6 +28,8 @@ pub type Targets = (
     &'static SyncedData,
 );
 
+pub type Pickable = (Without<Player>, Without<HostEntity>);
+
 #[must_use]
 pub fn pick(
     transform: &PhysicsTransform,
@@ -34,7 +37,7 @@ pub fn pick(
     reach: Reach,
     blocks: &BlockDefinitions,
     store: &ColumnStore,
-    targets: &Query<Targets, Without<Player>>,
+    targets: &Query<Targets, Pickable>,
 ) -> Option<Target> {
     let eye = transform.translation + DVec3::Y * f64::from(local_motion::eye_height(motion));
     let rotation = transform.rotation;
@@ -77,7 +80,7 @@ pub(crate) fn aim_frame(
     >,
     blocks: Option<Res<Blocks>>,
     store: Option<Res<ColumnStore>>,
-    targets: Query<Targets, Without<Player>>,
+    targets: Query<Targets, Pickable>,
 ) {
     let (transform, motion, instances, mut frame) = player.into_inner();
     let target = match (instances.and_then(Reach::from_instances), blocks, store) {
@@ -95,6 +98,7 @@ mod tests {
 
     use bevy::math::DVec3;
     use mcrs_minecraft_block::definition::build_block_definitions;
+    use mcrs_minecraft_engine_entity_visual::host_living_entity;
     use mcrs_minecraft_engine_world::entity::physics::Rotation;
     use mcrs_minecraft_entity::attribute_bases;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -104,6 +108,32 @@ mod tests {
     use super::*;
     use crate::block_breaking::BlockBreakingPlugin;
     use crate::block_target::EntityHit;
+
+    #[test]
+    fn a_host_entity_at_the_eye_is_never_the_target() {
+        let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
+        let mut app = App::new();
+        app.add_plugins(BlockBreakingPlugin)
+            .insert_resource(Blocks(Arc::new(definitions)))
+            .init_resource::<ColumnStore>();
+        let player = app
+            .world_mut()
+            .spawn((
+                Player,
+                PhysicsTransform::from_translation(DVec3::ZERO),
+                AttributeInstances::new(attribute_bases(EntityType::Player).unwrap()),
+            ))
+            .id();
+        let host = host_living_entity(
+            EntityType::Player,
+            Uuid::from_u128(2),
+            Placement::new(DVec3::ZERO, 0.0, 0.0),
+        )
+        .unwrap();
+        app.world_mut().spawn(host);
+        app.update();
+        assert_eq!(app.world().get::<FrameTarget>(player).unwrap().0, None);
+    }
 
     #[test]
     fn chr_show_001_the_frame_target_follows_the_view_in_each_frame() {

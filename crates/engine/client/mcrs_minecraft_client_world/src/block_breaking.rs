@@ -26,7 +26,7 @@ use crate::attack_input::AttackInput;
 use crate::block_prediction::BlockPredictions;
 use crate::block_target::{BlockHit, Reach, Target};
 use crate::column_store::ColumnStore;
-use crate::frame_target::{FrameTargetSystems, Targets, aim_frame, pick};
+use crate::frame_target::{FrameTargetSystems, Pickable, Targets, aim_frame, pick};
 use crate::game_mode::PermissionLevel;
 use crate::gui_tick::GuiTick;
 use crate::hotbar_sync::SendSelectedSlot;
@@ -196,7 +196,7 @@ fn is_operator_block(blocks: &BlockDefinitions, state: BlockStateId) -> bool {
 }
 
 struct ClientWorld<'a, 'w, 's> {
-    targets: &'a Query<'w, 's, Targets, Without<Player>>,
+    targets: &'a Query<'w, 's, Targets, Pickable>,
     attacker: Option<Mut<'a, LocalMotion>>,
     attack_knockback: f32,
     counter: Option<Mut<'a, AttackCounter>>,
@@ -291,7 +291,7 @@ fn attack(
     blocks: Option<Res<Blocks>>,
     store: Option<ResMut<ColumnStore>>,
     predictions: Option<ResMut<BlockPredictions>>,
-    targets: Query<Targets, Without<Player>>,
+    targets: Query<Targets, Pickable>,
 ) {
     let input = input.take().with(scripted.attack);
     let (transform, motion, instances, mode, permission, counter) = player.into_inner();
