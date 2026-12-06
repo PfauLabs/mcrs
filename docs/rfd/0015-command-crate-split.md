@@ -154,6 +154,33 @@ The maintainer decided these points.
    section "Status", including the line `shallow-module mcrs_command`. A finding on a new crate
    is a question to the maintainer. This settles open question 2.
 
+8. **Each pair of parts needs a witness.** A witness is a crate that builds one part and does not
+   build the other part, through its normal dependencies. One side is enough for a pair.
+   `mcrs_minecraft_command` is the witness of the graph crate against the parse crate and of the
+   syntax crate against the parse crate. The witness of the syntax crate against the graph crate
+   is the crate `command_coordinate`. That crate must not name `mcrs_minecraft_command`, because
+   `mcrs_minecraft_command` names the graph crate. Section "Status" gives the state of this
+   witness.
+9. **Public surface of the graph crate.** `GraphBuilder::redirect(node, target, modifier)` sets
+   the redirect of a node and its optional modifier in one call. The modifier is a pair of the
+   handler and the `ForkMode`. `GraphBuilder::modifies` and
+   `BuildError::ModifierWithoutRedirect` are removed. A modifier has no meaning without a
+   redirect, so the builder cannot hold that state.
+10. **Public surface of the syntax crate.**
+    - `Reader::read_number::<T, E>()` reads a number of each type `T` that has the trait
+      `Number`. The trait `Number` is public. This read replaces `read_int`, `read_long`,
+      `read_float` and `read_double`, which differed only in data. The trait holds that data: the
+      limits, the error for a missing number, the error for an invalid number and the test for a
+      finite value.
+    - `BoolArgument::read` replaces `Reader::read_bool`. The argument owns the words and the
+      errors of its value.
+    - `Reader::read` and `Reader::span_from` are `pub(crate)`. `Reader::peek_nth` is removed.
+      `Reader::remaining` gives the same look ahead.
+    - `Reader::read_string` stays a method of `Reader`. `LibraryError` holds a `StringSpan`. A
+      read on `StringSpan` returns a `SyntaxError`. Then the two types know each other in a
+      circle, and the lint reports the circle as a `tangle`.
+    - No trait, no wrapper and no forwarder is added to change a count of the lint.
+
 The maintainer approved this direction. The state is `discussion` because the review pass of RFD
 1 has not run and the maintainer has not published the RFD.
 
@@ -237,10 +264,11 @@ one public path. `mcrs_command` re-exports nothing from the other two crates.
 | Crate | Public names |
 |-|-|
 | `mcrs_command_graph` | `Graph`, `GraphBuilder`, `Node`, `NodeId`, `NodeKind`, `Requirement`, `ForkMode`, `ArgumentHandle`, `Contains`, `BuildError`, `Presence`, `UsageDepth` |
-| `mcrs_command_syntax` | `Argument`, `BoolArgument`, `DoubleArgument`, `FloatArgument`, `IntegerArgument`, `LongArgument`, `NumberArgument`, `StringArgument`, `ErrorKind`, `LibraryError`, `SyntaxError`, `Reader`, `SEPARATOR`, `StringValue`, `is_whitespace`, `Span`, `StringSpan`, `Suggestion`, `SuggestionBuilder`, `SuggestionList`, `SuggestionText`, `eq_ignore_case`, `recycle`, `starts_with_ignore_case` |
+| `mcrs_command_syntax` | `Argument`, `BoolArgument`, `DoubleArgument`, `FloatArgument`, `IntegerArgument`, `LongArgument`, `NumberArgument`, `StringArgument`, `ErrorKind`, `LibraryError`, `SyntaxError`, `Number`, `Reader`, `SEPARATOR`, `StringValue`, `is_whitespace`, `Span`, `StringSpan`, `Suggestion`, `SuggestionBuilder`, `SuggestionList`, `SuggestionText`, `eq_ignore_case`, `recycle`, `starts_with_ignore_case` |
 | `mcrs_command` | `ArgumentSet`, `ContextView`, `SuggestionParent`, `ParseResult`, `ParseScratch`, `Chain`, `End`, `Executor`, `Failure`, `Limits`, `Resume`, `SourceLists`, `Stage`, `execute`, `resume` |
 
-New public item: `Graph::argument`. No item becomes public because of the cut: the section "What
+New public items: `Graph::argument`, and the items of determinations 9 and 10. No item becomes
+public because of the cut: the section "What
 is known" shows that each `pub(crate)` item has readers on one side only.
 
 Removed public items: `Graph::parse`, `Graph::check`, `Graph::suggest` and `Graph::value`.
@@ -408,3 +436,38 @@ But it depends on `mcrs_minecraft_command_engine`, `mcrs_minecraft_command_argum
 `mcrs_minecraft_command_argument_vanilla`, and each of them names `mcrs_command`. So the user
 builds the parser. `mcrs_minecraft_command` is the one user of the graph crate and of the syntax
 crate that builds without the parse crate.
+
+2026-12-06, later: the public surface of determinations 9 and 10 is on the branch.
+
+**The lint after the public surface.** `deslop-please` reports no finding on the graph crate.
+`GraphBuilder` shows 7 functions. The finding on the syntax crate stays: the crate shows 42 of
+its 59 functions. The lint gives two causes, and each one alone keeps the finding.
+
+- The crate shows 13 things, and the lint allows 7. The things are `Reader`, `StringValue`,
+  `Span`, `SyntaxError`, `BoolArgument`, `SuggestionBuilder`, `SuggestionText`, `SuggestionList`,
+  `Suggestion`, `eq_ignore_case`, `starts_with_ignore_case`, `recycle` and `is_whitespace`.
+- `Reader` shows 14 functions, and the lint allows 7: `at`, `new`, `at_end`, `peek`, `peek_is`,
+  `remaining`, `set_cursor`, `read` (through `skip`), `read_while`, `read_unquoted`,
+  `skip_whitespace`, `expect`, `read_number` and `read_string`.
+
+Seven types of the crate show a function, so the six other things cannot stay. The syntax crate
+holds two groups that share only `Span`: the reader with its errors and arguments, and the
+suggestions. This is a question to the maintainer. No line for the finding is in the baseline.
+
+**The pair witness of the syntax crate against the graph crate.** No crate of the workspace
+builds the syntax crate without the graph crate today. `mcrs_minecraft_command` is the lowest
+user and names the two crates. Each other user depends on it. The command reads the normal
+dependencies of each workspace member transitively in `cargo metadata`.
+
+Five of the 13 files of `command_coordinate` import `mcrs_minecraft_command`:
+
+| File | Item | Use |
+|-|-|-|
+| `coordinates.rs`, `rotation_value.rs`, `column_pos_argument.rs` | `Source` | reads the position, the rotation and the anchor position of the source to resolve a value |
+| `vec3_argument.rs` | `Source` | names it as the source type of `Argument`, and does not read it |
+| `coordinates_error.rs` | `ErrorText` | gives the translated text of `CoordinatesError` |
+
+`Source` and `ErrorText` are items of `mcrs_minecraft_command`. No crate below owns them, and
+they are not syntax items: `Source` holds the command level, and `ErrorText` returns a text
+component. `mcrs_minecraft_command` names the graph crate in `packet.rs` and `permission.rs`
+only. This is a question to the maintainer.
