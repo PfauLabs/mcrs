@@ -469,7 +469,8 @@ The coordinator gives these rulings on 2026-12-07.
 
 ## Amendment 1: the codec crate holds value shapes
 
-This amendment replaces ruling 1. It is proposed. The maintainer rules on its open questions.
+This amendment replaces ruling 1. It is published. The maintainer gives the rulings of section
+"Rulings of the amendment" on 2026-12-07.
 
 The author read the code at commit `5b6acec9d`. Step 6 is in that commit, so
 `mcrs_minecraft_codec` exists. `deslop-please` 0.2.0 reports no finding for the crate, and it
@@ -518,7 +519,8 @@ Three rules follow.
 - **Presence is not a shape.** The attributes `default` and `skip_serializing_if` say whether a
   key is in the file. Serde decides that in the container, and a value cannot omit its own key.
   So each of these attributes needs the path of a function. The crate keeps the smallest set:
-  `is_default`, `default_true` and `is_true`.
+  `is_default`, `default_true` and `is_true`. This is the only use of a codec function in an
+  attribute string.
 
 A shape type keeps a public field, as `Bounded(pub i32)` and `HexRgb(pub u32)` do today. A caller
 reads the value with `.0`. This amendment adds no `Deref` and no conversion implementation.
@@ -560,16 +562,16 @@ reads the value with `.0`. This amendment adds no `Deref` and no conversion impl
   in a user crate. Its container derives `Encode` and `Decode`, so the type needs both, with
   the wire form of `Option<f32>`. The field names `is_default` in place of `Option::is_none`.
 - `optional_flag` and `nbt_flag` are one reading: a boolean, or a number that is not zero. The
-  crate that owns the byte owns both. The move does not make `optional_flag` a shape; open
-  question 3 covers the type. This amendment adds no type `Flag`, because `nbt_flag` would stay
-  beside it at 51 fields as a second model.
+  crate that owns the byte owns both. The move does not make `optional_flag` a shape. This
+  amendment adds no type `Flag`, because `nbt_flag` would stay beside it at 51 fields as a second
+  model. Ruling 3 of the amendment gives the type to a later RFD.
 - `CompactList<T>` has `Default` and `PartialEq`, so `is_default` gives the result of
   `is_empty`.
 - `save` holds a local `default_true` for 2 fields. Its normal tree does not hold the codec
   crate. This amendment does not change `save`.
-- The type that carries a default of `true` is option P of open question 2. The author does not
-  choose it. A type whose only content is a `Default` implementation is `default_true` in
-  another form, and determination 3 forbids that exchange.
+- A boolean that is `true` when absent keeps `default_true` and `is_true`. Ruling 2 of the
+  amendment refuses a type with a default of `true`. Such a type only holds a `Default`
+  implementation, so it is `default_true` in another form.
 
 ### The cost at the call sites
 
@@ -601,7 +603,7 @@ The crate has 21 named functions today and 11 after. The 11 are `is_default`, `d
 |-|-|-|
 | The lint of today: calls in code | 8 shown, 13 hidden. It passes, because it hides more | 5 shown, 6 hidden. It passes |
 | The lint with the attribute strings read | 15 shown, 6 hidden, 15 things. It fails | 7 shown, 4 hidden, 7 things. It passes at the limit |
-| The full count, with determination 3 read strictly | the same 15 | 9 shown, 4 hidden, 9 things. It fails |
+| The full count, with ruling 1 of the amendment | the same 15 | 7 shown, 4 hidden, 7 things. It passes at the limit |
 
 - The 8 of the first row: `optional_flag`, `float_value`, `int_value`, `non_empty`,
   `unique_entries`, `is_default`, `HexRgb::of` and `BoundedString::check`. Section "The
@@ -615,10 +617,9 @@ The crate has 21 named functions today and 11 after. The 11 are `is_default`, `d
 - The second row has no margin. One more function fails it. The lint does not count
   `Validate::validate`, which is a method of a trait; 10 crates call it through `validated!`.
   With that method the row is 8, and it fails.
-- The third row adds one shown function for each `Deserialize` implementation that replaces a
-  named function: `NonEmpty` and `Lenient`. `SoundRange` counts in `sound`.
-- The third row fails by 2. The author found no design that passes it and leaves no function in
-  a `deserialize_with` string. Open question 1 asks for the ruling.
+- The third row counts no trait implementation of a shape type. Ruling 1 of the amendment makes
+  the implementations of `NonEmpty`, `Lenient` and `SoundRange` properties of their types. With
+  determination 3 read strictly, the row is 9 and it fails.
 - The names that a reader learns go from 15 functions to 7 functions and 3 new types. The crate
   does not become much narrower. It becomes one kind of thing, and each count of it is true.
 - `src/` holds 15 entries today and 13 after: `bounded.rs`, `bounded_string.rs`, `color_int.rs`,
@@ -634,7 +635,8 @@ the three presence functions alone is a crate for a helper, and RFD 14, determin
 forbids it.
 
 A new item of the crate is a type. A pull request that adds a function for a `with`,
-`deserialize_with` or `serialize_with` attribute to the crate breaks this amendment.
+`deserialize_with` or `serialize_with` attribute to the crate breaks this amendment. A new
+presence function for `default` or `skip_serializing_if` needs an RFD.
 
 ### Migration of the amendment
 
@@ -693,26 +695,23 @@ The checks:
 - **`Option<T>` in place of `is_default`.** The field then holds "absent" and not the default.
   Each of 137 readers must give the default.
 
-### Open questions of the amendment
+### Rulings of the amendment
 
-1. **Does determination 3 count the `Deserialize` implementation of a shape type?** The author
-   reads determination 3 as a rule for a conversion that replaces a named function of a type.
-   `AGENTS.md` requires the implementation form for a shape. If the answer is yes, the crate
-   fails the full count at 9. The maintainer then chooses between that failure and the functions
-   of today.
-2. **A boolean that is `true` when absent.** Option Q is the default of this amendment: the
-   functions `default_true` and `is_true` stay as presence functions. Option P is a type with a
-   default of `true`, at 33 fields in 8 crates. Option P removes two functions and adds one
-   `Default` implementation. The second row of the counts then has a margin of 2. 3 of the
-   fields also name `nbt_flag`, so option P needs the ruling of question 3 first.
-3. **The flag of NBT as a type.** By the rule "a shape is a type", `nbt_flag` and `optional_flag`
-   become one type `Flag` of `mcrs_minecraft_nbt`. That changes 51 fields and 6 fields: 31 of
-   `structure_piece`, 12 of `worldgen_feature_place`, 4 of `block_entity`, 4 of `item` and 6 of
-   `text`. 5 of them are the flags of `Style`. A search for the five names gives 76 sites in 11
-   crates; that is an upper limit, because the search does not know the type. The author
-   proposes an RFD of its own for the nbt crate. Its last pull request deletes both functions.
-   `nbt_flag` reads a number as a boolean from JSON also. That RFD says whether this is the
-   rule of the game.
+The maintainer gives these rulings on 2026-12-07 and accepts the design.
+
+1. **The trait implementations of a shape type.** `Serialize`, `Deserialize`, `Encode` and
+   `Decode` of a shape type are properties of the type. They are not separate shown functions.
+   The shown item is the type. Determination 3 applies to a conversion that replaces a named
+   function, not to a shape type.
+2. **A boolean that is `true` when absent.** `default_true`, `is_true` and `is_default` stay
+   functions. Serde accepts only the path of a function for `default` and
+   `skip_serializing_if`. This is the only allowed use of a codec function in an attribute
+   string. It is for presence only. No `with`, `deserialize_with` or `serialize_with` attribute
+   names a codec function.
+3. **The flag of NBT as a type.** Out of scope. A type `Flag` in `mcrs_minecraft_nbt` that
+   replaces `nbt_flag` and `optional_flag` needs a later RFD. That RFD also decides whether a
+   JSON number is a valid boolean. `nbt_flag` reads a number as a boolean from JSON today. The
+   change touches 51 fields of `nbt_flag` and 6 fields of `optional_flag`, in 5 crates.
 
 ## What would reopen this
 
@@ -759,3 +758,7 @@ Step 9 waits for the two RFDs of ruling 2.
 proposes section "Amendment 1". Steps 13 and 14 wait for the ruling of its open question 1. In
 step 11, only the change of the `Clone::clone` attributes waits, for open question 2. Steps 12
 and 15 and the other parts of step 11 can start. Open question 3 blocks no step.
+
+2026-12-07, amendment 1: the maintainer accepts the design and gives the rulings of section
+"Rulings of the amendment". The open questions of the amendment end. Amendment 1 is published.
+Steps 11 to 15 can start.
