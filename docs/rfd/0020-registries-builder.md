@@ -164,6 +164,38 @@ question 4.
     crate in the commit that adds the builder. So the builder needs no public internals, and step 4
     is a commit of its own. This settles open question 6.
 
+The third determination, of 2026-12-07, supersedes determination 4 and the second bullet of
+determination 7.
+
+11. **The ids and their resolution get their own crate, `mcrs_minecraft_resource_id`.** The
+    crate holds `Id`, `TagId`, `NarrowError`, `Resolve`, `Resolver`, `Namer`, `ResolveError` and
+    `MissingRef`. `mcrs_minecraft_resource` keeps the names: the resource location, the resource
+    key, the tag key and the registry key, with `Registered` and `RegistryValue`.
+    - `mcrs_minecraft_resource` held two abstractions, the names and the ids. 133 crates depended
+      on it directly, and 60 of them use no id item. This is the strict meaning of the crate
+      rule of RFD 14: a user of the names reads the ids also.
+    - After the split, the manifests give 128 direct users of
+      `mcrs_minecraft_resource` beside the new crate, and 73 direct users of
+      `mcrs_minecraft_resource_id`. 68 crates use the two. A crate that calls the macro
+      `static_registry` is a user of the ids, because the macro names `Id`.
+    - The closure is larger: `mcrs_minecraft_wire`, `mcrs_minecraft_codec` and
+      `mcrs_minecraft_text` depend on the new crate. So 205 of the 209 other crates in the
+      closure of `mcrs_minecraft_resource` build it. `mcrs_minecraft_chunk`,
+      `mcrs_minecraft_keys`, `mcrs_minecraft_resource_pack` and `mcrs_minecraft_sound_key` build
+      the names without the ids.
+    - The lint `shallow-module` showed the same defect. The crate showed 21 functions of 12
+      things and hid 18. Each of the two crates shows at most 7 things.
+    - `mcrs_minecraft_resource_id` is in layer 1, in the same directory. It depends on
+      `mcrs_minecraft_resource` and on no other crate of this workspace. It is `no_std` with
+      `alloc`.
+    - `mcrs_minecraft_resource` does not depend on `mcrs_minecraft_resource_id`, and it does not
+      re-export an item of it. Each item has one public path.
+    - The feature `resource` of `mcrs_minecraft_wire` adds the dependency on
+      `mcrs_minecraft_resource_id`. So the wire crate depends on two crates of the base layer,
+      and the move makes no cycle.
+    - The impls for `Text`, `Style` and `ClickEvent` stay in `mcrs_minecraft_text`, as
+      determination 4 says.
+
 The author proposes the rest of this RFD.
 
 ## Proposal
@@ -171,6 +203,7 @@ The author proposes the rest of this RFD.
 ### Step 1: resolution in the resource crate
 
 `mcrs_minecraft_resource` is the correct home for the four items of determination 4.
+Determination 11 supersedes this section: the home is `mcrs_minecraft_resource_id`.
 
 - It is in layer 1, below `mcrs_minecraft_text` and `mcrs_minecraft_core`, and both depend on it
   today. No new edge is necessary.
