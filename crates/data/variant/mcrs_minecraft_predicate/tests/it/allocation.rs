@@ -9,8 +9,8 @@ use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::Enchantments;
 use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_predicate::{
-    ActiveEffect, DamageEvent, DamagePredicate, DamageSource, EntityPredicate, LocationPredicate,
-    PredicateScratch,
+    ActiveEffect, BakedLocationPredicate, DamageEvent, DamagePredicate, DamageSource,
+    EntityPredicate, LocationPredicate, PredicateScratch,
 };
 use mcrs_minecraft_registries::Resolve;
 use mcrs_voxel::BlockPos;
@@ -76,10 +76,8 @@ fn a_match_that_reads_no_block_entity_data_allocates_nothing_after_warm_up() {
         "light": {"light": {"min": 10}}
     }"#;
     let named = serde_json::from_str(json).unwrap();
-    let predicate = LocationPredicate::resolve(named, registries())
-        .unwrap()
-        .bake(registries(), definitions())
-        .unwrap();
+    let predicate = LocationPredicate::resolve(named, registries()).unwrap();
+    let predicate = BakedLocationPredicate::bake(&predicate, registries(), definitions()).unwrap();
     let world = Grid {
         blocks: vec![(
             BlockPos::new(0, 64, 0),

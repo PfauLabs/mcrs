@@ -1,15 +1,19 @@
 use fixedbitset::FixedBitSet;
 use glam::DVec3;
+use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_entity::spawn_condition::Structure;
+use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::BlockPos;
 
 use crate::baked_block_predicate::BakedBlockPredicate;
 use crate::baked_fluid_predicate::BakedFluidPredicate;
+use crate::id_bits::{id_bits, members};
 use crate::light_predicate::LightPredicate;
-use crate::location_predicate::PositionBounds;
+use crate::location_predicate::{LocationPredicate, PositionBounds};
 use crate::location_view::LocationView;
+use crate::predicate_issue::PredicateIssue;
 use crate::predicate_scratch::PredicateScratch;
 use crate::smoke_table::SmokeTable;
 
@@ -17,25 +21,78 @@ const FULL_SKY_LIGHT: u8 = 15;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedLocationPredicate {
-    pub(crate) position: PositionBounds,
-    pub(crate) biomes: Option<FixedBitSet>,
-    pub(crate) structures: Option<Box<[Id<Structure>]>>,
-    pub(crate) dimension: DimensionTest,
-    pub(crate) smokey: Option<bool>,
-    pub(crate) light: Option<LightPredicate>,
-    pub(crate) block: Option<BakedBlockPredicate>,
-    pub(crate) fluid: Option<BakedFluidPredicate>,
-    pub(crate) can_see_sky: Option<bool>,
+    position: PositionBounds,
+    biomes: Option<FixedBitSet>,
+    structures: Option<Box<[Id<Structure>]>>,
+    dimension: DimensionTest,
+    smokey: Option<bool>,
+    light: Option<LightPredicate>,
+    block: Option<BakedBlockPredicate>,
+    fluid: Option<BakedFluidPredicate>,
+    can_see_sky: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum DimensionTest {
+enum DimensionTest {
     Any,
     Is(Id<Dimension>),
     Unknown,
 }
 
 impl BakedLocationPredicate {
+    pub fn bake(
+        predicate: &LocationPredicate,
+        registries: &Registries,
+        definitions: &BlockDefinitions,
+    ) -> Result<Self, PredicateIssue> {
+        let biomes = predicate
+            .biomes
+            .as_ref()
+            .map(|set| id_bits(set, registries, PredicateIssue::UnloadedBiomeTags))
+            .transpose()?;
+        let structures = predicate
+            .structures
+            .as_ref()
+            .map(|set| {
+                members(set, registries, PredicateIssue::UnloadedStructureTags)
+                    .map(Vec::into_boxed_slice)
+            })
+            .transpose()?;
+        let dimension = match &predicate.dimension {
+            None => DimensionTest::Any,
+            Some(key) => {
+                let dimensions = registries
+                    .entries::<Dimension>()
+                    .ok_or(PredicateIssue::UnloadedDimensions)?;
+                match dimensions.by_name(key.location()) {
+                    Some(id) => DimensionTest::Is(id),
+                    None => DimensionTest::Unknown,
+                }
+            }
+        };
+        let block = predicate
+            .block
+            .as_ref()
+            .map(|block| BakedBlockPredicate::bake(block, registries, definitions))
+            .transpose()?;
+        let fluid = predicate
+            .fluid
+            .as_ref()
+            .map(|fluid| fluid.bake(registries))
+            .transpose()?;
+        Ok(Self {
+            position: predicate.position,
+            biomes,
+            structures,
+            dimension,
+            smokey: predicate.smokey,
+            light: predicate.light,
+            block,
+            fluid,
+            can_see_sky: predicate.can_see_sky,
+        })
+    }
+
     #[must_use]
     pub fn matches<W: LocationView>(
         &self,

@@ -20,7 +20,7 @@ const AT: DVec3 = DVec3::new(0.5, 64.5, 0.5);
 fn bake(json: &str) -> BakedLocationPredicate {
     let named = serde_json::from_str(json).unwrap_or_else(|error| panic!("{json}: {error}"));
     let predicate = LocationPredicate::resolve(named, registries()).unwrap();
-    predicate.bake(registries(), definitions()).unwrap()
+    BakedLocationPredicate::bake(&predicate, registries(), definitions()).unwrap()
 }
 
 fn passes<W: LocationView>(json: &str, world: &W) -> bool {
@@ -343,7 +343,7 @@ fn the_dimension_test_compares_the_id_that_the_world_answers_pred_loc_002() {
         .unwrap();
     let named = serde_json::from_str(r#"{"dimension": "minecraft:overworld"}"#).unwrap();
     let predicate = LocationPredicate::resolve(named, &dimensions).unwrap();
-    let baked = predicate.bake(&dimensions, definitions()).unwrap();
+    let baked = BakedLocationPredicate::bake(&predicate, &dimensions, definitions()).unwrap();
     let cases: [(u16, bool); 2] = [(0, true), (1, false)];
     for (number, expected) in cases {
         let world = Grid {

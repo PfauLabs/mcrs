@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_predicate::{LocationPredicate, PredicateScratch};
+use mcrs_minecraft_predicate::{BakedLocationPredicate, LocationPredicate, PredicateScratch};
 use mcrs_minecraft_registries::Resolve;
 use mcrs_voxel::BlockPos;
 
@@ -9,7 +9,7 @@ fn passes(state_json: &str, block: &str, properties: &[(&str, &str)]) -> bool {
     let json = format!(r#"{{"block": {{"blocks": "{block}", "state": {state_json}}}}}"#);
     let named = serde_json::from_str(&json).unwrap();
     let predicate = LocationPredicate::resolve(named, registries()).unwrap();
-    let baked = predicate.bake(registries(), definitions()).unwrap();
+    let baked = BakedLocationPredicate::bake(&predicate, registries(), definitions()).unwrap();
     let world = Grid {
         blocks: vec![(BlockPos::new(0, 0, 0), state(block, properties))],
         ..Grid::default()

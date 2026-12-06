@@ -39,7 +39,6 @@ mod light_predicate;
 mod location_predicate;
 mod location_view;
 mod movement_predicate;
-mod player_predicate;
 mod predicate_issue;
 mod predicate_scratch;
 mod predicate_tables;
@@ -47,7 +46,6 @@ mod property_order;
 mod slot_range;
 mod slots_predicate;
 mod smoke_table;
-mod type_specific_predicate;
 
 pub use active_effect::ActiveEffect;
 pub use baked_block_predicate::BakedBlockPredicate;

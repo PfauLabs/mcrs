@@ -1,18 +1,26 @@
 use core::fmt;
 use core::num::NonZeroU32;
+use std::collections::BTreeMap;
 
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::ComponentMap;
 use mcrs_minecraft_item::component::common::NbtPredicate;
 use mcrs_minecraft_item::component::predicate::{ComponentPredicates, MobEffectsPredicate};
+use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
+use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
+use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use serde::de::{Error as _, MapAccess, Visitor};
 use serde::{Deserialize, Deserializer};
 
 use crate::baked_entity_predicate::{BakedEntityPredicate, DeferredTest, LivingTest};
+use crate::baked_location_predicate::BakedLocationPredicate;
+use crate::custom_stat_keys::CustomStat;
 use crate::distance_predicate::DistancePredicate;
 use crate::entity_flags_predicate::EntityFlagsPredicate;
 use crate::entity_sub_predicate_type_keys::EntitySubPredicateType;
@@ -23,9 +31,9 @@ use crate::location_predicate::LocationPredicate;
 use crate::movement_predicate::MovementPredicate;
 use crate::predicate_issue::PredicateIssue;
 use crate::slots_predicate::SlotsPredicate;
-use crate::type_specific_predicate::{TypeSpecificPredicate, TypeSpecificScope};
+use crate::stat_type_keys::StatType;
 
-pub(crate) const MAX_NESTED_ENTITY_PREDICATES: usize = 32;
+const MAX_NESTED_ENTITY_PREDICATES: usize = 32;
 
 #[derive(Clone, Debug, Default, PartialEq, Resolve)]
 pub struct EntityPredicate<M: Refs = Resolved> {
@@ -205,7 +213,7 @@ impl EntityPredicate {
         };
         let location = |predicate: Option<&LocationPredicate>| {
             predicate
-                .map(|predicate| predicate.bake(registries, definitions))
+                .map(|predicate| BakedLocationPredicate::bake(predicate, registries, definitions))
                 .transpose()
         };
         let mut entity_type = self
@@ -287,4 +295,215 @@ fn type_bits(types: &[EntityType], registries: &Registries) -> Result<FixedBitSe
         .filter_map(|kind| entries.by_name(kind.location()))
         .map(mcrs_minecraft_resource::Id::index)
         .collect())
+}
+
+#[derive(Clone, Debug, PartialEq, Resolve)]
+enum TypeSpecificPredicate<M: Refs = Resolved> {
+    Lightning(LightningPredicate<M>),
+    FishingHook(FishingHookPredicate),
+    Player(Box<PlayerPredicate<M>>),
+    CubeMob(CubeMobPredicate),
+    Raider(RaiderPredicate),
+    Sheep(SheepPredicate),
+}
+
+#[registry_value]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+struct LightningPredicate<M: Refs = Resolved> {
+    #[serde(default)]
+    blocks_set_on_fire: MinMaxBounds<i32>,
+    entity_struck: Option<Box<EntityPredicate<M>>>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+struct FishingHookPredicate {
+    in_open_water: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+struct CubeMobPredicate {
+    #[serde(default)]
+    size: MinMaxBounds<i32>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+struct RaiderPredicate {
+    #[serde(default)]
+    has_raid: bool,
+    #[serde(default)]
+    is_captain: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+struct SheepPredicate {
+    sheared: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TypeSpecificScope {
+    Every,
+    EntityTypes(&'static [EntityType]),
+    Unmatched,
+}
+
+impl TypeSpecificPredicate {
+    fn scope(&self) -> TypeSpecificScope {
+        match self {
+            TypeSpecificPredicate::Lightning(lightning)
+                if lightning.blocks_set_on_fire.is_any() && lightning.entity_struck.is_none() =>
+            {
+                TypeSpecificScope::EntityTypes(&[EntityType::LightningBolt])
+            }
+            TypeSpecificPredicate::FishingHook(FishingHookPredicate {
+                in_open_water: None,
+            }) => TypeSpecificScope::Every,
+            TypeSpecificPredicate::Player(player) if player.tests_only_the_type() => {
+                TypeSpecificScope::EntityTypes(&[EntityType::Player])
+            }
+            TypeSpecificPredicate::CubeMob(cube_mob) if cube_mob.size.is_any() => {
+                TypeSpecificScope::EntityTypes(&[
+                    EntityType::Slime,
+                    EntityType::MagmaCube,
+                    EntityType::SulfurCube,
+                ])
+            }
+            TypeSpecificPredicate::Sheep(SheepPredicate { sheared: None }) => {
+                TypeSpecificScope::EntityTypes(&[EntityType::Sheep])
+            }
+            TypeSpecificPredicate::Lightning(_)
+            | TypeSpecificPredicate::FishingHook(_)
+            | TypeSpecificPredicate::Player(_)
+            | TypeSpecificPredicate::CubeMob(_)
+            | TypeSpecificPredicate::Raider(_)
+            | TypeSpecificPredicate::Sheep(_) => TypeSpecificScope::Unmatched,
+        }
+    }
+
+    fn nested(&self) -> Option<&EntityPredicate> {
+        match self {
+            TypeSpecificPredicate::Lightning(lightning) => lightning.entity_struck.as_deref(),
+            TypeSpecificPredicate::Player(player) => player.looking_at(),
+            TypeSpecificPredicate::FishingHook(_)
+            | TypeSpecificPredicate::CubeMob(_)
+            | TypeSpecificPredicate::Raider(_)
+            | TypeSpecificPredicate::Sheep(_) => None,
+        }
+    }
+}
+
+#[registry_value]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+struct PlayerPredicate<M: Refs = Resolved> {
+    #[serde(default)]
+    level: MinMaxBounds<i32>,
+    #[serde(default)]
+    food: FoodPredicate,
+    #[serde(default = "every_game_mode")]
+    gamemode: Vec<GameMode>,
+    #[serde(default)]
+    stats: Vec<StatPredicate<M>>,
+    #[serde(default)]
+    recipes: BTreeMap<ResourceLocationBuf, bool>,
+    #[serde(default)]
+    advancements: BTreeMap<ResourceLocationBuf, AdvancementPredicate>,
+    looking_at: Option<Box<EntityPredicate<M>>>,
+    input: Option<InputPredicate>,
+}
+
+impl PlayerPredicate {
+    fn tests_only_the_type(&self) -> bool {
+        self.level.is_any()
+            && self.food.level.is_any()
+            && self.food.saturation.is_any()
+            && self.gamemode == GameMode::ALL
+            && self.stats.is_empty()
+            && self.recipes.is_empty()
+            && self.advancements.is_empty()
+            && self.looking_at.is_none()
+            && self.input.is_none()
+    }
+
+    fn looking_at(&self) -> Option<&EntityPredicate> {
+        self.looking_at.as_deref()
+    }
+}
+
+fn every_game_mode() -> Vec<GameMode> {
+    GameMode::ALL.to_vec()
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+struct FoodPredicate {
+    #[serde(default)]
+    level: MinMaxBounds<i32>,
+    #[serde(default)]
+    saturation: MinMaxBounds<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+enum AdvancementPredicate {
+    Done(bool),
+    Criteria(BTreeMap<String, bool>),
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+struct InputPredicate {
+    forward: Option<bool>,
+    backward: Option<bool>,
+    left: Option<bool>,
+    right: Option<bool>,
+    jump: Option<bool>,
+    sneak: Option<bool>,
+    sprint: Option<bool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Resolve)]
+struct StatPredicate<M: Refs = Resolved> {
+    stat: Stat<M>,
+    value: MinMaxBounds<i32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Resolve)]
+enum Stat<M: Refs = Resolved> {
+    Mined(M::Id<Block>),
+    Crafted(M::Id<Item>),
+    Used(M::Id<Item>),
+    Broken(M::Id<Item>),
+    PickedUp(M::Id<Item>),
+    Dropped(M::Id<Item>),
+    Killed(M::Id<EntityType>),
+    KilledBy(M::Id<EntityType>),
+    Custom(M::Id<CustomStat>),
+}
+
+impl<'de> Deserialize<'de> for StatPredicate<Named> {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        struct Repr {
+            #[serde(rename = "type")]
+            stat_type: StatType,
+            stat: ResourceLocationBuf,
+            #[serde(default)]
+            value: MinMaxBounds<i32>,
+        }
+
+        let repr = Repr::deserialize(d)?;
+        let entry = repr.stat;
+        let stat = match repr.stat_type {
+            StatType::Mined => Stat::Mined(ResourceKeyBuf::from_location(entry)),
+            StatType::Crafted => Stat::Crafted(ResourceKeyBuf::from_location(entry)),
+            StatType::Used => Stat::Used(ResourceKeyBuf::from_location(entry)),
+            StatType::Broken => Stat::Broken(ResourceKeyBuf::from_location(entry)),
+            StatType::PickedUp => Stat::PickedUp(ResourceKeyBuf::from_location(entry)),
+            StatType::Dropped => Stat::Dropped(ResourceKeyBuf::from_location(entry)),
+            StatType::Killed => Stat::Killed(ResourceKeyBuf::from_location(entry)),
+            StatType::KilledBy => Stat::KilledBy(ResourceKeyBuf::from_location(entry)),
+            StatType::Custom => Stat::Custom(ResourceKeyBuf::from_location(entry)),
+        };
+        Ok(StatPredicate {
+            stat,
+            value: repr.value,
+        })
+    }
 }

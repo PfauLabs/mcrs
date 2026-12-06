@@ -265,7 +265,7 @@ impl<'a> ConditionBaker<'a> {
     ) -> Option<BakedLocationPredicate> {
         self.needs_smoke()?;
         let predicate = self.resolved::<LocationPredicate>(Some("predicate"), named)?;
-        let baked = predicate.bake(self.registries, self.definitions);
+        let baked = BakedLocationPredicate::bake(&predicate, self.registries, self.definitions);
         self.baked(baked)
     }
 
