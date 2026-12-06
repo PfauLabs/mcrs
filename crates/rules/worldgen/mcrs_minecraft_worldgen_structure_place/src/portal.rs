@@ -211,7 +211,7 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
     rng: &mut WorldgenRandom,
 ) {
     let bounds = piece.bounds;
-    if !clip.is_inside(bounds.center()) {
+    if !clip.is_inside(bounds.block_box().center()) {
         return;
     }
     let Some(chain) = b.chain(piece) else {
@@ -228,7 +228,7 @@ pub fn place_ruined_portal<W: WorldGenVolume>(
         piece.rotation,
         piece.mirror,
         IVec3::new(size.x / 2, 0, size.z / 2),
-        clip.union(bounds),
+        clip.union(bounds.block_box()),
         chain,
         true,
         true,
@@ -277,7 +277,7 @@ impl<W: WorldGenVolume> Portal<'_, W> {
             placement,
             PortalPlacement::OnLandSurface | PortalPlacement::OnOceanFloor
         );
-        let centre = bounds.center();
+        let centre = bounds.block_box().center();
         let max_distance = NETHERRACK_BY_DISTANCE.len() as i32;
         let average_width = (bounds.max.x - bounds.min.x + 1 + bounds.max.z - bounds.min.z + 1) / 2;
         let adjustment = self.rng.next_i32_bound((8 - average_width / 2).max(1));

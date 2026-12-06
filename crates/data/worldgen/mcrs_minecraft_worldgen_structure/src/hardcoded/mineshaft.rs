@@ -1,8 +1,8 @@
 use std::cmp::Ordering;
 
+use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_voxel::{BlockPos, ColumnPos};
@@ -31,7 +31,7 @@ pub fn site(
     let dy = match mineshaft_type {
         MineshaftType::Mesa => {
             let bounds = union_of(&pieces)?;
-            let centre = bounds.center();
+            let centre = bounds.block_box().center();
             let surface = ctx
                 .world
                 .free_height(centre.x, centre.z, HeightmapName::WorldSurfaceWg);
@@ -92,7 +92,7 @@ pub fn decorates_first(a: ColumnPos, b: ColumnPos) -> Ordering {
 }
 
 fn spawner_host_of(
-    bounds: BoundingBox,
+    bounds: PieceBox,
     direction: Option<Orientation>,
     num_sections: i32,
     world: &mut impl SiteWorld,
@@ -121,7 +121,7 @@ fn piece_tree(rng: &mut LegacyRandom, west: i32, north: i32) -> Vec<Piece> {
     let max_x = west + 7 + rng.next_i32_bound(6);
     let max_y = 54 + rng.next_i32_bound(6);
     let max_z = north + 7 + rng.next_i32_bound(6);
-    let room = BoundingBox {
+    let room = PieceBox {
         min: BlockPos::new(west, START_Y, north),
         max: BlockPos::new(max_x, max_y, max_z),
     };
@@ -141,7 +141,7 @@ fn piece_tree(rng: &mut LegacyRandom, west: i32, north: i32) -> Vec<Piece> {
 }
 
 struct Layout {
-    room: BoundingBox,
+    room: PieceBox,
     pieces: Vec<MineshaftPiece>,
 }
 
@@ -150,7 +150,7 @@ impl Layout {
         use Orientation::{East, North, South, West};
         let bounds = self.room;
         let (min, max) = (*bounds.min, *bounds.max);
-        let height_space = (bounds.y_span() - 3 - 1).max(1);
+        let height_space = (bounds.height() - 3 - 1).max(1);
         let x_span = max.x - min.x + 1;
         let z_span = max.z - min.z + 1;
         let walls = [
@@ -194,7 +194,7 @@ impl Layout {
                             IVec3::new(max.x, cmax.y, cmax.z),
                         ),
                     };
-                    entrances.push(BoundingBox {
+                    entrances.push(PieceBox {
                         min: entrance_min.into(),
                         max: entrance_max.into(),
                     });
@@ -217,7 +217,7 @@ impl Layout {
         foot: IVec3,
         direction: Orientation,
         depth: i32,
-    ) -> Option<BoundingBox> {
+    ) -> Option<PieceBox> {
         if depth > MAX_DEPTH {
             return None;
         }
@@ -241,7 +241,7 @@ impl Layout {
     ) -> Option<MineshaftPiece> {
         use Orientation::{East, North, South, West};
         let selection = rng.next_i32_bound(100);
-        let local = |min: [i32; 3], max: [i32; 3]| BoundingBox {
+        let local = |min: [i32; 3], max: [i32; 3]| PieceBox {
             min: (IVec3::from(min) + foot).into(),
             max: (IVec3::from(max) + foot).into(),
         };
@@ -258,7 +258,7 @@ impl Layout {
             }
             Some(MineshaftPiece {
                 kind: MineshaftKind::Crossing {
-                    two_floored: bounds.y_span() > 3,
+                    two_floored: bounds.height() > 3,
                 },
                 bounds,
                 direction: Some(direction),
@@ -324,7 +324,7 @@ impl Layout {
     )]
     fn add_children(
         &mut self,
-        bounds: BoundingBox,
+        bounds: PieceBox,
         depth: i32,
         facing: Orientation,
         kind: MineshaftKind,

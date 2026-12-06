@@ -1,11 +1,11 @@
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature_place::entity;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, world_pos};
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
@@ -495,11 +495,7 @@ fn add_cellar_room<W: WorldGenVolume, R: Random>(
     c.place(chiseled, x, -2, z - 4);
 }
 
-pub fn collapsed_roof_pos(
-    world_seed: i64,
-    bounds: BoundingBox,
-    orientation: Orientation,
-) -> BlockPos {
+pub fn collapsed_roof_pos(world_seed: i64, bounds: PieceBox, orientation: Orientation) -> BlockPos {
     let IVec3 { x, y, z } = CELLAR_CENTRE;
     let (x0, y0, z0, x1, z1) = (x - 2, y + 4, z - 2, x + 2, z + 2);
     let corner = world_pos(Some(orientation), bounds, IVec3::new(x0, y0, z0));
@@ -511,7 +507,7 @@ pub fn collapsed_roof_pos(
 }
 
 pub fn potential_suspicious_sand(
-    bounds: BoundingBox,
+    bounds: PieceBox,
     orientation: Orientation,
 ) -> impl Iterator<Item = BlockPos> {
     let IVec3 { x, y, z } = CELLAR_CENTRE;

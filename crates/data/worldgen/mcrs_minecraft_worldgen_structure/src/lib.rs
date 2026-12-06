@@ -15,6 +15,7 @@ pub mod jigsaw;
 pub mod locate;
 pub mod orient;
 pub mod piece;
+pub mod piece_box;
 pub mod piece_nbt;
 pub mod placement;
 pub mod plan;
@@ -22,6 +23,7 @@ pub mod site;
 pub mod spawn_condition;
 
 pub use mcrs_minecraft_structure_piece::piece::{OceanTemperature, PortalPlacement};
+pub use piece_box::PieceBox;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;

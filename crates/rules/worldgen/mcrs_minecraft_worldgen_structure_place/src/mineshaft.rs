@@ -13,6 +13,7 @@ use mcrs_minecraft_worldgen_feature::compile::{
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature_place::entity::{GeneratedEntity, chest_minecart};
 use mcrs_minecraft_worldgen_structure::MineshaftType;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::hardcoded::mineshaft::decorates_first;
 use mcrs_minecraft_worldgen_structure::piece::{MineshaftKind, MineshaftPiece};
 use mcrs_voxel::{BlockPos, ColumnPos};
@@ -157,7 +158,7 @@ pub fn paint_mineshaft<W: WorldGenVolume>(
 fn in_invalid_location<W: WorldGenVolume>(
     b: &MineshaftBlocks,
     region: &W,
-    bounds: BoundingBox,
+    bounds: PieceBox,
     clip: BoundingBox,
 ) -> bool {
     let min = (*bounds.min - IVec3::ONE).max(*clip.min);
@@ -225,7 +226,7 @@ fn set_planks<W: WorldGenVolume>(
 fn room<W: WorldGenVolume>(
     b: &MineshaftBlocks,
     c: &mut PieceCanvas<'_, W>,
-    entrances: &[BoundingBox],
+    entrances: &[PieceBox],
 ) {
     let (min, max) = (*c.bounds.min, *c.bounds.max);
     air(

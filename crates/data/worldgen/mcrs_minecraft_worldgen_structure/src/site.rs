@@ -3,10 +3,10 @@ use mcrs_voxel::ColumnPos;
 use std::collections::BTreeMap;
 
 use crate::piece::Piece;
+use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_value_provider::HeightContext;
@@ -65,7 +65,7 @@ pub struct CentrePiece {
     pub element: ElementId,
     pub position: IVec3,
     pub rotation: Rotation,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub ground_level_delta: i32,
 }
 

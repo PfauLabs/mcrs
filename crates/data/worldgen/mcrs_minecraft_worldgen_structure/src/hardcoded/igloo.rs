@@ -9,6 +9,7 @@ use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 use super::on_top_of_chunk_centre;
 use crate::orient::random_rotation;
 use crate::piece::{IglooPiece, IglooTemplate, Piece};
+use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
 pub const TEMPLATES: &[ResourceLocation<'static>] = &[
@@ -69,7 +70,13 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piec
             template,
             position,
             rotation,
-            bounds: bounding_box(size, position, rotation, Mirror::None, template.pivot()),
+            bounds: PieceBox::new(bounding_box(
+                size,
+                position,
+                rotation,
+                Mirror::None,
+                template.pivot(),
+            )),
             height: position.y + lowered,
         })
     };

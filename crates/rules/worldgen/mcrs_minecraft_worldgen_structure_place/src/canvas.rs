@@ -9,6 +9,7 @@ use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileErro
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_feature_place::room::reorient;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, world_pos};
 use mcrs_voxel::BlockPos;
 
@@ -65,7 +66,7 @@ pub fn replaceable_by_structures(
 pub struct PieceCanvas<'a, W: WorldGenVolume> {
     pub volume: &'a mut W,
     pub spawns: &'a mut Vec<GeneratedEntity>,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Option<Orientation>,
     pub clip: BoundingBox,
     pub keep: Option<&'a StateMask>,
@@ -335,7 +336,7 @@ mod tests {
         PieceCanvas {
             volume: region,
             spawns,
-            bounds: BoundingBox {
+            bounds: PieceBox {
                 min: BlockPos::new(8, 10, 8),
                 max: BlockPos::new(23, 20, 23),
             },

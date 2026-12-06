@@ -179,7 +179,7 @@ mod exhaustive {
         assert_eq!(piece.projection, want.projection, "{label}: projection");
         assert_eq!(piece.position, want.position, "{label}: position");
         assert_eq!(piece.rotation, want.rotation, "{label}: rotation");
-        assert_eq!(piece.bounds, want.bounds, "{label}: box");
+        assert_eq!(piece.bounds.block_box(), want.bounds, "{label}: box");
         assert_eq!(
             piece.ground_level_delta, want.ground_level_delta,
             "{label}: ground_level_delta"

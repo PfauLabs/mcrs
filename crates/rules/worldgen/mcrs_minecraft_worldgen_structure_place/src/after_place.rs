@@ -4,6 +4,7 @@ use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::Orientation;
 use mcrs_voxel::BlockPos;
 
@@ -23,7 +24,7 @@ pub fn desert_pyramid<W: WorldGenVolume>(
     b: &DesertPyramidBlocks,
     volume: &mut W,
     clip: BoundingBox,
-    bounds: BoundingBox,
+    bounds: PieceBox,
     orientation: Orientation,
 ) {
     let suspicious = |volume: &mut W, pos: BlockPos| {
@@ -52,7 +53,7 @@ pub fn desert_pyramid<W: WorldGenVolume>(
     let mut placements: Vec<BlockPos> = potential_suspicious_sand(bounds, orientation).collect();
     placements.sort_by_key(|pos| (pos.y, pos.z, pos.x));
     placements.dedup();
-    let mut rng = LegacyRandom::new(b.world_seed as u64).fork_at(*bounds.center());
+    let mut rng = LegacyRandom::new(b.world_seed as u64).fork_at(*bounds.block_box().center());
     shuffle(&mut placements, &mut rng);
     let mut to_place = placements.len().min(rng.next_i32_bound(3) as usize + 5);
     let sand = b.sand.get(orientation);
@@ -70,9 +71,13 @@ pub fn woodland_mansion<W: WorldGenVolume>(
     b: &WoodlandMansionBlocks,
     volume: &mut W,
     clip: BoundingBox,
-    piece_bounds: &[BoundingBox],
+    piece_bounds: &[PieceBox],
 ) {
-    let Some(bounds) = piece_bounds.iter().copied().reduce(BoundingBox::union) else {
+    let Some(bounds) = piece_bounds
+        .iter()
+        .map(|piece| piece.block_box())
+        .reduce(BoundingBox::union)
+    else {
         return;
     };
     let min_y = volume.extent().min_y;
@@ -91,7 +96,9 @@ pub fn woodland_mansion<W: WorldGenVolume>(
             let pos = BlockPos::new(x, floor, z);
             if empty(volume.get(pos))
                 || !bounds.is_inside(pos)
-                || !piece_bounds.iter().any(|piece| piece.is_inside(pos))
+                || !piece_bounds
+                    .iter()
+                    .any(|piece| piece.block_box().is_inside(pos))
             {
                 continue;
             }

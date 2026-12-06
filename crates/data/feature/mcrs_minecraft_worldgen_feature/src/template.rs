@@ -664,7 +664,7 @@ pub fn bounding_box(
     );
     let a = transform(IVec3::ZERO, mirror, rotation, pivot);
     let b = transform(far, mirror, rotation, pivot);
-    BoundingBox::from_corners(a.into(), b.into()).moved(position)
+    BoundingBox::from_corners((a + position).into(), (b + position).into())
 }
 
 pub fn zero_position_with_transform(

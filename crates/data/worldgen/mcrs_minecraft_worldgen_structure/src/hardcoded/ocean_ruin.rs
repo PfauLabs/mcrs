@@ -11,6 +11,7 @@ use crate::OceanTemperature;
 use crate::frozen::OceanRuinConfig;
 use crate::orient::random_rotation;
 use crate::piece::{OceanRuinPiece, Piece};
+use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
 pub const TEMPLATES: &[ResourceLocation<'static>] = &[
@@ -259,7 +260,13 @@ fn piece(
     large: bool,
 ) -> Option<Piece> {
     let (template, size) = ctx.frozen.sized_template(name)?;
-    let bounds = bounding_box(size, position, rotation, Mirror::None, IVec3::ZERO);
+    let bounds = PieceBox::new(bounding_box(
+        size,
+        position,
+        rotation,
+        Mirror::None,
+        IVec3::ZERO,
+    ));
     Some(Piece::OceanRuin(OceanRuinPiece {
         template,
         position,

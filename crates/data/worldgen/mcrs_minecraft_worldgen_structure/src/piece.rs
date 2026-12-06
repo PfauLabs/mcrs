@@ -10,6 +10,7 @@ use mcrs_voxel::ColumnPos;
 
 use crate::frozen::{ElementId, FrozenStructures, StructureId, TemplateId};
 use crate::orient::{Boxed, Orientation, union_of};
+use crate::piece_box::PieceBox;
 use crate::{OceanTemperature, PortalPlacement, TerrainAdaptation};
 
 pub const TERRAIN_MARGIN: i32 = 12;
@@ -19,7 +20,7 @@ pub struct JigsawPiece {
     pub element: ElementId,
     pub position: IVec3,
     pub rotation: Rotation,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub projection: Projection,
     pub ground_level_delta: i32,
     pub junctions: Vec<Junction>,
@@ -27,7 +28,7 @@ pub struct JigsawPiece {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DesertPyramidPiece {
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Orientation,
     pub height_position: i32,
 }
@@ -41,7 +42,7 @@ impl DesertPyramidPiece {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JungleTemplePiece {
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Orientation,
     pub height_position: i32,
 }
@@ -55,7 +56,7 @@ impl JungleTemplePiece {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwampHutPiece {
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Orientation,
     pub height_position: i32,
 }
@@ -69,7 +70,7 @@ impl SwampHutPiece {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuriedTreasurePiece {
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
 }
 
 impl BuriedTreasurePiece {
@@ -98,7 +99,7 @@ pub enum FortressKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MineshaftKind {
     Room {
-        entrances: Vec<BoundingBox>,
+        entrances: Vec<PieceBox>,
     },
     Corridor {
         has_rails: bool,
@@ -115,7 +116,7 @@ pub enum MineshaftKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MineshaftPiece {
     pub kind: MineshaftKind,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub direction: Option<Orientation>,
     pub gen_depth: i32,
 }
@@ -132,7 +133,7 @@ impl MineshaftPiece {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FortressPiece {
     pub kind: FortressKind,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Orientation,
     pub gen_depth: i32,
 }
@@ -143,7 +144,7 @@ pub struct ShipwreckPiece {
     pub position: IVec3,
     pub rotation: Rotation,
     pub is_beached: bool,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub height: i32,
 }
 
@@ -161,7 +162,7 @@ pub struct OceanRuinPiece {
     pub template: TemplateId,
     pub position: IVec3,
     pub rotation: Rotation,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub integrity: f32,
     pub biome_temp: OceanTemperature,
     pub large: bool,
@@ -178,7 +179,7 @@ pub struct RuinedPortalPiece {
     pub position: IVec3,
     pub rotation: Rotation,
     pub mirror: Mirror,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub placement: PortalPlacement,
     pub properties: PortalProperties,
 }
@@ -259,12 +260,12 @@ pub enum MonumentRoomKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonumentChild {
     pub kind: MonumentRoomKind,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OceanMonumentPiece {
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Orientation,
     pub rooms: Vec<MonumentRoom>,
     pub children: Vec<MonumentChild>,
@@ -282,7 +283,7 @@ pub struct IglooPiece {
     pub template: IglooTemplate,
     pub position: IVec3,
     pub rotation: Rotation,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub height: i32,
 }
 
@@ -297,7 +298,7 @@ pub struct NetherFossilPiece {
     pub template: TemplateId,
     pub position: IVec3,
     pub rotation: Rotation,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -306,7 +307,7 @@ pub struct EndCityPiece {
     pub position: IVec3,
     pub rotation: Rotation,
     pub overwrite: bool,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub gen_depth: i32,
 }
 
@@ -347,7 +348,7 @@ pub enum StrongholdKind {
 pub struct StrongholdPiece {
     pub kind: StrongholdKind,
     pub entry_door: SmallDoor,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
     pub orientation: Orientation,
     pub gen_depth: i32,
 }
@@ -358,7 +359,7 @@ pub struct WoodlandMansionPiece {
     pub position: IVec3,
     pub rotation: Rotation,
     pub mirror: Mirror,
-    pub bounds: BoundingBox,
+    pub bounds: PieceBox,
 }
 
 impl WoodlandMansionPiece {
@@ -386,7 +387,7 @@ pub enum Piece {
 }
 
 impl Piece {
-    pub fn bounds(&self) -> BoundingBox {
+    pub fn bounds(&self) -> PieceBox {
         match self {
             Piece::Jigsaw(piece) => piece.bounds,
             Piece::DesertPyramid(piece) => piece.bounds,
@@ -474,7 +475,7 @@ impl Start {
         structure: StructureId,
         pieces: Vec<Piece>,
     ) -> Option<Self> {
-        let union = union_of(&pieces)?;
+        let union = union_of(&pieces)?.block_box();
         let bounds = if frozen.structure(structure)?.adaptation == TerrainAdaptation::None {
             union
         } else {
@@ -532,7 +533,7 @@ impl IglooTemplate {
 }
 
 impl Boxed for Piece {
-    fn bounds(&self) -> BoundingBox {
+    fn bounds(&self) -> PieceBox {
         Piece::bounds(self)
     }
 
@@ -542,7 +543,7 @@ impl Boxed for Piece {
 }
 
 impl Boxed for FortressPiece {
-    fn bounds(&self) -> BoundingBox {
+    fn bounds(&self) -> PieceBox {
         self.bounds
     }
 
@@ -552,7 +553,7 @@ impl Boxed for FortressPiece {
 }
 
 impl Boxed for StrongholdPiece {
-    fn bounds(&self) -> BoundingBox {
+    fn bounds(&self) -> PieceBox {
         self.bounds
     }
 
@@ -562,7 +563,7 @@ impl Boxed for StrongholdPiece {
 }
 
 impl Boxed for MineshaftPiece {
-    fn bounds(&self) -> BoundingBox {
+    fn bounds(&self) -> PieceBox {
         self.bounds
     }
 

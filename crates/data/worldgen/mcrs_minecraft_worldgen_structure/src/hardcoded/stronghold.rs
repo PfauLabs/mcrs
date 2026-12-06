@@ -1,5 +1,5 @@
+use crate::piece_box::PieceBox;
 use glam::IVec3;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
@@ -335,7 +335,10 @@ impl Layout {
             return None;
         }
         for length in (1..=2).rev() {
-            if collision.intersects(orient_box_at(direction, foot, offset, 5, 5, length)) {
+            if collision
+                .block_box()
+                .intersects(orient_box_at(direction, foot, offset, 5, 5, length).block_box())
+            {
                 continue;
             }
             let bounds = orient_box_at(direction, foot, offset, 5, 5, length + 1);
@@ -383,7 +386,7 @@ impl Layout {
         };
         let [offset_x, offset_y] = offset;
         let offset = IVec3::new(offset_x, offset_y, 0);
-        let ok = |bounds: BoundingBox| {
+        let ok = |bounds: PieceBox| {
             bounds.min.y > LOWEST_Y && find_collision(&self.pieces, bounds).is_none()
         };
         let [width, height, depth_z] = size;
@@ -416,7 +419,7 @@ impl Layout {
                 right_high: rng.next_i32_bound(3) > 0,
             },
             Library { .. } => Library {
-                tall: bounds.y_span() > 6,
+                tall: bounds.height() > 6,
             },
             other => other,
         };

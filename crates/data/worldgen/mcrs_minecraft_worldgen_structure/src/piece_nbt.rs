@@ -6,8 +6,8 @@ use mcrs_minecraft_structure_piece::piece::{
 };
 use std::fmt;
 
+use crate::piece_box::PieceBox;
 use glam::IVec3;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_voxel::ColumnPos;
 use serde::de::DeserializeSeed;
@@ -321,7 +321,7 @@ const NORTH_ORIENTATION: i32 = 2;
 
 const NO_ORIENTATION: i32 = -1;
 
-fn box_array(bounds: BoundingBox) -> [i32; 6] {
+fn box_array(bounds: PieceBox) -> [i32; 6] {
     [
         bounds.min.x,
         bounds.min.y,
@@ -332,8 +332,8 @@ fn box_array(bounds: BoundingBox) -> [i32; 6] {
     ]
 }
 
-fn box_of(array: [i32; 6]) -> BoundingBox {
-    BoundingBox {
+fn box_of(array: [i32; 6]) -> PieceBox {
+    PieceBox {
         min: IVec3::new(array[0], array[1], array[2]).into(),
         max: IVec3::new(array[3], array[4], array[5]).into(),
     }

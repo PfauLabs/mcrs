@@ -1,3 +1,4 @@
+use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::{BoundingBox, Direction};
@@ -376,13 +377,7 @@ impl Fitter {
     }
 }
 
-fn room_box(
-    orientation: Orientation,
-    index: i32,
-    width: i32,
-    height: i32,
-    depth: i32,
-) -> BoundingBox {
+fn room_box(orientation: Orientation, index: i32, width: i32, height: i32, depth: i32) -> PieceBox {
     let x = index % 5;
     let z = index / 5 % 5;
     let y = index / 25;
@@ -457,10 +452,10 @@ fn building(
         })
         .collect::<Option<_>>()?;
     let corner = |a: [i32; 3], b: [i32; 3]| {
-        BoundingBox::from_corners(
+        PieceBox::new(BoundingBox::from_corners(
             world_pos(Some(orientation), bounds, a.into()),
             world_pos(Some(orientation), bounds, b.into()),
-        )
+        ))
     };
     let wing_random = rng.next_i32();
     for (kind, bounds) in [

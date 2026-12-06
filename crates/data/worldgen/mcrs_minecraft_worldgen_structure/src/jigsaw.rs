@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 
 use crate::JigsawConfig;
 use crate::PoolAlias;
+use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_entity::{EMPTY_LABEL, Joint};
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
@@ -30,9 +31,9 @@ struct FreeSpace {
 }
 
 impl FreeSpace {
-    fn fits(&self, candidate: &BoundingBox) -> bool {
-        self.bounds.contains(*candidate)
-            && !self.holes.iter().any(|hole| hole.intersects(*candidate))
+    fn fits(&self, candidate: &PieceBox) -> bool {
+        let candidate = candidate.block_box();
+        self.bounds.contains(candidate) && !self.holes.iter().any(|hole| hole.intersects(candidate))
     }
 }
 
@@ -121,7 +122,7 @@ pub fn layout(
         pieces: vec![centre_piece],
         spaces: vec![FreeSpace {
             bounds,
-            holes: vec![centre.bounds],
+            holes: vec![centre.bounds.block_box()],
         }],
         queue: PriorityQueue::default(),
     };
@@ -167,13 +168,16 @@ impl<W: SiteWorld> Assembly<'_, W> {
         let Some(hack_box) = element_bounds(self.frozen, candidate, IVec3::ZERO, rotation) else {
             return 0;
         };
-        if hack_box.y_span() > EXPANSION_HACK_MAX_HEIGHT {
+        if hack_box.height() > EXPANSION_HACK_MAX_HEIGHT {
             return 0;
         }
         jigsaws
             .iter()
             .map(|jigsaw| {
-                if !hack_box.is_inside((jigsaw.pos + jigsaw.front.normal()).into()) {
+                if !hack_box
+                    .block_box()
+                    .is_inside((jigsaw.pos + jigsaw.front.normal()).into())
+                {
                     return 0;
                 }
                 let Some(pool) = self
@@ -246,10 +250,13 @@ impl<W: SiteWorld> Assembly<'_, W> {
             if !pool_is_usable(fallback) {
                 continue;
             }
-            let children_space = if source_bounds.is_inside(target_jigsaw_pos.into()) {
+            let children_space = if source_bounds
+                .block_box()
+                .is_inside(target_jigsaw_pos.into())
+            {
                 *interior.get_or_insert_with(|| {
                     self.spaces.push(FreeSpace {
-                        bounds: source_bounds,
+                        bounds: source_bounds.block_box(),
                         holes: Vec::new(),
                     });
                     self.spaces.len() - 1
@@ -310,11 +317,7 @@ impl<W: SiteWorld> Assembly<'_, W> {
                         if expand_to > 0 {
                             let new_size =
                                 (expand_to + 1).max(target_bounds.max.y - target_bounds.min.y);
-                            target_bounds = target_bounds.encapsulating(BlockPos::new(
-                                target_bounds.min.x,
-                                target_bounds.min.y + new_size,
-                                target_bounds.min.z,
-                            ));
+                            target_bounds = target_bounds.with_height(new_size + 1);
                         }
                         let Some(free) = self.spaces.get_mut(children_space) else {
                             continue;
@@ -322,7 +325,7 @@ impl<W: SiteWorld> Assembly<'_, W> {
                         if !free.fits(&target_bounds) {
                             continue;
                         }
-                        free.holes.push(target_bounds);
+                        free.holes.push(target_bounds.block_box());
 
                         let target_ground_level_delta = if target_rigid {
                             source_ground_level_delta - delta_y
@@ -595,20 +598,22 @@ pub fn element_bounds(
     element: ElementId,
     position: IVec3,
     rotation: Rotation,
-) -> Option<BoundingBox> {
+) -> Option<PieceBox> {
     match frozen.element(element)? {
-        FrozenElement::Single { template, .. } => Some(bounding_box(
+        FrozenElement::Single { template, .. } => Some(PieceBox::new(bounding_box(
             frozen.manifest(*template)?.size,
             position,
             rotation,
             Mirror::None,
             IVec3::ZERO,
-        )),
+        ))),
         FrozenElement::List { elements, .. } => elements
             .iter()
             .filter_map(|inner| element_bounds(frozen, *inner, position, rotation))
-            .reduce(BoundingBox::union),
-        FrozenElement::Feature { .. } => Some(BoundingBox::point(position.into())),
+            .map(PieceBox::block_box)
+            .reduce(BoundingBox::union)
+            .map(PieceBox::new),
+        FrozenElement::Feature { .. } => Some(PieceBox::new(BoundingBox::point(position.into()))),
         FrozenElement::Empty => None,
     }
 }
@@ -624,16 +629,20 @@ mod tests {
         }
     }
 
+    fn piece(min: [i32; 3], max: [i32; 3]) -> PieceBox {
+        PieceBox::new(cube(min, max))
+    }
+
     #[test]
     fn a_candidate_touching_a_hole_on_one_face_is_rejected_and_one_block_over_fits() {
         let space = FreeSpace {
             bounds: cube([-50, 0, -50], [50, 100, 50]),
             holes: vec![cube([0, 0, 0], [9, 9, 9])],
         };
-        assert!(!space.fits(&cube([9, 0, 0], [18, 9, 9])));
-        assert!(space.fits(&cube([10, 0, 0], [19, 9, 9])));
-        assert!(!space.fits(&cube([-9, -3, -9], [0, 0, 0])));
-        assert!(space.fits(&cube([-9, 1, -9], [-1, 5, -1])));
+        assert!(!space.fits(&piece([9, 0, 0], [18, 9, 9])));
+        assert!(space.fits(&piece([10, 0, 0], [19, 9, 9])));
+        assert!(!space.fits(&piece([-9, -3, -9], [0, 0, 0])));
+        assert!(space.fits(&piece([-9, 1, -9], [-1, 5, -1])));
     }
 
     #[test]
@@ -642,9 +651,9 @@ mod tests {
             bounds: cube([0, 0, 0], [15, 15, 15]),
             holes: Vec::new(),
         };
-        assert!(interior.fits(&cube([0, 0, 0], [15, 15, 15])));
-        assert!(!interior.fits(&cube([1, 1, 1], [16, 3, 3])));
-        assert!(!interior.fits(&cube([-1, 1, 1], [3, 3, 3])));
+        assert!(interior.fits(&piece([0, 0, 0], [15, 15, 15])));
+        assert!(!interior.fits(&piece([1, 1, 1], [16, 3, 3])));
+        assert!(!interior.fits(&piece([-1, 1, 1], [3, 3, 3])));
     }
 
     #[test]

@@ -9,6 +9,7 @@ use mcrs_minecraft_worldgen_feature::template::bounding_box;
 use crate::frozen::TemplateId;
 use crate::orient::random_rotation;
 use crate::piece::{NetherFossilPiece, Piece};
+use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
 pub const TEMPLATES: &[ResourceLocation<'static>] = &[
@@ -71,6 +72,12 @@ pub fn layout(
         template,
         position: site.position,
         rotation,
-        bounds: bounding_box(size, site.position, rotation, Mirror::None, IVec3::ZERO),
+        bounds: PieceBox::new(bounding_box(
+            size,
+            site.position,
+            rotation,
+            Mirror::None,
+            IVec3::ZERO,
+        )),
     })]
 }

@@ -91,6 +91,7 @@ use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
 use mcrs_minecraft_worldgen_feature_place::tree::decorator::TreeSink;
 use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, place_tree};
 use mcrs_minecraft_worldgen_feature_place::vines::place_vines;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_voxel::BlockPos;
 
 pub enum Generator {
@@ -492,16 +493,22 @@ fn place_fossil<W: WorldGenVolume>(
     let target =
         zero_position_with_transform(low.with_y(target_y), Mirror::None, rotation, size_x, size_z);
     let world = region.world();
-    let empty_corners = bounding_box(fossil.size, target, rotation, Mirror::None, IVec3::ZERO)
-        .corners()
-        .into_iter()
-        .filter(|&corner| {
-            let state = region.get(corner).0 as usize;
-            world.air_states.contains(state)
-                || world.lava_states.contains(state)
-                || world.water_states.contains(state)
-        })
-        .count();
+    let empty_corners = PieceBox::new(bounding_box(
+        fossil.size,
+        target,
+        rotation,
+        Mirror::None,
+        IVec3::ZERO,
+    ))
+    .corners()
+    .into_iter()
+    .filter(|&corner| {
+        let state = region.get(corner).0 as usize;
+        world.air_states.contains(state)
+            || world.lava_states.contains(state)
+            || world.water_states.contains(state)
+    })
+    .count();
     if empty_corners > config.max_empty_corners {
         return false;
     }

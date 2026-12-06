@@ -8,6 +8,7 @@ use mcrs_minecraft_worldgen_feature::template::{bounding_box, transform};
 use super::lowest_corner_site;
 use crate::frozen::FrozenStructures;
 use crate::piece::{EndCityPiece, Piece};
+use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
 const BASE_FLOOR: ResourceLocation<'static> = rl!("minecraft:end_city/base_floor");
@@ -154,7 +155,13 @@ impl City<'_> {
             position,
             rotation,
             overwrite,
-            bounds: bounding_box(size, position, rotation, Mirror::None, IVec3::ZERO),
+            bounds: PieceBox::new(bounding_box(
+                size,
+                position,
+                rotation,
+                Mirror::None,
+                IVec3::ZERO,
+            )),
             gen_depth: 0,
         })
     }
@@ -191,7 +198,12 @@ impl City<'_> {
         let collision = children.iter().any(|child| {
             pieces
                 .iter()
-                .find(|piece| piece.bounds.intersects(child.bounds))
+                .find(|piece| {
+                    piece
+                        .bounds
+                        .block_box()
+                        .intersects(child.bounds.block_box())
+                })
                 .is_some_and(|hit| hit.gen_depth != parent.gen_depth)
         });
         if collision {

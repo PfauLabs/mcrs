@@ -1,3 +1,4 @@
+use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_core::BoundingBox;
@@ -22,6 +23,6 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> 
         ctx.chunk.min_block(0).z + BuriedTreasurePiece::CHUNK_OFFSET,
     );
     vec![Piece::BuriedTreasure(BuriedTreasurePiece {
-        bounds: BoundingBox::point(offset),
+        bounds: PieceBox::new(BoundingBox::point(offset)),
     })]
 }

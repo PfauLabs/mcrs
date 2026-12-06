@@ -1,6 +1,7 @@
+use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-use mcrs_minecraft_core::{BoundingBox, Mirror, Rotation};
+use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
@@ -74,7 +75,7 @@ pub fn site(
     };
     let base = IVec3::new(ctx.chunk.min_block(0).x, 0, ctx.chunk.min_block(0).z);
     let bounds = template_bounds(ctx, template, base, rotation, mirror)?;
-    let centre = bounds.center();
+    let centre = bounds.block_box().center();
     let surface_y = ctx
         .world
         .free_height(centre.x, centre.z, heightmap(chosen.placement))
@@ -155,11 +156,13 @@ fn template_bounds(
     position: IVec3,
     rotation: Rotation,
     mirror: Mirror,
-) -> Option<BoundingBox> {
+) -> Option<PieceBox> {
     let size = ctx.frozen.manifest(template)?.size;
     let [size_x, _, size_z] = size;
     let pivot = IVec3::new(i32::from(size_x) / 2, 0, i32::from(size_z) / 2);
-    Some(bounding_box(size, position, rotation, mirror, pivot))
+    Some(PieceBox::new(bounding_box(
+        size, position, rotation, mirror, pivot,
+    )))
 }
 
 fn sample(rng: &mut LegacyRandom, limit: f32) -> bool {

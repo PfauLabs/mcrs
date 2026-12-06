@@ -1,5 +1,5 @@
+use crate::piece_box::PieceBox;
 use glam::IVec3;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 
@@ -362,6 +362,6 @@ impl Layout {
     }
 }
 
-fn ok_box(bounds: BoundingBox) -> bool {
+fn ok_box(bounds: PieceBox) -> bool {
     bounds.min.y > LOWEST_Y
 }

@@ -187,7 +187,7 @@ pub fn paint_ocean_monument<W: WorldGenVolume>(
     };
     building(&mut r);
     for child in &piece.children {
-        if !child.bounds.intersects(clip) {
+        if !child.bounds.block_box().intersects(clip) {
             continue;
         }
         let mut r = Room {

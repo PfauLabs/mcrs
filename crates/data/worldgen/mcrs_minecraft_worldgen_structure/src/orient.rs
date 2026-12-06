@@ -1,5 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_core::{BoundingBox, Mirror, Rotation};
+
+use crate::piece_box::PieceBox;
 use mcrs_minecraft_random::Random;
 use mcrs_voxel::BlockPos;
 
@@ -13,7 +15,7 @@ pub fn random_rotation<R: Random>(rng: &mut R) -> Rotation {
 }
 
 pub trait Boxed {
-    fn bounds(&self) -> BoundingBox;
+    fn bounds(&self) -> PieceBox;
     fn move_by(&mut self, delta: IVec3);
 }
 
@@ -74,12 +76,12 @@ pub fn orient_box(
     width: i32,
     height: i32,
     depth: i32,
-) -> BoundingBox {
+) -> PieceBox {
     let (span_x, span_z) = match orientation {
         Orientation::North | Orientation::South => (width, depth),
         Orientation::West | Orientation::East => (depth, width),
     };
-    BoundingBox {
+    PieceBox {
         min: origin.into(),
         max: (origin + IVec3::new(span_x - 1, height - 1, span_z - 1)).into(),
     }
@@ -92,7 +94,7 @@ pub fn orient_box_at(
     width: i32,
     height: i32,
     depth: i32,
-) -> BoundingBox {
+) -> PieceBox {
     let IVec3 { x, y, z } = foot;
     let IVec3 {
         x: dx,
@@ -105,13 +107,13 @@ pub fn orient_box_at(
         Orientation::West => (x - depth + 1 + dz, z + dx, x + dz, z + width - 1 + dx),
         Orientation::East => (x + dz, z + dx, x + depth - 1 + dz, z + width - 1 + dx),
     };
-    BoundingBox {
+    PieceBox {
         min: BlockPos::new(min_x, y + dy, min_z),
         max: BlockPos::new(max_x, y + height - 1 + dy, max_z),
     }
 }
 
-pub fn world_pos(orientation: Option<Orientation>, bounds: BoundingBox, local: IVec3) -> BlockPos {
+pub fn world_pos(orientation: Option<Orientation>, bounds: PieceBox, local: IVec3) -> BlockPos {
     let Some(orientation) = orientation else {
         return local.into();
     };
@@ -126,8 +128,12 @@ pub fn world_pos(orientation: Option<Orientation>, bounds: BoundingBox, local: I
     BlockPos::new(world_x, y + min.y, world_z)
 }
 
-pub(crate) fn union_of<P: Boxed>(pieces: &[P]) -> Option<BoundingBox> {
-    pieces.iter().map(Boxed::bounds).reduce(BoundingBox::union)
+pub(crate) fn union_of<P: Boxed>(pieces: &[P]) -> Option<PieceBox> {
+    pieces
+        .iter()
+        .map(|piece| piece.bounds().block_box())
+        .reduce(BoundingBox::union)
+        .map(PieceBox::new)
 }
 
 pub fn offset_vertically<P: Boxed>(pieces: &mut [P], dy: i32) {
@@ -147,7 +153,7 @@ pub fn move_below_sea_level<P: Boxed, R: Random>(
     let Some(bounds) = union_of(pieces) else {
         return 0;
     };
-    let mut top = bounds.y_span() + min_y + 1;
+    let mut top = bounds.height() + min_y + 1;
     if top < max_y {
         top += rng.next_i32_bound(max_y - top);
     }
@@ -165,7 +171,7 @@ pub fn move_inside_heights<P: Boxed, R: Random>(
     let Some(bounds) = union_of(pieces) else {
         return;
     };
-    let span = highest_allowed - lowest_allowed + 1 - bounds.y_span();
+    let span = highest_allowed - lowest_allowed + 1 - bounds.height();
     let bottom = if span > 1 {
         lowest_allowed + rng.next_i32_bound(span)
     } else {
@@ -174,8 +180,10 @@ pub fn move_inside_heights<P: Boxed, R: Random>(
     offset_vertically(pieces, bottom - bounds.min.y);
 }
 
-pub fn find_collision<P: Boxed>(pieces: &[P], probe: BoundingBox) -> Option<&P> {
-    pieces.iter().find(|piece| piece.bounds().intersects(probe))
+pub fn find_collision<P: Boxed>(pieces: &[P], probe: PieceBox) -> Option<&P> {
+    pieces
+        .iter()
+        .find(|piece| piece.bounds().block_box().intersects(probe.block_box()))
 }
 
 #[cfg(test)]
@@ -183,8 +191,8 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random::legacy::LegacyRandom;
 
-    fn bounds(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
-        BoundingBox {
+    fn bounds(min: [i32; 3], max: [i32; 3]) -> PieceBox {
+        PieceBox {
             min: min.into(),
             max: max.into(),
         }

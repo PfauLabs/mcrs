@@ -95,6 +95,7 @@ mod tests {
     use mcrs_minecraft_core::BoundingBox;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_worldgen_feature::placer::{BoxRegion, mask_of};
+    use mcrs_minecraft_worldgen_structure::PieceBox;
 
     const AIR: VoxelId = VoxelId(0);
     const STONE: VoxelId = VoxelId(1);
@@ -140,7 +141,7 @@ mod tests {
         let mut canvas = PieceCanvas {
             volume: &mut region,
             spawns: &mut spawns,
-            bounds: BoundingBox::point(BlockPos::new(9, 90, 9)),
+            bounds: PieceBox::new(BoundingBox::point(BlockPos::new(9, 90, 9))),
             orientation: None,
             clip: BoundingBox {
                 min: BlockPos::new(0, 1, 0),
@@ -175,7 +176,7 @@ mod tests {
         let mut canvas = PieceCanvas {
             volume: &mut region,
             spawns: &mut spawns,
-            bounds: BoundingBox::point(BlockPos::new(9, 90, 9)),
+            bounds: PieceBox::new(BoundingBox::point(BlockPos::new(9, 90, 9))),
             orientation: None,
             clip: BoundingBox {
                 min: BlockPos::new(0, 1, 0),

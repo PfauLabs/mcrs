@@ -508,7 +508,7 @@ impl StructureIndex {
             start.pieces.iter().map(move |piece| {
                 let beard_piece = match piece {
                     Piece::Jigsaw(piece) => BeardPiece {
-                        bounds: piece.bounds,
+                        bounds: piece.bounds.block_box(),
                         projection: piece.projection,
                         ground_level_delta: piece.ground_level_delta,
                         junctions: piece.junctions.iter().map(junction_point as JunctionMap),
@@ -528,7 +528,7 @@ impl StructureIndex {
                     | Piece::Stronghold(_)
                     | Piece::EndCity(_)
                     | Piece::WoodlandMansion(_) => BeardPiece {
-                        bounds: piece.bounds(),
+                        bounds: piece.bounds().block_box(),
                         projection: Projection::Rigid,
                         ground_level_delta: 0,
                         junctions: [].iter().map(junction_point as JunctionMap),

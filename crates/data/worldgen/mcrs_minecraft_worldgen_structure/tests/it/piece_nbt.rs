@@ -14,6 +14,7 @@ use mcrs_minecraft_structure_piece::piece::{Junction, SavedPiece, SmallDoor};
 use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_feature::template::Projection;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenElement, FrozenStructure, FrozenStructures, PoolId, StructureId,
     StructureKind, TemplateId,
@@ -98,7 +99,7 @@ fn piece(element: u32, projection: Projection) -> Piece {
         element: ElementId(element),
         position: IVec3::new(-17, 64, 1030),
         rotation: Rotation::Clockwise90,
-        bounds: BoundingBox {
+        bounds: PieceBox {
             min: BlockPos::new(-25, 63, 1030),
             max: BlockPos::new(-17, 90, 1041),
         },
@@ -207,7 +208,7 @@ fn cases() -> Vec<Case> {
             child_count: Some(12),
             ..case(
                 Piece::JungleTemple(JungleTemplePiece {
-                    bounds: BoundingBox {
+                    bounds: PieceBox {
                         min: BlockPos::new(-32, 64, 48),
                         max: BlockPos::new(-18, 73, 59),
                     },
@@ -231,7 +232,7 @@ fn cases() -> Vec<Case> {
             child_count: Some(4),
             ..case(
                 Piece::BuriedTreasure(BuriedTreasurePiece {
-                    bounds: BoundingBox::point(BlockPos::new(-23, 90, 41)),
+                    bounds: PieceBox::new(BoundingBox::point(BlockPos::new(-23, 90, 41))),
                 }),
                 &[
                     ("id", Str("minecraft:btp")),
@@ -248,7 +249,7 @@ fn cases() -> Vec<Case> {
                     template: IglooTemplate::Middle,
                     position: IVec3::new(-30, 84, 52),
                     rotation: Rotation::Counterclockwise90,
-                    bounds: BoundingBox {
+                    bounds: PieceBox {
                         min: BlockPos::new(-30, 84, 52),
                         max: BlockPos::new(-28, 86, 54),
                     },
@@ -275,7 +276,7 @@ fn cases() -> Vec<Case> {
         },
     ];
 
-    let fortress_bounds = BoundingBox {
+    let fortress_bounds = PieceBox {
         min: BlockPos::new(-94, 53, 146),
         max: BlockPos::new(-90, 62, 153),
     };
@@ -435,7 +436,7 @@ fn cases() -> Vec<Case> {
             Piece::Stronghold(StrongholdPiece {
                 kind,
                 entry_door,
-                bounds: BoundingBox {
+                bounds: PieceBox {
                     min: BlockPos::new(1234, 24, -80),
                     max: BlockPos::new(1238, 28, -74),
                 },
@@ -546,15 +547,15 @@ fn pieces_round_trip_through_nbt_as_the_reference_writes_them() {
     }
 }
 
-fn mineshaft_bounds() -> BoundingBox {
-    BoundingBox {
+fn mineshaft_bounds() -> PieceBox {
+    PieceBox {
         min: BlockPos::new(18, 25, -40),
         max: BlockPos::new(29, 33, -30),
     }
 }
 
-fn mineshaft_entrance() -> BoundingBox {
-    BoundingBox {
+fn mineshaft_entrance() -> PieceBox {
+    PieceBox {
         min: BlockPos::new(20, 26, -40),
         max: BlockPos::new(22, 28, -39),
     }
@@ -567,7 +568,7 @@ fn the_monument_building_round_trips_with_its_room_graph() {
         frozen: &frozen,
         structure: StructureId(0),
     };
-    let bounds = BoundingBox {
+    let bounds = PieceBox {
         min: BlockPos::new(-29, 39, -29),
         max: BlockPos::new(28, 61, 28),
     };
@@ -584,7 +585,7 @@ fn the_monument_building_round_trips_with_its_room_graph() {
                 room: 0,
                 main_design: 2,
             },
-            bounds: BoundingBox::point(BlockPos::new(-20, 39, -7)),
+            bounds: PieceBox::new(BoundingBox::point(BlockPos::new(-20, 39, -7))),
         }],
     });
     let tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
@@ -609,7 +610,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
         structure: StructureId(0),
     };
     let piece = Piece::OceanMonument(OceanMonumentPiece {
-        bounds: BoundingBox::point(BlockPos::new(1, 2, 3)),
+        bounds: PieceBox::new(BoundingBox::point(BlockPos::new(1, 2, 3))),
         orientation: Orientation::North,
         rooms: vec![MonumentRoom {
             index: 10,
@@ -618,7 +619,7 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
         }],
         children: vec![MonumentChild {
             kind: MonumentRoomKind::Penthouse,
-            bounds: BoundingBox::point(BlockPos::new(1, 2, 3)),
+            bounds: PieceBox::new(BoundingBox::point(BlockPos::new(1, 2, 3))),
         }],
     });
     let mut tag = to_nbt_compound(&context.nbt(&piece)).unwrap();

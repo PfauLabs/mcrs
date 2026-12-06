@@ -10,6 +10,7 @@ use mcrs_minecraft_worldgen_feature::template::{
 use super::lowest_corner_site;
 use crate::frozen::FrozenStructures;
 use crate::piece::{Piece, WoodlandMansionPiece};
+use crate::piece_box::PieceBox;
 use crate::site::{Context, Site, SiteWorld, Stub};
 
 macro_rules! mansion {
@@ -673,7 +674,7 @@ impl Placer<'_> {
                 position,
                 rotation,
                 mirror,
-                bounds: bounding_box(size, position, rotation, mirror, IVec3::ZERO),
+                bounds: PieceBox::new(bounding_box(size, position, rotation, mirror, IVec3::ZERO)),
             }));
     }
 

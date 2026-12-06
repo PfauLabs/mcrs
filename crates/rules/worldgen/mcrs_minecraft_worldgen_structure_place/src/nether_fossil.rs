@@ -9,6 +9,7 @@ use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_feature_place::template::{CompiledChain, rotate_state};
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
 use mcrs_voxel::BlockPos;
@@ -56,7 +57,7 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
     if template.palettes.is_empty() {
         return;
     }
-    let clip = clip.union(piece.bounds);
+    let clip = clip.union(piece.bounds.block_box());
     place_positional(
         template,
         piece.position,
@@ -78,10 +79,10 @@ pub fn paint_nether_fossil<W: WorldGenVolume>(
 fn place_dried_ghast<W: WorldGenVolume>(
     b: &NetherFossilBlocks,
     volume: &mut W,
-    fossil: BoundingBox,
+    fossil: PieceBox,
     clip: BoundingBox,
 ) {
-    let mut rng = LegacyRandom::new(b.world_seed as u64).fork_at(*fossil.center());
+    let mut rng = LegacyRandom::new(b.world_seed as u64).fork_at(*fossil.block_box().center());
     if rng.next_f32() >= 0.5 {
         return;
     }
@@ -108,7 +109,7 @@ mod tests {
     const STONE: VoxelId = VoxelId(1);
     const GHAST: VoxelId = VoxelId(2);
 
-    const FOSSIL: BoundingBox = BoundingBox {
+    const FOSSIL: PieceBox = PieceBox {
         min: BlockPos::new(10, 12, 10),
         max: BlockPos::new(16, 16, 14),
     };
@@ -130,7 +131,7 @@ mod tests {
 
     fn coin_passes(world_seed: i64) -> bool {
         LegacyRandom::new(world_seed as u64)
-            .fork_at(*FOSSIL.center())
+            .fork_at(*FOSSIL.block_box().center())
             .next_f32()
             < 0.5
     }
@@ -139,7 +140,7 @@ mod tests {
     fn the_dried_ghast_lands_on_the_fossil_floor_when_its_cell_is_air() {
         let passing = (0..).find(|&seed| coin_passes(seed)).unwrap();
         let failing = (0..).find(|&seed| !coin_passes(seed)).unwrap();
-        let everything = FOSSIL.inflated(16);
+        let everything = FOSSIL.block_box().inflated(16);
 
         let mut region = floored(11);
         place_dried_ghast(&blocks(passing), &mut region, FOSSIL, everything);
@@ -148,7 +149,7 @@ mod tests {
         };
         assert_eq!(state, GHAST);
         assert_eq!(pos.y, FOSSIL.min.y);
-        assert!(FOSSIL.is_inside(pos));
+        assert!(FOSSIL.block_box().is_inside(pos));
 
         let mut region = floored(11);
         place_dried_ghast(&blocks(failing), &mut region, FOSSIL, everything);

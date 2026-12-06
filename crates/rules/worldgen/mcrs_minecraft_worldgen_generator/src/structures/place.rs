@@ -13,6 +13,7 @@ use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};
 use crate::generator::{Run, decoration_seed};
 use crate::structures::index::StructureIndex;
+use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenStructure, FrozenStructures, StructureKind,
 };
@@ -95,7 +96,7 @@ fn desert_pyramid_sink(
     piece: &DesertPyramidPiece,
     structure: &FrozenStructure,
 ) -> i32 {
-    let BoundingBox { min, max } = piece.bounds;
+    let PieceBox { min, max } = piece.bounds;
     let host = (min.x >> 4..=max.x >> 4)
         .flat_map(|x| (min.z >> 4..=max.z >> 4).map(move |z| ColumnPos::new(x, z)))
         .min_by(|a, b| decorates_first(*a, *b))
@@ -106,7 +107,7 @@ fn desert_pyramid_sink(
     WorldgenRandom::new(seed as u64).next_i32_bound(3)
 }
 
-fn sunk_bounds(piece: &DesertPyramidPiece, sink: i32) -> BoundingBox {
+fn sunk_bounds(piece: &DesertPyramidPiece, sink: i32) -> PieceBox {
     piece.bounds.moved(IVec3::new(
         0,
         piece.height_position - sink - piece.bounds.min.y,
@@ -137,10 +138,10 @@ pub fn place_start<W: WorldGenVolume>(
 ) {
     let structure = &frozen.structures[usize::from(start.structure.0)];
     let first = start.pieces[0].bounds();
-    let centre = first.center();
+    let centre = first.block_box().center();
     let reference = IVec3::new(centre.x, first.min.y, centre.z);
     for piece in &start.pieces {
-        if !piece.bounds().intersects(clip) {
+        if !piece.bounds().block_box().intersects(clip) {
             continue;
         }
         match piece {
@@ -435,7 +436,7 @@ pub fn place_start<W: WorldGenVolume>(
             }
         }
         Some(CompiledStructure::WoodlandMansion(blocks)) => {
-            let piece_bounds: Vec<BoundingBox> = start.pieces.iter().map(Piece::bounds).collect();
+            let piece_bounds: Vec<PieceBox> = start.pieces.iter().map(Piece::bounds).collect();
             after_place::woodland_mansion(blocks, region, clip, &piece_bounds);
         }
         _ => {}

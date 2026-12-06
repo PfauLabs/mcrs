@@ -27,24 +27,10 @@ impl BoundingBox {
         }
     }
 
-    pub fn moved(self, delta: IVec3) -> Self {
-        Self {
-            min: (*self.min + delta).into(),
-            max: (*self.max + delta).into(),
-        }
-    }
-
     pub fn inflated(self, amount: i32) -> Self {
         Self {
             min: (*self.min - IVec3::splat(amount)).into(),
             max: (*self.max + IVec3::splat(amount)).into(),
-        }
-    }
-
-    pub fn encapsulating(self, pos: BlockPos) -> Self {
-        Self {
-            min: self.min.min(*pos).into(),
-            max: self.max.max(*pos).into(),
         }
     }
 
@@ -69,10 +55,6 @@ impl BoundingBox {
 
     pub fn center(&self) -> BlockPos {
         (*self.min + (*self.max - *self.min + IVec3::ONE) / 2).into()
-    }
-
-    pub fn y_span(&self) -> i32 {
-        self.max.y - self.min.y + 1
     }
 
     pub fn cells(self) -> u64 {
