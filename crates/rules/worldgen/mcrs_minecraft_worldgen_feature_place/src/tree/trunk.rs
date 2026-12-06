@@ -17,7 +17,7 @@ use super::provider::StateProvider;
 pub use mcrs_minecraft_core::Axis;
 use mcrs_voxel::BlockPos;
 
-pub fn dist_manhattan(a: IVec3, b: IVec3) -> i32 {
+pub(crate) fn dist_manhattan(a: IVec3, b: IVec3) -> i32 {
     (a - b).abs().element_sum()
 }
 
