@@ -1,6 +1,6 @@
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_text::color::RgbColor;
+use mcrs_minecraft_text::RgbColor;
 use mcrs_minecraft_text::{Color, GlyphFont};
 use mcrs_minecraft_text_flatten::{Projection, UnitBudget, flatten};
 

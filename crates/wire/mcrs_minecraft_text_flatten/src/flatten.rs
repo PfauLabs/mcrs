@@ -1,5 +1,5 @@
 use mcrs_minecraft_lang::{Piece, template_pieces, write_primitive_text};
-use mcrs_minecraft_text::color::NamedColor;
+use mcrs_minecraft_text::NamedColor;
 use mcrs_minecraft_text::{
     Color, GlyphFont, ResolvedStyle, Style, Text, TextContent, TextTypes, TranslateArg,
 };

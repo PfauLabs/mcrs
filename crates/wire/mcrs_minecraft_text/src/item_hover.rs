@@ -2,7 +2,7 @@ use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::{Deserialize, Serialize};
 
-use crate::{DialogRef, TextSerde, TextTypes};
+use crate::{TextSerde, TextTypes};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ItemHover {
@@ -26,4 +26,11 @@ const fn one() -> i32 {
 
 fn is_one(count: &i32) -> bool {
     *count == 1
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum DialogRef {
+    Reference(ResourceLocationBuf),
+    Inline(NbtCompound),
 }

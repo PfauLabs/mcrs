@@ -1,9 +1,9 @@
-use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
-use mcrs_minecraft_wire::wire_as_named;
 use std::borrow::Cow;
 
 use mcrs_minecraft_core::codec::int_value;
 use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_resource::{Namer, Resolve, ResolveError, Resolver, ResourceLocationBuf};
+use mcrs_minecraft_wire::wire_as_named;
 use serde::{Deserialize, Deserializer, Serialize, de};
 
 use crate::tagged_compound::{tagged_compound, variant};
@@ -355,3 +355,7 @@ where
 }
 
 wire_as_named!(impl<I: TextTypes> ClickEvent<I>);
+
+pub const fn is_allowed_chat_character(c: char) -> bool {
+    !matches!(c, '\0'..='\u{1f}' | '\u{7f}' | '§')
+}

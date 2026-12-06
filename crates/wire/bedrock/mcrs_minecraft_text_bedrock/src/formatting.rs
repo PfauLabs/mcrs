@@ -1,4 +1,4 @@
-use mcrs_minecraft_text::color::NamedColor;
+use mcrs_minecraft_text::NamedColor;
 use mcrs_minecraft_text::{Color, ResolvedStyle, TextTypes};
 
 use crate::BedrockDrops;
