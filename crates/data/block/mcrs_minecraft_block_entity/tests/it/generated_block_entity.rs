@@ -8,8 +8,10 @@ use mcrs_minecraft_nbt::{from_tag, to_nbt_compound};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_voxel::BlockPos;
 
-use crate::generated_block_entity::fresh_listener;
-use crate::*;
+use mcrs_minecraft_block_entity::{
+    BannerLayer, BeeOccupant, ContainerData, EndGatewayData, FurnaceData, GeneratedBlockEntity,
+    HopperData, Joint, SavedItem, SignText, Text, Uuid, VaultConfig,
+};
 
 const POS: BlockPos = BlockPos::new(1, -2, 3);
 
@@ -628,4 +630,13 @@ fn a_sign_drops_filtered_messages_equal_to_its_messages() {
     };
     assert_eq!(front_text, sign_text("kept"));
     assert_eq!(back_text, back);
+}
+
+fn fresh_listener() -> NbtCompound {
+    let mut selector = NbtCompound::new();
+    selector.put_long("tick", -1);
+    let mut listener = NbtCompound::new();
+    listener.put_component("selector", selector);
+    listener.put_int("event_delay", 0);
+    listener
 }

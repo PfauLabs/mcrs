@@ -4,8 +4,6 @@ mod container_data;
 mod end_gateway_data;
 mod furnace_data;
 mod generated_block_entity;
-#[cfg(test)]
-mod generated_block_entity_tests;
 mod hopper_data;
 mod jigsaw;
 mod saved_item;
