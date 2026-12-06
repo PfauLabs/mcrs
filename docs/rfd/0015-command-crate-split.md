@@ -9,7 +9,7 @@ This RFD splits `mcrs_command` into three crates in layer 4 (`rules`): `mcrs_com
 type `Graph`. Read this RFD before you change the command graph, the string reader, the parser or
 a caller of `Graph`.
 
-Determinations 12 to 20 are proposed. They split the syntax crate into `mcrs_command_syntax`
+The maintainer determined points 12 to 20 on 2026-12-06. They split the syntax crate into `mcrs_command_syntax`
 and `mcrs_command_reader`. Section "Redesign of the syntax crate" holds that design.
 
 The maintainer approved the direction of the design. This includes the three crates, the
@@ -206,7 +206,7 @@ The maintainer decided these points.
 The maintainer approved the direction of determinations 1 to 11. The state is `discussion`
 because the review pass of RFD 1 has not run and the maintainer has not published the RFD.
 
-**Proposed determinations 12 to 20.** The maintainer has not decided them. They answer the
+**Determinations 12 to 20.** The maintainer decided them on 2026-12-06. They answer the
 finding on the syntax crate that section "Status" records. Section "Redesign of the syntax
 crate" gives the facts, the counts and the plan.
 
@@ -437,7 +437,7 @@ Step 2 reverses one part of commit `cf20f1f4f`, which made `check` a method of `
 
 ## Redesign of the syntax crate
 
-This section is proposed. It gives the reasons of determinations 12 to 20. The author read the
+This section gives the reasons of determinations 12 to 20. The author read the
 facts at commit `d327920ab`. No build and no test ran. `deslop-please` 0.2.0 ran once, on the
 tree of that commit. Each count "on paper" comes from `grep` and from the rules of the lint.
 
@@ -730,9 +730,11 @@ The finding on the syntax crate stays until step 8. No baseline line is added fo
 1. Settled by determination 5: the meaning test compares a part against the parse crate.
 2. Settled by determination 7: the lint runs after the steps, and the result goes into this RFD.
 3. Settled by determination 6: `exec.rs` stays one file.
-4. Does the maintainer accept two narrow crates in place of one deep crate (determination 12)?
-5. Is `mcrs_command_reader` the name of the new crate? The section "Options not chosen" rejects
-   this name for the whole syntax crate. It now names the one abstraction of the crate.
+4. Settled by determination 12: the maintainer accepts two narrow crates in place of one deep
+   crate.
+5. Settled by determination 13: the new crate has the name `mcrs_command_reader`. The section
+   "Options not chosen" rejects this name for the whole syntax crate. It now names the one
+   abstraction of the crate.
 6. `select.rs` gets a private copy of the one line of `recycle` (determination 17). Is that
    copy accepted, as the copy of `is_whitespace` is?
 7. The three questions to the author of the specification, in section "Parity plan of the list
@@ -957,7 +959,7 @@ Option 4 is the one option that changes what the crate hides. Options 1 and 2 sh
 of things, and they are correct with or without option 4.
 
 2026-12-06, fourth entry: the redesign of the syntax crate is written as determinations 12 to
-20. They are proposed. No code changed.
+20. No code changed.
 
 - `deslop-please mcrs_command_syntax --lang rust` at `d327920ab` reports the finding of the
   third entry: 41 of 58 functions shown, 12 things, 14 functions of `Reader`.
@@ -967,3 +969,12 @@ of things, and they are correct with or without option 4.
   suggestion buffer, and `is_whitespace` keeps its two copies.
 - Option 3 of the third entry is taken in part: the library arguments read the tokens. It
   clears the finding only with the cut of determination 13.
+
+2026-12-06, fifth entry: the maintainer determined points 12 to 20. The coordinator accepted two
+crates and the name `mcrs_command_reader`. The specification answers questions 1 and 2 of
+section "Parity plan of the list grammar": ARG-ENT-004 and ARG-ENT-011 give the rows for
+whitespace after a `,` and after the `[`.
+
+- `recycle` has one owner. No crate keeps a private copy of it.
+- The work follows the steps of section "Migration of the redesign", with the rows of the parity
+  plan first and the `fix` commit before the `refactor` commits.
