@@ -1,7 +1,7 @@
 # RFD 22: Cut the Molang crate into the compiler, the evaluators and the GPU part
 
 - Authors: andreypfau
-- State: discussion
+- State: published
 - Labels: crate, molang
 
 This RFD gives the design that closes the `wide-directory` finding of `mcrs_molang`. The crate
@@ -11,8 +11,7 @@ exception is necessary. Read this RFD before you split `mcrs_molang`, move one o
 change the types `Program` and `Instr`.
 
 The author read the code on the branch `deslop-rfd-molang` at commit `5e24bee82`. The author read
-RFD 14 with determinations 1 to 19, and determinations 20 to 24 as RFD 21 records them on its
-branch. A scratch copy of that commit holds the design of this RFD. The three crates of the
+RFD 14 with determinations 1 to 24. A scratch copy of that commit holds the design of this RFD. The three crates of the
 scratch copy and its fixtures crate pass `cargo check`. The scratch copy gave each lint result and
 each inverse tree "after the cut" of this RFD. The scratch copy does not hold the changed call
 sites of the six user crates. It is not in the repository. No test and no bench ran.
@@ -108,16 +107,14 @@ The edges come from the `use` lines and from the signatures of each file.
 ## Determination
 
 The maintainer delegated the design decisions of this work to the coordinator. The coordinator
-decided one point before this RFD.
+decided each point of this section.
 
 1. **A crate of `tools/` is not a witness.** The crates of `tools/` are outside the layers. A
    tool does not give a meaning to a cut of a library. This settles open question 9 of RFD 14
    for `tools/`. RFD 14 records it as determination 25. The question stays open for `examples/`.
 
-The author proposes each other point.
-
 2. **Three crates in layer 1.** `mcrs_molang` is the compiler and owns the compiled form.
-   `mcrs_molang_vm` holds the evaluators. `mcrs_molang_gpu` holds the pure program, the
+   `mcrs_molang_vm` holds the evaluator. `mcrs_molang_gpu` holds the pure program, the
    classifier and the WGSL writer. The two new crates depend on `mcrs_molang` and not on each
    other.
 3. **The compiler owns the bytecode, and the interface is read-only.** `Instr` and `Reg` are
@@ -125,7 +122,8 @@ The author proposes each other point.
    `Program` or changes one. The emitter is the one constructor, and it is in the same file.
 4. **`Instr` is exhaustive.** It has no `#[non_exhaustive]`. An evaluator matches each
    instruction and has no fallback arm. A new instruction changes the three crates in one pull
-   request.
+   request. The instruction set is a public commitment of layer 1: a new instruction breaks a
+   user outside the repository who matches `Instr`. The coordinator accepts this.
 5. **`Expression` lives with `Program`.** It is the compiled form that the two upper crates
    read. `compile.rs` keeps the options, the sources and the two compile functions.
 6. **`Accesses` lives in `program.rs`.** After determination 5 and the placement rule, no other
@@ -141,11 +139,14 @@ The author proposes each other point.
    the tests of the three crates. They move to `mcrs_molang_fixtures` in `tools/` (RFD 14,
    determination 19).
 10. **The placement rule moves a file, not a single type of a file that stays.** RFD 17 and
-    RFD 21 apply the rule in this way. Three files stay and hold a type that one other file
+    RFD 21 apply the rule in this way. Two files stay and hold a type that one other file
     names in a signature. `subject.rs` holds `Subject`, and `scalar.rs` names it.
-    `batch_subject.rs` holds `BatchSubjects` and `BatchOutput`, and `batch.rs` names them.
     `pure_program.rs` holds `PureProgram` and `PureInstr`, and `wgsl.rs` names them. Each of the
-    three files also holds a type that no other file names, so the file does not end.
+    two files also holds a type that no other file names, so the file does not end.
+11. **`BatchVm` ends.** No production crate names it. `batch.rs` and `batch_subject.rs` end
+    with `BatchSubjects`, `BatchOutput`, `BatchQueries` and `BatchVariables`. The bench cases
+    and the part of the differential test that name them end too. `mcrs_molang_vm` holds the scalar
+    evaluator alone.
 
 ## Proposal
 
@@ -154,7 +155,7 @@ The author proposes each other point.
 | Crate | Path | Files of `src/` | Count | Witness |
 |-|-|-|-|-|
 | `mcrs_molang` | `crates/base/math/` | `lib`, `compile`, `diagnostic`, `ir`, `layout`, `lower`, `lowering`, `math`, `parse`, `pass`, `program`, `query`, `syntax`, `value` | 14 | Lower part. `pack_file` builds with it, without `mcrs_molang_vm` and without `mcrs_molang_gpu`. |
-| `mcrs_molang_vm` | `crates/base/math/` | `lib`, `scalar`, `subject`, `batch`, `batch_subject` | 5 | Upper part (RFD 14, determination 13). Witness of the lower part alone: `pack_file`. Users: `block`, `entity_animation`, `render_controller`, `model`, `entity_render`. |
+| `mcrs_molang_vm` | `crates/base/math/` | `lib`, `scalar`, `subject` | 3 | Upper part (RFD 14, determination 13). Witness of the lower part alone: `pack_file`. Users: `block`, `entity_animation`, `render_controller`, `model`, `entity_render`. |
 | `mcrs_molang_gpu` | `crates/base/math/` | `lib`, `channel_class`, `pure_program`, `wgsl`, and `library.wgsl` | 4 | Upper part. Witnesses of the lower part alone: `pack_file` and `block`. User: `entity_render`. |
 | `mcrs_molang_fixtures` | `tools/` | `lib`, `entity_queries`, `generator` | 3 | A fixtures crate, a dev-dependency of the three crates. |
 
@@ -171,7 +172,6 @@ The cut has three parts, so each pair needs a witness (RFD 14, determination 15)
 
 - Neither upper part has a dependency of its own. `mcrs_molang_gpu` needs `libm`, and the
   compiler needs it too.
-- The scalar evaluator and the batch evaluator stay in one crate. No witness separates them.
 - Each new crate is `#![no_std]` with `alloc`.
 - Layer: the GPU part has no dependency on a GPU library. It writes text. It stays in layer 1,
   where it is today. `.agents/rules/rendering.md` continues to cover `wgsl.rs` at its new path.
@@ -202,8 +202,7 @@ The cut has three parts, so each pair needs a witness (RFD 14, determination 15)
   them, `emit.rs`. The file takes the name of its primary item, `Program` (`rust-style`). The
   move also gives the interface of determination 3: the fields of `Program` and the three
   constructors of `Instr` become private, because their one user is in the same file.
-- **The scope of the placement rule.** Determination 10 gives it. If the maintainer refuses
-  determination 10, the three types move. No file ends, and no count changes.
+- **The scope of the placement rule.** Determination 10 gives it.
 - **Sizes.** In the scratch copy, `parse.rs` has 860 lines, `lowering.rs` 800, `program.rs` 741
   and `lower.rs` 637. The lint allows 2000.
 
@@ -250,7 +249,7 @@ calls cross a crate.
 | Item | Goes to |
 |-|-|
 | `tests/it/corpus.rs` | `mcrs_molang`. It parses and compiles. |
-| `tests/it/spec.rs`, `tests/it/differential.rs`, `benches/eval.rs` | `mcrs_molang_vm` |
+| `tests/it/spec.rs`, `tests/it/differential.rs`, `benches/eval.rs` | `mcrs_molang_vm`. The batch cases of the bench and the batch comparison of the differential test end (determination 11). The comparison of the passes and the comparison with the second implementation stay. |
 | `tests/it/channel_class.rs`, `tests/it/wgsl.rs`, `tests/it/wgsl/`, `benches/gpu.rs` | `mcrs_molang_gpu`. `gpu_fuzz.rs` names `ScalarVm`, so `mcrs_molang_vm` is a dev-dependency. |
 | `tests/entity_queries/`, `tests/generator/` | `mcrs_molang_fixtures`, as `pub` items |
 | dev-dependencies `naga`, `wgpu`, `bytemuck`, `futures-lite` | `mcrs_molang_gpu` |
@@ -276,16 +275,16 @@ skill `run-client`.
 
 1. **This RFD.** It records determination 1 in RFD 14 as determination 25.
 2. **The placement in `mcrs_molang`.** Move `lexer` into `parse`, and `lower_call` and
-   `resource` into `lowering`. No public path changes. `src/` holds 24 files. This step waits
-   for RFD 21: readings A and C are not in RFD 14 on this branch.
+   `resource` into `lowering`. No public path changes. `src/` holds 24 files.
 3. **The interface.** Make `Instr` and `Reg` public. Add the five getters of `Program`, and
    replace each read of a field outside `emit.rs`. Move `Expression` into `bytecode.rs`. Apply
    determination 7 and change each call site. Make the module `math` public and add the
    `#[inline]` attributes. No file ends. Run the bench before this step.
-4. **`mcrs_molang_vm` and `mcrs_molang_fixtures`.** Move the four evaluator files, their tests
-   and `benches/eval.rs`. Make the fixtures crate. Change the manifests of `block`,
-   `entity_animation`, `render_controller`, `model` and `entity_render`. Add the profile. Run the
-   bench after this step. `src/` of the compiler holds 20 files.
+4. **`mcrs_molang_vm` and `mcrs_molang_fixtures`.** Move the two files of the scalar evaluator,
+   their tests and `benches/eval.rs`. Delete the two files of the batch evaluator. Make the
+   fixtures crate. Change the manifests of `block`, `entity_animation`, `render_controller`,
+   `model` and `entity_render`. Add the profile. Run the bench after this step. `src/` of the
+   compiler holds 20 files.
 5. **`mcrs_molang_gpu`.** Move `channel_class`, `pure_program`, `wgsl` and `library.wgsl`, with
    `input_range` inside `channel_class`. Move their tests and `benches/gpu.rs`. Remove the
    feature `wgsl`. Change the manifest of `entity_render`. Change the path of `wgsl.rs` in
@@ -349,12 +348,8 @@ Steps 2 to 6 are one migration. `AGENTS.md` allows three open migrations.
 
 ## Open questions
 
-1. **Does `BatchVm` stay?** No production crate names it. One bench and one differential test
-   name it. It is a public item of layer 1, so a user outside the repository can name it. If it
-   ends, `mcrs_molang_vm` holds `lib`, `scalar` and `subject`.
-2. **Is the instruction set a public commitment of layer 1?** Determination 4 makes each new
-   instruction a change that breaks a user outside the repository who matches `Instr`. The
-   alternative costs a call for each instruction.
+None. Determination 11 settles the question of `BatchVm`. Determination 4 settles the question
+of the instruction set.
 
 ## What would reopen this
 
@@ -363,8 +358,6 @@ Steps 2 to 6 are one migration. `AGENTS.md` allows three open migrations.
 - A production crate parses Molang and never compiles. Then the front-end crate has a witness.
 - The bench `eval` is slower after step 4 with the `#[inline]` attributes in place. Stop and
   report to the maintainer.
-- The maintainer changes reading A or reading C before RFD 21 merges. Without the two readings
-  `resource.rs` and `lower_call.rs` stay, and the compiler has 16 entries.
 - The compiler gets a sixteenth entry. It has 14, so two files can come first. Then test again
   which file a rule ends before you look for a cut.
 - `deslop-please` reports a finding after a step. Stop and report it. Do not add an allow line.
@@ -381,7 +374,7 @@ the maintainer makes the determination. Its objections go here.
 - RFD 14: The crate rule and the sub-group directories of a layer, determinations 8, 9, 13 to 17,
   19 and 25, and open question 9. `docs/rfd/0014-crate-rule-and-layer-groups.md`.
 - RFD 17: The first batch of strict crate cuts. `docs/rfd/0017-strict-cuts-batch-one.md`.
-- RFD 21: Close the text crate with file placement, without a cut. Not merged into this branch.
+- RFD 21: Close the text crate with file placement, without a cut.
   It gives the readings A to D, which RFD 14 records as determinations 20 to 23.
 - `docs/spec/molang.md` and `docs/spec/molang-queries.md`: the behaviour of the three crates.
   This RFD changes none of it.
@@ -393,3 +386,7 @@ the maintainer makes the determination. Its objections go here.
 2026-12-06: the author proposes this RFD. The coordinator decided determination 1 for the
 maintainer, who delegated the design decisions. Determinations 2 to 10 are proposed. The state is
 discussion.
+
+2026-12-06: the coordinator made determinations 2 to 11 for the maintainer. `BatchVm` ends, and
+the exhaustive public `Instr` is accepted. `Accesses` moves into `program.rs` by determination 6.
+The state is published.
