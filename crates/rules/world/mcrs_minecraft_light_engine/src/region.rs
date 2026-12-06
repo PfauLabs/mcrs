@@ -50,12 +50,33 @@ impl Influence {
     }
 
     pub fn contains(&self, pos: BlockPos) -> bool {
-        self.core.distance_to(pos) <= INFLUENCE_RADIUS
+        distance(self.core, pos) <= INFLUENCE_RADIUS
+    }
+
+    pub(crate) fn encloses(&self, section: BoundingBox) -> bool {
+        let farthest = |min: i32, max: i32, near: i32, far: i32| {
+            axis_distance(min, max, near).max(axis_distance(min, max, far))
+        };
+        let core = self.core;
+        farthest(core.min.x, core.max.x, section.min.x, section.max.x)
+            + farthest(core.min.y, core.max.y, section.min.y, section.max.y)
+            + farthest(core.min.z, core.max.z, section.min.z, section.max.z)
+            <= INFLUENCE_RADIUS
     }
 
     pub fn bounds(&self) -> BoundingBox {
         self.core.inflated(INFLUENCE_RADIUS)
     }
+}
+
+fn axis_distance(min: i32, max: i32, at: i32) -> i32 {
+    (min - at).max(0) + (at - max).max(0)
+}
+
+fn distance(core: BoundingBox, pos: BlockPos) -> i32 {
+    axis_distance(core.min.x, core.max.x, pos.x)
+        + axis_distance(core.min.y, core.max.y, pos.y)
+        + axis_distance(core.min.z, core.max.z, pos.z)
 }
 
 #[derive(Clone, Debug)]
@@ -166,7 +187,7 @@ impl Regions {
             if !influence.bounds().intersects(section) {
                 continue;
             }
-            if section.corners().iter().all(|&c| influence.contains(c)) {
+            if influence.encloses(section) {
                 return SectionErase::All;
             }
             touched = true;
@@ -175,6 +196,39 @@ impl Regions {
             SectionErase::Partial
         } else {
             SectionErase::None
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cube(min: [i32; 3], max: [i32; 3]) -> BoundingBox {
+        BoundingBox {
+            min: BlockPos::new(min[0], min[1], min[2]),
+            max: BlockPos::new(max[0], max[1], max[2]),
+        }
+    }
+
+    #[test]
+    fn the_distance_is_the_sum_of_the_gaps_on_each_axis() {
+        assert_eq!(
+            distance(cube([0, 0, 0], [4, 4, 4]), BlockPos::new(6, -1, 2)),
+            3
+        );
+    }
+
+    #[test]
+    fn a_section_is_enclosed_when_its_farthest_corner_is_in_reach() {
+        let section = BoundingBox::of_section(SectionPos::new(1, 0, 0));
+        for (core, enclosed) in [
+            (cube([0, 0, 0], [16, 15, 15]), true),
+            (cube([-1, 0, 0], [15, 15, 15]), false),
+            (cube([31, 0, 0], [47, 15, 15]), true),
+            (cube([32, 0, 0], [47, 15, 15]), false),
+        ] {
+            assert_eq!(Influence::new(core).encloses(section), enclosed, "{core:?}");
         }
     }
 }

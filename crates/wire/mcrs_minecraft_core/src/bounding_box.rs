@@ -61,13 +61,7 @@ impl BoundingBox {
     }
 
     pub fn is_inside(self, pos: BlockPos) -> bool {
-        self.distance_to(pos) == 0
-    }
-
-    pub fn distance_to(self, pos: BlockPos) -> i32 {
-        let below = (*self.min - *pos).max(IVec3::ZERO);
-        let above = (*pos - *self.max).max(IVec3::ZERO);
-        (below + above).element_sum()
+        (pos.cmpge(*self.min) & pos.cmple(*self.max)).all()
     }
 
     pub fn corners(self) -> [BlockPos; 8] {
@@ -103,10 +97,9 @@ mod tests {
     }
 
     #[test]
-    fn distance_is_zero_inside_and_l1_outside() {
+    fn a_position_on_a_face_is_inside() {
         let bounds = cube([0, 0, 0], [4, 4, 4]);
         assert!(bounds.is_inside(BlockPos::new(4, 0, 2)));
-        assert_eq!(bounds.distance_to(BlockPos::new(6, -1, 2)), 3);
     }
 
     #[test]
