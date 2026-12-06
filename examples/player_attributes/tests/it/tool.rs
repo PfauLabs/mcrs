@@ -6,10 +6,10 @@ use std::process;
 use std::process::Command;
 use std::process::Output;
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::nbt_compress::to_gzip_bytes_vec;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_save::parse_player_dat;
 

@@ -1,5 +1,5 @@
 use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, RetroGen, UpgradeData};
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
 pub use crate::cold_columns::SectionChanged;
 pub use crate::stored_columns_landing::{PendingColumnFacts, TakenFromStore};

@@ -5,7 +5,7 @@ use crate::fixture::{
 use mcrs_minecraft_anvil::ErrorKind;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::NoiseBiomes;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[test]
 fn a_section_reads_its_noise_biomes_at_the_quart_size() {

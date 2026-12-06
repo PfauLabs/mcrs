@@ -2,8 +2,8 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{
     ArrayKind, ArrayVisitor, BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, DOUBLE_ID, END_ID, Error,
     FLOAT_ID, INT_ARRAY_ID, INT_ID, LIST_ID, LONG_ARRAY_ID, LONG_ID, Nbt, NetworkLittleEndian,

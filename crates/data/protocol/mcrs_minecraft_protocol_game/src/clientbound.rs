@@ -22,7 +22,7 @@ use mcrs_minecraft_core::LookAnchor;
 pub use mcrs_minecraft_entity_attribute::AttributeSnapshot;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_protocol::{Bounded, Result, VarInt, VarLong};
 use mcrs_minecraft_registries::Wire;

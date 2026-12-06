@@ -4,7 +4,7 @@ use std::io::Cursor;
 use std::string::String;
 use std::vec::Vec;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::build::Validate;
 use crate::golden::GOLDEN;

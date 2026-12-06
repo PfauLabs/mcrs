@@ -8,7 +8,7 @@ use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::registry_keys::BLOCK;
 use mcrs_minecraft_command::{Source, SpannedIdentifier, read_identifier};
 use mcrs_minecraft_command_argument::ResourceOrTag;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::{check_compound, read_compound};
 use mcrs_voxel::BlockStateId;

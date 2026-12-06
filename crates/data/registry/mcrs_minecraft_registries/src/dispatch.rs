@@ -1065,8 +1065,8 @@ impl<S: Serializer> Serializer for Payload<S> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_nbt::compound::NbtCompound;
-    use mcrs_minecraft_nbt::tag::NbtTag;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_nbt::{
         from_bytes, from_tag, nbt_int_array, nbt_long_array, to_bytes, to_nbt_compound,
     };

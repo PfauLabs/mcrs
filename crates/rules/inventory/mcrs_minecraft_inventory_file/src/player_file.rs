@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use serde::Deserialize;
 use serde::Serialize;
 

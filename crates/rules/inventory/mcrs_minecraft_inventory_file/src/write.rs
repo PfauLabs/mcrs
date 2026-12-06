@@ -2,8 +2,8 @@ use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_saved_with_slot;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::FileError;
 use crate::PlayerInventoryFile;

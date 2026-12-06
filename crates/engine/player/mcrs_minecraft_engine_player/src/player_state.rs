@@ -2,8 +2,8 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use bevy_ecs::component::Component;
-use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::nbt_int_array;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_text::Text;
 use serde::de::{Error as _, Visitor};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};

@@ -1,5 +1,5 @@
 use mcrs_minecraft_datapack::Typed;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 pub enum Source<'s> {
     File { path: &'s str, bytes: &'s [u8] },

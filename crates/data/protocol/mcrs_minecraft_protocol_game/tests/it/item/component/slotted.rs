@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::codec::Bounded;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{from_tag, to_nbt_compound};
 use mcrs_minecraft_protocol_game::item::{
     EnchantmentGlintOverride, ItemComponentValue, ItemStackValue, ItemStackWithSlot,

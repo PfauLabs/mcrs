@@ -6,7 +6,7 @@ use bevy_ecs::system::{Commands, Query};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::spawn_site::{ArrivedSpawn, SpawnSite};
 

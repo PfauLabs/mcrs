@@ -18,8 +18,8 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_engine_player::save_player;
 use mcrs_minecraft_engine_shared::CaptureCause;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::text_form;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};

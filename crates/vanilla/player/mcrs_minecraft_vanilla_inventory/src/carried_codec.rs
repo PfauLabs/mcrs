@@ -3,8 +3,8 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_file::PlayerItems;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::restore_carried;
 
 use crate::capture_holders::capture_holders;

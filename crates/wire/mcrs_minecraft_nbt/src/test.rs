@@ -1,12 +1,13 @@
 use std::io::Cursor;
 
 use crate::Error;
+use crate::Nbt;
 use crate::deserializer::from_bytes;
 use crate::nbt_byte_array;
 use crate::nbt_int_array;
 use crate::nbt_long_array;
+use crate::nbt_tag::{NbtCompound, NbtTag};
 use crate::serializer::to_bytes;
-use crate::{Nbt, compound, tag};
 use crate::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
 use serde::{Deserialize, Serialize};
 
@@ -19,15 +20,15 @@ fn a_wrapped_list_element_reads_as_the_value_it_wraps() {
         State { id: String },
     }
 
-    let mut state = compound::NbtCompound::new();
+    let mut state = NbtCompound::new();
     state.put_string("id", "minecraft:glow_lichen".to_string());
 
-    let mut root = compound::NbtCompound::new();
+    let mut root = NbtCompound::new();
     root.put_list(
         "palette",
         vec![
-            tag::NbtTag::String("minecraft:deepslate".to_string()),
-            tag::NbtTag::Compound(state),
+            NbtTag::String("minecraft:deepslate".to_string()),
+            NbtTag::Compound(state),
         ],
     );
 
@@ -259,14 +260,14 @@ fn a_mixed_list_writes_and_reads_like_vanilla() {
     to_bytes_unnamed(&value, &mut bytes).unwrap();
     assert_eq!(bytes, unhex(MIXED_LIST_HEX));
 
-    let mut x = compound::NbtCompound::new();
+    let mut x = NbtCompound::new();
     x.put_byte("x", 1);
-    let list = tag::NbtTag::List(vec![
-        tag::NbtTag::String("a".to_string()),
-        tag::NbtTag::Compound(x),
-        tag::NbtTag::Int(5),
+    let list = NbtTag::List(vec![
+        NbtTag::String("a".to_string()),
+        NbtTag::Compound(x),
+        NbtTag::Int(5),
     ]);
-    let read: compound::NbtCompound = from_bytes_unnamed(Cursor::new(&bytes)).unwrap();
+    let read: NbtCompound = from_bytes_unnamed(Cursor::new(&bytes)).unwrap();
     assert_eq!(read.get("l"), Some(&list));
     assert_eq!(
         crate::to_nbt_compound(&value).unwrap().get("l"),
@@ -280,14 +281,11 @@ fn a_mixed_list_writes_and_reads_like_vanilla() {
 
 #[test]
 fn a_wrapper_compound_survives_a_list_round_trip() {
-    let mut wrapper = compound::NbtCompound::new();
+    let mut wrapper = NbtCompound::new();
     wrapper.put_string("", "deepslate".to_string());
-    let mut plain = compound::NbtCompound::new();
+    let mut plain = NbtCompound::new();
     plain.put_string("id", "lichen".to_string());
-    let list = tag::NbtTag::List(vec![
-        tag::NbtTag::Compound(wrapper),
-        tag::NbtTag::Compound(plain),
-    ]);
+    let list = NbtTag::List(vec![NbtTag::Compound(wrapper), NbtTag::Compound(plain)]);
 
     let mut bytes = Vec::new();
     to_bytes_unnamed(&list, &mut bytes).unwrap();
@@ -296,7 +294,7 @@ fn a_wrapper_compound_survives_a_list_round_trip() {
         unhex("090a000000020a0000080000000964656570736c6174650000080002696400066c696368656e00")
     );
     assert_eq!(
-        from_bytes_unnamed::<tag::NbtTag>(Cursor::new(bytes)).unwrap(),
+        from_bytes_unnamed::<NbtTag>(Cursor::new(bytes)).unwrap(),
         list
     );
 }
@@ -315,13 +313,8 @@ fn an_unnamed_root_may_be_any_tag_but_end() {
         recipes
     );
     assert_eq!(
-        from_bytes_unnamed::<tag::NbtTag>(Cursor::new(&bytes)).unwrap(),
-        tag::NbtTag::List(
-            recipes
-                .iter()
-                .map(|s| tag::NbtTag::String(s.clone()))
-                .collect()
-        )
+        from_bytes_unnamed::<NbtTag>(Cursor::new(&bytes)).unwrap(),
+        NbtTag::List(recipes.iter().map(|s| NbtTag::String(s.clone())).collect())
     );
 
     let mut bytes = Vec::new();
@@ -343,7 +336,7 @@ fn an_unnamed_root_may_be_any_tag_but_end() {
         Err(Error::EndRoot)
     ));
     assert!(matches!(
-        from_bytes_unnamed::<tag::NbtTag>(Cursor::new([0x00])),
+        from_bytes_unnamed::<NbtTag>(Cursor::new([0x00])),
         Err(Error::EndRoot)
     ));
     assert!(matches!(
@@ -358,12 +351,11 @@ fn an_unnamed_root_may_be_any_tag_but_end() {
 
 #[test]
 fn json_numbers_are_typed_like_json_ops() {
-    let nbt_long: tag::NbtTag =
-        from_bytes_unnamed(Cursor::new(unhex("040000000000000001"))).unwrap();
-    assert_eq!(nbt_long, tag::NbtTag::Long(1));
+    let nbt_long: NbtTag = from_bytes_unnamed(Cursor::new(unhex("040000000000000001"))).unwrap();
+    assert_eq!(nbt_long, NbtTag::Long(1));
     assert_eq!(
-        crate::from_tag::<tag::NbtTag>(tag::NbtTag::Double(1.0)).unwrap(),
-        tag::NbtTag::Double(1.0)
+        crate::from_tag::<NbtTag>(NbtTag::Double(1.0)).unwrap(),
+        NbtTag::Double(1.0)
     );
 }
 
@@ -378,7 +370,7 @@ fn a_struct_reads_five_field_types_from_other_numeric_tags() {
         double: f64,
     }
 
-    let mut root = compound::NbtCompound::new();
+    let mut root = NbtCompound::new();
     root.put_short("byte", 128);
     root.put_int("short", 32768);
     root.put_int("long", -9);
@@ -387,7 +379,7 @@ fn a_struct_reads_five_field_types_from_other_numeric_tags() {
     let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
 
     let streamed: Fields = from_bytes(Cursor::new(bytes)).unwrap();
-    let in_memory: Fields = crate::from_tag(tag::NbtTag::Compound(root)).unwrap();
+    let in_memory: Fields = crate::from_tag(NbtTag::Compound(root)).unwrap();
     assert_eq!(
         streamed,
         Fields {
@@ -412,7 +404,7 @@ fn a_string_tag_is_no_number_on_the_stream() {
         value: i64,
     }
 
-    let mut root = compound::NbtCompound::new();
+    let mut root = NbtCompound::new();
     root.put_string("value", "4".to_string());
     let bytes = Nbt::new(String::new(), root).write().unwrap();
     assert!(from_bytes::<Fields>(Cursor::new(bytes)).is_err());
@@ -428,21 +420,21 @@ fn a_long_array_reads_straight_into_a_vector_of_longs() {
 
     let longs: Vec<i64> = (0..4096).map(|i| i64::MIN + i * 0x0123_4567_89ab).collect();
     let ints: Vec<i32> = (0..4096).map(|i| i32::MIN + i * 0x0001_2345).collect();
-    let mut root = compound::NbtCompound::new();
-    root.put("longs", tag::NbtTag::LongArray(longs.clone()));
-    root.put("ints", tag::NbtTag::IntArray(ints.clone()));
+    let mut root = NbtCompound::new();
+    root.put("longs", NbtTag::LongArray(longs.clone()));
+    root.put("ints", NbtTag::IntArray(ints.clone()));
     let bytes = Nbt::new(String::new(), root).write().unwrap();
 
     let read: Fields = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, Fields { longs, ints });
 }
 
-fn compound_with_arrays() -> compound::NbtCompound {
-    let mut root = compound::NbtCompound::new();
-    root.put("bytes", tag::NbtTag::ByteArray(Box::new([1, 2, 255])));
-    root.put("ints", tag::NbtTag::IntArray(vec![-1, 0, i32::MAX]));
-    root.put("longs", tag::NbtTag::LongArray(vec![i64::MIN, 7]));
-    root.put_list("list", vec![tag::NbtTag::Int(1), tag::NbtTag::Int(2)]);
+fn compound_with_arrays() -> NbtCompound {
+    let mut root = NbtCompound::new();
+    root.put("bytes", NbtTag::ByteArray(Box::new([1, 2, 255])));
+    root.put("ints", NbtTag::IntArray(vec![-1, 0, i32::MAX]));
+    root.put("longs", NbtTag::LongArray(vec![i64::MIN, 7]));
+    root.put_list("list", vec![NbtTag::Int(1), NbtTag::Int(2)]);
     root
 }
 
@@ -451,7 +443,7 @@ fn a_compound_keeps_its_array_tags_through_serde() {
     let root = compound_with_arrays();
     let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
 
-    let read: compound::NbtCompound = from_bytes(Cursor::new(bytes.clone())).unwrap();
+    let read: NbtCompound = from_bytes(Cursor::new(bytes.clone())).unwrap();
     assert_eq!(read, root);
     assert_eq!(crate::to_nbt_compound(&read).unwrap(), root);
 
@@ -462,26 +454,26 @@ fn a_compound_keeps_its_array_tags_through_serde() {
 
 #[test]
 fn a_list_of_arrays_keeps_its_array_tags_through_serde() {
-    let mut root = compound::NbtCompound::new();
+    let mut root = NbtCompound::new();
     root.put_list(
         "byte_arrays",
         vec![
-            tag::NbtTag::ByteArray(Box::new([1, 2])),
-            tag::NbtTag::ByteArray(Box::new([])),
+            NbtTag::ByteArray(Box::new([1, 2])),
+            NbtTag::ByteArray(Box::new([])),
         ],
     );
     root.put_list(
         "int_arrays",
         vec![
-            tag::NbtTag::IntArray(vec![-1, i32::MAX]),
-            tag::NbtTag::IntArray(vec![3]),
+            NbtTag::IntArray(vec![-1, i32::MAX]),
+            NbtTag::IntArray(vec![3]),
         ],
     );
     root.put_list(
         "long_arrays",
         vec![
-            tag::NbtTag::LongArray(vec![i64::MIN]),
-            tag::NbtTag::LongArray(vec![7, 8]),
+            NbtTag::LongArray(vec![i64::MIN]),
+            NbtTag::LongArray(vec![7, 8]),
         ],
     );
     let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
@@ -490,7 +482,7 @@ fn a_list_of_arrays_keeps_its_array_tags_through_serde() {
     to_bytes(&root, &mut written).unwrap();
     assert_eq!(written, bytes.to_vec());
 
-    let read: compound::NbtCompound = from_bytes(Cursor::new(bytes)).unwrap();
+    let read: NbtCompound = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, root);
     assert_eq!(crate::to_nbt_compound(&read).unwrap(), root);
 }
@@ -500,7 +492,7 @@ fn a_struct_holding_a_compound_keeps_its_array_tags() {
     #[derive(Serialize, Deserialize, PartialEq, Debug)]
     struct Holder {
         id: i32,
-        nbt: compound::NbtCompound,
+        nbt: NbtCompound,
     }
 
     let value = Holder {
@@ -513,10 +505,7 @@ fn a_struct_holding_a_compound_keeps_its_array_tags() {
     let read: Holder = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, value);
     let in_memory = crate::to_nbt_compound(&read).unwrap();
-    assert_eq!(
-        in_memory.get("nbt"),
-        Some(&tag::NbtTag::Compound(value.nbt))
-    );
+    assert_eq!(in_memory.get("nbt"), Some(&NbtTag::Compound(value.nbt)));
 }
 
 #[test]
@@ -533,19 +522,16 @@ fn a_buffered_tag_keeps_its_binary_widths() {
     #[derive(Serialize, Deserialize, PartialEq, Debug)]
     #[serde(tag = "id")]
     enum Tagged {
-        A {
-            data: compound::NbtCompound,
-            payload: tag::NbtTag,
-        },
+        A { data: NbtCompound, payload: NbtTag },
     }
 
-    let mut data = compound::NbtCompound::new();
-    data.put("l", tag::NbtTag::Long(1));
-    data.put("d", tag::NbtTag::Double(1.0));
-    data.put("i", tag::NbtTag::Int(5));
+    let mut data = NbtCompound::new();
+    data.put("l", NbtTag::Long(1));
+    data.put("d", NbtTag::Double(1.0));
+    data.put("i", NbtTag::Int(5));
     let value = Tagged::A {
         data,
-        payload: tag::NbtTag::Long(-1),
+        payload: NbtTag::Long(-1),
     };
 
     let mut bytes = Vec::new();
@@ -556,16 +542,16 @@ fn a_buffered_tag_keeps_its_binary_widths() {
     );
     let tag = crate::to_nbt_compound(&value).unwrap();
     assert_eq!(
-        crate::from_tag::<Tagged>(tag::NbtTag::Compound(tag)).unwrap(),
+        crate::from_tag::<Tagged>(NbtTag::Compound(tag)).unwrap(),
         value
     );
 
     let json: Tagged =
         serde_json::from_str(r#"{"id":"A","data":{"l":1,"d":1.0,"i":5},"payload":-1}"#).unwrap();
     let Tagged::A { data, payload } = json;
-    assert_eq!(data.get("l"), Some(&tag::NbtTag::Byte(1)));
-    assert_eq!(data.get("d"), Some(&tag::NbtTag::Byte(1)));
-    assert_eq!(payload, tag::NbtTag::Byte(-1));
+    assert_eq!(data.get("l"), Some(&NbtTag::Byte(1)));
+    assert_eq!(data.get("d"), Some(&NbtTag::Byte(1)));
+    assert_eq!(payload, NbtTag::Byte(-1));
 }
 
 #[test]
@@ -578,9 +564,9 @@ fn nesting_stops_at_the_vanilla_depth() {
         bytes.extend_from_slice(&[crate::END_ID, 0, 0, 0, 0]);
         bytes
     };
-    assert!(from_bytes_unnamed::<tag::NbtTag>(Cursor::new(nested(510))).is_ok());
+    assert!(from_bytes_unnamed::<NbtTag>(Cursor::new(nested(510))).is_ok());
     assert!(matches!(
-        from_bytes_unnamed::<tag::NbtTag>(Cursor::new(nested(2000))),
+        from_bytes_unnamed::<NbtTag>(Cursor::new(nested(2000))),
         Err(Error::TooDeep)
     ));
 
@@ -597,13 +583,9 @@ fn nesting_stops_at_the_vanilla_depth() {
 
 #[test]
 fn a_json_array_still_reads_as_a_list() {
-    let tag: tag::NbtTag = serde_json::from_value(serde_json::json!([1, 2, 3])).unwrap();
+    let tag: NbtTag = serde_json::from_value(serde_json::json!([1, 2, 3])).unwrap();
     assert_eq!(
         tag,
-        tag::NbtTag::List(vec![
-            tag::NbtTag::Byte(1),
-            tag::NbtTag::Byte(2),
-            tag::NbtTag::Byte(3)
-        ])
+        NbtTag::List(vec![NbtTag::Byte(1), NbtTag::Byte(2), NbtTag::Byte(3)])
     );
 }

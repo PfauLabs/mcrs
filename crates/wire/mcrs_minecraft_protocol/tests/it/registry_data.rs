@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundRegistryData;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -28,7 +28,9 @@ fn registry_data_decodes_exactly_its_own_bytes() {
                 mcrs_minecraft_protocol::registry::Entry {
                     id: ResourceLocation::read("minecraft:axe").expect("entry id"),
                     data: Some(std::borrow::Cow::Owned(
-                        mcrs_minecraft_nbt::tag::NbtTag::List(vec![compound("weight", 1).into()]),
+                        mcrs_minecraft_nbt::nbt_tag::NbtTag::List(vec![
+                            compound("weight", 1).into(),
+                        ]),
                     )),
                 },
             ],

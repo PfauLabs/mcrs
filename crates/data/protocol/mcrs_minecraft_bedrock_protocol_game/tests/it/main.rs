@@ -15,7 +15,7 @@ use mcrs_minecraft_bedrock_wire::{
     BedrockDecode, BedrockEncode, Error, NetworkBlockPos, NetworkChunkPos, NetworkSignedBlockPos,
     Packet, VarI32, VarI64, VarU32, VarU64, decode_packet, encode_packet, from_slice, to_bytes,
 };
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
 fn hex(fixture: &str) -> Result<Vec<u8>, ParseIntError> {
     fixture

@@ -8,8 +8,8 @@ use mcrs_minecraft_inventory_file::FileError;
 use mcrs_minecraft_inventory_file::PlayerInventoryFile;
 use mcrs_minecraft_inventory_player::MAIN;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_registries::CurrentRegistries;
 

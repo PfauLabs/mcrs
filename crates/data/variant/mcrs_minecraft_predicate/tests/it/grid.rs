@@ -7,7 +7,7 @@ use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_entity::spawn_condition::Structure;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_predicate::{LocationView, SmokeTable};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocationBuf};

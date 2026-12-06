@@ -3,8 +3,8 @@ use std::sync::LazyLock;
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::{Biomes, NoiseBiomes};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 use crate::write::{Named, assert_same_chunk, root};

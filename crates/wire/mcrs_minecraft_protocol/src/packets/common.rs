@@ -98,7 +98,7 @@ pub mod clientbound {
 pub mod serverbound {
     use super::{BRAND_CHANNEL, Brand, MOD_LIST_CHANNEL};
     use crate::{Bounded, Decode, Encode, RawBytes, VarInt};
-    use mcrs_minecraft_nbt::tag::NbtTag;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_resource::ResourceLocation;
 
     use std::io::Write;

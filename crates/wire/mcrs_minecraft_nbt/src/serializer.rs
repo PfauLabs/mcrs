@@ -6,7 +6,7 @@ use crate::Error;
 use crate::encoding::{BigEndian, NbtEncoding};
 use crate::nbt_tag::NbtTag;
 use crate::tag_serializer::to_nbt_tag;
-pub use crate::write_adaptor::WriteAdaptor;
+use crate::write_adaptor::WriteAdaptor;
 
 pub type Result<T> = std::result::Result<T, Error>;
 

@@ -1,8 +1,8 @@
 use std::fmt;
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{ArrayKind, ArrayVisitor, Nbt, from_bytes, from_tag, nbt_array};
 use serde::Deserialize;
 use serde::de::{DeserializeOwned, Visitor};

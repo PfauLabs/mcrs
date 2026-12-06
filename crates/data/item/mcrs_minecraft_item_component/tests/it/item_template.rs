@@ -11,8 +11,8 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::Rarity;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Unbreakable;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[derive(Clone, PartialEq, Hash)]
 struct Owner(u8);

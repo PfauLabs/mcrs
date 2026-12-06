@@ -23,8 +23,8 @@ use mcrs_minecraft_engine_world::world::storage::section_stage::{
     SectionStage, SectionStageChanged,
 };
 use mcrs_minecraft_nbt::Nbt;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_game::chunk::{ChunkData, ChunkDataBlockEntity};
 use mcrs_voxel::SectionPos;

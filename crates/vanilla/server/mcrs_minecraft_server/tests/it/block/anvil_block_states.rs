@@ -4,8 +4,8 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_engine_world::palette::non_air_block_count;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::BlockStateId;
 
 fn corpus() -> &'static BlockDefinitions {

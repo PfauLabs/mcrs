@@ -4,7 +4,7 @@ use bevy_app::{App, AppExit, PluginGroup, Update};
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_server::{BoundAddress, run_server_loop};
 use mcrs_minecraft_engine_shared::{BanList, OpList, OpListEntry};
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_network::client::offline_player_uuid;
 use mcrs_minecraft_probe::{Host, KnownDifference, PlayerBan, Scenario, Trace};
 use mcrs_minecraft_server::MinecraftServerPlugins;

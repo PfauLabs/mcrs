@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;

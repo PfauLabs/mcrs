@@ -2,9 +2,9 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
-use mcrs_minecraft_nbt::serializer::WriteAdaptor;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 
 use crate::SavedError;
 

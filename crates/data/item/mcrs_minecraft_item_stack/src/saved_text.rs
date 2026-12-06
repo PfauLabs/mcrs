@@ -4,7 +4,7 @@ use alloc::vec::Vec;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::Lore;
 use mcrs_minecraft_nbt::from_tag;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_text::Text;
 
 use crate::SavedError;

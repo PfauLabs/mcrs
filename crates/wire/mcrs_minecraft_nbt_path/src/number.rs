@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Number {

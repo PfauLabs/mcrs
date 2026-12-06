@@ -141,7 +141,7 @@ pub use mcrs_minecraft_core::HeightmapName;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::tag::NbtTag;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_nbt::{from_tag, to_nbt_tag};
 
     #[test]

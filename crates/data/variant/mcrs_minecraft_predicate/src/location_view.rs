@@ -2,7 +2,7 @@ use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_block::definition::FluidState;
 use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_entity::spawn_condition::Structure;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::{BlockPos, BlockStateId};
 

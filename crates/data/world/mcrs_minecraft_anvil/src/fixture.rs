@@ -7,8 +7,8 @@
 use mcrs_minecraft_chunk::SectionKind;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::LIGHT_BYTES;
 

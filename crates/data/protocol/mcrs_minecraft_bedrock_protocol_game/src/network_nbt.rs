@@ -2,9 +2,9 @@ use alloc::vec::Vec;
 use std::io::Cursor;
 
 use mcrs_minecraft_bedrock_wire::{BedrockDecode, BedrockEncode, Error};
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
-use mcrs_minecraft_nbt::serializer::WriteAdaptor;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_nbt::{COMPOUND_ID, Nbt, NbtEncoding, NetworkLittleEndian};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

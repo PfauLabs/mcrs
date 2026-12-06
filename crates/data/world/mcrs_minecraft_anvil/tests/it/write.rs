@@ -15,9 +15,9 @@ use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_chunk::section::{Blocks, NoiseBiomes};
 use mcrs_minecraft_chunk::{SectionKind, VoxelId};
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use mcrs_minecraft_anvil::fixture::region_chunks;

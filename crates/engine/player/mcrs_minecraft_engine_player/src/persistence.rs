@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, SavedAttributes};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{
@@ -753,7 +753,7 @@ pub fn save_player(
         return Err(PersistedError::NoRegistry);
     };
     let snapshot = registry.capture_file(world, player, cause);
-    let mut root = mcrs_minecraft_nbt::compound::NbtCompound::new();
+    let mut root = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
     for (key, tag) in snapshot? {
         root.put(key, tag);
     }
@@ -1006,7 +1006,7 @@ mod tests {
         let dir = temp_world_dir();
         let mut dat = PlayerDat::default();
         dat.root.child_tags.clear();
-        let mut abilities = mcrs_minecraft_nbt::compound::NbtCompound::new();
+        let mut abilities = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
         abilities.put_byte("mayfly", 1);
         abilities.put_float("flySpeed", 0.2);
         abilities.put_float("walkSpeed", 0.3);

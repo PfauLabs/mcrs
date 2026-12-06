@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_server::configuration::{
 };
 use mcrs_minecraft_entity::damage_type::DamageType;
 use mcrs_minecraft_game_registries::registry_load::{test_network, test_registries};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::decode::PacketDecoder;

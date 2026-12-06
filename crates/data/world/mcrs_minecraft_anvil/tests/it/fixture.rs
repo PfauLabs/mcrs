@@ -8,8 +8,8 @@ use mcrs_minecraft_anvil::{
 };
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 pub(crate) const GZIP: u8 = 1;

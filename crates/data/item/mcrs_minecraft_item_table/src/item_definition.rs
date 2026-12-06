@@ -1,6 +1,6 @@
 use alloc::collections::BTreeMap;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 

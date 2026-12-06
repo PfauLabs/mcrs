@@ -1,5 +1,5 @@
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_numeric::{lerp, lerp_i32, wrap_degrees};
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;

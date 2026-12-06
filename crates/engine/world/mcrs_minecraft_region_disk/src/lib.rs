@@ -1057,8 +1057,8 @@ mod tests {
 
     #[test]
     fn a_default_state_is_written_as_a_bare_id_and_any_other_with_all_its_properties() {
-        use mcrs_minecraft_nbt::compound::NbtCompound;
-        use mcrs_minecraft_nbt::tag::NbtTag;
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
         let dir = temp_dir("palette_shape");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1125,8 +1125,8 @@ mod tests {
 
     fn full_chunk_with_maps(keys: &[&str]) -> Chunk {
         use mcrs_minecraft_core::VERSION;
-        use mcrs_minecraft_nbt::compound::NbtCompound;
-        use mcrs_minecraft_nbt::tag::NbtTag;
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
         let mut root = NbtCompound::new();
         root.put_int("DataVersion", VERSION.world_version);
@@ -1172,7 +1172,7 @@ mod tests {
     #[test]
     fn unknown_block_entities_and_structures_round_trip() {
         use mcrs_minecraft_anvil::{BlendingData, ChunkStructures, StructureStart};
-        use mcrs_minecraft_nbt::compound::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
         use mcrs_minecraft_resource::ResourceLocationBuf;
         use mcrs_minecraft_volume::TickUrgency;
         use std::collections::BTreeSet;
@@ -1345,7 +1345,7 @@ mod tests {
     fn a_column_of_another_version_is_quarantined() {
         use mcrs_minecraft_anvil::RegionFile;
         use mcrs_minecraft_nbt::Nbt;
-        use mcrs_minecraft_nbt::compound::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
         let dir = temp_dir("old_version");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1416,7 +1416,7 @@ mod tests {
     #[test]
     fn a_bad_column_does_not_hide_its_neighbour() {
         use mcrs_minecraft_nbt::Nbt;
-        use mcrs_minecraft_nbt::compound::NbtCompound;
+        use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
         let dir = temp_dir("bad_column");
         let _ = std::fs::remove_dir_all(&dir);

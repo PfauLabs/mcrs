@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::serializer::WriteAdaptor;
+use mcrs_minecraft_nbt::write_adaptor::WriteAdaptor;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::Registries;

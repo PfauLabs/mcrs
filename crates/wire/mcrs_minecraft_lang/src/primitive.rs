@@ -1,6 +1,6 @@
 use std::fmt::Write;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[must_use]
 pub fn primitive_text(tag: &NbtTag) -> String {

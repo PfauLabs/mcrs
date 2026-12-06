@@ -1,10 +1,10 @@
 use mcrs_minecraft_item_component::PatchEntry;
 use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_nbt::MAX_DEPTH;
-use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::depth_of;
-use mcrs_minecraft_nbt::tag::NbtTag;
-use mcrs_minecraft_nbt::tag::deepest;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::deepest;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 

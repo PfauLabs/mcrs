@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_game_registries::registry_load::{sent_by, test_registries};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_snbt::parse_tag;
 
 const UNTYPED_COPIES: [&str; 6] = [
@@ -94,7 +94,7 @@ fn same_leaf(ours: &NbtTag, game: &NbtTag) -> bool {
 }
 
 fn child<'a>(
-    compound: &'a mcrs_minecraft_nbt::compound::NbtCompound,
+    compound: &'a mcrs_minecraft_nbt::nbt_tag::NbtCompound,
     key: &str,
 ) -> Option<&'a NbtTag> {
     compound

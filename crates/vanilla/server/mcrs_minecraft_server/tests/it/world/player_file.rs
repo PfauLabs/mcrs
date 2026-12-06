@@ -4,8 +4,8 @@ use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile, PlayerFlying};
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 

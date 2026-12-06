@@ -1,8 +1,8 @@
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 fn entry(tag_id: u8, name: &str, payload: &[u8]) -> Vec<u8> {
     let length = u16::try_from(name.len()).unwrap().to_be_bytes();

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use mcrs_minecraft_datapack::{JsonError, read_json};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{Registered, Resolve, ResolveError, ResourceLocationBuf};
 use serde::Serialize;
 use serde::de::DeserializeOwned;

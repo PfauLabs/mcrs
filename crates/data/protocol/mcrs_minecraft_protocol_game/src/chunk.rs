@@ -9,7 +9,7 @@ use mcrs_minecraft_chunk::{
     pack_from, packed_len, remap_into, unpack_into,
 };
 use mcrs_minecraft_nbt::END_ID;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::wire::{Context, bail, ensure};
 use mcrs_minecraft_protocol::{
     Decode as DecodeTrait, Encode as EncodeTrait, Result, VarInt, VarLong,

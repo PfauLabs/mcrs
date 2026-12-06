@@ -1,8 +1,8 @@
 use crate::fixture::{Fixture, STONE, ZLIB, block, chunk_nbt, container, read_one, section};
 use mcrs_minecraft_anvil::{ErrorKind, LIGHT_BYTES};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[test]
 fn a_section_outside_any_height_range_keeps_its_light() {

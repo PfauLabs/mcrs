@@ -15,7 +15,7 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, MobAttributes};
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSet, InstanceEdit};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::{Text, TranslateArg};
 

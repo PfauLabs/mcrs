@@ -153,8 +153,8 @@ fn item_predicate_samples() -> Vec<ItemPredicate> {
     ]
 }
 
-fn sample_compound() -> mcrs_minecraft_nbt::compound::NbtCompound {
-    let mut tag = mcrs_minecraft_nbt::compound::NbtCompound::new();
+fn sample_compound() -> mcrs_minecraft_nbt::nbt_tag::NbtCompound {
+    let mut tag = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
     tag.put_byte("a", 1);
     tag.put_string("name", "x".into());
     tag
@@ -257,9 +257,9 @@ fn sample_matchers(depth: u32) -> DataComponentMatchers {
     use crate::component::{CustomData, Damage, MaxStackSize};
     use mcrs_minecraft_core::codec::Bounded;
 
-    let mut custom = mcrs_minecraft_nbt::compound::NbtCompound::new();
+    let mut custom = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
     custom.put_int("x", 100_000);
-    let mut predicate_data = mcrs_minecraft_nbt::compound::NbtCompound::new();
+    let mut predicate_data = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
     predicate_data.put_int("x", 1);
     let at_least = |min: i32| MinMaxBounds {
         min: Some(min),

@@ -6,8 +6,8 @@ use std::sync::{LazyLock, OnceLock};
 use glam::DVec3;
 use mcrs_minecraft_core::Bounded;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::serverbound::{
     CustomClickAction, Payload, Pong, ResourcePack,

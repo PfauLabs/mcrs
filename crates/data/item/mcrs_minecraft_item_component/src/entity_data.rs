@@ -1,7 +1,7 @@
 use core::hash::Hash;
 use core::hash::Hasher;
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
 use crate::EntityTypeId;
 use crate::custom_data::compounds_equal;

@@ -18,7 +18,7 @@ use mcrs_minecraft_game_registries::worldgen::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
 use mcrs_minecraft_item::{InstrumentValue, PaintingVariantValue};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
     Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
 };
@@ -882,7 +882,7 @@ fn assert_samples_round_trip(
     }
 }
 
-fn synced_named<T: Resolve>(json: &str) -> mcrs_minecraft_nbt::compound::NbtCompound
+fn synced_named<T: Resolve>(json: &str) -> mcrs_minecraft_nbt::nbt_tag::NbtCompound
 where
     T::Named: serde::de::DeserializeOwned + serde::Serialize,
 {

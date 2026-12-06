@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_shared::{CaptureCause, PersistScope, PersistedAppExt, 
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::SlotStack;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::EnderItems;
 use crate::player_file_codec::decode_error;

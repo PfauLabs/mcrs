@@ -1,8 +1,8 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Named;
 use serde_json::Value;
 

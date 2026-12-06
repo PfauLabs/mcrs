@@ -7,8 +7,8 @@ use mcrs_minecraft_core::codec::{
 };
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{from_tag, nbt_flag};
 use mcrs_minecraft_registries::{
     FromWire, Named, Namer, Ref, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,

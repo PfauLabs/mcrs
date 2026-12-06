@@ -1,5 +1,5 @@
 use crate::PlayerBan;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use std::time::Instant;
 
 pub trait Host {

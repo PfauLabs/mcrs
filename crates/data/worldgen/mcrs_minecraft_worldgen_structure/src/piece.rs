@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 pub use mcrs_minecraft_structure_piece::piece::{
     DoorTag, GridTag, Junction, PortalProperties, SavedPiece, SmallDoor, StairsDownTag,
@@ -1902,9 +1902,9 @@ mod tests {
     use crate::Structure;
     use crate::frozen::{FrozenStructure, PoolId};
     use mcrs_minecraft_block_predicate::provider::Holder;
-    use mcrs_minecraft_nbt::compound::NbtCompound;
     use mcrs_minecraft_nbt::deserializer::Deserializer as NbtDeserializer;
-    use mcrs_minecraft_nbt::tag::NbtTag;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
     use mcrs_minecraft_nbt::{to_bytes, to_nbt_compound};
     use mcrs_minecraft_resource::rl;
     use mcrs_minecraft_worldgen_feature::placement::DecorationStep;
@@ -2506,7 +2506,11 @@ mod tests {
         tag.child_tags
             .retain(|(name, _)| name != "mcrs:rooms" && name != "mcrs:children");
         let mut bytes = Vec::new();
-        to_bytes(&mcrs_minecraft_nbt::tag::NbtTag::Compound(tag), &mut bytes).unwrap();
+        to_bytes(
+            &mcrs_minecraft_nbt::nbt_tag::NbtTag::Compound(tag),
+            &mut bytes,
+        )
+        .unwrap();
         let loaded = PieceSeed(context)
             .deserialize(&mut NbtDeserializer::new(Cursor::new(bytes), true))
             .unwrap();

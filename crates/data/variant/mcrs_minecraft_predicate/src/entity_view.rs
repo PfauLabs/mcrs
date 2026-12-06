@@ -4,7 +4,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::BlockPos;

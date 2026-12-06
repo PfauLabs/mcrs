@@ -1,7 +1,7 @@
 use crate::fixture::{Fixture, ZLIB, chunk_with_retrogen, read_one, retrogen_record};
 use mcrs_minecraft_anvil::{ChunkStatus, ErrorKind};
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 fn retrogen_error(name: &str, record: NbtCompound) -> String {
     let fixture = Fixture::new(name);

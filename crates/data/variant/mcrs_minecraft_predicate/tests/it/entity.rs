@@ -3,7 +3,7 @@ use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_predicate::{
     ActiveEffect, BakedEntityPredicate, BlockHost, EntityPredicate, EntityView, LocationView,

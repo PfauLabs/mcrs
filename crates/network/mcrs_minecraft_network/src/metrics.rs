@@ -427,7 +427,7 @@ mod tests {
         r: &mut &[u8],
         _: &mut Triggers,
     ) -> mcrs_minecraft_protocol::Result<Decoded<Trigger>> {
-        use mcrs_minecraft_nbt::tag::NbtTag;
+        use mcrs_minecraft_nbt::nbt_tag::NbtTag;
         use mcrs_minecraft_protocol::Decode;
         let first = NbtTag::decode(r);
         let second = NbtTag::decode(r);

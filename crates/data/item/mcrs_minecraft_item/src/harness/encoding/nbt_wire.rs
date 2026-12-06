@@ -5,8 +5,8 @@ use crate::component::{
 use crate::harness::Sample;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_loot::registry_keys::LootTable;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{COMPOUND_ID, DOUBLE_ID, FLOAT_ID, LIST_ID, LONG_ID, STRING_ID};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use std::collections::BTreeMap;

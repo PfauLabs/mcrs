@@ -4,7 +4,7 @@ use crate::fixture::{
 };
 use mcrs_minecraft_anvil::{ErrorKind, RegionFile};
 use mcrs_minecraft_chunk::PalettedContainer::Homogeneous;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 #[test]

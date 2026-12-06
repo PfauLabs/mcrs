@@ -478,8 +478,10 @@ fn identifiers_read_with_the_default_namespace_everywhere() {
         ResolvableInt::Constant(5)
     );
     assert_eq!(
-        mcrs_minecraft_nbt::from_tag::<ResolvableFloat>(mcrs_minecraft_nbt::tag::NbtTag::Int(-1))
-            .unwrap(),
+        mcrs_minecraft_nbt::from_tag::<ResolvableFloat>(mcrs_minecraft_nbt::nbt_tag::NbtTag::Int(
+            -1
+        ))
+        .unwrap(),
         ResolvableFloat::Constant(-1.0)
     );
 }

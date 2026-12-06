@@ -15,8 +15,8 @@ use mcrs_minecraft_loot_condition::{
     Condition, ConditionBaker, ConditionFile, ContextParam, LootContext, LootInputs,
     ParamNotAllowed, Tool,
 };
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{BlockHost, DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;

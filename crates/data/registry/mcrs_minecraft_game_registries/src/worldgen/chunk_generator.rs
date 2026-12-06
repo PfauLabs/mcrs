@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_biome::source::BiomeSource;

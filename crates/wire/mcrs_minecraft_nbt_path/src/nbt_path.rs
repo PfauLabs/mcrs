@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 use core::mem;
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 use crate::nbt_path_operation_error::NbtPathOperationError;
 use crate::node::Node;

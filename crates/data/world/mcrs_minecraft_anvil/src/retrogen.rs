@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::codec::Validate;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::ChunkStatus;

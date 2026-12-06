@@ -13,7 +13,7 @@ use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, DimensionEntry, Modified, ModifyResult, SourceState,
 };
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
 #[derive(SystemParam)]
 pub(crate) struct ExecuteView<'w, 's> {

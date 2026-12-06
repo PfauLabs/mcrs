@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::profile::Property;
 use mcrs_minecraft_protocol_game::item::harness::Sample;
 use mcrs_minecraft_protocol_game::item::{

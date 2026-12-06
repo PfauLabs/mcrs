@@ -1,7 +1,7 @@
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
 use mcrs_minecraft_item::component::predicate::BlockPredicate;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_registries::Registries;
 use mcrs_voxel::{BlockPos, BlockStateId};
 

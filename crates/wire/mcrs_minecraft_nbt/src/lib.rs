@@ -13,8 +13,8 @@ mod nbt;
 mod nbt_array;
 pub mod nbt_compress;
 mod nbt_flag;
-mod nbt_read_helper;
-mod nbt_tag;
+pub mod nbt_read_helper;
+pub mod nbt_tag;
 pub mod serializer;
 pub mod tag_deserializer;
 mod tag_id;
@@ -22,14 +22,7 @@ pub mod tag_serializer;
 #[cfg(test)]
 mod test;
 mod wire;
-mod write_adaptor;
-
-pub mod compound {
-    pub use crate::nbt_tag::NbtCompound;
-}
-pub mod tag {
-    pub use crate::nbt_tag::{NbtTag, deepest};
-}
+pub mod write_adaptor;
 
 pub(crate) use binary_read_guard::{BinaryReadGuard, reading_binary};
 pub use budget::{NbtBudget, NbtQuotaExceeded, with_nbt_budget, without_nbt_budget};

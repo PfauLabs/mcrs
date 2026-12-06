@@ -3,7 +3,7 @@ use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_game_registries::worldgen::chunk_generator::FlatChunkGenerator;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{Id, ResourceLocation, rl};
 use tracing::warn;
@@ -76,7 +76,7 @@ fn compound_string<'a>(tag: &'a NbtTag, name: &str) -> Option<&'a str> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_game_registries::test_corpus::test_corpus;
-    use mcrs_minecraft_nbt::compound::NbtCompound;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
     use super::*;
 

@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use crc32c::{crc32c, crc32c_append};
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::ser::{self, Error as _, Impossible, Serialize};
 
 const EMPTY: u8 = 1;

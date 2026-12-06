@@ -1,9 +1,9 @@
 use std::fmt::Debug;
 use std::io::Cursor;
 
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::deserializer::NbtReadHelper;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{
     BigEndian, Error, LittleEndian, Nbt, NbtEncoding, NetworkLittleEndian, from_bytes_unnamed_with,
     from_bytes_with, to_bytes_unnamed_with, to_bytes_with,

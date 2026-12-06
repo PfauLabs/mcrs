@@ -1,4 +1,4 @@
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 pub fn encoded(value: &impl mcrs_minecraft_protocol::Encode) -> Vec<u8> {
     let mut out = Vec::new();

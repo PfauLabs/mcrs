@@ -1,5 +1,5 @@
 use mcrs_minecraft_datapack::{ReadError, entry_path};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::HashMap;
 

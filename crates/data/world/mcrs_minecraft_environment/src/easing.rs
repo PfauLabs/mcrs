@@ -1,7 +1,7 @@
 use std::f32::consts::PI;
 use std::fmt;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 

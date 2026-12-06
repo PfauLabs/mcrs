@@ -9,7 +9,7 @@ pub use self::clientbound::ClientboundUpdateTags;
 pub mod clientbound {
     use crate::packets::common::clientbound::{KeepAlive, Payload};
     use derive_more::From;
-    use mcrs_minecraft_nbt::compound::NbtCompound;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_minecraft_wire::{Decode, Encode};
 

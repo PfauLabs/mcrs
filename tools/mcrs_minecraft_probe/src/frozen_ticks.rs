@@ -66,7 +66,7 @@ fn game_time(output: &[String]) -> anyhow::Result<i64> {
 mod tests {
     use super::*;
     use crate::PlayerBan;
-    use mcrs_minecraft_nbt::compound::NbtCompound;
+    use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
     use std::time::Instant;
 
     struct LateConsole;

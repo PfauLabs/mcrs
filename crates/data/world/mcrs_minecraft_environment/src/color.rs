@@ -1,6 +1,6 @@
 use std::fmt::Write as _;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
 #[must_use]
 pub const fn channel(byte: u32) -> f32 {

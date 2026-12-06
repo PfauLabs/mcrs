@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use mcrs_minecraft_datapack::ReadError;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
     Declaration, Diagnostic, Diagnostics, Registries, RegistriesBuilder, Stage,
 };

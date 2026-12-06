@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{
     BYTE_ARRAY_ID, BYTE_ID, COMPOUND_ID, INT_ARRAY_ID, LIST_ID, NbtBudget, NbtQuotaExceeded,
     decode_wire, split_wire, with_nbt_budget,

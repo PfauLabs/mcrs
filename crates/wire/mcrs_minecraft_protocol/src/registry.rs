@@ -1,5 +1,5 @@
 use crate::{Decode, Encode};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use std::borrow::Cow;
 

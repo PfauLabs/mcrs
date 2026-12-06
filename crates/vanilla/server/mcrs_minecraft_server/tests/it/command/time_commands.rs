@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_game::text::Text;
 
 use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::VarLong;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundCommands, ClientboundSetTime, ClockUpdate,

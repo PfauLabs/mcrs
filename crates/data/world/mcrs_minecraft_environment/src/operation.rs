@@ -1,7 +1,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_numeric::{lerp, lerp_i32};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};

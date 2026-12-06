@@ -3,7 +3,7 @@ use core::num::NonZeroU32;
 use fixedbitset::FixedBitSet;
 use glam::DVec3;
 use mcrs_minecraft_item::component::predicate::MobEffectsPredicate;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_voxel::BlockPos;
 
 use crate::baked_location_predicate::BakedLocationPredicate;

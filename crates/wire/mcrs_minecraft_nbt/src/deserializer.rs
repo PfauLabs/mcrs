@@ -3,8 +3,7 @@ use std::io::{Read, Seek};
 
 use crate::budget::{self, value_charge};
 use crate::encoding::{BigEndian, NbtEncoding};
-use crate::nbt_read_helper::get_nbt_string;
-pub use crate::nbt_read_helper::{NbtReadHelper, cautious_capacity};
+use crate::nbt_read_helper::{NbtReadHelper, get_nbt_string};
 use crate::nbt_tag::{self, NbtTag};
 use crate::tag_deserializer::TagDeserializer;
 use crate::{

@@ -3,8 +3,8 @@ mod vanilla_server;
 
 use anyhow::Context;
 use anyhow::bail;
-use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::nbt_compress;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_probe::Host;
 use mcrs_minecraft_probe::PlayerBan;
 use mcrs_minecraft_probe::Scenario;

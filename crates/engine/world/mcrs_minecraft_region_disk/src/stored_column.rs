@@ -5,7 +5,7 @@ use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
 use crate::column_ticks::ColumnTicks;
 

@@ -8,8 +8,8 @@ use mcrs_minecraft_anvil::{
     Chunk, ErrorKind, LIGHT_BYTES, PaletteNames, RegionFile, parse_chunk, write_chunk,
 };
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_nbt::compound::NbtCompound;
-use mcrs_minecraft_nbt::tag::NbtTag;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::ColumnPos;
 
 #[test]

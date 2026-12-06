@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::{Mirror, Rotation, mirror, rotation};
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::{nbt_byte_array, nbt_flag, nbt_int_array};
 use mcrs_minecraft_registries::dispatch;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -804,7 +804,7 @@ pub struct GridTag {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_nbt::tag::NbtTag;
+    use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
     fn piece(id: &str, keys: Vec<(&str, NbtTag)>) -> NbtCompound {
         let mut piece = NbtCompound::new();

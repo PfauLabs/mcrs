@@ -1,7 +1,7 @@
 use crate::component::common::TypedEntityData;
 use crate::component::{BeeOccupant, Bees, BlockEntityData, EntityData};
 use crate::harness::Sample;
-use mcrs_minecraft_nbt::compound::NbtCompound;
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, LIST_ID, STRING_ID};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, rl};
 

@@ -10,9 +10,9 @@ use std::sync::{Arc, LazyLock};
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 #[cfg(test)]
 use mcrs_minecraft_core::VERSION;
-#[cfg(test)]
-use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::nbt_compress::from_gzip_bytes;
+#[cfg(test)]
+use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 #[cfg(test)]
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
