@@ -4,7 +4,7 @@ use crate::vanilla_lookup::VanillaLookup;
 use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
-use mcrs_command_syntax::{Reader, SuggestionBuilder};
+use mcrs_command_syntax::SuggestionBuilder;
 use mcrs_minecraft_command::{Lookup, Source, identifier_matches};
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
 use mcrs_minecraft_keys::command_argument_type as parser;
@@ -63,14 +63,14 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for ClientArgument {
 
     fn check(
         &self,
-        reader: &mut Reader<'_>,
+        input: &str,
+        start: usize,
         source: &Source<'_, L>,
-    ) -> Result<(), CommandSyntaxError> {
+    ) -> Result<usize, CommandSyntaxError> {
         if let Some(grammar) = &self.grammar {
-            grammar.check(reader, source)
+            grammar.check(input, start, source)
         } else {
-            reader.set_cursor(reader.input().len());
-            Ok(())
+            Ok(input.len())
         }
     }
 

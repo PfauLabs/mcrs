@@ -68,12 +68,19 @@ impl ArgumentSet<u8> for TestArgument {
     type Error = Infallible;
     type Tooltip = ();
 
-    fn check(&self, reader: &mut Reader<'_>, source: &u8) -> Result<(), SyntaxError<Infallible>> {
+    fn check(
+        &self,
+        input: &str,
+        start: usize,
+        source: &u8,
+    ) -> Result<usize, SyntaxError<Infallible>> {
+        let mut reader = Reader::at(input, start);
         match self {
-            TestArgument::Bool(argument) => argument.parse(reader, source).map(drop),
-            TestArgument::Integer(argument) => argument.parse(reader, source).map(drop),
-            TestArgument::String(argument) => argument.parse(reader, source).map(drop),
-        }
+            TestArgument::Bool(argument) => argument.parse(&mut reader, source).map(drop),
+            TestArgument::Integer(argument) => argument.parse(&mut reader, source).map(drop),
+            TestArgument::String(argument) => argument.parse(&mut reader, source).map(drop),
+        }?;
+        Ok(reader.cursor())
     }
 
     fn suggest<'t>(

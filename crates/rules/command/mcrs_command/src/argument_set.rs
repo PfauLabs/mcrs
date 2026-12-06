@@ -1,11 +1,16 @@
 use crate::context_view::ContextView;
-use mcrs_command_syntax::{Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 
 pub trait ArgumentSet<S> {
     type Error: Copy;
     type Tooltip: PartialEq;
 
-    fn check(&self, reader: &mut Reader<'_>, source: &S) -> Result<(), SyntaxError<Self::Error>>;
+    fn check(
+        &self,
+        input: &str,
+        start: usize,
+        source: &S,
+    ) -> Result<usize, SyntaxError<Self::Error>>;
 
     fn suggest<'t>(
         &'t self,

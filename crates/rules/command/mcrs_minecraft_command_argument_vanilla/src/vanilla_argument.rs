@@ -114,16 +114,18 @@ variant_conversions! {
 
 fn check<S, A: Argument<S>>(
     argument: &A,
-    reader: &mut Reader<'_>,
+    input: &str,
+    start: usize,
     source: &S,
-) -> Result<(), CommandSyntaxError>
+) -> Result<usize, CommandSyntaxError>
 where
     ArgumentError: From<A::Error>,
 {
+    let mut reader = Reader::at(input, start);
     argument
-        .parse(reader, source)
-        .map(drop)
-        .map_err(SyntaxError::map_into)
+        .parse(&mut reader, source)
+        .map_err(SyntaxError::map_into)?;
+    Ok(reader.cursor())
 }
 
 impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
@@ -132,37 +134,38 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
 
     fn check(
         &self,
-        reader: &mut Reader<'_>,
+        input: &str,
+        start: usize,
         source: &Source<'_, L>,
-    ) -> Result<(), CommandSyntaxError> {
+    ) -> Result<usize, CommandSyntaxError> {
         match self {
-            VanillaArgument::Bool(argument) => check(argument, reader, source),
-            VanillaArgument::Integer(argument) => check(argument, reader, source),
-            VanillaArgument::Long(argument) => check(argument, reader, source),
-            VanillaArgument::Float(argument) => check(argument, reader, source),
-            VanillaArgument::Double(argument) => check(argument, reader, source),
-            VanillaArgument::String(argument) => check(argument, reader, source),
-            VanillaArgument::Entity(argument) => check(argument, reader, source),
-            VanillaArgument::Vec3(argument) => check(argument, reader, source),
-            VanillaArgument::Rotation(argument) => check(argument, reader, source),
-            VanillaArgument::ResourceLocationBuf(argument) => check(argument, reader, source),
-            VanillaArgument::EntityAnchor(argument) => check(argument, reader, source),
-            VanillaArgument::Dimension(argument) => check(argument, reader, source),
-            VanillaArgument::GameMode(argument) => check(argument, reader, source),
-            VanillaArgument::ResourceOrTag(argument) => check(argument, reader, source),
-            VanillaArgument::BlockPos(argument) => check(argument, reader, source),
-            VanillaArgument::ColumnPos(argument) => check(argument, reader, source),
-            VanillaArgument::BlockState(argument) => check(argument, reader, source),
-            VanillaArgument::Swizzle(argument) => check(argument, reader, source),
-            VanillaArgument::Heightmap(argument) => check(argument, reader, source),
-            VanillaArgument::BlockPredicate(argument) => check(argument, reader, source),
-            VanillaArgument::Time(argument) => check(argument, reader, source),
-            VanillaArgument::Resource(argument) => check(argument, reader, source),
-            VanillaArgument::TimeMarker(argument) => check(argument, reader, source),
-            VanillaArgument::Timeline(argument) => check(argument, reader, source),
-            VanillaArgument::PlayerName(argument) => check(argument, reader, source),
-            VanillaArgument::NbtCompound(argument) => check(argument, reader, source),
-            VanillaArgument::NbtPath(argument) => check(argument, reader, source),
+            VanillaArgument::Bool(argument) => check(argument, input, start, source),
+            VanillaArgument::Integer(argument) => check(argument, input, start, source),
+            VanillaArgument::Long(argument) => check(argument, input, start, source),
+            VanillaArgument::Float(argument) => check(argument, input, start, source),
+            VanillaArgument::Double(argument) => check(argument, input, start, source),
+            VanillaArgument::String(argument) => check(argument, input, start, source),
+            VanillaArgument::Entity(argument) => check(argument, input, start, source),
+            VanillaArgument::Vec3(argument) => check(argument, input, start, source),
+            VanillaArgument::Rotation(argument) => check(argument, input, start, source),
+            VanillaArgument::ResourceLocationBuf(argument) => check(argument, input, start, source),
+            VanillaArgument::EntityAnchor(argument) => check(argument, input, start, source),
+            VanillaArgument::Dimension(argument) => check(argument, input, start, source),
+            VanillaArgument::GameMode(argument) => check(argument, input, start, source),
+            VanillaArgument::ResourceOrTag(argument) => check(argument, input, start, source),
+            VanillaArgument::BlockPos(argument) => check(argument, input, start, source),
+            VanillaArgument::ColumnPos(argument) => check(argument, input, start, source),
+            VanillaArgument::BlockState(argument) => check(argument, input, start, source),
+            VanillaArgument::Swizzle(argument) => check(argument, input, start, source),
+            VanillaArgument::Heightmap(argument) => check(argument, input, start, source),
+            VanillaArgument::BlockPredicate(argument) => check(argument, input, start, source),
+            VanillaArgument::Time(argument) => check(argument, input, start, source),
+            VanillaArgument::Resource(argument) => check(argument, input, start, source),
+            VanillaArgument::TimeMarker(argument) => check(argument, input, start, source),
+            VanillaArgument::Timeline(argument) => check(argument, input, start, source),
+            VanillaArgument::PlayerName(argument) => check(argument, input, start, source),
+            VanillaArgument::NbtCompound(argument) => check(argument, input, start, source),
+            VanillaArgument::NbtPath(argument) => check(argument, input, start, source),
         }
     }
 

@@ -3,7 +3,7 @@ use crate::context_view::{ContextView, Entry, SuggestionParent, contexts};
 use alloc::vec::Vec;
 use mcrs_command_graph::{Graph, NodeId, NodeKind, Requirement};
 use mcrs_command_syntax::{
-    LibraryError, Reader, SEPARATOR, Span, Suggestion, SuggestionBuilder, SyntaxError,
+    LibraryError, SEPARATOR, Span, Suggestion, SuggestionBuilder, SyntaxError,
     starts_with_ignore_case,
 };
 
@@ -246,33 +246,30 @@ where
         }
         let entry_start = scratch.entries.len();
         let error_start = scratch.errors.len();
-        let mut reader = Reader::at(input, cursor);
         let parsed = match child_node.kind() {
             NodeKind::Root => continue,
-            NodeKind::Literal(name) => {
-                reader.set_cursor(cursor + name.len());
-                Ok(())
-            }
-            NodeKind::Argument { argument, .. } => argument.check(&mut reader, source),
+            NodeKind::Literal(name) => Ok(cursor + name.len()),
+            NodeKind::Argument { argument, .. } => argument.check(input, cursor, source),
         }
-        .and_then(|()| {
-            if reader.at_end() || reader.peek_is(SEPARATOR) {
-                Ok(())
+        .and_then(|end| {
+            if input
+                .get(end..)
+                .is_none_or(|rest| rest.is_empty() || rest.starts_with(SEPARATOR))
+            {
+                Ok(end)
             } else {
-                Err(SyntaxError::library(
-                    LibraryError::ExpectedSeparator,
-                    reader.cursor(),
-                ))
+                Err(SyntaxError::library(LibraryError::ExpectedSeparator, end))
             }
         });
-        if let Err(error) = parsed {
-            if best.is_none() {
-                scratch.errors.push(error);
+        let end = match parsed {
+            Ok(end) => end,
+            Err(error) => {
+                if best.is_none() {
+                    scratch.errors.push(error);
+                }
+                continue;
             }
-            continue;
-        }
-
-        let end = reader.cursor();
+        };
         scratch.entries.push(Entry::Node {
             node: child,
             span: Span::new(cursor, end),
