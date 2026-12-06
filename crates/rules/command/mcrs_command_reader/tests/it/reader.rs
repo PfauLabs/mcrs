@@ -1,7 +1,5 @@
-use mcrs_command_syntax::{
-    BoolArgument, LibraryError, NumberArgument, Reader, Span, StringArgument, StringValue,
-    SyntaxError,
-};
+use mcrs_command_reader::{BoolArgument, NumberArgument, Reader, StringArgument, StringValue};
+use mcrs_command_syntax::{LibraryError, Span, SyntaxError};
 use std::convert::Infallible;
 
 type Result<T> = std::result::Result<T, SyntaxError<Infallible>>;

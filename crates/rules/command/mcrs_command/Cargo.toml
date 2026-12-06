@@ -17,4 +17,5 @@ mcrs_command_graph.workspace = true
 mcrs_command_syntax.workspace = true
 
 [dev-dependencies]
+mcrs_command_reader.workspace = true
 mcrs_test_alloc.workspace = true

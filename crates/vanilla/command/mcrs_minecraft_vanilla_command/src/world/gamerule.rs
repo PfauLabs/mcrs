@@ -1,7 +1,7 @@
 use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_command_syntax::{BoolArgument, IntegerArgument};
+use mcrs_command_reader::{BoolArgument, IntegerArgument};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,

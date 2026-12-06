@@ -3,7 +3,8 @@ use bevy_ecs::prelude::{In, ResMut, Resource, With};
 use bevy_math::{BVec3, DVec3};
 use mcrs_command::Limits;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_command_syntax::{ErrorKind, IntegerArgument, LibraryError};
+use mcrs_command_reader::IntegerArgument;
+use mcrs_command_syntax::{ErrorKind, LibraryError};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_engine::{
     AppCommandsExt, Call, CommandEvent, CommandLimits, CommandOutput, CommandPlugin,

@@ -1,9 +1,8 @@
 use crate::{Builder, OPEN, executable_literal};
 use mcrs_command::{Chain, Executor, Failure, Limits, ParseScratch, SourceLists, execute};
 use mcrs_command_graph::{ForkMode, NodeId};
-use mcrs_command_syntax::{
-    Argument, BoolArgument, IntegerArgument, Reader, StringArgument, SuggestionList,
-};
+use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
+use mcrs_command_syntax::SuggestionList;
 use mcrs_test_alloc::{CountingAllocator, allocations};
 
 #[global_allocator]

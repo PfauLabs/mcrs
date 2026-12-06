@@ -152,6 +152,7 @@ mcrs_minecraft_registry_receive = { path = "crates/data/registry/mcrs_minecraft_
 mcrs_minecraft_static_registry = { path = "crates/data/registry/mcrs_minecraft_static_registry" }
 mcrs_command = { path = "crates/rules/command/mcrs_command", default-features = false }
 mcrs_command_graph = { path = "crates/rules/command/mcrs_command_graph", default-features = false }
+mcrs_command_reader = { path = "crates/rules/command/mcrs_command_reader", default-features = false }
 mcrs_command_syntax = { path = "crates/rules/command/mcrs_command_syntax", default-features = false }
 mcrs_test_alloc = { path = "tools/mcrs_test_alloc" }
 mcrs_minecraft_command = { path = "crates/rules/command/mcrs_minecraft_command" }

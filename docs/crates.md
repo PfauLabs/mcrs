@@ -182,7 +182,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_command`: Parses a command line against a command graph, gives suggestions and runs the stages of a parse, without allocation on the parse
 - `mcrs_command_graph`: A command graph with typed argument handles, its builder and its usage text, generic over the arguments, the requirement and the handler
-- `mcrs_command_syntax`: The string reader, the syntax errors, the suggestion list and the built-in arguments of a command line
+- `mcrs_command_reader`: The string reader of a command line, its numbers and the built-in arguments
+- `mcrs_command_syntax`: The spans, the syntax errors and the suggestion list of a command line
 - `mcrs_minecraft_command`: The command source, permissions, identifiers, and the error text the vanilla argument families share, and the command packets of a player
 - `mcrs_minecraft_command_argument`: The resource, keyword, player name and time arguments
 - `mcrs_minecraft_command_argument_vanilla`: The vanilla argument set, its errors, its parsers on the wire and the client command tree

@@ -2,7 +2,8 @@ use crate::coordinate_reader::{read_block, separator};
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
 use glam::DVec3;
-use mcrs_command_syntax::{Argument, Reader, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::SyntaxError;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ColumnPosArgument;

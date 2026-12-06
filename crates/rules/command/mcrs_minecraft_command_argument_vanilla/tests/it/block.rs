@@ -1,6 +1,6 @@
+use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{
-    Argument, LibraryError, Reader, Span, Suggestion, SuggestionBuilder, SuggestionList,
-    SyntaxError,
+    LibraryError, Span, Suggestion, SuggestionBuilder, SuggestionList, SyntaxError,
 };
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperties, BlockProperty, PropertyValue};

@@ -13,6 +13,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_command_reader.workspace = true
 mcrs_command_syntax.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_numeric.workspace = true

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_command_syntax"
-description = "The string reader, the syntax errors, the suggestion list and the built-in arguments of a command line"
+description = "The spans, the syntax errors and the suggestion list of a command line"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

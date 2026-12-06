@@ -1,5 +1,6 @@
 use crate::keyword_error::KeywordError;
-use mcrs_command_syntax::{Argument, Reader, StringArgument, SuggestionBuilder, SyntaxError};
+use mcrs_command_reader::{Argument, Reader, StringArgument};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::text_matches;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;

@@ -7,7 +7,8 @@ mod entity_alloc_free;
 mod feedback;
 mod tree;
 
-use mcrs_command_syntax::{Argument, Reader, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_command::{CommandLevel, NoLookup, Source};
 use mcrs_test_alloc::CountingAllocator;
 

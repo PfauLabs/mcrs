@@ -7,9 +7,8 @@ mod suggest;
 
 use mcrs_command::ArgumentSet;
 use mcrs_command_graph::{Contains, Graph, GraphBuilder, NodeId, Requirement};
-use mcrs_command_syntax::{
-    Argument, BoolArgument, IntegerArgument, Reader, StringArgument, SuggestionBuilder, SyntaxError,
-};
+use mcrs_command_reader::{Argument, BoolArgument, IntegerArgument, Reader, StringArgument};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use std::convert::Infallible;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

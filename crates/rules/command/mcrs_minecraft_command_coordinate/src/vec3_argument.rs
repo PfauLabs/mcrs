@@ -3,7 +3,8 @@ use crate::coordinate_reader::{
 };
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
-use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Vec3Argument;

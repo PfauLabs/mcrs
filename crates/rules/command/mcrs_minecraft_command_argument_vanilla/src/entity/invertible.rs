@@ -1,4 +1,4 @@
-use mcrs_command_syntax::Reader;
+use mcrs_command_reader::Reader;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Invertible {

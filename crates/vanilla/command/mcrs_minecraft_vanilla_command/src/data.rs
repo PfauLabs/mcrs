@@ -7,7 +7,7 @@ use crate::select::{DeadPlayers, SelectionBuffers, select};
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_command_syntax::DoubleArgument;
+use mcrs_command_reader::DoubleArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::{
     EntityArgument, NbtPathArgument, NbtPathValue, VanillaArgument,

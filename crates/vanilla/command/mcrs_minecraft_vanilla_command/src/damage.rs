@@ -3,7 +3,7 @@ use crate::select::{DeadPlayers, SelectionBuffers, select};
 use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
-use mcrs_command_syntax::FloatArgument;
+use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityArgument};

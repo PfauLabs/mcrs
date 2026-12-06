@@ -1,7 +1,8 @@
 use super::block_lookup::BlockLookup;
 use super::block_predicate::{BlockPredicate, BlockPredicateArgument, Stage, read};
 use super::error::BlockError;
-use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_command_argument::ResourceOrTag;

@@ -3,9 +3,8 @@ use crate::time_error::TimeError;
 use crate::time_lookup::TimeLookup;
 use mcrs_command::ContextView;
 use mcrs_command_graph::NodeId;
-use mcrs_command_syntax::{
-    Argument, NumberArgument, Reader, StringArgument, SuggestionBuilder, SyntaxError,
-};
+use mcrs_command_reader::{Argument, NumberArgument, Reader, StringArgument};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::{Lookup, ResourceError, Source, identifier_matches, text_matches};
 use mcrs_minecraft_resource::ResourceLocation;
 

@@ -3,7 +3,7 @@ use super::error::EntityError;
 use super::option_key::Key;
 use super::selector::SORTS;
 use super::state::{SelectorResult, State, rewind};
-use mcrs_command_syntax::{NumberArgument, Reader, StringArgument};
+use mcrs_command_reader::{NumberArgument, Reader, StringArgument};
 use mcrs_minecraft_command_argument::by_name;
 
 pub(crate) fn read_scalar(

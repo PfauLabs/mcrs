@@ -1,6 +1,5 @@
-use crate::error::LibraryError;
-use crate::span::Span;
 use core::str::FromStr;
+use mcrs_command_syntax::{LibraryError, Span};
 
 pub trait Number: Copy + PartialOrd + FromStr {
     const MIN: Self;

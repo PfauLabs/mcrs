@@ -1,7 +1,8 @@
 use super::block_lookup::BlockLookup;
 use super::error::{BlockError, BlockSubject};
 use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt, entries};
-use mcrs_command_syntax::{Argument, Reader, StringArgument, StringSpan, StringValue, SyntaxError};
+use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
+use mcrs_command_syntax::{StringSpan, SyntaxError};
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::registry_keys::BLOCK;

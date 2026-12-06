@@ -1,6 +1,7 @@
 use crate::coordinates_error::CoordinatesError;
 use glam::BVec3;
-use mcrs_command_syntax::{Argument, Reader, SEPARATOR, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::{SEPARATOR, SyntaxError};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SwizzleArgument;

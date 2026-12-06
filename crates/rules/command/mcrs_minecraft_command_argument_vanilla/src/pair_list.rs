@@ -1,4 +1,5 @@
-use mcrs_command_syntax::{Reader, StringArgument, StringSpan, SyntaxError};
+use mcrs_command_reader::{Reader, StringArgument};
+use mcrs_command_syntax::{StringSpan, SyntaxError};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Reached<R> {

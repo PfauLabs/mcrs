@@ -7,10 +7,11 @@ use crate::vanilla_lookup::VanillaLookup;
 use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{Contains, Graph};
-use mcrs_command_syntax::{
+use mcrs_command_reader::{
     Argument, BoolArgument, DoubleArgument, FloatArgument, IntegerArgument, LongArgument, Reader,
-    StringArgument, SuggestionBuilder, SyntaxError,
+    StringArgument,
 };
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_block::registry_keys::BLOCK;
 use mcrs_minecraft_command::{PermissionCheck, Source, WireArgument};
 use mcrs_minecraft_command_argument::PlayerNameArgument;

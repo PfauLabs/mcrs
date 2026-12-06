@@ -4,7 +4,8 @@ use super::option_key::KEYS;
 use super::read_selector::read_selector;
 use super::selector::{KINDS, SORTS, Selector};
 use super::state::{Next, SelectorResult, State, error};
-use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SuggestionText};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::{SuggestionBuilder, SuggestionText};
 use mcrs_minecraft_command::{
     Lookup, Source, prefixed_identifier_matches, suggest_prefixed, text_matches,
 };

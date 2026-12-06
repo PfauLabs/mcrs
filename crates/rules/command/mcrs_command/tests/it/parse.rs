@@ -1,9 +1,8 @@
 use crate::{Builder, OP, OPEN, TestArgument, TestGraph, executable_literal};
 use mcrs_command::{Chain, ParseScratch};
 use mcrs_command_graph::{BuildError, NodeId};
-use mcrs_command_syntax::{
-    Argument, IntegerArgument, LibraryError, Reader, StringArgument, SyntaxError,
-};
+use mcrs_command_reader::{Argument, IntegerArgument, Reader, StringArgument};
+use mcrs_command_syntax::{LibraryError, SyntaxError};
 use std::convert::Infallible;
 
 fn reported(

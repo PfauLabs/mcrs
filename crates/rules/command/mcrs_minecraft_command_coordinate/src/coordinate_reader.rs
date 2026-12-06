@@ -1,9 +1,9 @@
 use crate::coordinates::Coordinates;
 use crate::coordinates_error::CoordinatesError;
 use crate::world_coordinate::WorldCoordinate;
+use mcrs_command_reader::{NumberArgument, Reader};
 use mcrs_command_syntax::{
-    LibraryError, NumberArgument, Reader, SEPARATOR, Span, SuggestionBuilder, SuggestionText,
-    SyntaxError,
+    LibraryError, SEPARATOR, Span, SuggestionBuilder, SuggestionText, SyntaxError,
 };
 
 pub(crate) fn read_axis(

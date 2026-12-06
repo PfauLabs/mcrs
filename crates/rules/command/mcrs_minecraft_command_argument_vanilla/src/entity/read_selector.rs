@@ -2,7 +2,7 @@ use super::error::EntityError;
 use super::options::read_options;
 use super::selector::{KINDS, Target};
 use super::state::{Next, SelectorResult, State, error, rewind};
-use mcrs_command_syntax::{Reader, StringArgument, StringValue};
+use mcrs_command_reader::{Reader, StringArgument, StringValue};
 use mcrs_minecraft_command::Source;
 use uuid::Uuid;
 

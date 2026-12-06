@@ -1,8 +1,6 @@
 use core::convert::Infallible;
-use mcrs_command_syntax::{
-    Argument, Reader, StringArgument, StringValue, SuggestionBuilder, SyntaxError,
-    starts_with_ignore_case,
-};
+use mcrs_command_reader::{Argument, Reader, StringArgument, StringValue};
+use mcrs_command_syntax::{SuggestionBuilder, SyntaxError, starts_with_ignore_case};
 use mcrs_minecraft_command::{Lookup, Source};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

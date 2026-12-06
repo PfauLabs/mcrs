@@ -1,4 +1,5 @@
-use mcrs_command_syntax::{Span, StringValue};
+use mcrs_command_reader::StringValue;
+use mcrs_command_syntax::Span;
 use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_resource::ResourceLocation;

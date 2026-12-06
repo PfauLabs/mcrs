@@ -1,4 +1,5 @@
-use mcrs_command_syntax::{Argument, Reader, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::SyntaxError;
 use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_snbt::{SnbtError, check_compound, read_compound};
 

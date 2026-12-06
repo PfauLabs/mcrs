@@ -1,7 +1,8 @@
 mod alloc_free;
 mod coordinates;
 
-use mcrs_command_syntax::{Argument, Reader, SyntaxError};
+use mcrs_command_reader::{Argument, Reader};
+use mcrs_command_syntax::SyntaxError;
 
 pub fn read<'a, T: Argument<()>>(
     argument: &T,

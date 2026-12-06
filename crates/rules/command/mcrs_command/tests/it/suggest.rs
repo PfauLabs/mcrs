@@ -1,7 +1,8 @@
 use crate::{Builder, OP, OPEN, TestGraph};
 use mcrs_command::ParseScratch;
 use mcrs_command_graph::NodeId;
-use mcrs_command_syntax::{BoolArgument, Span, Suggestion, SuggestionList, SuggestionText};
+use mcrs_command_reader::BoolArgument;
+use mcrs_command_syntax::{Span, Suggestion, SuggestionList, SuggestionText};
 
 fn suggestions(graph: &TestGraph, input: &str, level: u8) -> (Span, Vec<String>) {
     let mut scratch = ParseScratch::default();

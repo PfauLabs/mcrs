@@ -1,5 +1,5 @@
 use super::state::SelectorResult;
-use mcrs_command_syntax::{BoolArgument, Reader, StringArgument};
+use mcrs_command_reader::{BoolArgument, Reader, StringArgument};
 
 pub(crate) fn read_map(
     reader: &mut Reader<'_>,

@@ -1,9 +1,9 @@
-use crate::error::{LibraryError, SyntaxError};
 use crate::number::Number;
 use crate::reader::{Reader, StringValue};
-use crate::span::{Span, StringSpan};
-use crate::suggest::{SuggestionBuilder, starts_with_ignore_case};
 use core::convert::Infallible;
+use mcrs_command_syntax::{
+    LibraryError, Span, StringSpan, SuggestionBuilder, SyntaxError, starts_with_ignore_case,
+};
 
 pub trait Argument<S> {
     type Value<'a>;

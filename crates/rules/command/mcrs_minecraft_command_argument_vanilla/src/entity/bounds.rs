@@ -1,6 +1,7 @@
 use super::error::EntityError;
 use super::state::{SelectorResult, error, rewind};
-use mcrs_command_syntax::{Number, NumberArgument, Reader, Span, SyntaxError};
+use mcrs_command_reader::{Number, NumberArgument, Reader};
+use mcrs_command_syntax::{Span, SyntaxError};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 pub(crate) trait BoundNumber: Number {
