@@ -103,21 +103,21 @@ impl CellLattice {
 
     pub fn region_bounds(&self, first: IVec3, last: IVec3, out: &mut Vec<Interval>) {
         out.clear();
-        out.extend(
-            (0..self.width)
-                .map(|k| region_hull(self.row(k).unwrap_or_default(), &self.volume, first, last)),
-        );
+        for k in 0..self.width {
+            let row = self.row(k).unwrap_or_default();
+            out.push(region_hull(row, &self.volume, first, last));
+        }
     }
 
     pub fn sampled_bounds(&self, at: IVec3, cell: IVec3, out: &mut Vec<Interval>) {
         out.clear();
-        out.extend((0..self.width).map(|k| {
+        for k in 0..self.width {
             let row = self.row(k).unwrap_or_default();
-            sampled_range(cell, |dx, dy, dz| {
+            out.push(sampled_range(cell, |dx, dy, dz| {
                 let index = self.volume.index_unchecked(at.x + dx, at.y + dy, at.z + dz);
                 row.get(index).copied().unwrap_or_default()
-            })
-        }));
+            }));
+        }
     }
 
     pub(crate) fn reset(&mut self, volume: &SampleGrid, width: usize) {

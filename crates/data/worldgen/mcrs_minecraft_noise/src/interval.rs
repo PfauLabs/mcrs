@@ -212,6 +212,7 @@ impl Interval {
             .map_monotonic(numeric::ln_f32)
     }
 
+    #[inline]
     pub fn map_monotonic(self, op: impl Fn(f32) -> f32) -> Self {
         if self.is_nai() {
             return Self::NAI;
