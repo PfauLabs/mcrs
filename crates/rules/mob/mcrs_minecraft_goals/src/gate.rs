@@ -1,4 +1,5 @@
-use mcrs_minecraft_brain::Part;
+use crate::KeyedRandom;
+use crate::Part;
 use mcrs_minecraft_brain::Turn;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -9,7 +10,7 @@ pub struct Gate {
 impl Gate {
     pub fn passes<W: ?Sized>(&mut self, turn: &Turn<'_, W>, part: Part, chance: f64) -> bool {
         let due = self.due.unwrap_or_else(|| {
-            let wait = turn.random(part).trials_to_success(chance);
+            let wait = KeyedRandom::of_turn(turn, part).trials_to_success(chance);
             turn.cadence.nth_evaluation(turn.tick, wait)
         });
         if due <= turn.tick {

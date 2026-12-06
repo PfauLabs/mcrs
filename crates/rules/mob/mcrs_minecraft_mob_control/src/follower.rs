@@ -1,7 +1,7 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::Applied;
-use mcrs_minecraft_brain::PathIntent;
-use mcrs_minecraft_brain::Progress;
+use mcrs_minecraft_mob_view::Applied;
+use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::Progress;
 use mcrs_voxel::BlockPos;
 
 use crate::BodyFlags;

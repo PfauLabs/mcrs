@@ -30,11 +30,12 @@ const WASM32_PACKAGES: [&str; 13] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 21] = [
+const NO_STD_PACKAGES: [&str; 23] = [
     "mcrs_command",
     "mcrs_minecraft_bedrock_wire",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_brain",
+    "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_client_widget",
     "mcrs_minecraft_container_click",
     "mcrs_minecraft_container_gesture",
@@ -47,6 +48,7 @@ const NO_STD_PACKAGES: [&str; 21] = [
     "mcrs_minecraft_inventory_drag",
     "mcrs_minecraft_inventory_player",
     "mcrs_minecraft_inventory_transaction",
+    "mcrs_minecraft_mob_view",
     "mcrs_minecraft_pose",
     "mcrs_minecraft_swing",
     "mcrs_molang",
@@ -54,7 +56,7 @@ const NO_STD_PACKAGES: [&str; 21] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 153] = [
+const NO_BEVY_PACKAGES: [&str; 155] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_engine_cell",
@@ -76,6 +78,7 @@ const NO_BEVY_PACKAGES: [&str; 153] = [
     "mcrs_minecraft_block_predicate",
     "mcrs_minecraft_block_transformer",
     "mcrs_minecraft_brain",
+    "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_chat_client",
     "mcrs_minecraft_chunk",
     "mcrs_minecraft_container_click",
@@ -90,6 +93,7 @@ const NO_BEVY_PACKAGES: [&str; 153] = [
     "mcrs_minecraft_mob_control",
     "mcrs_minecraft_mob_bench",
     "mcrs_minecraft_mob_fixtures",
+    "mcrs_minecraft_mob_view",
     "mcrs_minecraft_client_ticks",
     "mcrs_minecraft_collision_table",
     "mcrs_minecraft_command",

@@ -1,4 +1,4 @@
-use crate::ControlFlags;
+use mcrs_minecraft_mob_view::ControlFlags;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct GoalSpec {

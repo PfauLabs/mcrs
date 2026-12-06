@@ -1,9 +1,4 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::Intents;
-use mcrs_minecraft_brain::LookIntent;
-use mcrs_minecraft_brain::PathIntent;
-use mcrs_minecraft_brain::Progress;
-use mcrs_minecraft_brain::Ticket;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity::MobData;
 use mcrs_minecraft_mob_control::BodyData;
@@ -14,6 +9,11 @@ use mcrs_minecraft_mob_control::LookDefaults;
 use mcrs_minecraft_mob_control::MobControl;
 use mcrs_minecraft_mob_control::PathEnd;
 use mcrs_minecraft_mob_control::Rotations;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
+use mcrs_minecraft_mob_view::PathIntent;
+use mcrs_minecraft_mob_view::Progress;
+use mcrs_minecraft_mob_view::Ticket;
 use mcrs_minecraft_numeric::wrap_degrees;
 
 const PIG_LOOK: LookDefaults = LookDefaults {

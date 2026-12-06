@@ -2,7 +2,7 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
-use mcrs_minecraft_brain::PlayerTable;
+use mcrs_minecraft_brain_stage::PlayerTable;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_player::PlayerBody;
 use mcrs_minecraft_engine_player::player_network_id;

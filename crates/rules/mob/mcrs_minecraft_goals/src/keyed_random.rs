@@ -1,7 +1,6 @@
+use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_entity_key::EntityUuid;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-pub struct WorldSeed(pub u64);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Part(pub u32);
@@ -21,6 +20,11 @@ impl KeyedRandom {
         state = mix(state ^ tick);
         state = mix(state ^ u64::from(part.0).wrapping_mul(0xBB67_AE85_84CA_A73B));
         Self { state }
+    }
+
+    #[must_use]
+    pub(crate) fn of_turn<W: ?Sized>(turn: &Turn<'_, W>, part: Part) -> Self {
+        Self::new(turn.seed, &turn.view.key, turn.tick, part)
     }
 
     #[must_use]

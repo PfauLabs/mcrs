@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_brain_stage"
+description = "The AI stage of mobs without Bevy: the snapshot replica, the issue and the late application of decisions and the wake schedule of the brains of a tile"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_brain.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_mob_view.workspace = true
+glam = { workspace = true, features = ["nostd-libm"] }
+libm.workspace = true

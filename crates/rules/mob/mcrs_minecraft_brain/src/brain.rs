@@ -1,11 +1,9 @@
 use crate::BrainRules;
 use crate::Cadence;
-use crate::Intents;
-use crate::KeyedRandom;
-use crate::MobView;
-use crate::Part;
 use crate::PlayerRow;
 use crate::WorldSeed;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::MobView;
 
 pub trait MobBrain<W: ?Sized> {
     fn rules(&self) -> &'static BrainRules;
@@ -25,11 +23,6 @@ pub struct Turn<'a, W: ?Sized> {
 }
 
 impl<W: ?Sized> Turn<'_, W> {
-    #[must_use]
-    pub fn random(&self, part: Part) -> KeyedRandom {
-        KeyedRandom::new(self.seed, &self.view.key, self.tick, part)
-    }
-
     #[must_use]
     pub fn next_evaluation(&self) -> u64 {
         self.cadence.next_evaluation(self.tick.saturating_add(1))

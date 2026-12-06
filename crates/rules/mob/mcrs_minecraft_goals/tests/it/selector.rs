@@ -1,8 +1,8 @@
-use mcrs_minecraft_brain::ControlFlags;
-use mcrs_minecraft_brain::GoalSpec;
-use mcrs_minecraft_brain::Goals;
-use mcrs_minecraft_brain::Interrupt;
-use mcrs_minecraft_brain::Selector;
+use mcrs_minecraft_goals::GoalSpec;
+use mcrs_minecraft_goals::Goals;
+use mcrs_minecraft_goals::Interrupt;
+use mcrs_minecraft_goals::Selector;
+use mcrs_minecraft_mob_view::ControlFlags;
 
 #[derive(Debug, PartialEq)]
 enum Event {

@@ -1,7 +1,8 @@
+use crate::KeyedRandom;
 use glam::DVec3;
 use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::MobFlags;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_mob_view::MobFlags;
 
 use crate::Gate;
 use crate::STROLL_SEARCH;
@@ -58,7 +59,7 @@ impl StrollGoal {
 }
 
 fn stroll_destination<W: GoalWorld + ?Sized>(turn: &Turn<'_, W>) -> Option<DVec3> {
-    let mut random = turn.random(STROLL_SEARCH);
+    let mut random = KeyedRandom::of_turn(turn, STROLL_SEARCH);
     let world = turn.world;
     let feet = turn.view.position;
     if turn.view.flags.contains(MobFlags::IN_WATER) {

@@ -1,6 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::Applied;
-use mcrs_minecraft_brain::Intents;
+use mcrs_minecraft_mob_view::Applied;
+use mcrs_minecraft_mob_view::Intents;
 
 use crate::BodyFlags;
 use crate::BodyRotation;

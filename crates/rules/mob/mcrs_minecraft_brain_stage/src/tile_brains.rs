@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
-use crate::Cadence;
 use crate::Decision;
-use crate::PlayerRow;
+use mcrs_minecraft_brain::Cadence;
+use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 

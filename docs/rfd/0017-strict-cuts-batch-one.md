@@ -146,17 +146,35 @@ instances of an entity. The data crates `entity` and `item` name only the vocabu
   calls it.
 - Directory: `crates/data/entity` goes from 5 to 6 crates.
 
-### brain: 25 entries to 4, 10 and 13
+### brain: 25 entries to 4, 8 and 14
 
-**Problem.** `mcrs_minecraft_brain` holds three layers. The mob view is what a mob control reads.
-The brain is what a goal writes. The stage runs the brains of a tile and applies the decisions.
-`mob_control` needs only the view, and `goals` needs only the view and the brain.
+**Problem.** `mcrs_minecraft_brain` holds five groups of items, and each group has its own set of
+readers. The command of section "What is known" and the `use` lines of each `src/` give the sets:
 
-| New crate | Path | Files | Own dependency or witness | Users |
+| Group | Items | Crates that name it in `src/` |
+|-|-|-|
+| The mob view | `MobView`, `Intents`, `ControlFlags` and their value types | `mob_control`, `goals`, `engine_brain`, the stage |
+| The turn | `MobBrain`, `Turn`, `BrainRules`, `Cadence`, `PlayerRow`, `PlayerFlags`, `WorldSeed` | the stage, `goals`, `engine_brain` |
+| The world read | `GoalWorld`, `GroundCell`, `CellFlags`, `BuildHeight`, `straight_route` | `goals`, `engine_brain` |
+| The goal tools | `Selector`, `Goals`, `GoalSpec`, `Interrupt`, `KeyedRandom`, `Part` | `goals` |
+| The stage | `AiDriver`, `Stage`, `PlayerTable` and the other stage items | `engine_brain` |
+
+A first cut put the turn, the world read and the goal tools in one middle crate. The lint
+`shallow-module` found that crate: it showed 10 things and 23 of its 45 functions. The cause is
+the seam, not the count. The goal tools have one reader, so the middle crate showed the private
+tools of `goals` as its own interface.
+
+**The shape.** A group goes to the lowest crate that each of its readers holds.
+
+| Crate | Path | Files | Own dependency or witness | Users |
 |-|-|-|-|-|
 | `mcrs_minecraft_mob_view` (4) | `crates/rules/mob/` | `mob_view`, `intent`, `control_flags` | Lower part. Witness `mob_control`. | `mob_control`, `goals`, `engine_brain`, `brain`, `brain_stage` |
-| `brain` stays (10) | | `brain`, `brain_rules`, `cadence`, `keyed_random`, `player_row`, `goal_spec`, `selector`, `goal_world`, `ground_cell` | Middle part. Witness `goals`, after the change below. | `goals`, `engine_brain`, `brain_stage` |
-| `mcrs_minecraft_brain_stage` (13) | `crates/rules/mob/` | `ai_driver`, `stage`, `stage_run`, `stage_config`, `decision_pipeline`, `tile_brains`, `replica`, `decision`, `fact`, `player_table`, `ai_delay`, `panic_causes` | Upper part. Determination 13: `goals` and `mob_control` take the lower parts without it. | `engine_brain` |
+| `brain` stays (8) | | `brain`, `brain_rules`, `cadence`, `player_row`, `world_seed`, `goal_world`, `ground_cell` | Middle part. Witness `goals`. | `goals`, `engine_brain`, `brain_stage` |
+| `mcrs_minecraft_brain_stage` (14) | `crates/rules/mob/` | `ai_driver`, `stage`, `stage_run`, `stage_config`, `decision_pipeline`, `tile_brains`, `replica`, `decision`, `fact`, `player_table`, `ai_delay`, `panic_causes`, `wake_scope` | Upper part. Determination 13: `goals` and `mob_control` take the lower parts without it. | `engine_brain` |
+| `goals` (15) | | takes `selector`, `goal_spec`, `keyed_random` | Not a part. The files move to the crate that owns their concept, and RFD 14 asks for no test. | no change |
+
+`brain` is the contract between a host and a brain. The host gives the turn and the world read.
+The brain gives the intents. `brain` holds no tool of a brain.
 
 Determination 15 asks for a witness for each pair:
 
@@ -168,21 +186,67 @@ Determination 15 asks for a witness for each pair:
 
 - The edges go one way: `mob_view` names no other part, and `brain` names only `mob_view`.
 - `mob_control` names `Applied`, `Intents`, `LookIntent`, `PathIntent` and `Progress`. Its
-  dependencies are `mcrs_voxel`, `glam`, `numeric` and `brain`. No crate in its tree names the
+  dependencies are `mcrs_voxel`, `glam`, `numeric` and `mob_view`. No crate in its tree names the
   brain or the stage.
 - `engine_brain` is the only crate that names a stage item. `goals` and `mob_control` are not in
   its list.
-- **The change first.** `goals/src/pig_pen.rs` is the only file of `goals` that names a stage
+- **The goal tools.** `pig_brain.rs` of `goals` is the only file outside the middle crate that
+  names `Selector`, `Goals` and `GoalSpec`. It returns `GoalSpec`, as `selector.rs` does, so
+  `goal_spec.rs` stays a file (determination 17). The goal files of `goals` are the only production files that
+  name `KeyedRandom` and `Part`. The scene of `mob_fixtures` names them too, and it already holds
+  `goals`. Neither the stage nor `engine_brain` names one of these items. So
+  `selector.rs`, `goal_spec.rs` and `keyed_random.rs` move to `goals`.
+- `Turn::random` ends. Each of its callers was in `goals`. `KeyedRandom::of_turn` in `goals`
+  takes the turn and the part, and it reads the same four keys. `WorldSeed` stays in `brain`, in
+  the new file `world_seed.rs`, because the configuration of the stage names it.
+- **The world read stays.** `engine_brain` implements `GoalWorld` for its block view, and it has
+  `goals` only as a dev-dependency. So the trait cannot move to `goals`.
+- **The scene first.** `goals/src/pig_pen.rs` was the only file of `goals` that named a stage
   item. `pig_pen.rs` and `flat_ground.rs` are a test scene behind the feature `testing`.
   Determination 19 moves them out of `src/`. The goal tests and the bench `benches/pig_stage.rs`
   both use them, so they go to the new crate `mcrs_minecraft_mob_fixtures` in `tools/`, as
-  determination 1 states. The feature `testing` ends. `mob_fixtures` and, after the cut,
-  `brain_stage` become dev-dependencies of `goals`. `goals` goes from 14 to 12 entries.
+  determination 1 states. The scene reads the driver through `AiDriver::hash_tiles` and
+  `AiDriver::evaluations`, and `WakeScope` is a new stage file. The feature `testing` ends.
+  `mob_fixtures` and `brain_stage` become dev-dependencies of `goals`. `goals` goes from 14 to
+  12 entries, and the goal tools bring it to 15.
 - The test modules `tests/it/decision_pipeline.rs` and `tests/it/stage_relocate.rs` move to
-  `brain_stage`. `keyed_random.rs` and `selector.rs` stay.
-- New `pub` items: 0. Each `pub(crate)` item is in `tile_brains.rs`, and only files of the stage
-  use it.
+  `brain_stage`. The modules `selector.rs` and `keyed_random.rs` move to `goals`. The case of
+  `Cadence` stays in `brain`, in the new module `cadence.rs`.
+- New `pub` items: 0. `KeyedRandom::of_turn` is `pub(crate)`. Each `pub(crate)` item of the stage
+  is in `tile_brains.rs`, and only files of the stage use it.
 - Directory: `crates/rules/mob` goes from 4 to 6 crates.
+
+**The lint.** `deslop-please <crate>` gave these results for each shape:
+
+| Shape | `brain` | The other crates |
+|-|-|-|
+| The first cut | `shallow-module`: 10 things, 23 of 45 functions | no finding |
+| The selector group in `goals`, keyed random in `brain` | `shallow-module`: 8 things, 18 of 30 functions | no finding |
+| The chosen shape | no finding | no finding |
+
+The lint prints no count for a crate without a finding. The second shape shows 8 things, and
+the chosen shape removes one of them, `KeyedRandom`. So `brain` shows 7 things, and the limit of
+the lint is 7. The crate has no margin. A new shown thing in `brain` brings the finding back. The world read is then the next
+group to examine.
+
+**Shapes not chosen.**
+
+- **The turn in the stage.** `goals` then holds the stage, so the pair `brain`, `brain_stage` has
+  no witness. The stage also gets 19 entries.
+- **The turn in `mob_view`.** `mob_control` then holds the brain trait, so the pair `mob_view`,
+  `brain` has no witness.
+- **The world read in `goals`.** `engine_brain` is generic over the brain, and it has `goals`
+  only as a dev-dependency. With this shape `engine_brain` takes `goals` as a normal dependency.
+  Each user of the engine then builds the goals of the game.
+- **Keyed random stays in `brain`.** The crate keeps a tool that only `goals` reads, and the
+  finding stays.
+- **A crate for the selector, or a crate for keyed random.** Each has one reader and no witness.
+  Each is a crate for a single helper.
+- **A crate for the world read.** The stage does not name the world read, so the set of readers
+  is not the set of the turn. But `goals` and `engine_brain` each hold both groups. The only
+  witness is `brain_stage`, and `brain_stage` is a part of this cut. This RFD does not use a part
+  as a witness. The maintainer can decide that a part is a witness. Then this cut passes, and
+  `brain` gets a margin.
 
 ### falling_block: 22 entries to 13, no cut
 
@@ -304,7 +368,7 @@ Determination 15 asks for a witness for each pair:
 | `profile` | 16 | 15 | `skin_textures` (2) | goes |
 | `mcrs_engine_muxer` | 19 | 12 | `mcrs_engine_tile_delta` (8) | goes |
 | `entity_attribute` | 28 | 14 | `attribute_key` (15) | goes |
-| `brain` | 25 | 10 | `mob_view` (4), `brain_stage` (13) | goes |
+| `brain` | 25 | 8 | `mob_view` (4), `brain_stage` (14); 3 files go to `goals` (15) | goes |
 | `falling_block` | 22 | 13 | none | goes |
 | `inventory_click` | 25 | 20 | `inventory_drag` (6) | stays |
 | `anvil` | 31 | 26 | `structure_piece` (4), `mcrs_atomic_file` (3) | stays |
@@ -332,8 +396,9 @@ behaviour. The order inside the list is free, except where an item says "after".
    `flat_ground.rs` to the new crate `mob_fixtures` in `tools/`. End the feature `testing`. The
    tests and the bench take the new crate.
 5. **`refactor(brain): split the mob view and the stage out of the brain`.** After item 4. Move
-   the 3 view files to `mob_view` and the 12 stage files to `brain_stage`. Move the two test
-   modules of the stage.
+   the 3 view files to `mob_view` and the 13 stage files to `brain_stage`. Move `selector.rs`,
+   `goal_spec.rs` and `keyed_random.rs` to `goals`, and put `WorldSeed` in `world_seed.rs`. Move
+   the two test modules of the stage and the two test modules of the goal tools.
 6. **`refactor(falling_block): put each single-reader type into its reader`.** Apply the nine
    moves of the table. Public paths do not change.
 7. **`refactor(inventory): move the drag values into their own crate`.** Move the five files. Make

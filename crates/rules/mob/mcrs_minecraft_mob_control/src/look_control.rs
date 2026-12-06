@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_brain::LookIntent;
+use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_numeric as numeric;
 
 use crate::ControlInput;

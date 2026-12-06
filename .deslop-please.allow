@@ -121,7 +121,6 @@ wide-directory crates/rules/entity/mcrs_minecraft_physics/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_inventory_click/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_loot_condition/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_loot_table/src/
-wide-directory crates/rules/mob/mcrs_minecraft_brain/src/
 wide-directory crates/rules/mob/mcrs_minecraft_pathfind/src/
 wide-directory crates/rules/ui/mcrs_minecraft_chat_client/src/
 wide-directory crates/rules/ui/mcrs_minecraft_client_widget/src/

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_brain"
-description = "The AI stage of mobs without Bevy: the snapshot replica, the issue and the late application of decisions, keyed random values, the wake schedule and the goal selector"
+description = "What a host gives a mob brain for one turn, without Bevy: the brain trait, the turn with its cadence, seed and player rows, and the read of the world by a goal"
 version.workspace = true
 edition.workspace = true
 
@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_mob_view.workspace = true
 mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true

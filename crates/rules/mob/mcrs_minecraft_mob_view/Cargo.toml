@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_mob_view"
+description = "What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_entity_key.workspace = true
+glam = { workspace = true, features = ["nostd-libm"] }

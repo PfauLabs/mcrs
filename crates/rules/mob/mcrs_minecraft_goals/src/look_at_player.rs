@@ -1,11 +1,12 @@
+use crate::KeyedRandom;
 use glam::DVec3;
 use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::Intents;
-use mcrs_minecraft_brain::LookIntent;
 use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
 
 use crate::Gate;
 use crate::LOOK_AT_PLAYER_COUNT;
@@ -30,7 +31,7 @@ impl LookAtPlayerGoal {
     }
 
     pub fn start<W: ?Sized>(&mut self, turn: &Turn<'_, W>) {
-        let draw = turn.random(LOOK_AT_PLAYER_COUNT).below(40);
+        let draw = KeyedRandom::of_turn(turn, LOOK_AT_PLAYER_COUNT).below(40);
         self.count = u8::try_from((40 + draw).div_ceil(2)).unwrap_or(u8::MAX);
     }
 

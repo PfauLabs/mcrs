@@ -2,17 +2,17 @@ use core::fmt::Debug;
 use core::hash::Hash;
 use core::marker::PhantomData;
 
+use crate::GoalSpec;
+use crate::Goals;
+use crate::Selector;
 use glam::DVec3;
 use mcrs_minecraft_brain::BrainRules;
-use mcrs_minecraft_brain::ControlFlags;
-use mcrs_minecraft_brain::GoalSpec;
 use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::Goals;
-use mcrs_minecraft_brain::Intents;
 use mcrs_minecraft_brain::MobBrain;
-use mcrs_minecraft_brain::Panic;
-use mcrs_minecraft_brain::Selector;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_mob_view::ControlFlags;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::Panic;
 
 use crate::IDLE_RESET_RANGE;
 use crate::LookAroundGoal;

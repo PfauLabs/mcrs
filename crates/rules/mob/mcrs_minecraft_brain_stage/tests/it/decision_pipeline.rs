@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_brain::AiDelay;
-use mcrs_minecraft_brain::ConfigError;
-use mcrs_minecraft_brain::DecisionPipeline;
-use mcrs_minecraft_brain::IssuedDecisions;
-use mcrs_minecraft_brain::StageConfig;
-use mcrs_minecraft_brain::Wait;
 use mcrs_minecraft_brain::WorldSeed;
+use mcrs_minecraft_brain_stage::AiDelay;
+use mcrs_minecraft_brain_stage::ConfigError;
+use mcrs_minecraft_brain_stage::DecisionPipeline;
+use mcrs_minecraft_brain_stage::IssuedDecisions;
+use mcrs_minecraft_brain_stage::StageConfig;
+use mcrs_minecraft_brain_stage::Wait;
 
 fn pipeline(delay: AiDelay) -> Result<DecisionPipeline, ConfigError> {
     let config = StageConfig::new(WorldSeed(1)).with_delay(2, delay)?;

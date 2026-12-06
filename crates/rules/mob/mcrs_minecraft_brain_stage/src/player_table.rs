@@ -1,8 +1,8 @@
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
-use crate::PlayerRow;
 use glam::DVec3;
+use mcrs_minecraft_brain::PlayerRow;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerTable {

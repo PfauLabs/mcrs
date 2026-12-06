@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_brain::PanicCauses;
+use mcrs_minecraft_brain_stage::PanicCauses;
 
 #[derive(Resource, Debug)]
 pub struct BrainPanicCauses<B: 'static> {

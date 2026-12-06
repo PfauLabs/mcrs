@@ -2,23 +2,23 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::mem;
 
-use crate::Cadence;
 use crate::Decision;
-use crate::Intents;
 use crate::IssuedDecisions;
-use crate::MobBrain;
-use crate::MobView;
-use crate::PlayerRow;
 use crate::Replica;
 use crate::StageConfig;
 use crate::TileBrains;
-use crate::Turn;
 use crate::WakeMode;
 use crate::tile_brains::Removed;
 use glam::DVec3;
+use mcrs_minecraft_brain::Cadence;
+use mcrs_minecraft_brain::MobBrain;
+use mcrs_minecraft_brain::PlayerRow;
+use mcrs_minecraft_brain::Turn;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::MobView;
 
 #[derive(Clone, Debug)]
 pub struct Stage<B> {

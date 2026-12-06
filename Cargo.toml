@@ -125,8 +125,10 @@ mcrs_minecraft_engine_entity_visual = { path = "crates/engine/entity/mcrs_minecr
 mcrs_minecraft_engine_entity_motion_replication = { path = "crates/engine/entity/mcrs_minecraft_engine_entity_motion_replication" }
 mcrs_minecraft_engine_mob_attributes = { path = "crates/engine/entity/mcrs_minecraft_engine_mob_attributes" }
 mcrs_minecraft_brain = { path = "crates/rules/mob/mcrs_minecraft_brain" }
+mcrs_minecraft_brain_stage = { path = "crates/rules/mob/mcrs_minecraft_brain_stage" }
 mcrs_minecraft_goals = { path = "crates/rules/mob/mcrs_minecraft_goals" }
 mcrs_minecraft_mob_control = { path = "crates/rules/mob/mcrs_minecraft_mob_control" }
+mcrs_minecraft_mob_view = { path = "crates/rules/mob/mcrs_minecraft_mob_view" }
 mcrs_minecraft_engine_brain = { path = "crates/engine/entity/mcrs_minecraft_engine_brain" }
 mcrs_minecraft_move_validate = { path = "crates/network/mcrs_minecraft_move_validate" }
 mcrs_minecraft_move_predict = { path = "crates/rules/entity/mcrs_minecraft_move_predict" }

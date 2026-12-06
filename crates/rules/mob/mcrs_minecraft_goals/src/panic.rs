@@ -1,10 +1,11 @@
+use crate::KeyedRandom;
 use glam::DVec3;
 use mcrs_minecraft_brain::CellFlags;
-use mcrs_minecraft_brain::DamageCause;
 use mcrs_minecraft_brain::GoalWorld;
-use mcrs_minecraft_brain::MobFlags;
-use mcrs_minecraft_brain::MobView;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_mob_view::DamageCause;
+use mcrs_minecraft_mob_view::MobFlags;
+use mcrs_minecraft_mob_view::MobView;
 use mcrs_voxel::BlockPos;
 
 use crate::PANIC_SEARCH;
@@ -44,7 +45,7 @@ pub fn panic_destination<W: GoalWorld + ?Sized>(turn: &Turn<'_, W>) -> Option<DV
         turn.world,
         view.position,
         PANIC_SEARCH_RANGE,
-        &mut turn.random(PANIC_SEARCH),
+        &mut KeyedRandom::of_turn(turn, PANIC_SEARCH),
     )
 }
 

@@ -2,11 +2,9 @@ use alloc::vec::Vec;
 use core::hash::Hash;
 use core::hash::Hasher;
 
-use crate::Cadence;
 use crate::DecisionPipeline;
 use crate::Fact;
 use crate::IssuedDecisions;
-use crate::MobView;
 use crate::PlayerTable;
 use crate::Replica;
 use crate::Stage;
@@ -15,9 +13,11 @@ use crate::StageRun;
 use crate::TickContext;
 use crate::TileWork;
 use crate::WakeScope;
+use mcrs_minecraft_brain::Cadence;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_mob_view::MobView;
 
 #[derive(Clone, Debug)]
 pub struct AiDriver<B> {

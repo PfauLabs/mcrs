@@ -4502,7 +4502,19 @@ dependencies = [
  "glam",
  "libm",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_mob_view",
  "mcrs_voxel",
+]
+
+[[package]]
+name = "mcrs_minecraft_brain_stage"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "libm",
+ "mcrs_minecraft_brain",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_mob_view",
 ]
 
 [[package]]
@@ -5265,6 +5277,7 @@ dependencies = [
  "bevy_utils",
  "glam",
  "mcrs_minecraft_brain",
+ "mcrs_minecraft_brain_stage",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity_motion",
@@ -5276,6 +5289,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_goals",
  "mcrs_minecraft_mob_control",
+ "mcrs_minecraft_mob_view",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol_game",
@@ -6084,8 +6098,10 @@ dependencies = [
  "glam",
  "libm",
  "mcrs_minecraft_brain",
+ "mcrs_minecraft_brain_stage",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_mob_fixtures",
+ "mcrs_minecraft_mob_view",
  "mcrs_voxel",
  "rayon",
 ]
@@ -6766,8 +6782,8 @@ version = "0.5.8"
 dependencies = [
  "criterion",
  "glam",
- "mcrs_minecraft_brain",
  "mcrs_minecraft_entity",
+ "mcrs_minecraft_mob_view",
  "mcrs_minecraft_numeric",
  "mcrs_voxel",
 ]
@@ -6779,10 +6795,20 @@ dependencies = [
  "glam",
  "libm",
  "mcrs_minecraft_brain",
+ "mcrs_minecraft_brain_stage",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_goals",
+ "mcrs_minecraft_mob_view",
  "mcrs_voxel",
+]
+
+[[package]]
+name = "mcrs_minecraft_mob_view"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "mcrs_minecraft_entity_key",
 ]
 
 [[package]]

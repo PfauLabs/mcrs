@@ -1,6 +1,7 @@
-use mcrs_minecraft_brain::Intents;
-use mcrs_minecraft_brain::LookIntent;
+use crate::KeyedRandom;
 use mcrs_minecraft_brain::Turn;
+use mcrs_minecraft_mob_view::Intents;
+use mcrs_minecraft_mob_view::LookIntent;
 
 use crate::Gate;
 use crate::LOOK_AROUND_START;
@@ -19,7 +20,7 @@ impl LookAroundGoal {
     }
 
     pub fn start<W: ?Sized>(&mut self, turn: &Turn<'_, W>, intents: &mut Intents) {
-        let mut random = turn.random(LOOK_AROUND_START);
+        let mut random = KeyedRandom::of_turn(turn, LOOK_AROUND_START);
         let angle = random.unit() * core::f64::consts::TAU;
         let look_time = 20 + u64::from(random.below(20));
         self.ends = Some(

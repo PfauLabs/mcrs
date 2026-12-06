@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use mcrs_minecraft_brain::StageRun;
+use mcrs_minecraft_brain_stage::StageRun;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]

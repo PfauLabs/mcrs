@@ -2,7 +2,7 @@ use core::error::Error;
 use core::fmt;
 
 use crate::AiDelay;
-use crate::WorldSeed;
+use mcrs_minecraft_brain::WorldSeed;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct StageConfig {

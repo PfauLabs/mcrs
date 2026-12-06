@@ -1,7 +1,7 @@
 use mcrs_minecraft_brain::Cadence;
-use mcrs_minecraft_brain::Stage;
-use mcrs_minecraft_brain::StageConfig;
 use mcrs_minecraft_brain::WorldSeed;
+use mcrs_minecraft_brain_stage::Stage;
+use mcrs_minecraft_brain_stage::StageConfig;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;

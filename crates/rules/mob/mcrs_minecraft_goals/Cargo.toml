@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_goals"
-description = "The goals of passive mobs for the AI stage: float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals"
+description = "The goals of passive mobs for the AI stage: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals"
 version.workspace = true
 edition.workspace = true
 
@@ -17,9 +17,11 @@ mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true
 mcrs_minecraft_brain.workspace = true
+mcrs_minecraft_mob_view.workspace = true
 
 [dev-dependencies]
 criterion = { workspace = true }
+mcrs_minecraft_brain_stage.workspace = true
 mcrs_minecraft_mob_fixtures.workspace = true
 rayon.workspace = true
 

@@ -1,6 +1,6 @@
-use crate::ControlFlags;
 use crate::GoalSpec;
 use crate::Interrupt;
+use mcrs_minecraft_mob_view::ControlFlags;
 
 pub trait Goals {
     fn specs(&self) -> &[GoalSpec];
