@@ -22,13 +22,14 @@ use mcrs_minecraft_resource::{
 use crate::bake_report::BakeReport;
 use crate::condition::Condition;
 use crate::condition_file::{
-    ConditionFile, ConditionForm, DispatchCaseFile, FloatProviderFile, IntProviderFile,
-    PredicateTag, Terms, TypedCondition, TypedFloat, TypedInt,
+    ConditionFile, ConditionShape, DispatchCaseFile, FloatProviderFile, IntProviderFile,
+    TypedFloat, TypedInt,
 };
 use crate::condition_problem::ConditionProblem;
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
 use crate::distribution_file::DistributionFile;
+use crate::element_set_file::{ElementSetFile, ElementTag};
 use crate::enchanted_bonus::{EnchantedBonus, equipment_slots};
 use crate::entity_target::EntityTarget;
 use crate::entry_kind::EntryKind;
@@ -43,7 +44,6 @@ use crate::node::{
 };
 use crate::number_range::NumberRange;
 use crate::provider_form::ProviderForm;
-use crate::provider_set_file::{ProviderSetFile, ProviderTag};
 use crate::range_file::RangeFile;
 use crate::reported::Reported;
 use crate::score_target::ScoreTarget;
@@ -138,27 +138,24 @@ impl<'a> ConditionBaker<'a> {
     }
 
     fn test(&mut self, file: &ConditionFile) -> Test {
-        let typed = match &file.0 {
-            ConditionForm::Key(key) => return self.predicate(key),
-            ConditionForm::Inline(typed) => typed,
-        };
-        match &**typed {
-            TypedCondition::Inverted { term } => Test::Inverted(Box::new(self.test(term))),
-            TypedCondition::AnyOf { terms } => self.terms(terms).map_or(Test::Never, Test::AnyOf),
-            TypedCondition::AllOf { terms } => self.terms(terms).map_or(Test::Never, Test::AllOf),
-            TypedCondition::SurvivesExplosion => Test::SurvivesExplosion,
-            TypedCondition::RandomChance { chance } => {
+        match &*file.0 {
+            ConditionShape::Key(key) => self.predicate(key),
+            ConditionShape::Inverted { term } => Test::Inverted(Box::new(self.test(term))),
+            ConditionShape::AnyOf { terms } => self.terms(terms).map_or(Test::Never, Test::AnyOf),
+            ConditionShape::AllOf { terms } => self.terms(terms).map_or(Test::Never, Test::AllOf),
+            ConditionShape::SurvivesExplosion => Test::SurvivesExplosion,
+            ConditionShape::RandomChance { chance } => {
                 Test::RandomChance(self.condition_float("chance", chance))
             }
-            TypedCondition::TableBonus {
+            ConditionShape::TableBonus {
                 enchantment,
                 chances,
             } => Test::TableBonus {
                 enchantment: self.enchantment(enchantment.as_location()),
                 chances: chances.clone().into_boxed_slice(),
             },
-            TypedCondition::MatchBlock(predicate) => self.match_block(predicate),
-            TypedCondition::MatchTool { predicate } => {
+            ConditionShape::MatchBlock(predicate) => self.match_block(predicate),
+            ConditionShape::MatchTool { predicate } => {
                 match predicate
                     .as_ref()
                     .map(|predicate| self.tool_predicate(predicate))
@@ -168,7 +165,7 @@ impl<'a> ConditionBaker<'a> {
                     Some(Some(predicate)) => Test::MatchTool(Some(Box::new(predicate))),
                 }
             }
-            TypedCondition::LocationCheck {
+            ConditionShape::LocationCheck {
                 offset_x,
                 offset_y,
                 offset_z,
@@ -187,10 +184,10 @@ impl<'a> ConditionBaker<'a> {
                     },
                 }
             }
-            TypedCondition::EntityProperties { entity, predicate } => {
+            ConditionShape::EntityProperties { entity, predicate } => {
                 self.entity_properties(*entity, predicate.as_deref())
             }
-            TypedCondition::RandomChanceWithEnchantedBonus {
+            ConditionShape::RandomChanceWithEnchantedBonus {
                 enchantment,
                 unenchanted_chance,
                 enchanted_chance,
@@ -199,57 +196,44 @@ impl<'a> ConditionBaker<'a> {
                 *unenchanted_chance,
                 enchanted_chance,
             ),
-            TypedCondition::KilledByPlayer => Test::KilledByPlayer,
-            TypedCondition::EntityScores { entity, scores } => self.entity_scores(*entity, scores),
-            TypedCondition::DamageSourceProperties { predicate } => self
+            ConditionShape::KilledByPlayer => Test::KilledByPlayer,
+            ConditionShape::EntityScores { entity, scores } => self.entity_scores(*entity, scores),
+            ConditionShape::DamageSourceProperties { predicate } => self
                 .damage_source_properties(predicate.as_deref())
                 .unwrap_or(Test::Never),
-            TypedCondition::WeatherCheck {
+            ConditionShape::WeatherCheck {
                 raining,
                 thundering,
             } => Test::WeatherCheck {
                 raining: *raining,
                 thundering: *thundering,
             },
-            TypedCondition::TimeCheck {
+            ConditionShape::TimeCheck {
                 clock,
                 period,
                 value,
             } => self.time_check(clock, *period, value),
-            TypedCondition::IntValueCheck { value, test } => self.int_value_check(value, test),
-            TypedCondition::FloatValueCheck { value, test } => self.float_value_check(value, test),
-            TypedCondition::EnchantmentActiveCheck { active } => {
+            ConditionShape::IntValueCheck { value, test } => self.int_value_check(value, test),
+            ConditionShape::FloatValueCheck { value, test } => self.float_value_check(value, test),
+            ConditionShape::EnchantmentActiveCheck { active } => {
                 Test::EnchantmentActiveCheck { active: *active }
             }
-            TypedCondition::EnvironmentAttributeCheck(check) => {
+            ConditionShape::EnvironmentAttributeCheck(check) => {
                 Test::EnvironmentAttributeCheck(Box::new(check.clone()))
             }
         }
     }
 
-    fn terms(&mut self, terms: &Terms<ConditionFile>) -> Option<Box<[Test]>> {
-        let tag = match terms {
-            Terms::List(terms) => {
-                return Some(terms.as_slice().iter().map(|t| self.test(t)).collect());
+    fn terms(&mut self, terms: &ElementSetFile<ConditionFile>) -> Option<Box<[Test]>> {
+        match terms {
+            ElementSetFile::Tag(tag) => {
+                let members =
+                    self.tag_members::<LootCondition>(tag, ConditionProblem::UnknownPredicate)?;
+                Some(members.into_iter().map(|key| self.predicate(key)).collect())
             }
-            Terms::Tag(PredicateTag(tag)) => tag,
-        };
-        let registries = self.registries;
-        let members = registries.tags::<LootCondition>().and_then(|tags| {
-            let names = registries.entries::<LootCondition>()?;
-            let members = tags.members(tags.id(tag.as_key())?);
-            members.map(|id| names.name(id)).collect::<Option<Vec<_>>>()
-        });
-        let Some(members) = members else {
-            self.report
-                .problems
-                .push(ConditionProblem::UnknownPredicate(format!(
-                    "#{}",
-                    tag.as_str()
-                )));
-            return None;
-        };
-        Some(members.into_iter().map(|key| self.predicate(key)).collect())
+            ElementSetFile::Many(terms) => Some(terms.iter().map(|term| self.test(term)).collect()),
+            ElementSetFile::One(term) => Some(Box::new([self.test(term)])),
+        }
     }
 
     fn predicate(&mut self, key: &ResourceLocationBuf) -> Test {
@@ -778,21 +762,19 @@ impl<'a> ConditionBaker<'a> {
     fn int_aggregate(
         &mut self,
         op: IntAggregate,
-        inputs: &ProviderSetFile<IntProviderFile>,
+        inputs: &ElementSetFile<IntProviderFile>,
     ) -> IntNode {
         let inputs = match inputs {
-            ProviderSetFile::Tag(tag) => self
-                .tag_members::<ContextIntProvider>(tag)
+            ElementSetFile::Tag(tag) => self
+                .tag_members::<ContextIntProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
-            ProviderSetFile::Many(list) => Some(
+            ElementSetFile::Many(list) => Some(
                 list.iter()
                     .enumerate()
                     .map(|(number, file)| *self.int_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            ProviderSetFile::One(file) => {
-                Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>)
-            }
+            ElementSetFile::One(file) => Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => IntNode::Aggregate(op, inputs),
@@ -803,19 +785,19 @@ impl<'a> ConditionBaker<'a> {
     fn float_aggregate(
         &mut self,
         op: FloatAggregate,
-        inputs: &ProviderSetFile<FloatProviderFile>,
+        inputs: &ElementSetFile<FloatProviderFile>,
     ) -> FloatNode {
         let inputs = match inputs {
-            ProviderSetFile::Tag(tag) => self
-                .tag_members::<ContextFloatProvider>(tag)
+            ElementSetFile::Tag(tag) => self
+                .tag_members::<ContextFloatProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
-            ProviderSetFile::Many(list) => Some(
+            ElementSetFile::Many(list) => Some(
                 list.iter()
                     .enumerate()
                     .map(|(number, file)| *self.float_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            ProviderSetFile::One(file) => {
+            ElementSetFile::One(file) => {
                 Some(Box::new([*self.float_at("inputs", file)]) as Box<[_]>)
             }
         };
@@ -838,7 +820,8 @@ impl<'a> ConditionBaker<'a> {
 
     fn tag_members<R: Registered>(
         &mut self,
-        tag: &ProviderTag,
+        tag: &ElementTag,
+        unknown: fn(String) -> ConditionProblem,
     ) -> Option<Vec<&'a ResourceLocationBuf>> {
         let registries = self.registries;
         let members = registries.tags::<R>().and_then(|tags| {
@@ -847,9 +830,7 @@ impl<'a> ConditionBaker<'a> {
             members.map(|id| names.name(id)).collect::<Option<Vec<_>>>()
         });
         if members.is_none() {
-            self.report
-                .problems
-                .push(ConditionProblem::UnknownProvider(format!("#{}", tag.0)));
+            self.report.problems.push(unknown(format!("#{}", tag.0)));
         }
         members
     }

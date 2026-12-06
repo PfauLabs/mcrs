@@ -2,39 +2,30 @@ use core::num::NonZeroI64;
 
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
-use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate, LocationPredicate};
 use mcrs_minecraft_registries::Named;
-use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
+use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 
 use crate::attribute_check::AttributeCheck;
 use crate::distribution_file::DistributionFile;
+use crate::element_set_file::ElementSetFile;
 use crate::entity_target::EntityTarget;
 use crate::environment_read::{
     EnvironmentNumber, EnvironmentRead, float_environment, int_environment,
 };
 use crate::level_based::checked_level_based;
 use crate::nbt_path::nbt_path;
-use crate::one_or_many::OneOrMany;
 use crate::provider_form::{NumberValue, ProviderForm};
-use crate::provider_set_file::ProviderSetFile;
 use crate::range_file::RangeFile;
 use crate::score_target_file::ScoreTargetFile;
 use crate::scores_file::ScoresFile;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
-pub struct ConditionFile(pub(crate) ConditionForm<TypedCondition>);
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub(crate) enum ConditionForm<T> {
-    Key(ResourceLocationBuf),
-    Inline(Box<T>),
-}
+pub struct ConditionFile(pub(crate) Box<ConditionShape>);
 
 impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
     type Registry = mcrs_minecraft_loot::registry_keys::LootCondition;
@@ -43,35 +34,18 @@ impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
 mcrs_minecraft_registries::resolve_as_is!(ConditionFile);
 
 #[derive(Debug, Clone, Deserialize)]
-#[serde(untagged)]
-pub(crate) enum Terms<C> {
-    Tag(PredicateTag),
-    List(OneOrMany<C>),
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(try_from = "String")]
-pub(crate) struct PredicateTag(pub(crate) TagKeyBuf<LootCondition>);
-
-impl TryFrom<String> for PredicateTag {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        let tag = text.strip_prefix('#').ok_or("not a #tag")?;
-        let tag = ResourceLocationBuf::read(tag).map_err(|error| error.to_string())?;
-        Ok(PredicateTag(TagKeyBuf::from_location(tag)))
-    }
-}
-
-#[derive(Debug, Clone, Deserialize)]
 #[serde(tag = "type")]
-pub(crate) enum TypedCondition {
+pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
     Inverted { term: ConditionFile },
     #[serde(rename = "minecraft:any_of", alias = "any_of")]
-    AnyOf { terms: Terms<ConditionFile> },
+    AnyOf {
+        terms: ElementSetFile<ConditionFile>,
+    },
     #[serde(rename = "minecraft:all_of", alias = "all_of")]
-    AllOf { terms: Terms<ConditionFile> },
+    AllOf {
+        terms: ElementSetFile<ConditionFile>,
+    },
     #[serde(rename = "minecraft:random_chance", alias = "random_chance")]
     RandomChance { chance: FloatProviderFile },
     #[serde(
@@ -159,6 +133,8 @@ pub(crate) enum TypedCondition {
         alias = "environment_attribute_check"
     )]
     EnvironmentAttributeCheck(AttributeCheck),
+    #[serde(untagged)]
+    Key(ResourceLocationBuf),
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -199,15 +175,15 @@ pub(crate) enum TypedInt {
     #[serde(rename = "minecraft:uniform", alias = "uniform")]
     Uniform { min: Int, max: Int },
     #[serde(rename = "minecraft:add", alias = "add")]
-    Add { inputs: ProviderSetFile<Int> },
+    Add { inputs: ElementSetFile<Int> },
     #[serde(rename = "minecraft:mul", alias = "mul")]
-    Mul { inputs: ProviderSetFile<Int> },
+    Mul { inputs: ElementSetFile<Int> },
     #[serde(rename = "minecraft:min", alias = "min")]
-    Min { inputs: ProviderSetFile<Int> },
+    Min { inputs: ElementSetFile<Int> },
     #[serde(rename = "minecraft:max", alias = "max")]
-    Max { inputs: ProviderSetFile<Int> },
+    Max { inputs: ElementSetFile<Int> },
     #[serde(rename = "minecraft:avg", alias = "avg")]
-    Avg { inputs: ProviderSetFile<Int> },
+    Avg { inputs: ElementSetFile<Int> },
     #[serde(rename = "minecraft:conditional", alias = "conditional")]
     Conditional {
         condition: ConditionFile,
@@ -294,17 +270,17 @@ pub(crate) enum TypedFloat {
     #[serde(rename = "minecraft:uniform", alias = "uniform")]
     Uniform { min: Float, max: Float },
     #[serde(rename = "minecraft:add", alias = "add")]
-    Add { inputs: ProviderSetFile<Float> },
+    Add { inputs: ElementSetFile<Float> },
     #[serde(rename = "minecraft:mul", alias = "mul")]
-    Mul { inputs: ProviderSetFile<Float> },
+    Mul { inputs: ElementSetFile<Float> },
     #[serde(rename = "minecraft:min", alias = "min")]
-    Min { inputs: ProviderSetFile<Float> },
+    Min { inputs: ElementSetFile<Float> },
     #[serde(rename = "minecraft:max", alias = "max")]
-    Max { inputs: ProviderSetFile<Float> },
+    Max { inputs: ElementSetFile<Float> },
     #[serde(rename = "minecraft:avg", alias = "avg")]
-    Avg { inputs: ProviderSetFile<Float> },
+    Avg { inputs: ElementSetFile<Float> },
     #[serde(rename = "minecraft:length", alias = "length")]
-    Length { inputs: ProviderSetFile<Float> },
+    Length { inputs: ElementSetFile<Float> },
     #[serde(rename = "minecraft:conditional", alias = "conditional")]
     Conditional {
         condition: ConditionFile,
