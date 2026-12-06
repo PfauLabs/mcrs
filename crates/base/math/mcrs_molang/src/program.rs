@@ -1,13 +1,329 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::accesses::Accesses;
-use crate::bytecode::{Instr, Program, Reg};
 use crate::diagnostic::Span;
 use crate::ir::{Function, Op, Region, ValueId};
 use crate::layout::{Bank, VariableSlot};
+use crate::math::{BinaryFn, TernaryFn, UnaryFn};
 use crate::query::QuerySlot;
-use crate::value::{Rate, ValueType};
+use crate::value::{Rate, Value, ValueType};
+
+pub type Reg = u16;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Instr {
+    LoadK {
+        dst: Reg,
+        value: f32,
+    },
+    LoadKBits {
+        dst: Reg,
+        value: u64,
+    },
+    This {
+        dst: Reg,
+    },
+    Query {
+        dst: Reg,
+        slot: u16,
+    },
+    QueryBits {
+        dst: Reg,
+        slot: u16,
+    },
+    QueryMissing {
+        dst: Reg,
+        slot: u16,
+    },
+    LoadVar {
+        dst: Reg,
+        slot: u16,
+    },
+    LoadVarBits {
+        dst: Reg,
+        slot: u16,
+    },
+    VarMissing {
+        dst: Reg,
+        slot: u16,
+    },
+    VarMissingBits {
+        dst: Reg,
+        slot: u16,
+    },
+    StoreVar {
+        slot: u16,
+        src: Reg,
+        missing: Reg,
+    },
+    StoreVarBits {
+        slot: u16,
+        src: Reg,
+        missing: Reg,
+    },
+    MissTake {
+        dst: Reg,
+    },
+    MissOr {
+        src: Reg,
+    },
+    Unary {
+        function: UnaryFn,
+        dst: Reg,
+        a: Reg,
+    },
+    Binary {
+        function: BinaryFn,
+        dst: Reg,
+        a: Reg,
+        b: Reg,
+    },
+    BinaryRk {
+        function: BinaryFn,
+        dst: Reg,
+        a: Reg,
+        k: f32,
+    },
+    BinaryKr {
+        function: BinaryFn,
+        dst: Reg,
+        k: f32,
+        b: Reg,
+    },
+    Ternary {
+        function: TernaryFn,
+        dst: Reg,
+        a: Reg,
+        b: Reg,
+        c: Reg,
+    },
+    CompareBits {
+        negate: bool,
+        dst: Reg,
+        a: Reg,
+        b: Reg,
+    },
+    Select {
+        dst: Reg,
+        condition: Reg,
+        a: Reg,
+        b: Reg,
+    },
+    SelectBits {
+        dst: Reg,
+        condition: Reg,
+        a: Reg,
+        b: Reg,
+    },
+    Table {
+        dst: Reg,
+        table: u16,
+        index: Reg,
+    },
+    TableBits {
+        dst: Reg,
+        table: u16,
+        index: Reg,
+    },
+    Move {
+        dst: Reg,
+        src: Reg,
+    },
+    MoveBits {
+        dst: Reg,
+        src: Reg,
+    },
+    IfNot {
+        condition: Reg,
+        otherwise: u32,
+    },
+    Else {
+        condition: Reg,
+        end: u32,
+    },
+    EndIf,
+    Return {
+        src: Reg,
+    },
+    ReturnBits {
+        src: Reg,
+    },
+}
+
+impl Instr {
+    const fn load_var(dst: Reg, slot: VariableSlot) -> Self {
+        let VariableSlot { index: slot, bank } = slot;
+        match bank {
+            Bank::Number => Self::LoadVar { dst, slot },
+            Bank::Bits => Self::LoadVarBits { dst, slot },
+        }
+    }
+
+    const fn var_missing(dst: Reg, slot: VariableSlot) -> Self {
+        let VariableSlot { index: slot, bank } = slot;
+        match bank {
+            Bank::Number => Self::VarMissing { dst, slot },
+            Bank::Bits => Self::VarMissingBits { dst, slot },
+        }
+    }
+
+    const fn store_var(slot: VariableSlot, src: Reg, missing: Reg) -> Self {
+        let VariableSlot { index: slot, bank } = slot;
+        match bank {
+            Bank::Number => Self::StoreVar { slot, src, missing },
+            Bank::Bits => Self::StoreVarBits { slot, src, missing },
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Program {
+    code: Vec<Instr>,
+    spans: Vec<Span>,
+    number_registers: usize,
+    bits_registers: usize,
+    tables: Vec<Vec<u64>>,
+    output: ValueType,
+    rate: Rate,
+    accesses: Accesses,
+}
+
+impl Program {
+    #[must_use]
+    pub const fn output(&self) -> ValueType {
+        self.output
+    }
+
+    #[must_use]
+    pub const fn rate(&self) -> Rate {
+        self.rate
+    }
+
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.code.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.code.is_empty()
+    }
+
+    #[must_use]
+    pub fn accesses(&self) -> &Accesses {
+        &self.accesses
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn code(&self) -> &[Instr] {
+        &self.code
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn tables(&self) -> &[Vec<u64>] {
+        &self.tables
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn number_registers(&self) -> usize {
+        self.number_registers
+    }
+
+    #[inline]
+    #[must_use]
+    pub const fn bits_registers(&self) -> usize {
+        self.bits_registers
+    }
+
+    #[inline]
+    #[must_use]
+    pub fn span(&self, instruction: usize) -> Span {
+        self.spans.get(instruction).copied().unwrap_or_default()
+    }
+}
+
+static NO_ACCESSES: Accesses = Accesses {
+    variables_read: Vec::new(),
+    variables_written: Vec::new(),
+    queries_read: Vec::new(),
+};
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Expression {
+    Constant(Value),
+    Program(Program),
+}
+
+impl Expression {
+    #[must_use]
+    pub const fn as_constant(&self) -> Option<Value> {
+        match self {
+            Self::Constant(value) => Some(*value),
+            Self::Program(_) => None,
+        }
+    }
+
+    #[must_use]
+    pub const fn rate(&self) -> Rate {
+        match self {
+            Self::Constant(_) => Rate::Constant,
+            Self::Program(program) => program.rate(),
+        }
+    }
+
+    #[must_use]
+    pub const fn output(&self) -> ValueType {
+        match self {
+            Self::Constant(value) => value.value_type(),
+            Self::Program(program) => program.output(),
+        }
+    }
+
+    #[must_use]
+    pub fn accesses(&self) -> &Accesses {
+        match self {
+            Self::Constant(_) => &NO_ACCESSES,
+            Self::Program(program) => program.accesses(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Accesses {
+    pub variables_read: Vec<VariableSlot>,
+    pub variables_written: Vec<VariableSlot>,
+    pub queries_read: Vec<QuerySlot>,
+}
+
+impl Accesses {
+    #[must_use]
+    pub fn reads_own_write(&self) -> bool {
+        self.variables_written
+            .iter()
+            .any(|slot| self.variables_read.binary_search(slot).is_ok())
+    }
+
+    pub fn merge(&mut self, other: &Accesses) {
+        self.variables_read.extend_from_slice(&other.variables_read);
+        self.variables_written
+            .extend_from_slice(&other.variables_written);
+        self.queries_read.extend_from_slice(&other.queries_read);
+        self.normalize();
+    }
+
+    fn normalize(&mut self) {
+        for list in [&mut self.variables_read, &mut self.variables_written] {
+            list.sort_unstable();
+            list.dedup();
+        }
+        self.queries_read.sort_unstable();
+        self.queries_read.dedup();
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Form {

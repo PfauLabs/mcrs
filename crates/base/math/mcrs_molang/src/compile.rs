@@ -2,15 +2,14 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::bytecode::Expression;
 use crate::diagnostic::{Diagnostic, ErrorKind, Span, Warning, WarningKind};
-use crate::emit;
 use crate::ir::{Function, Op};
 use crate::layout::VariableLayout;
 use crate::lower;
 use crate::lowering::ResourceSet;
 use crate::parse;
 use crate::pass;
+use crate::program::{self, Expression};
 use crate::query::QueryHost;
 use crate::value::{Milestone, Value};
 
@@ -114,7 +113,7 @@ pub fn compile_text<H: QueryHost>(
     }
     let expression = match constant_result(&function) {
         Some(value) => Expression::Constant(value),
-        None => Expression::Program(emit::emit(&function)),
+        None => Expression::Program(program::emit(&function)),
     };
     Ok(Compiled {
         expression,
