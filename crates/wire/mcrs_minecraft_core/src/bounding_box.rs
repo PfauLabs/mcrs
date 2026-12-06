@@ -45,13 +45,6 @@ impl BoundingBox {
         (*self.min + (*self.max - *self.min + IVec3::ONE) / 2).into()
     }
 
-    pub fn cells(self) -> u64 {
-        let span = (*self.max - *self.min + IVec3::ONE).max(IVec3::ZERO);
-        (span.x as u64)
-            .saturating_mul(span.y as u64)
-            .saturating_mul(span.z as u64)
-    }
-
     pub fn intersects(self, other: Self) -> bool {
         (self.max.cmpge(*other.min) & self.min.cmple(*other.max)).all()
     }
@@ -103,10 +96,9 @@ mod tests {
     }
 
     #[test]
-    fn touching_boxes_intersect_and_an_empty_box_has_no_cells() {
+    fn touching_boxes_intersect() {
         let bounds = cube([0, 0, 0], [4, 2, 4]);
         assert!(bounds.intersects(cube([4, 2, 4], [9, 9, 9])));
         assert!(!bounds.intersects(cube([5, 0, 0], [9, 9, 9])));
-        assert_eq!(cube([1, 0, 0], [0, 0, 0]).cells(), 0);
     }
 }

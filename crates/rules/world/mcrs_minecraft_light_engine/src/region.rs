@@ -67,10 +67,24 @@ impl Influence {
     pub fn bounds(&self) -> BoundingBox {
         self.core.inflated(INFLUENCE_RADIUS)
     }
+
+    pub(crate) fn marking_cost(&self) -> u64 {
+        cells(self.bounds())
+    }
 }
 
 fn axis_distance(min: i32, max: i32, at: i32) -> i32 {
     (min - at).max(0) + (at - max).max(0)
+}
+
+fn axis_cells(min: i32, max: i32) -> u64 {
+    (i64::from(max) - i64::from(min) + 1).max(0).unsigned_abs()
+}
+
+fn cells(region: BoundingBox) -> u64 {
+    axis_cells(region.min.x, region.max.x)
+        .saturating_mul(axis_cells(region.min.y, region.max.y))
+        .saturating_mul(axis_cells(region.min.z, region.max.z))
 }
 
 fn distance(core: BoundingBox, pos: BlockPos) -> i32 {
@@ -165,11 +179,7 @@ impl Regions {
             }
             return ErasePlan::Inserted(insertion);
         }
-        let marking_cost: u64 = self
-            .influences
-            .iter()
-            .map(|influence| influence.bounds().cells())
-            .sum();
+        let marking_cost: u64 = self.influences.iter().map(Influence::marking_cost).sum();
         if marking_cost >= area_cells {
             ErasePlan::Everything(influenced)
         } else {
@@ -216,6 +226,14 @@ mod tests {
         assert_eq!(
             distance(cube([0, 0, 0], [4, 4, 4]), BlockPos::new(6, -1, 2)),
             3
+        );
+    }
+
+    #[test]
+    fn one_block_costs_the_cells_of_its_reach() {
+        assert_eq!(
+            Influence::around(BlockPos::new(-3, 64, 7)).marking_cost(),
+            31 * 31 * 31
         );
     }
 
