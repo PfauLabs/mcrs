@@ -91,6 +91,10 @@ fn options_follow_the_grammar_of_the_brackets() {
         ("@e[type=cow", invalid(E::OptionsUnterminated, 11)),
         ("@e[type=cow ", invalid(E::OptionsUnterminated, 12)),
         ("@e[type=cow,", invalid(E::OptionsUnterminated, 12)),
+        (
+            "@e[type=cow, ]",
+            invalid(E::OptionsUnknown(key(13, 13)), 13),
+        ),
         ("@e[type=cow x]", invalid(E::OptionsUnterminated, 12)),
         ("@e[,type=cow]", invalid(E::OptionsUnknown(key(3, 3)), 3)),
         (

@@ -117,12 +117,14 @@ pub(crate) fn read_options<'a>(
     visit: &mut impl FnMut(ListOption<'a>),
 ) -> SelectorResult<()> {
     let options_start = reader.cursor();
+    reader.skip_whitespace();
     loop {
-        reader.skip_whitespace();
         state.stop_at(Next::Key, reader.cursor());
         if reader.at_end() || reader.peek_is(']') {
             break;
         }
+        reader.skip_whitespace();
+        state.stop_at(Next::Key, reader.cursor());
         let key_start = reader.cursor();
         let key_span = reader.read_string()?;
         let name = StringValue::new(reader.input(), key_span);
