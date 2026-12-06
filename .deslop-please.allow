@@ -25,7 +25,6 @@ tangle mcrs_minecraft_loot_table::modifier::CountIncrease,mcrs_minecraft_loot_ta
 tangle mcrs_minecraft_model::item_model_asset::Case,mcrs_minecraft_model::item_model_asset::CaseSeed,mcrs_minecraft_model::item_model_asset::Cases,mcrs_minecraft_model::item_model_asset::CasesSeed,mcrs_minecraft_model::item_model_asset::ComponentSwitch,mcrs_minecraft_model::item_model_asset::RangeEntry,mcrs_minecraft_model::item_model_asset::SelectSwitch,mcrs_minecraft_model::item_model_asset::UnbakedItemModel,mcrs_minecraft_model::item_model_asset::models,mcrs_minecraft_model::item_model_asset::validate_cases
 wide-directory crates/app/mcrs_minecraft_client/src/
 wide-directory crates/app/mcrs_minecraft_client_gui/src/
-wide-directory crates/base/math/mcrs_molang/src/
 wide-directory crates/data/block/mcrs_minecraft_block_entity/src/
 wide-directory crates/data/entity/mcrs_minecraft_entity/src/
 wide-directory crates/data/item/mcrs_minecraft_item/src/
