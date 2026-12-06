@@ -13,8 +13,9 @@ This RFD holds no cut of a crate. Each group RFD holds the cuts of its crates.
 
 The maintainer stated the rule, refused each exception to it, and approved the crate map. On
 2026-12-06 the maintainer also accepted the sub-group directories and settled the open questions.
-Section "Determination" lists these points. The text marks each other detail as "proposed". The
-author read the facts on the branch `deslop` at commit `83cd776d5`.
+Later on the same day the maintainer made the meaning test strict and decided the placement
+rules. Section "Determination" lists these points. The text marks each other detail as
+"proposed". The author read the facts on the branch `deslop` at commit `83cd776d5`.
 
 ## Problem
 
@@ -112,10 +113,34 @@ The maintainer decided these points.
 7. **RFD 12, determinations 3 and 7, fail the meaning rule.** No exception applies. The split of
    the text crate gets a new design. This settles open question 3.
 
-The author proposes the rest of this RFD: the exact tests of point 2, the texts of section
+8. **The meaning test is strict. It reads the full normal dependency tree of a crate, not its
+   manifest.**
+   - A part has a user of its own only when one crate builds without the remainder. The normal
+     dependency tree of that crate holds the part and does not hold the remainder.
+   - A part has a dependency of its own only when the build of the remainder does not pull that
+     dependency. The normal dependency tree of the remainder does not hold it.
+   - A dev-dependency does not count.
+   - The reason is the layer rule of `AGENTS.md`: "A user takes any prefix and pays for nothing
+     above it." A user that gets the remainder through another crate pays for the remainder.
+
+   This point replaces the manifest wording of the two tests. It settles open question 5.
+9. **A type that exactly one other file of its crate names lives in that file.** The rule applies
+   to each crate of the workspace, not only to a crate with a finding. A type that two or more
+   files of its crate name keeps its own file.
+10. **Generated key files live in `<domain>_key` crates.** `mcrs_minecraft_registry_catalog` is
+    the reader of each key crate.
+11. **The generator writes no file and no item without a reader.**
+12. **The type `Registries` gets a builder that keeps its invariants.** That builder gets its own
+    RFD. `mcrs_minecraft_registries` gets no cut before that RFD. This is an order of work, not
+    an exception: the crate still ends with no line of `wide-directory`.
+13. **A cut has a meaning when a production crate takes the lower part without the upper part.**
+    The lower part is the part that the other part depends on. Thus an upper part with no
+    dependency of its own can pass.
+
+The author proposes the rest of this RFD: the commands of the two tests, the texts of section
 "Proposal", the migration and the order. The author also counted the directories again with the
-crates of RFD 12 and RFD 13, which the approved table does not have. Open questions 5 and 6 stay
-open.
+crates of RFD 12 and RFD 13, which the approved table does not have. Open questions 6 to 11
+stay open.
 
 ## Proposal
 
@@ -133,9 +158,11 @@ statement.
 > 2. **Meaning.** A crate is one abstraction. When a crate splits, each part satisfies one of
 >    these tests, and the pull request names which one:
 >    - **Own dependency.** The part needs a dependency that the remainder does not need. After
->      the cut, the manifest of the remainder does not list that dependency.
->    - **Own user.** One crate, at minimum, names the part in its manifest and does not name
->      the remainder in its manifest.
+>      the cut, the normal dependency tree of the remainder does not hold that dependency.
+>    - **Own user.** One production crate, at minimum, builds with the part and without the
+>      remainder. Its normal dependency tree holds the part and does not hold the remainder.
+>      When the part depends on the remainder, the test is the opposite: one production crate
+>      builds with the remainder and without the part.
 > 3. **No exception.** The baseline gets no new line of `wide-directory`, and no line stays.
 >    When no cut satisfies items 1 and 2, the crate gets a new design in an RFD.
 
@@ -143,12 +170,29 @@ Proposed details of the meaning tests:
 
 - A dependency is an external crate or a workspace crate. A sibling part of the same cut is not
   a dependency of its own. The remainder is not a dependency of its own.
-- A user is a crate with a direct, normal dependency in its `Cargo.toml`. A transitive dependency
-  does not count, because a part can depend on the remainder. A crate that has only a
-  dev-dependency is not a user of its own.
-- The command for the two tests is `cargo metadata --format-version 1`, which lists the direct
-  dependencies of each package. Before the cut, the test reads the `use` paths: the user imports
-  items of the files of the part and no item of the other files.
+- The normal dependency tree of a crate is each crate that its build compiles: its normal
+  dependencies, their normal dependencies, and so on. A crate that reaches the remainder only
+  through a dev-dependency does not hold the remainder.
+- A user that names only the part in its manifest fails the test when one of its dependencies
+  uses the remainder. The name in the manifest decides nothing.
+- A production crate is a crate under `crates/` that is not a fixture crate. Open question 9
+  asks for the exact limit.
+- Proposed: an upper part that passes by the opposite test also has one production user, at
+  minimum. A part that no production crate uses spares no build.
+- **The command.** `cargo tree -i <crate> -e normal --prefix none | cut -d' ' -f1 | sort -u`
+  lists each crate whose build holds `<crate>`. This RFD calls that list the crates above
+  `<crate>`. Do not omit `-e normal`: without it the list holds the dev-dependencies. Do not use
+  `cargo tree -p <user>`: the workspace unifies the features (`.cargo/config.toml`), and that
+  command prints the tree of the full workspace.
+- **The check after the cut.** The user is in the list of the part and is not in the list of the
+  remainder. For the dependency test, the remainder is not in the list of the dependency.
+- **The check before the cut.** The part is not a crate yet, so the cut table of the RFD uses
+  the items. With `grep`, find each crate that names a public item of the files of the
+  remainder outside test code. Each of these crates pays for the remainder, and each crate
+  above one of them pays for it too. The user passes when it is not one of these crates and is
+  in the list of none of them.
+- For the dependency test before the cut, `grep` the files of the remainder for the dependency.
+  Then make the list of the dependency. No other dependency of the remainder is in that list.
 - A file that moves to the existing crate that owns its concept needs no test. The rule applies
   to that crate after the move.
 - A part can depend on the remainder or the remainder can depend on the part, never both.
@@ -158,7 +202,7 @@ Proposed details of the meaning tests:
 | Item of the rule | Check | Who runs it |
 |---|---|---|
 | Count | `deslop-please` 0.2.0, lint `wide-directory`, against `.deslop-please.allow` | The debt check of `xtask`, on each commit and in CI |
-| Meaning | The deps column and the users column of the cut table, with the command that made each | The author of the group RFD, then the review pass of RFD 1 |
+| Meaning | The deps column and the users column of the cut table, with the check before the cut. Then the output of the check after the cut, in the pull request | The author of the group RFD, then the review pass of RFD 1, then the reviewer of the pull request |
 | No exception | `grep -c '^wide-directory' .deslop-please.allow` goes down and ends at 0 | The reviewer of each split pull request |
 
 The lint cannot check the meaning. A cut table without the name of the own dependency or the own
@@ -195,6 +239,19 @@ layer list of `AGENTS.md` does not change, because it names no path below a laye
 
 **`.agents/skills/rust-style/SKILL.md`, the review checklist.** Proposed: one line that asks for
 the own dependency or the own user of each new crate.
+
+Determinations 8 to 11 change these texts in one more pull request.
+
+**`.agents/skills/rust-style/SKILL.md`, item "Prefer small crates".** Proposed: the sentence
+about the two tests gets the words "by the full normal dependency tree, not by the manifest".
+
+**`.agents/skills/rust-style/SKILL.md`, item "Name the file after its primary item".** Proposed:
+add the text of determination 9. "A type that exactly one other file of its crate names is not a
+primary item. It lives in that file."
+
+**`tools/mcrs_minecraft_update/README.md`.** Proposed: add determinations 10 and 11. The
+generator writes a key file into the `<domain>_key` crate of its owner row. It writes no file and
+no item for a registry that no crate reads.
 
 ### The sub-group directories
 
@@ -242,7 +299,9 @@ The counts after all the approved cuts:
 without a sub-group directory and stay below 15.
 
 These counts include the parts that the map marks as count-only. Item 2 of the rule fails those
-parts, so a group RFD can lower a count. A group RFD that adds a crate to a directory gives the
+parts, so a group RFD can lower a count. The script of the map read the direct users only. Thus
+the strict test of determination 8 can fail a part that the map does not mark. Each group RFD
+tests each part of its group again. A group RFD that adds a crate to a directory gives the
 new count of that directory.
 
 `crates/data/worldgen` ends at exactly 15 without the density crates. Determination 5 moves the 5
@@ -321,7 +380,10 @@ give the order. A group can start earlier when each item of its column "Waits fo
 
 Rules for each group RFD:
 
-- It states the own dependency or the own user of each part, with the command.
+- It states the own dependency or the own user of each part, with the check before the cut of
+  section "The rule" and its output.
+- It applies determinations 9 to 11 to each crate of the group before it cuts the crate, and
+  counts the entries again.
 - It keeps no part that the map marks as count-only, unless it shows that the part passes item 2
   of the rule. For a crate that then has no valid cut, it gives a new design.
 - It changes each open RFD that names the same crates. RFD 7 is in the state prediscussion, so
@@ -339,6 +401,9 @@ needs an RFD with a new design. This RFD does not order those RFDs.
   finding. The maintainer refused: a wish for an exception is a symptom of a defective design.
 - **Split only for a dependency (the `rust-style` text).** A cut where a user takes one part
   alone is not allowed then. The own-user test allows it, and a tool can show it.
+- **Read the manifest for the two tests.** The first text of this RFD proposed this. A user that
+  names only the part can get the remainder through another crate, and then the cut spares that
+  user nothing. The maintainer refused (determination 8).
 - **Split to the count without a test of meaning.** Each crate passes the lint. A part that has
   no dependency and no user of its own is a module with a manifest. The maintainer refused.
 - **Raise the limit of the lint.** `deslop-please` holds 15 as a constant. A fork of the lint is
@@ -353,13 +418,26 @@ needs an RFD with a new design. This RFD does not order those RFDs.
 2. Settled by determination 6: the command graph crate gets a new design.
 3. Settled by determination 7: the text split of RFD 12 gets a new design, with no exception.
 4. Settled by determination 5: `crates/data/density` holds the density crates.
-5. **The 13 count-only parts and the wording of the tests.** The author did not run the script
-   of the map with the tests of section "The rule". The author checked the tests by hand against
-   a sample of the marks. The own-user test reads the direct dependencies. Many parts depend on
-   their remainder, so a test on transitive dependencies fails each of those parts. Is the
-   direct reading the reading that the maintainer means? Without the 13 parts, 11 crates of the
-   groups need a new design.
+5. Settled by determinations 8 and 13: the tests read the full normal dependency tree. A part
+   that depends on its remainder passes when a production crate takes the remainder without it.
 6. **The order of the 35 crates outside the groups.** No RFD orders them yet.
+7. **Two parts with no edge between them.** Determination 13 names a lower part and an upper
+   part. When no part depends on the other part, is the cut valid if a production crate takes
+   only one of the two? Or must each of the two have a production crate that takes it alone?
+8. **A cut into three crates or more.** Is each part tested only against the remainder? Or is
+   each pair of crates of the cut tested? With the first reading, two parts can pass that no
+   crate takes one without the other.
+9. **The limit of "production crate".** Is a crate in `tools/` or `examples/` a valid user? Is a
+   binary a valid user?
+10. **A dependency of its own on an upper part with no user of the lower part.** The upper part
+    needs a dependency that the build of the lower part does not pull, and each production crate
+    that takes the lower part also takes the upper part. Determination 8 passes this cut by its
+    words, and no build of a user changes. Does the dependency test also need one production
+    crate that builds without the part?
+11. **How often the rule of determination 9 applies.** A file takes a type with one reader. Then
+    a second type can have one reader, because two of its readers are now one file. Does the
+    rule apply one time to the files of today, or again until no type has one reader? The second
+    reading can put a chain of types into one file.
 
 ## What would reopen this
 
@@ -391,3 +469,10 @@ the maintainer makes the determination. Its objections go here.
 open questions 1 to 4. Open questions 5 and 6 stay open. The state is published. The RFD of the
 loot crate, the RFD of the command graph crate and the new design of the text split each need an
 own RFD. The texts of section "The texts that change" apply in step 1 of section "Migration".
+
+2026-12-06, second determination: the maintainer made determinations 8 to 13. Determination 8
+makes the meaning test strict and replaces the manifest wording of the two tests in section "The
+rule". Determinations 9 to 11 give the placement rules for a type with one reader and for the
+generated key files. Determination 12 orders the work on `mcrs_minecraft_registries`.
+Determination 13 gives the test of an upper part. Open question 5 is settled. Open questions 7
+to 11 are new, and open questions 6 to 11 stay open.
