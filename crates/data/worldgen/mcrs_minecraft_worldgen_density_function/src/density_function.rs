@@ -37,6 +37,10 @@ pub enum DensityFunctionHolder {
     Owned(Box<ProtoDensityFunction>),
 }
 
+impl mcrs_minecraft_resource::RegistryValue for DensityFunctionHolder {
+    type Registry = DensityFunctionHolder;
+}
+
 impl DensityFunctionHolder {
     pub fn as_constant(&self) -> Option<f32> {
         match self {

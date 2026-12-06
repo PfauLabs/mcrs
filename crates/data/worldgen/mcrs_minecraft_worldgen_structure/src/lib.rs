@@ -47,6 +47,10 @@ pub struct StructureSet {
     pub placement: StructurePlacement,
 }
 
+impl mcrs_minecraft_resource::RegistryValue for StructureSet {
+    type Registry = StructureSet;
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StructureSelectionEntry {

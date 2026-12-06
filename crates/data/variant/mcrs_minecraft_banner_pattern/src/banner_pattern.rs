@@ -9,5 +9,9 @@ pub struct BannerPattern {
     pub translation_key: String,
 }
 
+impl mcrs_minecraft_resource::RegistryValue for BannerPattern {
+    type Registry = BannerPattern;
+}
+
 #[cfg(feature = "registry")]
 mcrs_minecraft_registries::resolve_as_is!(BannerPattern);

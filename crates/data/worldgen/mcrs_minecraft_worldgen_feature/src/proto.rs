@@ -573,6 +573,10 @@ pub enum Feature {
     },
 }
 
+impl mcrs_minecraft_resource::RegistryValue for Feature {
+    type Registry = Feature;
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpeleothemPlacementOptions {
     pub placement_mode: SpeleothemPlacementMode,
@@ -705,6 +709,10 @@ pub struct GeodeCrackSettings {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct StructureProcessorList(pub Either<WrappedProcessors, Vec<StructureProcessor>>);
+
+impl mcrs_minecraft_resource::RegistryValue for StructureProcessorList {
+    type Registry = StructureProcessorList;
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

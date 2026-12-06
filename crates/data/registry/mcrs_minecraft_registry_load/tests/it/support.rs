@@ -60,6 +60,10 @@ macro_rules! opaque_registries {
             const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!($key));
         }
 
+        impl RegistryValue for $name {
+            type Registry = $name;
+        }
+
         impl<'de> Deserialize<'de> for $name {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
                 IgnoredAny::deserialize(d).map(|_| $name)

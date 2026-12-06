@@ -50,6 +50,10 @@ pub enum TestEnvironment<M: Refs = Resolved> {
     },
 }
 
+impl mcrs_minecraft_resource::RegistryValue for TestEnvironment {
+    type Registry = TestEnvironment;
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Difficulty {
@@ -204,4 +208,8 @@ test_instance!(FunctionTest {
 pub enum TestInstance<M: Refs = Resolved> {
     BlockBased(BlockBasedTest<M>),
     Function(FunctionTest<M>),
+}
+
+impl mcrs_minecraft_resource::RegistryValue for TestInstance {
+    type Registry = TestInstance;
 }

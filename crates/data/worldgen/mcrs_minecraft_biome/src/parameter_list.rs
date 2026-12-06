@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::{ResourceLocation, rl};
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocation, rl};
 use std::fmt;
 
 use serde::de::{self, Visitor};
@@ -67,6 +67,10 @@ impl<'de> Deserialize<'de> for Preset {
 #[serde(deny_unknown_fields)]
 pub struct MultiNoiseBiomeSourceParameterList {
     pub preset: Preset,
+}
+
+impl RegistryValue for MultiNoiseBiomeSourceParameterList {
+    type Registry = MultiNoiseBiomeSourceParameterList;
 }
 
 pub type ParameterLists = Arc<[MultiNoiseBiomeSourceParameterList]>;

@@ -13,3 +13,7 @@ use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 pub struct WorldPreset<M: Refs = Resolved> {
     pub dimensions: BTreeMap<ResourceKeyBuf<Dimension>, DimensionEntry<M>>,
 }
+
+impl mcrs_minecraft_resource::RegistryValue for WorldPreset {
+    type Registry = WorldPreset;
+}

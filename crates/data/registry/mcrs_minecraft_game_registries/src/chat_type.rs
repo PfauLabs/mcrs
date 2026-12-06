@@ -12,6 +12,10 @@ pub struct ChatType<M: Refs = Resolved> {
     pub narration: ChatDecoration<M>,
 }
 
+impl mcrs_minecraft_resource::RegistryValue for ChatType {
+    type Registry = ChatType;
+}
+
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

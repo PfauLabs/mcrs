@@ -153,6 +153,10 @@ impl Registered for Kit {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("t:kit"));
 }
 
+impl RegistryValue for Kit {
+    type Registry = Kit;
+}
+
 mcrs_minecraft_registries::resolve_as_is!(Kit);
 
 struct KitPlugin;

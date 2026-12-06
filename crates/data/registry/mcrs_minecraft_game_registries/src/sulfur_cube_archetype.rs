@@ -28,6 +28,10 @@ pub struct SulfurCubeArchetype<M: Refs = Resolved> {
     pub sound_settings: SoundSettings<M>,
 }
 
+impl mcrs_minecraft_resource::RegistryValue for SulfurCubeArchetype {
+    type Registry = SulfurCubeArchetype;
+}
+
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -17,6 +17,10 @@ pub struct TemplatePool {
     pub elements: Vec<PoolEntry>,
 }
 
+impl mcrs_minecraft_resource::RegistryValue for TemplatePool {
+    type Registry = TemplatePool;
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PoolEntry {

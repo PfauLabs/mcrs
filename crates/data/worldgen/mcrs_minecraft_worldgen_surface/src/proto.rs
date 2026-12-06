@@ -27,6 +27,10 @@ pub enum MaterialConditionHolder {
     Owned(Box<MaterialCondition>),
 }
 
+impl mcrs_minecraft_resource::RegistryValue for MaterialConditionHolder {
+    type Registry = MaterialConditionHolder;
+}
+
 #[dispatch(registry = crate::material_rule_type_keys::MaterialRuleType)]
 #[derive(Hash, Eq, PartialEq, Debug, Clone)]
 #[serde(deny_unknown_fields)]

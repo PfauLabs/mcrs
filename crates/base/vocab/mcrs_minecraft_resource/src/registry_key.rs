@@ -59,7 +59,3 @@ pub trait Registered: Sized + 'static {
 pub trait RegistryValue {
     type Registry: Registered;
 }
-
-impl<T: Registered> RegistryValue for T {
-    type Registry = T;
-}

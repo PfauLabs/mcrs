@@ -39,6 +39,10 @@ pub struct NoiseParam {
     pub amplitude_modifiers: Vec<HashableF64>,
 }
 
+impl mcrs_minecraft_resource::RegistryValue for NoiseParam {
+    type Registry = NoiseParam;
+}
+
 fn default_base_amplitude() -> HashableF64 {
     HashableF64(1.0)
 }
