@@ -303,9 +303,25 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   3. When each entry passes, the condition passes. A `scores` object with no entries passes.
 - **Order:** the condition stops at the first entry that fails. It does not read the entries
   after it. The decode must keep the order of the entries of the file.
+- **Repeated objective:** when the object `scores` names one objective two or more times, the
+  decode does not fail. It makes one entry for that objective. The range of that entry is the
+  range of the last occurrence. The entry keeps the position of the first occurrence. The
+  condition never tests the ranges of the earlier occurrences.
 - **Draws:** the draws of the ranges that the condition tests, in the order of the entries.
+- **Example:** `"scores": {"kills": {"max": 5}, "kills": {"min": 6}}` is the same as
+  `"scores": {"kills": {"min": 6}}`. An entity with the score 7 for `kills` passes. An entity
+  with the score 3 fails.
+- **Experiment:** load a predicate `entity_scores` with
+  `"scores": {"kills": {"min": 9}, "kills": {"max": 5}}`, and a second predicate with the two
+  entries in the other order. Give an entity the score 3 for `kills`. Run `execute if predicate`
+  on that entity for each predicate. The first predicate passes, and the second predicate fails.
+  The server loads both predicates with no error. Repeat with the entries `"kills": {"max": 5}`
+  and `"kills": {"min": 6}` and with the score 7. The predicate passes. With the score 3, it
+  fails. A decode that keeps both entries fails in each of these runs. A decode that keeps the
+  first entry gives the opposite results.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
+Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high for the
+range of a repeated objective, medium for its position (only the order of the draws shows it).
 
 ### LOOT-CND-013: `damage_source_properties`
 
@@ -823,18 +839,9 @@ semantic. Confidence: high.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
-## 6. Unresolved
+## 6. Intentional deviations
 
-- **A repeated objective name in `scores`.** LOOT-CND-012 gives the order of the entries of
-  `scores`. It does not say what the decode does when one objective name occurs two times in the
-  object. It is not known if the reference keeps both entries, the first entry or the last entry.
-  Experiment: load a predicate `entity_scores` with
-  `"scores": {"kills": {"min": 9}, "kills": {"max": 5}}`, give an entity the score 3 for `kills`,
-  and record the result of `execute if predicate`.
-
-## 7. Intentional deviations
-
-### 7.1 Intentional deviations
+### 6.1 Intentional deviations
 
 **LOOT-CDV-001.**
 
