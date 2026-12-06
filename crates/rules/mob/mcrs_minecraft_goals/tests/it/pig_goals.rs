@@ -21,15 +21,15 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_goals::ChickenBrain;
 use mcrs_minecraft_goals::CowBrain;
-use mcrs_minecraft_goals::FlatGround;
-use mcrs_minecraft_goals::IdleRule;
-use mcrs_minecraft_goals::PenConfig;
-use mcrs_minecraft_goals::PenLook;
 use mcrs_minecraft_goals::PigBrain;
-use mcrs_minecraft_goals::PigPen;
-use mcrs_minecraft_goals::Pond;
 use mcrs_minecraft_goals::SheepBrain;
-use mcrs_minecraft_goals::run_tiles;
+use mcrs_minecraft_mob_fixtures::FlatGround;
+use mcrs_minecraft_mob_fixtures::IdleRule;
+use mcrs_minecraft_mob_fixtures::PenConfig;
+use mcrs_minecraft_mob_fixtures::PenLook;
+use mcrs_minecraft_mob_fixtures::PigPen;
+use mcrs_minecraft_mob_fixtures::Pond;
+use mcrs_minecraft_mob_fixtures::run_tiles;
 
 fn walk_speed(modifier: f64) -> f64 {
     let speed = modifier * 0.25;
@@ -67,7 +67,7 @@ fn hurt_pig_panics_at_next_evaluation_and_paths_while_fresh() {
     let mut starts = vec![Vec::new(); pigs as usize];
     let mut walking = vec![false; pigs as usize];
     while pen.tick() <= 130 {
-        let tick = pen.step(run_tiles).tick;
+        let tick = pen.step(run_tiles);
         for (index, was) in walking.iter_mut().enumerate() {
             let now = is_speed(pen.pig(index).unwrap().walk_speed, 1.25);
             if now && !*was {
@@ -114,7 +114,7 @@ fn stroll_gaps(pigs: u32, ticks: u64) -> Vec<u64> {
     let mut walking = vec![false; pigs as usize];
     let mut gaps = Vec::new();
     while pen.tick() <= ticks {
-        let tick = pen.step(run_tiles).tick;
+        let tick = pen.step(run_tiles);
         for (index, was) in walking.iter_mut().enumerate() {
             let walk = pen.pig(index).unwrap().walk_speed;
             let now = walk.is_some();

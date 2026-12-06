@@ -24,11 +24,11 @@ use mcrs_minecraft_brain::PlayerFlags;
 use mcrs_minecraft_brain::PlayerRow;
 use mcrs_minecraft_brain::PlayerTable;
 use mcrs_minecraft_brain::Progress;
-use mcrs_minecraft_brain::Stage;
 use mcrs_minecraft_brain::StageConfig;
 use mcrs_minecraft_brain::TickContext;
 use mcrs_minecraft_brain::Ticket;
 use mcrs_minecraft_brain::TileWork;
+use mcrs_minecraft_brain::WakeScope;
 use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
@@ -36,11 +36,12 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_voxel::BlockPos;
 
+use mcrs_minecraft_goals::IDLE_RESET_RANGE;
+use mcrs_minecraft_goals::PigBrain;
+use mcrs_minecraft_goals::STROLL_IDLE_LIMIT;
+
 use crate::FlatGround;
-use crate::IDLE_RESET_RANGE;
-use crate::PigBrain;
 use crate::Pond;
-use crate::STROLL_IDLE_LIMIT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum IdleRule {
@@ -97,12 +98,6 @@ enum Look {
     Idle,
     At { hold: u8 },
     Around,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct PenTick {
-    pub tick: u64,
-    pub decisions: u64,
 }
 
 const HURT: Part = Part(0xF000);
@@ -183,7 +178,7 @@ impl PigPen {
     pub fn step(
         &mut self,
         run: impl FnOnce(&mut [TileWork<'_, PigBrain>], &TickContext<'_, FlatGround>),
-    ) -> PenTick {
+    ) -> u64 {
         let tick = self.driver.begin_tick();
         self.publish();
         let decisions = self.driver.run_stage(&self.ground, run).decisions as u64;
@@ -194,7 +189,7 @@ impl PigPen {
             }
         }
         self.hot_step(tick);
-        PenTick { tick, decisions }
+        tick
     }
 
     #[must_use]
@@ -203,18 +198,13 @@ impl PigPen {
     }
 
     #[must_use]
-    pub const fn stage(&self) -> &Stage<PigBrain> {
-        self.driver.stage()
+    pub fn evaluations(&self) -> u64 {
+        self.driver.evaluations()
     }
 
     #[must_use]
     pub const fn decisions(&self) -> u64 {
         self.decisions
-    }
-
-    #[must_use]
-    pub const fn waits(&self) -> u64 {
-        self.driver.waits()
     }
 
     #[must_use]
@@ -233,16 +223,11 @@ impl PigPen {
             pig.damage.hash(&mut hasher);
             pig.panic.hash(&mut hasher);
         }
-        for (tile, brains) in self.driver.stage().tiles() {
-            tile.hash(&mut hasher);
-            for entry in brains.iter() {
-                entry.mob.hash(&mut hasher);
-                if scope == HashScope::Everything {
-                    entry.wake.hash(&mut hasher);
-                }
-                entry.brain.hash(&mut hasher);
-            }
-        }
+        let wake = match scope {
+            HashScope::Everything => WakeScope::Included,
+            HashScope::Decisions => WakeScope::Excluded,
+        };
+        self.driver.hash_tiles(&mut hasher, wake);
         hasher.finish()
     }
 
@@ -261,7 +246,6 @@ impl PigPen {
     #[must_use]
     pub fn pig(&self, index: usize) -> Option<PenPig> {
         self.pigs.get(index).map(|pig| PenPig {
-            position: pig.position,
             walk_speed: pig.walk.map(|walk| walk.per_tick),
             walk_target: pig.walk.map(|walk| walk.target),
             look: match pig.look {
@@ -426,7 +410,6 @@ impl PigPen {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PenPig {
-    pub position: DVec3,
     pub walk_speed: Option<f64>,
     pub walk_target: Option<DVec3>,
     pub look: PenLook,

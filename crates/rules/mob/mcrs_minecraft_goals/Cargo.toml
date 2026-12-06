@@ -17,15 +17,11 @@ mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["nostd-libm"] }
 libm.workspace = true
 mcrs_minecraft_brain.workspace = true
-mcrs_minecraft_entity = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion = { workspace = true }
-mcrs_minecraft_goals = { workspace = true, features = ["testing"] }
+mcrs_minecraft_mob_fixtures.workspace = true
 rayon.workspace = true
-
-[features]
-testing = ["dep:mcrs_minecraft_entity"]
 
 [[bench]]
 name = "pig_stage"

@@ -10,13 +10,13 @@ use mcrs_minecraft_brain::WakeMode;
 use mcrs_minecraft_brain::WorldSeed;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_goals::FlatGround;
-use mcrs_minecraft_goals::HashScope;
-use mcrs_minecraft_goals::IdleRule;
-use mcrs_minecraft_goals::PenConfig;
 use mcrs_minecraft_goals::PigBrain;
-use mcrs_minecraft_goals::PigPen;
-use mcrs_minecraft_goals::run_tiles;
+use mcrs_minecraft_mob_fixtures::FlatGround;
+use mcrs_minecraft_mob_fixtures::HashScope;
+use mcrs_minecraft_mob_fixtures::IdleRule;
+use mcrs_minecraft_mob_fixtures::PenConfig;
+use mcrs_minecraft_mob_fixtures::PigPen;
+use mcrs_minecraft_mob_fixtures::run_tiles;
 use rayon::ThreadPool;
 use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
@@ -136,7 +136,7 @@ fn run_scene(wake: WakeMode, ticks: u32, hit_tick: u64) -> (Vec<u64>, u64) {
             pen.state_hash(HashScope::Decisions)
         })
         .collect();
-    (hashes, pen.stage().evaluations())
+    (hashes, pen.evaluations())
 }
 
 fn assert_sleep_matches_poll(ticks: u32, hit_tick: u64) {

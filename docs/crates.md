@@ -354,11 +354,15 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_recorder`: Records the client ticks of a vanilla client behind a proxy to the vanilla server, one scripted experiment at a time
 - `mcrs_minecraft_client_ticks`: The text format of the client ticks that the client recorder writes and the physics parity tests read
 
+### mob
+
+- `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
+- `mcrs_minecraft_mob_fixtures`: The pig pen scene on flat ground that the goal tests and the pig stage bench run the AI stage on
+
 ### Other
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
-- `mcrs_minecraft_mob_bench`: Runs the 50,000-pig scene on mcrs, vanilla or Horizon and measures ticks, CPU and pig motion
 - `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_molang_corpus`: Extracts the Molang expressions of Bedrock packs and reports aggregate statistics

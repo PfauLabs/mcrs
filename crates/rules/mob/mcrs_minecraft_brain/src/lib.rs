@@ -26,6 +26,7 @@ mod stage;
 mod stage_config;
 mod stage_run;
 mod tile_brains;
+mod wake_scope;
 
 pub use ai_delay::*;
 pub use ai_driver::*;
@@ -51,3 +52,4 @@ pub use stage::*;
 pub use stage_config::*;
 pub use stage_run::*;
 pub use tile_brains::*;
+pub use wake_scope::*;

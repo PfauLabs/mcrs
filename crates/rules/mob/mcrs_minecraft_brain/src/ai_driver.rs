@@ -1,4 +1,6 @@
 use alloc::vec::Vec;
+use core::hash::Hash;
+use core::hash::Hasher;
 
 use crate::Cadence;
 use crate::DecisionPipeline;
@@ -12,6 +14,7 @@ use crate::StageConfig;
 use crate::StageRun;
 use crate::TickContext;
 use crate::TileWork;
+use crate::WakeScope;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
@@ -56,6 +59,27 @@ impl<B> AiDriver<B> {
     #[must_use]
     pub const fn stage(&self) -> &Stage<B> {
         &self.stage
+    }
+
+    #[must_use]
+    pub fn evaluations(&self) -> u64 {
+        self.stage.evaluations()
+    }
+
+    pub fn hash_tiles<H: Hasher>(&self, hasher: &mut H, scope: WakeScope)
+    where
+        B: Hash,
+    {
+        for (tile, brains) in self.stage.tiles() {
+            tile.hash(hasher);
+            for entry in brains.iter() {
+                entry.mob.hash(hasher);
+                if scope == WakeScope::Included {
+                    entry.wake.hash(hasher);
+                }
+                entry.brain.hash(hasher);
+            }
+        }
     }
 
     #[must_use]
