@@ -239,7 +239,7 @@ impl Serialize for ComponentMatches {
 
 impl<'de> Deserialize<'de> for ComponentMatches {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let predicate = d.deserialize_map(KeyedPair {
+        let (_, predicate) = d.deserialize_map(KeyedPair {
             kind_key: "predicate",
             value_key: "value",
             parse_kind: |id: &str| {
@@ -261,19 +261,20 @@ struct KeyedPair<P, F> {
 
 impl<'de, K, V, P, F, S> Visitor<'de> for KeyedPair<P, F>
 where
+    K: Copy,
     P: Fn(&str) -> Result<K, String>,
     F: Fn(K) -> S,
     S: DeserializeSeed<'de, Value = V>,
 {
-    type Value = V;
+    type Value = (K, V);
 
     fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "a map with `{}` and `{}`", self.kind_key, self.value_key)
     }
 
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<V, A::Error> {
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(K, V), A::Error> {
         let mut kind: Option<K> = None;
-        let mut value: Option<V> = None;
+        let mut value: Option<(K, V)> = None;
         let mut buffered: Option<NbtTag> = None;
         while let Some(key) = map.next_key::<String>()? {
             match key.as_str() {
@@ -282,7 +283,9 @@ where
                     kind = Some((self.parse_kind)(&id).map_err(A::Error::custom)?);
                 }
                 k if k == self.value_key => match kind.take() {
-                    Some(kind) => value = Some(map.next_value_seed((self.seed)(kind))?),
+                    Some(kind) => {
+                        value = Some((kind, map.next_value_seed((self.seed)(kind))?));
+                    }
                     None => buffered = Some(map.next_value()?),
                 },
                 other => {
@@ -297,7 +300,37 @@ where
         let tag = buffered.ok_or_else(|| A::Error::missing_field(self.value_key))?;
         (self.seed)(kind)
             .deserialize(TagDeserializer(tag))
+            .map(|value| (kind, value))
             .map_err(|error| A::Error::custom(error.to_string()))
+    }
+}
+
+struct ListSeed<S> {
+    element: S,
+    expecting: &'static str,
+}
+
+impl<'de, S: DeserializeSeed<'de> + Clone> DeserializeSeed<'de> for ListSeed<S> {
+    type Value = Vec<S::Value>;
+
+    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
+        d.deserialize_seq(self)
+    }
+}
+
+impl<'de, S: DeserializeSeed<'de> + Clone> Visitor<'de> for ListSeed<S> {
+    type Value = Vec<S::Value>;
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.expecting)
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut out = Vec::new();
+        while let Some(element) = seq.next_element_seed(self.element.clone())? {
+            out.push(element);
+        }
+        Ok(out)
     }
 }
 
@@ -305,6 +338,38 @@ where
 pub struct Case<T> {
     pub when: Vec<T>,
     pub model: UnbakedItemModel,
+}
+
+impl<T> Case<T> {
+    fn models(cases: &[Self]) -> Vec<&UnbakedItemModel> {
+        cases.iter().map(|case| &case.model).collect()
+    }
+}
+
+impl<T: PartialEq + fmt::Debug> Case<T> {
+    fn validate_all(cases: &[Self]) -> Result<(), String> {
+        if cases.is_empty() {
+            return Err("Empty case list".to_owned());
+        }
+        let values: Vec<&T> = cases.iter().flat_map(|case| &case.when).collect();
+        let duplicates: Vec<String> = values
+            .iter()
+            .enumerate()
+            .filter(|(i, v)| {
+                values.iter().take(*i).all(|other| other != *v)
+                    && values.iter().skip(i + 1).any(|other| other == *v)
+            })
+            .map(|(_, v)| format!("{v:?}"))
+            .collect();
+        if duplicates.is_empty() {
+            Ok(())
+        } else {
+            Err(format!(
+                "Duplicate case conditions: {}",
+                duplicates.join(", ")
+            ))
+        }
+    }
 }
 
 impl<T: Serialize> Serialize for Case<T> {
@@ -476,61 +541,34 @@ pub enum SelectSwitch {
 
 impl SelectSwitch {
     pub fn case_models(&self) -> Vec<&UnbakedItemModel> {
-        fn models<T>(cases: &[Case<T>]) -> Vec<&UnbakedItemModel> {
-            cases.iter().map(|case| &case.model).collect()
-        }
         match self {
-            Self::TrimMaterial { cases } => models(cases),
-            Self::DisplayContext { cases } => models(cases),
-            Self::BlockState { cases, .. } => models(cases),
-            Self::ChargeType { cases } => models(cases),
-            Self::CustomModelData { cases, .. } => models(cases),
-            Self::MainHand { cases } => models(cases),
-            Self::LocalTime { cases, .. } => models(cases),
-            Self::ContextEntityType { cases } => models(cases),
-            Self::ContextDimension { cases } => models(cases),
-            Self::Component(switch) => models(&switch.cases),
+            Self::TrimMaterial { cases } => Case::models(cases),
+            Self::DisplayContext { cases } => Case::models(cases),
+            Self::BlockState { cases, .. } => Case::models(cases),
+            Self::ChargeType { cases } => Case::models(cases),
+            Self::CustomModelData { cases, .. } => Case::models(cases),
+            Self::MainHand { cases } => Case::models(cases),
+            Self::LocalTime { cases, .. } => Case::models(cases),
+            Self::ContextEntityType { cases } => Case::models(cases),
+            Self::ContextDimension { cases } => Case::models(cases),
+            Self::Component(switch) => Case::models(&switch.cases),
         }
-    }
-}
-
-fn validate_cases<T: PartialEq + fmt::Debug>(cases: &[Case<T>]) -> Result<(), String> {
-    if cases.is_empty() {
-        return Err("Empty case list".to_owned());
-    }
-    let values: Vec<&T> = cases.iter().flat_map(|case| &case.when).collect();
-    let duplicates: Vec<String> = values
-        .iter()
-        .enumerate()
-        .filter(|(i, v)| {
-            values.iter().take(*i).all(|other| other != *v)
-                && values.iter().skip(i + 1).any(|other| other == *v)
-        })
-        .map(|(_, v)| format!("{v:?}"))
-        .collect();
-    if duplicates.is_empty() {
-        Ok(())
-    } else {
-        Err(format!(
-            "Duplicate case conditions: {}",
-            duplicates.join(", ")
-        ))
     }
 }
 
 impl Validate for SelectSwitch {
     fn validate(&self) -> Result<(), String> {
         match self {
-            Self::TrimMaterial { cases } => validate_cases(cases),
-            Self::DisplayContext { cases } => validate_cases(cases),
-            Self::BlockState { cases, .. } => validate_cases(cases),
-            Self::ChargeType { cases } => validate_cases(cases),
-            Self::CustomModelData { cases, .. } => validate_cases(cases),
-            Self::MainHand { cases } => validate_cases(cases),
-            Self::LocalTime { cases, .. } => validate_cases(cases),
-            Self::ContextEntityType { cases } => validate_cases(cases),
-            Self::ContextDimension { cases } => validate_cases(cases),
-            Self::Component(switch) => validate_cases(&switch.cases),
+            Self::TrimMaterial { cases } => Case::validate_all(cases),
+            Self::DisplayContext { cases } => Case::validate_all(cases),
+            Self::BlockState { cases, .. } => Case::validate_all(cases),
+            Self::ChargeType { cases } => Case::validate_all(cases),
+            Self::CustomModelData { cases, .. } => Case::validate_all(cases),
+            Self::MainHand { cases } => Case::validate_all(cases),
+            Self::LocalTime { cases, .. } => Case::validate_all(cases),
+            Self::ContextEntityType { cases } => Case::validate_all(cases),
+            Self::ContextDimension { cases } => Case::validate_all(cases),
+            Self::Component(switch) => Case::validate_all(&switch.cases),
         }
     }
 }
@@ -563,7 +601,10 @@ impl<'de> Deserialize<'de> for ComponentSwitch {
                 }
                 Ok(kind)
             },
-            seed: CasesSeed,
+            seed: |component| ListSeed {
+                element: CaseSeed(ComponentCaseSeed(component)),
+                expecting: "a list of cases",
+            },
         })?;
         Ok(ComponentSwitch { component, cases })
     }
@@ -620,35 +661,6 @@ impl<'de> DeserializeSeed<'de> for ComponentCaseSeed {
             Err(error) => return Err(D::Error::custom(error)),
         };
         Ok(ComponentCase { saved, value })
-    }
-}
-
-struct CasesSeed(DataComponentType);
-
-impl<'de> DeserializeSeed<'de> for CasesSeed {
-    type Value = (DataComponentType, Vec<Case<ComponentCase>>);
-
-    fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-        struct Cases(DataComponentType);
-
-        impl<'de> Visitor<'de> for Cases {
-            type Value = Vec<Case<ComponentCase>>;
-
-            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
-                f.write_str("a list of cases")
-            }
-
-            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-                let mut out = Vec::new();
-                while let Some(case) = seq.next_element_seed(CaseSeed(ComponentCaseSeed(self.0)))? {
-                    out.push(case);
-                }
-                Ok(out)
-            }
-        }
-
-        d.deserialize_seq(Cases(self.0))
-            .map(|cases| (self.0, cases))
     }
 }
 
