@@ -89,7 +89,7 @@ fn encoded(packet: &impl Encode) -> Vec<u8> {
 fn a_static_registry_number_past_its_table_does_not_decode() {
     use glam::DVec3;
     use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_protocol_game::chunk::ChunkDataBlockEntity;
     use mcrs_minecraft_protocol_game::clientbound::{ClientboundAddEntity, ClientboundOpenScreen};
@@ -153,7 +153,7 @@ fn a_static_registry_number_past_its_table_does_not_decode() {
 
 #[test]
 fn a_world_registry_id_writes_its_number_without_a_registry() {
-    use mcrs_minecraft_entity::variant::CatVariant;
+    use mcrs_minecraft_entity_data_key::registry_keys::CatVariant;
 
     let id = Id::<CatVariant>::checked(2, 3).unwrap();
     let mut bytes = Vec::new();

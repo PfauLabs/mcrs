@@ -210,7 +210,7 @@ mod tests {
     use super::*;
     use bevy::math::Vec3;
     use mcrs_minecraft_attribute_key::{AttributeModifier, ModifierOperation};
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol_game::clientbound::AttributeSnapshot;
     use mcrs_minecraft_resource::rl;
 

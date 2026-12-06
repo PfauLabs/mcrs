@@ -1,4 +1,5 @@
 use mcrs_minecraft_core::codec::is_default;
+use mcrs_minecraft_resource::RegistryValue;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -11,6 +12,10 @@ pub struct DamageType {
     pub effects: DamageEffects,
     #[serde(default, skip_serializing_if = "is_default")]
     pub death_message_type: DeathMessageType,
+}
+
+impl RegistryValue for DamageType {
+    type Registry = mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

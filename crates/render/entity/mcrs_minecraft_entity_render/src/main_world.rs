@@ -491,7 +491,7 @@ pub(crate) fn write_inputs(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
     use super::*;
     use crate::records::CULL_VIEWS_SHIFT;

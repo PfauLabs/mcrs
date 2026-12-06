@@ -2,7 +2,7 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_engine_entity_motion::StepOutcome;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_voxel::{BlockStateId, SectionPos};
 

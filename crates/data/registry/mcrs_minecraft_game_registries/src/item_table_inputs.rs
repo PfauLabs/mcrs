@@ -1,5 +1,5 @@
 use mcrs_minecraft_block::block_keys::Block;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registries::Tags;
 use mcrs_minecraft_resource::ResourceLocation;

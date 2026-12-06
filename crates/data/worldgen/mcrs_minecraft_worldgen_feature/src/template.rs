@@ -111,7 +111,7 @@ pub struct FrozenEntity {
     pub kind: EntityKind,
 }
 
-#[dispatch(registry = mcrs_minecraft_entity::entity_type_keys::EntityType, key = "id", only)]
+#[dispatch(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum EntityKind {
     Allay,
@@ -1261,8 +1261,8 @@ mod tests {
                     rotation: [90.0, -5.0],
                     kind: EntityKind::Villager {
                         data: VillagerData::new(
-                            mcrs_minecraft_entity::villager_type_keys::VillagerType::Plains,
-                            mcrs_minecraft_entity::villager_profession_keys::VillagerProfession::Cleric,
+                            mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType::Plains,
+                            mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession::Cleric,
                             2,
                         ),
                     },

@@ -36,13 +36,13 @@ thiserror.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
-mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_game.workspace = true

@@ -66,7 +66,7 @@ fn push_plain(text: &Text, plain: &mut String) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_resource::Id;
 

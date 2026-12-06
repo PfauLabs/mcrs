@@ -27,6 +27,8 @@ test-support = [
 
 [dependencies]
 mcrs_minecraft_attribute_key = { workspace = true, features = ["serde"] }
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_value_provider.workspace = true

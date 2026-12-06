@@ -1,4 +1,5 @@
-use crate::{villager_profession_keys::VillagerProfession, villager_type_keys::VillagerType};
+use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
+use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use serde::{Deserialize, Serialize};
 
 pub const MIN_VILLAGER_LEVEL: i32 = 1;

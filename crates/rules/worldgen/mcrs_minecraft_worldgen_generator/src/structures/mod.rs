@@ -170,17 +170,17 @@ fn freeze_variants<T, R>(
     };
     frozen.variants = VariantTables {
         cats: table(
-            mcrs_minecraft_entity::registry_keys::CAT_VARIANT.location(),
+            mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT.location(),
             inputs.variants.cats,
         )?,
         cat_sounds: inputs.variants.cat_sounds.to_vec(),
         chickens: table(
-            mcrs_minecraft_entity::registry_keys::CHICKEN_VARIANT.location(),
+            mcrs_minecraft_entity_data_key::registry_keys::CHICKEN_VARIANT.location(),
             inputs.variants.chickens,
         )?,
         chicken_sounds: inputs.variants.chicken_sounds.to_vec(),
         zombie_nautiluses: table(
-            mcrs_minecraft_entity::registry_keys::ZOMBIE_NAUTILUS_VARIANT.location(),
+            mcrs_minecraft_entity_data_key::registry_keys::ZOMBIE_NAUTILUS_VARIANT.location(),
             inputs.variants.zombie_nautiluses,
         )?,
     };

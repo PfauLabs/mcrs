@@ -1,6 +1,6 @@
-use crate::entity_type_keys::EntityType;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_attribute_key::{AttributeBases, TypeBase};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 #[must_use]
 pub const fn attribute_bases(entity_type: EntityType) -> Option<AttributeBases> {

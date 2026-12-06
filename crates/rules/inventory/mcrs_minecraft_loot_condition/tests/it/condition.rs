@@ -1,7 +1,7 @@
 use std::num::NonZeroU8;
 
 use glam::DVec3;
-use mcrs_minecraft_entity::damage_type::DamageType;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_environment::{AttributeType, AttributeValue};
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item::enchantment::Enchantment;

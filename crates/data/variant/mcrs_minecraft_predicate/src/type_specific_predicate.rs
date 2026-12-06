@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_registries::{Refs, Resolve, Resolved, registry_value};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use serde::Deserialize;

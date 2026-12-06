@@ -4,7 +4,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
 use mcrs_minecraft_command_engine::{CommandTargets, PlayerEntry, SourceState};
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};

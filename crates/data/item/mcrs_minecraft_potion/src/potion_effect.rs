@@ -1,4 +1,4 @@
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PotionEffect {

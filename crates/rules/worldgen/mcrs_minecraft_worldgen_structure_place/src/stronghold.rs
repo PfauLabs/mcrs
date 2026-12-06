@@ -744,7 +744,8 @@ fn portal_room<W: WorldGenVolume, R: Random>(
         c.volume.set(pos, b.spawner);
         c.volume.add_block_entity(GeneratedBlockEntity::mob_spawner(
             pos,
-            mcrs_minecraft_entity::entity_type_keys::EntityType::Silverfish.as_static_str(),
+            mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Silverfish
+                .as_static_str(),
         ));
     }
 }

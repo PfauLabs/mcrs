@@ -1,10 +1,10 @@
 use crate::client_motion::ClientMotion;
-use crate::entity_type_keys::EntityType;
 use crate::life::Life;
 use crate::mob_data::MobData;
 use crate::precise_sync::PreciseSync;
 use crate::variant_indices::VariantIndices;
 use mcrs_minecraft_attribute_key::AttributeBases;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]

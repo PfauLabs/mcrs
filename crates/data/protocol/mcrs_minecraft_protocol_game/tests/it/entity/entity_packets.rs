@@ -3,10 +3,12 @@ use glam::DVec3;
 use mcrs_minecraft_attribute_key::AttributeModifier;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_entity::variant::{CatSoundVariant, CatVariant, ZombieNautilusVariant};
-use mcrs_minecraft_entity::villager_profession_keys::VillagerProfession;
-use mcrs_minecraft_entity::villager_type_keys::VillagerType;
+use mcrs_minecraft_entity_data_key::registry_keys::{
+    CatSoundVariant, CatVariant, ZombieNautilusVariant,
+};
+use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
+use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_pose::Pose;

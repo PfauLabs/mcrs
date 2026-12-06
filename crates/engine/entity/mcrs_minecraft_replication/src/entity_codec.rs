@@ -22,8 +22,8 @@ use mcrs_engine_tile_delta::{
     BlobKind, EntityEvent, Hold, ReplicationCodec, SubjectEvent, SubjectRange, Tier, TileBlob,
     TileDelta, ViewerBytes, ViewerId,
 };
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;

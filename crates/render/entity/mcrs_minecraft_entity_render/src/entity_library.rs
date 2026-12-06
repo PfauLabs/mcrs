@@ -4,11 +4,11 @@ use std::ops::Range;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_animation::Rig;
 use mcrs_minecraft_entity_model::{
     BakedCube, BakedGeometry, BoneRecord, CuboidRecords, ModelRecord,
 };
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_render_controller::{LayerChoice, RenderControllers};
 
 use crate::impostor_frame::{ImpostorFrames, entity_point};

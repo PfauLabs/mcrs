@@ -4,7 +4,7 @@ use std::ops::Range;
 use bevy::log::warn;
 use glam::Vec3;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;

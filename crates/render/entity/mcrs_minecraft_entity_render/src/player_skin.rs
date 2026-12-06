@@ -158,7 +158,7 @@ pub(crate) fn release_skin(
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::EntityLight;
 
     use super::*;

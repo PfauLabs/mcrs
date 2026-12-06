@@ -4,7 +4,7 @@ use std::marker::PhantomData;
 
 use mcrs_minecraft_core::codec::{Validate, default_true, is_default};
 use mcrs_minecraft_dimension::Dimension;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::TrimMaterial;
 use mcrs_minecraft_item::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;

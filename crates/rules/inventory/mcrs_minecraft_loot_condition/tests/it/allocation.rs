@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_entity::damage_type::DamageType;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::Tool;

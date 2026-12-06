@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 bevy_app.workspace = true

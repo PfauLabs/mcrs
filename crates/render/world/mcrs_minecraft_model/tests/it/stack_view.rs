@@ -1,7 +1,6 @@
 use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item_component::ArgbColor;
 use mcrs_minecraft_item_component::BlockState;
@@ -36,6 +35,7 @@ use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_model::item_model_asset::UnbakedItemModel;
 use mcrs_minecraft_model::item_model_context::ItemModelContext;

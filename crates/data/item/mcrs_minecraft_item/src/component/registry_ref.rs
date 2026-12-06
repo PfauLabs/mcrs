@@ -7,10 +7,10 @@ use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_transformer::BlockTransformer;
 use mcrs_minecraft_core::codec::{Bounded, NonNegativeInt, Validate, int_value};
 use mcrs_minecraft_core::validated;
-use mcrs_minecraft_entity::damage_type::DamageType;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_key::item_keys::Item;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_registries::{
     FromWire, Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
     registry_value,

@@ -32,7 +32,7 @@ pub struct GeneratedEntity {
     pub passengers: Vec<GeneratedEntity>,
 }
 
-#[dispatch(registry = mcrs_minecraft_entity::entity_type_keys::EntityType, key = "id", only)]
+#[dispatch(registry = mcrs_minecraft_entity_type_key::entity_type_keys::EntityType, key = "id", only)]
 #[derive(Clone, Debug, PartialEq)]
 pub enum GeneratedKind {
     Witch {
@@ -404,14 +404,14 @@ pub fn cat(
 ) -> GeneratedEntity {
     let left_handed = mob(rng);
     let variant = tables.cats.pick(ctx, rng).cloned().unwrap_or_else(|| {
-        mcrs_minecraft_entity::cat_variant_keys::BLACK
+        mcrs_minecraft_entity_data_key::cat_variant_keys::BLACK
             .location()
             .to_buf()
     });
     let sound_variant = pick_sound(
         &tables.cat_sounds,
         || {
-            mcrs_minecraft_entity::cat_sound_variant_keys::CLASSIC
+            mcrs_minecraft_entity_data_key::cat_sound_variant_keys::CLASSIC
                 .location()
                 .to_buf()
         },
@@ -436,14 +436,14 @@ fn chicken_jockey(
     rng: &mut WorldgenRandom,
 ) -> GeneratedEntity {
     let variant = tables.chickens.pick(ctx, rng).cloned().unwrap_or_else(|| {
-        mcrs_minecraft_entity::chicken_variant_keys::TEMPERATE
+        mcrs_minecraft_entity_data_key::chicken_variant_keys::TEMPERATE
             .location()
             .to_buf()
     });
     let sound_variant = pick_sound(
         &tables.chicken_sounds,
         || {
-            mcrs_minecraft_entity::chicken_sound_variant_keys::CLASSIC
+            mcrs_minecraft_entity_data_key::chicken_sound_variant_keys::CLASSIC
                 .location()
                 .to_buf()
         },
@@ -474,7 +474,7 @@ fn zombie_nautilus(
         .pick(ctx, rng)
         .cloned()
         .unwrap_or_else(|| {
-            mcrs_minecraft_entity::zombie_nautilus_variant_keys::TEMPERATE
+            mcrs_minecraft_entity_data_key::zombie_nautilus_variant_keys::TEMPERATE
                 .location()
                 .to_buf()
         });

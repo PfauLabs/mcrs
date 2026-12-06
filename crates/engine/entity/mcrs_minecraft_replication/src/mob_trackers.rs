@@ -364,8 +364,8 @@ mod tests {
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_attribute_key::{AttributeModifier, ModifierOperation};
     use mcrs_minecraft_core::Look;
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceModifier, ModifierKind};
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol_game::block::BlockStateNumber;
     use mcrs_minecraft_protocol_game::clientbound::{
         AttributeSnapshot, ClientboundAddEntity, ClientboundEntityPositionSync,

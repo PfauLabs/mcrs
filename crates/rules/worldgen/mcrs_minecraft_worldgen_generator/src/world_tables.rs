@@ -7,7 +7,7 @@ use mcrs_minecraft_biome::parameter_list::{ParameterLists, parameter_lists_of};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
-use mcrs_minecraft_entity::variant::{CatSoundVariant, ChickenSoundVariant};
+use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, ChickenSoundVariant};
 use mcrs_minecraft_game_registries::variant::{
     CatVariantFile, ChickenVariantFile, ZombieNautilusVariantFile, spawn_selectors,
 };

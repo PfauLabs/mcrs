@@ -508,7 +508,7 @@ fn monster_throne<W: WorldGenVolume>(b: &FortressBlocks, c: &mut PieceCanvas<'_,
         c.volume.set(pos, b.spawner);
         c.volume.add_block_entity(GeneratedBlockEntity::mob_spawner(
             pos,
-            mcrs_minecraft_entity::entity_type_keys::EntityType::Blaze.as_static_str(),
+            mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Blaze.as_static_str(),
         ));
     }
     for x in 0..=6 {

@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_pose::Pose;
 
 pub const WALK_SMOOTHING: f32 = 0.4;

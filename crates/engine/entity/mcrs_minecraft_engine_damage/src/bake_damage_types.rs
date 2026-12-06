@@ -2,8 +2,8 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::DamageTypeRules;
-use mcrs_minecraft_entity::damage_type::DamageType;
-use mcrs_minecraft_entity::damage_type_tag_keys;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 

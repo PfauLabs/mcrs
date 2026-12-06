@@ -5,7 +5,7 @@ use super::state::{SelectorResult, State, rewind};
 use mcrs_command_reader::Reader;
 use mcrs_command_syntax::StringSpan;
 use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocation;
 
 #[derive(Clone, Copy)]

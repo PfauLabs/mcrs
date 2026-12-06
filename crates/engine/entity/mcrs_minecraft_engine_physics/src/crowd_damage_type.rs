@@ -1,8 +1,8 @@
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_entity::damage_type_keys;
-use mcrs_minecraft_entity::registry_keys::DAMAGE_TYPE;
+use mcrs_minecraft_entity_data_key::damage_type_keys;
+use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Resource, Clone, Copy, Debug, Default)]

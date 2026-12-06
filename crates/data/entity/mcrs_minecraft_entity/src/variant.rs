@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::codec::is_default;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_sound::Sound;
 use serde::{Deserialize, Serialize};
 
@@ -118,6 +118,10 @@ pub struct WolfSoundVariant<M: Refs = Resolved> {
     pub baby_sounds: WolfSounds<M>,
 }
 
+impl RegistryValue for WolfSoundVariant {
+    type Registry = mcrs_minecraft_entity_data_key::registry_keys::WolfSoundVariant;
+}
+
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PigSounds<M: Refs = Resolved> {
@@ -138,6 +142,10 @@ pub struct PigSounds<M: Refs = Resolved> {
 pub struct PigSoundVariant<M: Refs = Resolved> {
     pub adult_sounds: PigSounds<M>,
     pub baby_sounds: PigSounds<M>,
+}
+
+impl RegistryValue for PigSoundVariant {
+    type Registry = mcrs_minecraft_entity_data_key::registry_keys::PigSoundVariant;
 }
 
 #[registry_value]
@@ -170,6 +178,10 @@ pub struct CatSoundVariant<M: Refs = Resolved> {
     pub baby_sounds: CatSounds<M>,
 }
 
+impl RegistryValue for CatSoundVariant {
+    type Registry = mcrs_minecraft_entity_data_key::registry_keys::CatSoundVariant;
+}
+
 #[registry_value]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CowSoundVariant<M: Refs = Resolved> {
@@ -181,6 +193,10 @@ pub struct CowSoundVariant<M: Refs = Resolved> {
     pub death_sound: Option<Sound<M>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub step_sound: Option<Sound<M>>,
+}
+
+impl RegistryValue for CowSoundVariant {
+    type Registry = mcrs_minecraft_entity_data_key::registry_keys::CowSoundVariant;
 }
 
 #[registry_value]
@@ -201,6 +217,10 @@ pub struct ChickenSounds<M: Refs = Resolved> {
 pub struct ChickenSoundVariant<M: Refs = Resolved> {
     pub adult_sounds: ChickenSounds<M>,
     pub baby_sounds: ChickenSounds<M>,
+}
+
+impl RegistryValue for ChickenSoundVariant {
+    type Registry = mcrs_minecraft_entity_data_key::registry_keys::ChickenSoundVariant;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(

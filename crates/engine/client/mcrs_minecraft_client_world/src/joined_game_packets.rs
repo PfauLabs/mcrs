@@ -1,6 +1,6 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_network::client::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_network::event::Received;
@@ -179,8 +179,8 @@ mod tests {
     use mcrs_minecraft_dimension::dimension_keys::{OVERWORLD, THE_NETHER};
     use mcrs_minecraft_dimension::registry_keys::DIMENSION_TYPE;
     use mcrs_minecraft_dimension::{Dimension, DimensionType};
-    use mcrs_minecraft_entity::registry_keys::CAT_VARIANT;
-    use mcrs_minecraft_entity::variant::CatVariant;
+    use mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT;
+    use mcrs_minecraft_entity_data_key::registry_keys::CatVariant;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_network::ConnectionState;
     use mcrs_minecraft_network::metrics::PacketDispatcher;

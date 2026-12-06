@@ -24,7 +24,7 @@ use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, Serv
 use mcrs_minecraft_engine_shared::PersistedAppExt;
 use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
 use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
-use mcrs_minecraft_entity::damage_type_tag_keys::PANIC_CAUSES;
+use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};

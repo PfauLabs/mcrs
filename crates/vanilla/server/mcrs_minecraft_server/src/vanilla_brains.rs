@@ -1,5 +1,5 @@
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::ChickenBrain;
 use mcrs_minecraft_goals::CowBrain;
 use mcrs_minecraft_goals::PigBrain;

@@ -1,5 +1,5 @@
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity::{ClientMotion, EntityTypeData};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use uuid::Uuid;
 
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]

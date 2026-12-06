@@ -26,7 +26,7 @@ macro_rules! spawning_variant {
         }
 
         impl mcrs_minecraft_resource::RegistryValue for $file {
-            type Registry = $value;
+            type Registry = mcrs_minecraft_entity_data_key::registry_keys::$value;
         }
 
         impl SpawnConditions for $file {

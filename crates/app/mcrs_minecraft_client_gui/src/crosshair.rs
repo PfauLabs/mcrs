@@ -11,8 +11,8 @@ use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_item::{Selected, Slots, Stacks};
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData, dimensions};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_component::AttackRange;
@@ -309,8 +309,8 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_entity::attribute_bases;
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_attribute::InstanceEdit;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_entity_visual::Placement;
 
     use mcrs_minecraft_client_world::block_target::EntityHit;

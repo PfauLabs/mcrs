@@ -20,10 +20,10 @@ mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
-mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }

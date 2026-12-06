@@ -6,11 +6,11 @@ use crate::player::HumanoidArm;
 use crate::text::Text;
 use crate::{Direction, GlobalPos};
 use glam::{Vec3, Vec4};
-use mcrs_minecraft_entity::variant::{
+pub use mcrs_minecraft_entity::villager::VillagerData;
+use mcrs_minecraft_entity_data_key::registry_keys::{
     CatSoundVariant, CatVariant, ChickenSoundVariant, ChickenVariant, CowSoundVariant, CowVariant,
     FrogVariant, PigSoundVariant, PigVariant, WolfSoundVariant, WolfVariant, ZombieNautilusVariant,
 };
-pub use mcrs_minecraft_entity::villager::VillagerData;
 use mcrs_minecraft_item::PaintingVariantValue;
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_pose::Pose;

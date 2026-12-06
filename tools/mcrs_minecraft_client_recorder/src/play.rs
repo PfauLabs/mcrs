@@ -17,7 +17,7 @@ use mcrs_minecraft_client_ticks::SlotChange;
 use mcrs_minecraft_client_ticks::Teleport;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_protocol::Decode;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::packets::table::game_clientbound;

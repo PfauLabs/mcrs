@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::codec::default_true;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};

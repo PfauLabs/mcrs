@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Dimensions, Pose};
 

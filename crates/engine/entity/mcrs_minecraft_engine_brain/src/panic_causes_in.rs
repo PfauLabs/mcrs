@@ -1,5 +1,5 @@
 use mcrs_minecraft_brain_stage::PanicCauses;
-use mcrs_minecraft_entity::damage_type::DamageType;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;
 

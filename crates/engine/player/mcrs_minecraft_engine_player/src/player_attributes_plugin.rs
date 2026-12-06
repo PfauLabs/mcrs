@@ -1,8 +1,8 @@
 use bevy_app::{App, Plugin};
 use mcrs_minecraft_attribute_key::AttributeBases;
 use mcrs_minecraft_engine_world::entity::player::Player;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlayerAttributesPlugin;

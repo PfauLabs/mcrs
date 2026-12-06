@@ -10,8 +10,8 @@ use mcrs_minecraft_damage::DamageTags;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_engine_physics::Mob;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
-use mcrs_minecraft_entity::entity_type_tag_keys;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_tag_keys;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::Registered;
 

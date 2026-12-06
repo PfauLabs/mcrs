@@ -51,7 +51,7 @@ mcrs_minecraft_registries::static_registry! {
 }
 
 use crate::PotionEffect;
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
 impl Potion {
     #[expect(clippy::too_many_lines, reason = "one arm per potion the game ships")]

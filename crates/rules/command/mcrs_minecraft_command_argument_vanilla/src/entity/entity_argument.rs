@@ -9,7 +9,8 @@ use mcrs_command_syntax::{SuggestionBuilder, SuggestionText};
 use mcrs_minecraft_command::{
     Lookup, Source, prefixed_identifier_matches, suggest_prefixed, text_matches,
 };
-use mcrs_minecraft_entity::{entity_type_keys::EntityType, registry_keys::ENTITY_TYPE};
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_game_mode::GameMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

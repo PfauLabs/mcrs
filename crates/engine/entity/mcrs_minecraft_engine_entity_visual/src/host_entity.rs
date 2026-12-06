@@ -1,6 +1,6 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData,
 };

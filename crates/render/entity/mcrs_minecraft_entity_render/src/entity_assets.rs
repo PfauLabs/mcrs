@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use bevy::prelude::Resource;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::VariantId;
 use mcrs_molang::string_hash;
 

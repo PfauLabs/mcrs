@@ -6,8 +6,8 @@ use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_engine_entity_motion::{
     Crowding, MotionHold, MotionState, MotionStep, StirredTiles,
 };
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{Age, ClientEntity};
 use mcrs_minecraft_physics::Side;
 

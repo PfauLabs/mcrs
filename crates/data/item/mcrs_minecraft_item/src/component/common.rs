@@ -17,8 +17,8 @@ use serde::de::{DeserializeOwned, Error as _, MapAccess, SeqAccess, Visitor, val
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
 use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider};
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 
 pub use mcrs_minecraft_core::codec::{
     ArgbInt, BoundedString, IntArray, Number, RgbInt, compound_or_snbt, lenient, lenient_float,
@@ -28,7 +28,7 @@ pub use mcrs_minecraft_core::codec::{
 use crate::wire::ordinal_enum_wire;
 use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
 pub use mcrs_minecraft_block_predicate::state_properties::ValueMatcher;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_wire::nested;
 use mcrs_minecraft_wire::{Context, Decode, Encode, Result, VarInt, ensure};
 use std::io::Write;

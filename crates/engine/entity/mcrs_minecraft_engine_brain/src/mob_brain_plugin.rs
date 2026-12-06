@@ -34,7 +34,7 @@ use mcrs_minecraft_engine_world::world::storage::view::DimensionView;
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_entity::damage_type::DamageType;
+use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::TagKey;

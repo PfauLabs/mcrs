@@ -1,7 +1,6 @@
 use mcrs_minecraft_registries::Registries;
 
 use crate::item_model_asset::{Case, ConditionProperty, RangeProperty, SelectSwitch, TintSource};
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::registry_keys::TRIM_MATERIAL;
 use mcrs_minecraft_item_component::ArgbColor;
@@ -13,6 +12,7 @@ use mcrs_minecraft_item_component::PotionContents as StackPotionContents;
 use mcrs_minecraft_item_component::RegistryValue;
 use mcrs_minecraft_item_component::Trim as StackTrim;
 use mcrs_minecraft_item_component::TrimMaterialId;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
 
 use crate::colormap::colormap_rgba;

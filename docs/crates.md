@@ -79,9 +79,11 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### entity
 
-- `mcrs_minecraft_entity`: Plain identity types of the entity domain registries and the type data table of the entity types
+- `mcrs_minecraft_entity`: The value types of the entity domain registries and the type data table of the entity types
 - `mcrs_minecraft_entity_attribute`: The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot
+- `mcrs_minecraft_entity_data_key`: The keys of the entity variant, damage type, villager and spawn condition type registries
 - `mcrs_minecraft_entity_key`: The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it
+- `mcrs_minecraft_entity_type_key`: The keys of the entity type registry and of its tags
 
 ### game
 
@@ -143,6 +145,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
 - `mcrs_minecraft_map_decoration`: The keys of the map decoration type registry
 - `mcrs_minecraft_menu_key`: The keys of the menu registry
+- `mcrs_minecraft_mob_effect_key`: The keys of the mob effect registry
 - `mcrs_minecraft_model_file`: Block model files, block state files and the face bake of a resource pack, with no Bevy
 - `mcrs_minecraft_noise`: Perlin, simplex, normal and blended noise and the interval and grid types they sample over
 - `mcrs_minecraft_pack_file`: Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields

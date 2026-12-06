@@ -3,7 +3,7 @@ use core::num::NonZeroU32;
 
 use fixedbitset::FixedBitSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::ComponentMap;
 use mcrs_minecraft_item::component::common::NbtPredicate;
 use mcrs_minecraft_item::component::predicate::{ComponentPredicates, MobEffectsPredicate};

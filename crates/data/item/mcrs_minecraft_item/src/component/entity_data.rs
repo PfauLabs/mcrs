@@ -1,6 +1,6 @@
 use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_core::codec::int_value;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use serde::{Deserialize, Serialize};
 
 use crate::component::common::TypedEntityData;

@@ -114,13 +114,13 @@ macro_rules! sample_registries_table {
 sample_registries_table! {
     mcrs_minecraft_item_key::registry_keys::ITEM => "item" numbered mcrs_minecraft_item_key::item_keys::Item::ENTRIES ["air", "stone", "diamond_sword", "apple", "bundle", "diamond"]
         [("planks" => ["stone"]), ("swords" => ["diamond_sword"])];
-    mcrs_minecraft_entity::registry_keys::MOB_EFFECT => "mob_effect" numbered mcrs_minecraft_entity::mob_effect_keys::MobEffect::ENTRIES ["speed", "slowness", "haste"] [];
+    mcrs_minecraft_mob_effect_key::registry_keys::MOB_EFFECT => "mob_effect" numbered mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect::ENTRIES ["speed", "slowness", "haste"] [];
     crate::registry_keys::ENCHANTMENT => "enchantment" ["sharpness", "unbreaking"] [];
-    mcrs_minecraft_entity::registry_keys::DAMAGE_TYPE => "damage_type" ["in_fire", "lava"]
+    mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE => "damage_type" ["in_fire", "lava"]
         [("is_fire" => ["in_fire", "lava"]), ("bypasses_shield" => ["lava"])];
     mcrs_minecraft_block::registry_keys::BLOCK => "block" ["stone", "dirt"]
         [("mineable/pickaxe" => ["stone"]), ("logs" => ["dirt"])];
-    mcrs_minecraft_entity::registry_keys::ENTITY_TYPE => "entity_type" ["zombie", "pig", "skeleton", "player"]
+    mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE => "entity_type" ["zombie", "pig", "skeleton", "player"]
         [("skeletons" => ["skeleton"])];
     mcrs_minecraft_block::registry_keys::BLOCK_ENTITY_TYPE => "block_entity_type" ["chest", "sign"] [];
     mcrs_minecraft_potion::registry_keys::POTION => "potion" numbered mcrs_minecraft_potion::potion_keys::Potion::ENTRIES ["water", "swiftness", "healing"] [];
@@ -129,19 +129,19 @@ sample_registries_table! {
     mcrs_minecraft_banner_pattern::registry_keys::BANNER_PATTERN => "banner_pattern" ["globe", "creeper"]
         [("pattern_item/globe" => ["globe"])];
     mcrs_minecraft_block_transformer::registry_keys::BLOCK_TRANSFORMER => "block_transformer" ["axe", "shovel"] [];
-    mcrs_minecraft_entity::registry_keys::VILLAGER_TYPE => "villager_type" ["plains", "desert"] [];
-    mcrs_minecraft_entity::registry_keys::WOLF_VARIANT => "wolf_variant" ["pale", "ashen"] [];
-    mcrs_minecraft_entity::registry_keys::WOLF_SOUND_VARIANT => "wolf_sound_variant" ["classic", "big"] [];
-    mcrs_minecraft_entity::registry_keys::PIG_VARIANT => "pig_variant" ["temperate", "cold"] [];
-    mcrs_minecraft_entity::registry_keys::PIG_SOUND_VARIANT => "pig_sound_variant" ["classic", "mini"] [];
-    mcrs_minecraft_entity::registry_keys::COW_VARIANT => "cow_variant" ["temperate", "warm"] [];
-    mcrs_minecraft_entity::registry_keys::COW_SOUND_VARIANT => "cow_sound_variant" ["classic", "moody"] [];
-    mcrs_minecraft_entity::registry_keys::CHICKEN_VARIANT => "chicken_variant" ["temperate", "cold"] [];
-    mcrs_minecraft_entity::registry_keys::CHICKEN_SOUND_VARIANT => "chicken_sound_variant" ["classic", "picky"] [];
-    mcrs_minecraft_entity::registry_keys::ZOMBIE_NAUTILUS_VARIANT => "zombie_nautilus_variant" ["temperate", "warm"] [];
-    mcrs_minecraft_entity::registry_keys::FROG_VARIANT => "frog_variant" ["temperate", "warm"] [];
-    mcrs_minecraft_entity::registry_keys::CAT_VARIANT => "cat_variant" ["tabby", "jellie"] [];
-    mcrs_minecraft_entity::registry_keys::CAT_SOUND_VARIANT => "cat_sound_variant" ["classic", "royal"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_TYPE => "villager_type" ["plains", "desert"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::WOLF_VARIANT => "wolf_variant" ["pale", "ashen"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::WOLF_SOUND_VARIANT => "wolf_sound_variant" ["classic", "big"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::PIG_VARIANT => "pig_variant" ["temperate", "cold"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::PIG_SOUND_VARIANT => "pig_sound_variant" ["classic", "mini"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::COW_VARIANT => "cow_variant" ["temperate", "warm"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::COW_SOUND_VARIANT => "cow_sound_variant" ["classic", "moody"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::CHICKEN_VARIANT => "chicken_variant" ["temperate", "cold"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::CHICKEN_SOUND_VARIANT => "chicken_sound_variant" ["classic", "picky"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::ZOMBIE_NAUTILUS_VARIANT => "zombie_nautilus_variant" ["temperate", "warm"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::FROG_VARIANT => "frog_variant" ["temperate", "warm"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT => "cat_variant" ["tabby", "jellie"] [];
+    mcrs_minecraft_entity_data_key::registry_keys::CAT_SOUND_VARIANT => "cat_sound_variant" ["classic", "royal"] [];
     mcrs_minecraft_decorated_pot_pattern::registry_keys::DECORATED_POT_PATTERN => "decorated_pot_pattern" ["angler", "skull"] [];
     crate::registry_keys::TRIM_MATERIAL => "trim_material" ["amethyst", "gold"] [];
     crate::registry_keys::TRIM_PATTERN => "trim_pattern" ["coast", "sentry", "vex"] [];

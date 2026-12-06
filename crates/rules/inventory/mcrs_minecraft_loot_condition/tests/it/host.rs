@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_environment::environment_attribute_keys::EnvironmentAttribute;
 use mcrs_minecraft_environment::{AttributeValue, WorldClock};
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;

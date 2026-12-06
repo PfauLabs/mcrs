@@ -59,7 +59,7 @@ const NO_STD_PACKAGES: [&str; 26] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 161] = [
+const NO_BEVY_PACKAGES: [&str; 164] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -119,8 +119,10 @@ const NO_BEVY_PACKAGES: [&str; 161] = [
     "mcrs_minecraft_entity",
     "mcrs_minecraft_entity_animation",
     "mcrs_minecraft_entity_attribute",
+    "mcrs_minecraft_entity_data_key",
     "mcrs_minecraft_entity_key",
     "mcrs_minecraft_entity_model",
+    "mcrs_minecraft_entity_type_key",
     "mcrs_minecraft_entity_visual",
     "mcrs_minecraft_environment",
     "mcrs_minecraft_falling_block",
@@ -155,6 +157,7 @@ const NO_BEVY_PACKAGES: [&str; 161] = [
     "mcrs_minecraft_menu_geometry",
     "mcrs_minecraft_menu_key",
     "mcrs_minecraft_mesh",
+    "mcrs_minecraft_mob_effect_key",
     "mcrs_minecraft_model_file",
     "mcrs_minecraft_move_predict",
     "mcrs_minecraft_move_validate",

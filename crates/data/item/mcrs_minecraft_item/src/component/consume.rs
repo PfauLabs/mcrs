@@ -1,5 +1,5 @@
 use mcrs_minecraft_core::codec::default_true;
-use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
+use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_flag;
 use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
 use serde::{Deserialize, Deserializer, Serialize};

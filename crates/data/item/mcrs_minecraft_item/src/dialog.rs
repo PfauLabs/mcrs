@@ -595,7 +595,7 @@ pub enum Dialog<M: Refs = Resolved> {
 pub type DialogRef<M = Resolved> = mcrs_minecraft_registries::Ref<M, Dialog, Dialog<M>>;
 
 impl<M: Refs> mcrs_minecraft_text::TextTypes for Template<M> {
-    type EntityKey = M::Id<mcrs_minecraft_entity::entity_type_keys::EntityType>;
+    type EntityKey = M::Id<mcrs_minecraft_entity_type_key::entity_type_keys::EntityType>;
     type Dialog = DialogRef<M>;
 }
 

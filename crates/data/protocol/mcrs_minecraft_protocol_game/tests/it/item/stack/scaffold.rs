@@ -451,7 +451,7 @@ fn a_patch_compares_as_a_map() {
 
 #[test]
 fn identifiers_read_with_the_default_namespace_everywhere() {
-    use mcrs_minecraft_entity::entity_type_keys::EntityType;
+    use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_protocol_game::item::{ResolvableFloat, ResolvableInt, TypedEntityData};
     let sound: mcrs_minecraft_sound::Sound<Resolved> = read_json(r#""entity.item.break""#).unwrap();
     assert_eq!(

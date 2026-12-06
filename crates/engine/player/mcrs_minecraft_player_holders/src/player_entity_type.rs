@@ -9,7 +9,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::FromWorld;
 use bevy_ecs::world::World;
-use mcrs_minecraft_entity::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_component::EntityTypeId;
 use mcrs_minecraft_item_component::EntityTypeSet;
 use mcrs_minecraft_item_component::EntityTypeTagId;

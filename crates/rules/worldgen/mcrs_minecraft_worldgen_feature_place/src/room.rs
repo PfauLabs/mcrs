@@ -21,11 +21,11 @@ pub struct CompiledMonsterRoom {
     pub cannot_replace: StateMask,
 }
 
-const MOBS: [mcrs_minecraft_entity::entity_type_keys::EntityType; 4] = [
-    mcrs_minecraft_entity::entity_type_keys::EntityType::Skeleton,
-    mcrs_minecraft_entity::entity_type_keys::EntityType::Zombie,
-    mcrs_minecraft_entity::entity_type_keys::EntityType::Zombie,
-    mcrs_minecraft_entity::entity_type_keys::EntityType::Spider,
+const MOBS: [mcrs_minecraft_entity_type_key::entity_type_keys::EntityType; 4] = [
+    mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Skeleton,
+    mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Zombie,
+    mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Zombie,
+    mcrs_minecraft_entity_type_key::entity_type_keys::EntityType::Spider,
 ];
 
 #[derive(Clone, Debug)]
