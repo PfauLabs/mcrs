@@ -34,8 +34,9 @@ pub fn site(
     ctx: &mut Context<'_, impl SiteWorld>,
     rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
-    let x = ctx.chunk.min_block(0).x + rng.next_i32_bound(16);
-    let z = ctx.chunk.min_block(0).z + rng.next_i32_bound(16);
+    let corner = ctx.chunk.min_block(0);
+    let x = corner.x + rng.next_i32_bound(16);
+    let z = corner.z + rng.next_i32_bound(16);
     let sea_level = ctx.height.sea_level;
     let mut y = height.sample(rng, ctx.height);
     let (air, sturdy_up) = {

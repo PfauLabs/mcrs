@@ -17,10 +17,11 @@ pub fn site(
 }
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> {
+    let corner = ctx.chunk.min_block(BuriedTreasurePiece::LAYOUT_Y);
     let offset = BlockPos::new(
-        ctx.chunk.min_block(0).x + BuriedTreasurePiece::CHUNK_OFFSET,
-        BuriedTreasurePiece::LAYOUT_Y,
-        ctx.chunk.min_block(0).z + BuriedTreasurePiece::CHUNK_OFFSET,
+        corner.x + BuriedTreasurePiece::CHUNK_OFFSET,
+        corner.y,
+        corner.z + BuriedTreasurePiece::CHUNK_OFFSET,
     );
     vec![Piece::BuriedTreasure(BuriedTreasurePiece {
         bounds: PieceBox::new(BoundingBox::point(offset)),

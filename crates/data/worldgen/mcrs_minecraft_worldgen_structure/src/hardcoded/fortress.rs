@@ -19,10 +19,7 @@ pub fn site(
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
     let chunk = ctx.chunk;
-    Some((
-        IVec3::new(chunk.min_block(0).x, START_Y, chunk.min_block(0).z),
-        Stub::Plain,
-    ))
+    Some((chunk.min_block(START_Y).as_ivec3(), Stub::Plain))
 }
 
 #[derive(Clone, Copy)]
@@ -99,11 +96,7 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piec
         entry(StalkRoom, 5, 2, false),
     ];
     let rng = &mut site.rng;
-    let origin = IVec3::new(
-        ctx.chunk.min_block(0).x + 2,
-        START_Y,
-        ctx.chunk.min_block(0).z + 2,
-    );
+    let origin = ctx.chunk.min_block(START_Y).as_ivec3() + IVec3::new(2, 0, 2);
     let orientation = Orientation::random(rng);
     let start = FortressPiece {
         kind: BridgeCrossing,

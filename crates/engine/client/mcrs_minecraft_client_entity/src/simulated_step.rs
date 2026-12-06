@@ -51,11 +51,14 @@ pub(crate) fn stir_changed_blocks(
 ) {
     let tiles = changes.read().filter_map(|change| match change {
         ColumnChange::Reblocked(at, _) => Some(TileKey::at(at.as_dvec3())),
-        ColumnChange::Arrived(column, _) => Some(TileKey::at(DVec3::new(
-            f64::from(column.min_block(0).x),
-            0.0,
-            f64::from(column.min_block(0).z),
-        ))),
+        ColumnChange::Arrived(column, _) => {
+            let corner = column.min_block(0);
+            Some(TileKey::at(DVec3::new(
+                f64::from(corner.x),
+                0.0,
+                f64::from(corner.z),
+            )))
+        }
         _ => None,
     });
     stirred.replace(tiles);

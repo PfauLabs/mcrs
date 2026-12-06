@@ -207,8 +207,9 @@ pub fn scan_biome_window(
     admits: impl FnOnce(i32, i32, i32) -> Vec<bool>,
 ) -> Option<ColumnPos> {
     let side = 2 * BIOME_SEARCH_QUARTS + 1;
-    let first_x = ((initial.middle_block(0).x) >> 2) - BIOME_SEARCH_QUARTS;
-    let first_z = ((initial.middle_block(0).z) >> 2) - BIOME_SEARCH_QUARTS;
+    let middle = initial.middle_block(0);
+    let first_x = (middle.x >> 2) - BIOME_SEARCH_QUARTS;
+    let first_z = (middle.z >> 2) - BIOME_SEARCH_QUARTS;
     let cells = admits(first_x, first_z, side);
     debug_assert_eq!(cells.len(), (side * side) as usize);
     let mut result = None;
@@ -229,8 +230,9 @@ pub fn scan_biome_window(
 
 pub fn fixed_biome_window(initial: ColumnPos, fork: &mut LegacyRandom) -> ColumnPos {
     let radius = BIOME_SEARCH_QUARTS << 2;
-    let x = initial.middle_block(0).x - radius + fork.next_i32_bound(radius * 2 + 1);
-    let z = initial.middle_block(0).z - radius + fork.next_i32_bound(radius * 2 + 1);
+    let middle = initial.middle_block(0);
+    let x = middle.x - radius + fork.next_i32_bound(radius * 2 + 1);
+    let z = middle.z - radius + fork.next_i32_bound(radius * 2 + 1);
     ColumnPos::new(x >> 4, z >> 4)
 }
 

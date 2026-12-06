@@ -20,10 +20,7 @@ pub fn site(
     _rng: &mut LegacyRandom,
 ) -> Option<(IVec3, Stub)> {
     let chunk = ctx.chunk;
-    Some((
-        IVec3::new(chunk.min_block(0).x, 0, chunk.min_block(0).z),
-        Stub::Plain,
-    ))
+    Some((chunk.min_block(0).as_ivec3(), Stub::Plain))
 }
 
 #[derive(Clone, Copy)]
@@ -107,7 +104,7 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> 
         entry(PortalRoom, 20, 1, 5),
     ];
     let chunk = ctx.chunk;
-    let origin = IVec3::new(chunk.min_block(0).x + 2, START_Y, chunk.min_block(0).z + 2);
+    let origin = chunk.min_block(START_Y).as_ivec3() + IVec3::new(2, 0, 2);
     let mut tries = 0i64;
     loop {
         let rng = &mut LegacyRandom::large_feature(ctx.seed.wrapping_add(tries), chunk.x, chunk.z);

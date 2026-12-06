@@ -84,11 +84,7 @@ pub fn layout(
     let Some(manifest) = ctx.frozen.manifest(template) else {
         return Vec::new();
     };
-    let position = IVec3::new(
-        ctx.chunk.min_block(0).x,
-        ShipwreckPiece::LAYOUT_FLOOR,
-        ctx.chunk.min_block(0).z,
-    );
+    let position = ctx.chunk.min_block(ShipwreckPiece::LAYOUT_FLOOR).as_ivec3();
     let [size_x, size_y, size_z] = manifest.size.map(i32::from);
     let bounds = bounding_box(
         manifest.size,

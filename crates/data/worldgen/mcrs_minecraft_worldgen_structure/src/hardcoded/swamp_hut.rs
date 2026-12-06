@@ -16,11 +16,7 @@ pub fn site(
 
 pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, mut site: Site) -> Vec<Piece> {
     let orientation = Orientation::random(&mut site.rng);
-    let origin = IVec3::new(
-        ctx.chunk.min_block(0).x,
-        SwampHutPiece::LAYOUT_FLOOR,
-        ctx.chunk.min_block(0).z,
-    );
+    let origin = ctx.chunk.min_block(SwampHutPiece::LAYOUT_FLOOR).as_ivec3();
     let bounds = orient_box(
         orientation,
         origin,

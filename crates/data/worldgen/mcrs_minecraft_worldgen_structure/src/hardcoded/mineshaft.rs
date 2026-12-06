@@ -25,8 +25,9 @@ pub fn site(
 ) -> Option<(IVec3, Stub)> {
     rng.next_f64();
     let chunk = ctx.chunk;
-    let start = IVec3::new(chunk.middle_block(0).x, START_Y, chunk.min_block(0).z);
-    let mut pieces = piece_tree(rng, chunk.min_block(0).x + 2, chunk.min_block(0).z + 2);
+    let corner = chunk.min_block(START_Y);
+    let start = IVec3::new(chunk.middle_block(START_Y).x, START_Y, corner.z);
+    let mut pieces = piece_tree(rng, corner.x + 2, corner.z + 2);
     let sea_level = ctx.height.sea_level;
     let dy = match mineshaft_type {
         MineshaftType::Mesa => {

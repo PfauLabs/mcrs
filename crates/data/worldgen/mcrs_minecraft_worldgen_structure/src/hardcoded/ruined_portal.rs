@@ -73,7 +73,7 @@ pub fn site(
     } else {
         Mirror::FrontBack
     };
-    let base = IVec3::new(ctx.chunk.min_block(0).x, 0, ctx.chunk.min_block(0).z);
+    let base = ctx.chunk.min_block(0).as_ivec3();
     let bounds = template_bounds(ctx, template, base, rotation, mirror)?;
     let centre = bounds.block_box().center();
     let surface_y = ctx

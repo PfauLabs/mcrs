@@ -73,10 +73,11 @@ impl Beard {
     where
         J: IntoIterator<Item = JunctionPoint>,
     {
-        let reach_min_x = chunk.min_block(0).x - PIECE_REACH;
-        let reach_min_z = chunk.min_block(0).z - PIECE_REACH;
-        let reach_max_x = chunk.min_block(0).x + 15 + PIECE_REACH;
-        let reach_max_z = chunk.min_block(0).z + 15 + PIECE_REACH;
+        let corner = chunk.min_block(0);
+        let reach_min_x = corner.x - PIECE_REACH;
+        let reach_min_z = corner.z - PIECE_REACH;
+        let reach_max_x = corner.x + 15 + PIECE_REACH;
+        let reach_max_z = corner.z + 15 + PIECE_REACH;
 
         let mut rigids = Vec::new();
         let mut junctions = Vec::new();
