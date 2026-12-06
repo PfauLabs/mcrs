@@ -6,7 +6,8 @@ Add its path to the root `workspace.members` when you add the package. Use
 
 Add the package name to `examples/dependencies.json`. Its value is a list of
 forbidden normal dependencies, including transitive dependencies. Names match
-exactly, or by prefix with a final `*`. For example, a network client can forbid
+exactly, or by prefix with a final `*`. A pattern that starts with `!` removes the
+matches from the forbidden set. For example, a network client can forbid
 `bevy` and `bevy_*`. An empty list explicitly permits every dependency.
 
 Every example must have an entry, and every entry must name an example workspace

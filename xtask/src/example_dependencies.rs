@@ -69,6 +69,25 @@ pub fn check(root: &Path) -> Result<String, String> {
     ))
 }
 
+fn matches(pattern: &str, name: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => name.starts_with(prefix),
+        None => name == pattern,
+    }
+}
+
+fn is_forbidden(patterns: &[String], name: &str) -> bool {
+    let excluded = patterns
+        .iter()
+        .filter_map(|pattern| pattern.strip_prefix('!'))
+        .any(|pattern| matches(pattern, name));
+    !excluded
+        && patterns
+            .iter()
+            .filter(|pattern| !pattern.starts_with('!'))
+            .any(|pattern| matches(pattern, name))
+}
+
 fn check_tree(example: &str, forbidden: &[String], tree: &str) -> Result<(), String> {
     let mut path = Vec::new();
     for line in tree.lines().filter(|line| !line.is_empty()) {
@@ -87,14 +106,7 @@ fn check_tree(example: &str, forbidden: &[String], tree: &str) -> Result<(), Str
         }
         path.truncate(depth);
         path.push(name);
-        if depth > 0
-            && forbidden
-                .iter()
-                .any(|pattern| match pattern.strip_suffix('*') {
-                    Some(prefix) => name.starts_with(prefix),
-                    None => name == pattern,
-                })
-        {
+        if depth > 0 && is_forbidden(forbidden, name) {
             return Err(format!(
                 "example {example} has a forbidden dependency: {}",
                 path.join(" -> ")
@@ -115,7 +127,7 @@ mod tests {
 
     #[test]
     fn reports_the_branch_that_reaches_a_forbidden_dependency() {
-        let forbidden = vec!["bevy*".to_owned()];
+        let forbidden = vec!["bevy*".to_owned(), "!bevy_keep".to_owned()];
         for (tree, expected) in [
             (
                 "0ping v0.1.0\n1network v0.1.0\n2bevy_ecs v0.1.0\n",
@@ -126,6 +138,7 @@ mod tests {
                 Some("ping -> bevy"),
             ),
             ("0ping v0.1.0\n1network v0.1.0\n2tokio v0.1.0\n", None),
+            ("0ping v0.1.0\n1bevy_keep v0.1.0\n", None),
             (
                 "0ping v0.1.0\n1network v0.1.0\n2tokio v0.1.0\n1tokio v0.1.0 (*)\n1bevy v0.1.0\n",
                 Some("ping -> bevy"),
