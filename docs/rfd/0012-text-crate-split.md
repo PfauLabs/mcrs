@@ -576,3 +576,8 @@ reads it again. All open questions are closed.
 2026-12-05: the second review pass is done (section "Objections", subsection "Second pass").
 The second pass corrected the migration, the error path and one command. No objection blocks,
 so the state stays published and the implementation can start with step 2.
+
+2026-12-06: RFD 14, determination 7, fails determinations 3 and 7 of this RFD. RFD 21
+(`docs/rfd/0021-text-crate-placement.md`) holds the new design. It proposes to replace
+determinations 1 and 9, the crate map and migration steps 4 and 5. Steps 2 and 3 are built.
+Determinations 2, 4, 5, 6, 8 and 10 stand, and RFD 21 runs step 3a.
