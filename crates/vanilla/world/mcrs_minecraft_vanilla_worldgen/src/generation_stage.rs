@@ -12,6 +12,7 @@ use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     GenerationPlanner, PlanResult, PlanTicket,
 };
+use mcrs_minecraft_worldgen_generator::modern_carvers::ColumnSpan;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator::staging::{
     ColumnDelta, FilledSnapshot, Stage, StagingStore,
@@ -27,8 +28,6 @@ use std::sync::Arc;
 use tracing::{error, trace, warn};
 
 use crate::generated_ticks;
-use crate::generation_dispatch::fill_group_span;
-use crate::generation_input::GenerationInput;
 
 #[derive(Ord, PartialOrd, Eq, PartialEq, Clone, Copy, Debug)]
 pub(crate) struct ColumnKey {
@@ -92,9 +91,9 @@ pub(crate) struct GenerationStage {
     unscreened: Vec<ColumnPos>,
     views: Vec<ChunkTrackingView>,
     players: Vec<ColumnPos>,
-    abandoned: Vec<ColumnPos>,
+    pub(crate) abandoned: Vec<ColumnPos>,
     pub(crate) attempts: FxHashMap<ColumnPos, u8>,
-    failed: Vec<ColumnPos>,
+    pub(crate) failed: Vec<ColumnPos>,
     pub(crate) store: StagingStore,
     pub(crate) config: SchedulerConfig,
     pub(crate) fill_scratches: Vec<GenerationScratch>,
@@ -103,66 +102,6 @@ pub(crate) struct GenerationStage {
     pub(crate) parked: Vec<ColumnPos>,
     pub(crate) prefetch: Vec<ColumnKey>,
     pub(crate) pool: TaskPool,
-}
-
-impl mcrs_engine_link::Stage for GenerationStage {
-    const NAME: &'static str = "ColumnGen";
-
-    type Input = GenerationInput;
-    type Output = GenerationAnswer;
-    type TaskOutput = StageOutput;
-
-    fn receive(&mut self, input: GenerationInput) {
-        match input {
-            GenerationInput::Context(ctx) => {
-                self.ctx = Some(*ctx);
-                self.planner.reset();
-                self.wake_parked();
-            }
-            GenerationInput::Want { column, pin } => self.want(column, pin),
-            GenerationInput::Views(views) => self.screen(views),
-        }
-    }
-
-    fn finish(&mut self, outcome: TaskOutcome<StageOutput>) {
-        self.finish_stage(outcome);
-    }
-
-    fn step(&mut self, step: &mut Step<'_, Self>) {
-        for column in self.abandoned.drain(..) {
-            step.emit(GenerationAnswer {
-                column,
-                outcome: GenerationOutcome::Missing,
-            });
-        }
-        for column in self.failed.drain(..) {
-            step.emit(GenerationAnswer {
-                column,
-                outcome: GenerationOutcome::Failed,
-            });
-        }
-        self.dispatch(step);
-        self.emit_generated(step);
-        self.retain_plans();
-        self.release_attempts();
-    }
-
-    fn has_work(&self) -> bool {
-        let dispatchable = self.ctx.is_some()
-            && self.occupied() < self.config.max_in_flight
-            && !(self.forgotten.is_empty() && self.touched.is_empty() && self.fresh.is_empty());
-        dispatchable
-            || !self.abandoned.is_empty()
-            || !self.failed.is_empty()
-            || !self.climbed.is_empty()
-    }
-
-    fn is_idle(&self) -> bool {
-        self.priority_index.is_empty()
-            && self.in_flight.is_empty()
-            && self.abandoned.is_empty()
-            && self.failed.is_empty()
-    }
 }
 
 impl GenerationStage {
@@ -206,6 +145,27 @@ impl GenerationStage {
         self.ctx.as_ref().map_or(1, FillContext::rungs)
     }
 
+    pub(crate) fn fill_reach(&self) -> i32 {
+        ladder_reach(self.rungs())
+    }
+
+    pub(crate) fn feeds_a_wanted_column(&self, col: ColumnPos) -> bool {
+        let rungs = self.rungs();
+        self.wanted_within(col, ladder_reach(rungs), top_of_ladder(rungs))
+    }
+
+    pub(crate) fn wanted_within(&self, col: ColumnPos, radius: i32, done: Stage) -> bool {
+        col.square(radius).any(|u| {
+            self.priority_index.contains_key(&u) && self.store.stage(u).is_none_or(|at| at < done)
+        })
+    }
+
+    pub(crate) fn park(&mut self, col: ColumnPos) {
+        if !self.parked.contains(&col) {
+            self.parked.push(col);
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn is_in_flight(&self, col: ColumnPos) -> bool {
         self.store.stage(col).is_some_and(Stage::in_flight)
@@ -217,7 +177,7 @@ impl GenerationStage {
         self.forgotten.push(col);
     }
 
-    fn want(&mut self, col: ColumnPos, pin: GenerationPin) {
+    pub(crate) fn want(&mut self, col: ColumnPos, pin: GenerationPin) {
         if pin == GenerationPin::Ticket {
             self.pinned.insert(col);
         }
@@ -235,7 +195,7 @@ impl GenerationStage {
         self.unscreened.push(col);
     }
 
-    fn screen(&mut self, views: Vec<ChunkTrackingView>) {
+    pub(crate) fn screen(&mut self, views: Vec<ChunkTrackingView>) {
         let views_moved = views != self.views;
         self.views = views;
         let unscreened = mem::take(&mut self.unscreened);
@@ -343,7 +303,7 @@ impl GenerationStage {
         }
     }
 
-    fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
+    pub(crate) fn finish_stage(&mut self, mut outcome: TaskOutcome<StageOutput>) {
         if let TaskOutcome::Finished { output, .. } = &mut outcome
             && let Some(scratch) = output.scratch.take()
         {
@@ -452,7 +412,7 @@ impl GenerationStage {
         }
     }
 
-    fn release_attempts(&mut self) {
+    pub(crate) fn release_attempts(&mut self) {
         if self.attempts.is_empty() {
             return;
         }
@@ -487,7 +447,7 @@ impl GenerationStage {
         }
     }
 
-    fn retain_plans(&mut self) {
+    pub(crate) fn retain_plans(&mut self) {
         if !self.planner.wants_retain() {
             return;
         }
@@ -506,7 +466,7 @@ impl GenerationStage {
             .is_some_and(|inputs| self.planner.starts_wait(&inputs, col))
     }
 
-    fn emit_generated(&mut self, step: &mut Step<'_, Self>) {
+    pub(crate) fn emit_generated(&mut self, step: &mut Step<'_, Self>) {
         let done = top_of_ladder(self.rungs());
         let mut ready: Vec<ColumnKey> = self
             .climbed
@@ -665,6 +625,27 @@ fn structures_for(
 struct KeyChange {
     old: ColumnKey,
     new: ColumnKey,
+}
+
+pub(crate) const FILL_GROUP_SHIFT: u32 = 2;
+
+pub(crate) fn fill_group(col: ColumnPos) -> (i32, i32) {
+    (col.x >> FILL_GROUP_SHIFT, col.z >> FILL_GROUP_SHIFT)
+}
+
+pub(crate) fn fill_group_span(col: ColumnPos) -> ColumnSpan {
+    let (x, z) = fill_group(col);
+    let side = 1 << FILL_GROUP_SHIFT;
+    ColumnSpan {
+        min_x: x << FILL_GROUP_SHIFT,
+        min_z: z << FILL_GROUP_SHIFT,
+        max_x: (x << FILL_GROUP_SHIFT) + side - 1,
+        max_z: (z << FILL_GROUP_SHIFT) + side - 1,
+    }
+}
+
+pub(crate) fn ladder_reach(rungs: usize) -> i32 {
+    i32::try_from(rungs).unwrap_or(i32::MAX).saturating_mul(2)
 }
 
 pub(crate) fn top_of_ladder(rungs: usize) -> Stage {
