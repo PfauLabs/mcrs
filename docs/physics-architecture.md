@@ -1043,7 +1043,7 @@ pub struct View<'a, W, B> { pub world: &'a W, pub bodies: &'a B, pub tables: &'a
 /// outside the world border. Index-based, so the scratch buffers hold no borrow of the tables.
 pub enum Collider { Block { shape: ShapeId, at: BlockPos }, Entity(Aabb), Border(BorderRegion) }
 
-pub struct Tables {                         // PHY-NUM-005 reads the sine table of mcrs_minecraft_numeric
+pub struct Tables {                         // PHY-NUM-005 reads the sine table of mcrs_minecraft_trig
     pub collision: CollisionTable,
 }                                           // a `MotionRow` (PHY-ORD-005, ORD-009) goes with each call
 
@@ -1190,7 +1190,7 @@ short.
 - PHY-GRV-007 factor `0.546000063419342`; PHY-SKIP-003 rest values; PHY-SHP-005 slab lines; a carpet
   gives the lines 0 and `1/16` on `y` through the one-box fast path; a box from `x = 0.25` to
   `0.75` and `y = 0` to `1/16` gives only 0.25 and 0.75 on `x`; PHY-SHP-007 scan order.
-- PHY-NUM-005: the parity test of `mcrs_minecraft_numeric` checks the sine table entries and the
+- PHY-NUM-005: the parity test of `mcrs_minecraft_trig` checks the sine table entries and the
   sine and cosine of angles above one turn and below minus one turn.
 - PHY-PSH-004/005 pairs, bit for bit; PHY-CMP-012 crowds equal for any entity order and task split.
 - PHY-SHP-012: tagged sources; `feet` of the old position gives the scaffolding shape from before the
