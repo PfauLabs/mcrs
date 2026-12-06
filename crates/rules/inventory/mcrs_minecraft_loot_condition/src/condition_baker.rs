@@ -29,12 +29,12 @@ use crate::condition_problem::ConditionProblem;
 use crate::context_param::ContextParam;
 use crate::context_params::ContextParams;
 use crate::distribution_file::DistributionFile;
-use crate::element_set_file::{ElementSetFile, ElementTag};
 use crate::enchanted_bonus::{EnchantedBonus, equipment_slots};
 use crate::entity_target::EntityTarget;
 use crate::entry_kind::EntryKind;
 use crate::float_provider::FloatProvider;
 use crate::int_provider::IntProvider;
+use crate::keyed_file::KeyedFile;
 use crate::loot_registries_missing::LootRegistriesMissing;
 use crate::named_entries::NamedEntries;
 use crate::named_source::{Dependency, NamedSource};
@@ -48,7 +48,8 @@ use crate::range_file::RangeFile;
 use crate::reported::Reported;
 use crate::score_target::ScoreTarget;
 use crate::score_target_file::{ScoreTargetFile, TypedScoreTarget};
-use crate::scores_file::ScoresFile;
+use crate::set_file::SetFile;
+use crate::tag_name::TagName;
 use crate::value_check::ValueCheck;
 use crate::weighted_entry::WeightedEntry;
 
@@ -224,15 +225,15 @@ impl<'a> ConditionBaker<'a> {
         }
     }
 
-    fn terms(&mut self, terms: &ElementSetFile<ConditionFile>) -> Option<Box<[Test]>> {
+    fn terms(&mut self, terms: &SetFile<ConditionFile>) -> Option<Box<[Test]>> {
         match terms {
-            ElementSetFile::Tag(tag) => {
+            SetFile::Tag(tag) => {
                 let members =
                     self.tag_members::<LootCondition>(tag, ConditionProblem::UnknownPredicate)?;
                 Some(members.into_iter().map(|key| self.predicate(key)).collect())
             }
-            ElementSetFile::Many(terms) => Some(terms.iter().map(|term| self.test(term)).collect()),
-            ElementSetFile::One(term) => Some(Box::new([self.test(term)])),
+            SetFile::Many(terms) => Some(terms.iter().map(|term| self.test(term)).collect()),
+            SetFile::One(term) => Some(Box::new([self.test(term)])),
         }
     }
 
@@ -346,7 +347,7 @@ impl<'a> ConditionBaker<'a> {
             .map_err(|issue| {
                 self.report
                     .problems
-                    .push(ConditionProblem::Predicate(issue))
+                    .push(ConditionProblem::Predicate(issue));
             })
             .ok()
     }
@@ -387,7 +388,7 @@ impl<'a> ConditionBaker<'a> {
     fn entity_scores(
         &mut self,
         entity: EntityTarget,
-        scores: &ScoresFile<IntProviderFile>,
+        scores: &KeyedFile<String, RangeFile<IntProviderFile>>,
     ) -> Test {
         Test::EntityScores {
             target: entity.param(),
@@ -395,8 +396,8 @@ impl<'a> ConditionBaker<'a> {
                 .0
                 .iter()
                 .map(|score| ObjectiveTest {
-                    objective: score.objective.as_str().into(),
-                    range: self.int_range(&format!("scores.{}", score.objective), &score.range),
+                    objective: score.key.as_str().into(),
+                    range: self.int_range(&format!("scores.{}", score.key), &score.value),
                 })
                 .collect(),
         }
@@ -759,22 +760,18 @@ impl<'a> ConditionBaker<'a> {
             .collect()
     }
 
-    fn int_aggregate(
-        &mut self,
-        op: IntAggregate,
-        inputs: &ElementSetFile<IntProviderFile>,
-    ) -> IntNode {
+    fn int_aggregate(&mut self, op: IntAggregate, inputs: &SetFile<IntProviderFile>) -> IntNode {
         let inputs = match inputs {
-            ElementSetFile::Tag(tag) => self
+            SetFile::Tag(tag) => self
                 .tag_members::<ContextIntProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_int(key)).collect()),
-            ElementSetFile::Many(list) => Some(
+            SetFile::Many(list) => Some(
                 list.iter()
                     .enumerate()
                     .map(|(number, file)| *self.int_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            ElementSetFile::One(file) => Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>),
+            SetFile::One(file) => Some(Box::new([*self.int_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => IntNode::Aggregate(op, inputs),
@@ -785,21 +782,19 @@ impl<'a> ConditionBaker<'a> {
     fn float_aggregate(
         &mut self,
         op: FloatAggregate,
-        inputs: &ElementSetFile<FloatProviderFile>,
+        inputs: &SetFile<FloatProviderFile>,
     ) -> FloatNode {
         let inputs = match inputs {
-            ElementSetFile::Tag(tag) => self
+            SetFile::Tag(tag) => self
                 .tag_members::<ContextFloatProvider>(tag, ConditionProblem::UnknownProvider)
                 .map(|keys| keys.into_iter().map(|key| self.named_float(key)).collect()),
-            ElementSetFile::Many(list) => Some(
+            SetFile::Many(list) => Some(
                 list.iter()
                     .enumerate()
                     .map(|(number, file)| *self.float_at(&format!("inputs[{number}]"), file))
                     .collect(),
             ),
-            ElementSetFile::One(file) => {
-                Some(Box::new([*self.float_at("inputs", file)]) as Box<[_]>)
-            }
+            SetFile::One(file) => Some(Box::new([*self.float_at("inputs", file)]) as Box<[_]>),
         };
         match self.non_empty(inputs) {
             Some(inputs) => FloatNode::Aggregate(op, inputs),
@@ -820,7 +815,7 @@ impl<'a> ConditionBaker<'a> {
 
     fn tag_members<R: Registered>(
         &mut self,
-        tag: &ElementTag,
+        tag: &TagName,
         unknown: fn(String) -> ConditionProblem,
     ) -> Option<Vec<&'a ResourceLocationBuf>> {
         let registries = self.registries;

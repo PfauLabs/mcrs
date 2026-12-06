@@ -11,17 +11,17 @@ use serde::{Deserialize, Deserializer};
 
 use crate::attribute_check::AttributeCheck;
 use crate::distribution_file::DistributionFile;
-use crate::element_set_file::ElementSetFile;
 use crate::entity_target::EntityTarget;
 use crate::environment_read::{
     EnvironmentNumber, EnvironmentRead, float_environment, int_environment,
 };
+use crate::keyed_file::KeyedFile;
 use crate::level_based::checked_level_based;
 use crate::nbt_path::nbt_path;
 use crate::provider_form::{NumberValue, ProviderForm};
 use crate::range_file::RangeFile;
 use crate::score_target_file::ScoreTargetFile;
-use crate::scores_file::ScoresFile;
+use crate::set_file::SetFile;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(transparent)]
@@ -39,13 +39,9 @@ pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:inverted", alias = "inverted")]
     Inverted { term: ConditionFile },
     #[serde(rename = "minecraft:any_of", alias = "any_of")]
-    AnyOf {
-        terms: ElementSetFile<ConditionFile>,
-    },
+    AnyOf { terms: SetFile<ConditionFile> },
     #[serde(rename = "minecraft:all_of", alias = "all_of")]
-    AllOf {
-        terms: ElementSetFile<ConditionFile>,
-    },
+    AllOf { terms: SetFile<ConditionFile> },
     #[serde(rename = "minecraft:random_chance", alias = "random_chance")]
     RandomChance { chance: FloatProviderFile },
     #[serde(
@@ -71,7 +67,7 @@ pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:entity_scores", alias = "entity_scores")]
     EntityScores {
         entity: EntityTarget,
-        scores: ScoresFile<IntProviderFile>,
+        scores: KeyedFile<String, RangeFile<IntProviderFile>>,
     },
     #[serde(rename = "minecraft:match_block", alias = "match_block")]
     MatchBlock(Box<BlockPredicate<Named>>),
@@ -175,15 +171,15 @@ pub(crate) enum TypedInt {
     #[serde(rename = "minecraft:uniform", alias = "uniform")]
     Uniform { min: Int, max: Int },
     #[serde(rename = "minecraft:add", alias = "add")]
-    Add { inputs: ElementSetFile<Int> },
+    Add { inputs: SetFile<Int> },
     #[serde(rename = "minecraft:mul", alias = "mul")]
-    Mul { inputs: ElementSetFile<Int> },
+    Mul { inputs: SetFile<Int> },
     #[serde(rename = "minecraft:min", alias = "min")]
-    Min { inputs: ElementSetFile<Int> },
+    Min { inputs: SetFile<Int> },
     #[serde(rename = "minecraft:max", alias = "max")]
-    Max { inputs: ElementSetFile<Int> },
+    Max { inputs: SetFile<Int> },
     #[serde(rename = "minecraft:avg", alias = "avg")]
-    Avg { inputs: ElementSetFile<Int> },
+    Avg { inputs: SetFile<Int> },
     #[serde(rename = "minecraft:conditional", alias = "conditional")]
     Conditional {
         condition: ConditionFile,
@@ -270,17 +266,17 @@ pub(crate) enum TypedFloat {
     #[serde(rename = "minecraft:uniform", alias = "uniform")]
     Uniform { min: Float, max: Float },
     #[serde(rename = "minecraft:add", alias = "add")]
-    Add { inputs: ElementSetFile<Float> },
+    Add { inputs: SetFile<Float> },
     #[serde(rename = "minecraft:mul", alias = "mul")]
-    Mul { inputs: ElementSetFile<Float> },
+    Mul { inputs: SetFile<Float> },
     #[serde(rename = "minecraft:min", alias = "min")]
-    Min { inputs: ElementSetFile<Float> },
+    Min { inputs: SetFile<Float> },
     #[serde(rename = "minecraft:max", alias = "max")]
-    Max { inputs: ElementSetFile<Float> },
+    Max { inputs: SetFile<Float> },
     #[serde(rename = "minecraft:avg", alias = "avg")]
-    Avg { inputs: ElementSetFile<Float> },
+    Avg { inputs: SetFile<Float> },
     #[serde(rename = "minecraft:length", alias = "length")]
-    Length { inputs: ElementSetFile<Float> },
+    Length { inputs: SetFile<Float> },
     #[serde(rename = "minecraft:conditional", alias = "conditional")]
     Conditional {
         condition: ConditionFile,

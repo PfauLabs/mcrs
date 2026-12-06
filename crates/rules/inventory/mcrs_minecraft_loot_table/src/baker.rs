@@ -14,7 +14,7 @@ use mcrs_minecraft_loot::registry_keys::{LootTable, NamedItemModifier};
 use mcrs_minecraft_loot_condition::{
     BakeReport, Condition, ConditionBaker, ConditionFile, ContextParams, DynamicName,
     FloatProvider, FloatProviderFile, IntProvider, IntProviderFile, LootRegistriesMissing,
-    NamedEntries, Reported, equipment_slots,
+    NamedEntries, Reported, SetFile, TagName, equipment_slots,
 };
 use mcrs_minecraft_registries::{Named, Registries, Registry};
 use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
@@ -32,10 +32,8 @@ use crate::modifier_parts::{
     AttributeFile, AttributeOperation, BonusFormula, LimitFile, SlotsFile,
 };
 use crate::set_attribute::SetAttribute;
-use crate::set_file::SetFile;
 use crate::table::{Entry, EntryKind, Pool, Span, Table};
 use crate::table_links::{self, ChainPlace, Edge, TableLinks};
-use crate::tag_name::TagName;
 
 pub(crate) fn bake(
     definitions: &BlockDefinitions,
@@ -658,7 +656,7 @@ impl Baker<'_, '_> {
                     .0
                     .iter()
                     .filter_map(|entry| {
-                        let level = self.held_int(&entry.number);
+                        let level = self.held_int(&entry.value);
                         let enchantment = self.enchantment(entry.key.as_location(), path)?;
                         Some(SetLevel {
                             enchantment: enchantment_id(enchantment)?,

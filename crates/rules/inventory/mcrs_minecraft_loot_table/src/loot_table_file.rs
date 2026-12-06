@@ -8,20 +8,20 @@ use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item::patch::ComponentPatch;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot::slot_source_type_keys::SlotSourceType;
-use mcrs_minecraft_loot_condition::{ConditionFile, FloatProviderFile, IntProviderFile};
+use mcrs_minecraft_loot_condition::{
+    ConditionFile, FloatProviderFile, IntProviderFile, KeyedFile, SetFile,
+};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use serde::Deserialize;
 
 use crate::element_file::ElementFile;
-use crate::keyed_numbers::KeyedNumbers;
 use crate::list_operation::{self, ListOperation, StandaloneList};
 use crate::modifier_parts::{
     AttributeFile, BonusFormula, ColorFile, ContentsComponent, ContextTarget, CopyOperationFile,
     CopySource, EntityTarget, FireworkShape, Generation, KeyedFlags, LimitFile, NameTarget,
     NbtSourceFile, StewEffectFile,
 };
-use crate::set_file::SetFile;
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LootTableFile {
@@ -169,7 +169,7 @@ pub enum ModifierKind {
     #[serde(rename = "minecraft:set_enchantments", alias = "set_enchantments")]
     SetEnchantments {
         #[serde(default)]
-        enchantments: KeyedNumbers,
+        enchantments: KeyedFile<ResourceLocationBuf, IntProviderFile>,
         #[serde(default)]
         add: bool,
     },

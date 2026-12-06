@@ -823,6 +823,15 @@ semantic. Confidence: high.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
+## 6. Unresolved
+
+- **A repeated objective name in `scores`.** LOOT-CND-012 gives the order of the entries of
+  `scores`. It does not say what the decode does when one objective name occurs two times in the
+  object. It is not known if the reference keeps both entries, the first entry or the last entry.
+  Experiment: load a predicate `entity_scores` with
+  `"scores": {"kills": {"min": 9}, "kills": {"max": 5}}`, give an entity the score 3 for `kills`,
+  and record the result of `execute if predicate`.
+
 ## 7. Intentional deviations
 
 ### 7.1 Intentional deviations
