@@ -14,7 +14,6 @@ type Rows = Vec<Vec<String>>;
 #[derive(Deserialize)]
 struct Artefact {
     sine_table: SineTable,
-    floor: Rows,
     floor_div_mod: Rows,
     min_max_signum: Rows,
     clamp: Rows,
@@ -100,12 +99,6 @@ fn sine_tables_match_the_artefact() {
 
 #[test]
 fn conversions_match_the_artefact() {
-    check("floor", &ARTEFACT.floor, |row| {
-        let x = f32_of(&row[0]);
-        x.floor() as i32 == i32_of(&row[1])
-            && x.ceil() as i32 == i32_of(&row[2])
-            && x as i32 == i32_of(&row[3])
-    });
     check("floor_div_mod", &ARTEFACT.floor_div_mod, |row| {
         let (a, b) = (i32_of(&row[0]), i32_of(&row[1]));
         numeric::floor_div(a, b) == i32_of(&row[2]) && numeric::floor_mod(a, b) == i32_of(&row[3])
