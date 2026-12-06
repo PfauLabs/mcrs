@@ -17,7 +17,7 @@ sources:
   - AGENTS.md
   - rust-toolchain.toml
   - xtask/src/checks.rs
-  - crates/wire/mcrs_minecraft_core/src/version.rs
+  - crates/wire/core/mcrs_minecraft_core/src/version.rs
   - examples/README.md
   - examples/dependencies.json
   - issue:321
@@ -115,7 +115,7 @@ Several lower-layer APIs are usable before their engine integration: `mcrs_rakne
 
 ## What does not work yet
 
-The crates are not all ready to publish or package. A crate that reads files outside its own folder at build time needs those files to be packaged too. Known cases are `crates/wire/mcrs_minecraft_core/src/version.rs`, which reads `assets/minecraft/version.json`, and the Bevy integration in `crates/network/mcrs_minecraft_network/src/server.rs`, which embeds `assets/mcrs/server-icon.png`. A git dependency works because Cargo checks out the whole repository.[^321]
+The crates are not all ready to publish or package. A crate that reads files outside its own folder at build time needs those files to be packaged too. Known cases are `crates/wire/core/mcrs_minecraft_core/src/version.rs`, which reads `assets/minecraft/version.json`, and the Bevy integration in `crates/network/mcrs_minecraft_network/src/server.rs`, which embeds `assets/mcrs/server-icon.png`. A git dependency works because Cargo checks out the whole repository.[^321]
 
 Several public protocol and network APIs still return `anyhow` errors. Framing already has a typed `FrameError` with `is_incomplete()`, and `PacketDecoder::try_next_packet()` returns `Ok(None)` when it needs more bytes. A caller can distinguish an incomplete frame from a malformed one without matching error text.
 

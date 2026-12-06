@@ -140,8 +140,8 @@ mcrs_engine_cell = { path = "crates/engine/core/mcrs_engine_cell" }
 mcrs_engine_store = { path = "crates/engine/core/mcrs_engine_store" }
 mcrs_minecraft_region_disk = { path = "crates/engine/world/mcrs_minecraft_region_disk" }
 mcrs_minecraft_resource = { path = "crates/base/vocab/mcrs_minecraft_resource" }
-mcrs_minecraft_core = { path = "crates/wire/mcrs_minecraft_core", default-features = false }
-mcrs_minecraft_voxel_shape = { path = "crates/wire/mcrs_minecraft_voxel_shape" }
+mcrs_minecraft_core = { path = "crates/wire/core/mcrs_minecraft_core", default-features = false }
+mcrs_minecraft_voxel_shape = { path = "crates/wire/core/mcrs_minecraft_voxel_shape" }
 mcrs_minecraft_codec = { path = "crates/wire/core/mcrs_minecraft_codec" }
 mcrs_minecraft_attack_cooldown = { path = "crates/rules/entity/mcrs_minecraft_attack_cooldown" }
 mcrs_minecraft_damage = { path = "crates/rules/entity/mcrs_minecraft_damage" }
@@ -332,7 +332,7 @@ mcrs_minecraft_heightmap = { path = "crates/data/world/mcrs_minecraft_heightmap"
 mcrs_minecraft_volume = { path = "crates/data/world/mcrs_minecraft_volume" }
 mcrs_minecraft_simulation = { path = "crates/rules/world/mcrs_minecraft_simulation" }
 mcrs_minecraft_client_ticks = { path = "tools/mcrs_minecraft_client_ticks" }
-mcrs_minecraft_fixtures = { path = "crates/wire/mcrs_minecraft_fixtures" }
+mcrs_minecraft_fixtures = { path = "crates/wire/core/mcrs_minecraft_fixtures" }
 mcrs_minecraft_mob_fixtures = { path = "tools/mcrs_minecraft_mob_fixtures" }
 mcrs_minecraft_probe = { path = "tools/mcrs_minecraft_probe" }
 wtransport = "0.7.2"

@@ -10,7 +10,7 @@ use std::path::Path;
 use syn::{Item, Visibility};
 
 pub const TABLE: &str = "tools/fixtures.json";
-pub const LOADER_SOURCE: &str = "crates/wire/mcrs_minecraft_fixtures/src/lib.rs";
+pub const LOADER_SOURCE: &str = "crates/wire/core/mcrs_minecraft_fixtures/src/lib.rs";
 
 pub enum Selection<'a> {
     Every,
@@ -332,7 +332,7 @@ mod tests {
                 true,
             ),
             (
-                "crates/wire/mcrs_minecraft_fixtures/src/owner.rs",
+                "crates/wire/core/mcrs_minecraft_fixtures/src/owner.rs",
                 "const P: &str = \"tests/fixtures/demo.bin\";\n",
                 false,
             ),

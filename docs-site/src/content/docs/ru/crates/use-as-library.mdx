@@ -65,7 +65,7 @@ cargo tree -e normal --prefix none | grep -i -E "bevy|tokio" || echo "no bevy, n
 
 ## Что пока не работает
 
-Не все крейты готовы к публикации и упаковке. Если крейт при сборке читает файлы вне своей папки, их тоже нужно включить в пакет. Известные случаи - `crates/wire/mcrs_minecraft_core/src/version.rs`, который читает `assets/minecraft/version.json`, и интеграция с Bevy в `crates/network/mcrs_minecraft_network/src/server.rs`, которая встраивает `assets/mcrs/server-icon.png`. Git-зависимость работает, потому что Cargo клонирует весь репозиторий.[^321]
+Не все крейты готовы к публикации и упаковке. Если крейт при сборке читает файлы вне своей папки, их тоже нужно включить в пакет. Известные случаи - `crates/wire/core/mcrs_minecraft_core/src/version.rs`, который читает `assets/minecraft/version.json`, и интеграция с Bevy в `crates/network/mcrs_minecraft_network/src/server.rs`, которая встраивает `assets/mcrs/server-icon.png`. Git-зависимость работает, потому что Cargo клонирует весь репозиторий.[^321]
 
 Некоторые публичные API протокола и сети все еще возвращают ошибки `anyhow`. У фрейминга уже есть тип `FrameError` с методом `is_incomplete()`, а `PacketDecoder::try_next_packet()` возвращает `Ok(None)`, когда нужны дополнительные байты. Вызывающий код может отличить неполный фрейм от некорректного без сравнения текста ошибок.
 
