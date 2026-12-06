@@ -181,18 +181,19 @@ second half.
 
 *First half: resolution, in `mcrs_minecraft_resource`.*
 
-- `Resolve`, `Resolver`, `Namer` and `ResolveError` move to a new file `resolve.rs` of
-  `mcrs_minecraft_resource`.
+- `Resolve`, `Resolver` and `Namer` move to `id.rs` of `mcrs_minecraft_resource`, the file of
+  `Id` and `TagId`. Section "The lint findings of step 1" gives the reason.
 - The impls of `Resolve` for `Id<R>`, `Option`, `Vec`, `BTreeMap`, `[T; N]` and `Box` move with
   the trait.
+- `ResolveError` moves to a new file `resolve_error.rs` of `mcrs_minecraft_resource`.
 - `Bounded` is a type of `mcrs_minecraft_wire`. So the impls of `Resolve` and `FromWire` for it go
   to `bounded.rs` of that crate. The impls for `CompactList` go to `codec.rs` and `wire.rs` of
   `mcrs_minecraft_core`.
 - The impls for `IdSet` and `Ref` stay in `mcrs_minecraft_registries`, the crate of those types.
 - The three impls of `Resolve` in `src/text.rs` move to `text.rs`, `style.rs` and
-  `click_event.rs` of the text crate. The two `TextMap` adapters move to `text_types.rs`, beside
-  `TextMap`.
-- `MissingRef` becomes a public struct of `resolve.rs`, with `ResolveError::missing` and
+  `click_event.rs` of the text crate. The impl for `Style` becomes generic over the text
+  parameter of that type. The two `TextMap` adapters move to `text_types.rs`, beside `TextMap`.
+- `MissingRef` becomes a public struct of `resolve_error.rs`, with `ResolveError::missing` and
   `ResolveError::missing_ref`. The absent reference is then data that a caller can match on.
 - `ResolveError::json` names `JsonError` of the data pack crate. It becomes a private function of
   `declaration.rs`, written with `ResolveError::new` and `ResolveError::at`.
@@ -214,7 +215,8 @@ second half.
   above that crate.
 - The impls for `IdSet` and `Ref`, the marker `Wire`, `WireSet` and the holder codec stay in
   `wire.rs` of `mcrs_minecraft_registries`.
-- The text crate calls `mcrs_minecraft_wire::wire_as_named!` for its three types.
+- The text crate calls `mcrs_minecraft_wire::wire_as_named!` for its three types. The macro
+  accepts more than one type parameter, because the impl for `Style` has two.
 - The manifests of `mcrs_minecraft_text`, `mcrs_minecraft_core` and `mcrs_minecraft_registries`
   enable the feature `resource` of `mcrs_minecraft_wire`.
 
@@ -227,6 +229,81 @@ paths that they emit. So no crate above `mcrs_minecraft_registries` changes in t
 `mcrs_minecraft_wire` holds 15. The text crate gains no entry and no dependency but the feature
 `resource` of the wire crate. A crate that depends on `mcrs_minecraft_registries` and on
 nothing else that depends on the text crate builds without the text tree.
+
+### The lint findings of step 1
+
+The first build of step 1 followed the first text of this section. The lint gave three new
+findings. The maintainer permits no allow line and no expectation. So the shape of the step
+changed. Each count below comes from a run of `deslop-please` 0.2.0 on the changed tree.
+
+*What the two rules measure.*
+
+- A thing is a type or a trait with each item that is written for it, or a free function. An
+  impl block belongs to its type, in each file. A thing knows a second thing when its code names
+  an item of the second thing.
+- `tangle` reports things that know each other in a circle. It reports the circle when its code
+  is in more than one module, or when the circle has more than 7 things. The code of a circle is
+  the home module of each member and the module of each reference that closes the circle. So the
+  move of an impl block to a different file does not remove a `tangle`.
+- `module-cycle` reports sibling modules that name items of each other in a circle.
+
+**Finding 1: `tangle` of `Id`, `Resolver`, `Namer` and the helper `unnamed`, in `id.rs` and
+`resolve.rs`.**
+
+- `Resolver` gives an `Id`, and `Namer` takes an `Id`. The impl of `Resolve` for `Id` calls both.
+  The signature of `Resolve` fixes the bound on `Resolver` and on `Namer`. So the circle is a
+  property of the model, not of the files.
+- Before step 1 the circle crossed a crate boundary, and the lint does not report that.
+- Chosen: the id, the two lookups and the trait are one concept, and they are in one file.
+  `id.rs` holds `Id`, `TagId`, `Resolver`, `Namer`, `Resolve` and the impls of `Resolve`. The
+  helper `unnamed` is gone; the impl makes the error in place. The circle has 3 things in 1
+  module, so the lint reports nothing.
+- `ResolveError` and `MissingRef` are in `resolve_error.rs`. That file names no id. `id.rs` uses
+  it, and it uses no item of `id.rs`.
+- The impls of `Resolve` for `Option`, `Vec`, `BTreeMap`, `[T; N]` and `Box` are in `id.rs`, with
+  the trait. The rule does not force this. A file above `id.rs` can hold them. They stay with the
+  trait because a file of impls has no primary item.
+- Rejected: the impl for `Id` in `id.rs`, with `Resolve`, `Resolver` and `Namer` in `resolve.rs`.
+  Measured: the `tangle` stays, and a `module-cycle` of `id` and `resolve` is new.
+- Rejected: `Resolver` and `Namer` in `id.rs`, with `Resolve` in `resolve.rs`. The impl for `Id`
+  names `Resolve`, and `Resolve` names `Resolver`. So the two files make a `module-cycle`. This
+  follows from the rule; no run measured it.
+- Rejected: a `Resolver` that returns a bare number. `Resolver` then does not name `Id`, and the
+  circle is gone. But the caller loses the registry type of the id. That is the same circle in
+  disguise.
+- Rejected: a crate for the three traits. `mcrs_minecraft_resource` cannot depend on a crate that
+  names `Id`, so the impl for `Id` has no home.
+
+**Findings 2 and 3: `module-cycle` of `style`, `text` and `text_node`, and `tangle` of `Style`,
+`Text`, `TextNode` and two visitors.**
+
+- `Style`, the hover type and `TextNode` take the text type as a parameter. They do not name
+  `Text`. `Text` is the one type that closes the tree, and `text.rs` is the one file that names
+  both. This is the design of the text crate before step 1.
+- The impl of `Resolve` for `Style<I, Text<I>>` in `style.rs` named `Text`. That one impl made
+  both findings.
+- Chosen: the impl is generic, as the type is. `Style<I, T>` implements `Resolve` for each `T`
+  that implements `Resolve`. Its named form is `Style<I::Named, T::Named>`. The impl of
+  `FromWire` is generic in the same way. `style.rs` does not name `Text`. Measured: both findings
+  are gone.
+- The cost: the impl makes one copy of a hover text before it resolves the text. `Resolve` takes
+  the named form by value, and `Style::map` lends it. This is on the load path only, and the
+  adapter for the hover item makes the same copy today.
+- Rejected: the impl in `text.rs`, the file that closes the tree. Measured: the `module-cycle` is
+  gone, and the `tangle` stays, because the method belongs to `Style` and names `Text`.
+- Rejected: one leaf file for the three impls of the text crate. The `tangle` stays for the same
+  reason, and determination 4 puts each impl in the file of its type.
+- Rejected: one file for `Style`, `Text` and `TextNode`. It removes the parameter that keeps the
+  style below the text, and the crate holds no such file today.
+
+*Net result of step 1 against the allow file.* Two lines are removed: the `module-cycle` of
+`refs`, `registry`, `tags` and `wire` in `mcrs_minecraft_registries`, and the `wide-directory`
+line of that crate. No line is added.
+
+**The `wide-directory` line ends in step 1, not in step 4.** The directory holds 16 entries after
+step 1. The lint counts 15: it reads the crate without the feature `bevy`, so it does not count
+`bevy.rs`. The limit of the lint is 15. So the lint counts one entry less than this RFD does, in
+each step. Section "Migration" and open question 6 give the consequence for step 2.
 
 ### The builder
 
@@ -366,7 +443,7 @@ input crate.
 
 | Crate | Layer and directory | Content | Entries |
 |-|-|-|-|
-| `mcrs_minecraft_resource` | 1, `crates/base/vocab` | adds `resolve.rs`, and a path-first order of `ResourceLocation` | 7 |
+| `mcrs_minecraft_resource` | 1, `crates/base/vocab` | adds `resolve_error.rs`, the resolution traits in `id.rs`, and a path-first order of `ResourceLocation` | 7 |
 | `mcrs_minecraft_wire` | 2, `crates/wire` | adds `from_wire.rs`, `wire_id.rs` and `registry_id.rs` | 15 |
 | `mcrs_minecraft_registries` | 4, `crates/data/registry` | the store, the declarations, the diagnostics, the builder, the network snapshot | 15 |
 | `mcrs_minecraft_registry_load` (new) | 4, `crates/data/registry` | the data pack input | 6 |
@@ -467,7 +544,8 @@ allowance for the store. Its design is a defect that a separate RFD corrects (de
 Each step is one pull request. Each step deletes the path that it replaces.
 
 1. **Step 1.** The moves of section "Step 1". Check: `<inverse>` of `mcrs_minecraft_text` does not
-   list `mcrs_minecraft_registries`. The crate holds 16 entries after this step.
+   list `mcrs_minecraft_registries`. The crate holds 16 entries after this step. The lint counts
+   15, and the line of `wide-directory` is deleted in this step.
 2. **The builder, inside the crate.** `RegistriesBuilder`, `RegistryInput`, `Origin` and the
    other types of section "The builder". `load`, `reload` and `receive` stay as three thin
    functions, and each one implements the trait. The numbering of tags moves into `build`.
@@ -477,7 +555,8 @@ Each step is one pull request. Each step deletes the path that it replaces.
      `timeline_pipeline.rs` and `loaded_registries.rs` of `mcrs_minecraft_engine_registries`, and
      `configuration_registries.rs` of `mcrs_minecraft_server`. Each other test stays as it is.
    - The crate holds 19 entries after this step: `builder.rs`, `source.rs` and `origin.rs` are
-     new. The line of `wide-directory` covers this state until step 4.
+     new. The lint counts 18. No line of `wide-directory` covers this state, because step 1
+     deleted the line. Open question 6 blocks this step.
 3. **The load crate.** `mcrs_minecraft_registry_load` takes the files of section "Crate map".
    `add_loot_conditions` and `add_loot_tables` take `&mut Vec<Declaration>`. The four callers of
    `load_registries` make the builder and call `load_packs`. `load_registries` is deleted. The
@@ -485,7 +564,7 @@ Each step is one pull request. Each step deletes the path that it replaces.
 4. **The receive crate.** `mcrs_minecraft_registry_receive` takes `receive.rs`.
    `mcrs_minecraft_client_world` makes the builder and calls `receive`. `load_received` is
    deleted. Check: the three rows of section "Fit with RFD 14" on the real graph. The crate holds
-   15 entries, and the line of `wide-directory` is deleted.
+   15 entries. The line of `wide-directory` was deleted in step 1.
 5. **The model without the data pack crate.** After step 4 the model names two things of
    `mcrs_minecraft_datapack`: the JSON reader (`read_json`, `JsonError`) and the pack diagnostic
    (`PackDiagnostic`, `Level`). This step removes both names and the dependency. Check:
@@ -541,6 +620,15 @@ feature reaches the two input crates through optional dependencies.
      `Diagnostic::level` returns a type of the data pack crate. Proposed: the load crate returns
      its own diagnostic that holds a pack diagnostic or a registry diagnostic, and `level` moves
      to it.
+
+6. **The size of the crate between step 2 and step 4.** Step 2 as written brings the crate to 19
+   entries, and the lint counts 18. The line of `wide-directory` is gone after step 1, and the
+   maintainer permits no new line. So step 2 cannot merge as written. Two shapes are possible.
+   - Steps 3 and 4 move the two inputs out before the builder, and the builder comes last.
+   - Steps 2, 3 and 4 are one pull request.
+
+   The first shape needs public internals for a time, which determination 3 forbids. The second
+   shape is larger than one crate group. The author proposes no answer in this amendment.
 
 ## What would reopen this
 
