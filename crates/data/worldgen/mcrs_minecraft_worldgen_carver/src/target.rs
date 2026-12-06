@@ -281,10 +281,11 @@ mod tests {
     use super::*;
     use crate::config::CarverConfig;
     use crate::modern::carve_source_into;
-    use crate::tunnel::{SplitSeeding, TrigIndex, TunnelShape, walk_tunnel_into};
+    use crate::tunnel::{SplitSeeding, TunnelShape, walk_tunnel_into};
     use mcrs_minecraft_random::Random;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_resource::ResourceLocationBuf;
+    use mcrs_minecraft_trig::Sine;
 
     use mcrs_minecraft_value_provider::HeightContext;
     use mcrs_minecraft_worldgen_fixtures::read;
@@ -433,7 +434,7 @@ mod tests {
                     y_scale: 1.0,
                     horizontal_radius_multiplier: 1.0,
                     vertical_radius_multiplier: 1.0,
-                    trig: TrigIndex::Modern,
+                    trig: Sine::Truncated,
                 },
                 std::f32::consts::PI,
                 0.0,
@@ -477,7 +478,7 @@ mod tests {
             y_scale: 1.0,
             horizontal_radius_multiplier: 1.0,
             vertical_radius_multiplier: 1.0,
-            trig: TrigIndex::Modern,
+            trig: Sine::Truncated,
         };
         let mut carved = 0;
         for seed in 0..24u64 {
@@ -553,7 +554,7 @@ mod tests {
                     y_scale: 1.0,
                     horizontal_radius_multiplier: 1.0,
                     vertical_radius_multiplier: 1.0,
-                    trig: TrigIndex::Modern,
+                    trig: Sine::Truncated,
                 },
                 0.0,
                 0.0,

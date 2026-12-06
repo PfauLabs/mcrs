@@ -1,5 +1,6 @@
 use glam::DVec3;
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig as trig;
+use mcrs_minecraft_trig::Sine;
 
 use crate::BlockFlags;
 use crate::Body;
@@ -149,9 +150,9 @@ pub(crate) fn accelerate(body: &mut Body, input: MoveInput, speed: f32, yaw: f32
         };
     }
     vector *= f64::from(speed);
-    let angle = numeric::radians_from_degrees(yaw);
-    let sin = f64::from(numeric::sin_nearest(angle));
-    let cos = f64::from(numeric::cos_nearest(angle));
+    let angle = trig::radians_from_degrees(yaw);
+    let sin = f64::from(Sine::Nearest.sin(angle));
+    let cos = f64::from(Sine::Nearest.cos(angle));
     body.velocity += DVec3::new(
         vector.x * cos - vector.z * sin,
         vector.y,

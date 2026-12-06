@@ -1,4 +1,5 @@
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
@@ -21,16 +22,14 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
 
     let f = rng.next_f32() * std::f32::consts::PI;
 
-    let d0 = f64::from(origin_x)
-        + 8.0
-        + f64::from(mcrs_minecraft_numeric::sin_beta(f) * size as f32 / 8.0);
-    let d1 = f64::from(origin_x) + 8.0
-        - f64::from(mcrs_minecraft_numeric::sin_beta(f) * size as f32 / 8.0);
-    let d2 = f64::from(origin_z)
-        + 8.0
-        + f64::from(mcrs_minecraft_numeric::cos_beta(f) * size as f32 / 8.0);
-    let d3 = f64::from(origin_z) + 8.0
-        - f64::from(mcrs_minecraft_numeric::cos_beta(f) * size as f32 / 8.0);
+    let d0 =
+        f64::from(origin_x) + 8.0 + f64::from(Sine::Beta.sin(f64::from(f)) * size as f32 / 8.0);
+    let d1 =
+        f64::from(origin_x) + 8.0 - f64::from(Sine::Beta.sin(f64::from(f)) * size as f32 / 8.0);
+    let d2 =
+        f64::from(origin_z) + 8.0 + f64::from(Sine::Beta.cos(f64::from(f)) * size as f32 / 8.0);
+    let d3 =
+        f64::from(origin_z) + 8.0 - f64::from(Sine::Beta.cos(f64::from(f)) * size as f32 / 8.0);
     let d4 = f64::from(origin_y) + f64::from(rng.next_i32_bound(3)) + 2.0;
     let d5 = f64::from(origin_y) + f64::from(rng.next_i32_bound(3)) + 2.0;
 
@@ -41,7 +40,7 @@ pub fn place_beta_ore<V: BlockVolumeMut, R: Random>(
 
         let d9 = rng.next_f64() * f64::from(size) / 16.0;
         let sin_step = f64::from(
-            mcrs_minecraft_numeric::sin_beta(l as f32 * std::f32::consts::PI / size as f32) + 1.0,
+            Sine::Beta.sin(f64::from(l as f32 * std::f32::consts::PI / size as f32)) + 1.0,
         );
         let d10 = sin_step * d9 + 1.0;
         let d11 = sin_step * d9 + 1.0;

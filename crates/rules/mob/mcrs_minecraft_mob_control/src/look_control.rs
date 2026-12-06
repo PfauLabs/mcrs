@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_mob_view::LookIntent;
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig as trig;
 
 use crate::ControlInput;
 use crate::angles;
@@ -105,8 +105,8 @@ impl LookControl {
                 }
                 if dy.abs() > NEAR || horizontal > NEAR {
                     let limit = target.pitch_limit.unwrap_or(defaults.pitch_limit);
-                    head.pitch = numeric::wrap_degrees(angles::pitch_to(dy, horizontal))
-                        .clamp(-limit, limit);
+                    head.pitch =
+                        trig::wrap_degrees(angles::pitch_to(dy, horizontal)).clamp(-limit, limit);
                 }
             }
             _ => {

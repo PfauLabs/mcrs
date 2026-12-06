@@ -4772,13 +4772,13 @@ dependencies = [
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
  "mcrs_minecraft_network",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
  "serde",
@@ -5072,12 +5072,12 @@ dependencies = [
  "mcrs_minecraft_loot",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
@@ -5095,7 +5095,7 @@ dependencies = [
  "mcrs_command_reader",
  "mcrs_command_syntax",
  "mcrs_minecraft_core",
- "mcrs_minecraft_numeric",
+ "mcrs_minecraft_trig",
  "mcrs_test_alloc",
 ]
 
@@ -6096,6 +6096,7 @@ dependencies = [
  "mcrs_minecraft_pose",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_voxel",
  "uuid",
 ]
@@ -6118,6 +6119,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_sound",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_fixtures",
  "serde",
@@ -6155,6 +6157,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_numeric",
+ "mcrs_minecraft_trig",
  "serde",
  "serde_json",
  "sha2",
@@ -6655,8 +6658,8 @@ dependencies = [
  "bevy_ecs",
  "glam",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics",
+ "mcrs_minecraft_trig",
 ]
 
 [[package]]
@@ -6845,6 +6848,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_load",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_test_alloc",
  "mcrs_voxel",
  "serde",
@@ -6987,7 +6991,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_mob_view",
- "mcrs_minecraft_numeric",
+ "mcrs_minecraft_trig",
  "mcrs_voxel",
 ]
 
@@ -7230,10 +7234,10 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
 ]
@@ -7994,6 +7998,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_trig"
+version = "0.5.8"
+
+[[package]]
 name = "mcrs_minecraft_trim"
 version = "0.5.8"
 dependencies = [
@@ -8141,7 +8149,6 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_network",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol",
@@ -8151,6 +8158,7 @@ dependencies = [
  "mcrs_minecraft_simulation",
  "mcrs_minecraft_snbt",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_vanilla_item_entity",
  "mcrs_minecraft_worldgen_generator",
  "mcrs_minecraft_worldgen_key",
@@ -8360,12 +8368,12 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_network",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_trig",
  "tracing",
 ]
 
@@ -8528,6 +8536,7 @@ dependencies = [
  "mcrs_minecraft_numeric",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_worldgen_density",
  "mcrs_minecraft_worldgen_density_function",
  "mcrs_minecraft_worldgen_density_router",
@@ -8605,10 +8614,10 @@ version = "0.5.8"
 dependencies = [
  "bevy_reflect",
  "fixedbitset",
- "mcrs_minecraft_numeric",
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_minecraft_worldgen_key",
@@ -8755,6 +8764,7 @@ dependencies = [
  "mcrs_minecraft_random",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_trig",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_volume",
  "mcrs_minecraft_worldgen_feature",

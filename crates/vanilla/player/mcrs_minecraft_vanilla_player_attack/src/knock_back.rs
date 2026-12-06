@@ -32,12 +32,10 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_numeric::cos_nearest;
-use mcrs_minecraft_numeric::radians_from_degrees;
-use mcrs_minecraft_numeric::sin_nearest;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::LpVec3;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetEntityMotion;
+use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 use crate::attack_knockback::AttackKnockback;
 use crate::attack_knockbacks::AttackKnockbacks;
@@ -109,8 +107,8 @@ fn horizontal(vector: DVec3) -> DVec2 {
 fn look(yaw: f32) -> DVec2 {
     let radians = radians_from_degrees(yaw);
     DVec2::new(
-        f64::from(sin_nearest(radians)),
-        -f64::from(cos_nearest(radians)),
+        f64::from(Sine::Nearest.sin(radians)),
+        -f64::from(Sine::Nearest.cos(radians)),
     )
 }
 

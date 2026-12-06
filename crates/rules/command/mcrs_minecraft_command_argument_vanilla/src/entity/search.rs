@@ -11,7 +11,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_type_key::registry_keys::ENTITY_TYPE;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_loot::registry_keys::PREDICATE;
-use mcrs_minecraft_numeric::wrap_degrees;
+use mcrs_minecraft_trig::wrap_degrees;
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 use uuid::Uuid;
 

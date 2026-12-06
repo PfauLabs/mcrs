@@ -1,4 +1,4 @@
-use mcrs_minecraft_numeric::wrap_degrees;
+use mcrs_minecraft_trig::wrap_degrees;
 
 #[must_use]
 pub fn alerp(t: f32, from: f32, to: f32) -> f32 {

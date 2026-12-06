@@ -1,10 +1,8 @@
 use core::f32::consts::TAU;
+use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
-use mcrs_minecraft_numeric::cos_nearest;
-use mcrs_minecraft_numeric::radians_from_degrees;
-use mcrs_minecraft_numeric::sin_nearest;
 
 use crate::Start;
 
@@ -30,18 +28,20 @@ pub fn hand_form(
             let lift = 0.1 * (draw(2) - draw(3));
             let angle = f64::from(angle);
             DVec3::new(
-                f64::from(-sin_nearest(yaw) * cos_nearest(pitch) * 0.3) + angle.cos() * spread,
-                f64::from(-sin_nearest(pitch) * 0.3 + 0.1 + lift),
-                f64::from(cos_nearest(yaw) * cos_nearest(pitch) * 0.3) + angle.sin() * spread,
+                f64::from(-Sine::Nearest.sin(yaw) * Sine::Nearest.cos(pitch) * 0.3)
+                    + angle.cos() * spread,
+                f64::from(-Sine::Nearest.sin(pitch) * 0.3 + 0.1 + lift),
+                f64::from(Sine::Nearest.cos(yaw) * Sine::Nearest.cos(pitch) * 0.3)
+                    + angle.sin() * spread,
             )
         }
         HandVelocity::Scatter => {
             let reach = draw(1) * 0.5;
             let angle = f64::from(angle);
             DVec3::new(
-                f64::from(-sin_nearest(angle) * reach),
+                f64::from(-Sine::Nearest.sin(angle) * reach),
                 f64::from(0.2_f32),
-                f64::from(cos_nearest(angle) * reach),
+                f64::from(Sine::Nearest.cos(angle) * reach),
             )
         }
     };

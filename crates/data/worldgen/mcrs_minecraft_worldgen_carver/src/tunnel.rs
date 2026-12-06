@@ -2,30 +2,7 @@ use crate::CarveShape;
 use crate::target::CarveTarget;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TrigIndex {
-    Beta,
-    Modern,
-}
-
-impl TrigIndex {
-    #[inline]
-    fn sin(self, x: f32) -> f32 {
-        match self {
-            TrigIndex::Beta => mcrs_minecraft_numeric::sin_beta(x),
-            TrigIndex::Modern => mcrs_minecraft_numeric::sin_truncated(f64::from(x)),
-        }
-    }
-
-    #[inline]
-    fn cos(self, x: f32) -> f32 {
-        match self {
-            TrigIndex::Beta => mcrs_minecraft_numeric::cos_beta(x),
-            TrigIndex::Modern => mcrs_minecraft_numeric::cos_truncated(f64::from(x)),
-        }
-    }
-}
+use mcrs_minecraft_trig::Sine;
 
 #[derive(Clone, Copy)]
 pub struct TunnelShape {
@@ -33,7 +10,7 @@ pub struct TunnelShape {
     pub y_scale: f64,
     pub horizontal_radius_multiplier: f64,
     pub vertical_radius_multiplier: f64,
-    pub trig: TrigIndex,
+    pub trig: Sine,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -75,17 +52,16 @@ pub fn walk_tunnel_into<T: CarveTarget, R: Random>(
     while step < total_steps {
         let horizontal_radius = 1.5
             + f64::from(
-                shape
-                    .trig
-                    .sin(step as f32 * std::f32::consts::PI / total_steps as f32)
-                    * shape.thickness,
+                shape.trig.sin(f64::from(
+                    step as f32 * std::f32::consts::PI / total_steps as f32,
+                )) * shape.thickness,
             );
         let vertical_radius = horizontal_radius * shape.y_scale;
 
-        let cos_pitch = shape.trig.cos(pitch);
-        x += f64::from(shape.trig.cos(yaw) * cos_pitch);
-        y += f64::from(shape.trig.sin(pitch));
-        z += f64::from(shape.trig.sin(yaw) * cos_pitch);
+        let cos_pitch = shape.trig.cos(f64::from(pitch));
+        x += f64::from(shape.trig.cos(f64::from(yaw)) * cos_pitch);
+        y += f64::from(shape.trig.sin(f64::from(pitch)));
+        z += f64::from(shape.trig.sin(f64::from(yaw)) * cos_pitch);
 
         pitch *= if steep { 0.92 } else { 0.7 };
         pitch += pitch_velocity * 0.1;

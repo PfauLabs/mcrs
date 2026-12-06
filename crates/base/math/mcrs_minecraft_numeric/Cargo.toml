@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_numeric"
-description = "Bit-exact numeric operations: integer division, comparisons, interpolation, angle wrap, sine tables and the arctangent"
+description = "Bit-exact numeric operations: integer division, comparisons, powers and interpolation"
 version.workspace = true
 edition.workspace = true
 

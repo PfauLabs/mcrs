@@ -1,9 +1,10 @@
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_numeric::{lerp, sin_truncated};
+use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_worldgen_feature::placer::{Rule, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
@@ -189,7 +190,7 @@ fn fill_spheres(
         let step = i as f32 / size as f32;
         let alpha = f64::from(step);
         let scale = rng.next_f64() * f64::from(size) / 16.0;
-        let bulge = f64::from(sin_truncated(f64::from(std::f32::consts::PI * step)) + 1.0);
+        let bulge = f64::from(Sine::Truncated.sin(f64::from(std::f32::consts::PI * step)) + 1.0);
         let radius = (bulge * scale + 1.0) / 2.0;
         spheres.push([
             lerp(alpha, x0, x1),

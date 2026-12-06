@@ -15,7 +15,7 @@ workspace = true
 mcrs_voxel.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_mob_view.workspace = true
-mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_trig.workspace = true
 
 [dev-dependencies]
 criterion = { workspace = true }

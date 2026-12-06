@@ -1,7 +1,7 @@
 use bevy_math::{BVec3, DVec3};
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_numeric::wrap_degrees;
 use mcrs_minecraft_protocol_game::{PositionFlag, PositionFlags};
+use mcrs_minecraft_trig::wrap_degrees;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose {

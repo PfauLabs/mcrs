@@ -1,3 +1,4 @@
+use mcrs_minecraft_trig::Sine;
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 use glam::IVec3;
@@ -589,10 +590,8 @@ impl Trunk {
             let mut bz = 0;
 
             for b in 0..5 {
-                bx = (1.5 + mcrs_minecraft_numeric::cos_truncated(f64::from(angle)) * b as f32)
-                    as i32;
-                bz = (1.5 + mcrs_minecraft_numeric::sin_truncated(f64::from(angle)) * b as f32)
-                    as i32;
+                bx = (1.5 + Sine::Truncated.cos(f64::from(angle)) * b as f32) as i32;
+                bz = (1.5 + Sine::Truncated.sin(f64::from(angle)) * b as f32) as i32;
                 let at = origin + IVec3::new(bx, branch_height - 3 + b / 2, bz);
                 self.place_log(cx, rng, at, None);
             }

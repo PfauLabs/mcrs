@@ -1,7 +1,8 @@
 use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_noise::SampleGrid;
-use mcrs_minecraft_numeric::{floor_div, inverse_sqrt_estimate};
+use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_trig::inverse_sqrt_estimate;
 use mcrs_minecraft_worldgen_density_function::{DensityFunctionHolder, ProtoDensityFunction};
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_structure::TerrainAdaptation;

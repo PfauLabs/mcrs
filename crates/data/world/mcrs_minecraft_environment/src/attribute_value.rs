@@ -1,8 +1,9 @@
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_numeric::{lerp, wrap_degrees};
+use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_trig::wrap_degrees;
 use serde::de::DeserializeOwned;
 use serde::{Serialize, Serializer};
 

@@ -1,7 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_trig as trig;
+use mcrs_minecraft_trig::Sine;
 
 use crate::BlockAction;
 use crate::BodyView;
@@ -307,9 +308,9 @@ fn input_vector(keys: &Keys, state: &PlayerState, facts: &PlayerFacts) -> MoveIn
 }
 
 fn intent(input: MoveInput, yaw: f32) -> DVec3 {
-    let angle = numeric::radians_from_degrees(yaw);
-    let sin = f64::from(numeric::sin_nearest(angle));
-    let cos = f64::from(numeric::cos_nearest(angle));
+    let angle = trig::radians_from_degrees(yaw);
+    let sin = f64::from(Sine::Nearest.sin(angle));
+    let cos = f64::from(Sine::Nearest.cos(angle));
     let x = f64::from(input.sideways);
     let z = f64::from(input.forward);
     DVec3::new(x * cos - z * sin, 0.0, z * cos + x * sin)

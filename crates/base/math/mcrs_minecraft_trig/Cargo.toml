@@ -1,0 +1,13 @@
+[package]
+name = "mcrs_minecraft_trig"
+description = "Bit-exact trigonometry: the sine tables and their three index paths, the arctangent and angle wrap"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]

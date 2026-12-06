@@ -3,9 +3,9 @@ use crate::config::{CanyonShape, CarverConfig, RANGE};
 use crate::mask::CarvingMask;
 use crate::target::{CarveTarget, SingleColumn};
 use crate::water::WaterMask;
-use mcrs_minecraft_numeric::{cos_truncated, sin_truncated};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_value_provider::HeightContext;
 
 #[cfg_attr(
@@ -111,7 +111,7 @@ fn walk_canyon_into<T: CarveTarget>(
     for step in 0..distance {
         let mut horizontal_radius = 1.5
             + f64::from(
-                sin_truncated(f64::from(
+                Sine::Truncated.sin(f64::from(
                     step as f32 * std::f32::consts::PI / distance as f32,
                 )) * thickness,
             );
@@ -119,10 +119,10 @@ fn walk_canyon_into<T: CarveTarget>(
         horizontal_radius *= f64::from(shape.horizontal_radius_factor.sample(rng));
         vertical_radius = update_vertical_radius(rng, shape, vertical_radius, distance, step);
 
-        let cos_pitch = cos_truncated(f64::from(pitch));
-        x += f64::from(cos_truncated(f64::from(yaw)) * cos_pitch);
-        y += f64::from(sin_truncated(f64::from(pitch)));
-        z += f64::from(sin_truncated(f64::from(yaw)) * cos_pitch);
+        let cos_pitch = Sine::Truncated.cos(f64::from(pitch));
+        x += f64::from(Sine::Truncated.cos(f64::from(yaw)) * cos_pitch);
+        y += f64::from(Sine::Truncated.sin(f64::from(pitch)));
+        z += f64::from(Sine::Truncated.sin(f64::from(yaw)) * cos_pitch);
 
         pitch *= 0.7;
         pitch += pitch_velocity * 0.05;

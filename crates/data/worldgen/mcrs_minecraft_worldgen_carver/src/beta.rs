@@ -1,10 +1,11 @@
 use crate::CarveShape;
 use crate::mask::CarvingMask;
 use crate::target::{SOURCE_RADIUS, SingleColumn};
-use crate::tunnel::{SplitSeeding, TrigIndex, TunnelShape, walk_tunnel_into};
+use crate::tunnel::{SplitSeeding, TunnelShape, walk_tunnel_into};
 use crate::water::WaterMask;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_trig::Sine;
 
 pub fn carve_beta_caves<R: Random>(
     chunk_x: i32,
@@ -102,7 +103,7 @@ fn beta_shape(thickness: f32, y_scale: f64) -> TunnelShape {
         y_scale,
         horizontal_radius_multiplier: 1.0,
         vertical_radius_multiplier: 1.0,
-        trig: TrigIndex::Beta,
+        trig: Sine::Beta,
     }
 }
 

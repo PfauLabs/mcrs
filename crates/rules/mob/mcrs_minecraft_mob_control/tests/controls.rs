@@ -14,7 +14,7 @@ use mcrs_minecraft_mob_view::LookIntent;
 use mcrs_minecraft_mob_view::PathIntent;
 use mcrs_minecraft_mob_view::Progress;
 use mcrs_minecraft_mob_view::Ticket;
-use mcrs_minecraft_numeric::wrap_degrees;
+use mcrs_minecraft_trig::wrap_degrees;
 
 const PIG_LOOK: LookDefaults = LookDefaults {
     turn_speed: MobData::DEFAULT.head_turn_speed,

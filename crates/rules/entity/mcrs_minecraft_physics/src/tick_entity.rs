@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig as trig;
+use mcrs_minecraft_trig::Sine;
 
 use crate::Aabb;
 use crate::BlockAction;
@@ -244,11 +245,11 @@ pub(crate) fn jump<W: CollisionWorld, B: BodyView>(
     }
     body.velocity.y = power.max(body.velocity.y);
     if let Some(yaw) = sprint_yaw {
-        let angle = numeric::radians_from_degrees(yaw);
+        let angle = trig::radians_from_degrees(yaw);
         body.velocity += DVec3::new(
-            -f64::from(numeric::sin_nearest(angle)) * 0.2,
+            -f64::from(Sine::Nearest.sin(angle)) * 0.2,
             0.0,
-            f64::from(numeric::cos_nearest(angle)) * 0.2,
+            f64::from(Sine::Nearest.cos(angle)) * 0.2,
         );
     }
 }

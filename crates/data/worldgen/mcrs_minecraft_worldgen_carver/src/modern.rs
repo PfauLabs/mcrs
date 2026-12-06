@@ -3,11 +3,11 @@ use crate::canyon::carve_canyon_into;
 use crate::config::{CarverConfig, RANGE};
 use crate::mask::CarvingMask;
 use crate::target::{CarveTarget, SingleColumn};
-use crate::tunnel::{SplitSeeding, TrigIndex, TunnelShape, walk_tunnel_into};
+use crate::tunnel::{SplitSeeding, TunnelShape, walk_tunnel_into};
 use crate::water::WaterMask;
-use mcrs_minecraft_numeric::sin_truncated;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
+use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_value_provider::{FloatProvider, HeightContext};
 
 const fn tunnel_length() -> i32 {
@@ -132,7 +132,7 @@ pub fn carve_caves_into<T: CarveTarget, R: Random>(
                     y_scale: start_vertical_multiplier,
                     horizontal_radius_multiplier: horizontal_multiplier,
                     vertical_radius_multiplier: vertical_multiplier,
-                    trig: TrigIndex::Modern,
+                    trig: Sine::Truncated,
                 },
                 yaw,
                 pitch,
@@ -174,7 +174,7 @@ fn create_room_into<T: CarveTarget>(
     shape_kind: CarveShape<'_>,
 ) {
     let horizontal_radius =
-        1.5 + f64::from(sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * thickness);
+        1.5 + f64::from(Sine::Truncated.sin(f64::from(std::f32::consts::FRAC_PI_2)) * thickness);
     target.carve(
         live,
         x + 1.0,
@@ -314,7 +314,7 @@ mod tests {
                     y_scale: 1.0,
                     horizontal_radius_multiplier: 1.0,
                     vertical_radius_multiplier: 1.0,
-                    trig: TrigIndex::Modern,
+                    trig: Sine::Truncated,
                 },
                 yaw,
                 pitch,
@@ -371,8 +371,8 @@ mod tests {
             8.0,
             40.0,
             8.0,
-            1.5 + f64::from(sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0),
-            1.5 + f64::from(sin_truncated(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0),
+            1.5 + f64::from(Sine::Truncated.sin(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0),
+            1.5 + f64::from(Sine::Truncated.sin(f64::from(std::f32::consts::FRAC_PI_2)) * 3.0),
             CarveShape::Cave { floor_level: -0.7 },
             &WaterMask::default(),
             &mut centred,

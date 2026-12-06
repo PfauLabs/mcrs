@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig as trig;
 
 use crate::BodyFlags;
 use crate::ControlInput;
@@ -78,7 +78,7 @@ impl MoveControl {
         }
         let yaw = input.rotations.yaw;
         let turn =
-            numeric::wrap_degrees(angles::yaw_to(dx, dz) - yaw).clamp(-LARGEST_TURN, LARGEST_TURN);
+            trig::wrap_degrees(angles::yaw_to(dx, dz) - yaw).clamp(-LARGEST_TURN, LARGEST_TURN);
         let mut turned = yaw + turn;
         if turned < 0.0 {
             turned += 360.0;

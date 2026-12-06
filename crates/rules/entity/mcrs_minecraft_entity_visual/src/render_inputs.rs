@@ -2,6 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_numeric as numeric;
 use mcrs_minecraft_pose::{Dimensions, Pose};
+use mcrs_minecraft_trig as trig;
 
 use crate::angle;
 use crate::client_entity::ClientEntity;
@@ -177,12 +178,12 @@ impl RenderInputs<'_> {
         let pitch = numeric::lerp(partial_tick, motion.previous.pitch, motion.current.pitch);
         let (body_yaw, head_yaw, walk, death_ticks, hurt_time) = if let Some(living) = self.living {
             (
-                numeric::wrap_degrees(angle::alerp(
+                trig::wrap_degrees(angle::alerp(
                     partial_tick,
                     living.previous_body_yaw,
                     living.body_yaw,
                 )),
-                numeric::wrap_degrees(angle::alerp(
+                trig::wrap_degrees(angle::alerp(
                     partial_tick,
                     living.previous_head_yaw,
                     living.head_yaw,
@@ -200,7 +201,7 @@ impl RenderInputs<'_> {
                 living.hurt_time,
             )
         } else {
-            let yaw = numeric::wrap_degrees(angle::alerp(
+            let yaw = trig::wrap_degrees(angle::alerp(
                 partial_tick,
                 motion.previous.yaw,
                 motion.current.yaw,
@@ -221,7 +222,7 @@ impl RenderInputs<'_> {
             clock: self.age.0 as f32 + partial_tick,
             body_yaw,
             head_yaw,
-            relative_head_yaw: upside_down_sign * numeric::wrap_degrees(head_yaw - body_yaw),
+            relative_head_yaw: upside_down_sign * trig::wrap_degrees(head_yaw - body_yaw),
             pitch: upside_down_sign * pitch,
             walk,
             death_ticks,

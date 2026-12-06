@@ -1,7 +1,6 @@
-use mcrs_minecraft_numeric as numeric;
-
 use crate::Rotations;
 use crate::angles;
+use mcrs_minecraft_trig as trig;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BodyRotation {
@@ -39,7 +38,7 @@ impl BodyRotation {
         if passenger == MobPassenger::Yes {
             return;
         }
-        if numeric::wrap_degrees(rotations.head_yaw - self.stable_head_yaw).abs() > STABLE_TURN {
+        if trig::wrap_degrees(rotations.head_yaw - self.stable_head_yaw).abs() > STABLE_TURN {
             self.stable_count = 0;
             self.stable_head_yaw = rotations.head_yaw;
             rotations.body_yaw =

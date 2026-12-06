@@ -32,7 +32,7 @@ mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_game_mode.workspace = true
-mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_loot.workspace = true
 mcrs_minecraft_value_provider.workspace = true
 glam = { workspace = true, features = ["std"] }

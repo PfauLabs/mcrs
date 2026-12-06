@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig::Sine;
 
 use crate::Orientation;
 use crate::PlayerState;
@@ -59,8 +59,8 @@ pub fn apply_teleport(state: &mut PlayerState, rotation: &mut Orientation, packe
     if relative.contains(Relative::ROTATE_VELOCITY) {
         let about_x = radians(rotation.pitch - pitch);
         let (cos, sin) = (
-            f64::from(numeric::cos_nearest(about_x)),
-            f64::from(numeric::sin_nearest(about_x)),
+            f64::from(Sine::Nearest.cos(about_x)),
+            f64::from(Sine::Nearest.sin(about_x)),
         );
         velocity = DVec3::new(
             velocity.x,
@@ -69,8 +69,8 @@ pub fn apply_teleport(state: &mut PlayerState, rotation: &mut Orientation, packe
         );
         let about_y = radians(rotation.yaw - yaw);
         let (cos, sin) = (
-            f64::from(numeric::cos_nearest(about_y)),
-            f64::from(numeric::sin_nearest(about_y)),
+            f64::from(Sine::Nearest.cos(about_y)),
+            f64::from(Sine::Nearest.sin(about_y)),
         );
         velocity = DVec3::new(
             velocity.x * cos + velocity.z * sin,

@@ -44,7 +44,7 @@ mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
-mcrs_minecraft_numeric.workspace = true
+mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_player.workspace = true

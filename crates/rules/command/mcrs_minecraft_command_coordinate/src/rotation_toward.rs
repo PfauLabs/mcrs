@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
-use mcrs_minecraft_numeric::{atan2, wrap_degrees};
+use mcrs_minecraft_trig::{atan2, wrap_degrees};
 
 #[must_use]
 pub fn rotation_toward(from: DVec3, to: DVec3) -> Look {

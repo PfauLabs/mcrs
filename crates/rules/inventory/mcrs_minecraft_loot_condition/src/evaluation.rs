@@ -1,12 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_environment::AttributeValue;
-use mcrs_minecraft_numeric::{
-    cos_nearest, floor_div, floor_mod, max_f32, min_f32, pow_f32, sin_nearest,
-};
+use mcrs_minecraft_numeric::{floor_div, floor_mod, max_f32, min_f32, pow_f32};
 use mcrs_minecraft_predicate::{
     BakedDamageSourcePredicate, ItemSubject, PredicateScratch, PredicateTables,
 };
 use mcrs_minecraft_random::Random;
+use mcrs_minecraft_trig::Sine;
 
 use crate::context_param::ContextParam;
 use crate::draw;
@@ -514,7 +513,7 @@ fn float_unary(op: FloatUnary, a: f32) -> f32 {
             }
         }
         FloatUnary::Sqrt => a.sqrt(),
-        FloatUnary::Sin => sin_nearest(f64::from(a)),
-        FloatUnary::Cos => cos_nearest(f64::from(a)),
+        FloatUnary::Sin => Sine::Nearest.sin(f64::from(a)),
+        FloatUnary::Cos => Sine::Nearest.cos(f64::from(a)),
     }
 }

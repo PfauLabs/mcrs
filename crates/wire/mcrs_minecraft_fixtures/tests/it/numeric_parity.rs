@@ -4,6 +4,8 @@ use std::sync::LazyLock;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_numeric as numeric;
+use mcrs_minecraft_trig as trig;
+use mcrs_minecraft_trig::Sine;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 
@@ -88,7 +90,7 @@ fn sha256_hex(table: &[f32]) -> String {
 #[test]
 fn sine_tables_match_the_artefact() {
     let artefact = &ARTEFACT.sine_table;
-    let current = numeric::sine_table();
+    let current = trig::sine_table();
     assert_eq!(current.len(), artefact.entries);
     assert_eq!(sha256_hex(current), artefact.sha256_of_le_bits);
     for (index, bits) in &artefact.probes {
@@ -158,11 +160,11 @@ fn interpolations_match_the_artefact() {
 #[test]
 fn angles_match_the_artefact() {
     check("wrap_degrees", &ARTEFACT.wrap_degrees, |row| {
-        same_f32(numeric::wrap_degrees(f32_of(&row[0])), &row[1])
+        same_f32(trig::wrap_degrees(f32_of(&row[0])), &row[1])
     });
     check("sin_cos", &ARTEFACT.sin_cos, |row| {
         let x = f64_of(&row[0]);
-        same_f32(numeric::sin_nearest(x), &row[1]) && same_f32(numeric::cos_nearest(x), &row[2])
+        same_f32(Sine::Nearest.sin(x), &row[1]) && same_f32(Sine::Nearest.cos(x), &row[2])
     });
 }
 
@@ -171,9 +173,9 @@ fn arctangent_matches_the_artefact() {
     check(
         "inverse_sqrt_estimate",
         &ARTEFACT.inverse_sqrt_estimate,
-        |row| same_f64(numeric::inverse_sqrt_estimate(f64_of(&row[0])), &row[1]),
+        |row| same_f64(trig::inverse_sqrt_estimate(f64_of(&row[0])), &row[1]),
     );
     check("atan2", &ARTEFACT.atan2, |row| {
-        same_f64(numeric::atan2(f64_of(&row[0]), f64_of(&row[1])), &row[2])
+        same_f64(trig::atan2(f64_of(&row[0]), f64_of(&row[1])), &row[2])
     });
 }

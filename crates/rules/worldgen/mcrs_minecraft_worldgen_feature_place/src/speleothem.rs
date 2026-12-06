@@ -6,6 +6,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_numeric::remap_clamped;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
+use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_value_provider::{FloatProvider, IntProvider};
 use mcrs_minecraft_worldgen_feature::compile::BlockResolver;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
@@ -13,7 +14,6 @@ use mcrs_minecraft_worldgen_feature::proto::SpeleothemPlacementMode;
 use mcrs_voxel::BlockPos;
 
 use crate::holds;
-use mcrs_minecraft_numeric::{cos_truncated, sin_truncated};
 use mcrs_minecraft_worldgen_feature::column::scan_column;
 
 fn speleothem_profile(
@@ -647,8 +647,8 @@ pub fn place_large_speleothem<W: WorldGenVolume>(
         Wind {
             origin_y: origin.y,
             speed: (
-                f64::from(cos_truncated(f64::from(direction)) * speed),
-                f64::from(sin_truncated(f64::from(direction)) * speed),
+                f64::from(Sine::Truncated.cos(f64::from(direction)) * speed),
+                f64::from(Sine::Truncated.sin(f64::from(direction)) * speed),
             ),
             max_offset: 16 - radius,
         }
@@ -691,8 +691,8 @@ fn circle_mostly_embedded<W: WorldGenVolume>(volume: &W, center: BlockPos, xz_ra
     let increment = 6.0f32 / xz_radius as f32;
     let mut angle = 0.0f32;
     while angle < std::f32::consts::TAU {
-        let dx = (cos_truncated(f64::from(angle)) * xz_radius as f32) as i32;
-        let dz = (sin_truncated(f64::from(angle)) * xz_radius as f32) as i32;
+        let dx = (Sine::Truncated.cos(f64::from(angle)) * xz_radius as f32) as i32;
+        let dz = (Sine::Truncated.sin(f64::from(angle)) * xz_radius as f32) as i32;
         let at = center + IVec3::new(dx, 0, dz);
         if world.is_empty_or_water_or_lava(volume.get(at)) {
             return false;
