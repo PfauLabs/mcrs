@@ -1,11 +1,12 @@
 use glam::IVec3;
+use mcrs_minecraft_biome::Biome;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
+use mcrs_minecraft_resource::{Id, ResourceKey};
 use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_function::EROSION;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 
 use crate::biome_grid::BiomeGrid;
-use crate::structures::index::{EndBiomes, is_central_end_chunk};
 
 pub(crate) fn end_biome_grid(
     noise_router: &NoiseRouter,
@@ -53,4 +54,84 @@ pub(crate) fn end_biome_grid(
         }
     }
     Some(BiomeGrid { volume, ids })
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct EndBiomes<T = u16> {
+    pub end: T,
+    pub highlands: T,
+    pub midlands: T,
+    pub islands: T,
+    pub barrens: T,
+}
+
+impl<T: Copy> EndBiomes<T> {
+    pub(crate) fn pick(&self, chunk_x: i32, chunk_z: i32, erosion: impl FnOnce() -> f64) -> T {
+        if is_central_end_chunk(chunk_x, chunk_z) {
+            return self.end;
+        }
+        let erosion = erosion();
+        if erosion > 0.25 {
+            self.highlands
+        } else if erosion >= -0.0625 {
+            self.midlands
+        } else if erosion < -0.21875 {
+            self.islands
+        } else {
+            self.barrens
+        }
+    }
+
+    pub(crate) fn try_map<U, E>(
+        self,
+        mut map: impl FnMut(T) -> Result<U, E>,
+    ) -> Result<EndBiomes<U>, E> {
+        Ok(EndBiomes {
+            end: map(self.end)?,
+            highlands: map(self.highlands)?,
+            midlands: map(self.midlands)?,
+            islands: map(self.islands)?,
+            barrens: map(self.barrens)?,
+        })
+    }
+}
+
+impl EndBiomes {
+    pub fn from_lookup(
+        mut biome: impl FnMut(ResourceKey<'static, Biome>) -> Option<Id<Biome>>,
+    ) -> Option<Self> {
+        let mut id_of = |key| biome(key).map(Id::number);
+        let end = id_of(mcrs_minecraft_biome::biome_keys::THE_END);
+        let highlands = id_of(mcrs_minecraft_biome::biome_keys::END_HIGHLANDS);
+        let midlands = id_of(mcrs_minecraft_biome::biome_keys::END_MIDLANDS);
+        let islands = id_of(mcrs_minecraft_biome::biome_keys::SMALL_END_ISLANDS);
+        let barrens = id_of(mcrs_minecraft_biome::biome_keys::END_BARRENS);
+        Some(EndBiomes {
+            end: end?,
+            highlands: highlands?,
+            midlands: midlands?,
+            islands: islands?,
+            barrens: barrens?,
+        })
+    }
+
+    pub(crate) fn at(&self, router: &NoiseRouter, ws: &mut Workspace, quart: IVec3) -> u16 {
+        let block: IVec3 = quart << 2;
+        let chunk_x = block.x >> 4;
+        let chunk_z = block.z >> 4;
+        self.pick(chunk_x, chunk_z, || {
+            let volume = SampleGrid::new(
+                IVec3::ONE,
+                IVec3::new((chunk_x * 2 + 1) * 8, block.y, (chunk_z * 2 + 1) * 8),
+                IVec3::ONE,
+            );
+            let mut erosion = [0.0f32];
+            router.fill_roots(ws, &volume, &[EROSION], &mut erosion);
+            f64::from(erosion[0])
+        })
+    }
+}
+
+pub(crate) fn is_central_end_chunk(chunk_x: i32, chunk_z: i32) -> bool {
+    i64::from(chunk_x).pow(2) + i64::from(chunk_z).pow(2) <= 4096
 }

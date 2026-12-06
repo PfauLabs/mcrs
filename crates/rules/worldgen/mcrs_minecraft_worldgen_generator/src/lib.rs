@@ -15,7 +15,6 @@
 
 use crate::biome_upscale::upscale_biomes;
 use crate::multi_noise_biomes::MultiNoiseBiomeTable;
-use crate::structures::index::EndBiomes;
 use glam::IVec3;
 use mcrs_minecraft_biome::registry_keys::BIOME;
 use mcrs_minecraft_biome::source::{BetaLandBiome, BiomeSource, beta_biome_from_climate};
@@ -1284,6 +1283,7 @@ fn beta_surface_blocks(
 pub mod block_state;
 pub mod dimension_plan;
 mod end_biome_grid;
+pub use end_biome_grid::EndBiomes;
 mod flat_world;
 pub mod plan_error;
 pub mod world_tables;

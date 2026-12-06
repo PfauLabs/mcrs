@@ -11,8 +11,6 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_random::Random;
-use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{
     Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, ColumnLayout, Denied,
@@ -34,12 +32,14 @@ use tracing::{error, info_span};
 use crate::feature_program::FeatureProgram;
 use crate::flat::FlatLayers;
 use crate::generation_planner::{ColumnCarving, ColumnPlan, PlanCarving, PlanInputs};
+use crate::generator::decoration_seed;
 use crate::ids::FillIds;
 use crate::modern_carvers::{
     CarverBiomeTable, ModernCarverBlockIds, TerrainCarving, carve_unsurfaced,
 };
 use crate::multi_noise_biomes::PresetBiomeTables;
 use crate::ring_cubes::RingCubes;
+use crate::routers::extent;
 use crate::staging::{
     ColumnDelta, FilledSnapshot, RegionSnapshots, TerrainHeightmaps, cell_index, rank,
     region_column, region_slot,
@@ -286,14 +286,6 @@ impl FillContext {
 
     pub fn rungs(&self) -> usize {
         self.features().map_or(0, FeatureProgram::rung_count)
-    }
-}
-
-pub fn extent(router: &NoiseRouter) -> HeightContext {
-    HeightContext {
-        min_y: router.noise.min_y,
-        depth: router.noise.height.get() as i32,
-        sea_level: router.sea_level,
     }
 }
 
@@ -992,16 +984,6 @@ impl ColumnRegion<'_> {
     }
 }
 
-pub(crate) fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
-    let mut rng = WorldgenRandom::new(world_seed as u64);
-    let a = rng.next_java_long() | 1;
-    let b = rng.next_java_long() | 1;
-    i64::from(origin_x)
-        .wrapping_mul(a)
-        .wrapping_add(i64::from(origin_z).wrapping_mul(b))
-        ^ world_seed
-}
-
 pub fn merge_column(
     mut merged: FilledSnapshot,
     deltas: &[Arc<ColumnDelta>],
@@ -1191,6 +1173,7 @@ mod tests {
     use crate::staging::StagingStore;
     use crate::tests::{bare_fill_context, block_tags, blocks, build_beta_router};
     use mcrs_minecraft_heightmap::heightmap_predicates;
+    use mcrs_minecraft_random::worldgen::WorldgenRandom;
 
     fn predicates() -> HeightmapPredicates {
         heightmap_predicates(blocks(), block_tags())

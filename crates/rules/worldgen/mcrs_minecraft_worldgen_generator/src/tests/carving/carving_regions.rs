@@ -22,7 +22,8 @@ use crate::generation_planner::{
 use crate::modern_carvers::{
     CarverBiomeTable, ColumnSpan, ModernCarverBlockIds, carve_sources, whole_climate_space,
 };
-use crate::stages::{ColumnGenerator, FillContext, extent, fill_pooled, plan_alone};
+use crate::routers::extent;
+use crate::stages::{ColumnGenerator, FillContext, fill_pooled, plan_alone};
 use crate::tests::beta::beta_surface::build_beta_biome_source;
 use crate::tests::carvers_of;
 use crate::tests::surface::{fill_context, overworld_biome_registry, overworld_material_router};

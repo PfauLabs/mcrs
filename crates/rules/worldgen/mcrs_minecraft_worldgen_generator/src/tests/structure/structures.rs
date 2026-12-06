@@ -27,9 +27,10 @@ use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnSelector;
 use mcrs_minecraft_worldgen_structure::{MineshaftType, OceanTemperature};
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 
+use crate::block_state::resolve_palette_state;
 #[cfg(test)]
 use crate::structures::live_sets;
-use crate::structures::{StructureInputs, VariantInputs, freeze, resolve_palette_state};
+use crate::structures::{StructureInputs, VariantInputs, freeze};
 #[cfg(test)]
 use crate::tests::biome_id;
 use crate::tests::{corpus, test_registries};

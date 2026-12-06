@@ -1,4 +1,5 @@
 use crate::beta_ores::BetaOreBlockIds;
+use crate::block_state::resolve_palette_state;
 use crate::generator::BetaPopulate;
 use crate::generator::CompiledFossil;
 use crate::generator::CompiledTemplateFeature;
@@ -12,7 +13,7 @@ use crate::resolver::multiface_states;
 use crate::resolver::set;
 use crate::resolver::union_masks;
 use crate::resolver::with_bits;
-use crate::structures::{check_block_entity_ids, resolve_palette_state};
+use crate::template_names::check_block_entity_ids;
 use crate::trees::{compile_decorator, compile_provider, compile_tree};
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_predicate::provider::Holder;

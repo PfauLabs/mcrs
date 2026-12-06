@@ -1,13 +1,7 @@
-use crate::block_state::try_resolve_state;
+use crate::template_names::check_block_entity_ids;
 use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_biome::Biome;
-use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_block::block_keys::Block;
-use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags};
-use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_block_predicate::block_state::BlockState as ProtoBlockState;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_registries::{IdSet as Ids, KeySet, Named, Namer, Registries, Resolve, Tags};
 use mcrs_minecraft_resource::{Id, Registered, ResourceLocation, ResourceLocationBuf, TagKey};
@@ -39,53 +33,6 @@ pub mod index;
 pub mod nearest_biome;
 
 pub mod place;
-
-pub(crate) const DYNAMIC_SHAPE_BLOCKS: &[&str] = &[
-    Block::MovingPiston.as_static_str(),
-    Block::ShulkerBox.as_static_str(),
-    Block::WhiteShulkerBox.as_static_str(),
-    Block::OrangeShulkerBox.as_static_str(),
-    Block::MagentaShulkerBox.as_static_str(),
-    Block::LightBlueShulkerBox.as_static_str(),
-    Block::YellowShulkerBox.as_static_str(),
-    Block::LimeShulkerBox.as_static_str(),
-    Block::PinkShulkerBox.as_static_str(),
-    Block::GrayShulkerBox.as_static_str(),
-    Block::LightGrayShulkerBox.as_static_str(),
-    Block::CyanShulkerBox.as_static_str(),
-    Block::PurpleShulkerBox.as_static_str(),
-    Block::BlueShulkerBox.as_static_str(),
-    Block::BrownShulkerBox.as_static_str(),
-    Block::GreenShulkerBox.as_static_str(),
-    Block::RedShulkerBox.as_static_str(),
-    Block::BlackShulkerBox.as_static_str(),
-    Block::Bamboo.as_static_str(),
-    Block::Scaffolding.as_static_str(),
-    Block::PowderSnow.as_static_str(),
-    Block::Icicle.as_static_str(),
-    Block::PointedDripstone.as_static_str(),
-    Block::SulfurSpike.as_static_str(),
-];
-
-pub fn resolve_palette_state(
-    blocks: &BlockDefinitions,
-    state: &PaletteState,
-) -> Option<ResolvedState> {
-    let proto = ProtoBlockState {
-        name: state.id.clone(),
-        properties: state.properties.clone(),
-    };
-    let id = try_resolve_state(blocks, &proto)?;
-    let full_block = blocks
-        .state(id)
-        .flags
-        .contains(BlockStateFlags::IS_COLLISION_SHAPE_FULL_BLOCK)
-        && !DYNAMIC_SHAPE_BLOCKS.contains(&state.id.as_str());
-    Some(ResolvedState {
-        id: VoxelId(id.number()),
-        full_block,
-    })
-}
 
 pub struct StructureInputs<'a, T, R> {
     pub sets: &'a BTreeMap<ResourceLocationBuf, StructureSet>,
@@ -409,28 +356,6 @@ fn push_template(
     frozen.manifests.push(Arc::new(manifest));
     frozen.template_ids.insert(location.clone(), id);
     id
-}
-
-pub(crate) fn check_block_entity_ids(
-    location: &ResourceLocationBuf,
-    template: &FrozenTemplate,
-) -> Result<(), String> {
-    for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
-        let Some(nbt) = &block.nbt else { continue };
-        let id = nbt.get_string("id");
-        if id.is_some_and(|id| {
-            GeneratedBlockEntity::kind_of(id).is_some()
-                || id == BlockEntityType::Jigsaw.as_static_str()
-                || id == BlockEntityType::StructureBlock.as_static_str()
-        }) {
-            continue;
-        }
-        return Err(format!(
-            "{location}: block entity at {:?} has id {id:?}, which is not modelled",
-            block.pos.map(i32::from)
-        ));
-    }
-    Ok(())
 }
 
 fn path_then_namespace(a: &ResourceLocationBuf, b: &ResourceLocationBuf) -> Ordering {

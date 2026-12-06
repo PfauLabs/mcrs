@@ -25,7 +25,7 @@ use super::beta_surface_capture::{ColumnFixture, load_corpus};
 use super::counting_rng::CountingRng;
 use crate::ColumnBlocks;
 use crate::modern_carvers::CarverBiomeTable;
-use crate::stages::extent;
+use crate::routers::extent;
 use crate::tests::build_beta_router;
 use crate::{BetaCaveBlockIds, apply_beta_carvers, apply_beta_surface, generate_column};
 

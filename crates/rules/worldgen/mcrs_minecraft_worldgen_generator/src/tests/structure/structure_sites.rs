@@ -11,9 +11,10 @@ use mcrs_minecraft_worldgen_feature::placer::WorldStates;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 
 use super::structures::{frozen_shared, preset};
+use crate::EndBiomes;
 use crate::base_height;
 use crate::resolver::Resolver;
-use crate::structures::index::{BiomeLookup, EndBiomes, StructureIndex};
+use crate::structures::index::{BiomeLookup, StructureIndex};
 use crate::structures::live_sets;
 use crate::tests::{biome_registry, block_tags, blocks, build_settings_router, corpus_climate};
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};

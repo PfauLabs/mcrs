@@ -11,8 +11,7 @@ use mcrs_minecraft_worldgen_structure::hardcoded::mineshaft::decorates_first;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};
-use crate::generator::Run;
-use crate::stages::decoration_seed;
+use crate::generator::{Run, decoration_seed};
 use crate::structures::index::StructureIndex;
 use mcrs_minecraft_worldgen_structure::frozen::{
     ElementId, FrozenStructure, FrozenStructures, StructureKind,

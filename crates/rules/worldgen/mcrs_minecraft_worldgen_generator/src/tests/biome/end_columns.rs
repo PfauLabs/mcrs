@@ -12,11 +12,11 @@ use mcrs_minecraft_worldgen_density::program::Workspace;
 use mcrs_minecraft_worldgen_density_router::NoiseRouter;
 use mcrs_voxel::ColumnPos;
 
+use crate::EndBiomes;
 use crate::generate_area;
 use crate::ids::require_id;
 use crate::modern_carvers::ModernCarverBlockIds;
 use crate::stages::{ColumnGenerator, ColumnProgram, FillContext, dimension_y_sections};
-use crate::structures::index::EndBiomes;
 use crate::tests::feature::trees::tree_tables;
 use crate::tests::{block_tags, blocks, build_program, corpus_features};
 use crate::{ColumnBiomes, SurfaceStates, column_biome_palettes, end_biome_grid};

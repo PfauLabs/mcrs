@@ -1,8 +1,11 @@
+use mcrs_minecraft_block::block_entity_type_keys::BlockEntityType;
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::pool::{PoolElement, TemplatePool};
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature};
+use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::Structure;
 use std::collections::BTreeSet;
 use thiserror::Error;
@@ -97,4 +100,26 @@ impl TemplateNames {
             PoolElement::Empty {} => {}
         }
     }
+}
+
+pub(crate) fn check_block_entity_ids(
+    location: &ResourceLocationBuf,
+    template: &FrozenTemplate,
+) -> Result<(), String> {
+    for block in template.palettes.iter().flat_map(|palette| palette.iter()) {
+        let Some(nbt) = &block.nbt else { continue };
+        let id = nbt.get_string("id");
+        if id.is_some_and(|id| {
+            GeneratedBlockEntity::kind_of(id).is_some()
+                || id == BlockEntityType::Jigsaw.as_static_str()
+                || id == BlockEntityType::StructureBlock.as_static_str()
+        }) {
+            continue;
+        }
+        return Err(format!(
+            "{location}: block entity at {:?} has id {id:?}, which is not modelled",
+            block.pos.map(i32::from)
+        ));
+    }
+    Ok(())
 }

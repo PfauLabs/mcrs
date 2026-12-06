@@ -11,7 +11,7 @@ use mcrs_minecraft_worldgen_feature::template::{
 };
 use mcrs_minecraft_worldgen_fixtures::{dump_placements, dump_string};
 
-use crate::structures::{DYNAMIC_SHAPE_BLOCKS, resolve_palette_state};
+use crate::block_state::{DYNAMIC_SHAPE_BLOCKS, resolve_palette_state};
 use crate::tests::corpus;
 
 const MAGIC: &[u8; 8] = b"MCTMPLT0";

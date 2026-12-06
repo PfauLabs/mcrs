@@ -22,9 +22,9 @@ use crate::ColumnBlocks;
 use crate::feature_program::FeatureProgram;
 use crate::features::FeatureTables;
 #[cfg(test)]
-use crate::generator::Generator;
+use crate::generator::{Generator, decoration_seed};
 #[cfg(test)]
-use crate::stages::{ColumnRegion, FillContext, decoration_seed, dimension_y_sections};
+use crate::stages::{ColumnRegion, FillContext, dimension_y_sections};
 #[cfg(test)]
 use crate::staging::{FilledSnapshot, RegionSnapshots, region_column};
 

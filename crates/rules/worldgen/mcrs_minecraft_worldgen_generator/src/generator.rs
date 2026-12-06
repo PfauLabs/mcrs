@@ -538,3 +538,13 @@ fn place_fossil<W: WorldGenVolume>(
     }
     true
 }
+
+pub(crate) fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
+    let mut rng = WorldgenRandom::new(world_seed as u64);
+    let a = rng.next_java_long() | 1;
+    let b = rng.next_java_long() | 1;
+    i64::from(origin_x)
+        .wrapping_mul(a)
+        .wrapping_add(i64::from(origin_z).wrapping_mul(b))
+        ^ world_seed
+}
