@@ -161,6 +161,25 @@ The third determination of 2026-12-06 settles open questions 7 to 11.
     its crate when one crate uses it. Otherwise it moves to the canonical fixtures crate that
     `docs/crates.md` names.
 
+The fourth determination of 2026-12-06 comes from RFD 21. The coordinator decided it for the
+maintainer, who delegated the design decisions.
+
+20. **Reading A: the placement rule makes no lint finding.** A move into the file that names a
+    type can make a `module-cycle`. Then the type moves into the one file that holds it in a
+    field. The type still leaves its own file. A file size gives no bound on the move.
+21. **Reading B: a type that has derives only lives in its one holder.** The type has no `impl`
+    block and no impl that a person wrote, and no file names it. A holder is a file that has the
+    type in a field or binds it as an associated type. The reading also applies to existing
+    code. A file that breaks it moves when a change next touches it.
+22. **Reading C: a file holds a primary item.** An impl goes into the file of its type. A
+    function that exactly one file of its crate calls goes into that file.
+23. **Reading D: the target of a `Deref` is a result.** A file that implements `Deref` for a type
+    names the `Target`, so the target type lives in that file under determination 9.
+24. **A small crate is allowed when it is a shared dependency that holds one real abstraction.**
+    A cursor, a grammar and a key set are examples. A crate with only `lib.rs`, or with little
+    code, passes when two or more crates share it. A crate for one helper function is not
+    allowed. The helper stays with its owner.
+
 The maintainer also gave a correction to the check command. The command is
 `cargo tree -i <crate> -e normal --prefix none`. A plain `cargo tree -p` prints the whole
 workspace, because `feature-unification = "workspace"` is set.
@@ -501,3 +520,6 @@ to 11 are new, and open questions 6 to 11 stay open.
 of the check command. They settle open questions 7, 8, 10 and 11, and open question 9 for
 binaries. Determination 19 moves each test scene and fixture out of `src/`. Open questions 6 and
 9 stay open.
+
+2026-12-06, fourth determination: RFD 21 adds determinations 20 to 24. They give the four readings
+of the placement rule and the rule on small crates.
