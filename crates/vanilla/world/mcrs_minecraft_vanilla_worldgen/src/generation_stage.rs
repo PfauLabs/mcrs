@@ -479,6 +479,8 @@ impl GenerationStage {
             if stage == Some(Stage::Planning) {
                 self.store.forget(col);
                 self.forgotten.push(col);
+            } else if stage.is_some_and(|at| at >= top_of_ladder(self.rungs())) {
+                self.climbed.push(col);
             } else {
                 self.touched.push(col);
             }
@@ -497,6 +499,13 @@ impl GenerationStage {
         self.wake_parked();
     }
 
+    fn awaits_starts(&self, col: ColumnPos) -> bool {
+        self.ctx
+            .as_ref()
+            .and_then(FillContext::plan_inputs)
+            .is_some_and(|inputs| self.planner.starts_wait(&inputs, col))
+    }
+
     fn emit_generated(&mut self, step: &mut Step<'_, Self>) {
         let done = top_of_ladder(self.rungs());
         let mut ready: Vec<ColumnKey> = self
@@ -513,6 +522,12 @@ impl GenerationStage {
         ready.sort_unstable();
         ready.dedup();
         for key in ready {
+            if self.awaits_starts(key.col) {
+                if !self.parked.contains(&key.col) {
+                    self.parked.push(key.col);
+                }
+                continue;
+            }
             if let Some(answer) = self.take_generated(key) {
                 step.emit(answer);
             }

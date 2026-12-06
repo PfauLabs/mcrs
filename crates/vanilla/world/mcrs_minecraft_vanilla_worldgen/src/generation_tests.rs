@@ -1221,6 +1221,42 @@ fn generated_monument_column() -> (Dimension, GenerationAnswer) {
     (dim, answer)
 }
 
+#[test]
+fn a_column_asked_again_after_the_planner_dropped_its_start_tiles_keeps_its_structures() {
+    let dim = fill_context(MONUMENT);
+    let mut end = InlineEnd::new(GenerationStage::new(
+        SchedulerConfig::default(),
+        all_rows(&dim.ctx.y_sections),
+    ));
+    end.receive(GenerationInput::Context(Box::new(dim.ctx.clone())));
+    let column = dim.centre;
+    let mut structures = Vec::new();
+    for _ in 0..2 {
+        end.receive(view_want(column));
+        let mut answered = None;
+        for _ in 0..10_000 {
+            answered = end.step().find(|answer| answer.column == column);
+            if answered.is_some() || !end.wait() {
+                break;
+            }
+        }
+        let answer = answered.expect("the column was answered");
+        structures.push(stored(answer).expect("the column was stored").structures);
+        let stage = end.stage_mut();
+        let ctx = stage.ctx.clone().expect("the context arrived");
+        let inputs = ctx.plan_inputs().expect("the dimension plans its columns");
+        stage.planner.retain(&inputs, [], 0);
+    }
+    assert!(
+        !structures[0].references.is_empty(),
+        "the first delivery carries the monument references"
+    );
+    assert_eq!(
+        structures[1].references, structures[0].references,
+        "the second delivery lost the structure references"
+    );
+}
+
 fn without_rooms(structures: &ChunkStructures) -> ChunkStructures {
     let mut cleared = structures.clone();
     for start in cleared.starts.values_mut() {
