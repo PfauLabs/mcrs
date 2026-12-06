@@ -10,8 +10,8 @@ types go. The crate ends at 15 `src/` entries with no line in `.deslop-please.al
 RFD before you change `mcrs_minecraft_loot`, the owner table of the key generator, or a crate that
 names a loot registry by type.
 
-This RFD specifies stage A in full. Open question 1, the name of one identity, blocks the
-implementation of stage A. Open questions 2 and 3 do not block it. The RFD describes stage B,
+This RFD specifies stage A in full. The maintainer settled the three open questions. Section
+"Settled questions" gives each answer. The RFD describes stage B,
 which removes eight unread enums, as the next step with its preconditions. It does not specify
 stage B.
 
@@ -82,6 +82,10 @@ direction of this RFD.
    has 15 entries after stage A.
 4. **A later stage removes the eight type enums that no code reads.**
 5. **This design has an RFD of its own.**
+6. **The identity of `minecraft:item_modifier` is named `NamedItemModifier`.**
+7. **The generator writes no constant for a loot table under `blocks/` or `entities/`.** This
+   change is separate from stage A. It removes the line `long-file` of `loot_table_keys.rs`.
+8. **`ContextKeySet` stays in `mcrs_minecraft_loot`.**
 
 Each other detail of this RFD is proposed.
 
@@ -134,7 +138,7 @@ Proposed: the six rows of `tools/mcrs_minecraft_update/src/owners.rs` change fro
 
 Five names stay. The identity of `minecraft:item_modifier` gets a new name. Its current name is a
 class name of the game's code, and `docs/clean-room.md` does not allow such a name in code. The
-new name is proposed; open question 1 asks for it.
+new name is `NamedItemModifier`, as determination 6 states.
 
 ### The crate after stage A
 
@@ -164,7 +168,7 @@ with 15 entries and no headroom. One more file makes 16. Stage B gives the headr
 
 ### Import paths on `deslop`
 
-The type names stay, except the name of open question 1. Only the module path changes:
+The type names stay, except the name of determination 6. Only the module path changes:
 `mcrs_minecraft_loot::loot::…`, `::condition::…` and `::function::…` become
 `mcrs_minecraft_loot::registry_keys::…`.
 
@@ -176,7 +180,7 @@ The type names stay, except the name of open question 1. Only the module path ch
 | `mcrs_minecraft_loot_table`, `tests/it` | `fixture.rs` 16, `item_modifiers.rs` 16, `loot_tables.rs` 400 |
 | `mcrs_minecraft_loot_condition` | `int_provider_file.rs` 20, `float_provider_file.rs` 22, `provider_baker.rs` 3, `condition_baker.rs` 9, `condition_file.rs` 5 and 33 |
 
-`modifier_bake.rs` line 66 changes only for the new name of open question 1.
+`modifier_bake.rs` line 66 changes only for the new name of determination 6.
 
 New `pub` items that a person writes: none. Removed `pub` items: the three structs and their
 fields, and the three inline modules.
@@ -188,7 +192,7 @@ The branch `deslop-loot` holds the work of RFD 11 in progress. Stage A does not 
 - The crate map of RFD 11 keeps the row of `mcrs_minecraft_loot`: layer data, no loot dependency,
   `resource` and `registries`. Only the column "Holds" changes, to the new `description`.
 - RFD 11 names the identity of `minecraft:item_modifier` three times, as the parameter of `Id` of a
-  named modifier. The three mentions take the name of open question 1.
+  named modifier. The three mentions take the name of determination 6.
 - On `deslop-loot`, these sites change their module path:
 
   | Crate | Sites |
@@ -212,7 +216,7 @@ The branch `deslop-loot` holds the work of RFD 11 in progress. Stage A does not 
   changes neither.
 
 Proposed order: stage A reaches the main line first, because it is small. Then `deslop-loot`
-changes the 18 paths of the table above and the name of open question 1 in its rebase. The other
+changes the 18 paths of the table above and the name of determination 6 in its rebase. The other
 order also works: then stage A changes the sites of `deslop-loot` instead of those of `deslop`.
 
 ### Stage B: the next step
@@ -248,7 +252,7 @@ Stage B needs its own determination.
 
 ## Migration
 
-Proposed: one commit, after the answer to open question 1.
+Proposed: one commit.
 
 1. Add `ValueType::Marker` and its test to `keys.rs`.
 2. Change the six rows of `owners.rs` to `Marker`, with the names of section "The owner rows".
@@ -286,14 +290,14 @@ commit. The facts of section "What is known" make it unlikely.
   entries each, and `crates/data/variant` holds 15 crates.
 - **Keep the line of `.deslop-please.allow`.** RFD 14 allows no exception.
 
-## Open questions
+## Settled questions
 
 1. **The name of the identity of `minecraft:item_modifier`.** The current name is a class name of
-   the game's code. Proposed: `NamedItemModifier`, because an entry of the registry is a named
+   the game's code. The name is `NamedItemModifier`, because an entry of the registry is a named
    item modifier, the term of RFD 11. The name `ItemModifier` is not free: on `deslop-loot`,
    `mcrs_minecraft_loot_modifier` has a public `ItemModifier`, and `mcrs_minecraft_loot_table`
-   uses both crates. Also note: the baker of `deslop-loot` has a private enum `NamedModifier`.
-2. **The line `long-file` of `loot_table_keys.rs`.** `.deslop-please.allow` also has
+   uses both crates.
+2. **The line `long-file` of `loot_table_keys.rs`.** `.deslop-please.allow` has the line
    `long-file crates/data/variant/mcrs_minecraft_loot/src/loot_table_keys.rs`. The file is
    generated and has 2978 lines with 1473 constants. It is the only `long-file` line of a key file.
    Stage A does not remove it, and RFD 14 does not cover `long-file`.
@@ -304,23 +308,18 @@ commit. The facts of section "What is known" make it unlikely.
    | tables under `entities/` | 110 | 220 |
    | other tables | 137 | 274 |
 
-   Code names 23 distinct constants of the file, on `deslop` and on `deslop-loot`. None of them is
-   under `blocks/` or `entities/`. A split by the first path segment does not help, because the
-   `blocks/` part alone has 2452 lines, and the limit of `long-file` in `deslop-please` 0.2.0 is
-   2000 lines. Two options remove the line:
+   Code names 23 distinct constants of the file. None of them is under `blocks/` or `entities/`.
+   A `grep` over `crates/`, `tools/`, `xtask/` and `examples/` finds no code that names a constant
+   of an entity table. A split by the first path segment does not help, because the `blocks/` part
+   alone has 2452 lines, and the limit of `long-file` in `deslop-please` 0.2.0 is 2000 lines.
 
-   - (a) The generator writes no constant for a table under `blocks/` or `entities/`. The file then
-     has about 280 lines. For a block, code reaches the table through the field `loot` of the block
-     definition in `mcrs_minecraft_block`, not by name. For an entity, the author did not verify
-     the path.
-   - (b) The lint does not measure a path that `xtask/src/keys.rs` marks as generated.
-
-   Proposed: (a). It is a separate change after this RFD.
+   The generator writes no constant for a table under `blocks/` or `entities/`. The file then has
+   about 280 lines. For a block, code reaches the table through the field `loot` of the block
+   definition in `mcrs_minecraft_block`, not by name. This change is separate from stage A.
 3. **`ContextKeySet` stays in the data crate.** The data crate `mcrs_minecraft_loot_table_file`
-   and the catalog read it, so the rules crate `mcrs_minecraft_loot_context` cannot own it.
-   Proposed: keep it in `mcrs_minecraft_loot`. RFD 11 puts the meaning of a key set, the
-   parameters, in `mcrs_minecraft_loot_context`. This question asks only whether the split of name
-   and meaning is acceptable.
+   and the catalog read it, so the rules crate `mcrs_minecraft_loot_context` cannot own it. RFD 11
+   puts the meaning of a key set, the parameters, in `mcrs_minecraft_loot_context`. The split of
+   name and meaning is accepted.
 
 ## What would reopen this
 
