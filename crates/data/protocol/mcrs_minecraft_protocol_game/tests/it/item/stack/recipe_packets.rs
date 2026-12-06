@@ -23,10 +23,9 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundPlaceRecipe, ServerboundRecipeBookChangeSettings, ServerboundRecipeBookSeenRecipe,
 };
 use mcrs_minecraft_recipe::Ingredient;
-use mcrs_minecraft_recipe::recipe_book_category_keys::RecipeBookCategory;
-use mcrs_minecraft_recipe::{
-    recipe_display_keys::RecipeDisplayType, slot_display_keys::SlotDisplayType,
-};
+use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
+use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use mcrs_minecraft_registries::{FromWire, IdSet, Ref, Resolved, Wire};
 use mcrs_minecraft_resource::{Id, rl};
 

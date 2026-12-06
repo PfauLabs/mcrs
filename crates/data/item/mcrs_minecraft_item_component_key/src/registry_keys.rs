@@ -14,9 +14,11 @@ impl Registered for crate::data_component_predicate_type_keys::DataComponentPred
         RegistryKey::new(rl!("minecraft:data_component_predicate_type"));
 }
 
-pub const DIALOG: RegistryKey<crate::dialog::Dialog> =
-    <crate::dialog::Dialog as Registered>::REGISTRY;
-impl Registered for crate::dialog::Dialog {
+pub enum Dialog {}
+
+pub const DIALOG: RegistryKey<crate::registry_keys::Dialog> =
+    <crate::registry_keys::Dialog as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::Dialog {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dialog"));
 }
 
@@ -38,50 +40,48 @@ impl Registered for crate::dialog_type_keys::DialogType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:dialog_type"));
 }
 
-pub const ENCHANTMENT: RegistryKey<crate::enchantment::Enchantment> =
-    <crate::enchantment::Enchantment as Registered>::REGISTRY;
-impl Registered for crate::enchantment::Enchantment {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:enchantment"));
-}
-
 pub const INPUT_CONTROL_TYPE: RegistryKey<crate::input_control_type_keys::InputControlType> =
     <crate::input_control_type_keys::InputControlType as Registered>::REGISTRY;
 impl Registered for crate::input_control_type_keys::InputControlType {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:input_control_type"));
 }
 
-pub const INSTRUMENT: RegistryKey<crate::InstrumentValue> =
-    <crate::InstrumentValue as Registered>::REGISTRY;
-impl Registered for crate::InstrumentValue {
+pub enum InstrumentValue {}
+
+pub const INSTRUMENT: RegistryKey<crate::registry_keys::InstrumentValue> =
+    <crate::registry_keys::InstrumentValue as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::InstrumentValue {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:instrument"));
 }
 
-pub const JUKEBOX_SONG: RegistryKey<crate::JukeboxSong> =
-    <crate::JukeboxSong as Registered>::REGISTRY;
-impl Registered for crate::JukeboxSong {
+pub enum JukeboxSong {}
+
+pub const JUKEBOX_SONG: RegistryKey<crate::registry_keys::JukeboxSong> =
+    <crate::registry_keys::JukeboxSong as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::JukeboxSong {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:jukebox_song"));
 }
 
-pub const PAINTING_VARIANT: RegistryKey<crate::PaintingVariantValue> =
-    <crate::PaintingVariantValue as Registered>::REGISTRY;
-impl Registered for crate::PaintingVariantValue {
+pub enum PaintingVariantValue {}
+
+pub const PAINTING_VARIANT: RegistryKey<crate::registry_keys::PaintingVariantValue> =
+    <crate::registry_keys::PaintingVariantValue as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::PaintingVariantValue {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:painting_variant"));
 }
 
-pub const RECIPE: RegistryKey<crate::recipe::Recipe> =
-    <crate::recipe::Recipe as Registered>::REGISTRY;
-impl Registered for crate::recipe::Recipe {
-    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:recipe"));
-}
+pub enum TrimMaterial {}
 
-pub const TRIM_MATERIAL: RegistryKey<crate::TrimMaterial> =
-    <crate::TrimMaterial as Registered>::REGISTRY;
-impl Registered for crate::TrimMaterial {
+pub const TRIM_MATERIAL: RegistryKey<crate::registry_keys::TrimMaterial> =
+    <crate::registry_keys::TrimMaterial as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::TrimMaterial {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:trim_material"));
 }
 
-pub const TRIM_PATTERN: RegistryKey<crate::TrimPattern> =
-    <crate::TrimPattern as Registered>::REGISTRY;
-impl Registered for crate::TrimPattern {
+pub enum TrimPattern {}
+
+pub const TRIM_PATTERN: RegistryKey<crate::registry_keys::TrimPattern> =
+    <crate::registry_keys::TrimPattern as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::TrimPattern {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:trim_pattern"));
 }

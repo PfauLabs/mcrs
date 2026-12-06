@@ -1,4 +1,4 @@
-use mcrs_minecraft_item::enchantment::Enchantment;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item_component::{Builtin, EnchantmentLevel, Kind, PatchEntry};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_predicate::ItemSubject;

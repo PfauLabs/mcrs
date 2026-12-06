@@ -6,10 +6,10 @@ use mcrs_minecraft_core::codec::{Validate, default_true, is_default};
 use mcrs_minecraft_dimension::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::TrimMaterial;
-use mcrs_minecraft_item::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
-use mcrs_minecraft_item::{ComponentPredicate, DyeColor, RgbInt};
+use mcrs_minecraft_item::{ComponentPredicate, ComponentPredicateSeed, DyeColor, RgbInt};
 use mcrs_minecraft_item_component::Builtin;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
@@ -245,7 +245,7 @@ impl<'de> Deserialize<'de> for ComponentMatches {
                 DataComponentPredicateType::read(id)
                     .ok_or_else(|| format!("unknown data component predicate type `{id}`"))
             },
-            seed: |kind: DataComponentPredicateType| kind,
+            seed: ComponentPredicateSeed,
         })?;
         Ok(ComponentMatches { predicate })
     }

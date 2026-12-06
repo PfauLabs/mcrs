@@ -1,6 +1,6 @@
 use glam::DVec3;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_environment::info;
-use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_predicate::{
     BakedBlockPredicate, BakedDamageSourcePredicate, BakedEntityPredicate, BakedItemPredicate,
     BakedLocationPredicate, ItemSubject, PredicateScratch, PredicateTables,

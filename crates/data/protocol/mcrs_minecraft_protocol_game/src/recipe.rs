@@ -1,9 +1,8 @@
 use mcrs_minecraft_protocol::Result;
 use mcrs_minecraft_recipe::Ingredient;
-use mcrs_minecraft_recipe::{
-    recipe_book_category_keys::RecipeBookCategory, recipe_display_keys::RecipeDisplayType,
-    slot_display_keys::SlotDisplayType,
-};
+use mcrs_minecraft_recipe_key::recipe_book_category_keys::RecipeBookCategory;
+use mcrs_minecraft_recipe_key::recipe_display_keys::RecipeDisplayType;
+use mcrs_minecraft_recipe_key::slot_display_keys::SlotDisplayType;
 use std::io::Write;
 
 use mcrs_minecraft_core::codec::Validate;

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_decorated_pot_pattern"
-description = "The decorated pot pattern registry value and its keys"
+description = "The decorated pot pattern registry value"
 version.workspace = true
 edition.workspace = true
 
@@ -15,3 +15,4 @@ workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_registries.workspace = true
 serde = { workspace = true, features = ["derive"] }
+mcrs_minecraft_decorated_pot_pattern_key.workspace = true

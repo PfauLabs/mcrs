@@ -9,7 +9,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::{
 use mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession;
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_item::PaintingVariantValue;
+use mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};

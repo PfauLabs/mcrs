@@ -115,7 +115,7 @@ sample_registries_table! {
     mcrs_minecraft_item_key::registry_keys::ITEM => "item" numbered mcrs_minecraft_item_key::item_keys::Item::ENTRIES ["air", "stone", "diamond_sword", "apple", "bundle", "diamond"]
         [("planks" => ["stone"]), ("swords" => ["diamond_sword"])];
     mcrs_minecraft_mob_effect_key::registry_keys::MOB_EFFECT => "mob_effect" numbered mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect::ENTRIES ["speed", "slowness", "haste"] [];
-    crate::registry_keys::ENCHANTMENT => "enchantment" ["sharpness", "unbreaking"] [];
+    mcrs_minecraft_enchantment_key::registry_keys::ENCHANTMENT => "enchantment" ["sharpness", "unbreaking"] [];
     mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE => "damage_type" ["in_fire", "lava"]
         [("is_fire" => ["in_fire", "lava"]), ("bypasses_shield" => ["lava"])];
     mcrs_minecraft_block::registry_keys::BLOCK => "block" ["stone", "dirt"]
@@ -142,12 +142,12 @@ sample_registries_table! {
     mcrs_minecraft_entity_data_key::registry_keys::FROG_VARIANT => "frog_variant" ["temperate", "warm"] [];
     mcrs_minecraft_entity_data_key::registry_keys::CAT_VARIANT => "cat_variant" ["tabby", "jellie"] [];
     mcrs_minecraft_entity_data_key::registry_keys::CAT_SOUND_VARIANT => "cat_sound_variant" ["classic", "royal"] [];
-    mcrs_minecraft_decorated_pot_pattern::registry_keys::DECORATED_POT_PATTERN => "decorated_pot_pattern" ["angler", "skull"] [];
-    crate::registry_keys::TRIM_MATERIAL => "trim_material" ["amethyst", "gold"] [];
-    crate::registry_keys::TRIM_PATTERN => "trim_pattern" ["coast", "sentry", "vex"] [];
-    crate::registry_keys::INSTRUMENT => "instrument" ["ponder_goat_horn"] [];
-    crate::registry_keys::JUKEBOX_SONG => "jukebox_song" ["pigstep", "cat"] [];
-    crate::registry_keys::PAINTING_VARIANT => "painting_variant" ["kebab"] [];
+    mcrs_minecraft_decorated_pot_pattern_key::registry_keys::DECORATED_POT_PATTERN => "decorated_pot_pattern" ["angler", "skull"] [];
+    mcrs_minecraft_item_component_key::registry_keys::TRIM_MATERIAL => "trim_material" ["amethyst", "gold"] [];
+    mcrs_minecraft_item_component_key::registry_keys::TRIM_PATTERN => "trim_pattern" ["coast", "sentry", "vex"] [];
+    mcrs_minecraft_item_component_key::registry_keys::INSTRUMENT => "instrument" ["ponder_goat_horn"] [];
+    mcrs_minecraft_item_component_key::registry_keys::JUKEBOX_SONG => "jukebox_song" ["pigstep", "cat"] [];
+    mcrs_minecraft_item_component_key::registry_keys::PAINTING_VARIANT => "painting_variant" ["kebab"] [];
 }
 
 fn build_sample_registries() -> SampleRegistries {

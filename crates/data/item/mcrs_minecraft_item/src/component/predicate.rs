@@ -1,15 +1,12 @@
 use std::fmt;
 
-use crate::JukeboxSong;
-use crate::TrimMaterial;
-use crate::TrimPattern;
-use crate::data_component_predicate_type_keys::DataComponentPredicateType;
-use crate::enchantment::Enchantment;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_block::block_keys::Block;
 pub use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
 use mcrs_minecraft_core::codec::unique_entries;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
+use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
@@ -315,7 +312,9 @@ impl<'de> Deserialize<'de> for ComponentPredicates<Named> {
                 let mut entries: Vec<ComponentPredicateEntry<Named>> = Vec::new();
                 while let Some(key) = map.next_key::<String>()? {
                     let entry = match DataComponentPredicateType::read(&key) {
-                        Some(kind) => ComponentPredicateEntry::Typed(map.next_value_seed(kind)?),
+                        Some(kind) => ComponentPredicateEntry::Typed(
+                            map.next_value_seed(ComponentPredicateSeed(kind))?,
+                        ),
                         None => match DataComponentType::read(&key) {
                             Some(kind) => {
                                 map.next_value::<UnitMap>()?;
@@ -355,6 +354,8 @@ impl<'de> Deserialize<'de> for UnitMap {
     }
 }
 
+pub struct ComponentPredicateSeed(pub DataComponentPredicateType);
+
 macro_rules! predicate_types {
     ($($variant:ident($ty:ty)),* $(,)?) => {
         #[derive(Clone, Debug, PartialEq, mcrs_minecraft_registries::Resolve)]
@@ -393,11 +394,11 @@ macro_rules! predicate_types {
             }
         }
 
-        impl<'de> DeserializeSeed<'de> for DataComponentPredicateType {
+        impl<'de> DeserializeSeed<'de> for ComponentPredicateSeed {
             type Value = ComponentPredicate<Named>;
 
             fn deserialize<D: Deserializer<'de>>(self, d: D) -> Result<Self::Value, D::Error> {
-                read_predicate::<Named, D>(self, d)
+                read_predicate::<Named, D>(self.0, d)
             }
         }
     };
@@ -685,9 +686,9 @@ pub struct AttributeModifierPredicate<M: Refs = Resolved> {
 #[serde(remote = "Self")]
 pub struct TrimPredicate<M: Refs = Resolved> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub material: Option<M::Set<TrimMaterial>>,
+    pub material: Option<M::Set<mcrs_minecraft_item_component_key::registry_keys::TrimMaterial>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pattern: Option<M::Set<TrimPattern>>,
+    pub pattern: Option<M::Set<mcrs_minecraft_item_component_key::registry_keys::TrimPattern>>,
 }
 
 #[registry_value]
@@ -695,7 +696,7 @@ pub struct TrimPredicate<M: Refs = Resolved> {
 #[serde(remote = "Self")]
 pub struct JukeboxPlayablePredicate<M: Refs = Resolved> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub song: Option<M::Set<JukeboxSong>>,
+    pub song: Option<M::Set<mcrs_minecraft_item_component_key::registry_keys::JukeboxSong>>,
 }
 
 empty_default! {
@@ -807,5 +808,9 @@ fn decode_predicate_wire(
     kind: DataComponentPredicateType,
     r: &mut &[u8],
 ) -> Result<ComponentPredicate<Named>> {
-    mcrs_minecraft_nbt::read_wire(r, |d| kind.deserialize(&mut *d).map_err(Error::other))
+    mcrs_minecraft_nbt::read_wire(r, |d| {
+        ComponentPredicateSeed(kind)
+            .deserialize(&mut *d)
+            .map_err(Error::other)
+    })
 }

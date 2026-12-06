@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::codec::Bounded;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
@@ -22,6 +22,10 @@ pub struct PaintingVariantValue<M: Refs = Resolved> {
     pub author: Option<Text<M::Nbt>>,
 }
 
+impl RegistryValue for PaintingVariantValue {
+    type Registry = mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue;
+}
+
 #[registry_value]
 #[derive(
     mcrs_minecraft_registries::FromWire,
@@ -35,7 +39,11 @@ pub struct PaintingVariantValue<M: Refs = Resolved> {
 )]
 #[serde(transparent)]
 pub struct PaintingVariant<M: Refs = Resolved>(
-    pub WireRef<M, PaintingVariantValue, PaintingVariantValue<M>>,
+    pub  WireRef<
+        M,
+        mcrs_minecraft_item_component_key::registry_keys::PaintingVariantValue,
+        PaintingVariantValue<M>,
+    >,
 );
 
 impl Encode for PaintingVariantValue<Wire> {

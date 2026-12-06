@@ -72,10 +72,20 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_block_predicate`: Block states, block predicates and block state providers as data packs write them
 - `mcrs_minecraft_block_transformer`: The block transformer registry value and its keys
 
+### decorated
+
+- `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value
+- `mcrs_minecraft_decorated_pot_pattern_key`: The keys of the decorated pot pattern registry
+
 ### dimension
 
 - `mcrs_minecraft_dimension`: The dimension and dimension type registry values
 - `mcrs_minecraft_dimension_environment`: Dimension types and the environment attribute layers of a dimension
+
+### enchantment
+
+- `mcrs_minecraft_enchantment`: The enchantment file, its cost and its level-based values
+- `mcrs_minecraft_enchantment_key`: The keys of the enchantment registries
 
 ### entity
 
@@ -95,9 +105,15 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_item`: Item definitions and the item table, data components, ComponentPatch, wire and hashed stack forms, and the ItemStack of an item id and a count
 - `mcrs_minecraft_item_component`: Every item component value type, the builtin value enum, the data component type enum, and the kind, count and typed patch of an item stack
+- `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
 - `mcrs_minecraft_item_stack`: The saved, wire and hashed forms of an item stack and of each item component
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack
+
+### recipe
+
+- `mcrs_minecraft_recipe`: The ingredient of a recipe
+- `mcrs_minecraft_recipe_key`: The keys of the recipe registries
 
 ### registries
 
@@ -136,8 +152,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes
-- `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value and its keys
-- `mcrs_minecraft_enchantment`: The enchantment file and the keys of the enchantment registries
 - `mcrs_minecraft_environment`: Environment attributes, timelines and world clocks
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
@@ -154,7 +168,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_potion`: The keys of the potion registry and of its tags, and the effects of each potion
 - `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates
 - `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
-- `mcrs_minecraft_recipe`: The ingredient and the keys of the recipe registries
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
 - `mcrs_minecraft_sound`: Sound events

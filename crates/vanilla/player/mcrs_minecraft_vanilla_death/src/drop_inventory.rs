@@ -3,7 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
-use mcrs_minecraft_enchantment::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
+use mcrs_minecraft_enchantment_key::enchantment_effect_component_type_keys::EnchantmentEffectComponentType;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_player::PlayerBody;

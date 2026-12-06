@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use std::fmt;
 
 use crate::component::consume::positive_float;
@@ -14,7 +14,7 @@ use mcrs_minecraft_registries::{
     Named, Namer, Refs, Resolve, ResolveError, Resolved, Resolver, dispatch, registry_value,
 };
 type ClickEvent<M> = mcrs_minecraft_text::ClickEvent<Template<M>>;
-use crate::dialog_action_type_keys::DialogActionType;
+use mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType;
 use serde::de::value::StrDeserializer;
 use serde::de::{Error as _, MapAccess, Visitor, value};
 use serde::ser::Error as _;
@@ -114,7 +114,7 @@ pub struct ItemBody<M: Refs = Resolved> {
 }
 
 #[registry_value]
-#[dispatch(registry = crate::dialog_body_type_keys::DialogBodyType)]
+#[dispatch(registry = mcrs_minecraft_item_component_key::dialog_body_type_keys::DialogBodyType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DialogBody<M: Refs = Resolved> {
     Item(ItemBody<M>),
@@ -307,7 +307,7 @@ impl<M: Refs> Validate for TextInput<M> {
 }
 
 #[registry_value]
-#[dispatch(registry = crate::input_control_type_keys::InputControlType)]
+#[dispatch(registry = mcrs_minecraft_item_component_key::input_control_type_keys::InputControlType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Input<M: Refs = Resolved> {
     Boolean(BooleanInput<M>),
@@ -356,7 +356,7 @@ impl<'de> Deserialize<'de> for CommandTemplate {
     }
 }
 
-#[dispatch(registry = crate::dialog_action_type_keys::DialogActionType, unsupported(OpenUrl, RunCommand, SuggestCommand, ShowDialog, ChangePage, CopyToClipboard, Custom))]
+#[dispatch(registry = mcrs_minecraft_item_component_key::dialog_action_type_keys::DialogActionType, unsupported(OpenUrl, RunCommand, SuggestCommand, ShowDialog, ChangePage, CopyToClipboard, Custom))]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum DynamicAction {
@@ -572,7 +572,7 @@ dialog_type!(ServerLinks {
 });
 
 dialog_type!(DialogList {
-    pub dialogs: M::Set<Dialog>,
+    pub dialogs: M::Set<mcrs_minecraft_item_component_key::registry_keys::Dialog>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_action: Option<ActionButton<M>>,
     #[serde(default, skip_serializing_if = "is_default")]
@@ -582,7 +582,7 @@ dialog_type!(DialogList {
 });
 
 #[registry_value]
-#[dispatch(registry = crate::dialog_type_keys::DialogType)]
+#[dispatch(registry = mcrs_minecraft_item_component_key::dialog_type_keys::DialogType)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum Dialog<M: Refs = Resolved> {
     Notice(Notice<M>),
@@ -592,7 +592,15 @@ pub enum Dialog<M: Refs = Resolved> {
     DialogList(DialogList<M>),
 }
 
-pub type DialogRef<M = Resolved> = mcrs_minecraft_registries::Ref<M, Dialog, Dialog<M>>;
+impl RegistryValue for Dialog {
+    type Registry = mcrs_minecraft_item_component_key::registry_keys::Dialog;
+}
+
+pub type DialogRef<M = Resolved> = mcrs_minecraft_registries::Ref<
+    M,
+    mcrs_minecraft_item_component_key::registry_keys::Dialog,
+    Dialog<M>,
+>;
 
 impl<M: Refs> mcrs_minecraft_text::TextTypes for Template<M> {
     type EntityKey = M::Id<mcrs_minecraft_entity_type_key::entity_type_keys::EntityType>;

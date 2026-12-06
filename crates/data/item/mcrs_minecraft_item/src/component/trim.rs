@@ -1,13 +1,15 @@
 use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
-use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
 use mcrs_minecraft_wire::{Decode, Encode};
 
-pub type TrimMaterialRef<M> = Ref<M, TrimMaterial, TrimMaterial<M>>;
+pub type TrimMaterialRef<M> =
+    Ref<M, mcrs_minecraft_item_component_key::registry_keys::TrimMaterial, TrimMaterial<M>>;
 
-pub type TrimPatternRef<M> = Ref<M, TrimPattern, TrimPattern<M>>;
+pub type TrimPatternRef<M> =
+    Ref<M, mcrs_minecraft_item_component_key::registry_keys::TrimPattern, TrimPattern<M>>;
 
 #[registry_value]
 #[derive(
@@ -23,6 +25,10 @@ pub type TrimPatternRef<M> = Ref<M, TrimPattern, TrimPattern<M>>;
 pub struct TrimMaterial<M: Refs = Resolved> {
     pub palette_id: ResourceLocationBuf,
     pub description: Text<M::Nbt>,
+}
+
+impl RegistryValue for TrimMaterial {
+    type Registry = mcrs_minecraft_item_component_key::registry_keys::TrimMaterial;
 }
 
 #[registry_value]
@@ -42,6 +48,10 @@ pub struct TrimPattern<M: Refs = Resolved> {
     pub description: Text<M::Nbt>,
     #[serde(default)]
     pub decal: bool,
+}
+
+impl RegistryValue for TrimPattern {
+    type Registry = mcrs_minecraft_item_component_key::registry_keys::TrimPattern;
 }
 
 #[registry_value]

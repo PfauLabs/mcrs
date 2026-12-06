@@ -11,13 +11,17 @@ pub const OWN_LISTS: &[&str] = &[
 ];
 
 pub const KEY_CRATES: &[&str] = &[
+    "mcrs_minecraft_decorated_pot_pattern_key",
+    "mcrs_minecraft_enchantment_key",
     "mcrs_minecraft_entity_data_key",
     "mcrs_minecraft_entity_type_key",
+    "mcrs_minecraft_item_component_key",
     "mcrs_minecraft_item_key",
     "mcrs_minecraft_loot",
     "mcrs_minecraft_map_decoration",
     "mcrs_minecraft_menu_key",
     "mcrs_minecraft_mob_effect_key",
+    "mcrs_minecraft_recipe_key",
 ];
 
 pub const OWNERS: &[Owner] = &[
@@ -41,32 +45,32 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:instrument",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::InstrumentValue"),
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("InstrumentValue"),
         constants: Constants::Tags,
     },
     Owner {
         registry: "minecraft:jukebox_song",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::JukeboxSong"),
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("JukeboxSong"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:painting_variant",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::PaintingVariantValue"),
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("PaintingVariantValue"),
         constants: Constants::Tags,
     },
     Owner {
         registry: "minecraft:trim_material",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::TrimMaterial"),
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("TrimMaterial"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:trim_pattern",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::TrimPattern"),
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("TrimPattern"),
         constants: Constants::None,
     },
     Owner {
@@ -89,14 +93,14 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:decorated_pot_pattern",
-        krate: "mcrs_minecraft_decorated_pot_pattern",
-        value: ValueType::Defined("crate::DecoratedPotPattern"),
+        krate: "mcrs_minecraft_decorated_pot_pattern_key",
+        value: ValueType::Marker("DecoratedPotPattern"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:dialog",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::dialog::Dialog"),
+        krate: "mcrs_minecraft_item_component_key",
+        value: ValueType::Marker("Dialog"),
         constants: Constants::None,
     },
     Owner {
@@ -107,8 +111,8 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:enchantment",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::enchantment::Enchantment"),
+        krate: "mcrs_minecraft_enchantment_key",
+        value: ValueType::Marker("Enchantment"),
         constants: Constants::None,
     },
     Owner {
@@ -473,7 +477,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:enchantment_provider_type",
-        krate: "mcrs_minecraft_enchantment",
+        krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Enum("EnchantmentProviderType"),
         constants: Constants::Keys,
     },
@@ -491,13 +495,13 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:dialog_action_type",
-        krate: "mcrs_minecraft_item",
+        krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Enum("DialogActionType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:consume_effect_type",
-        krate: "mcrs_minecraft_item",
+        krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Enum("ConsumeEffectType"),
         constants: Constants::Keys,
     },
@@ -509,25 +513,25 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:data_component_predicate_type",
-        krate: "mcrs_minecraft_item",
+        krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Enum("DataComponentPredicateType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:dialog_type",
-        krate: "mcrs_minecraft_item",
+        krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Enum("DialogType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:dialog_body_type",
-        krate: "mcrs_minecraft_item",
+        krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Enum("DialogBodyType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:input_control_type",
-        krate: "mcrs_minecraft_item",
+        krate: "mcrs_minecraft_item_component_key",
         value: ValueType::Enum("InputControlType"),
         constants: Constants::Keys,
     },
@@ -563,31 +567,31 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:enchantment_effect_component_type",
-        krate: "mcrs_minecraft_enchantment",
+        krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Enum("EnchantmentEffectComponentType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:enchantment_entity_effect_type",
-        krate: "mcrs_minecraft_enchantment",
+        krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Enum("EnchantmentEntityEffectType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:enchantment_level_based_value_type",
-        krate: "mcrs_minecraft_enchantment",
+        krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Enum("EnchantmentLevelBasedValueType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:enchantment_location_based_effect_type",
-        krate: "mcrs_minecraft_enchantment",
+        krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Enum("EnchantmentLocationBasedEffectType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:enchantment_value_effect_type",
-        krate: "mcrs_minecraft_enchantment",
+        krate: "mcrs_minecraft_enchantment_key",
         value: ValueType::Enum("EnchantmentValueEffectType"),
         constants: Constants::Keys,
     },
@@ -611,13 +615,13 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:recipe_display",
-        krate: "mcrs_minecraft_recipe",
+        krate: "mcrs_minecraft_recipe_key",
         value: ValueType::Enum("RecipeDisplayType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:slot_display",
-        krate: "mcrs_minecraft_recipe",
+        krate: "mcrs_minecraft_recipe_key",
         value: ValueType::Enum("SlotDisplayType"),
         constants: Constants::Keys,
     },
@@ -695,19 +699,19 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:recipe",
-        krate: "mcrs_minecraft_item",
-        value: ValueType::Defined("crate::recipe::Recipe"),
+        krate: "mcrs_minecraft_recipe_key",
+        value: ValueType::Marker("Recipe"),
         constants: Constants::None,
     },
     Owner {
         registry: "minecraft:recipe_serializer",
-        krate: "mcrs_minecraft_recipe",
+        krate: "mcrs_minecraft_recipe_key",
         value: ValueType::Enum("RecipeSerializer"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:recipe_book_category",
-        krate: "mcrs_minecraft_recipe",
+        krate: "mcrs_minecraft_recipe_key",
         value: ValueType::Enum("RecipeBookCategory"),
         constants: Constants::Keys,
     },

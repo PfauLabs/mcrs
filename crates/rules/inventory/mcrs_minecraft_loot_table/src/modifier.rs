@@ -1,7 +1,7 @@
 use core::num::NonZeroU8;
 
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
-use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_component::{
     Damage, EnchantmentId, EnchantmentLevel, Enchantments, Kind, MaxDamage, Unbreakable,
 };

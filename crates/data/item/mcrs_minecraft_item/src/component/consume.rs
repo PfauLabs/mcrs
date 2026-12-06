@@ -5,7 +5,7 @@ use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::component::common::{ItemUseAnimation, MobEffectInstance};
-use crate::consume_effect_type_keys::ConsumeEffectType;
+use mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_registries::{decode_registry_id, encode_registry_id};
 use mcrs_minecraft_sound::Sound;
@@ -55,7 +55,7 @@ float_default! {
 
 #[registry_value]
 #[derive(mcrs_minecraft_registries::FromWire)]
-#[dispatch(registry = crate::consume_effect_type_keys::ConsumeEffectType, key_last)]
+#[dispatch(registry = mcrs_minecraft_item_component_key::consume_effect_type_keys::ConsumeEffectType, key_last)]
 #[derive(Clone, Debug, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum ConsumeEffect<M: Refs = Resolved> {

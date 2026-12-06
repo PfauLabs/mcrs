@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_enchantment"
-description = "The enchantment file and the keys of the enchantment registries"
+description = "The enchantment file, its cost and its level-based values"
 version.workspace = true
 edition.workspace = true
 
@@ -18,3 +18,4 @@ mcrs_minecraft_item_key.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_numeric.workspace = true
 serde = { workspace = true, features = ["derive"] }
+mcrs_minecraft_enchantment_key.workspace = true

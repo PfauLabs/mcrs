@@ -1,5 +1,5 @@
 use crate::component::registry_ref::registry_key_component;
-use mcrs_minecraft_decorated_pot_pattern::DecoratedPotPattern;
+use mcrs_minecraft_decorated_pot_pattern_key::registry_keys::DecoratedPotPattern;
 use mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType;
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 

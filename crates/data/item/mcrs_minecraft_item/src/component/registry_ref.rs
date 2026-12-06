@@ -1,12 +1,12 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use crate::enchantment::Enchantment;
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_block::block_keys::Block;
 use mcrs_minecraft_block_transformer::BlockTransformer;
 use mcrs_minecraft_core::codec::{Bounded, NonNegativeInt, Validate, int_value};
 use mcrs_minecraft_core::validated;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item_key::item_keys::Item;

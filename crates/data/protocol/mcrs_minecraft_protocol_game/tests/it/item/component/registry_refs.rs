@@ -8,7 +8,7 @@ use mcrs_minecraft_nbt::compound::NbtCompound;
 use mcrs_minecraft_nbt::tag::NbtTag;
 use mcrs_minecraft_protocol_game::item::{ItemComponentValue, hash_ops};
 
-use mcrs_minecraft_item::enchantment::Enchantment;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 
 use crate::item::harness::{
     entry, from_nbt, hex, json_value, lookup, named, nbt_tree, persistent_json, resolved,

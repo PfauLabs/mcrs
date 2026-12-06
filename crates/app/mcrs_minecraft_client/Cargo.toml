@@ -162,6 +162,7 @@ mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_physics.workspace = true
 nv-flip = "0.1.2"
 image = { version = "0.25", default-features = false, features = ["png"] }
+mcrs_minecraft_item_component_key.workspace = true
 
 [build-dependencies]
 flate2.workspace = true

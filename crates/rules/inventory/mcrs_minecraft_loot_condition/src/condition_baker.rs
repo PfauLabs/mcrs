@@ -3,8 +3,8 @@ use std::vec;
 
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
-use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_predicate::{

@@ -1,4 +1,4 @@
-mcrs_minecraft_registries::static_registry! {
+mcrs_minecraft_static_registry::static_registry! {
     pub enum EnchantmentEffectComponentType;
     DamageProtection = "minecraft:damage_protection",
     DamageImmunity = "minecraft:damage_immunity",

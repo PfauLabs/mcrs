@@ -2,25 +2,6 @@ pub mod component;
 mod component_value_seed;
 pub mod definition;
 pub mod dialog;
-pub mod enchantment;
-#[rustfmt::skip]
-pub mod consume_effect_type_keys;
-#[rustfmt::skip]
-pub mod data_component_predicate_type_keys;
-#[rustfmt::skip]
-pub mod dialog_action_type_keys;
-#[rustfmt::skip]
-pub mod dialog_body_type_keys;
-#[rustfmt::skip]
-pub mod dialog_type_keys;
-#[rustfmt::skip]
-pub mod input_control_type_keys;
-#[rustfmt::skip]
-pub mod instrument_tag_keys;
-#[rustfmt::skip]
-pub mod painting_variant_tag_keys;
-#[rustfmt::skip]
-pub mod registry_keys;
 #[cfg(any(test, feature = "test-support"))]
 #[doc(hidden)]
 #[expect(
@@ -35,7 +16,6 @@ mod item_hover_map;
 pub mod kind;
 mod map_only;
 pub mod patch;
-pub mod recipe;
 pub mod stack;
 mod unit_map;
 mod wire;

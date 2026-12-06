@@ -1,9 +1,9 @@
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
+use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_item::component::common::EquipmentSlotGroup;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_component::{AttributeId, EnchantmentId, Kind, SlotGroup};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_loot::registry_keys::NamedItemModifier;

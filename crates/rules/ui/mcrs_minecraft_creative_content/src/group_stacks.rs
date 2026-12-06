@@ -5,10 +5,10 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_creative_report::Group;
 use mcrs_minecraft_enchantment::file::EnchantmentFile;
-use mcrs_minecraft_item::InstrumentValue;
 use mcrs_minecraft_item::PaintingVariantValue;
-use mcrs_minecraft_item::instrument_tag_keys;
-use mcrs_minecraft_item::painting_variant_tag_keys;
+use mcrs_minecraft_item_component_key::instrument_tag_keys;
+use mcrs_minecraft_item_component_key::painting_variant_tag_keys;
+use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::read_saved;
@@ -80,7 +80,7 @@ impl<L: NameLookup> GroupStacks<'_, L> {
         let Some(registry) = registries.registry::<PaintingVariantValue>() else {
             return;
         };
-        let Some(tags) = registries.tags::<PaintingVariantValue>() else {
+        let Some(tags) = registries.tags::<registry_keys::PaintingVariantValue>() else {
             return;
         };
         let Some(placeable) = tags.id(painting_variant_tag_keys::PLACEABLE) else {
@@ -105,10 +105,10 @@ impl<L: NameLookup> GroupStacks<'_, L> {
     }
 
     fn goat_horns(&mut self, registries: &Registries) {
-        let Some(entries) = registries.entries::<InstrumentValue>() else {
+        let Some(entries) = registries.entries::<registry_keys::InstrumentValue>() else {
             return;
         };
-        let Some(tags) = registries.tags::<InstrumentValue>() else {
+        let Some(tags) = registries.tags::<registry_keys::InstrumentValue>() else {
             return;
         };
         let Some(goat_horns) = tags.id(instrument_tag_keys::GOAT_HORNS) else {

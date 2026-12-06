@@ -4642,6 +4642,7 @@ dependencies = [
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_entity",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
@@ -5179,6 +5180,7 @@ dependencies = [
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_nbt",
@@ -5228,9 +5230,18 @@ dependencies = [
 name = "mcrs_minecraft_decorated_pot_pattern"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_decorated_pot_pattern_key",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "serde",
+]
+
+[[package]]
+name = "mcrs_minecraft_decorated_pot_pattern_key"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -5268,6 +5279,7 @@ dependencies = [
 name = "mcrs_minecraft_enchantment"
 version = "0.5.8"
 dependencies = [
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_nbt",
@@ -5275,6 +5287,14 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "serde",
+]
+
+[[package]]
+name = "mcrs_minecraft_enchantment_key"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -6491,12 +6511,14 @@ dependencies = [
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_block_transformer",
  "mcrs_minecraft_core",
- "mcrs_minecraft_decorated_pot_pattern",
+ "mcrs_minecraft_decorated_pot_pattern_key",
  "mcrs_minecraft_dimension",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_loot",
  "mcrs_minecraft_map_decoration",
@@ -6504,6 +6526,7 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_potion",
  "mcrs_minecraft_profile",
+ "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_snbt",
@@ -6533,6 +6556,14 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_trim",
  "mcrs_voxel",
+]
+
+[[package]]
+name = "mcrs_minecraft_item_component_key"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -6712,6 +6743,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_enchantment",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
@@ -6747,6 +6779,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_dimension",
  "mcrs_minecraft_enchantment",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_registries",
@@ -6925,6 +6958,7 @@ dependencies = [
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
@@ -7131,6 +7165,7 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "mcrs_minecraft_enchantment",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_world",
@@ -7286,6 +7321,7 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_entity_data_key",
@@ -7295,6 +7331,7 @@ dependencies = [
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_menu_key",
@@ -7304,6 +7341,7 @@ dependencies = [
  "mcrs_minecraft_profile",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_recipe",
+ "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_registry_catalog",
  "mcrs_minecraft_resource",
@@ -7335,10 +7373,19 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_key",
+ "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_wire",
  "serde",
+]
+
+[[package]]
+name = "mcrs_minecraft_recipe_key"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_static_registry",
 ]
 
 [[package]]
@@ -7406,13 +7453,13 @@ dependencies = [
  "mcrs_minecraft_block_predicate",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_dimension",
- "mcrs_minecraft_enchantment",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_entity_data_key",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment",
  "mcrs_minecraft_game_rule",
- "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_loot",
@@ -7422,7 +7469,7 @@ dependencies = [
  "mcrs_minecraft_particle",
  "mcrs_minecraft_potion",
  "mcrs_minecraft_predicate",
- "mcrs_minecraft_recipe",
+ "mcrs_minecraft_recipe_key",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_sound",
  "mcrs_minecraft_value_provider",
@@ -7989,6 +8036,7 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_enchantment",
+ "mcrs_minecraft_enchantment_key",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",

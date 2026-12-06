@@ -19,6 +19,7 @@ use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClocks};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::{Items, JukeboxPlayable, JukeboxSong};
+use mcrs_minecraft_item_component_key::registry_keys;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::event;
 use mcrs_minecraft_protocol::Encode;
@@ -51,7 +52,7 @@ fn reversed(registry: &'static str) -> impl FnOnce(&mut Received) {
     }
 }
 
-fn disc_song(items: &Items) -> Id<JukeboxSong> {
+fn disc_song(items: &Items) -> Id<registry_keys::JukeboxSong> {
     let disc = items
         .id_of("minecraft:music_disc_13")
         .expect("the item corpus holds the first music disc");

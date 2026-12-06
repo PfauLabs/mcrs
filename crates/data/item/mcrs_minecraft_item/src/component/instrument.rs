@@ -1,5 +1,6 @@
 use mcrs_minecraft_core::codec::{self, NonNegativeInt, is_default};
 use mcrs_minecraft_registries::{Ref, Refs, Resolved, registry_value};
+use mcrs_minecraft_resource::RegistryValue;
 use serde::{Deserialize, Serialize};
 
 use crate::Text;
@@ -24,29 +25,8 @@ pub struct InstrumentValue<M: Refs = Resolved> {
     pub description: Text<M::Nbt>,
 }
 
-#[registry_value]
-#[derive(
-    mcrs_minecraft_registries::FromWire,
-    Clone,
-    Debug,
-    PartialEq,
-    Serialize,
-    Deserialize,
-    Encode,
-    Decode,
-)]
-#[serde(transparent)]
-pub struct Instrument<M: Refs = Resolved>(pub Ref<M, InstrumentValue, InstrumentValue<M>>);
-
-#[registry_value]
-#[derive(mcrs_minecraft_registries::FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct JukeboxSong<M: Refs = Resolved> {
-    pub sound_event: Sound<M>,
-    pub description: Text<M::Nbt>,
-    #[serde(deserialize_with = "positive_float")]
-    pub length_in_seconds: f32,
-    pub comparator_output: codec::Bounded<0, 15>,
+impl RegistryValue for InstrumentValue {
+    type Registry = mcrs_minecraft_item_component_key::registry_keys::InstrumentValue;
 }
 
 #[registry_value]
@@ -61,7 +41,44 @@ pub struct JukeboxSong<M: Refs = Resolved> {
     Decode,
 )]
 #[serde(transparent)]
-pub struct JukeboxPlayable<M: Refs = Resolved>(pub WireRef<M, JukeboxSong, JukeboxSong<M>>);
+pub struct Instrument<M: Refs = Resolved>(
+    pub  Ref<
+        M,
+        mcrs_minecraft_item_component_key::registry_keys::InstrumentValue,
+        InstrumentValue<M>,
+    >,
+);
+
+#[registry_value]
+#[derive(mcrs_minecraft_registries::FromWire, Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JukeboxSong<M: Refs = Resolved> {
+    pub sound_event: Sound<M>,
+    pub description: Text<M::Nbt>,
+    #[serde(deserialize_with = "positive_float")]
+    pub length_in_seconds: f32,
+    pub comparator_output: codec::Bounded<0, 15>,
+}
+
+impl RegistryValue for JukeboxSong {
+    type Registry = mcrs_minecraft_item_component_key::registry_keys::JukeboxSong;
+}
+
+#[registry_value]
+#[derive(
+    mcrs_minecraft_registries::FromWire,
+    Clone,
+    Debug,
+    PartialEq,
+    Serialize,
+    Deserialize,
+    Encode,
+    Decode,
+)]
+#[serde(transparent)]
+pub struct JukeboxPlayable<M: Refs = Resolved>(
+    pub WireRef<M, mcrs_minecraft_item_component_key::registry_keys::JukeboxSong, JukeboxSong<M>>,
+);
 
 impl Encode for InstrumentValue<Wire> {
     fn encode(&self, mut w: impl Write) -> Result<()> {

@@ -1,5 +1,13 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
 
+pub enum Recipe {}
+
+pub const RECIPE: RegistryKey<crate::registry_keys::Recipe> =
+    <crate::registry_keys::Recipe as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::Recipe {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:recipe"));
+}
+
 pub const RECIPE_BOOK_CATEGORY: RegistryKey<crate::recipe_book_category_keys::RecipeBookCategory> =
     <crate::recipe_book_category_keys::RecipeBookCategory as Registered>::REGISTRY;
 impl Registered for crate::recipe_book_category_keys::RecipeBookCategory {

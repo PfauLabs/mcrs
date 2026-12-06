@@ -1,8 +1,7 @@
-mcrs_minecraft_registries::static_registry! {
-    pub enum EnchantmentLocationBasedEffectType;
+mcrs_minecraft_static_registry::static_registry! {
+    pub enum EnchantmentEntityEffectType;
     AllOf = "minecraft:all_of",
     ApplyMobEffect = "minecraft:apply_mob_effect",
-    Attribute = "minecraft:attribute",
     ChangeItemDamage = "minecraft:change_item_damage",
     DamageEntity = "minecraft:damage_entity",
     Explode = "minecraft:explode",

@@ -1,5 +1,13 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
 
+pub enum Enchantment {}
+
+pub const ENCHANTMENT: RegistryKey<crate::registry_keys::Enchantment> =
+    <crate::registry_keys::Enchantment as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::Enchantment {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:enchantment"));
+}
+
 pub const ENCHANTMENT_EFFECT_COMPONENT_TYPE: RegistryKey<crate::enchantment_effect_component_type_keys::EnchantmentEffectComponentType> = <crate::enchantment_effect_component_type_keys::EnchantmentEffectComponentType as Registered>::REGISTRY;
 impl Registered for crate::enchantment_effect_component_type_keys::EnchantmentEffectComponentType {
     const REGISTRY: RegistryKey<Self> =
