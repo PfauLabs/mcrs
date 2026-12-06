@@ -1,7 +1,6 @@
 shallow-module mcrs_minecraft_chunk
 shallow-module mcrs_minecraft_core
 shallow-module mcrs_minecraft_gui_primitives
-shallow-module mcrs_minecraft_gui_scene
 shallow-module mcrs_minecraft_menu_geometry
 shallow-module mcrs_minecraft_resource
 wide-directory crates/app/mcrs_minecraft_client/src/
