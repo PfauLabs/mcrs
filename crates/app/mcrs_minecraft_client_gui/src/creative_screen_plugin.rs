@@ -37,7 +37,6 @@ use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
-use mcrs_minecraft_gui_scene::spawn_layer;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CreativeContentSystems;
@@ -111,8 +110,8 @@ impl Plugin for CreativeScreenPlugin {
                             .or_else(resource_changed::<CreativeTextTooltip>)
                             .or_else(slot_view_changed()),
                     ),
-            )
-            .add_systems(Startup, spawn_layer::<CreativeLayer>);
+            );
+        app.world_mut().spawn(CreativeLayer);
     }
 }
 

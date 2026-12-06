@@ -10,12 +10,12 @@ use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 
 use mcrs_minecraft_gui_scene::GuiBand;
+use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
-use mcrs_minecraft_gui_scene::{GuiLayer, spawn_layer};
 
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use crate::level_loading_screen::LevelLoadingScreen;
@@ -34,37 +34,37 @@ pub struct HealthHudPlugin;
 
 impl Plugin for HealthHudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_layer::<HealthLayer>)
-            .add_systems(
-                PostUpdate,
-                draw_health_hud
-                    .run_if(
-                        layer_stale::<HealthLayer>()
-                            .or_else(any_match_filter::<Added<LevelLoadingScreen>>)
-                            .or_else(any_component_removed::<LevelLoadingScreen>)
-                            .or_else(resource_exists_and_changed::<HudVisibility>)
-                            .or_else(resource_changed::<GuiTick>.and_then(hearts_shaking))
-                            .or_else(
-                                any_match_filter::<(
-                                    With<Player>,
-                                    Or<(
-                                        Changed<PlayerGameMode>,
-                                        Changed<Vitals>,
-                                        Changed<FoodLevel>,
-                                        Changed<AttributeInstances>,
-                                        Changed<HardcoreMode>,
-                                    )>,
+        app.world_mut().spawn(HealthLayer);
+        app.add_systems(
+            PostUpdate,
+            draw_health_hud
+                .run_if(
+                    layer_stale::<HealthLayer>()
+                        .or_else(any_match_filter::<Added<LevelLoadingScreen>>)
+                        .or_else(any_component_removed::<LevelLoadingScreen>)
+                        .or_else(resource_exists_and_changed::<HudVisibility>)
+                        .or_else(resource_changed::<GuiTick>.and_then(hearts_shaking))
+                        .or_else(
+                            any_match_filter::<(
+                                With<Player>,
+                                Or<(
+                                    Changed<PlayerGameMode>,
+                                    Changed<Vitals>,
+                                    Changed<FoodLevel>,
+                                    Changed<AttributeInstances>,
+                                    Changed<HardcoreMode>,
                                 )>,
-                            )
-                            .or_else(any_component_removed::<Player>)
-                            .or_else(any_component_removed::<PlayerGameMode>)
-                            .or_else(any_component_removed::<Vitals>)
-                            .or_else(any_component_removed::<FoodLevel>)
-                            .or_else(any_component_removed::<AttributeInstances>)
-                            .or_else(any_component_removed::<HardcoreMode>),
-                    )
-                    .in_set(GuiPhase::Draw),
-            );
+                            )>,
+                        )
+                        .or_else(any_component_removed::<Player>)
+                        .or_else(any_component_removed::<PlayerGameMode>)
+                        .or_else(any_component_removed::<Vitals>)
+                        .or_else(any_component_removed::<FoodLevel>)
+                        .or_else(any_component_removed::<AttributeInstances>)
+                        .or_else(any_component_removed::<HardcoreMode>),
+                )
+                .in_set(GuiPhase::Draw),
+        );
     }
 }
 

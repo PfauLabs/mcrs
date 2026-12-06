@@ -15,14 +15,13 @@ use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::build_icon_meshes;
 use mcrs_minecraft_gui_primitives::{TooltipLayer, draw_tooltip};
 use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_gui_scene::GuiFade;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
-use mcrs_minecraft_gui_scene::spawn_layer;
 use mcrs_minecraft_gui_scene::{gui_frame_changed, layer_stale};
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::BackdropInset;
+use mcrs_minecraft_gui_screen::GuiFade;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_gui_screen::WorldShown;
@@ -34,13 +33,13 @@ pub struct GuiRenderPlugin;
 
 impl Plugin for GuiRenderPlugin {
     fn build(&self, app: &mut App) {
+        app.world_mut().spawn(TooltipLayer);
         app.init_resource::<GuiBatch>()
             .init_resource::<BatchGlint>()
             .init_resource::<GuiGlint>()
             .init_resource::<GlyphCache>()
             .add_plugins(ExtractResourcePlugin::<GuiImages, GuiRenderPlugin>::default())
             .add_plugins(ExtractResourcePlugin::<GuiGlint>::default())
-            .add_systems(Startup, spawn_layer::<TooltipLayer>)
             .add_systems(
                 Update,
                 build_icon_meshes.run_if(resource_exists_and_changed::<ItemModels>),

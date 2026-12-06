@@ -11,10 +11,6 @@ pub fn gui_frame_changed() -> impl SystemCondition<()> {
         .or_else(resource_exists_and_changed::<Font>)
 }
 
-pub fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {
-    any_match_filter::<Changed<C>>.or_else(any_component_removed::<C>)
-}
-
 pub fn layer_stale<Kind: Component>() -> impl SystemCondition<()> {
     any_match_filter::<Added<Kind>>
         .or_else(gui_frame_changed())

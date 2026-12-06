@@ -83,7 +83,3 @@ impl GuiLayer {
         self.redraw_at_ms.is_some_and(|at| at <= now_ms)
     }
 }
-
-pub fn spawn_layer<Kind: Component + Default>(mut commands: Commands) {
-    commands.spawn(Kind::default());
-}

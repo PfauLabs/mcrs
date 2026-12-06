@@ -22,13 +22,13 @@ use mcrs_voxel::{BlockPos, BlockStateId};
 
 use mcrs_minecraft_gui_scene::DebugOverlay;
 use mcrs_minecraft_gui_scene::GuiBand;
+use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::inverted_sprite;
 use mcrs_minecraft_gui_scene::layer_stale;
-use mcrs_minecraft_gui_scene::{GuiLayer, spawn_layer};
 
 use crate::aim::Aim;
 use crate::attack_indicator::{
@@ -48,9 +48,9 @@ pub struct CrosshairPlugin;
 
 impl Plugin for CrosshairPlugin {
     fn build(&self, app: &mut App) {
+        app.world_mut().spawn(CrosshairLayer);
         app.init_resource::<CrosshairAim>()
             .init_resource::<SpectatorBlocks>()
-            .add_systems(Startup, spawn_layer::<CrosshairLayer>)
             .add_systems(
                 PostUpdate,
                 (

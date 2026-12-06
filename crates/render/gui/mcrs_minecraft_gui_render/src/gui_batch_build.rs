@@ -10,12 +10,12 @@ use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_primitives::ItemIcons;
 use mcrs_minecraft_gui_primitives::{CountLabel, Decorated, decorations};
 use mcrs_minecraft_gui_scene::GuiBand;
-use mcrs_minecraft_gui_scene::GuiFade;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::SceneIcon;
 use mcrs_minecraft_gui_scene::WHITE;
+use mcrs_minecraft_gui_screen::GuiFade;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, IconMeshes, ItemIcon, Overlays};
 use mcrs_minecraft_model::atlas::rgba;
@@ -169,6 +169,33 @@ fn screen_depth(
     }
 }
 
+fn apply_fade(fade: GuiFade, quad: &mut GuiQuad) {
+    if fade.alpha() >= 255 {
+        return;
+    }
+    let alpha = fade.alpha();
+    let scale = |color: &mut u32| {
+        let faded = (*color >> 24) * alpha / 255;
+        *color = (*color & 0x00FF_FFFF) | (faded << 24);
+    };
+    match quad {
+        GuiQuad::Sprite { color, .. }
+        | GuiQuad::Fill { color, .. }
+        | GuiQuad::Texels { color, .. }
+        | GuiQuad::Glyph { color, .. } => scale(color),
+        GuiQuad::FillGradient { top, bottom, .. } => {
+            scale(top);
+            scale(bottom);
+        }
+        GuiQuad::Icon { .. }
+        | GuiQuad::Figure { .. }
+        | GuiQuad::Highlight { .. }
+        | GuiQuad::InvertedSprite { .. }
+        | GuiQuad::Clip { .. }
+        | GuiQuad::EndClip => {}
+    }
+}
+
 struct BatchEmitter<'a> {
     batch: &'a mut GuiBatch,
     clips: &'a mut Vec<IRect>,
@@ -188,7 +215,7 @@ impl BatchEmitter<'_> {
     }
 
     fn emit(&mut self, mut quad: GuiQuad, icon: Option<&SceneIcon>) {
-        self.fade.apply(&mut quad);
+        apply_fade(self.fade, &mut quad);
         let vertices = &mut self.batch.vertices;
         match quad {
             GuiQuad::Icon { origin, .. } => {

@@ -46,3 +46,7 @@ pub(crate) fn slot_view_changed() -> impl SystemCondition<()> {
         .or_else(on_message::<SlotChanged>)
         .or_else(item_icons_changed())
 }
+
+pub(crate) fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {
+    any_match_filter::<Changed<C>>.or_else(any_component_removed::<C>)
+}

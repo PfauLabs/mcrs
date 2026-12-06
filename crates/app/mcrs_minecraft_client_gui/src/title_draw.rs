@@ -12,13 +12,13 @@ use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
 use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_scene::GuiBand;
-use mcrs_minecraft_gui_scene::GuiFade;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::gui_clock;
+use mcrs_minecraft_gui_screen::GuiFade;
 use mcrs_minecraft_gui_screen::TopScreen;
 
 const MINCERAFT_ONE_IN: u64 = 10_000;

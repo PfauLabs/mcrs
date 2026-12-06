@@ -12,16 +12,17 @@ use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
+use crate::draw_gate::changed_or_removed;
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use crate::menu_stacks::MenuStacks;
 use mcrs_minecraft_gui_primitives::ItemIcons;
 use mcrs_minecraft_gui_primitives::SlotIcon;
 use mcrs_minecraft_gui_scene::GuiBand;
+use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_scene::layer_stale;
 use mcrs_minecraft_gui_scene::sprite;
-use mcrs_minecraft_gui_scene::{GuiLayer, spawn_layer};
-use mcrs_minecraft_gui_scene::{changed_or_removed, layer_stale};
 
 pub fn hotbar(
     layer: &mut GuiLayer,
@@ -105,23 +106,23 @@ pub struct HotbarPlugin;
 
 impl Plugin for HotbarPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_layer::<HotbarLayer>)
-            .add_systems(
-                PostUpdate,
-                hotbar_draw
-                    .run_if(
-                        layer_stale::<HotbarLayer>()
-                            .or_else(resource_exists_and_changed::<HudVisibility>)
-                            .or_else(changed_or_removed::<PlayerHolders>())
-                            .or_else(changed_or_removed::<Menus>())
-                            .or_else(changed_or_removed::<Selected>())
-                            .or_else(changed_or_removed::<PlayerGameMode>())
-                            .or_else(changed_or_removed::<MenuLayout>())
-                            .or_else(changed_or_removed::<MenuParts>())
-                            .or_else(changed_or_removed::<Slots>())
-                            .or_else(changed_or_removed::<SlotIcon>()),
-                    )
-                    .in_set(GuiPhase::Draw),
-            );
+        app.world_mut().spawn(HotbarLayer);
+        app.add_systems(
+            PostUpdate,
+            hotbar_draw
+                .run_if(
+                    layer_stale::<HotbarLayer>()
+                        .or_else(resource_exists_and_changed::<HudVisibility>)
+                        .or_else(changed_or_removed::<PlayerHolders>())
+                        .or_else(changed_or_removed::<Menus>())
+                        .or_else(changed_or_removed::<Selected>())
+                        .or_else(changed_or_removed::<PlayerGameMode>())
+                        .or_else(changed_or_removed::<MenuLayout>())
+                        .or_else(changed_or_removed::<MenuParts>())
+                        .or_else(changed_or_removed::<Slots>())
+                        .or_else(changed_or_removed::<SlotIcon>()),
+                )
+                .in_set(GuiPhase::Draw),
+        );
     }
 }

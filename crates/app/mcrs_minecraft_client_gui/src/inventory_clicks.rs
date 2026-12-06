@@ -33,7 +33,6 @@ use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
-use mcrs_minecraft_gui_scene::spawn_layer;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
@@ -99,8 +98,8 @@ impl Plugin for InventoryClicksPlugin {
                                 .or_else(any_component_removed::<MenuTitle>),
                         ),
                 ),
-            )
-            .add_systems(Startup, spawn_layer::<ContainerLayer>);
+            );
+        app.world_mut().spawn(ContainerLayer);
     }
 }
 

@@ -21,6 +21,7 @@ use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_primitives::{draw_centered_text, draw_tinted_text};
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiConfig;
+use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiQuad;
@@ -29,7 +30,6 @@ use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_scene::layer_stale;
-use mcrs_minecraft_gui_scene::{GuiLayer, spawn_layer};
 
 const INPUT_FILL: u32 = 0x8000_0000;
 const INPUT_TEXT: u32 = 0xFFE0_E0E0;
@@ -389,22 +389,22 @@ pub struct ChatDrawPlugin;
 
 impl Plugin for ChatDrawPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_layer::<ChatLayer>)
-            .add_systems(
-                PostUpdate,
-                draw.in_set(GuiPhase::Draw).run_if(
-                    layer_stale::<ChatLayer>()
-                        .or_else(resource_changed::<Chat>)
-                        .or_else(resource_changed::<crate::chat_input::ChatLines>)
-                        .or_else(any_match_filter::<Changed<ChatScreen>>)
-                        .or_else(any_component_removed::<ChatScreen>)
-                        .or_else(resource_changed::<GuiPointer>)
-                        .or_else(resource_changed::<GuiConfig>)
-                        .or_else(resource_exists_and_changed::<ClientLanguage>)
-                        .or_else(resource_exists_and_changed::<HudVisibility>)
-                        .or_else(chat_fading),
-                ),
-            );
+        app.world_mut().spawn(ChatLayer);
+        app.add_systems(
+            PostUpdate,
+            draw.in_set(GuiPhase::Draw).run_if(
+                layer_stale::<ChatLayer>()
+                    .or_else(resource_changed::<Chat>)
+                    .or_else(resource_changed::<crate::chat_input::ChatLines>)
+                    .or_else(any_match_filter::<Changed<ChatScreen>>)
+                    .or_else(any_component_removed::<ChatScreen>)
+                    .or_else(resource_changed::<GuiPointer>)
+                    .or_else(resource_changed::<GuiConfig>)
+                    .or_else(resource_exists_and_changed::<ClientLanguage>)
+                    .or_else(resource_exists_and_changed::<HudVisibility>)
+                    .or_else(chat_fading),
+            ),
+        );
     }
 }
 

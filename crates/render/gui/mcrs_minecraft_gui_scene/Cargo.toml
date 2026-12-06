@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_gui_scene"
-description = "The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the fade, the draw gates and the F3 chord state"
+description = "The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the draw gates and the F3 chord state"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

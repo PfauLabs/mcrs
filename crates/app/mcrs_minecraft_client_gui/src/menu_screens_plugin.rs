@@ -53,7 +53,7 @@ impl Plugin for MenuScreensPlugin {
             .init_resource::<WorldList>()
             .init_resource::<WorldTypes>()
             .init_resource::<NewWorldForm>()
-            .init_resource::<mcrs_minecraft_gui_scene::GuiFade>()
+            .init_resource::<mcrs_minecraft_gui_screen::GuiFade>()
             .init_resource::<DisconnectReason>()
             .add_message::<OpenLocalWorld>()
             .add_message::<LocalServerStopped>()
