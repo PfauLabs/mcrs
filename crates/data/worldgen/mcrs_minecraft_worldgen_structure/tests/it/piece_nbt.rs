@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_core::{BoundingBox, Rotation};
+use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_nbt::deserializer::Deserializer as NbtDeserializer;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -27,7 +27,7 @@ use mcrs_minecraft_worldgen_structure::piece::{
 };
 use mcrs_minecraft_worldgen_structure::piece_nbt::{PieceContext, PieceSeed};
 use mcrs_minecraft_worldgen_structure::{MineshaftType, Structure, TerrainAdaptation};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 use serde::de::DeserializeSeed;
 
 fn frozen(liquid_settings: LiquidSettings) -> FrozenStructures {
@@ -232,7 +232,10 @@ fn cases() -> Vec<Case> {
             child_count: Some(4),
             ..case(
                 Piece::BuriedTreasure(BuriedTreasurePiece {
-                    bounds: PieceBox::new(BoundingBox::point(BlockPos::new(-23, 90, 41))),
+                    bounds: PieceBox::new(BoundingBox::from_corners(
+                        BlockPos::new(-23, 90, 41),
+                        BlockPos::new(-23, 90, 41),
+                    )),
                 }),
                 &[
                     ("id", Str("minecraft:btp")),
@@ -585,7 +588,10 @@ fn the_monument_building_round_trips_with_its_room_graph() {
                 room: 0,
                 main_design: 2,
             },
-            bounds: PieceBox::new(BoundingBox::point(BlockPos::new(-20, 39, -7))),
+            bounds: PieceBox::new(BoundingBox::from_corners(
+                BlockPos::new(-20, 39, -7),
+                BlockPos::new(-20, 39, -7),
+            )),
         }],
     });
     let tag = to_nbt_compound(&context.nbt(&piece)).unwrap();
@@ -610,7 +616,10 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
         structure: StructureId(0),
     };
     let piece = Piece::OceanMonument(OceanMonumentPiece {
-        bounds: PieceBox::new(BoundingBox::point(BlockPos::new(1, 2, 3))),
+        bounds: PieceBox::new(BoundingBox::from_corners(
+            BlockPos::new(1, 2, 3),
+            BlockPos::new(1, 2, 3),
+        )),
         orientation: Orientation::North,
         rooms: vec![MonumentRoom {
             index: 10,
@@ -619,7 +628,10 @@ fn a_monument_saved_without_the_room_extension_loads_without_a_graph() {
         }],
         children: vec![MonumentChild {
             kind: MonumentRoomKind::Penthouse,
-            bounds: PieceBox::new(BoundingBox::point(BlockPos::new(1, 2, 3))),
+            bounds: PieceBox::new(BoundingBox::from_corners(
+                BlockPos::new(1, 2, 3),
+                BlockPos::new(1, 2, 3),
+            )),
         }],
     });
     let mut tag = to_nbt_compound(&context.nbt(&piece)).unwrap();

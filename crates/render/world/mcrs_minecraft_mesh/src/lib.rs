@@ -307,8 +307,8 @@ pub struct OneSection(Box<[mcrs_voxel::BlockStateId; SECTION_VOLUME]>);
 
 #[cfg(test)]
 impl mcrs_minecraft_volume::Volume for OneSection {
-    fn bounds(&self) -> mcrs_minecraft_core::BoundingBox {
-        mcrs_minecraft_core::BoundingBox::of_section(mcrs_voxel::SectionPos::new(0, 0, 0))
+    fn bounds(&self) -> mcrs_voxel::BoundingBox {
+        mcrs_voxel::SectionPos::new(0, 0, 0).blocks()
     }
 
     fn access(&self, at: mcrs_voxel::SectionPos) -> mcrs_minecraft_volume::Access {

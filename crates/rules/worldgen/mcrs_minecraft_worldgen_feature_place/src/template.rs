@@ -2,7 +2,7 @@ use glam::IVec3;
 use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::{Axis, BoundingBox, Direction};
+use mcrs_minecraft_core::{Axis, Direction};
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_numeric::remap_clamped;
@@ -22,7 +22,7 @@ use mcrs_minecraft_worldgen_feature::proto::{
 };
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, transform};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
 use crate::tree::trunk::dist_manhattan;

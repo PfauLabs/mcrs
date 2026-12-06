@@ -1,4 +1,4 @@
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::beta_chunk_seed;
 use mcrs_minecraft_block::definition::BlockDefinitions;
@@ -7,7 +7,6 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_minecraft_worldgen_feature_place::ore_beta::{OreConfig, place_beta_ore};
-use mcrs_voxel::BlockStateId;
 
 pub struct BetaOreBlockIds {
     pub stone: BlockStateId,
@@ -159,9 +158,9 @@ pub fn place_all_ores<V: BlockVolumeMut, R: Random>(
 mod tests {
     use super::*;
     use crate::tests::corpus;
-    use mcrs_minecraft_core::BoundingBox;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_volume::BoxVolume;
+    use mcrs_voxel::BoundingBox;
 
     fn filled(state: BlockStateId) -> BoxVolume {
         let bounds = BoundingBox {

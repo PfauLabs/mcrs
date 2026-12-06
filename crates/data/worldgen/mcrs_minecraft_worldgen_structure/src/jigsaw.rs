@@ -8,14 +8,13 @@ use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_entity::{EMPTY_LABEL, Joint};
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, block_pos_seed, shuffle, shuffled};
 use mcrs_minecraft_value_provider::pick_weighted_by;
 use mcrs_minecraft_worldgen_feature::template::{JigsawBlock, Projection, bounding_box, transform};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use super::frozen::{ElementId, FrozenElement, FrozenPool, FrozenStructures, PoolId};
 use super::orient::random_rotation;
@@ -613,7 +612,10 @@ pub fn element_bounds(
             .map(PieceBox::block_box)
             .reduce(BoundingBox::union)
             .map(PieceBox::new),
-        FrozenElement::Feature { .. } => Some(PieceBox::new(BoundingBox::point(position.into()))),
+        FrozenElement::Feature { .. } => Some(PieceBox::new(BoundingBox::from_corners(
+            position.into(),
+            position.into(),
+        ))),
         FrozenElement::Empty => None,
     }
 }

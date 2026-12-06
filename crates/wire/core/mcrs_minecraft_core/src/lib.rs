@@ -1,4 +1,3 @@
-pub mod bounding_box;
 pub mod direction;
 pub mod heightmap;
 pub mod mirror;
@@ -14,7 +13,6 @@ mod look_anchor;
 mod wire;
 
 pub use block_state_number::BlockStateNumber;
-pub use bounding_box::BoundingBox;
 pub use cardinal_light::CardinalLight;
 pub use direction::{Axis, Direction, DirectionSet};
 pub use heightmap::HeightmapName;

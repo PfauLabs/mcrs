@@ -1,7 +1,7 @@
 use glam::IVec3;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::{BoundingBox, Mirror};
+use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_resource::ResourceKey;
@@ -13,7 +13,7 @@ use mcrs_minecraft_worldgen_feature::template::{
 use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_feature_place::template::CompiledChain;
 use mcrs_minecraft_worldgen_structure::piece::{IglooPiece, IglooTemplate, ShipwreckPiece};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{block_mask, ignore_blocks, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;

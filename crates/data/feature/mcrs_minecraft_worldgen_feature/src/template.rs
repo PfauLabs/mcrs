@@ -4,11 +4,12 @@ use std::io::Cursor;
 
 use glam::{DVec3, IVec3};
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::{BoundingBox, Direction};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{Nbt, from_bytes_unnamed};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
+use mcrs_voxel::BoundingBox;
 use serde::{Deserialize, Serialize};
 
 use mcrs_minecraft_block_entity::{EMPTY_LABEL, Joint};
@@ -1196,7 +1197,10 @@ mod tests {
             Mirror::None,
             Rotation::Clockwise90,
             IVec3::ZERO,
-            Some(BoundingBox::point(BlockPos::new(10, 21, 31))),
+            Some(BoundingBox::from_corners(
+                BlockPos::new(10, 21, 31),
+                BlockPos::new(10, 21, 31),
+            )),
         )
         .collect();
         assert_eq!(clipped, [(IVec3::new(10, 21, 31), "chest")]);

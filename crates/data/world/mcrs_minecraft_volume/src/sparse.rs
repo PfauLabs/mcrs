@@ -2,9 +2,7 @@ use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 
 use mcrs_minecraft_chunk::PalettedContainer;
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 use crate::access::{Access, Denied, Unavailable, Volume};
 use crate::access::{section_inside, section_meets};

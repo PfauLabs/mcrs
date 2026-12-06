@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_voxel"
-description = "Owns the block, section, local and column positions and the block state id of a voxel world; the chunk position type is ColumnPos"
+description = "Owns the block, section, local and column positions, the block box and the block state id of a voxel world; the chunk position type is ColumnPos"
 version.workspace = true
 edition.workspace = true
 

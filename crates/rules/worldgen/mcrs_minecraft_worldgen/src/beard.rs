@@ -1,4 +1,3 @@
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_noise::SampleGrid;
 use mcrs_minecraft_numeric::floor_div;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -6,7 +5,7 @@ use mcrs_minecraft_trig::inverse_sqrt_estimate;
 use mcrs_minecraft_worldgen_density_function::{DensityFunctionHolder, ProtoDensityFunction};
 use mcrs_minecraft_worldgen_feature::template::Projection;
 use mcrs_minecraft_worldgen_structure::TerrainAdaptation;
-use mcrs_voxel::{BlockPos, ColumnPos};
+use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
@@ -118,11 +117,8 @@ impl Beard {
                     && junction.z < reach_max_z
                 {
                     junctions.push(junction);
-                    include(BoundingBox::point(BlockPos::new(
-                        junction.x,
-                        junction.ground_y,
-                        junction.z,
-                    )));
+                    let ground = BlockPos::new(junction.x, junction.ground_y, junction.z);
+                    include(BoundingBox::from_corners(ground, ground));
                 }
             }
         }
@@ -162,7 +158,12 @@ impl Beard {
 
     pub fn sample(&self, x: i32, y: i32, z: i32) -> f32 {
         match self.affected {
-            Some(affected) if affected.contains(BoundingBox::point(BlockPos::new(x, y, z))) => {
+            Some(affected)
+                if affected.contains(BoundingBox::from_corners(
+                    BlockPos::new(x, y, z),
+                    BlockPos::new(x, y, z),
+                )) =>
+            {
                 self.sample_unchecked(&KERNEL, x, y, z)
             }
             _ => 0.0,

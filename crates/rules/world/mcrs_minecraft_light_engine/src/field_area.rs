@@ -1,5 +1,4 @@
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BoundingBox, SectionPos};
 
 use crate::level::{LightBounds, SECTION_WIDTH};
 

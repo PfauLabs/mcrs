@@ -1,6 +1,6 @@
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::{BoundingBox, Mirror};
+use mcrs_minecraft_core::Mirror;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
@@ -12,7 +12,7 @@ use mcrs_minecraft_worldgen_feature_place::template::{CompiledChain, rotate_stat
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{ignore_blocks, place_positional, state};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -160,7 +160,7 @@ mod tests {
         assert!(region.writes.is_empty());
 
         let mut region = floored(11);
-        let elsewhere = BoundingBox::point(BlockPos::new(0, 0, 0));
+        let elsewhere = BoundingBox::from_corners(BlockPos::new(0, 0, 0), BlockPos::new(0, 0, 0));
         place_dried_ghast(&blocks(passing), &mut region, FOSSIL, elsewhere);
         assert!(region.writes.is_empty());
     }

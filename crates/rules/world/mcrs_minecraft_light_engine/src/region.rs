@@ -1,5 +1,4 @@
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 pub const INFLUENCE_RADIUS: i32 = 15;
 
@@ -33,7 +32,7 @@ impl Influence {
 
     pub(crate) fn loaded(section: SectionPos) -> Self {
         Self {
-            core: BoundingBox::of_section(section),
+            core: section.blocks(),
             change: Change::Load,
         }
     }
@@ -46,7 +45,7 @@ impl Influence {
     }
 
     pub fn around(pos: BlockPos) -> Self {
-        Self::new(BoundingBox::point(pos))
+        Self::new(BoundingBox::from_corners(pos, pos))
     }
 
     pub fn contains(&self, pos: BlockPos) -> bool {
@@ -239,7 +238,7 @@ mod tests {
 
     #[test]
     fn a_section_is_enclosed_when_its_farthest_corner_is_in_reach() {
-        let section = BoundingBox::of_section(SectionPos::new(1, 0, 0));
+        let section = SectionPos::new(1, 0, 0).blocks();
         for (core, enclosed) in [
             (cube([0, 0, 0], [16, 15, 15]), true),
             (cube([-1, 0, 0], [15, 15, 15]), false),

@@ -1,8 +1,7 @@
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_trig::Sine;
 use mcrs_minecraft_volume::BlockVolumeMut;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
+use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[derive(Clone, Debug)]
 pub struct OreConfig {
@@ -88,9 +87,9 @@ fn fill_blob<V: BlockVolumeMut>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_core::BoundingBox;
     use mcrs_minecraft_random::legacy::LegacyRandom;
     use mcrs_minecraft_volume::{BlockVolume, BoxVolume};
+    use mcrs_voxel::BoundingBox;
 
     fn anonymous_states() -> Vec<BlockStateId> {
         (0..3).filter_map(|n| BlockStateId::checked(n, 3)).collect()

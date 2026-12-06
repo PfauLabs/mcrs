@@ -1,6 +1,5 @@
 use bytes::{Buf, Bytes};
 use glam::IVec3;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_noise::SampleGrid;
 use mcrs_minecraft_worldgen::beard::{
@@ -8,7 +7,7 @@ use mcrs_minecraft_worldgen::beard::{
 };
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::TerrainAdaptation;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 const MAGIC: &[u8; 8] = b"MCBEARD0";
 

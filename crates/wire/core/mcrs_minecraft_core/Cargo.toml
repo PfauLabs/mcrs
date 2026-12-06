@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_core"
-description = "Directions and axes, bounding boxes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version"
+description = "Directions and axes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version"
 version.workspace = true
 edition.workspace = true
 

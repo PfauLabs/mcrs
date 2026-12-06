@@ -4,13 +4,11 @@
 )]
 
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_volume::{
     Access, BiomeVolume, BlockEntityVolume, BlockEntityVolumeMut, BoxVolume, Denied, HeightVolume,
     PendingTick, ScheduleTicks, Unavailable, Volume, VoxelStore, VoxelStoreMut,
 };
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_value_provider::HeightContext;

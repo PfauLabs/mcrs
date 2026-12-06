@@ -151,8 +151,7 @@ impl SpreadTable {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_core::BoundingBox;
-    use mcrs_voxel::BlockPos;
+    use mcrs_voxel::{BlockPos, BoundingBox};
 
     use crate::block::{LightProperties, SpecialBlocks};
     use crate::field::block_in;

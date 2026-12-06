@@ -1,12 +1,11 @@
 use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-use mcrs_minecraft_core::{BoundingBox, Direction};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random::{Random, shuffle};
 use mcrs_minecraft_worldgen_feature::placer::BiomeMask;
-
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{BoundingBox, ColumnPos};
 
 use super::on_top_of_chunk_centre;
 use crate::orient::{Orientation, orient_box, world_pos};

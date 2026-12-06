@@ -1,6 +1,5 @@
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_voxel::{BlockPos, ColumnPos};
+use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::Arc;

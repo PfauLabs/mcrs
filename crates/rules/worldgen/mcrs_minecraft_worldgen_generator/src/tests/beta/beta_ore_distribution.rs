@@ -3,10 +3,9 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BoxVolume;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use super::counting_rng::CountingRng;
 use crate::{BetaOreBlockIds, place_all_ores};

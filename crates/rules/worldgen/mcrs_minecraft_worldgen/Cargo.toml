@@ -18,7 +18,6 @@ mcrs_minecraft_block_predicate.workspace = true
 mcrs_minecraft_block_key.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_chunk.workspace = true
-mcrs_minecraft_core.workspace = true
 mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_noise.workspace = true

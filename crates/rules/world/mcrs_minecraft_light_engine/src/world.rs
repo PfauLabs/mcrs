@@ -3,7 +3,7 @@ use std::sync::Arc;
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_chunk::{ColumnHeights, PalettedContainer, VoxelId};
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 
 use crate::SectionBlocks;
 use crate::block::LightRegistry;
@@ -11,11 +11,9 @@ use crate::level::{BlockColumn, LightBounds, LightLevel, SECTION_WIDTH};
 use crate::region::Influence;
 use mcrs_minecraft_chunk::LightLayer;
 use mcrs_minecraft_chunk::LightStorage;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_volume::{
     Access, BlockVolume, ColumnLayout, PalettedSection, SectionBox, Snapshot, Unavailable, Volume,
 };
-use mcrs_voxel::LocalPos;
 
 #[derive(Clone, Debug)]
 pub struct Section {

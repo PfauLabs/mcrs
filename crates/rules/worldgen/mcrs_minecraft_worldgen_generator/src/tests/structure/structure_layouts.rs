@@ -1,11 +1,10 @@
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{BoundingBox, ColumnPos};
 use std::collections::HashMap;
 
 use bytes::Buf;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::provider::Holder;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_core::Rotation;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_worldgen_feature::template::Projection;

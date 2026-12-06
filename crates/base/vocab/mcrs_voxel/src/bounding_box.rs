@@ -1,5 +1,5 @@
+use crate::BlockPos;
 use glam::IVec3;
-use mcrs_voxel::{BlockPos, SectionPos};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct BoundingBox {
@@ -8,22 +8,10 @@ pub struct BoundingBox {
 }
 
 impl BoundingBox {
-    pub fn point(pos: BlockPos) -> Self {
-        Self { min: pos, max: pos }
-    }
-
     pub fn from_corners(a: BlockPos, b: BlockPos) -> Self {
         Self {
             min: a.min(*b).into(),
             max: a.max(*b).into(),
-        }
-    }
-
-    pub fn of_section(pos: SectionPos) -> Self {
-        let min = pos.0 * SectionPos::SIZE as i32;
-        Self {
-            min: min.into(),
-            max: (min + IVec3::splat(SectionPos::MASK as i32)).into(),
         }
     }
 
@@ -56,20 +44,6 @@ impl BoundingBox {
     pub fn is_inside(self, pos: BlockPos) -> bool {
         (pos.cmpge(*self.min) & pos.cmple(*self.max)).all()
     }
-
-    pub fn corners(self) -> [BlockPos; 8] {
-        let (lo, hi) = (self.min, self.max);
-        [
-            BlockPos::new(lo.x, lo.y, lo.z),
-            BlockPos::new(hi.x, lo.y, lo.z),
-            BlockPos::new(lo.x, hi.y, lo.z),
-            BlockPos::new(hi.x, hi.y, lo.z),
-            BlockPos::new(lo.x, lo.y, hi.z),
-            BlockPos::new(hi.x, lo.y, hi.z),
-            BlockPos::new(lo.x, hi.y, hi.z),
-            BlockPos::new(hi.x, hi.y, hi.z),
-        ]
-    }
 }
 
 #[cfg(test)]
@@ -81,12 +55,6 @@ mod tests {
             min: min.into(),
             max: max.into(),
         }
-    }
-
-    #[test]
-    fn a_section_spans_sixteen_blocks_on_negative_coordinates_too() {
-        let bounds = BoundingBox::of_section(SectionPos::new(-1, 0, 2));
-        assert_eq!(bounds, cube([-16, 0, 32], [-1, 15, 47]));
     }
 
     #[test]

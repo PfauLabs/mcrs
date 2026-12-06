@@ -358,14 +358,12 @@ pub(crate) mod fake {
     use rustc_hash::FxHashMap as HashMap;
 
     use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-    use mcrs_minecraft_core::BoundingBox;
     use mcrs_minecraft_value_provider::HeightContext;
     use mcrs_minecraft_volume::{
         Access, BiomeVolume, HeightVolume, Unavailable, Volume, VoxelStore, VoxelStoreMut,
     };
     use mcrs_minecraft_worldgen_feature::placer::{GenerationKinds, WorldStates};
-    use mcrs_voxel::BlockStateId;
-    use mcrs_voxel::SectionPos;
+    use mcrs_voxel::{BlockStateId, BoundingBox, SectionPos};
 
     use super::*;
 

@@ -3,12 +3,11 @@ use core::cell::Cell;
 use crate::access::{SectionProperties, SimulatedSections};
 use crate::region::Region;
 use crate::ticking_positions::local_index;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Palette, PaletteBuffer, PalettedSectionMut,
     SectionBlocks, Unavailable, Volume,
 };
-use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 
 #[derive(Debug, Default)]

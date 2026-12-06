@@ -2,7 +2,6 @@ use std::sync::{Arc, OnceLock};
 
 use glam::Vec3;
 use mcrs_minecraft_chunk::{VoxelId, VoxelPalette};
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_light_color::colors::{LightColors, LightType};
 use mcrs_minecraft_light_color::region::{EdgeCosts, Region, Seed, section_bricks, section_output};
 use mcrs_minecraft_light_engine::field::{BlockSnapshot, FieldLayout, LightField, SectionSource};
@@ -11,7 +10,7 @@ use mcrs_minecraft_light_engine::relax;
 use mcrs_minecraft_light_engine::spread_table::SpreadTable;
 use mcrs_minecraft_volume::{Access, Volume, VoxelStore};
 use mcrs_minecraft_voxel_shape::{Aabb, VoxelShape};
-use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 use proptest::prelude::*;
 
 pub const AIR: VoxelId = VoxelId(0);
@@ -190,16 +189,11 @@ impl Neighbourhood {
 
 impl Volume for Neighbourhood {
     fn bounds(&self) -> BoundingBox {
-        BoundingBox::of_section(SectionPos::new(
-            self.centre.x - 1,
-            self.centre.y - 1,
-            self.centre.z - 1,
-        ))
-        .union(BoundingBox::of_section(SectionPos::new(
-            self.centre.x + 1,
-            self.centre.y + 1,
-            self.centre.z + 1,
-        )))
+        SectionPos::new(self.centre.x - 1, self.centre.y - 1, self.centre.z - 1)
+            .blocks()
+            .union(
+                SectionPos::new(self.centre.x + 1, self.centre.y + 1, self.centre.z + 1).blocks(),
+            )
     }
 
     fn access(&self, at: SectionPos) -> Access {
@@ -408,7 +402,7 @@ pub fn oracle(neighbourhood: &Neighbourhood, t: LightType) -> Vec<u8> {
     let registry = registry();
     let colours = colours();
     let centre = neighbourhood.centre;
-    let area = BoundingBox::of_section(centre).inflated(SectionPos::SIZE as i32);
+    let area = centre.blocks().inflated(SectionPos::SIZE as i32);
     let layout = FieldLayout::new(FieldArea::covering(area));
     let sources = layout
         .sections()

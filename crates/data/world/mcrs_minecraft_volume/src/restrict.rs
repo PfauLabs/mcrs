@@ -1,7 +1,6 @@
 use std::ops::{Deref, DerefMut};
 
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BoundingBox, SectionPos};
 
 use crate::access::{Access, Denied, Unavailable, Volume};
 use crate::block::{BlockVolume, BlockVolumeMut};

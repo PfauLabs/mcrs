@@ -1,6 +1,4 @@
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -26,7 +24,6 @@ use mcrs_minecraft_worldgen_feature::placer::{
 use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
-use mcrs_voxel::ColumnPos;
 use tracing::{error, info_span};
 
 use crate::feature_program::FeatureProgram;

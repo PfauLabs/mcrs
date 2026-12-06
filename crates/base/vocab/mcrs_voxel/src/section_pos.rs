@@ -1,4 +1,5 @@
 use crate::BlockPos;
+use crate::BoundingBox;
 use core::fmt::Display;
 use core::hash::{Hash, Hasher};
 use glam::DVec3;
@@ -46,6 +47,15 @@ impl SectionPos {
             self.z << Self::BITS,
         )
     }
+
+    #[must_use]
+    pub fn blocks(self) -> BoundingBox {
+        let min = self.min_block();
+        BoundingBox {
+            min,
+            max: (*min + IVec3::splat(Self::MASK as i32)).into(),
+        }
+    }
 }
 
 impl Hash for SectionPos {
@@ -74,5 +84,22 @@ impl From<BlockPos> for SectionPos {
             pos.y >> SectionPos::BITS,
             pos.z >> SectionPos::BITS,
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_section_spans_sixteen_blocks_on_negative_coordinates_too() {
+        let bounds = SectionPos::new(-1, 0, 2).blocks();
+        assert_eq!(
+            bounds,
+            BoundingBox {
+                min: BlockPos::new(-16, 0, 32),
+                max: BlockPos::new(-1, 15, 47),
+            }
+        );
     }
 }

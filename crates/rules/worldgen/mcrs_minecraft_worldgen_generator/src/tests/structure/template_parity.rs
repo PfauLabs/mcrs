@@ -9,7 +9,6 @@ use mcrs_minecraft_block_predicate::block_state::BlockState;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::provider::Holder;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_core::{Mirror, Rotation};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
@@ -33,7 +32,7 @@ use mcrs_minecraft_worldgen_feature_place::template::{
     ChainKind, Placement, SettingsRandom, compile_chain, mirror_state, place_template, rotate_state,
 };
 use mcrs_minecraft_worldgen_fixtures::dump_string;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use super::structures::frozen_shared;
 use super::template_manifest::{freeze, parse_state, resolve};

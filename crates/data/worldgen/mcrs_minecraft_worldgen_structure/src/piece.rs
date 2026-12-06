@@ -4,9 +4,9 @@ pub use mcrs_minecraft_structure_piece::piece::{
 };
 
 use glam::IVec3;
-use mcrs_minecraft_core::{BoundingBox, Direction, Mirror, Rotation};
+use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_worldgen_feature::template::Projection;
-use mcrs_voxel::ColumnPos;
+use mcrs_voxel::{BoundingBox, ColumnPos};
 
 use crate::frozen::{ElementId, FrozenStructures, StructureId, TemplateId};
 use crate::orient::{Boxed, Orientation, union_of};

@@ -1,9 +1,9 @@
 use glam::IVec3;
-use mcrs_minecraft_core::{BoundingBox, Mirror, Rotation};
+use mcrs_minecraft_core::{Mirror, Rotation};
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::piece_box::PieceBox;
 use mcrs_minecraft_random::Random;
-use mcrs_voxel::BlockPos;
 
 pub fn random_rotation<R: Random>(rng: &mut R) -> Rotation {
     match rng.next_i32_bound(4) {

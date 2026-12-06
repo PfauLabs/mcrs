@@ -1,6 +1,4 @@
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 use crate::access::{Access, Volume, section_meets, within};
 use crate::bounds::span;

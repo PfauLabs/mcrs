@@ -1,12 +1,10 @@
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BoundingBox, ColumnPos, SectionPos};
 use std::collections::BTreeSet;
 
-use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::field_area::FieldArea;
 use crate::region::Influence;
-use mcrs_minecraft_core::BoundingBox;
 
 pub type Priority = u16;
 

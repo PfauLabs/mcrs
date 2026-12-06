@@ -7,7 +7,6 @@ use glam::IVec3;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::to_nbt_compound;
@@ -23,7 +22,7 @@ use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureKind}
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_structure::plan::{layout, site};
 use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, SiteWorld};
-use mcrs_voxel::{BlockPos, ColumnPos};
+use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
 use super::structure_pieces::{read_box, read_nbt};
 use super::structures::frozen_shared;

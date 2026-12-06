@@ -1,6 +1,5 @@
 use glam::IVec3;
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct PieceBox {

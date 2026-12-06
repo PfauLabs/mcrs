@@ -1,5 +1,4 @@
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BoundingBox, SectionPos};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum VisitOrder {

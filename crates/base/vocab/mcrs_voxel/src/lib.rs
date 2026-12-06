@@ -2,6 +2,7 @@
 
 mod block_pos;
 mod block_state_id;
+mod bounding_box;
 mod column_pos;
 mod local_pos;
 mod region_pos;
@@ -9,6 +10,7 @@ mod section_pos;
 
 pub use block_pos::BlockPos;
 pub use block_state_id::BlockStateId;
+pub use bounding_box::BoundingBox;
 pub use column_pos::ColumnPos;
 pub use local_pos::LocalPos;
 pub use region_pos::RegionPos;

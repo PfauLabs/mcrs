@@ -1,5 +1,4 @@
 use bevy_ecs::prelude::{Query, With};
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
 use mcrs_minecraft_engine_world::world::storage::view::DimensionViewMut;
@@ -8,7 +7,7 @@ use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, ColumnLayout, Denied, PalettedSection, PalettedSectionMut,
     Unavailable, Volume,
 };
-use mcrs_voxel::{ColumnPos, SectionPos};
+use mcrs_voxel::{BoundingBox, ColumnPos, SectionPos};
 
 pub struct CellVolume<'v, 'a> {
     pub view: DimensionViewMut<'a>,

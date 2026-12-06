@@ -2,8 +2,7 @@ use rayon::prelude::*;
 
 use std::sync::Arc;
 
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, ColumnPos, LocalPos, SectionPos};
 use rustc_hash::FxHashSet;
 
 use crate::block::LightRegistry;
@@ -15,8 +14,7 @@ use crate::relax::relax;
 use crate::spread_table::SpreadTable;
 use crate::world::{Edit, LightWorld, Section, SkyFloor};
 use mcrs_minecraft_chunk::LightStorage;
-use mcrs_minecraft_core::{BoundingBox, Direction};
-use mcrs_voxel::LocalPos;
+use mcrs_minecraft_core::Direction;
 
 #[derive(Clone, Debug)]
 pub struct SectionLight {
@@ -186,7 +184,7 @@ impl LightJob {
         let new_sections: Vec<bool> = match &erase_plan {
             ErasePlan::Inserted(_) => layout
                 .sections()
-                .map(|(_, pos)| erase_plan.meets(BoundingBox::of_section(pos)) == SectionErase::All)
+                .map(|(_, pos)| erase_plan.meets(pos.blocks()) == SectionErase::All)
                 .collect(),
             _ => Vec::new(),
         };
@@ -207,14 +205,14 @@ impl LightJob {
             let column_index = layout.column_index(section_index);
             let floors = sky_floors.get(column_index).and_then(Option::as_deref);
             let sky_frontier = sky_frontiers.get(column_index).and_then(Option::as_ref);
-            let erase = erase_plan.meets(BoundingBox::of_section(section_pos));
+            let erase = erase_plan.meets(section_pos.blocks());
 
             if let ErasePlan::Inserted(insertion) = &erase_plan
                 && erase == SectionErase::None
             {
                 let base_y = section_pos.y << SectionPos::BITS;
                 if let Some(floors) = floors
-                    && insertion.raises(BoundingBox::of_section(section_pos))
+                    && insertion.raises(section_pos.blocks())
                 {
                     if sky_frontier.is_some_and(|frontier| frontier.clears(base_y)) {
                         sky_field.set_section(section_index, LightLevel::MAX);
@@ -541,7 +539,7 @@ impl LightWorld {
                     let replaced = self.insert_section(pos, section);
                     columns_to_rescan.insert(column);
                     Some(if replaced {
-                        Influence::new(BoundingBox::of_section(pos))
+                        Influence::new(pos.blocks())
                     } else {
                         Influence::loaded(pos)
                     })
@@ -554,11 +552,11 @@ impl LightWorld {
                     let section = Section::new(self.registry(), entity, blocks);
                     self.insert_section(pos, section);
                     columns_to_rescan.insert(column);
-                    Some(Influence::new(BoundingBox::of_section(pos)))
+                    Some(Influence::new(pos.blocks()))
                 }
                 Edit::UnloadSection { pos } => self.remove_section(pos).map(|_| {
                     columns_to_rescan.insert(column);
-                    Influence::new(BoundingBox::of_section(pos))
+                    Influence::new(pos.blocks())
                 }),
                 Edit::SetColumnSurface { column, surface } => {
                     self.set_column_surface(column, surface);

@@ -1,5 +1,4 @@
-use mcrs_minecraft_core::BoundingBox;
-use mcrs_voxel::{BlockPos, SectionPos};
+use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 use crate::column::Column;
 use crate::extent::Extent;
@@ -33,7 +32,7 @@ pub(crate) fn column_bounds(extent: Option<Extent>) -> BoundingBox {
 macro_rules! column_volume {
     ($store:ty) => {
         impl ::mcrs_minecraft_volume::Volume for $store {
-            fn bounds(&self) -> ::mcrs_minecraft_core::BoundingBox {
+            fn bounds(&self) -> ::mcrs_voxel::BoundingBox {
                 $crate::columns::column_bounds($crate::columns::Columns::extent(self))
             }
 

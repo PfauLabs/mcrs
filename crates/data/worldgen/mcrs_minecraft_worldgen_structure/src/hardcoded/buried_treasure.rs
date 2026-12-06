@@ -1,9 +1,8 @@
 use crate::piece_box::PieceBox;
 use glam::IVec3;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
-use mcrs_minecraft_core::BoundingBox;
 use mcrs_minecraft_random::legacy::LegacyRandom;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, BoundingBox};
 
 use super::on_top_of_chunk_centre;
 use crate::piece::{BuriedTreasurePiece, Piece};
@@ -24,6 +23,6 @@ pub fn layout(ctx: &mut Context<'_, impl SiteWorld>, _site: Site) -> Vec<Piece> 
         corner.z + BuriedTreasurePiece::CHUNK_OFFSET,
     );
     vec![Piece::BuriedTreasure(BuriedTreasurePiece {
-        bounds: PieceBox::new(BoundingBox::point(offset)),
+        bounds: PieceBox::new(BoundingBox::from_corners(offset, offset)),
     })]
 }

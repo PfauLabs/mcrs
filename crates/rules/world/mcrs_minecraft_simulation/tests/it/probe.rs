@@ -1,4 +1,4 @@
-use mcrs_minecraft_core::{BoundingBox, Direction};
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_simulation::{
     BlockBehaviour, BlockEvent, BlockFacts, BlockShard, BlockUpdateFlags, ChainLedger, ChainOrigin,
     Env, GameTick, KernelConfig, Message, MessageBody, OrderingPolicy, PartitionKind, Phase,
@@ -11,7 +11,7 @@ use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, Kinds, PaletteBuffer, PalettedSection,
     PalettedSectionMut, SparseVolume, TickUrgency, Unavailable, Volume,
 };
-use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
