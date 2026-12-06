@@ -198,8 +198,9 @@ those it wrote before. A registry with an `Enum` value type needs `Keys`, becaus
 its `ENTRIES` is the list that the catalog reads; the generator refuses a row
 that says otherwise.
 
-`crates/data/registry/mcrs_minecraft_keys` keys only the registries no crate owns, with
-locations in place of typed keys. A registry with tags in `names.json` also
+`crates/data/registry/mcrs_minecraft_keys` keys only the static registries no crate owns, with
+locations in place of typed keys. A data registry that no crate owns gets no name there,
+because nothing reads it. A registry with tags in `names.json` also
 gets a tags module of `TagKey` constants, `<module>_tags` there and
 `<module>_tag_keys` in an owner, so `block_tag_keys::LOGS` and
 `item_tag_keys::LOGS` are two constants of two registries. A constant is the entry

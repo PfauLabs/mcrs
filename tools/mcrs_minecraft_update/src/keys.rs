@@ -206,7 +206,9 @@ pub fn generate(
             .entry(krate.to_owned())
             .or_insert_with(|| Target::new(krate, key_crate));
         let key = module.to_ascii_uppercase();
-        definition_text(&mut target.definitions, registry, &key, value, marker);
+        if owner.is_some() || report.is_some() {
+            definition_text(&mut target.definitions, registry, &key, value, marker);
+        }
 
         let text = match (report, entries) {
             (Some(report), _) if !report.entries.is_empty() => {
@@ -1852,7 +1854,7 @@ mod tests {
     }
 
     #[test]
-    fn a_data_registry_that_no_crate_owns_gets_its_name_and_no_constant_files() {
+    fn a_data_registry_that_no_crate_owns_gets_no_name_and_no_constant_files() {
         let (registries, datapack, mut names) =
             reports(&[], &[("minecraft:worldgen/biome", &["minecraft:plains"])]);
         names.tags = BTreeMap::from([(
@@ -1871,7 +1873,7 @@ mod tests {
         .map(in_keys_crate)
         .unwrap();
 
-        assert!(files["src/registry.rs"].contains("pub const BIOME: ResourceLocation<'static>"));
+        assert!(!files["src/registry.rs"].contains("BIOME"));
         assert!(!files.contains_key("src/biome.rs"));
         assert!(!files.contains_key("src/biome_tags.rs"));
     }
