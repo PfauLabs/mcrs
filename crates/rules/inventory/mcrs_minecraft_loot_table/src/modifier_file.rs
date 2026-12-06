@@ -29,7 +29,7 @@ pub enum ModifierFile {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for ModifierFile {
-    type Registry = mcrs_minecraft_loot::function::LootItemFunction;
+    type Registry = mcrs_minecraft_loot::registry_keys::NamedItemModifier;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(ModifierFile);

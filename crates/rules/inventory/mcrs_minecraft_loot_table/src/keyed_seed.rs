@@ -1,4 +1,4 @@
-use mcrs_minecraft_loot::loot::LootTable;
+use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_resource::Id;
 use mcrs_voxel::BlockPos;

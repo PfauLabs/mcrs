@@ -1,8 +1,10 @@
 use mcrs_minecraft_resource::{Registered, RegistryKey, rl};
 
-pub const CONTEXT_FLOAT_PROVIDER: RegistryKey<crate::loot::ContextFloatProvider> =
-    <crate::loot::ContextFloatProvider as Registered>::REGISTRY;
-impl Registered for crate::loot::ContextFloatProvider {
+pub enum ContextFloatProvider {}
+
+pub const CONTEXT_FLOAT_PROVIDER: RegistryKey<crate::registry_keys::ContextFloatProvider> =
+    <crate::registry_keys::ContextFloatProvider as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::ContextFloatProvider {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:context_float_provider"));
 }
 
@@ -14,9 +16,11 @@ impl Registered for crate::context_float_provider_type_keys::ContextFloatProvide
         RegistryKey::new(rl!("minecraft:context_float_provider_type"));
 }
 
-pub const CONTEXT_INT_PROVIDER: RegistryKey<crate::loot::ContextIntProvider> =
-    <crate::loot::ContextIntProvider as Registered>::REGISTRY;
-impl Registered for crate::loot::ContextIntProvider {
+pub enum ContextIntProvider {}
+
+pub const CONTEXT_INT_PROVIDER: RegistryKey<crate::registry_keys::ContextIntProvider> =
+    <crate::registry_keys::ContextIntProvider as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::ContextIntProvider {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:context_int_provider"));
 }
 
@@ -34,9 +38,11 @@ impl Registered for crate::context_key_set_keys::ContextKeySet {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:context_key_set"));
 }
 
-pub const ITEM_MODIFIER: RegistryKey<crate::function::LootItemFunction> =
-    <crate::function::LootItemFunction as Registered>::REGISTRY;
-impl Registered for crate::function::LootItemFunction {
+pub enum NamedItemModifier {}
+
+pub const ITEM_MODIFIER: RegistryKey<crate::registry_keys::NamedItemModifier> =
+    <crate::registry_keys::NamedItemModifier as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::NamedItemModifier {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:item_modifier"));
 }
 
@@ -72,21 +78,27 @@ impl Registered for crate::loot_score_provider_type_keys::LootScoreProviderType 
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:loot_score_provider_type"));
 }
 
-pub const LOOT_TABLE: RegistryKey<crate::loot::LootTable> =
-    <crate::loot::LootTable as Registered>::REGISTRY;
-impl Registered for crate::loot::LootTable {
+pub enum LootTable {}
+
+pub const LOOT_TABLE: RegistryKey<crate::registry_keys::LootTable> =
+    <crate::registry_keys::LootTable as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::LootTable {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:loot_table"));
 }
 
-pub const PREDICATE: RegistryKey<crate::condition::LootCondition> =
-    <crate::condition::LootCondition as Registered>::REGISTRY;
-impl Registered for crate::condition::LootCondition {
+pub enum LootCondition {}
+
+pub const PREDICATE: RegistryKey<crate::registry_keys::LootCondition> =
+    <crate::registry_keys::LootCondition as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::LootCondition {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:predicate"));
 }
 
-pub const SLOT_SOURCE: RegistryKey<crate::slot::SlotSource> =
-    <crate::slot::SlotSource as Registered>::REGISTRY;
-impl Registered for crate::slot::SlotSource {
+pub enum SlotSource {}
+
+pub const SLOT_SOURCE: RegistryKey<crate::registry_keys::SlotSource> =
+    <crate::registry_keys::SlotSource as Registered>::REGISTRY;
+impl Registered for crate::registry_keys::SlotSource {
     const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:slot_source"));
 }
 

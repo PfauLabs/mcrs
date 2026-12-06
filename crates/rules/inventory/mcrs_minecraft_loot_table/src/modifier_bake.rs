@@ -6,7 +6,7 @@ use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_component::{AttributeId, EnchantmentId, Kind, SlotGroup};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_loot::function::LootItemFunction;
+use mcrs_minecraft_loot::registry_keys::NamedItemModifier;
 use mcrs_minecraft_loot_condition::{FloatProviderFile, IntProvider, equipment_slots};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{Id, ResourceLocation, ResourceLocationBuf, TagKey};
@@ -63,7 +63,7 @@ impl Baker<'_, '_> {
     }
 
     fn tagged(&mut self, TagName(name): &TagName, path: &str) -> Box<[Modifier]> {
-        let tags = self.registries.tags::<LootItemFunction>();
+        let tags = self.registries.tags::<NamedItemModifier>();
         let members: Option<Vec<usize>> = tags.as_ref().and_then(|tags| {
             let tag = tags.id(TagKey::new(name.as_location()))?;
             Some(tags.members(tag).map(Id::index).collect())

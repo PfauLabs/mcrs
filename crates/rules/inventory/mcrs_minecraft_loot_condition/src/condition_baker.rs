@@ -6,7 +6,7 @@ use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
 use mcrs_minecraft_item::enchantment::Enchantment;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_loot::condition::LootCondition;
+use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_predicate::{
     BakedBlockPredicate, BakedEntityPredicate, BakedItemPredicate, BakedLocationPredicate,
     EntityPredicate, LocationPredicate, PredicateIssue, SmokeTable,

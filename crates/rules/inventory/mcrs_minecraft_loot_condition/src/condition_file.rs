@@ -2,7 +2,7 @@ use core::num::NonZeroI64;
 
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
-use mcrs_minecraft_loot::condition::LootCondition;
+use mcrs_minecraft_loot::registry_keys::LootCondition;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate, LocationPredicate};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceLocationBuf, TagKeyBuf};
@@ -30,7 +30,7 @@ pub(crate) enum ConditionForm {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for ConditionFile {
-    type Registry = mcrs_minecraft_loot::condition::LootCondition;
+    type Registry = mcrs_minecraft_loot::registry_keys::LootCondition;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(ConditionFile);

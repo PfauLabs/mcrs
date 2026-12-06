@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_loot"
-description = "The keys of the loot registries"
+description = "The identities and the keys of the loot registries, and the context key set"
 version.workspace = true
 edition.workspace = true
 

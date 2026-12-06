@@ -9,7 +9,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::component::common::compound_or_snbt;
 use crate::recipe::Recipe;
-use mcrs_minecraft_loot::loot::LootTable;
+use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_map_decoration::map_decoration_type_keys::MapDecorationType;
 use mcrs_minecraft_wire::{Decode, Encode, Result};
 use std::io::Write;

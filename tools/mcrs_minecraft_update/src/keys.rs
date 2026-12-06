@@ -25,6 +25,7 @@ pub enum ValueType {
     Defined(&'static str),
     Enum(&'static str),
     NoStdEnum(&'static str),
+    Marker(&'static str),
 }
 
 const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
@@ -171,7 +172,7 @@ pub fn generate(
                     "{registry}: only a static registry with entries is keyed by an enum of them"
                 ));
             }
-            Some(ValueType::Defined(_)) if static_entries => {
+            Some(ValueType::Defined(_) | ValueType::Marker(_)) if static_entries => {
                 return Err(format!(
                     "{registry}: a static registry with entries is keyed by an enum of them"
                 ));
@@ -184,13 +185,18 @@ pub fn generate(
             ValueType::Enum(name) | ValueType::NoStdEnum(name) => {
                 format!("crate::{module}_keys::{name}")
             }
+            ValueType::Marker(name) => format!("crate::{REGISTRY_KEYS}::{name}"),
         });
         let value = value.as_deref();
+        let marker = owner.and_then(|owner| match owner.value {
+            ValueType::Marker(name) => Some(name),
+            _ => None,
+        });
         let target = targets
             .entry(krate.to_owned())
             .or_insert_with(|| Target::new(krate));
         let key = module.to_ascii_uppercase();
-        definition_text(&mut target.definitions, registry, &key, value);
+        definition_text(&mut target.definitions, registry, &key, value, marker);
 
         let text = match (report, entries) {
             (Some(report), _) if !report.entries.is_empty() => {
@@ -525,10 +531,19 @@ fn constants<'n>(
     Ok(constants)
 }
 
-fn definition_text(out: &mut String, registry: &str, key: &str, value: Option<&str>) {
+fn definition_text(
+    out: &mut String,
+    registry: &str,
+    key: &str,
+    value: Option<&str>,
+    marker: Option<&str>,
+) {
     if let Some(value) = value {
         if !out.is_empty() {
             out.push('\n');
+        }
+        if let Some(marker) = marker {
+            out.push_str(&format!("pub enum {marker} {{}}\n\n"));
         }
         out.push_str(&format!(
             "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n\
@@ -1479,6 +1494,37 @@ mod tests {
     }
 
     #[test]
+    fn a_marker_registry_is_an_empty_enum_in_its_owner() {
+        let files = owned(
+            &[("minecraft:block", BLOCK)],
+            &[("minecraft:worldgen/biome", &["minecraft:plains"])],
+            &[Owner {
+                registry: "minecraft:worldgen/biome",
+                krate: "mcrs_minecraft_biome",
+                value: ValueType::Marker("Biome"),
+            }],
+        )
+        .unwrap();
+
+        assert_eq!(
+            files["crates/data/worldgen/mcrs_minecraft_biome/src/registry_keys.rs"],
+            "use mcrs_minecraft_resource::{Registered, RegistryKey, rl};\n\
+             \n\
+             pub enum Biome {}\n\
+             \n\
+             pub const BIOME: RegistryKey<crate::registry_keys::Biome> =\n\
+             \x20   <crate::registry_keys::Biome as Registered>::REGISTRY;\n\
+             impl Registered for crate::registry_keys::Biome {\n\
+             \x20   const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"minecraft:worldgen/biome\"));\n\
+             }\n"
+        );
+        assert!(
+            files["crates/data/worldgen/mcrs_minecraft_biome/src/biome_keys.rs"]
+                .contains("ResourceKey<'static, crate::registry_keys::Biome>")
+        );
+    }
+
+    #[test]
     fn an_owned_static_registry_is_an_enum_of_its_entries() {
         let files = owned(
             &[(
@@ -1530,6 +1576,7 @@ mod tests {
             ("minecraft:none", ValueType::Enum("Fruit")),
             ("minecraft:worldgen/biome", ValueType::Enum("Fruit")),
             ("minecraft:block", ValueType::Defined("crate::Block")),
+            ("minecraft:block", ValueType::Marker("Block")),
         ] {
             assert_refused(owned(statics, data, &[owner(registry, value)]), &[registry]);
         }

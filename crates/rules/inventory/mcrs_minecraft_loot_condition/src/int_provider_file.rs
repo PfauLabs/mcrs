@@ -17,7 +17,7 @@ use crate::score_target_file::ScoreTargetFile;
 pub struct IntProviderFile(pub(crate) ProviderForm<i32, TypedInt>);
 
 impl mcrs_minecraft_resource::RegistryValue for IntProviderFile {
-    type Registry = mcrs_minecraft_loot::loot::ContextIntProvider;
+    type Registry = mcrs_minecraft_loot::registry_keys::ContextIntProvider;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(IntProviderFile);

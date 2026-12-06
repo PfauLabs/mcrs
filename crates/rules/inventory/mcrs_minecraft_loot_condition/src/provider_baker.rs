@@ -1,6 +1,6 @@
 use core::mem;
 
-use mcrs_minecraft_loot::loot::{ContextFloatProvider, ContextIntProvider};
+use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider};
 use mcrs_minecraft_registries::Registry;
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf, TagKey};
 

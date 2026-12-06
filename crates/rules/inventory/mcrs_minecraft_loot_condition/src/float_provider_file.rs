@@ -19,7 +19,7 @@ use crate::provider_set_file::ProviderSetFile;
 pub struct FloatProviderFile(pub(crate) ProviderForm<f32, TypedFloat>);
 
 impl mcrs_minecraft_resource::RegistryValue for FloatProviderFile {
-    type Registry = mcrs_minecraft_loot::loot::ContextFloatProvider;
+    type Registry = mcrs_minecraft_loot::registry_keys::ContextFloatProvider;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(FloatProviderFile);

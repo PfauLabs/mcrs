@@ -18,8 +18,7 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use mcrs_minecraft_entity::mob_effect_keys::MobEffect;
-use mcrs_minecraft_loot::loot::ContextFloatProvider;
-use mcrs_minecraft_loot::loot::ContextIntProvider;
+use mcrs_minecraft_loot::registry_keys::{ContextFloatProvider, ContextIntProvider};
 
 pub use mcrs_minecraft_core::codec::{
     ArgbInt, BoundedString, IntArray, Number, RgbInt, compound_or_snbt, lenient, lenient_float,

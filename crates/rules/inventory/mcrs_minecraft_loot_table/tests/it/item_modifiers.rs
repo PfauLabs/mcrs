@@ -13,7 +13,7 @@ use mcrs_minecraft_item_component::{
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
-use mcrs_minecraft_loot::loot::LootTable;
+use mcrs_minecraft_loot::registry_keys::LootTable;
 use mcrs_minecraft_loot_condition::{
     ContextParam, LootContext, LootWorld, ParamNotAllowed, between, bounded,
 };

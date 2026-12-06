@@ -397,7 +397,7 @@ pub static ADDED: LazyLock<(Registries, LootTables, Vec<LootIssue>)> = LazyLock:
     (registries, loot, issues)
 });
 
-pub fn added_table(name: &str) -> Id<mcrs_minecraft_loot::loot::LootTable> {
+pub fn added_table(name: &str) -> Id<mcrs_minecraft_loot::registry_keys::LootTable> {
     let name = ResourceLocation::read(name).expect("a table name");
     ADDED
         .0

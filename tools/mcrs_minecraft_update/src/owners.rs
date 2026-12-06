@@ -619,7 +619,7 @@ pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:loot_table",
         krate: "mcrs_minecraft_loot",
-        value: ValueType::Defined("crate::loot::LootTable"),
+        value: ValueType::Marker("LootTable"),
     },
     Owner {
         registry: "minecraft:context_key_set",
@@ -629,27 +629,27 @@ pub const OWNERS: &[Owner] = &[
     Owner {
         registry: "minecraft:context_int_provider",
         krate: "mcrs_minecraft_loot",
-        value: ValueType::Defined("crate::loot::ContextIntProvider"),
+        value: ValueType::Marker("ContextIntProvider"),
     },
     Owner {
         registry: "minecraft:context_float_provider",
         krate: "mcrs_minecraft_loot",
-        value: ValueType::Defined("crate::loot::ContextFloatProvider"),
+        value: ValueType::Marker("ContextFloatProvider"),
     },
     Owner {
         registry: "minecraft:predicate",
         krate: "mcrs_minecraft_loot",
-        value: ValueType::Defined("crate::condition::LootCondition"),
+        value: ValueType::Marker("LootCondition"),
     },
     Owner {
         registry: "minecraft:item_modifier",
         krate: "mcrs_minecraft_loot",
-        value: ValueType::Defined("crate::function::LootItemFunction"),
+        value: ValueType::Marker("NamedItemModifier"),
     },
     Owner {
         registry: "minecraft:slot_source",
         krate: "mcrs_minecraft_loot",
-        value: ValueType::Defined("crate::slot::SlotSource"),
+        value: ValueType::Marker("SlotSource"),
     },
     Owner {
         registry: "minecraft:context_int_provider_type",

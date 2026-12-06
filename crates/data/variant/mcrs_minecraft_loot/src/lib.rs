@@ -26,17 +26,3 @@ pub mod predicate_keys;
 pub mod registry_keys;
 #[rustfmt::skip]
 pub mod slot_source_type_keys;
-
-pub mod loot;
-
-pub mod condition {
-    pub enum LootCondition {}
-}
-
-pub mod function {
-    pub enum LootItemFunction {}
-}
-
-pub mod slot {
-    pub enum SlotSource {}
-}

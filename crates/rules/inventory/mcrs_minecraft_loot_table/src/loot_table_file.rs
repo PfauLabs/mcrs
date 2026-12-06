@@ -17,7 +17,7 @@ pub struct LootTableFile {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for LootTableFile {
-    type Registry = mcrs_minecraft_loot::loot::LootTable;
+    type Registry = mcrs_minecraft_loot::registry_keys::LootTable;
 }
 
 mcrs_minecraft_registries::resolve_as_is!(LootTableFile);
