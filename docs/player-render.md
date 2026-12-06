@@ -12,7 +12,8 @@ play-state packets. A skin viewer takes the renderer and the crates below it, an
 | Crate | Layer | Bevy | Workspace dependencies that matter here |
 |---|---|---|---|
 | `mcrs_minecraft_entity` | 3 | no | owns `Pose` |
-| `mcrs_minecraft_profile` | 3 | no | owns `PlayerModelType` and `SkinTextures`, the values of a profile |
+| `mcrs_minecraft_profile` | 3 | no | owns `PlayerModelType`, a value of a profile |
+| `mcrs_minecraft_skin_textures` | 3 | no | owns `SkinTextures`, read from the textures property of a profile; depends on `mcrs_minecraft_profile` |
 | `mcrs_minecraft_entity_visual` (new) | 4 | `bevy_ecs`, `bevy_app` | `mcrs_minecraft_entity`, `mcrs_minecraft_item`, `mcrs_minecraft_item_key`, `mcrs_minecraft_registries`, `mcrs_minecraft_resource`, `mcrs_minecraft_numeric`, `mcrs_voxel` |
 | `mcrs_minecraft_entity_render` | 6 | yes | `mcrs_minecraft_entity_visual`, `mcrs_minecraft_entity`, `mcrs_minecraft_render`, the model and animation crates |
 | `mcrs_minecraft_client_world` | 7 | yes | `mcrs_minecraft_entity_visual` (the ticking area), the network |
