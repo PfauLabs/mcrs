@@ -1,4 +1,5 @@
 mod advance_production;
+mod answer_column_asks;
 mod block_entity_packet;
 mod cold_columns;
 mod cold_light_edit;
@@ -10,6 +11,7 @@ mod column_production;
 mod column_snapshot;
 mod column_store;
 mod column_store_mail;
+mod column_store_plugin;
 mod column_streams;
 mod column_ticks;
 mod column_ticks_answer;
@@ -32,10 +34,9 @@ pub use column_generation::{
 };
 pub use column_light::{ColdStageLandSet, ColumnLight, LitSection};
 pub use column_production::ColumnProduction;
-pub use column_store::{
-    ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput, ColumnStorePlugin, StoredColumnLandSet,
-};
+pub use column_store::{ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput};
 pub use column_store_mail::ColumnStoreMail;
+pub use column_store_plugin::{ColumnStorePlugin, StoredColumnLandSet};
 pub use column_streams::{ColumnRequests, ColumnStreamPlugin, ColumnStreamSet, ColumnStreams};
 pub use column_ticks::LandedTicks;
 pub use column_ticks_answer::ColumnTicksAnswer;
