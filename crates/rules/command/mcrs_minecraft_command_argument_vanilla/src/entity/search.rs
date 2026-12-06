@@ -1,7 +1,7 @@
 use super::error::EntityError;
 use super::list_option::ListOption;
-use super::options::read_options;
-use super::selector::{Order, Selector, SelectorKind, Target};
+use super::options::visit_options;
+use super::selector::{Criteria, Order, Selector, SelectorKind, Target};
 use super::state::State;
 use glam::DVec3;
 use mcrs_command_reader::Reader;
@@ -41,17 +41,7 @@ pub trait Candidate {
     }
 }
 
-impl<'a> Selector<'a> {
-    fn list_options(&self, mut each: impl FnMut(ListOption<'a>)) {
-        let Some(at) = self.options else {
-            return;
-        };
-        let mut reader = Reader::at(self.input, at);
-        let mut state = State::new(self.input);
-        state.check_duplicates = false;
-        let _ = read_options(&mut reader, &mut state, &mut each);
-    }
-
+impl Criteria {
     fn in_box<C: Candidate>(&self, candidate: &C, origin: DVec3) -> bool {
         if self.size.iter().all(Option::is_none) {
             return true;
@@ -65,42 +55,6 @@ impl<'a> Selector<'a> {
             return position.cmpge(low).all() && position.cmple(high).all();
         }
         min.cmplt(high).all() && max.cmpgt(low).all()
-    }
-
-    fn retain_listed<C: Candidate, L: Lookup>(&self, found: &mut Vec<&C>, lookup: &L) {
-        self.list_options(|option| {
-            found.retain(|candidate| match option {
-                ListOption::Name { name, negated } => (name == candidate.name()) != negated,
-                ListOption::GameMode { mode, negated } => candidate
-                    .game_mode()
-                    .is_some_and(|actual| (actual == mode) != negated),
-                ListOption::Team { team, negated } => {
-                    (candidate.team().unwrap_or_default() == team) != negated
-                }
-                ListOption::Type {
-                    entity_type,
-                    negated,
-                } => (candidate.entity_type() == entity_type) != negated,
-                ListOption::TypeTag { tag, negated } => {
-                    lookup.tag_contains(
-                        ENTITY_TYPE.location(),
-                        tag,
-                        candidate.entity_type().location(),
-                    ) != negated
-                }
-                ListOption::Tag { tag, negated } => {
-                    let has = if tag.is_empty() {
-                        !candidate.has_any_tag()
-                    } else {
-                        candidate.has_tag(tag)
-                    };
-                    has != negated
-                }
-                ListOption::Scores { empty } | ListOption::Advancements { empty } => empty,
-                ListOption::Nbt { negated } => negated,
-                ListOption::Predicate { .. } => false,
-            });
-        });
     }
 
     fn passes<C: Candidate>(&self, candidate: &C, origin: DVec3) -> bool {
@@ -150,6 +104,52 @@ impl<'a> Selector<'a> {
                 .as_ref()
                 .is_none_or(|distance| distance.matches(origin.distance(candidate.position())))
     }
+}
+
+impl<'a> Selector<'a> {
+    fn list_options(&self, mut each: impl FnMut(ListOption<'a>)) {
+        let Some(at) = self.options else {
+            return;
+        };
+        let mut reader = Reader::at(self.input, at);
+        visit_options(&mut reader, &mut State::new(), &mut each);
+    }
+
+    fn retain_listed<C: Candidate, L: Lookup>(&self, found: &mut Vec<&C>, lookup: &L) {
+        self.list_options(|option| {
+            found.retain(|candidate| match option {
+                ListOption::Name { name, negated } => (name == candidate.name()) != negated,
+                ListOption::GameMode { mode, negated } => candidate
+                    .game_mode()
+                    .is_some_and(|actual| (actual == mode) != negated),
+                ListOption::Team { team, negated } => {
+                    (candidate.team().unwrap_or_default() == team) != negated
+                }
+                ListOption::Type {
+                    entity_type,
+                    negated,
+                } => (candidate.entity_type() == entity_type) != negated,
+                ListOption::TypeTag { tag, negated } => {
+                    lookup.tag_contains(
+                        ENTITY_TYPE.location(),
+                        tag,
+                        candidate.entity_type().location(),
+                    ) != negated
+                }
+                ListOption::Tag { tag, negated } => {
+                    let has = if tag.is_empty() {
+                        !candidate.has_any_tag()
+                    } else {
+                        candidate.has_tag(tag)
+                    };
+                    has != negated
+                }
+                ListOption::Scores { empty } | ListOption::Advancements { empty } => empty,
+                ListOption::Nbt { negated } => negated,
+                ListOption::Predicate { .. } => false,
+            });
+        });
+    }
 
     fn missing_predicate<L: Lookup>(&self, lookup: &L) -> Option<Span> {
         let mut missing = None;
@@ -184,7 +184,8 @@ impl<'a> Selector<'a> {
             }));
         }
         let candidates = candidates.into_iter();
-        let [x, y, z] = self.origin;
+        let criteria = &self.criteria;
+        let [x, y, z] = criteria.origin;
         let origin = DVec3::new(
             x.unwrap_or(source.position.x),
             y.unwrap_or(source.position.y),
@@ -203,14 +204,15 @@ impl<'a> Selector<'a> {
             Target::Uuid(uuid) => {
                 out.extend(
                     candidates
-                        .filter(|c| self.includes_entities || c.is_player())
+                        .filter(|c| criteria.includes_entities || c.is_player())
                         .find(|c| c.uuid() == uuid),
                 );
                 return Ok(());
             }
             Target::Kind(SelectorKind::SelfEntity) => {
                 out.extend(source_entity.filter(|entity| {
-                    (self.includes_entities || entity.is_player()) && self.passes(*entity, origin)
+                    (criteria.includes_entities || entity.is_player())
+                        && criteria.passes(*entity, origin)
                 }));
                 self.retain_listed(out, source.lookup);
                 return Ok(());
@@ -218,16 +220,16 @@ impl<'a> Selector<'a> {
             Target::Kind(_) => {}
         }
         out.extend(candidates.filter(|c| {
-            (self.includes_entities || c.is_player())
-                && (!self.world_limited || c.dimension() == source.dimension)
-                && self.passes(*c, origin)
+            (criteria.includes_entities || c.is_player())
+                && (!criteria.world_limited || c.dimension() == source.dimension)
+                && criteria.passes(*c, origin)
         }));
         self.retain_listed(out, source.lookup);
-        if self.includes_entities && !self.world_limited {
+        if criteria.includes_entities && !criteria.world_limited {
             out.sort_by_key(|c| c.dimension());
         }
         let distance = |c: &&C| origin.distance_squared(c.position());
-        match self.order {
+        match criteria.order {
             Order::Arbitrary => {}
             Order::Nearest => out.sort_by(|a, b| distance(a).total_cmp(&distance(b))),
             Order::Furthest => out.sort_by(|a, b| distance(b).total_cmp(&distance(a))),
@@ -237,7 +239,7 @@ impl<'a> Selector<'a> {
                 }
             }
         }
-        if let Some(max) = self.max_results {
+        if let Some(max) = criteria.max_results {
             out.truncate(max as usize);
         }
         Ok(())

@@ -55,11 +55,12 @@ pub(crate) fn read_selector<'a, L>(
             return error(EntityError::SelectorUnknown(letter), reader.cursor());
         };
         reader.set_cursor(reader.cursor() + letter.len_utf8());
-        state.selector = entry.applied_to(state.selector);
+        state.target = Target::Kind(entry.kind);
+        state.criteria = entry.applied_to(state.criteria);
         state.stop_at(Next::Open, reader.cursor());
         if reader.accept('[') {
-            state.selector.options = Some(reader.cursor());
-            read_options(reader, state, &mut |_| {})?;
+            state.options = Some(reader.cursor());
+            read_options(reader, state)?;
         }
         return Ok(());
     }
@@ -76,9 +77,9 @@ pub(crate) fn read_selector<'a, L>(
         }
         _ => return rewind(reader, start, EntityError::EntityInvalid),
     };
-    let selector = &mut state.selector;
-    selector.target = target;
-    selector.includes_entities = matches!(target, Target::Uuid(_));
-    selector.max_results = Some(1);
+    state.target = target;
+    let criteria = &mut state.criteria;
+    criteria.includes_entities = matches!(target, Target::Uuid(_));
+    criteria.max_results = Some(1);
     Ok(())
 }

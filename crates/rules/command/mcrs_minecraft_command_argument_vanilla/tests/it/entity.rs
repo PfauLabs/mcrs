@@ -114,6 +114,10 @@ fn options_follow_the_grammar_of_the_brackets() {
             invalid(E::OptionsInapplicable(key(11, 15)), 16),
         ),
         (
+            "@e[type=#a,nbt={a:1},type=#b,type=#a x",
+            invalid(E::OptionsInapplicable(key(29, 33)), 34),
+        ),
+        (
             "@e[limit=1,limit=2]",
             invalid(E::OptionsInapplicable(key(11, 16)), 11),
         ),

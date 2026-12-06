@@ -991,3 +991,21 @@ branch `deslop-rfd-command`. Step 7 did not run. `recycle` is still a function o
   with 8 things in place of 7. `OptionPairs` is the new member: `read_options` builds it and its
   `value` calls `read_value`.
 - `cargo tree -i mcrs_command_reader -e normal --prefix none` does not print `mcrs_command`.
+
+2026-12-06, seventh entry: step 7 of section "Migration of the redesign" ran, and the selector
+reader lost its two cycles.
+
+- `Suggestion::recycle` replaces the function `recycle` of the syntax crate. `select.rs` of
+  `mcrs_minecraft_vanilla_command` holds a private function for its buffers of `EntityView`, and
+  that crate no longer depends on the syntax crate.
+- `deslop-please mcrs_command_syntax` reports no finding.
+- The reader of the selector options has two layers. `visit_options` reads a list and reports
+  each list option. `read_options` calls it for the rule of the repeated type tag. No function of
+  the lower layer calls `read_options`.
+- The option reader fills `Criteria`, a record without behaviour. `EntityArgument` builds the
+  `Selector` from that record. Thus no part of the reader names `Selector`, and the search of
+  `Selector` can read the options again without a cycle.
+- `deslop-please mcrs_minecraft_command_argument_vanilla` reports no finding. The baseline lost
+  the `tangle` line of `read_options` and the `module-cycle` line of `options` and `type_option`.
+- The run of `deslop-please --lang rust --target x86_64-unknown-linux-gnu` on the workspace
+  reports no finding outside the baseline.

@@ -2,7 +2,7 @@ use super::error::EntityError;
 use super::invertible::Invertible;
 use super::option_key::KEYS;
 use super::read_selector::read_selector;
-use super::selector::{KINDS, SORTS, Selector};
+use super::selector::{Criteria, KINDS, SORTS, Selector};
 use super::state::{Next, SelectorResult, State, error};
 use mcrs_command_reader::{Argument, Reader};
 use mcrs_command_syntax::{SuggestionBuilder, SuggestionText};
@@ -38,8 +38,8 @@ impl EntityArgument {
 }
 
 impl EntityArgument {
-    fn check(&self, selector: &Selector<'_>, start: usize) -> SelectorResult<()> {
-        if self.single && selector.max_results.is_none_or(|max| max > 1) {
+    fn check(&self, criteria: &Criteria, start: usize) -> SelectorResult<()> {
+        if self.single && criteria.max_results.is_none_or(|max| max > 1) {
             let kind = if self.players_only {
                 EntityError::PlayerTooMany
             } else {
@@ -47,7 +47,7 @@ impl EntityArgument {
             };
             return error(kind, start);
         }
-        if self.players_only && selector.includes_entities && !selector.current_entity {
+        if self.players_only && criteria.includes_entities && !criteria.current_entity {
             return error(EntityError::PlayerEntities, start);
         }
         Ok(())
@@ -61,7 +61,7 @@ impl EntityArgument {
         let input = builder.input();
         let start = builder.start();
         let mut reader = Reader::at(input, start);
-        let mut state = State::new(input);
+        let mut state = State::new();
         let _ = read_selector(&mut reader, source, &mut state);
         let next = state.stop.next;
         let selectors = source.level.can_use_selectors();
@@ -131,9 +131,15 @@ impl<L> Argument<Source<'_, L>> for EntityArgument {
         source: &Source<'_, L>,
     ) -> SelectorResult<Selector<'a>> {
         let start = reader.cursor();
-        let mut state = State::new(reader.input());
+        let input = reader.input();
+        let mut state = State::new();
         read_selector(reader, source, &mut state)?;
-        self.check(&state.selector, start)?;
-        Ok(state.selector)
+        self.check(&state.criteria, start)?;
+        Ok(Selector {
+            target: state.target,
+            criteria: state.criteria,
+            input,
+            options: state.options,
+        })
     }
 }

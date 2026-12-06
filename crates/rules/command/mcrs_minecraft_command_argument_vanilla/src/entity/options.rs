@@ -6,12 +6,13 @@ use super::option_key::{KEYS, Key};
 use super::option_map::{read_map, read_progress, read_unquoted_key};
 use super::scalar_option::read_scalar;
 use super::state::{Next, SelectorResult, State, rewind};
-use super::type_option::read_type;
+use super::type_option::{TypeTag, read_type};
 use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt};
 use mcrs_command_reader::{Reader, StringArgument, StringValue};
 use mcrs_command_syntax::{StringSpan, SyntaxError};
 use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
 use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::check_compound;
 
 fn read_value<'a>(
@@ -19,13 +20,12 @@ fn read_value<'a>(
     state: &mut State<'a>,
     key: Key,
     key_span: StringSpan,
-    options_start: usize,
     visit: &mut impl FnMut(ListOption<'a>),
-) -> SelectorResult<()> {
+) -> SelectorResult<Option<TypeTag<'a>>> {
     let inapplicable = EntityError::OptionsInapplicable(key_span);
     let start = reader.cursor();
     let input = reader.input();
-    let selector = &mut state.selector;
+    let criteria = &mut state.criteria;
     match key {
         Key::Name => {
             let negated = read_negation(reader);
@@ -48,7 +48,7 @@ fn read_value<'a>(
             let Ok(mode) = word.text(input).parse::<GameMode>() else {
                 return rewind(reader, start, EntityError::ModeInvalid(word));
             };
-            selector.includes_entities = false;
+            criteria.includes_entities = false;
             state.modes = Invertible::after(negated);
             visit(ListOption::GameMode { mode, negated });
         }
@@ -64,7 +64,7 @@ fn read_value<'a>(
                 negated,
             });
         }
-        Key::Type => read_type(reader, state, key_span, options_start, visit)?,
+        Key::Type => return read_type(reader, state, key_span, visit),
         Key::Tag => {
             let negated = read_negation(reader);
             let tag = StringArgument::Word.read(reader)?.span;
@@ -95,7 +95,7 @@ fn read_value<'a>(
                 read_progress,
             )?;
             if !empty {
-                state.selector.includes_entities = false;
+                state.criteria.includes_entities = false;
             }
             state.advancements_set = true;
             visit(ListOption::Advancements { empty });
@@ -110,19 +110,18 @@ fn read_value<'a>(
         }
         _ => read_scalar(reader, state, key)?,
     }
-    Ok(())
+    Ok(None)
 }
 
 struct OptionPairs<'s, 'a, F> {
     state: &'s mut State<'a>,
     visit: &'s mut F,
-    options_start: usize,
 }
 
 impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
     type Error = EntityError;
     type Resolved = Key;
-    type Value = ();
+    type Value = Option<TypeTag<'a>>;
     const NO_VALUE: NoValueAt = NoValueAt::NameStart;
     const UNCLOSED: UnclosedAt = UnclosedAt::End;
 
@@ -160,15 +159,13 @@ impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
         EntityError::OptionsValueless(name)
     }
 
-    fn value(&mut self, reader: &mut Reader<'a>, name: StringSpan, key: Key) -> SelectorResult<()> {
-        read_value(
-            reader,
-            self.state,
-            key,
-            name,
-            self.options_start,
-            self.visit,
-        )
+    fn value(
+        &mut self,
+        reader: &mut Reader<'a>,
+        name: StringSpan,
+        key: Key,
+    ) -> SelectorResult<Option<TypeTag<'a>>> {
+        read_value(reader, self.state, key, name, self.visit)
     }
 
     fn unclosed(&self) -> EntityError {
@@ -176,21 +173,52 @@ impl<'a, F: FnMut(ListOption<'a>)> Pairs<'a> for OptionPairs<'_, 'a, F> {
     }
 }
 
-pub(crate) fn read_options<'a>(
+pub(crate) fn visit_options<'a>(
     reader: &mut Reader<'a>,
     state: &mut State<'a>,
     visit: &mut impl FnMut(ListOption<'a>),
+) {
+    let mut pairs = PairList::open(reader, OptionPairs { state, visit });
+    while matches!(pairs.next(reader), Ok(Some(_))) {}
+}
+
+fn type_tag_seen(
+    input: &str,
+    options_start: usize,
+    before: usize,
+    tag: ResourceLocation<'_>,
+) -> bool {
+    let prefix = input.get(..before).unwrap_or_default();
+    let mut reader = Reader::at(prefix, options_start);
+    let mut seen = false;
+    visit_options(&mut reader, &mut State::new(), &mut |option| {
+        if let ListOption::TypeTag { tag: read, .. } = option {
+            seen |= read == tag;
+        }
+    });
+    seen
+}
+
+pub(crate) fn read_options<'a>(
+    reader: &mut Reader<'a>,
+    state: &mut State<'a>,
 ) -> SelectorResult<()> {
     let options_start = reader.cursor();
+    let mut ignore = |_: ListOption<'a>| {};
     let mut pairs = PairList::open(
         reader,
         OptionPairs {
             state: &mut *state,
-            visit,
-            options_start,
+            visit: &mut ignore,
         },
     );
-    while pairs.next(reader)?.is_some() {}
+    while let Some(pair) = pairs.next(reader)? {
+        if let Some(TypeTag { tag, start }) = pair.value
+            && type_tag_seen(reader.input(), options_start, start, tag)
+        {
+            return rewind(reader, start, EntityError::OptionsInapplicable(pair.name));
+        }
+    }
     state.stop_at(Next::Nothing, reader.cursor());
     Ok(())
 }

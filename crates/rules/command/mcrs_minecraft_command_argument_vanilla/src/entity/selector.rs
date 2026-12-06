@@ -38,8 +38,7 @@ pub enum Target<'a> {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub struct Selector<'a> {
-    pub target: Target<'a>,
+pub(crate) struct Criteria {
     pub(crate) max_results: Option<u32>,
     pub(crate) includes_entities: bool,
     pub(crate) world_limited: bool,
@@ -53,6 +52,12 @@ pub struct Selector<'a> {
     pub(crate) level: Option<MinMaxBounds<i32>>,
     pub(crate) x_rotation: Option<MinMaxBounds<f32>>,
     pub(crate) y_rotation: Option<MinMaxBounds<f32>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Selector<'a> {
+    pub target: Target<'a>,
+    pub(crate) criteria: Criteria,
     pub(crate) input: &'a str,
     pub(crate) options: Option<usize>,
 }
@@ -60,31 +65,30 @@ pub struct Selector<'a> {
 impl Selector<'_> {
     #[must_use]
     pub fn includes_entities(&self) -> bool {
-        self.includes_entities
+        self.criteria.includes_entities
     }
 }
 
 pub(crate) struct KindEntry {
     pub(crate) text: &'static str,
     pub(crate) tooltip: &'static str,
-    kind: SelectorKind,
+    pub(crate) kind: SelectorKind,
     max_results: Option<u32>,
     order: Order,
 }
 
 impl KindEntry {
-    pub(crate) fn applied_to<'a>(&self, selector: Selector<'a>) -> Selector<'a> {
+    pub(crate) fn applied_to(&self, criteria: Criteria) -> Criteria {
         let players = self.kind.players_only();
         let current_entity = self.kind == SelectorKind::SelfEntity;
-        Selector {
-            target: Target::Kind(self.kind),
+        Criteria {
             max_results: self.max_results,
             includes_entities: !players,
             order: self.order,
             type_limit: players.then_some(EntityType::Player),
             alive: !players && !current_entity,
             current_entity,
-            ..selector
+            ..criteria
         }
     }
 }
