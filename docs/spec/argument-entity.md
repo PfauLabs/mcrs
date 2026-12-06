@@ -145,15 +145,29 @@ operator, send `kill abcdefghijklmnopq`, a name of 17 bytes. The reply has
 | Text | Result |
 |------|--------|
 | `@e[]` | no option |
+| `@e[ ]` | no option |
+| `@e[ type=cow]` | one option: step 1 skips the whitespace after `[` |
 | `@e[ type = cow ]` | one option |
 | `@e[type=cow,]` | one option: a `,` before `]` is allowed |
-| `@e[,type=cow]` | `argument.entity.options.unknown` with the empty key |
+| `@e[type=cow ,]` | one option |
+| `@e[type=cow, ]` | `argument.entity.options.unknown` with the empty key, at the `]` |
+| `@e[,type=cow]` | `argument.entity.options.unknown` with the empty key, at the `,` |
+| `@e[ , ]` | `argument.entity.options.unknown` with the empty key, at the `,` |
 | `@e[type=cow` | `argument.entity.options.unterminated` at the end |
 | `@e[type=cow x]` | `argument.entity.options.unterminated` at `x` |
+
+  Whitespace after `[` and before the first key is always allowed. After a `,`, step 2 repeats
+  unless the next character is `]`. Whitespace is not `]`, so step 2.1 skips it and reads the
+  empty key at the `]`. Thus `, ]` fails, but `,]` does not. The vanilla client rejects `, ]`
+  with the same error. The server must reject it too (`command-parser.md`, section 0.2.1).
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
 operator, send `kill @e[type=cow,]` and `kill @e[type=cow`. The first kills each cow. The second
 reply has `argument.entity.options.unterminated`, and its context ends at the end of the line.
+
+Provenance of each row of the table except `@e[]`, `@e[,type=cow]` and `@e[type=cow`:
+`source_suggested_black_box_confirmed`. Kind: client agreement. Confidence: high. Experiment
+ARG-ENT-E1.
 
 ### ARG-ENT-005: UUID text
 
@@ -373,13 +387,33 @@ operator, send `gamemode creative @e`. The reply has `argument.player.entities`.
   - in a name: the names as above, from the start of the argument;
   - after `@`: the six kinds, from the `@`;
   - after a complete kind: `[`;
-  - after `[`: the option keys with `=`;
-  - after a `,`: the option keys with `=`;
-  - after a value: `,` and `]`;
+  - after `[` or after a `,`: the option keys with `=`, from the key start. The list never
+    has `]`;
+  - in a key: the option keys with `=`, from the key start;
+  - after a key and whitespace, with no `=`: nothing;
+  - after a value: `,` and `]`, from the position after the whitespace that follows the
+    value;
   - inside the value of `sort`, `gamemode` or `type`: the values that are allowed now. For
     `gamemode`, a negative form `!` and the mode. For `type`: `!` and each entity type, each
     entity type, `#` and each tag, and `!#` and each tag, as the invertible state allows.
-- **Postconditions:** an option key is suggested only when the option is available. A selector
+- **Whitespace:** the key start is the position after the whitespace that follows `[` or `,`.
+  Thus the suggestions never replace that whitespace. Whitespace after a value also stays: `,`
+  and `]` start after it.
+- **Edge cases:**
+
+| Truncated input | Suggestions | Start |
+|-----------------|-------------|-------|
+| `@e[` | each available key with `=` | the end |
+| `@e[ ` | each available key with `=` | the end, after the whitespace |
+| `@e[type=cow,` | each available key with `=`, without `type=` | the end |
+| `@e[type=cow, ` | each available key with `=`, without `type=` | the end, after the whitespace |
+| `@e[type=cow, t` | `tag=` and `team=` | the `t` |
+| `@e[type=cow, tag ` | nothing | not applicable |
+| `@e[type=cow ` | `,` and `]` | the end, after the whitespace |
+
+- **Postconditions:** an option key is suggested only when the option is available, and when
+  the key in lower case starts with the remaining input in lower case (`command-parser.md`,
+  CMD-SUG-005). The remaining input of a key is the text from the key start. A selector
   kind has a tooltip with the key `argument.entity.selector.<description>`: `nearestPlayer`,
   `allPlayers`, `randomPlayer`, `self`, `allEntities` and `nearestEntity`. An option key has a
   tooltip with the key `argument.entity.options.<key>.description`. The order in which the
@@ -389,7 +423,10 @@ operator, send `gamemode creative @e`. The reply has `argument.player.entities`.
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The client makes these
 suggestions itself. The server makes them when it answers a suggestion request
 (`commands-packet.md`, CMDP-SUG-001 and CMDP-SUG-002). Experiment: in the vanilla client, type
-`/kill @e[`. The list has the option keys with `=`, for example `type=`, and no `]`.
+`/kill @e[`. The list has the option keys with `=`, for example `type=`, and no `]`. Type
+`/kill @e[type=cow, `. The list has `tag=`, but no `type=`, no `,` and no `]`. Accept `tag=`:
+the line becomes `/kill @e[type=cow, tag=`, and the whitespace stays. Type
+`/kill @e[type=cow ` and accept `]`: the line becomes `/kill @e[type=cow ]`.
 
 ---
 
@@ -704,3 +741,16 @@ type.
   player name has only ASCII characters (`login.md`, LOGIN-SEQ-001), so no player has such a
   name.
 - **Test:** a differential test skips a name with a character outside ASCII.
+
+---
+
+## 7. Experiments
+
+Each experiment runs on the vanilla server of the game version of this document. Send each
+command line from the console of the server. No player is online, and the world has no
+entity. The position of an error comes from its context text (`command-parser.md`,
+CMD-ERR-003).
+
+| Id | Steps | Observed result | Rules |
+|----|-------|-----------------|-------|
+| ARG-ENT-E1 | Send `kill` with each of `@e[type=cow,]`, `@e[ type=cow]`, `@e[ ]` and `@e[type=cow ,]`. Send `execute if entity` with each of `@e[type=cow, ]`, `@e[ , ]`, `@e[ ]`, `@e[ type=cow]`, `@e[ type = cow ]` and `@e[type=cow x]`. | Each `kill` line replies `argument.entity.notfound.entity`, and each accepted `execute` line replies `commands.execute.conditional.fail`. `@e[type=cow x]` replies `argument.entity.options.unterminated`, and the context text ends before the `x`. `@e[type=cow, ]` replies `argument.entity.options.unknown` with the empty key, and the context text ends before the `]`. `@e[ , ]` replies the same error, and the context text ends before the `,`. | ARG-ENT-004 |
