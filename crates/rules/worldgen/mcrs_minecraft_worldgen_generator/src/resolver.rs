@@ -11,11 +11,11 @@ use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_block_predicate::state_properties::StatePropertiesPredicate;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::voxel_shape::{
-    FACE_MASK_EMPTY, FACE_MASK_FULL, FACE_RESOLUTION, FaceMask, VoxelShape,
-};
 use mcrs_minecraft_registries::{IdSet, KeySet, Named, Registries, Resolve, Tags};
 use mcrs_minecraft_resource::{Id, ResourceKeyBuf, ResourceLocationBuf, TagKey, TagKeyBuf};
+use mcrs_minecraft_voxel_shape::{
+    FACE_MASK_EMPTY, FACE_MASK_FULL, FACE_RESOLUTION, FaceMask, VoxelShape,
+};
 use mcrs_minecraft_worldgen_feature::compile::{
     BlockResolver, FeatureCompileError, StateQuery, state_named, state_of as resolve_state,
     states_of,

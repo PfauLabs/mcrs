@@ -1,0 +1,17 @@
+[package]
+name = "mcrs_minecraft_voxel_shape"
+description = "Voxel shapes of blocks: boxes, face occlusion masks and an interning registry"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam.workspace = true
+libm.workspace = true
+mcrs_minecraft_core.workspace = true
+tracing = { workspace = true, default-features = false }

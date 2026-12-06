@@ -7,7 +7,6 @@ pub mod rotation;
 pub mod version;
 #[cfg(feature = "bevy")]
 pub mod versioned;
-pub mod voxel_shape;
 
 mod block_state_number;
 mod cardinal_light;

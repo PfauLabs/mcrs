@@ -10,12 +10,12 @@ use mcrs_minecraft_block::definition::{
 use mcrs_minecraft_block::material::PushReaction;
 use mcrs_minecraft_block::material::map::MapColor;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
-use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_engine_registries::load_block_definitions;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_protocol_game::section::block_direct_bits;
 use mcrs_minecraft_resource::Id;
 use mcrs_minecraft_sound::BlockSoundSet;
+use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockStateId;
 
 fn corpus() -> &'static (BlockDefinitions, LoadReport) {

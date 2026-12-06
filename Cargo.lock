@@ -4430,6 +4430,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_sound_key",
  "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_molang",
  "mcrs_molang_vm",
  "mcrs_voxel",
@@ -4510,6 +4511,7 @@ dependencies = [
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
  "serde_json",
 ]
@@ -4704,6 +4706,7 @@ dependencies = [
  "mcrs_minecraft_text",
  "mcrs_minecraft_vanilla_worldgen",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_minecraft_worldgen_builtin",
  "mcrs_voxel",
  "nv-flip",
@@ -4995,6 +4998,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "serde",
@@ -5202,7 +5206,6 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
- "tracing",
 ]
 
 [[package]]
@@ -5822,6 +5825,7 @@ dependencies = [
  "mcrs_minecraft_registry_load",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_sound",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_minecraft_wire",
  "mcrs_minecraft_worldgen_builtin",
  "mcrs_minecraft_worldgen_carver",
@@ -6776,6 +6780,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_minecraft_worldgen_fixtures",
  "mcrs_voxel",
  "proptest",
@@ -6795,6 +6800,7 @@ dependencies = [
  "mcrs_minecraft_core",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_voxel",
  "rayon",
  "rustc-hash 2.1.1",
@@ -7057,6 +7063,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_pack",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_molang_vm",
  "mcrs_voxel",
  "serde",
@@ -7329,6 +7336,7 @@ dependencies = [
  "mcrs_minecraft_registries",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_value_provider",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_minecraft_worldgen_key",
  "mcrs_voxel",
  "serde",
@@ -8497,6 +8505,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_voxel_shape"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "libm",
+ "mcrs_minecraft_core",
+ "tracing",
+]
+
+[[package]]
 name = "mcrs_minecraft_wire"
 version = "0.5.8"
 dependencies = [
@@ -8823,6 +8841,7 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_value_provider",
  "mcrs_minecraft_volume",
+ "mcrs_minecraft_voxel_shape",
  "mcrs_minecraft_worldgen",
  "mcrs_minecraft_worldgen_aquifer",
  "mcrs_minecraft_worldgen_carver",

@@ -45,6 +45,7 @@ mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_noise.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_voxel_shape.workspace = true
 mcrs_minecraft_worldgen_builtin.workspace = true
 mcrs_minecraft_worldgen_carver.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true

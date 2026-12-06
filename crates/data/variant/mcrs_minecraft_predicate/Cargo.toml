@@ -34,6 +34,7 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_value_provider.workspace = true
+mcrs_minecraft_voxel_shape.workspace = true
 mcrs_voxel.workspace = true
 serde.workspace = true
 mcrs_minecraft_dimension_key.workspace = true

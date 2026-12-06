@@ -31,6 +31,7 @@ mcrs_minecraft_potion.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_pack.workspace = true
+mcrs_minecraft_voxel_shape.workspace = true
 mcrs_molang_vm.workspace = true
 mcrs_voxel.workspace = true
 serde.workspace = true

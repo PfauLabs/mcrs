@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_core"
-description = "Directions and axes, bounding boxes, voxel shapes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version"
+description = "Directions and axes, bounding boxes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version"
 version.workspace = true
 edition.workspace = true
 
@@ -15,7 +15,6 @@ bevy_ecs = { workspace = true, optional = true }
 glam = { workspace = true, features = ["std"] }
 serde.workspace = true
 serde_json.workspace = true
-tracing.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_wire = { workspace = true, features = ["serde", "voxel", "resource"] }

@@ -3,8 +3,8 @@ use glam::Vec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block_key::block_tag_keys::CAMPFIRES;
-use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::location_view::LocationView;

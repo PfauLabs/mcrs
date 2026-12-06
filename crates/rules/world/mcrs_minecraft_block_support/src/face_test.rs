@@ -1,6 +1,6 @@
 use mcrs_minecraft_block::definition::placement_filter::FaceTest;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::voxel_shape::Aabb;
+use mcrs_minecraft_voxel_shape::Aabb;
 
 const EPSILON: f32 = 1.0e-4;
 

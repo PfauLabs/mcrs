@@ -2,7 +2,7 @@ use std::sync::{Arc, OnceLock};
 
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockStateFlags, ShapeId};
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_core::voxel_shape::{ShapeRegistry, VoxelShape};
+use mcrs_minecraft_voxel_shape::{ShapeRegistry, VoxelShape};
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 

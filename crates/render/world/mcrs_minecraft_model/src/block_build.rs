@@ -8,7 +8,6 @@ use bevy::math::Vec3;
 use mcrs_minecraft_block::definition::{BlockStateData, BlockStateFlags};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_core::voxel_shape::Aabb;
 use mcrs_minecraft_mesh::block::{BlockInfo, FACE_AXES, FaceShapes, Fluid, SideCells};
 use mcrs_minecraft_mesh::cube_face::CubeFace;
 use mcrs_minecraft_mesh::face_shade::FaceShade;
@@ -22,6 +21,7 @@ use mcrs_minecraft_mesh::uv_orientation::{CORNER_UV, UvOrientation};
 use mcrs_minecraft_mesh::variant_pick::PartSource;
 use mcrs_minecraft_model_file::block_state_file::Variant;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
+use mcrs_minecraft_voxel_shape::Aabb;
 
 fn cube_corners(dir: Direction) -> [Vec3; 4] {
     mcrs_minecraft_mesh::smooth_light::corners(dir, Vec3::ZERO, Vec3::ONE)

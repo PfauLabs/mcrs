@@ -61,7 +61,7 @@ const NO_STD_PACKAGES: [&str; 28] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 180] = [
+const NO_BEVY_PACKAGES: [&str; 181] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -213,6 +213,7 @@ const NO_BEVY_PACKAGES: [&str; 180] = [
     "mcrs_minecraft_value_provider",
     "mcrs_minecraft_value_provider_key",
     "mcrs_minecraft_volume",
+    "mcrs_minecraft_voxel_shape",
     "mcrs_minecraft_wire",
     "mcrs_minecraft_wire_macros",
     "mcrs_minecraft_game_registries",
