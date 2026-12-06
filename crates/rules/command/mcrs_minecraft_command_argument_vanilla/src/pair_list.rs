@@ -1,4 +1,4 @@
-use mcrs_command_syntax::{Reader, StringSpan, SyntaxError};
+use mcrs_command_syntax::{Reader, StringArgument, StringSpan, SyntaxError};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Reached<R> {
@@ -122,7 +122,7 @@ impl<'a, G: Pairs<'a>> PairList<G> {
         reader.skip_whitespace();
         self.grammar.reached(Reached::Key, reader.cursor());
         let name_start = reader.cursor();
-        let name = reader.read_string()?;
+        let name = StringArgument::Phrase.read(reader)?;
         let resolved = match self.grammar.name(reader, name) {
             Ok(resolved) => resolved,
             Err(kind) => {
@@ -188,7 +188,7 @@ impl Pairs<'_> for Skim {
         _name: StringSpan,
         (): (),
     ) -> Result<StringSpan, SyntaxError<()>> {
-        reader.read_string()
+        StringArgument::Phrase.read(reader)
     }
 
     fn unclosed(&self) -> Self::Error {}

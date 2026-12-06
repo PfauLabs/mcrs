@@ -15,8 +15,8 @@ pub use argument::{
 };
 pub use error::{ErrorKind, LibraryError, SyntaxError};
 pub use number::Number;
-pub use reader::{Reader, SEPARATOR, StringValue, is_whitespace};
-pub use span::{Span, StringSpan};
+pub use reader::{Reader, StringValue, is_whitespace};
+pub use span::{SEPARATOR, Span, StringSpan};
 pub use suggest::{
     Suggestion, SuggestionBuilder, SuggestionList, SuggestionText, recycle, starts_with_ignore_case,
 };

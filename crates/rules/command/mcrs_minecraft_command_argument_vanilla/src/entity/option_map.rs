@@ -1,5 +1,5 @@
 use super::state::SelectorResult;
-use mcrs_command_syntax::{BoolArgument, Reader};
+use mcrs_command_syntax::{BoolArgument, Reader, StringArgument};
 
 pub(crate) fn read_map(
     reader: &mut Reader<'_>,
@@ -27,7 +27,7 @@ pub(crate) fn read_map(
 }
 
 pub(crate) fn read_unquoted_key(reader: &mut Reader<'_>) -> SelectorResult<()> {
-    reader.read_unquoted();
+    StringArgument::Word.read(reader)?;
     Ok(())
 }
 

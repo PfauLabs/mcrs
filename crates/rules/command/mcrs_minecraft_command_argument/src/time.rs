@@ -3,7 +3,9 @@ use crate::time_error::TimeError;
 use crate::time_lookup::TimeLookup;
 use mcrs_command::ContextView;
 use mcrs_command_graph::NodeId;
-use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_syntax::{
+    Argument, NumberArgument, Reader, StringArgument, SuggestionBuilder, SyntaxError,
+};
 use mcrs_minecraft_command::{Lookup, ResourceError, Source, identifier_matches, text_matches};
 use mcrs_minecraft_resource::ResourceLocation;
 
@@ -18,7 +20,7 @@ pub struct TimeArgument {
 impl TimeArgument {
     pub fn suggest<T>(builder: &mut SuggestionBuilder<'_, '_, T>) {
         let mut reader = Reader::at(builder.input(), builder.start());
-        if reader.read_number::<f32, ()>().is_err() {
+        if NumberArgument::<f32>::read::<()>(&mut reader).is_err() {
             return;
         }
         builder
@@ -42,8 +44,8 @@ impl<S> Argument<S> for TimeArgument {
     type Error = TimeError;
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<i32, SyntaxError<TimeError>> {
-        let value: f32 = reader.read_number()?;
-        let unit = reader.read_unquoted();
+        let value = NumberArgument::<f32>::read(reader)?;
+        let unit = StringArgument::Word.read(reader)?.span;
         let per_unit = match unit.text(reader.input()) {
             "d" => TICKS_PER_DAY,
             "s" => TICKS_PER_SECOND,

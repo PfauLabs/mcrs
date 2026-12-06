@@ -1,23 +1,8 @@
 use crate::error::{LibraryError, SyntaxError};
-use crate::number::Number;
 use crate::span::{Span, StringSpan};
-
-pub const SEPARATOR: char = ' ';
 
 pub const fn is_whitespace(c: char) -> bool {
     c.is_whitespace() && !matches!(c, '\u{85}' | '\u{a0}' | '\u{2007}' | '\u{202f}')
-}
-
-const fn is_number_char(c: char) -> bool {
-    matches!(c, '0'..='9' | '.' | '-')
-}
-
-const fn is_quote(c: char) -> bool {
-    matches!(c, '"' | '\'')
-}
-
-const fn is_unquoted_char(c: char) -> bool {
-    matches!(c, '0'..='9' | 'A'..='Z' | 'a'..='z' | '_' | '-' | '.' | '+')
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -98,75 +83,6 @@ impl<'a> Reader<'a> {
                 LibraryError::ExpectedSymbol(c),
                 self.cursor,
             ))
-        }
-    }
-
-    pub fn read_unquoted(&mut self) -> Span {
-        self.read_while(is_unquoted_char)
-    }
-
-    pub fn read_number<T: Number, E>(&mut self) -> Result<T, SyntaxError<E>> {
-        let token = self.read_while(is_number_char);
-        if token.is_empty() {
-            return Err(SyntaxError::library(T::EXPECTED, self.cursor));
-        }
-        if let Some(value) = token
-            .text(self.input)
-            .parse()
-            .ok()
-            .filter(|&value| T::is_finite(value))
-        {
-            Ok(value)
-        } else {
-            self.cursor = token.start;
-            Err(SyntaxError::library(T::invalid(token), token.start))
-        }
-    }
-
-    fn read_quoted_body<E>(&mut self, terminator: char) -> Result<StringSpan, SyntaxError<E>> {
-        let start = self.cursor;
-        loop {
-            let Some(c) = self.read() else {
-                return Err(SyntaxError::library(
-                    LibraryError::ExpectedEndOfQuote,
-                    self.cursor,
-                ));
-            };
-            if c == '\\' {
-                match self.peek() {
-                    Some(next) if next == terminator || next == '\\' => self.skip(),
-                    Some(next) => {
-                        return Err(SyntaxError::library(
-                            LibraryError::InvalidEscape(next),
-                            self.cursor,
-                        ));
-                    }
-                    None => {
-                        return Err(SyntaxError::library(
-                            LibraryError::ExpectedEndOfQuote,
-                            self.cursor,
-                        ));
-                    }
-                }
-            } else if c == terminator {
-                return Ok(StringSpan {
-                    span: Span::new(start, self.cursor - c.len_utf8()),
-                    quoted: true,
-                });
-            }
-        }
-    }
-
-    pub fn read_string<E>(&mut self) -> Result<StringSpan, SyntaxError<E>> {
-        match self.peek() {
-            Some(quote) if is_quote(quote) => {
-                self.skip();
-                self.read_quoted_body(quote)
-            }
-            _ => Ok(StringSpan {
-                span: self.read_unquoted(),
-                quoted: false,
-            }),
         }
     }
 }

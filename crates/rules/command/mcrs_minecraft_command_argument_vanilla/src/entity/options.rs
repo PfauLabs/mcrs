@@ -8,7 +8,7 @@ use super::scalar_option::read_scalar;
 use super::state::{Next, SelectorResult, State, rewind};
 use super::type_option::read_type;
 use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt};
-use mcrs_command_syntax::{Reader, StringSpan, StringValue, SyntaxError};
+use mcrs_command_syntax::{Reader, StringArgument, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_command::{SpannedIdentifier, read_identifier};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_snbt::check_compound;
@@ -28,7 +28,7 @@ fn read_value<'a>(
     match key {
         Key::Name => {
             let negated = read_negation(reader);
-            let name = reader.read_string()?;
+            let name = StringArgument::Phrase.read(reader)?;
             if !state.names.allows(negated) {
                 return rewind(reader, start, inapplicable);
             }
@@ -43,7 +43,7 @@ fn read_value<'a>(
             if !state.modes.allows(negated) {
                 return rewind(reader, start, inapplicable);
             }
-            let word = reader.read_unquoted();
+            let word = StringArgument::Word.read(reader)?.span;
             let Ok(mode) = word.text(input).parse::<GameMode>() else {
                 return rewind(reader, start, EntityError::ModeInvalid(word));
             };
@@ -53,7 +53,7 @@ fn read_value<'a>(
         }
         Key::Team => {
             let negated = read_negation(reader);
-            let team = reader.read_unquoted();
+            let team = StringArgument::Word.read(reader)?.span;
             if !state.teams.allows(negated) {
                 return rewind(reader, start, inapplicable);
             }
@@ -66,7 +66,7 @@ fn read_value<'a>(
         Key::Type => read_type(reader, state, key_span, options_start, visit)?,
         Key::Tag => {
             let negated = read_negation(reader);
-            let tag = reader.read_unquoted();
+            let tag = StringArgument::Word.read(reader)?.span;
             visit(ListOption::Tag {
                 tag: tag.text(input),
                 negated,

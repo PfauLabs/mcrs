@@ -1,6 +1,6 @@
 use super::error::EntityError;
 use super::state::{SelectorResult, error, rewind};
-use mcrs_command_syntax::{Number, Reader, Span, SyntaxError};
+use mcrs_command_syntax::{Number, NumberArgument, Reader, Span, SyntaxError};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;
 
 pub(crate) trait BoundNumber: Number {
@@ -40,8 +40,7 @@ fn parse_bound<T: BoundNumber>(
         return Ok(None);
     }
     let mut reader = Reader::at(input.get(..token.end).unwrap_or_default(), token.start);
-    reader
-        .read_number::<T, EntityError>()
+    NumberArgument::<T>::read::<EntityError>(&mut reader)
         .ok()
         .filter(|_| reader.at_end())
         .map(Some)

@@ -3,7 +3,7 @@ use super::error::EntityError;
 use super::option_key::Key;
 use super::selector::SORTS;
 use super::state::{SelectorResult, State, rewind};
-use mcrs_command_syntax::Reader;
+use mcrs_command_syntax::{NumberArgument, Reader, StringArgument};
 use mcrs_minecraft_command_argument::by_name;
 
 pub(crate) fn read_scalar(
@@ -32,7 +32,7 @@ pub(crate) fn read_scalar(
             selector.includes_entities = false;
         }
         Key::X | Key::Y | Key::Z | Key::Dx | Key::Dy | Key::Dz => {
-            let value = reader.read_number::<f64, _>()?;
+            let value = NumberArgument::<f64>::read(reader)?;
             let slot = match key {
                 Key::X => &mut selector.origin[0],
                 Key::Y => &mut selector.origin[1],
@@ -47,7 +47,7 @@ pub(crate) fn read_scalar(
         Key::XRotation => selector.x_rotation = Some(read_bounds::<f32>(reader)?),
         Key::YRotation => selector.y_rotation = Some(read_bounds::<f32>(reader)?),
         Key::Limit => {
-            let limit = reader.read_number::<i32, _>()?;
+            let limit = NumberArgument::<i32>::read(reader)?;
             if limit < 1 {
                 return rewind(reader, start, EntityError::LimitTooSmall);
             }
@@ -55,7 +55,7 @@ pub(crate) fn read_scalar(
             state.limit_set = true;
         }
         Key::Sort => {
-            let word = reader.read_unquoted();
+            let word = StringArgument::Word.read(reader)?.span;
             let Some(order) = by_name(&SORTS, word.text(input)) else {
                 return rewind(reader, start, EntityError::SortIrreversible(word));
             };

@@ -1,7 +1,7 @@
 use super::block_lookup::BlockLookup;
 use super::error::{BlockError, BlockSubject};
 use crate::pair_list::{NoValueAt, PairList, Pairs, Reached, UnclosedAt, entries};
-use mcrs_command_syntax::{Argument, Reader, StringSpan, StringValue, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, StringArgument, StringSpan, StringValue, SyntaxError};
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block::definition::schema::{BlockProperty, PropertyValue};
 use mcrs_minecraft_block::registry_keys::BLOCK;
@@ -186,7 +186,7 @@ impl<'a> Pairs<'a> for BlockPairs<'_, 'a> {
         property: usize,
     ) -> Result<StringSpan, SyntaxError<BlockError>> {
         let start = reader.cursor();
-        let value = reader.read_string()?;
+        let value = StringArgument::Phrase.read(reader)?;
         let text = StringValue::new(reader.input(), value);
         let valid = self.properties.get(property).is_some_and(|property| {
             property
@@ -275,7 +275,7 @@ impl<'a> Pairs<'a> for TagPairs<'_, 'a> {
         _name: StringSpan,
         (): (),
     ) -> Result<StringSpan, SyntaxError<BlockError>> {
-        reader.read_string()
+        StringArgument::Phrase.read(reader)
     }
 
     fn unclosed(&self) -> BlockError {

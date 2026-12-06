@@ -1,4 +1,7 @@
-use mcrs_command_syntax::{BoolArgument, LibraryError, Reader, Span, StringValue, SyntaxError};
+use mcrs_command_syntax::{
+    BoolArgument, LibraryError, NumberArgument, Reader, Span, StringArgument, StringValue,
+    SyntaxError,
+};
 use std::convert::Infallible;
 
 type Result<T> = std::result::Result<T, SyntaxError<Infallible>>;
@@ -49,7 +52,7 @@ fn integers_follow_the_number_token_grammar() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_number::<i32, _>(), expected, "{text}");
+        assert_eq!(NumberArgument::<i32>::read(&mut reader), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
 }
@@ -97,10 +100,11 @@ fn doubles_follow_the_decimal_grammar_and_stay_finite() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_number::<f64, _>(), expected, "{text}");
+        assert_eq!(NumberArgument::<f64>::read(&mut reader), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
-    let negative_zero: f64 = Reader::new("-0").read_number::<f64, Infallible>().unwrap();
+    let negative_zero: f64 =
+        NumberArgument::<f64>::read::<Infallible>(&mut Reader::new("-0")).unwrap();
     assert!(negative_zero.is_sign_negative());
 }
 
@@ -125,7 +129,7 @@ fn longs_follow_the_number_token_grammar_with_the_64_bit_range() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_number::<i64, _>(), expected, "{text}");
+        assert_eq!(NumberArgument::<i64>::read(&mut reader), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
 }
@@ -133,7 +137,10 @@ fn longs_follow_the_number_token_grammar_with_the_64_bit_range() {
 #[test]
 fn a_float_rounds_once_from_the_decimal_text_and_stays_finite() {
     let mut reader = Reader::new("1.00000017881393432617187499");
-    assert_eq!(reader.read_number::<f32, Infallible>(), Ok(1.000_000_1_f32));
+    assert_eq!(
+        NumberArgument::<f32>::read::<Infallible>(&mut reader),
+        Ok(1.000_000_1_f32)
+    );
 
     let above_max = format!("1{}", "0".repeat(39));
     let cases: [(&str, Result<f32>, usize); 3] = [
@@ -161,7 +168,7 @@ fn a_float_rounds_once_from_the_decimal_text_and_stays_finite() {
     ];
     for (text, expected, cursor) in cases {
         let mut reader = Reader::new(text);
-        assert_eq!(reader.read_number::<f32, _>(), expected, "{text}");
+        assert_eq!(NumberArgument::<f32>::read(&mut reader), expected, "{text}");
         assert_eq!(reader.cursor(), cursor, "{text}");
     }
 }
@@ -242,7 +249,9 @@ fn booleans_are_read_as_strings() {
 fn a_quoted_string_unescapes_only_its_terminator_and_the_backslash() {
     let input = r#""a\"b\\c'd" rest"#;
     let mut reader = Reader::new(input);
-    let string = reader.read_string::<Infallible>().unwrap();
+    let string = StringArgument::Phrase
+        .read::<Infallible>(&mut reader)
+        .unwrap();
     assert!(StringValue::new(input, string) == r#"a"b\c'd"#);
     assert_eq!(reader.remaining(), " rest");
 
@@ -253,7 +262,7 @@ fn a_quoted_string_unescapes_only_its_terminator_and_the_backslash() {
     ];
     for (text, kind, position) in cases {
         assert_eq!(
-            Reader::new(text).read_string::<Infallible>(),
+            StringArgument::Phrase.read::<Infallible>(&mut Reader::new(text)),
             Err(SyntaxError::library(kind, position)),
             "{text}"
         );

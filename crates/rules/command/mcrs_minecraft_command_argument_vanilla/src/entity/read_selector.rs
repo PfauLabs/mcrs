@@ -2,7 +2,7 @@ use super::error::EntityError;
 use super::options::read_options;
 use super::selector::{KINDS, Target};
 use super::state::{Next, SelectorResult, State, error, rewind};
-use mcrs_command_syntax::{Reader, StringValue};
+use mcrs_command_syntax::{Reader, StringArgument, StringValue};
 use mcrs_minecraft_command::Source;
 use uuid::Uuid;
 
@@ -68,7 +68,7 @@ pub(crate) fn read_selector<'a, L>(
     if !reader.at_end() {
         state.stop_at(Next::Name, start);
     }
-    let string = reader.read_string()?;
+    let string = StringArgument::Phrase.read(reader)?;
     let value = StringValue::new(reader.input(), string);
     let uuid = uuid_form(&value);
     let target = match uuid {

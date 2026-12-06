@@ -1,5 +1,5 @@
 use crate::keyword_error::KeywordError;
-use mcrs_command_syntax::{Argument, Reader, SuggestionBuilder, SyntaxError};
+use mcrs_command_syntax::{Argument, Reader, StringArgument, SuggestionBuilder, SyntaxError};
 use mcrs_minecraft_command::text_matches;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
@@ -19,7 +19,7 @@ impl<S> Argument<S> for GameModeArgument {
     type Error = KeywordError;
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<GameMode, SyntaxError<KeywordError>> {
-        let word = reader.read_unquoted();
+        let word = StringArgument::Word.read(reader)?.span;
         word.text(reader.input()).parse().map_err(|_| {
             SyntaxError::argument(KeywordError::GameModeInvalid(word), reader.cursor())
         })
@@ -54,7 +54,7 @@ impl<S> Argument<S> for EntityAnchorArgument {
         _: &S,
     ) -> Result<LookAnchor, SyntaxError<KeywordError>> {
         let start = reader.cursor();
-        let word = reader.read_unquoted();
+        let word = StringArgument::Word.read(reader)?.span;
         let text = word.text(reader.input());
         let Some(anchor) = by_name(&ANCHORS, text) else {
             reader.set_cursor(start);
@@ -95,7 +95,7 @@ impl<S> Argument<S> for HeightmapArgument {
         reader: &mut Reader<'_>,
         _: &S,
     ) -> Result<HeightmapName, SyntaxError<KeywordError>> {
-        let word = reader.read_unquoted();
+        let word = StringArgument::Word.read(reader)?.span;
         by_name(&HEIGHTMAPS, word.text(reader.input())).ok_or(SyntaxError::argument(
             KeywordError::EnumInvalid(word),
             reader.cursor(),

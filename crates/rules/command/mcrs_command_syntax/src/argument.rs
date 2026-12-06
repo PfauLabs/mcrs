@@ -1,7 +1,7 @@
 use crate::error::{LibraryError, SyntaxError};
 use crate::number::Number;
 use crate::reader::{Reader, StringValue};
-use crate::span::StringSpan;
+use crate::span::{Span, StringSpan};
 use crate::suggest::{SuggestionBuilder, starts_with_ignore_case};
 use core::convert::Infallible;
 
@@ -26,7 +26,7 @@ impl BoolArgument {
 
     pub fn read<E>(reader: &mut Reader<'_>) -> Result<bool, SyntaxError<E>> {
         let start = reader.cursor();
-        let string = reader.read_string()?;
+        let string = StringArgument::Phrase.read(reader)?;
         let value = StringValue::new(reader.input(), string);
         if value.is_empty() {
             return Err(SyntaxError::library(
@@ -68,11 +68,41 @@ pub type LongArgument = NumberArgument<i64>;
 pub type FloatArgument = NumberArgument<f32>;
 pub type DoubleArgument = NumberArgument<f64>;
 
+const fn is_number_char(c: char) -> bool {
+    matches!(c, '0'..='9' | '.' | '-')
+}
+
+const fn is_quote(c: char) -> bool {
+    matches!(c, '"' | '\'')
+}
+
+const fn is_unquoted_char(c: char) -> bool {
+    matches!(c, '0'..='9' | 'A'..='Z' | 'a'..='z' | '_' | '-' | '.' | '+')
+}
+
 impl<T: Number> NumberArgument<T> {
     pub const ANY: Self = Self {
         min: T::MIN,
         max: T::MAX,
     };
+
+    pub fn read<E>(reader: &mut Reader<'_>) -> Result<T, SyntaxError<E>> {
+        let token = reader.read_while(is_number_char);
+        if token.is_empty() {
+            return Err(SyntaxError::library(T::EXPECTED, reader.cursor()));
+        }
+        if let Some(value) = token
+            .text(reader.input())
+            .parse()
+            .ok()
+            .filter(|&value| T::is_finite(value))
+        {
+            Ok(value)
+        } else {
+            reader.set_cursor(token.start);
+            Err(SyntaxError::library(T::invalid(token), token.start))
+        }
+    }
 
     pub fn limits(&self) -> (Option<T>, Option<T>) {
         (
@@ -88,7 +118,7 @@ impl<S, T: Number> Argument<S> for NumberArgument<T> {
 
     fn parse(&self, reader: &mut Reader<'_>, _: &S) -> Result<T, SyntaxError<Infallible>> {
         let start = reader.cursor();
-        let value = reader.read_number::<T, _>()?;
+        let value = Self::read(reader)?;
         let error = if value < self.min {
             T::too_low(value, self.min)
         } else if value > self.max {
@@ -108,6 +138,72 @@ pub enum StringArgument {
     Greedy,
 }
 
+impl StringArgument {
+    pub fn read<E>(self, reader: &mut Reader<'_>) -> Result<StringSpan, SyntaxError<E>> {
+        match self {
+            StringArgument::Word => Ok(StringSpan {
+                span: reader.read_while(is_unquoted_char),
+                quoted: false,
+            }),
+            StringArgument::Phrase => match reader.peek() {
+                Some(quote) if is_quote(quote) => {
+                    reader.skip();
+                    read_quoted_body(reader, quote)
+                }
+                _ => Ok(StringSpan {
+                    span: reader.read_while(is_unquoted_char),
+                    quoted: false,
+                }),
+            },
+            StringArgument::Greedy => {
+                let start = reader.cursor();
+                reader.set_cursor(reader.input().len());
+                Ok(StringSpan {
+                    span: reader.span_from(start),
+                    quoted: false,
+                })
+            }
+        }
+    }
+}
+
+fn read_quoted_body<E>(
+    reader: &mut Reader<'_>,
+    terminator: char,
+) -> Result<StringSpan, SyntaxError<E>> {
+    let start = reader.cursor();
+    loop {
+        let Some(c) = reader.read() else {
+            return Err(SyntaxError::library(
+                LibraryError::ExpectedEndOfQuote,
+                reader.cursor(),
+            ));
+        };
+        if c == '\\' {
+            match reader.peek() {
+                Some(next) if next == terminator || next == '\\' => reader.skip(),
+                Some(next) => {
+                    return Err(SyntaxError::library(
+                        LibraryError::InvalidEscape(next),
+                        reader.cursor(),
+                    ));
+                }
+                None => {
+                    return Err(SyntaxError::library(
+                        LibraryError::ExpectedEndOfQuote,
+                        reader.cursor(),
+                    ));
+                }
+            }
+        } else if c == terminator {
+            return Ok(StringSpan {
+                span: Span::new(start, reader.cursor() - c.len_utf8()),
+                quoted: true,
+            });
+        }
+    }
+}
+
 impl<S> Argument<S> for StringArgument {
     type Value<'a> = StringValue<'a>;
     type Error = Infallible;
@@ -117,21 +213,7 @@ impl<S> Argument<S> for StringArgument {
         reader: &mut Reader<'a>,
         _: &S,
     ) -> Result<StringValue<'a>, SyntaxError<Infallible>> {
-        let string = match self {
-            StringArgument::Word => StringSpan {
-                span: reader.read_unquoted(),
-                quoted: false,
-            },
-            StringArgument::Phrase => reader.read_string()?,
-            StringArgument::Greedy => {
-                let start = reader.cursor();
-                reader.set_cursor(reader.input().len());
-                StringSpan {
-                    span: reader.span_from(start),
-                    quoted: false,
-                }
-            }
-        };
+        let string = self.read(reader)?;
         Ok(StringValue::new(reader.input(), string))
     }
 }
