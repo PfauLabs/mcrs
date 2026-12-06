@@ -114,6 +114,7 @@ sources:
   - crates/data/world/mcrs_minecraft_heightmap/Cargo.toml
   - crates/data/variant/mcrs_minecraft_instrument/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_click/Cargo.toml
+  - crates/rules/inventory/mcrs_minecraft_inventory_drag/Cargo.toml
   - crates/engine/client/mcrs_minecraft_inventory_client/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_client_view/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_file/Cargo.toml
@@ -404,6 +405,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_instrument` | The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage. | yes | - | - |
 | `mcrs_minecraft_inventory_click` | The operations of a Java Edition menu click: pick up, quick move, swap with a hotbar key, clone, throw, drag and pick up all | yes | yes | - |
 | `mcrs_minecraft_inventory_client_view` | The state id of a menu and the server's view of the stacks that the client holds | yes | - | - |
+| `mcrs_minecraft_inventory_drag` | The values of a menu drag: its kind, its stage, the split of the carried stack and the preview of one slot | yes | yes | - |
 | `mcrs_minecraft_inventory_file` | The stacks of a player and its selected slot, read from and written to the player file | yes | - | - |
 | `mcrs_minecraft_inventory_menu` | The menu layout as a plain value: entries, quick-move routes, pick up all and drag permits | yes | - | - |
 | `mcrs_minecraft_inventory_player` | The slots of a player: their indices, slot limits and filters, and the insert rule | yes | yes | - |

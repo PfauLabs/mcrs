@@ -4759,8 +4759,8 @@ dependencies = [
  "mcrs_minecraft_gui_render",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_gui_screen",
- "mcrs_minecraft_inventory_click",
  "mcrs_minecraft_inventory_client",
+ "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_file",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_item",
@@ -5085,7 +5085,7 @@ name = "mcrs_minecraft_container_gesture"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_container_click",
- "mcrs_minecraft_inventory_click",
+ "mcrs_minecraft_inventory_drag",
 ]
 
 [[package]]
@@ -5483,6 +5483,7 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_inventory_click",
+ "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_transaction",
@@ -6221,6 +6222,7 @@ name = "mcrs_minecraft_inventory_click"
 version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_container_click",
+ "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_inventory_player",
  "mcrs_minecraft_inventory_transaction",
@@ -6266,6 +6268,13 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_stack",
+]
+
+[[package]]
+name = "mcrs_minecraft_inventory_drag"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_inventory_transaction",
 ]
 
 [[package]]

@@ -1,0 +1,15 @@
+[package]
+name = "mcrs_minecraft_inventory_drag"
+description = "The values of a menu drag: its kind, its stage, the split of the carried stack and the preview of one slot"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_inventory_transaction.workspace = true

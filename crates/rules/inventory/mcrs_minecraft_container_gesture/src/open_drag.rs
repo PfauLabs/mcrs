@@ -1,4 +1,4 @@
-use mcrs_minecraft_inventory_click::DragKind;
+use mcrs_minecraft_inventory_drag::DragKind;
 
 use crate::gesture_button::GestureButton;
 use crate::press_kind::PressKind;

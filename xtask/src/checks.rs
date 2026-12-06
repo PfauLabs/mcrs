@@ -28,7 +28,7 @@ const WASM32_PACKAGES: [&str; 11] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 20] = [
+const NO_STD_PACKAGES: [&str; 21] = [
     "mcrs_command",
     "mcrs_minecraft_bedrock_wire",
     "mcrs_minecraft_block_break",
@@ -42,6 +42,7 @@ const NO_STD_PACKAGES: [&str; 20] = [
     "mcrs_minecraft_fog",
     "mcrs_minecraft_goals",
     "mcrs_minecraft_inventory_click",
+    "mcrs_minecraft_inventory_drag",
     "mcrs_minecraft_inventory_player",
     "mcrs_minecraft_inventory_transaction",
     "mcrs_minecraft_pose",
@@ -51,7 +52,7 @@ const NO_STD_PACKAGES: [&str; 20] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 149] = [
+const NO_BEVY_PACKAGES: [&str; 150] = [
     "mcrs_command",
     "mcrs_engine_cell",
     "mcrs_engine_link",
@@ -115,6 +116,7 @@ const NO_BEVY_PACKAGES: [&str; 149] = [
     "mcrs_minecraft_heightmap",
     "mcrs_minecraft_instrument",
     "mcrs_minecraft_inventory_click",
+    "mcrs_minecraft_inventory_drag",
     "mcrs_minecraft_inventory_client_view",
     "mcrs_minecraft_inventory_file",
     "mcrs_minecraft_inventory_menu",

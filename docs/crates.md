@@ -183,6 +183,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_inventory_click`: The operations of a Java Edition menu click: pick up, quick move, swap with a hotbar key, clone, throw, drag and pick up all
 - `mcrs_minecraft_inventory_client_view`: The state id of a menu and the server's view of the stacks that the client holds
+- `mcrs_minecraft_inventory_drag`: The values of a menu drag: its kind, its stage, the split of the carried stack and the preview of one slot
 - `mcrs_minecraft_inventory_file`: The stacks of a player and its selected slot, read from and written to the player file
 - `mcrs_minecraft_inventory_menu`: The menu layout as a plain value: entries, quick-move routes, pick up all and drag permits
 - `mcrs_minecraft_inventory_player`: The slots of a player: their indices, slot limits and filters, and the insert rule

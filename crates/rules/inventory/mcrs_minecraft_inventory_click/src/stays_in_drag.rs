@@ -1,10 +1,10 @@
 use mcrs_minecraft_inventory_transaction::Planned;
 
-use crate::DragEntry;
 use crate::Menu;
 use crate::Slots;
 use crate::view::Seat;
 use crate::view::View;
+use mcrs_minecraft_inventory_drag::DragEntry;
 
 #[must_use]
 pub fn stays_in_drag<M, S>(menu: &M, slots: &S, index: u16) -> Option<DragEntry>

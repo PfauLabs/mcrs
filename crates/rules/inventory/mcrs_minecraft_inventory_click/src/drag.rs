@@ -1,4 +1,4 @@
-use crate::DragKind;
+use mcrs_minecraft_inventory_drag::DragKind;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drag {

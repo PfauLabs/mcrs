@@ -1,8 +1,8 @@
-use crate::DragEntry;
 use crate::Menu;
 use crate::Slots;
 use crate::stays_in_drag;
 use crate::view::View;
+use mcrs_minecraft_inventory_drag::DragEntry;
 
 #[must_use]
 pub fn joins_drag<M, S>(menu: &M, slots: &S, index: u16) -> Option<DragEntry>

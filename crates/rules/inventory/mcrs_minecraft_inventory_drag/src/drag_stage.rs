@@ -14,7 +14,7 @@ impl DragStage {
         }
     }
 
-    pub(crate) fn from_button(button: u8) -> Option<Self> {
+    pub fn from_button(button: u8) -> Option<Self> {
         match button & 3 {
             0 => Some(Self::Start),
             1 => Some(Self::Entry),

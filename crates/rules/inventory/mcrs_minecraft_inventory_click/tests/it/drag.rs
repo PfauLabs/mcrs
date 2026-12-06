@@ -1,9 +1,9 @@
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_inventory_click::Drag;
-use mcrs_minecraft_inventory_click::DragKind;
-use mcrs_minecraft_inventory_click::DragSplit;
-use mcrs_minecraft_inventory_click::EntryPreview;
+use mcrs_minecraft_inventory_drag::DragKind;
+use mcrs_minecraft_inventory_drag::DragSplit;
+use mcrs_minecraft_inventory_drag::EntryPreview;
 use mcrs_minecraft_inventory_transaction::Op;
 
 use crate::fixture::CURSOR;

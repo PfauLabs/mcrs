@@ -4,7 +4,7 @@ use core::time::Duration;
 use mcrs_minecraft_container_click::{
     ButtonBinding, Click, ClickKind, Clicked, Gesture, StackPresence,
 };
-use mcrs_minecraft_inventory_click::{DragKind, DragStage};
+use mcrs_minecraft_inventory_drag::{DragKind, DragStage};
 
 use crate::drag_preview::DragPreview;
 use crate::gesture_button::GestureButton;

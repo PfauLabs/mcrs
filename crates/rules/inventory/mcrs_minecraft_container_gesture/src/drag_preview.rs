@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use mcrs_minecraft_inventory_click::{DragEntry, DragSplit, EntryPreview};
+use mcrs_minecraft_inventory_drag::{DragEntry, DragSplit, EntryPreview};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct PreviewEntry {

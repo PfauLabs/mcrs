@@ -1,11 +1,11 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_inventory_menu::MenuButtons;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
-use mcrs_minecraft_inventory_click::DragEntry;
-use mcrs_minecraft_inventory_click::DragKind;
-use mcrs_minecraft_inventory_click::DragSplit;
 use mcrs_minecraft_inventory_click::Menu;
 use mcrs_minecraft_inventory_click::Slots;
+use mcrs_minecraft_inventory_drag::DragEntry;
+use mcrs_minecraft_inventory_drag::DragKind;
+use mcrs_minecraft_inventory_drag::DragSplit;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 
 use crate::click_menu::ClickMenu;

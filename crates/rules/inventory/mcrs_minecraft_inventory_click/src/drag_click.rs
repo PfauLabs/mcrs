@@ -7,11 +7,6 @@ use mcrs_minecraft_inventory_transaction::Planned;
 use crate::ClickError;
 use crate::ClickPlayer;
 use crate::Drag;
-use crate::DragEntry;
-use crate::DragKind;
-use crate::DragSplit;
-use crate::DragStage;
-use crate::EntryPreview;
 use crate::Menu;
 use crate::Slots;
 use crate::pick_up;
@@ -20,6 +15,11 @@ use crate::stays_in_drag;
 use crate::view::Ops;
 use crate::view::Seat;
 use crate::view::View;
+use mcrs_minecraft_inventory_drag::DragEntry;
+use mcrs_minecraft_inventory_drag::DragKind;
+use mcrs_minecraft_inventory_drag::DragSplit;
+use mcrs_minecraft_inventory_drag::DragStage;
+use mcrs_minecraft_inventory_drag::EntryPreview;
 
 #[derive(Clone, Copy)]
 enum Step {

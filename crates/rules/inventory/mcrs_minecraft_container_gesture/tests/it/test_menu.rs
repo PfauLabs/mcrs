@@ -2,7 +2,7 @@ use mcrs_minecraft_container_click::{Clicked, StackPresence};
 use mcrs_minecraft_container_gesture::{
     GestureClick, GestureFrame, GestureHit, MenuGesture, MenuView, Viewer,
 };
-use mcrs_minecraft_inventory_click::{DragEntry, DragKind, DragSplit};
+use mcrs_minecraft_inventory_drag::{DragEntry, DragKind, DragSplit};
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct TestMenu {

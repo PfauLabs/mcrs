@@ -1,5 +1,5 @@
 use mcrs_minecraft_container_click::StackPresence;
-use mcrs_minecraft_inventory_click::{DragEntry, DragKind, DragSplit};
+use mcrs_minecraft_inventory_drag::{DragEntry, DragKind, DragSplit};
 
 pub trait MenuView {
     type Stack: Clone;
