@@ -157,7 +157,7 @@ decided each point of this section.
 | `mcrs_molang` | `crates/base/math/` | `lib`, `compile`, `diagnostic`, `ir`, `layout`, `lower`, `lowering`, `math`, `parse`, `pass`, `program`, `query`, `syntax`, `value` | 14 | Lower part. `pack_file` builds with it, without `mcrs_molang_vm` and without `mcrs_molang_gpu`. |
 | `mcrs_molang_vm` | `crates/base/math/` | `lib`, `scalar`, `subject` | 3 | Upper part (RFD 14, determination 13). Witness of the lower part alone: `pack_file`. Users: `block`, `entity_animation`, `render_controller`, `model`, `entity_render`. |
 | `mcrs_molang_gpu` | `crates/base/math/` | `lib`, `channel_class`, `pure_program`, `wgsl`, and `library.wgsl` | 4 | Upper part. Witnesses of the lower part alone: `pack_file` and `block`. User: `entity_render`. |
-| `mcrs_molang_fixtures` | `tools/` | `lib`, `entity_queries`, `generator` | 3 | A fixtures crate, a dev-dependency of the three crates. |
+| `mcrs_molang_fixtures` | `tools/` | `lib`, `entity_queries`, `environment`, `generator` | 4 | A fixtures crate, a dev-dependency of the three crates. |
 
 Names in the tables drop the prefix `mcrs_minecraft_`. `library.wgsl` is not a member for the
 lint.
@@ -215,7 +215,7 @@ New public items of `mcrs_molang`:
 | `Instr`, `Reg` | `pub(crate)` | The evaluators and the classifier match each instruction. |
 | `Program::code`, `tables`, `number_registers`, `bits_registers`, `span` | `pub(crate)` fields | Five getters replace the fields. `Program::classify` ends. |
 | `Value::from_raw` | `pub(crate)` | The scalar evaluator makes the result from the raw bits. |
-| the module `math`, with `table_element` | private module, `pub(crate)` function | The evaluators call the kernels. `truthy`, `number`, `divide`, `min` and `max` are `pub` today and become reachable. `sin_degrees` and `cos_degrees` have no caller outside the file and become private. |
+| the module `math`, with `table_element` | private module, `pub(crate)` function | The evaluators call the kernels. `truthy`, `number`, `divide`, `min` and `max` are `pub` today and become reachable. `sin_degrees` and `cos_degrees` have no caller outside the file and become private. The root of the crate no longer re-exports `BinaryFn`, `UnaryFn`, `TernaryFn`, `Easing`, `EaseShape`, `EaseDirection` and `math_arity`: each item has one public path, through `math` (`rust-style`). |
 | `ScalarVm::evaluate`, `ChannelClass::of` | methods of `Expression` | Determination 7. They are items of the upper crates. |
 
 - Items that become private: the eight fields of `Program`, the three constructors of `Instr`,
@@ -256,7 +256,13 @@ calls cross a crate.
 | the dev-dependency of `mcrs_molang` on itself with `wgsl` | It ends. |
 
 Each crate keeps one integration-test binary, `tests/it/main.rs`. Each test file moves without a
-change of its cases.
+change of its cases, except `differential.rs`: its batch comparison ends, and the comparison of
+the passes runs each of the 64 lanes.
+
+The three test binaries read the environment for the corpus path and the case counts. One
+`#[expect(clippy::disallowed_methods)]` covers these reads today. The reads move to the module
+`environment` of `mcrs_molang_fixtures`, which holds that one `#[expect]`. The count of the
+baseline `.lint-expectations` does not change.
 
 ### What a user gets
 
