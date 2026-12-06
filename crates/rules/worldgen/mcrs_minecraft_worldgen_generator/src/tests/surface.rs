@@ -147,7 +147,7 @@ fn writing_air_at_the_top_lowers_the_height_and_writing_a_block_raises_it() {
 #[cfg(test)]
 pub(super) fn biome_ids() -> HashMap<String, u16> {
     let mut ids = HashMap::new();
-    for (_, biome) in overworld_parameter_list().values() {
+    for biome in overworld_parameter_list().values() {
         let next = u16::try_from(ids.len()).unwrap();
         ids.entry(biome.to_string()).or_insert(next);
     }
@@ -582,8 +582,8 @@ fn grid_biomes(
 }
 
 pub fn overworld_biome_registry() -> (Registries, HashMap<String, u16>) {
-    let texts: Vec<String> = (overworld_parameter_list().values().iter())
-        .map(|(_, biome)| biome.to_string())
+    let texts: Vec<String> = (overworld_parameter_list().values())
+        .map(ToString::to_string)
         .collect();
     let mut names: Vec<&str> = Vec::new();
     for biome in &texts {

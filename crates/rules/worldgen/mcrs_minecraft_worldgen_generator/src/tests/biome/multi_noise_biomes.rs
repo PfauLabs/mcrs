@@ -29,7 +29,7 @@ use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
 pub(crate) fn preset_ids() -> HashMap<String, u8> {
     let mut ids = HashMap::new();
-    for (_, biome) in overworld_parameter_list().values() {
+    for biome in overworld_parameter_list().values() {
         let next = ids.len() as u8;
         ids.entry(biome.to_string()).or_insert(next);
     }
@@ -330,12 +330,14 @@ fn entries_naming_one_preset_share_one_table() {
 fn a_preset_naming_a_missing_biome_fails_the_load() {
     use mcrs_minecraft_biome::overworld_preset::nether_parameter_list;
 
-    let missing = overworld_parameter_list().values()[0].1.to_string();
+    let missing = overworld_parameter_list()
+        .value(0)
+        .expect("the overworld preset has entries")
+        .to_string();
     let named: BTreeSet<String> = overworld_parameter_list()
         .values()
-        .iter()
         .chain(nether_parameter_list().values())
-        .map(|(_, biome)| biome.to_string())
+        .map(ToString::to_string)
         .filter(|biome| *biome != missing)
         .collect();
     let biomes = NameList::of(named.iter().map(String::as_str));

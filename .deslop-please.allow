@@ -1,5 +1,4 @@
 field-leak mcrs_engine_link::inline_end::InlineEnd::stage
-field-leak mcrs_minecraft_biome::climate::ParameterList::values
 field-leak mcrs_minecraft_loot_condition::attribute_check::AttributeCheck::value
 field-leak mcrs_minecraft_loot_condition::condition_baker::ConditionBaker::longest
 field-leak mcrs_minecraft_loot_table::work_stack::WorkStack::count

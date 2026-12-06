@@ -869,11 +869,7 @@ mod tests {
 
         let table = overworld_parameter_list();
         assert_eq!(table.len(), 7595);
-        let named: BTreeSet<String> = table
-            .values()
-            .iter()
-            .map(|(_, biome)| biome.to_string())
-            .collect();
+        let named: BTreeSet<String> = table.values().map(ToString::to_string).collect();
         assert_eq!(named.len(), 57);
         assert_eq!(named, with_overworld_carvers);
     }

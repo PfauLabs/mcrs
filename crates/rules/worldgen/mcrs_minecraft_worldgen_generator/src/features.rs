@@ -61,10 +61,7 @@ pub fn possible_biomes(
 fn preset_biomes(
     list: &mcrs_minecraft_biome::climate::ParameterList<ResourceLocation<'static>>,
 ) -> Vec<ResourceLocationBuf> {
-    list.values()
-        .iter()
-        .map(|(_, biome)| biome.to_buf())
-        .collect()
+    list.values().map(|biome| biome.to_buf()).collect()
 }
 
 #[cfg(test)]

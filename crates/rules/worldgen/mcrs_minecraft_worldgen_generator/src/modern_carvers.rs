@@ -62,17 +62,19 @@ enum SourceBiomes {
 impl SourceBiomes {
     fn carvers(&self, slot: u16) -> &[CarverConfig] {
         match self {
-            SourceBiomes::Climate(table) => &table.values()[usize::from(slot)].1,
+            SourceBiomes::Climate(table) => table
+                .value(usize::from(slot))
+                .map_or(&[], |carvers| &carvers[..]),
             SourceBiomes::Beta { land, .. } => &land[usize::from(slot)],
         }
     }
 
     fn lists(&self) -> impl Iterator<Item = &Arc<[CarverConfig]>> {
         let (climate, beta) = match self {
-            SourceBiomes::Climate(table) => (table.values(), &[][..]),
-            SourceBiomes::Beta { land, .. } => (&[][..], &land[..]),
+            SourceBiomes::Climate(table) => (Some(table.values()), &[][..]),
+            SourceBiomes::Beta { land, .. } => (None, &land[..]),
         };
-        climate.iter().map(|(_, carvers)| carvers).chain(beta)
+        climate.into_iter().flatten().chain(beta)
     }
 }
 

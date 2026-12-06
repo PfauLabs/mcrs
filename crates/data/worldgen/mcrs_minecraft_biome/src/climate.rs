@@ -617,7 +617,7 @@ pub struct ClimateCursor<'a, T> {
 impl<'a, T> ClimateCursor<'a, T> {
     pub fn find_value(&mut self, target: TargetPoint) -> Option<&'a T> {
         let slot = self.find_slot(target)?;
-        self.list.values.get(slot).map(|(_, value)| value)
+        self.list.value(slot)
     }
 
     pub fn find_slot(&mut self, target: TargetPoint) -> Option<usize> {
@@ -630,13 +630,13 @@ impl<'a, T> ClimateCursor<'a, T> {
 
     pub fn find_planar_value(&mut self, target: TargetPoint) -> Option<&'a T> {
         let slot = self.list.nearest_from(target, &mut self.last)?;
-        self.list.values.get(slot).map(|(_, value)| value)
+        self.list.value(slot)
     }
 
     pub fn find_unique_value(&mut self, target: TargetPoint) -> Option<&'a T> {
         let slot = self.grouped_slot(target)?;
         self.last = Some(slot);
-        self.list.values.get(slot).map(|(_, value)| value)
+        self.list.value(slot)
     }
 
     pub fn find_unique_values_along_depth(
@@ -877,8 +877,12 @@ impl<T> ParameterList<T> {
         })
     }
 
-    pub fn values(&self) -> &[(ParameterPoint, T)] {
-        &self.values
+    pub fn values(&self) -> impl ExactSizeIterator<Item = &T> {
+        self.values.iter().map(|(_, value)| value)
+    }
+
+    pub fn value(&self, slot: usize) -> Option<&T> {
+        self.values.get(slot).map(|(_, value)| value)
     }
 
     pub fn len(&self) -> usize {
@@ -1075,8 +1079,8 @@ mod tests {
             let scanned = *table.find_value_brute_force(target).unwrap();
             if indexed != scanned {
                 assert_eq!(
-                    table.values()[indexed].0.fitness(target),
-                    table.values()[scanned].0.fitness(target),
+                    table.values[indexed].0.fitness(target),
+                    table.values[scanned].0.fitness(target),
                     "the index found a worse entry than the scan"
                 );
             }
@@ -1176,7 +1180,7 @@ mod tests {
 
     #[test]
     fn a_bound_from_the_previous_column_keeps_every_group_answer() {
-        let overworld = crate::overworld_preset::overworld_parameter_list().values();
+        let overworld = &crate::overworld_preset::overworld_parameter_list().values;
         let duplicates = overworld.iter().step_by(7);
         let table = ParameterList::new(
             overworld
@@ -1228,8 +1232,8 @@ mod tests {
         let table = ParameterList::new(vec![(at(-5000), "cold"), (at(5001), "warm")]);
         let target = TargetPoint::new(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         assert_eq!(
-            table.values()[0].0.fitness(target),
-            table.values()[1].0.fitness(target),
+            table.values[0].0.fitness(target),
+            table.values[1].0.fitness(target),
             "the two entries are equally far from the middle"
         );
         for lead in [-0.4, 0.4] {

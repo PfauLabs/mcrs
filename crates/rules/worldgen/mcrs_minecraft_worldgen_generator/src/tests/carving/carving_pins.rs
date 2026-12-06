@@ -163,8 +163,8 @@ fn the_per_column_mask_is_what_it_was() {
 
 fn biome_registry(dimension: Dimension) -> Registries {
     let mut names: Vec<&str> = Vec::new();
-    let texts: Vec<String> = (dimension.biomes().values().iter())
-        .map(|(_, name)| name.to_string())
+    let texts: Vec<String> = (dimension.biomes().values())
+        .map(ToString::to_string)
         .collect();
     let preset = texts.iter().map(String::as_str);
     let surface = [
