@@ -6,8 +6,8 @@ use mcrs_minecraft_mesh::pack::MAX_SPRITE_ARRAYS;
 use super::arenas::Arenas;
 use super::frame::Frame;
 use super::render_path::RenderPath;
-use super::shared_bindings::{terrain_draw, terrain_view};
 use super::sprites::Sprites;
+use super::terrain_bindings::{terrain_draw, terrain_view};
 
 const _: () = assert!(MAX_SPRITE_ARRAYS == 4);
 

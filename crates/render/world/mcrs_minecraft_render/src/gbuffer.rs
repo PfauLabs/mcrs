@@ -4,7 +4,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 
 use crate::attachment::{attachment, depth_view};
-use crate::shared_bindings::{gbuffer, present};
+use crate::gbuffer_bindings::{gbuffer, present};
 use crate::shared_types::RECONSTRUCTION_SIZE;
 use crate::transparency_targets::TransparencyTargets;
 use crate::uniform_buffer;

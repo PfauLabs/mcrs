@@ -5,7 +5,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 
 use crate::attachment::{attachment, depth_view};
-use crate::shared_bindings::{transparency, transparent_gbuffer};
+use crate::transparency_bindings::{transparency, transparent_gbuffer};
 use crate::world_image::WORLD_IMAGE_FORMAT;
 
 pub(crate) const CLOUD_IMAGE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;

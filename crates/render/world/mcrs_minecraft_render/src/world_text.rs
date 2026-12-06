@@ -17,10 +17,10 @@ use crate::descriptor::descriptor;
 use crate::frame_view::FrameView;
 use crate::frame_view::write_frame_view;
 use crate::gbuffer::DeferredFrame;
-use crate::shared_bindings::{world_text_textures, world_text_view};
 use crate::shared_types::{TEXT_FRAME_SIZE, TextFrame};
 use crate::terrain::Terrain;
 use crate::world_image::WORLD_IMAGE_FORMAT;
+use crate::world_text_bindings::{world_text_textures, world_text_view};
 use crate::{DEPTH_COMPARE, PassSlot, PassTimestamps, WorldPass};
 
 #[repr(C)]

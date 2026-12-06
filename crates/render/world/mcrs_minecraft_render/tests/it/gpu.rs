@@ -1,7 +1,7 @@
 use bevy::tasks::block_on;
-use mcrs_minecraft_render::shared_bindings::{
-    cull as cull_bindings, present as present_bindings, terrain_view,
-};
+use mcrs_minecraft_render::cull_bindings::cull as cull_bindings;
+use mcrs_minecraft_render::gbuffer_bindings::present as present_bindings;
+use mcrs_minecraft_render::terrain_bindings::terrain_view;
 use mcrs_minecraft_render::{CameraUniform, SectionDesc};
 use wgpu::CommandEncoderDescriptor;
 use wgpu::ComputePassDescriptor;

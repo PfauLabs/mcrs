@@ -8,7 +8,8 @@ use bevy::shader::ShaderDefVal;
 use crate::color_attachment::loaded;
 use crate::descriptor::descriptor;
 use crate::gbuffer::nearest_sampler;
-use crate::shared_bindings::{depth_pyramid, show};
+use crate::hiz_bindings::depth_pyramid;
+use crate::show_bindings::show;
 use crate::terrain::Terrain;
 use crate::world_image::WORLD_IMAGE_FORMAT;
 

@@ -3,7 +3,8 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use bevy::shader::ShaderDefVal;
-use mcrs_minecraft_render::shared_bindings::{hiz, world_text_textures, world_text_view};
+use mcrs_minecraft_render::hiz_bindings::hiz;
+use mcrs_minecraft_render::world_text_bindings::{world_text_textures, world_text_view};
 use mcrs_minecraft_render::{RenderPath, world_shader_defs};
 use naga::back::glsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};

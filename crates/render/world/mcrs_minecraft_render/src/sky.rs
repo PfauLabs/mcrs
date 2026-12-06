@@ -15,8 +15,8 @@ use bevy::shader::Shader;
 use bitflags::bitflags;
 
 use crate::descriptor::descriptor;
-use crate::shared_bindings::{sky_textures, sky_view};
 use crate::shared_types::SKY_SIZE;
+use crate::sky_bindings::{sky_textures, sky_view};
 use crate::transparency_targets::CLOUD_IMAGE_FORMAT;
 use crate::world_image::WORLD_IMAGE_FORMAT;
 use crate::{DEPTH_COMPARE, FrameCounts, ImprovedTransparency, SkyUniform, uniform_buffer};

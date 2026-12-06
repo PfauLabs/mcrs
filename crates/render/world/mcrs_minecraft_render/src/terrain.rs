@@ -167,7 +167,7 @@ pub(super) fn init_terrain(
         Cull::new(
             &budget,
             &arenas,
-            &super::shared_bindings::terrain_view::layout(),
+            &super::terrain_bindings::terrain_view::layout(),
             &device,
             &asset_server,
             &pipeline_cache,

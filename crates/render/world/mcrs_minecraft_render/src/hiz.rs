@@ -5,7 +5,7 @@ use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 use wgpu::ComputePassTimestampWrites;
 
-use crate::shared_bindings::{depth_pyramid, hiz};
+use crate::hiz_bindings::{depth_pyramid, hiz};
 
 const THREADS: u32 = 8;
 

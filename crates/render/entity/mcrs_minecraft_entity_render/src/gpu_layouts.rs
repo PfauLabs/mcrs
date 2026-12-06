@@ -1,6 +1,6 @@
 use std::num::NonZeroU64;
 
-use mcrs_minecraft_render::shared_bindings::depth_pyramid;
+use mcrs_minecraft_render::hiz_bindings::depth_pyramid;
 use wgpu::{
     BindGroup, BindGroupLayout, BindGroupLayoutEntry, BindingType, BufferBindingType, Device,
     ShaderStages,

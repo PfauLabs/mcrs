@@ -233,48 +233,22 @@ fn collect_identifiers(body: &str) -> std::collections::BTreeSet<String> {
     tokens
 }
 
-fn emit_module_super_imports(out: &mut String, body: &str) {
-    const SYMBOLS: &[&str] = &[
-        "BindGroupEntry",
-        "BindGroupLayoutDescriptor",
-        "BindingResource",
-        "Buffer",
-        "BufferBinding",
-        "CAMERA_SIZE",
-        "NonZeroU64",
-        "PARAMS_SIZE",
-        "RECONSTRUCTION_SIZE",
-        "RenderPath",
-        "SKY_SIZE",
-        "Sampler",
-        "SamplerBindingType",
-        "ShaderStages",
-        "ShaderType",
-        "StorageTextureAccess",
-        "TEXT_FRAME_SIZE",
-        "TextureFormat",
-        "TextureSampleType",
-        "TextureView",
-        "ViewUniform",
-        "Words",
-        "sampler",
-        "storage_buffer_read_only_sized",
-        "storage_buffer_sized",
-        "texture_2d",
-        "texture_2d_array",
-        "texture_depth_2d",
-        "texture_storage_2d",
-        "uniform_buffer_sized",
-    ];
+fn used_super_symbols(body: &str) -> Vec<&'static str> {
     let tokens = collect_identifiers(body);
+    let mut used = Vec::new();
+    for source in IMPORT_GROUPS.iter().copied().flatten() {
+        for sym in source.symbols.iter().copied() {
+            if tokens.contains(sym) || (sym == "ShaderType" && tokens.contains("ViewUniform")) {
+                used.push(sym);
+            }
+        }
+    }
+    used.sort_unstable();
+    used
+}
 
-    let used: Vec<&str> = SYMBOLS
-        .iter()
-        .copied()
-        .filter(|sym| {
-            tokens.contains(*sym) || (*sym == "ShaderType" && tokens.contains("ViewUniform"))
-        })
-        .collect();
+fn emit_module_super_imports(out: &mut String, body: &str) {
+    let used = used_super_symbols(body);
     if used.is_empty() {
         return;
     }
@@ -414,25 +388,123 @@ fn emit_terrain_draw_module(out: &mut String) {
     out.push_str("}\n\n");
 }
 
-fn emit_shared_bindings_header(out: &mut String) {
-    out.push_str("use std::num::NonZeroU64;\n\n");
-    out.push_str("use bevy::render::render_resource::binding_types::{\n");
-    out.push_str("    sampler, storage_buffer_read_only_sized, storage_buffer_sized, texture_2d, texture_2d_array,\n");
-    out.push_str("    texture_depth_2d, texture_storage_2d, uniform_buffer_sized,\n");
-    out.push_str("};\n");
-    out.push_str("use bevy::render::render_resource::{\n");
-    out.push_str("    BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, Buffer, BufferBinding, Sampler,\n");
-    out.push_str(
-        "    SamplerBindingType, ShaderStages, ShaderType, StorageTextureAccess, TextureFormat,\n",
-    );
-    out.push_str("    TextureSampleType, TextureView,\n");
-    out.push_str("};\n");
-    out.push_str("use bevy::render::view::ViewUniform;\n\n");
-    out.push_str("use crate::render_path::RenderPath;\n");
-    out.push_str("use crate::shared_types::{\n");
-    out.push_str("    CAMERA_SIZE, PARAMS_SIZE, RECONSTRUCTION_SIZE, SKY_SIZE, TEXT_FRAME_SIZE,\n");
-    out.push_str("};\n");
-    out.push_str("use crate::words::Words;\n\n");
+struct ImportSource {
+    path: &'static str,
+    symbols: &'static [&'static str],
+}
+
+const IMPORT_GROUPS: &[&[ImportSource]] = &[
+    &[ImportSource {
+        path: "std::num",
+        symbols: &["NonZeroU64"],
+    }],
+    &[
+        ImportSource {
+            path: "bevy::render::render_resource::binding_types",
+            symbols: &[
+                "sampler",
+                "storage_buffer_read_only_sized",
+                "storage_buffer_sized",
+                "texture_2d",
+                "texture_2d_array",
+                "texture_depth_2d",
+                "texture_storage_2d",
+                "uniform_buffer_sized",
+            ],
+        },
+        ImportSource {
+            path: "bevy::render::render_resource",
+            symbols: &[
+                "BindGroupEntry",
+                "BindGroupLayoutDescriptor",
+                "BindingResource",
+                "Buffer",
+                "BufferBinding",
+                "Sampler",
+                "SamplerBindingType",
+                "ShaderStages",
+                "ShaderType",
+                "StorageTextureAccess",
+                "TextureFormat",
+                "TextureSampleType",
+                "TextureView",
+            ],
+        },
+        ImportSource {
+            path: "bevy::render::view",
+            symbols: &["ViewUniform"],
+        },
+    ],
+    &[
+        ImportSource {
+            path: "crate::render_path",
+            symbols: &["RenderPath"],
+        },
+        ImportSource {
+            path: "crate::shared_types",
+            symbols: &[
+                "CAMERA_SIZE",
+                "PARAMS_SIZE",
+                "RECONSTRUCTION_SIZE",
+                "SKY_SIZE",
+                "TEXT_FRAME_SIZE",
+            ],
+        },
+        ImportSource {
+            path: "crate::words",
+            symbols: &["Words"],
+        },
+    ],
+];
+
+fn emit_use(out: &mut String, path: &str, symbols: &[&str]) {
+    if let [only] = symbols {
+        let _ = writeln!(out, "use {path}::{only};");
+        return;
+    }
+    let single = format!("use {path}::{{{}}};", symbols.join(", "));
+    if single.len() <= 100 {
+        out.push_str(&single);
+        out.push('\n');
+        return;
+    }
+    let _ = writeln!(out, "use {path}::{{");
+    let mut line = String::from("   ");
+    for sym in symbols {
+        if line.len() + 1 + sym.len() + 1 >= 100 {
+            out.push_str(&line);
+            out.push('\n');
+            line.clear();
+            line.push_str("   ");
+        }
+        line.push(' ');
+        line.push_str(sym);
+        line.push(',');
+    }
+    out.push_str(&line);
+    out.push_str("\n};\n");
+}
+
+fn emit_bindings_header(out: &mut String, body: &str) {
+    let used = used_super_symbols(body);
+    for group in IMPORT_GROUPS {
+        let mut wrote = false;
+        for source in *group {
+            let symbols: Vec<&str> = source
+                .symbols
+                .iter()
+                .copied()
+                .filter(|sym| used.contains(sym))
+                .collect();
+            if !symbols.is_empty() {
+                emit_use(out, source.path, &symbols);
+                wrote = true;
+            }
+        }
+        if wrote {
+            out.push('\n');
+        }
+    }
 }
 
 fn emit_cull_bindings(out: &mut String) {
@@ -491,27 +563,31 @@ fn emit_hiz_bindings(out: &mut String) {
     out.push_str("}\n\n");
 }
 
-fn generate_shared_bindings() -> String {
-    let mut out = String::new();
-    emit_shared_bindings_header(&mut out);
+fn emit_terrain_bindings(out: &mut String) {
     emit_simple_group_module(
-        &mut out,
+        out,
         "pub",
         "terrain_view",
         "terrain frame",
         TERRAIN_VIEW_BINDINGS,
     );
-    emit_terrain_draw_module(&mut out);
-    emit_cull_bindings(&mut out);
+    emit_terrain_draw_module(out);
+}
+
+fn emit_gbuffer_bindings(out: &mut String) {
     emit_simple_group_module(
-        &mut out,
-        "pub",
+        out,
+        "pub(crate)",
         "gbuffer",
         "deferred gbuffer",
         GBUFFER_BINDINGS,
     );
+    emit_simple_group_module(out, "pub", "present", "present", PRESENT_BINDINGS);
+}
+
+fn emit_transparency_bindings(out: &mut String) {
     emit_simple_group_module(
-        &mut out,
+        out,
         "pub(crate)",
         "transparency",
         "improved transparency",
@@ -523,53 +599,106 @@ fn generate_shared_bindings() -> String {
         .copied()
         .collect();
     emit_simple_group_module(
-        &mut out,
+        out,
         "pub(crate)",
         "transparent_gbuffer",
         "deferred gbuffer with improved transparency",
         &combined,
     );
+}
+
+fn emit_hiz_owned_bindings(out: &mut String) {
+    emit_hiz_bindings(out);
     emit_simple_group_module(
-        &mut out,
-        "pub(crate)",
-        "sky_view",
-        "sky view",
-        SKY_VIEW_BINDINGS,
-    );
-    emit_simple_group_module(
-        &mut out,
-        "pub(crate)",
-        "sky_textures",
-        "sky textures",
-        SKY_TEXTURES_BINDINGS,
-    );
-    emit_hiz_bindings(&mut out);
-    emit_simple_group_module(
-        &mut out,
+        out,
         "pub",
         "depth_pyramid",
         "depth pyramid",
         DEPTH_PYRAMID_BINDINGS,
     );
-    emit_simple_group_module(&mut out, "pub", "present", "present", PRESENT_BINDINGS);
-    emit_simple_group_module(&mut out, "pub(crate)", "show", "show depth", SHOW_BINDINGS);
+}
+
+fn emit_show_bindings(out: &mut String) {
+    emit_simple_group_module(out, "pub(crate)", "show", "show depth", SHOW_BINDINGS);
+}
+
+fn emit_sky_bindings(out: &mut String) {
+    emit_simple_group_module(out, "pub(crate)", "sky_view", "sky view", SKY_VIEW_BINDINGS);
     emit_simple_group_module(
-        &mut out,
+        out,
+        "pub(crate)",
+        "sky_textures",
+        "sky textures",
+        SKY_TEXTURES_BINDINGS,
+    );
+}
+
+fn emit_world_text_bindings(out: &mut String) {
+    emit_simple_group_module(
+        out,
         "pub",
         "world_text_view",
         "world text view",
         WORLD_TEXT_VIEW_BINDINGS,
     );
     emit_simple_group_module(
-        &mut out,
+        out,
         "pub",
         "world_text_textures",
         "world text texture",
         WORLD_TEXT_TEXTURES_BINDINGS,
     );
-    if out.ends_with("\n\n") {
-        out.pop();
+}
+
+struct BindingOwner {
+    path: &'static str,
+    emit: fn(&mut String),
+}
+
+const BINDING_OWNERS: &[BindingOwner] = &[
+    BindingOwner {
+        path: "src/terrain_bindings.rs",
+        emit: emit_terrain_bindings,
+    },
+    BindingOwner {
+        path: "src/cull_bindings.rs",
+        emit: emit_cull_bindings,
+    },
+    BindingOwner {
+        path: "src/gbuffer_bindings.rs",
+        emit: emit_gbuffer_bindings,
+    },
+    BindingOwner {
+        path: "src/transparency_bindings.rs",
+        emit: emit_transparency_bindings,
+    },
+    BindingOwner {
+        path: "src/hiz_bindings.rs",
+        emit: emit_hiz_owned_bindings,
+    },
+    BindingOwner {
+        path: "src/show_bindings.rs",
+        emit: emit_show_bindings,
+    },
+    BindingOwner {
+        path: "src/sky_bindings.rs",
+        emit: emit_sky_bindings,
+    },
+    BindingOwner {
+        path: "src/world_text_bindings.rs",
+        emit: emit_world_text_bindings,
+    },
+];
+
+fn generate_owner_bindings(owner: &BindingOwner) -> String {
+    let mut body = String::new();
+    (owner.emit)(&mut body);
+    if body.ends_with("\n\n") {
+        body.pop();
     }
+    let mut out = String::new();
+    emit_bindings_header(&mut out, &body);
+    out.push_str(&body);
     out
 }
 
@@ -721,10 +850,9 @@ fn bless_or_check(path: &Path, generated: &str) {
 fn the_generated_shared_types_bindings_and_wesl_match_the_layout_tables() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     bless_or_check(&root.join("src/shared_types.rs"), &generate_shared_types());
-    bless_or_check(
-        &root.join("src/shared_bindings.rs"),
-        &generate_shared_bindings(),
-    );
+    for owner in BINDING_OWNERS {
+        bless_or_check(&root.join(owner.path), &generate_owner_bindings(owner));
+    }
     for (rel, content) in generate_wesl_files() {
         bless_or_check(&root.join(rel), &content);
     }

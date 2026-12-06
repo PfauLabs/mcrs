@@ -9,12 +9,12 @@ use wgpu::ComputePassTimestampWrites;
 
 use super::arenas::Arenas;
 use super::binds::Bindings;
+use super::cull_bindings::cull as cull_bindings;
 use super::draws::{DrawList, PARAMS_STRIDE};
 use super::hiz::Hiz;
+use super::hiz_bindings::depth_pyramid;
 use super::layer::LayerGroup;
 use super::model_depth_bias::MODEL_DEPTH_BIAS;
-use super::shared_bindings::cull as cull_bindings;
-use super::shared_bindings::depth_pyramid;
 use super::shared_types::DrawArgRow;
 use super::stats::{DISPATCH_BYTES, DISPATCHES, args_reset, dispatch_offset};
 use super::words::{HEADROOM, Words};
