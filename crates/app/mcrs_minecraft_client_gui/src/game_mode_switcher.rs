@@ -23,7 +23,6 @@ use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_primitives::ItemIcons;
 use mcrs_minecraft_gui_primitives::draw_centered_text;
-use mcrs_minecraft_gui_primitives::item_icons_changed;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
@@ -146,7 +145,7 @@ impl Plugin for GameModeSwitcherPlugin {
                                 .or_else(any_match_filter::<Changed<GameModeSwitcher>>)
                                 .or_else(any_match_filter::<Added<TopScreen>>)
                                 .or_else(resource_exists_and_changed::<ClientLanguage>)
-                                .or_else(item_icons_changed())
+                                .or_else(ItemIcons::changed())
                                 .or_else(resource_changed::<SwitcherText>),
                         ),
                 ),

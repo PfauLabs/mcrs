@@ -8,7 +8,7 @@ use mcrs_minecraft_font::{Font, GlyphCache};
 use mcrs_minecraft_gui_atlas::BLANK;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_primitives::ItemIcons;
-use mcrs_minecraft_gui_primitives::{CountLabel, Decorated, decorations};
+use mcrs_minecraft_gui_primitives::{CountLabel, Decorated};
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiQuad;
@@ -117,7 +117,7 @@ pub(crate) fn build_gui_batch(
                 damage: entry.overlay.durability,
             };
             decorations_buffer.clear();
-            decorations(origin, &decorated, font, &mut *decorations_buffer);
+            decorated.draw(origin, font, &mut *decorations_buffer);
             for &decoration in &decorations_buffer {
                 emitter.emit(decoration, None);
             }

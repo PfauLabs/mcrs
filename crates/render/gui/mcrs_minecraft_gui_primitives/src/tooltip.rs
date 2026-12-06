@@ -5,7 +5,7 @@ use mcrs_minecraft_client_widget::{GuiExtent, TooltipRequest, WidgetId};
 use crate::sprite_draw::draw_sprite;
 use mcrs_minecraft_font::{Font, Span};
 
-use crate::text_draw;
+use crate::text_draw::{self, Shadow};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -112,9 +112,36 @@ impl Tooltip {
     pub fn lines(&self) -> Option<&[Vec<Span>]> {
         self.requested.then_some(self.lines.as_slice())
     }
+
+    pub fn draw(&self, gui: GuiSize, atlas: &GuiAtlasLayout, font: &Font, out: &mut impl QuadSink) {
+        let Some(lines) = self.lines() else {
+            return;
+        };
+        let size = content_size(font, lines, self.gap);
+        let at = match self.widget {
+            Some(widget) => {
+                let origin = widget.origin(GuiExtent::new(size.x, size.y));
+                IVec2::new(origin.x, origin.y)
+            }
+            None => content_origin(self.at, size, IVec2::new(gui.width, gui.height)),
+        };
+        let background = IRect::from_corners(at - OFFSET, at + size + OFFSET);
+        for sprite in [GuiSpriteId::TooltipBackground, GuiSpriteId::TooltipFrame] {
+            draw_sprite(&atlas.sprite(sprite), background, out);
+        }
+        for (index, line) in lines.iter().enumerate() {
+            text_draw::draw_text(
+                font,
+                IVec2::new(at.x, at.y + line_top(index, self.gap)),
+                line,
+                Shadow::Drawn,
+                out,
+            );
+        }
+    }
 }
 
-pub(crate) fn content_size(font: &Font, lines: &[Vec<Span>], gap: LineGap) -> IVec2 {
+fn content_size(font: &Font, lines: &[Vec<Span>], gap: LineGap) -> IVec2 {
     let width = lines.iter().map(|line| font.width(line)).max().unwrap_or(0);
     let rows = LINE * lines.len() as i32;
     let height = match gap {
@@ -132,7 +159,7 @@ fn line_top(index: usize, gap: LineGap) -> i32 {
     LINE * index as i32 + shift
 }
 
-pub(crate) fn content_origin(mouse: IVec2, size: IVec2, gui: IVec2) -> IVec2 {
+fn content_origin(mouse: IVec2, size: IVec2, gui: IVec2) -> IVec2 {
     let mut at = mouse + IVec2::new(OFFSET, -OFFSET);
     if at.x + size.x > gui.x {
         at.x = (at.x - 2 * OFFSET - size.x).max(4);
@@ -141,38 +168,6 @@ pub(crate) fn content_origin(mouse: IVec2, size: IVec2, gui: IVec2) -> IVec2 {
         at.y = gui.y - size.y - 3;
     }
     at
-}
-
-pub(crate) fn draw(
-    tooltip: &Tooltip,
-    gui: GuiSize,
-    atlas: &GuiAtlasLayout,
-    font: &Font,
-    out: &mut impl QuadSink,
-) {
-    let Some(lines) = tooltip.lines() else {
-        return;
-    };
-    let size = content_size(font, lines, tooltip.gap);
-    let at = match tooltip.widget {
-        Some(widget) => {
-            let origin = widget.origin(GuiExtent::new(size.x, size.y));
-            IVec2::new(origin.x, origin.y)
-        }
-        None => content_origin(tooltip.at, size, IVec2::new(gui.width, gui.height)),
-    };
-    let background = IRect::from_corners(at - OFFSET, at + size + OFFSET);
-    for sprite in [GuiSpriteId::TooltipBackground, GuiSpriteId::TooltipFrame] {
-        draw_sprite(&atlas.sprite(sprite), background, out);
-    }
-    for (index, line) in lines.iter().enumerate() {
-        text_draw::draw_text(
-            font,
-            IVec2::new(at.x, at.y + line_top(index, tooltip.gap)),
-            line,
-            out,
-        );
-    }
 }
 
 #[cfg(test)]

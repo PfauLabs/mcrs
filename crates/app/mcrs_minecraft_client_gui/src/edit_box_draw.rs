@@ -6,6 +6,7 @@ use crate::menu::Menu;
 use mcrs_minecraft_font::{Font, Span};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::{draw_str, draw_text};
 use mcrs_minecraft_gui_primitives::{irect, point};
@@ -74,7 +75,7 @@ pub(crate) fn draw_edit_box_part(
         | EditBoxPart::Suggestion { at, text, color } => {
             draw_run(font, at, text, color, out);
         }
-        EditBoxPart::Hint { at, hint } => draw_text(font, point(at), hint, out),
+        EditBoxPart::Hint { at, hint } => draw_text(font, point(at), hint, Shadow::Drawn, out),
         EditBoxPart::Selection { rect, invert } => out.push(GuiQuad::Highlight {
             rect: irect(rect),
             invert,
@@ -89,5 +90,13 @@ pub(crate) fn draw_edit_box_part(
 }
 
 fn draw_run(font: &Font, at: GuiPoint, text: &str, color: u32, out: &mut impl QuadSink) {
-    draw_str(font, point(at).as_vec2(), text, color, false, out);
+    draw_str(
+        font,
+        point(at).as_vec2(),
+        text,
+        color,
+        false,
+        Shadow::Drawn,
+        out,
+    );
 }

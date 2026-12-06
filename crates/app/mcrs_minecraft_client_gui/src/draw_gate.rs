@@ -9,8 +9,8 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::shown_drag_preview::ShownDragPreview;
 use mcrs_minecraft_font::ClientLanguage;
+use mcrs_minecraft_gui_primitives::ItemIcons;
 use mcrs_minecraft_gui_primitives::SlotIcon;
-use mcrs_minecraft_gui_primitives::item_icons_changed;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 
@@ -44,7 +44,7 @@ pub(crate) fn slot_view_changed() -> impl SystemCondition<()> {
         .or_else(any_component_removed::<Abilities>)
         .or_else(any_component_removed::<AttributeInstances>)
         .or_else(on_message::<SlotChanged>)
-        .or_else(item_icons_changed())
+        .or_else(ItemIcons::changed())
 }
 
 pub(crate) fn changed_or_removed<C: Component>() -> impl SystemCondition<()> {

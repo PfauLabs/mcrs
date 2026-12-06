@@ -24,9 +24,10 @@ use crate::shown_drag_preview::ShownDragPreview;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_primitives::ItemIcons;
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::SlotIcon;
 use mcrs_minecraft_gui_primitives::Tooltip;
-use mcrs_minecraft_gui_primitives::draw_str_without_shadow;
+use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
@@ -214,11 +215,13 @@ fn creative_screen(
         out.push(local_sprite(top_left, picture.area, picture.sprite.path()));
     }
     if kind.has_title() {
-        draw_str_without_shadow(
+        draw_str(
             frame.font,
             (top_left + point(CreativeGeometry::TITLE)).as_vec2(),
             frame.language.get(tab.title_key()),
             LABEL_COLOR,
+            false,
+            Shadow::Omitted,
             &mut out,
         );
     }

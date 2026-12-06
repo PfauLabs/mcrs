@@ -8,12 +8,11 @@ use bevy::prelude::*;
 use bevy::render::RenderApp;
 use bevy::render::extract_resource::ExtractResource;
 use bevy::render::extract_resource::ExtractResourcePlugin;
-use mcrs_minecraft_font::GlyphCache;
+use mcrs_minecraft_font::{Font, GlyphCache};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiImages;
 use mcrs_minecraft_gui_primitives::Tooltip;
-use mcrs_minecraft_gui_primitives::build_icon_meshes;
-use mcrs_minecraft_gui_primitives::{TooltipLayer, draw_tooltip};
+use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPhase;
@@ -30,6 +29,10 @@ use mcrs_minecraft_model::item_model_bake::ItemModels;
 use mcrs_minecraft_render::PanoramaView;
 
 pub struct GuiRenderPlugin;
+
+#[derive(Component, Default)]
+#[require(GuiLayer = GuiLayer::new(GuiBand::Overlay, 0))]
+struct TooltipLayer;
 
 impl Plugin for GuiRenderPlugin {
     fn build(&self, app: &mut App) {
@@ -91,6 +94,31 @@ impl Plugin for GuiRenderPlugin {
                 ),
             );
     }
+}
+
+fn build_icon_meshes(models: Res<ItemModels>, mut commands: Commands) {
+    commands.insert_resource(IconMeshes::build(&models));
+}
+
+fn draw_tooltip(
+    atlas: Option<Res<GuiAtlasLayout>>,
+    font: Option<Res<Font>>,
+    size: Res<GuiSize>,
+    tooltips: Query<(&GuiLayer, &Tooltip), Without<TooltipLayer>>,
+    mut layer: Single<&mut GuiLayer, With<TooltipLayer>>,
+) {
+    let mut out = layer.redraw();
+    let (Some(atlas), Some(font)) = (atlas, font) else {
+        return;
+    };
+    let first = tooltips
+        .iter()
+        .filter(|(_, tooltip)| tooltip.lines().is_some())
+        .min_by_key(|(layer, _)| layer.order());
+    let Some((_, request)) = first else {
+        return;
+    };
+    request.draw(*size, &atlas, &font, &mut out);
 }
 
 impl ExtractResource<RenderApp, GuiRenderPlugin> for GuiImages {

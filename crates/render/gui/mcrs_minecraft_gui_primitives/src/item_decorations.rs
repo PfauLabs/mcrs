@@ -5,7 +5,7 @@ use bevy::math::{IRect, IVec2, Vec2};
 
 use mcrs_minecraft_font::Font;
 
-use crate::text_draw::draw_str;
+use crate::text_draw::{Shadow, draw_str};
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_item_icon::Durability;
@@ -36,44 +36,47 @@ pub struct Decorated {
     pub damage: Option<Durability>,
 }
 
-pub fn decorations(origin: IVec2, stack: &Decorated, font: &Font, out: &mut impl QuadSink) {
-    if let Some(Durability { damage, max_damage }) = stack.damage {
-        let (left, top) = (origin.x + 2, origin.y + 13);
-        out.push(GuiQuad::Fill {
-            rect: IRect::new(left, top, left + 13, top + 2),
-            color: BAR_BACK,
-        });
-        out.push(GuiQuad::Fill {
-            rect: IRect::new(left, top, left + bar_width(damage, max_damage), top + 1),
-            color: 0xFF00_0000 | bar_color(damage, max_damage),
-        });
+impl Decorated {
+    pub fn draw(&self, origin: IVec2, font: &Font, out: &mut impl QuadSink) {
+        if let Some(Durability { damage, max_damage }) = self.damage {
+            let (left, top) = (origin.x + 2, origin.y + 13);
+            out.push(GuiQuad::Fill {
+                rect: IRect::new(left, top, left + 13, top + 2),
+                color: BAR_BACK,
+            });
+            out.push(GuiQuad::Fill {
+                rect: IRect::new(left, top, left + bar_width(damage, max_damage), top + 1),
+                color: 0xFF00_0000 | bar_color(damage, max_damage),
+            });
+        }
+        let (count, color) = match self.count {
+            CountLabel::Plain(1) => return,
+            CountLabel::Plain(count) => (count, WHITE),
+            CountLabel::Capped(count) => (count, CAPPED),
+        };
+        let mut digits = [0; 3];
+        let mut free = digits.as_mut_slice();
+        if write!(free, "{count}").is_err() {
+            return;
+        }
+        let written = 3 - free.len();
+        let Some(text) = digits
+            .get(..written)
+            .and_then(|digits| std::str::from_utf8(digits).ok())
+        else {
+            return;
+        };
+        let x = origin.x + 19 - 2 - font.str_width(text);
+        draw_str(
+            font,
+            Vec2::new(x as f32, (origin.y + 6 + 3) as f32),
+            text,
+            color,
+            false,
+            Shadow::Drawn,
+            out,
+        );
     }
-    let (count, color) = match stack.count {
-        CountLabel::Plain(1) => return,
-        CountLabel::Plain(count) => (count, WHITE),
-        CountLabel::Capped(count) => (count, CAPPED),
-    };
-    let mut digits = [0; 3];
-    let mut free = digits.as_mut_slice();
-    if write!(free, "{count}").is_err() {
-        return;
-    }
-    let written = 3 - free.len();
-    let Some(text) = digits
-        .get(..written)
-        .and_then(|digits| std::str::from_utf8(digits).ok())
-    else {
-        return;
-    };
-    let x = origin.x + 19 - 2 - font.str_width(text);
-    draw_str(
-        font,
-        Vec2::new(x as f32, (origin.y + 6 + 3) as f32),
-        text,
-        color,
-        false,
-        out,
-    );
 }
 
 #[cfg(test)]
@@ -112,7 +115,7 @@ mod tests {
             count: CountLabel::Plain(1),
             damage: None,
         };
-        decorations(IVec2::ZERO, &stack, corpus_font(), &mut out);
+        stack.draw(IVec2::ZERO, corpus_font(), &mut out);
         assert!(out.is_empty());
     }
 
@@ -125,7 +128,7 @@ mod tests {
                 max_damage: 100,
             }),
         };
-        decorations(IVec2::new(10, 20), &stack, corpus_font(), &mut out);
+        stack.draw(IVec2::new(10, 20), corpus_font(), &mut out);
         assert_eq!(
             out,
             vec![
@@ -147,7 +150,7 @@ mod tests {
             count: CountLabel::Plain(64),
             damage: None,
         };
-        decorations(IVec2::ZERO, &stack, corpus_font(), &mut out);
+        stack.draw(IVec2::ZERO, corpus_font(), &mut out);
         assert_eq!(
             out,
             vec![
@@ -186,7 +189,7 @@ mod tests {
             count: CountLabel::Plain(7),
             damage: None,
         };
-        decorations(IVec2::ZERO, &seven, corpus_font(), &mut out);
+        seven.draw(IVec2::ZERO, corpus_font(), &mut out);
         assert_eq!(out.len(), 2);
         assert!(
             matches!(out[1], GuiQuad::Glyph { pen, glyph: '7', .. } if pen == Vec2::new(11.0, 9.0))
@@ -199,7 +202,7 @@ mod tests {
             count: CountLabel::Capped(1),
             damage: None,
         };
-        decorations(IVec2::ZERO, &stack, corpus_font(), &mut out);
+        stack.draw(IVec2::ZERO, corpus_font(), &mut out);
         assert_eq!(out.len(), 2, "a shadow and the text of one glyph");
         assert!(
             matches!(

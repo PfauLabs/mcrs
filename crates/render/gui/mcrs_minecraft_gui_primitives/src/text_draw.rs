@@ -8,8 +8,14 @@ pub fn shadow_color(color: u32) -> u32 {
     (color & 0xFF00_0000) | ((color & 0x00FC_FCFC) >> 2)
 }
 
-pub fn draw_text(font: &Font, origin: IVec2, spans: &[Span], out: &mut impl QuadSink) {
-    draw_tinted_text(font, origin, spans, |color| color, out);
+pub fn draw_text(
+    font: &Font,
+    origin: IVec2,
+    spans: &[Span],
+    shadow: Shadow,
+    out: &mut impl QuadSink,
+) {
+    draw_spans(font, origin, spans, |color| color, shadow, out);
 }
 
 pub fn draw_tinted_text(
@@ -20,15 +26,6 @@ pub fn draw_tinted_text(
     out: &mut impl QuadSink,
 ) {
     draw_spans(font, origin, spans, tint, Shadow::Drawn, out);
-}
-
-pub fn draw_text_without_shadow(
-    font: &Font,
-    origin: IVec2,
-    spans: &[Span],
-    out: &mut impl QuadSink,
-) {
-    draw_spans(font, origin, spans, |color| color, Shadow::Omitted, out);
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -64,26 +61,10 @@ pub fn draw_str(
     text: &str,
     color: u32,
     bold: bool,
+    shadow: Shadow,
     out: &mut impl QuadSink,
 ) -> f32 {
-    draw_glyphs(font, origin, styled(text, bold), color, Shadow::Drawn, out)
-}
-
-pub fn draw_str_without_shadow(
-    font: &Font,
-    origin: Vec2,
-    text: &str,
-    color: u32,
-    out: &mut impl QuadSink,
-) {
-    draw_glyphs(
-        font,
-        origin,
-        styled(text, false),
-        color,
-        Shadow::Omitted,
-        out,
-    );
+    draw_glyphs(font, origin, styled(text, bold), color, shadow, out)
 }
 
 pub fn draw_glyphs(
@@ -129,7 +110,7 @@ pub fn draw_centered_text(
     out: &mut impl QuadSink,
 ) {
     let origin = IVec2::new(center_x - font.width(spans) / 2, y);
-    draw_text(font, origin, spans, out);
+    draw_text(font, origin, spans, Shadow::Drawn, out);
 }
 
 #[cfg(test)]
@@ -144,7 +125,15 @@ mod tests {
         fn a_plain_string_is_drawn_as_wide_as_it_measures() {
             let font = corpus_font();
             for text in ["§lBold§r text", "a§zb", "tail§"] {
-                let end = draw_str(font, Vec2::ZERO, text, 0, false, &mut Vec::new());
+                let end = draw_str(
+                    font,
+                    Vec2::ZERO,
+                    text,
+                    0,
+                    false,
+                    Shadow::Drawn,
+                    &mut Vec::new(),
+                );
                 assert_eq!(end, font.exact_str_width(text), "{text}");
             }
             assert_eq!(font.exact_str_width("§lA"), font.advance('A', true));
@@ -160,6 +149,7 @@ mod tests {
                     Span::new("a b", 0xFFFF_FFFF),
                     Span::new("c", 0xFFFF_FF55).bold(),
                 ],
+                Shadow::Drawn,
                 &mut out,
             );
             let glyphs: Vec<_> = out

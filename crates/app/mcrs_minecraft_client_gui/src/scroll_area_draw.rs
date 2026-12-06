@@ -8,6 +8,7 @@ use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
 use mcrs_minecraft_gui_primitives::BLACK;
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_text;
 use mcrs_minecraft_gui_primitives::tile_texture;
@@ -147,6 +148,7 @@ fn draw_rows(
                 font,
                 inner.min.saturating_add(line.offset),
                 &line.spans,
+                Shadow::Drawn,
                 out,
             );
         }

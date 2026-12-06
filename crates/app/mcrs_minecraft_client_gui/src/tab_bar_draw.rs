@@ -6,6 +6,7 @@ use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_primitives::tile_texture;
@@ -94,6 +95,7 @@ pub(crate) fn draw_tab_bar(
             &tab.label,
             color,
             false,
+            Shadow::Drawn,
             out,
         );
         if layout.clip.is_some() {

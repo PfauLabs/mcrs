@@ -5,6 +5,7 @@ use mcrs_minecraft_item::ItemHoverMap;
 use crate::chat_view::{GRAY, RED};
 use mcrs_minecraft_font::text_spans;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::{draw_str, draw_text};
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -101,6 +102,7 @@ pub(super) fn suggestion_list(
             font,
             IVec2::new(rect.min.x + 1, top + 2),
             &[Span::new(text, colour)],
+            Shadow::Drawn,
             out,
         );
     }
@@ -138,6 +140,7 @@ pub(super) fn hint_lines(
                     font,
                     at,
                     &error_spans(screen.hinted_input(), hint, language),
+                    Shadow::Drawn,
                     out,
                 );
             }
@@ -148,11 +151,20 @@ pub(super) fn hint_lines(
                     screen.usage_text(range.clone()),
                     GRAY,
                     false,
+                    Shadow::Drawn,
                     out,
                 );
             }
             Hint::Restriction(key) => {
-                draw_str(font, at.as_vec2(), language.get(key), RED, false, out);
+                draw_str(
+                    font,
+                    at.as_vec2(),
+                    language.get(key),
+                    RED,
+                    false,
+                    Shadow::Drawn,
+                    out,
+                );
             }
         }
     }

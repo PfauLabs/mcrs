@@ -10,6 +10,7 @@ use crate::tab_bar_draw::draw_tab_bar;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_outlined_box;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_str;
@@ -127,14 +128,22 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
             let origin = point(checkbox_label_origin(widget.rect(), count));
             for (line, text) in (0..).zip(caption.lines()) {
                 let at = origin + IVec2::new(0, LINE_HEIGHT * line);
-                draw_str(font, at.as_vec2(), text, color, false, out);
+                draw_str(font, at.as_vec2(), text, color, false, Shadow::Drawn, out);
             }
             false
         }
         WidgetKind::MultiLineText { .. } => {
             for (line, text) in (0..).zip(caption.lines()) {
                 if let Some(origin) = widget.line_origin(line, font.str_width(text)) {
-                    draw_str(font, point(origin).as_vec2(), text, color, false, out);
+                    draw_str(
+                        font,
+                        point(origin).as_vec2(),
+                        text,
+                        color,
+                        false,
+                        Shadow::Drawn,
+                        out,
+                    );
                 }
             }
             false
@@ -151,18 +160,35 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
             match cut_room(widget, width, font) {
                 Some(room) => {
                     let start = caption.get(..cut_end(font, caption, room)).unwrap_or("");
-                    let x = draw_str(font, origin.as_vec2(), start, color, false, out);
+                    let x = draw_str(
+                        font,
+                        origin.as_vec2(),
+                        start,
+                        color,
+                        false,
+                        Shadow::Drawn,
+                        out,
+                    );
                     draw_str(
                         font,
                         Vec2::new(x, origin.y as f32),
                         ELLIPSIS,
                         color,
                         false,
+                        Shadow::Drawn,
                         out,
                     );
                 }
                 None => {
-                    draw_str(font, origin.as_vec2(), caption, color, false, out);
+                    draw_str(
+                        font,
+                        origin.as_vec2(),
+                        caption,
+                        color,
+                        false,
+                        Shadow::Drawn,
+                        out,
+                    );
                 }
             }
             if layout.clip.is_some() {

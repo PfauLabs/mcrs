@@ -5,6 +5,7 @@ use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
 use mcrs_minecraft_client_world::world_list::WorldTypes;
 
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_outlined_box;
 use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_primitives::irect;
@@ -71,5 +72,5 @@ pub(crate) fn draw(
     let placed = message_box(extent, font.str_width(text));
     draw_outlined_box(irect(placed.rect), OUTLINE, &mut out);
     let origin = Vec2::new(placed.text.x as f32, placed.text.y as f32);
-    draw_str(font, origin, text, WHITE, false, &mut out);
+    draw_str(font, origin, text, WHITE, false, Shadow::Drawn, &mut out);
 }

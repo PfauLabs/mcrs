@@ -5,7 +5,8 @@ use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_menu_geometry::{MenuGeometry, MenuLabels, TitlePosition};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, text_spans};
-use mcrs_minecraft_gui_primitives::draw_text_without_shadow;
+use mcrs_minecraft_gui_primitives::Shadow;
+use mcrs_minecraft_gui_primitives::draw_text;
 use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::QuadSink;
 
@@ -67,12 +68,13 @@ impl MenuLabelText {
             _ => None,
         };
         if let Some(title) = title {
-            draw_text_without_shadow(font, top_left + title, &self.title, out);
+            draw_text(font, top_left + title, &self.title, Shadow::Omitted, out);
         }
-        draw_text_without_shadow(
+        draw_text(
             font,
             top_left + point(positions.player_inventory),
             &self.inventory,
+            Shadow::Omitted,
             out,
         );
     }

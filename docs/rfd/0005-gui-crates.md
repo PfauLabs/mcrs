@@ -329,7 +329,7 @@ holds all the types that it reads.
 | `gui_frame_changed` | `GuiSize`, `GuiAtlasLayout`, `Font` | `gui_scene`, module `draw_gate` |
 | `layer_stale::<Kind>` | `gui_frame_changed`, `layer_due` | `gui_scene`, module `draw_gate` |
 | `changed_or_removed::<Component>` | Any component | The crate of the hotbar, module `draw_gate` (determination 27) |
-| `item_icons_changed` | `ItemTable`, `CurrentRegistries`, `ItemModels`, `IconMeshes` | `gui_primitives`, module `item_icons` |
+| `ItemIcons::changed` | `ItemTable`, `CurrentRegistries`, `ItemModels`, `IconMeshes` | `gui_primitives`, module `item_icons` |
 | `slot_view_changed` | `ShownDragPreview`, `SlotIcon`, the holders and the open menu | `gui_container`, module `slot_view_changed` |
 
 **The tooltip.** `Tooltip` is a component on the layer entity of each screen kind. The input
@@ -1123,6 +1123,34 @@ needs a witness of the crate rule of RFD 14. Today `client_gui` is the only user
 both parts. The witness exists after steps 20 and 21: `gui_container` builds without the
 creative part. The cut is a step of that migration, not of this amendment. The directory stays
 wide until then.
+
+### Amendment: the public model of `gui_primitives`
+
+This part replaces the names `draw_text_without_shadow`, `draw_str_without_shadow`,
+`decorations` and `item_icons_changed`, and the module `tooltip_layer`, in the text above. It
+also changes the crate of `build_icon_meshes`, `TooltipLayer` and `draw_tooltip`. The steps of the migration keep their order.
+
+**The problem.** The crate shows 15 things and 23 of its 37 functions. Two text functions differ
+from two others only in the shadow. The draw of the tooltip layer and the build of the icon meshes
+each have one user, `gui_render`.
+
+**The model.**
+
+- `draw_text` and `draw_str` take a `Shadow`. The functions `*_without_shadow` end.
+- `Decorated::draw` replaces `decorations`.
+- `ItemIcons::changed` replaces `item_icons_changed`. The gate reads the same resources.
+- `Tooltip::draw` draws one request. `TooltipLayer` and `draw_tooltip` move to
+  `gui_render_plugin` of `gui_render`, and become private.
+- `build_icon_meshes` moves to `gui_render_plugin` of `gui_render`, and becomes private.
+
+**What stays open.** After this change the crate shows 10 things. `draw_sprite`,
+`tile_texture`, `draw_outlined_box`, `irect` and `point` are free functions with no type of the
+crate. `SlotIcon::of` and `Decorated::draw` each have one production user. These questions stay
+open:
+
+- Does `gui_scene` own `irect` and `point`?
+- Does `ItemIcons` give the `SlotIcon` of a stack to `slot_icon_plugin`?
+- Does `gui_render` own `Decorated`, because the batch draws the decorations of each icon?
 
 ## Migration
 
