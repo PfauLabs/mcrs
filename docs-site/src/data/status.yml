@@ -191,11 +191,11 @@
 - id: library
   title: { en: Crates as a library, ru: Крейты как библиотека }
   works:
-    en: "{crates} crates. CI checks that {crates_no_bevy} packages build without Bevy, {crates_no_std} without std and {crates_wasm32} for wasm32. Seven library examples in examples/, each with a check of its dependency tree, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets and vertical-window values are available as standalone library APIs."
-    ru: "Крейтов: {crates}. CI проверяет сборку пакетов без Bevy ({crates_no_bevy}), без std ({crates_no_std}) и под wasm32 ({crates_wasm32}). Семь примеров библиотеки в examples/, у каждого проверяется дерево зависимостей, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил и значения вертикального окна доступны через отдельные библиотечные API."
+    en: "{crates} crates. CI checks that {crates_no_bevy} packages build without Bevy, {crates_no_std} without std and {crates_wasm32} for wasm32. Seven library examples in examples/, each with a check of its dependency tree, among them a status ping, a player file viewer and a world-generation preview without Bevy and an inventory bot without a window. Rule presets are available as a standalone library API."
+    ru: "Крейтов: {crates}. CI проверяет сборку пакетов без Bevy ({crates_no_bevy}), без std ({crates_no_std}) и под wasm32 ({crates_wasm32}). Семь примеров библиотеки в examples/, у каждого проверяется дерево зависимостей, среди них status ping, просмотр файла игрока и предпросмотр генерации мира без Bevy и бот инвентаря без окна. Пресеты правил доступны через отдельный библиотечный API."
   missing:
-    en: "Nothing is published on crates.io, the server, lobby and arena examples are not written, and the API is not stable. Rule presets are not wired into gameplay; vertical windows do not yet translate network packets or rebase a client."
-    ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Пресеты правил не подключены к геймплею; вертикальные окна пока не преобразуют сетевые пакеты и не сдвигают окно клиента."
+    en: "Nothing is published on crates.io, the server, lobby and arena examples are not written, and the API is not stable. Rule presets are not wired into gameplay."
+    ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Пресеты правил не подключены к геймплею."
   state: partial
   issues: [180, 287, 321, 299, 669, 677]
   evidence: "xtask/src/checks.rs; examples/dependencies.json; examples/worldgen_preview/tests/it/main.rs; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
