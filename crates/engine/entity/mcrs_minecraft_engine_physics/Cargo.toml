@@ -31,7 +31,7 @@ mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_query.workspace = true
-mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_physics_fixtures = { workspace = true, optional = true }
 mcrs_minecraft_protocol_game.workspace = true

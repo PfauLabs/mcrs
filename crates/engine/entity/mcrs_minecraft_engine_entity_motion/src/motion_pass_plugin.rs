@@ -3,7 +3,7 @@ use bevy_app::FixedUpdate;
 use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::SystemSet;
-use mcrs_minecraft_physics::BodyGrid;
+use mcrs_minecraft_body_grid::BodyGrid;
 
 use crate::CrowdCandidates;
 use crate::Expired;

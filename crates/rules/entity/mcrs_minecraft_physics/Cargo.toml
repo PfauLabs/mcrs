@@ -14,6 +14,7 @@ workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
+mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_world.workspace = true
@@ -22,18 +23,12 @@ mcrs_minecraft_entity_key.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_voxel.workspace = true
 mcrs_minecraft_trig.workspace = true
-rustc-hash.workspace = true
-bevy_ecs = { workspace = true, optional = true }
 
 [dev-dependencies]
 criterion = { workspace = true }
 mcrs_minecraft_client_ticks.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true
-
-[features]
-default = []
-bevy = ["dep:bevy_ecs"]
 
 [[bench]]
 name = "kernel"

@@ -63,7 +63,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 190] = [
+const NO_BEVY_PACKAGES: [&str; 191] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -106,6 +106,7 @@ const NO_BEVY_PACKAGES: [&str; 190] = [
     "mcrs_minecraft_mob_bench",
     "mcrs_minecraft_mob_fixtures",
     "mcrs_minecraft_mob_view",
+    "mcrs_minecraft_body_grid",
     "mcrs_minecraft_entity_tick",
     "mcrs_minecraft_motion_state",
     "mcrs_minecraft_player_motion_state",

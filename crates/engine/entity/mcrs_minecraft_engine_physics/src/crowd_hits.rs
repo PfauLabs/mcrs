@@ -1,5 +1,6 @@
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
+use mcrs_minecraft_body_grid::CROWD_DAMAGE;
 use mcrs_minecraft_damage::DamageSource;
 use mcrs_minecraft_damage::Hit;
 use mcrs_minecraft_engine_damage::CrowdCount;
@@ -10,7 +11,6 @@ use mcrs_minecraft_engine_entity_motion::Expired;
 use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_physics::CROWD_DAMAGE;
 
 use crate::crowd_damage_type::CrowdDamageType;
 use crate::entity_motion_plugin::push_rules;

@@ -1,7 +1,7 @@
 use glam::DVec3;
+use mcrs_minecraft_body_grid::MIN_PUSH_DISTANCE;
+use mcrs_minecraft_body_grid::push_axis;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_physics::MIN_PUSH_DISTANCE;
-use mcrs_minecraft_physics::push_axis;
 
 use crate::Limits;
 use crate::Pusher;

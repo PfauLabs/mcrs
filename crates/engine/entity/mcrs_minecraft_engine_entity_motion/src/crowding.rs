@@ -1,4 +1,4 @@
-use mcrs_minecraft_physics::PushRules;
+use mcrs_minecraft_body_grid::PushRules;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Crowding {

@@ -1,11 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
-use crate::PushOutcome;
-use crate::PushRules;
-use crate::push;
 use crate::tick_player::player_mover;
 use crate::tick_player::zero_small_speeds;
+use mcrs_minecraft_body_grid::PushOutcome;
+use mcrs_minecraft_body_grid::PushRules;
+use mcrs_minecraft_body_grid::push_entity;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::Scratch;
@@ -62,7 +62,7 @@ pub fn server_part<B: BodyView, W: CollisionWorld>(
     let mut body = state.body;
     block_effects::apply(view, &context, &mut body, None, actions);
     state.body = body;
-    push::push_entity(
+    push_entity(
         view.bodies,
         row,
         &copy.rules,

@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_body_grid::push_vector;
 use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
@@ -15,7 +16,6 @@ use mcrs_minecraft_move_predict::Pusher;
 use mcrs_minecraft_move_validate::Move;
 use mcrs_minecraft_physics::Keys;
 use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::push_vector;
 use mcrs_minecraft_physics::tick_player;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;

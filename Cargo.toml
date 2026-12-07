@@ -118,6 +118,7 @@ mcrs_minecraft_collision_query = { path = "crates/rules/physics/mcrs_minecraft_c
 mcrs_minecraft_collision_world = { path = "crates/rules/physics/mcrs_minecraft_collision_world" }
 mcrs_minecraft_motion_state = { path = "crates/rules/physics/mcrs_minecraft_motion_state" }
 mcrs_minecraft_entity_tick = { path = "crates/rules/physics/mcrs_minecraft_entity_tick" }
+mcrs_minecraft_body_grid = { path = "crates/rules/physics/mcrs_minecraft_body_grid" }
 mcrs_minecraft_player_motion_state = { path = "crates/rules/physics/mcrs_minecraft_player_motion_state" }
 mcrs_minecraft_physics = { path = "crates/rules/entity/mcrs_minecraft_physics" }
 mcrs_minecraft_physics_fixtures = { path = "tools/mcrs_minecraft_physics_fixtures" }

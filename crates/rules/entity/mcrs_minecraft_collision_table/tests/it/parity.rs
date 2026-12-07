@@ -1,4 +1,6 @@
 use glam::DVec3;
+use mcrs_minecraft_body_grid::PushRules;
+use mcrs_minecraft_body_grid::push_entity;
 use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
@@ -15,8 +17,6 @@ use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_physics::PushRules;
-use mcrs_minecraft_physics::push_entity;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 

@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
 use glam::DVec3;
+use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::TileBodies;
+use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::Vitals;
@@ -16,9 +19,6 @@ use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_physics::BodyGrid;
-use mcrs_minecraft_physics::TileBodies;
-use mcrs_minecraft_physics::grid_row;
 
 const TICKS: u64 = 60;
 

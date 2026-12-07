@@ -1,0 +1,30 @@
+[package]
+name = "mcrs_minecraft_body_grid"
+description = "The grid of the bodies of a dimension and the push between entities"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_motion_state.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_entity_tick.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+glam = { workspace = true, features = ["std"] }
+rustc-hash.workspace = true
+bevy_ecs = { workspace = true, optional = true }
+
+[dev-dependencies]
+mcrs_minecraft_physics_fixtures.workspace = true
+mcrs_voxel.workspace = true
+
+[features]
+default = []
+bevy = ["dep:bevy_ecs"]

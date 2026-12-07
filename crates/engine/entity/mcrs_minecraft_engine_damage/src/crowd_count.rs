@@ -1,6 +1,6 @@
+use mcrs_minecraft_body_grid::pushes;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
-use mcrs_minecraft_physics::pushes;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CrowdCount {

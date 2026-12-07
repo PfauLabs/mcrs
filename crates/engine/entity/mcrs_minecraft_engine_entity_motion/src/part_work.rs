@@ -1,9 +1,9 @@
 use core::mem;
 
+use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::TileBodies;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_physics::BodyGrid;
-use mcrs_minecraft_physics::TileBodies;
 
 use crate::tile_edits::Arrival;
 use crate::tile_edits::Departure;

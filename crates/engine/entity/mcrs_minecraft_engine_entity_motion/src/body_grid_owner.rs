@@ -9,9 +9,9 @@ use bevy_ecs::world::Mut;
 use bevy_ecs::world::Ref;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
+use mcrs_minecraft_body_grid::BodyGrid;
+use mcrs_minecraft_body_grid::grid_row;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_physics::BodyGrid;
-use mcrs_minecraft_physics::grid_row;
 
 use crate::MotionId;
 use crate::MotionKind;

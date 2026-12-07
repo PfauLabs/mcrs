@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_body_grid::ColliderEnds;
 use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_minecraft_collision_query::NoBodies;
 use mcrs_minecraft_collision_query::Tables;
@@ -10,7 +11,6 @@ use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_physics::ColliderEnds;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;

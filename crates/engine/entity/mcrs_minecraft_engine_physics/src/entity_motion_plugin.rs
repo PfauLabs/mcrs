@@ -11,6 +11,7 @@ use bevy_ecs::schedule::common_conditions::resource_exists;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
+use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_engine_entity_motion::Crowding;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
@@ -27,7 +28,6 @@ use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_physics::PushRules;
 
 use crate::PhysicsTables;
 use crate::crowd_damage_type::CrowdDamageType;
