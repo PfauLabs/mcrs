@@ -2713,6 +2713,13 @@ A `default` that names a field, as `{"field": "messages"}`, gives the value that
 the key is absent. It states nothing about a writer. A rule of section 8 states when a writer omits
 such a field (STK-SHP-071).
 
+The key `saved` with the value `none` beside the kind of a component type states that the type is
+not a saved type (STK-TYP-002). The shape `{"unit": {}}` is the same shape as `"unit"`. The shape
+`"byte"` is the unsigned byte of STK-SHP-034. Its reader of the wire form gives a decode error for a
+number out of `0..255`, as for `flight_duration` (STK-SHP-058). The shape
+`{"byte": {"wire": "clamp"}}` is the same unsigned byte, but its reader of the wire form changes such
+a number to the nearest limit, as for the amplifier (STK-SHP-034).
+
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
 the saved form tries the cases in a fixed order and takes the first case that accepts the value.
