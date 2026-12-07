@@ -316,13 +316,15 @@
       "record": [
         {"name": "raw", "shape": {"string": {"max": 1024}}},
         {"name": "filtered", "shape": {"optional": {"string": {"max": 1024}}}}
-      ]
+      ],
+      "bare": "raw"
     },
     "filterable_text": {
       "record": [
         {"name": "raw", "shape": "text"},
         {"name": "filtered", "shape": {"optional": "text"}}
-      ]
+      ],
+      "bare": "raw"
     },
     "firework_explosion": {
       "record": [
@@ -828,7 +830,8 @@
             "record": [
               {"name": "raw", "shape": {"string": {"max": 32}}},
               {"name": "filtered", "shape": {"optional": {"string": {"max": 32}}}}
-            ]
+            ],
+            "bare": "raw"
           },
           "write": "always"
         },

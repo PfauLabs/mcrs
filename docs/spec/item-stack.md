@@ -6,7 +6,7 @@ This document states the item stack as data: its parts, its component patch, its
 format that carries it. It states the meaning of four component types, and it lists each component
 type of this game version.
 
-Sections 8.1 to 8.8 state the shape of 44 component types. For
+Sections 8.1 to 8.9 state the shape of 48 component types. For
 each other component type that section 7 does not state, this document gives only the row of
 section 8. The shape file of STK-SHP-065 states the shape of each component type as data.
 
@@ -102,6 +102,9 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   of `tools/item-component-samples/cases.json` (experiment E32).
 - `docs/spec/fixtures/item-component-wire-reads.json`: the values that the game read from the wire
   forms of `tools/item-component-samples/wire-reads.json` (experiment E33).
+- `tools/item-component-samples/follow-ups.json`: the cases of experiment E35.
+- `tools/item-component-samples/registry-ids.json`: the entries of experiment E36.
+- `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
 
@@ -1211,7 +1214,7 @@ This section states the shape of 15 component types. The counts of prototypes co
 files of `assets/mcrs/item_definition/`.
 
 **STK-SHP-001** (`source_suggested_black_box_confirmed`, wire). Each rule from STK-SHP-006 to
-STK-SHP-020, and each rule of sections 8.2 to 8.8 that names a component type, states it in a table. The
+STK-SHP-020, and each rule of sections 8.2 to 8.9 that names a component type, states it in a table. The
 columns are:
 
 - "Field": the key of the field in the saved form. `(value)` means that the component is one
@@ -1304,21 +1307,15 @@ decode error for an NBT that is larger than a quota of 2097152 bytes. The exact 
 size is not specified. Two texts are equal when their content, their style and their children are
 equal (STK-PAT-007).
 
-**STK-SHP-005** (`source_suggested_black_box_confirmed`, unspecified). A server must not send a
+**STK-SHP-005** (`source_suggested_black_box_confirmed`, wire). A server must not send a
 component of section 8 with a value out of the range of its saved form. Reason: the client cannot
 save or hash that component.
 
-No vanilla writer writes an id that is not in a list of names. For such an id, the reference reader
-of the wire form gives a name of the list. The name depends on the list:
-
-| List | Name for an id out of the list |
-|------|--------------------------------|
-| `llama/variant`, `parrot/variant`, `salmon/size`, `mooshroom/variant` | the name with the nearest id: the id 0 for a negative id, the largest id for a larger id |
-| `horse/variant` | the name with the id `i` mod 7, where the result is in `0..6` |
-| each other list | the name with the id 0 |
-
-A reader can give a decode error in place of these names. A parity test must not compare the result
-for such an id. Experiment E33 shows each row.
+No vanilla writer writes an id that is not in a list of names. The reader of the wire form must give
+a decode error for such an id. This applies to each list of names of section 8. The provenance of
+this paragraph is `design`. Deviation D16 records the reference behaviour, and experiment E33 shows
+it. Each case of the fixture `docs/spec/fixtures/item-component-wire-reads.json` has the expected
+outcome `decode_error`. The field `json` of a case is the value that the reference reader gives.
 
 **STK-SHP-006** (`source_suggested_black_box_confirmed`, wire). `minecraft:max_stack_size`:
 
@@ -1983,9 +1980,10 @@ The unsigned byte has these forms:
 - The writer of NBT writes a Byte tag with the same 8 bits. The writer of JSON writes the signed
   value of that byte. Thus 255 is `-1b` in NBT and `-1` in JSON.
 - The hash node is a byte node with the same 8 bits.
-- The writer of the wire form writes the number in `0..255`. The reference reader of the wire form
-  changes a number out of `0..255` to the nearest limit. This statement has the provenance
-  `source_suggested`.
+- The writer of the wire form writes the number in `0..255`. The reader of the wire form changes a
+  number out of `0..255` to the nearest limit. Thus `256` and `300` give 255, and `-1` gives 0.
+  Experiment E35 confirms this statement. The reader of `flight_duration` (STK-SHP-058) is
+  different.
 
 The writer of the saved form always writes `show_icon`. This is an exception to STK-SHP-001. It
 omits each other field whose value is equal to its default.
@@ -2233,7 +2231,9 @@ tags:
 | an object | Compound tag |
 
 A number with a zero fraction, for example `1.0`, is an integer number. Thus a JSON round trip can
-change the tag kinds. For example, `{"n":true}` gives `{n:1b}`. The statements on JSON have the
+change the tag kinds. The writer of JSON writes a Float tag or a Double tag with a fraction, also
+when the fraction is zero. Thus the Float tag `3.0f` gives `3.0`. The texts `3` and `3.0` give the
+same tag, so a comparison of two saved forms in JSON compares each number by its value. For example, `{"n":true}` gives `{n:1b}`. The statements on JSON have the
 provenance `source_suggested`, except the cases of experiment E28.
 
 The hash node of each tag kind is the node of STK-HSH-005 with the same name. A Compound tag is a
@@ -2697,7 +2697,21 @@ rule applies, and the difference is a defect of the file.
 The fixture `docs/spec/fixtures/item-component-samples.json` holds at least one sample of each
 component type and each predicate type. A sample has the input, the saved form in JSON and in NBT,
 the hash and the wire form that the game wrote. A sample of a type that is not a saved type has
-only its value and its wire form.
+only its value and its wire form. Its value is in the JSON notation of the shape, for example
+`"scale"` for `minecraft:map_post_processing`. Only its wire form comes from the game.
+
+A sample with the key `saved_source` and the value `nbt` holds free NBT (STK-SHP-043) at its root.
+Its field `json` does not keep the tag kinds. Thus a comparison that starts from the saved form of
+such a sample must read its field `nbt`. A read of its field `json` gives a different value.
+
+The wire forms of the samples use the numeric ids of a server that has only the vanilla data pack.
+For each data-pack registry that a sample uses, the numeric id of an entry is its index in the list
+of entries of that registry in `assets/mcrs/reports/names.json`. Experiment E36 confirms this for
+22 registries.
+
+A `default` that names a field, as `{"field": "messages"}`, gives the value that a reader takes when
+the key is absent. It states nothing about a writer. A rule of section 8 states when a writer omits
+such a field (STK-SHP-071).
 
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
@@ -2801,6 +2815,99 @@ must not write an inline song. Experiment E34 shows that the reference reader of
 an inline song, and that the reader of the saved form refuses a map. For example,
 `"minecraft:pigstep"` has the wire form `10` and the hash -1338710766. Limits: none. Equality: the two values name the same entry. Prototypes: 23
 prototypes have this component, each with a reference. The other 1663 prototypes do not have it.
+
+### 8.9 The order of map entries, the sign text and the book types
+
+This section states the order of the entries of a map in the wire form. It also states the shape
+of 4 more component types: `minecraft:sign_text_front`, `minecraft:sign_text_back`,
+`minecraft:writable_book_content` and `minecraft:written_book_content`. STK-SHP-001 to STK-SHP-005
+apply to each rule of this section. Experiment E35 gives the facts of this section.
+
+**STK-SHP-070** (`source_suggested_black_box_confirmed`, unspecified). These values are maps in the
+wire form:
+
+- `minecraft:enchantments` and `minecraft:stored_enchantments` (STK-SHP-015, STK-SHP-060);
+- `minecraft:block_state` (STK-SHP-038);
+- `state`, `components` and `predicates` of a block predicate (STK-SHP-067);
+- the patch of a stack in a component value, for example in `minecraft:use_remainder`.
+
+The order of the entries of such a map in the wire form is the choice of the writer. A reader must
+accept each order. Two wire forms that differ only in this order give equal values. A parity test
+that compares a wire form with a saved form, or two wire forms from two sources, must compare the
+entries of such a map as a set.
+
+The reference writes the entries in the order of the value. A read of the saved form in JSON keeps
+the order of the keys of the JSON text. Thus the reference writes a JSON input with the order of
+its keys, and a wire form from the saved form in JSON has the order of that JSON. This is not true
+for the two enchantment types. Two runs of the game with one JSON input gave two different orders
+of the enchantments. A read of the saved form in NBT gives an order that is not specified, because
+an NBT compound has no order.
+
+The wire form of `minecraft:lock` is one network NBT of its saved form (STK-SHP-068). The order of
+the keys of each compound in that NBT is not specified. Two JSON inputs with the keys in two
+different orders gave the same wire form.
+
+**STK-SHP-071** (`source_suggested_black_box_confirmed`, wire). `minecraft:sign_text_front` and
+`minecraft:sign_text_back` have the same shape:
+
+| Field | Saved form | Range | Absent | Wire form |
+|-------|------------|-------|--------|-----------|
+| `messages` | list of 4 texts (STK-SHP-004) | 4 elements | necessary | the 4 texts, with no number of elements |
+| `filtered_messages` | list of 4 texts | 4 elements | the value of `messages` | Boolean; when `01`, the 4 texts |
+| `color` | dye colour (STK-SHP-048) | STK-SHP-048 | `black` | VarInt: the id |
+| `has_glowing_text` | boolean | `false`, `true` | `false` | one byte |
+
+The value always holds the two lists of lines. When a form has no filtered lines, the filtered
+lines of the value are equal to `messages`. This statement has the provenance `source_suggested`.
+
+The writer of each format writes no filtered lines when they are equal to `messages`. The writer of
+the saved form then omits the key `filtered_messages`. The writer of the wire form then writes the
+Boolean `00`. When the filtered lines are different, each writer writes them. This statement is an
+exception to STK-SHP-001. Experiment E35 shows it: the wire form with `01` and 4 lines equal to
+`messages` gives a saved form without `filtered_messages`. The writer of the saved form always
+writes `messages`, `color` and `has_glowing_text`.
+
+For example, `{"messages":["a","b","",""]}` has the wire form
+`08 0001 61 08 0001 62 08 0000 08 0000 00 0F 00`. Each line is a String tag of network NBT. Limits:
+4 lines in each list. Equality: each field is equal. Thus the wire forms with `00` and with `01`
+and lines equal to `messages` give equal values. Prototypes: 26 prototypes have each component
+with `{"messages":["","","",""],"color":"black","has_glowing_text":false}`. The other 1660
+prototypes do not have it.
+
+**STK-SHP-072** (`source_suggested_black_box_confirmed`, wire). A filterable value has a raw value
+and an optional filtered value:
+
+| Field | Saved form | Range | Absent | Wire form |
+|-------|------------|-------|--------|-----------|
+| `raw` | the form of the value | the range of the value | necessary | the wire form of the value |
+| `filtered` | the form of the value | the range of the value | no value | Boolean; when `01`, the wire form of the value |
+
+The saved form is a map with these fields, or one bare value. The reader of the saved form tries
+the map first. When that read fails, it reads the saved form as one bare value of `raw`. Thus the
+text `{"text":"x","bold":true}` is a bare text, because the map has no key `raw`. The map
+`{"filtered":"x"}` is an error for a filterable string. The writer of the saved form always writes
+the map. Thus `"hello"` gives `{"raw":"hello"}`.
+
+`minecraft:writable_book_content`:
+
+| Field | Saved form | Range | Absent | Wire form |
+|-------|------------|-------|--------|-----------|
+| `pages` | list of filterable string; the string has at most 1024 code units | 0 to 100 elements | the empty list | list of filterable string |
+
+`minecraft:written_book_content`:
+
+| Field | Saved form | Range | Absent | Wire form |
+|-------|------------|-------|--------|-----------|
+| `title` | filterable string; the string has at most 32 code units | | necessary | filterable string |
+| `author` | string | at most 32767 code units | necessary | String (32767) |
+| `generation` | int | `0..3` | `0` | VarInt |
+| `pages` | list of filterable text (STK-SHP-004) | no limit | the empty list | list of filterable text |
+| `resolved` | boolean | `false`, `true` | `false` | one byte |
+
+For example, `{"pages":["hello","world"]}` of `minecraft:writable_book_content` has the wire form
+`02 05 68656C6C6F 00 05 776F726C64 00`. Equality: each field is equal, and the lists have equal
+elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book_content` with
+`{}`. No prototype has `minecraft:written_book_content`.
 
 ## 9. Intentional deviations
 
@@ -3010,6 +3117,25 @@ prototypes have this component, each with a reference. The other 1663 prototypes
 - **Test**: a differential test does not compare a value whose sums are out of the range of a
   signed 32-bit integer.
 
+**D16.**
+
+- **Rule**: STK-SHP-005.
+- **Reference**: the reference reader of the wire form gives a name for an id that is not in a list
+  of names. The name depends on the list:
+
+  | List | Name for an id out of the list |
+  |------|--------------------------------|
+  | `llama/variant`, `parrot/variant`, `salmon/size`, `mooshroom/variant` | the name with the nearest id: the id 0 for a negative id, the largest id for a larger id |
+  | `horse/variant` | the name with the id `i` mod 7, where the result is in `0..6` |
+  | each other list | the name with the id 0 |
+
+- **mcrs**: the reader of the wire form gives a decode error for such an id. Reason: a strict reader
+  refuses input that no conforming writer produces.
+- **Visible to the client**: no. The vanilla client and the vanilla server write no such id.
+- **Bug reference**: none.
+- **Test**: each case of `docs/spec/fixtures/item-component-wire-reads.json` gives a decode error. A
+  differential test does not compare the value that the reference reader gives for such an id.
+
 ## 10. Unresolved
 
 - **Q1**: STK-SAV-006. Which callers keep a stack whose patch has a bad key, and which drop the
@@ -3022,20 +3148,15 @@ prototypes have this component, each with a reference. The other 1663 prototypes
 - **Q4**: STK-HSH-008. A stack with `minecraft:map_post_processing` can be in a result slot when
   the client clicks. Which hash does the client send, or does the client fail?
 - **Q7**: STK-TYP-003. The wire form of each `own` component type needs a specification. Which
-  document owns each group of types? Sections 8.1 to 8.8 state 44 types, with `map_id`,
+  document owns each group of types? Sections 8.1 to 8.9 state 48 types, with `map_id`,
   `map_decorations`, `profile`, `equippable`, the 11 types of section 8.4, the 8 types of
-  section 8.5, the 2 types of section 8.6, the 1 type of section 8.7 and the 3 types of
-  section 8.8.
+  section 8.5, the 2 types of section 8.6, the 1 type of section 8.7, the 3 types of section 8.8
+  and the 4 types of section 8.9.
 - **Q10**: STK-SHP-062 and STK-SHP-069. The two component types have an inline case on the wire and
   no inline case in the saved form. The reader of `minecraft:painting/variant` gives a decode error
   for the VarInt 0 (deviation D14). The reader of `minecraft:jukebox_playable` reads the inline song,
   and STK-NET-009 then refuses the stack. Must the two readers agree? The owner decides which rule
   applies to both.
-- **Q11**: STK-SHP-034 and STK-SHP-058. Both rules use the unsigned byte on the wire. For the
-  amplifier of an effect instance, the reference reader changes a number out of `0..255` to the
-  nearest limit. For `flight_duration`, the reader gives a decode error (deviation D10). The shape
-  file gives both fields one shape. Does the reader of an amplifier also give a decode error, or
-  does `flight_duration` get a shape of its own?
 - **Q9**: STK-SHP-002. The four integer component types are signed 32-bit integers in the game.
   Does this project keep 32 bits, or use a smaller type with a deviation as D3?
 - **U2**: STK-CMD-003. If `[]` is valid in the command form.
@@ -3514,3 +3635,61 @@ Results:
 
 - The reader of the saved form refuses the map: the saved form must be a string.
 - The reader of the wire form reads the inline song. The oracle reports that the case decodes.
+
+**E35.** Rules: STK-SHP-034, STK-SHP-065, STK-SHP-070, STK-SHP-071 and STK-SHP-072.
+
+Steps:
+
+1. Give the cases of `tools/item-component-samples/follow-ups.json` to `tools/vanilla-oracle`, with
+   the golden `item_plain`.
+2. Do step 1 two times, each time in a new run of the game.
+3. For each case of the kind "value", compare the wire forms of the two runs. Compare the wire form
+   of each input with the wire form of the same entries in the reverse order.
+4. For each case of the kind "decode", read the saved form in JSON.
+
+The cases cover these values:
+
+| Component type | Cases | Rule |
+|----------------|-------|------|
+| `enchantments` | 8 enchantments, in one order and in the reverse order | STK-SHP-070 |
+| `block_state` | 4 properties, in one order and in the reverse order | STK-SHP-070 |
+| `can_break` | a block predicate with 4 properties in `state`, in two orders | STK-SHP-070 |
+| `can_place_on`, `lock` | 4 entries in `components` and 3 entries in `predicates`, in two orders | STK-SHP-070 |
+| `use_remainder` | a stack with 4 set entries and 1 removed entry, in two orders | STK-SHP-070 |
+| each of these types | the field `json` of each sample, as the input | STK-SHP-070 |
+| `sign_text_front` | no filtered lines, filtered lines equal to `messages`, and different filtered lines, as values and as wire forms | STK-SHP-071 |
+| `writable_book_content`, `written_book_content` | bare pages, map pages, a text page that is a map, and a map without `raw` | STK-SHP-072 |
+| `potion_contents` | an effect instance with the amplifier `300`, `-1`, `256` and `255` on the wire | STK-SHP-034 |
+
+Results:
+
+- `block_state`, the `state` of a block predicate, `components` and `predicates` of a block
+  predicate, and the patch of a stack have the order of the JSON input on the wire. The two runs
+  give the same bytes.
+- The order of the enchantments on the wire is different in the two runs, also for one input.
+- `lock` gives one wire form for the two orders of its input.
+- The saved form in JSON of the sign text omits `filtered_messages` when the filtered lines are
+  equal to `messages`, and the wire form has `00`. The wire form with `01` and equal lines gives
+  the same saved form.
+- The two books accept a bare page and give the map. The text page `{"text":"x","bold":true}` is
+  the raw value of its page. A map with only `filtered` is an error for a page and for a title.
+- The amplifier `300` and `256` give 255, and the saved form in JSON is `-1`. The amplifier `-1`
+  gives 0.
+- A decode of `flight_duration` with the VarInt 300 succeeds. Then the writer of the saved form
+  refuses the value, so the oracle stops. The cases of `tools/item-component-samples/follow-ups.json`
+  have no such wire form.
+
+**E36.** Rule: STK-SHP-065.
+
+Steps:
+
+1. Give `tools/item-component-samples/registry-ids.json` to `tools/vanilla-oracle`, with the
+   golden `item_nested`. The file names each entry of 22 data-pack registries.
+2. Read the numeric id of each entry from the output.
+3. Compare each id with the index of the entry in the list of its registry in
+   `assets/mcrs/reports/names.json`.
+
+Results:
+
+- The 324 entries of the 22 registries have the id that is equal to their index in
+  `assets/mcrs/reports/names.json`.
