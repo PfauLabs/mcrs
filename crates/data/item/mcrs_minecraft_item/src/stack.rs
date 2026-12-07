@@ -252,12 +252,8 @@ impl Serialize for ItemStackWithSlot<Named> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SlotRepr {
-    #[serde(
-        rename = "Slot",
-        default,
-        deserialize_with = "mcrs_minecraft_codec::int_value"
-    )]
-    slot: i32,
+    #[serde(rename = "Slot", default)]
+    slot: mcrs_minecraft_codec::Int,
     id: ResourceKeyBuf<Item>,
     #[serde(default)]
     count: mcrs_minecraft_codec::Bounded<1, 99, 1>,
@@ -275,7 +271,7 @@ impl<'de> Deserialize<'de> for ItemStackWithSlot<Named> {
         };
         stack.validate().map_err(D::Error::custom)?;
         Ok(ItemStackWithSlot {
-            slot: (repr.slot & 0xFF) as u8,
+            slot: (repr.slot.0 & 0xFF) as u8,
             stack,
         })
     }

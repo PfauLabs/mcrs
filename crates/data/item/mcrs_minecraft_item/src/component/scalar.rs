@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::{NonNegativeInt, PositiveInt, int_value};
+use mcrs_minecraft_codec::{Int, NonNegativeInt, PositiveInt};
 use serde::de::Error as _;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -25,7 +25,7 @@ var_int_newtype! {
     RepairCost(NonNegativeInt),
     OminousBottleAmplifier(mcrs_minecraft_codec::Bounded<0, 4, 0>),
     #[derive(Default)]
-    MapId(#[serde(deserialize_with = "int_value")] i32),
+    MapId(Int),
     #[derive(Default, Encode, Decode)]
     DyedColor(RgbInt),
 }

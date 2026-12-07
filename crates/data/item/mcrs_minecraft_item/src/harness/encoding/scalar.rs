@@ -50,7 +50,7 @@ var_int_newtype_samples! {
     Damage [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(300)],
     RepairCost [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(5), mcrs_minecraft_codec::Bounded(i32::MAX)],
     OminousBottleAmplifier [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(4)],
-    MapId [0, 12345, -1],
+    MapId [mcrs_minecraft_codec::Bounded(0), mcrs_minecraft_codec::Bounded(12345), mcrs_minecraft_codec::Bounded(-1)],
     DyedColor [RgbInt(0), RgbInt(0xFF0000), RgbInt(-6265536)],
 }
 

@@ -12,7 +12,7 @@ mod non_empty;
 mod unique_entries;
 mod validate;
 
-pub use bounded::{Bounded, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt};
+pub use bounded::{Bounded, Int, NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt};
 pub use bounded_string::{BoundedString, StringTooLong};
 pub use color_int::{ArgbInt, RgbInt};
 pub use compact_list::CompactList;

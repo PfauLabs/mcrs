@@ -177,7 +177,7 @@ fn golden_values_decode_to_the_expected_fields() {
             destination: PositionSource::Block {
                 pos: BlockPos::new(10, -20, 30),
             },
-            arrival_in_ticks: 40,
+            arrival_in_ticks: mcrs_minecraft_codec::Bounded(40),
         })
     );
     assert_eq!(

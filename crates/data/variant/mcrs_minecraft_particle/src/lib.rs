@@ -4,7 +4,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_codec::{PositiveInt, int_value};
+use mcrs_minecraft_codec::{Int, PositiveInt};
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::Template;
 use mcrs_minecraft_item::component::{ArgbInt, RgbInt};
@@ -363,8 +363,7 @@ pub struct SculkChargeParticle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ShriekParticle {
-    #[serde(deserialize_with = "int_value")]
-    pub delay: i32,
+        pub delay: Int,
 }
 
 #[registry_value]
@@ -426,8 +425,7 @@ impl<'de> Deserialize<'de> for PositionSource {
 #[serde(deny_unknown_fields)]
 pub struct VibrationParticle {
     pub destination: PositionSource,
-    #[serde(deserialize_with = "int_value")]
-    pub arrival_in_ticks: i32,
+        pub arrival_in_ticks: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

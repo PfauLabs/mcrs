@@ -1,6 +1,6 @@
 use std::fmt;
 
-use mcrs_minecraft_codec::{CompactList, NonNegativeInt, int_value, is_default};
+use mcrs_minecraft_codec::{CompactList, Int, NonNegativeInt, is_default};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
@@ -162,10 +162,8 @@ pub struct BackgroundMusic {
 #[serde(deny_unknown_fields)]
 pub struct AmbientMood {
     pub sound: NamedSound,
-    #[serde(deserialize_with = "int_value")]
-    pub tick_delay: i32,
-    #[serde(deserialize_with = "int_value")]
-    pub block_search_extent: i32,
+        pub tick_delay: Int,
+        pub block_search_extent: Int,
     pub offset: f64,
 }
 

@@ -115,14 +115,14 @@ impl Decode<'_> for ParticleScale {
 
 impl Encode for ShriekParticle {
     fn encode(&self, w: impl Write) -> Result<()> {
-        VarInt(self.delay).encode(w)
+        VarInt(self.delay.0).encode(w)
     }
 }
 
 impl Decode<'_> for ShriekParticle {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(ShriekParticle {
-            delay: VarInt::decode(r)?.0,
+            delay: VarInt::decode(r)?.0.into(),
         })
     }
 }
@@ -167,7 +167,7 @@ impl Decode<'_> for PositionSource {
 impl Encode for VibrationParticle {
     fn encode(&self, mut w: impl Write) -> Result<()> {
         self.destination.encode(&mut w)?;
-        VarInt(self.arrival_in_ticks).encode(w)
+        VarInt(self.arrival_in_ticks.0).encode(w)
     }
 }
 
@@ -175,7 +175,7 @@ impl Decode<'_> for VibrationParticle {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(VibrationParticle {
             destination: PositionSource::decode(r)?,
-            arrival_in_ticks: VarInt::decode(r)?.0,
+            arrival_in_ticks: VarInt::decode(r)?.0.into(),
         })
     }
 }

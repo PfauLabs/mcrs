@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 pub use mcrs_minecraft_codec::CompactList;
 use mcrs_minecraft_codec::{
-    Bounded, NonNegativeInt, default_true, int_value, is_default, is_true, optional_flag,
+    Bounded, Int, NonNegativeInt, default_true, int_value, is_default, is_true, optional_flag,
 };
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 
@@ -340,8 +340,8 @@ pub struct MobEffectDetails {
 struct MobEffectDetailsRepr {
     #[serde(default, deserialize_with = "unsigned_byte")]
     amplifier: i8,
-    #[serde(default, deserialize_with = "int_value")]
-    duration: i32,
+    #[serde(default)]
+    duration: Int,
     #[serde(default, deserialize_with = "nbt_flag")]
     ambient: bool,
     #[serde(default = "default_true", deserialize_with = "nbt_flag")]
@@ -356,7 +356,7 @@ impl From<MobEffectDetailsRepr> for MobEffectDetails {
     fn from(repr: MobEffectDetailsRepr) -> Self {
         MobEffectDetails {
             amplifier: repr.amplifier,
-            duration: repr.duration,
+            duration: repr.duration.0,
             ambient: repr.ambient,
             show_particles: repr.show_particles,
             show_icon: repr.show_icon.unwrap_or(repr.show_particles),

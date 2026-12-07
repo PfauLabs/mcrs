@@ -16,13 +16,13 @@ impl Sample for Bees {
             Bees(vec![
                 BeeOccupant {
                     entity_data: typed(rl!("minecraft:pig"), sample_tag()),
-                    ticks_in_hive: 10,
-                    min_ticks_in_hive: 600,
+                    ticks_in_hive: mcrs_minecraft_codec::Bounded(10),
+                    min_ticks_in_hive: mcrs_minecraft_codec::Bounded(600),
                 },
                 BeeOccupant {
                     entity_data: typed(rl!("minecraft:zombie"), NbtCompound::new()),
-                    ticks_in_hive: 0,
-                    min_ticks_in_hive: -1,
+                    ticks_in_hive: mcrs_minecraft_codec::Bounded(0),
+                    min_ticks_in_hive: mcrs_minecraft_codec::Bounded(-1),
                 },
             ]),
         ]

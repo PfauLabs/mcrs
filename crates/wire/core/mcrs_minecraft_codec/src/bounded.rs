@@ -64,6 +64,7 @@ impl<const MIN: i32, const MAX: i32, const DEFAULT: i32> Serialize for Bounded<M
 }
 
 pub type NonNegativeInt = Bounded<0, { i32::MAX }>;
+pub type Int = Bounded<{ i32::MIN }, { i32::MAX }>;
 pub type PositiveInt = Bounded<1, { i32::MAX }>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

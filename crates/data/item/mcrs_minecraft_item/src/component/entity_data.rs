@@ -1,6 +1,6 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_codec::int_value;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_codec::Int;
 use serde::{Deserialize, Serialize};
 
 use crate::component::common::TypedEntityData;
@@ -29,17 +29,15 @@ pub struct Bees(pub Vec<BeeOccupant>);
 #[serde(deny_unknown_fields)]
 pub struct BeeOccupant {
     pub entity_data: TypedEntityData<EntityType>,
-    #[serde(deserialize_with = "int_value")]
-    pub ticks_in_hive: i32,
-    #[serde(deserialize_with = "int_value")]
-    pub min_ticks_in_hive: i32,
+        pub ticks_in_hive: Int,
+        pub min_ticks_in_hive: Int,
 }
 
 impl Encode for BeeOccupant {
     fn encode(&self, mut w: impl Write) -> Result<()> {
         self.entity_data.encode(&mut w)?;
-        VarInt(self.ticks_in_hive).encode(&mut w)?;
-        VarInt(self.min_ticks_in_hive).encode(w)
+        VarInt(self.ticks_in_hive.0).encode(&mut w)?;
+        VarInt(self.min_ticks_in_hive.0).encode(w)
     }
 }
 
@@ -47,8 +45,8 @@ impl Decode<'_> for BeeOccupant {
     fn decode(r: &mut &[u8]) -> Result<Self> {
         Ok(BeeOccupant {
             entity_data: TypedEntityData::decode(r)?,
-            ticks_in_hive: VarInt::decode(r)?.0,
-            min_ticks_in_hive: VarInt::decode(r)?.0,
+            ticks_in_hive: VarInt::decode(r)?.0.into(),
+            min_ticks_in_hive: VarInt::decode(r)?.0.into(),
         })
     }
 }

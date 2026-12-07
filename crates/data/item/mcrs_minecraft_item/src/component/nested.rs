@@ -1,7 +1,7 @@
 use std::fmt;
 
 use anyhow::ensure;
-use mcrs_minecraft_codec::int_value;
+use mcrs_minecraft_codec::Int;
 use mcrs_minecraft_registries::{Named, Refs, Resolved, registry_value};
 use serde::de::{Error as _, SeqAccess, Visitor, value};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -146,8 +146,7 @@ struct SlotEntryRef<'a> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SlotEntry {
-    #[serde(deserialize_with = "int_value")]
-    slot: i32,
+        slot: Int,
     item: Template<Named>,
 }
 
@@ -186,13 +185,13 @@ impl<'de> Deserialize<'de> for Container<Named> {
                 )?;
                 let mut slots = Vec::new();
                 for entry in entries {
-                    let slot = usize::try_from(entry.slot)
+                    let slot = usize::try_from(entry.slot.0)
                         .ok()
                         .filter(|slot| *slot < MAX_CONTAINER_SLOTS)
                         .ok_or_else(|| {
                             A::Error::custom(format_args!(
                                 "Value {} outside of range [0:{}]",
-                                entry.slot,
+                                entry.slot.0,
                                 MAX_CONTAINER_SLOTS - 1
                             ))
                         })?;
