@@ -3,13 +3,13 @@ use std::marker::PhantomData;
 
 pub use mcrs_minecraft_codec::CompactList;
 use mcrs_minecraft_codec::{
-    Bounded, Int, NonNegativeInt, default_true, int_value, is_default, is_true, optional_flag,
+    Bounded, Int, NonNegativeInt, default_true, int_value, is_default, is_true,
 };
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_nbt::{from_tag, nbt_flag};
+use mcrs_minecraft_nbt::{from_tag, nbt_flag, optional_flag};
 use mcrs_minecraft_registries::{
     FromWire, Named, Namer, Ref, Refs, Resolve, ResolveError, Resolved, Resolver, Wire, WireNames,
 };

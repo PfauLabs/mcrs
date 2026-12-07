@@ -15,6 +15,7 @@ pub mod nbt_compress;
 mod nbt_flag;
 pub mod nbt_read_helper;
 pub mod nbt_tag;
+mod optional_flag;
 pub mod serializer;
 pub mod tag_deserializer;
 mod tag_id;
@@ -38,6 +39,7 @@ pub use nbt_array::{
 pub(crate) use nbt_array::{NBT_BYTE_ARRAY_TAG, NBT_INT_ARRAY_TAG, NBT_LONG_ARRAY_TAG};
 pub use nbt_flag::nbt_flag;
 pub use nbt_read_helper::get_nbt_string;
+pub use optional_flag::optional_flag;
 pub use serializer::{
     to_bytes, to_bytes_named, to_bytes_named_with, to_bytes_unnamed, to_bytes_unnamed_with,
     to_bytes_with,
