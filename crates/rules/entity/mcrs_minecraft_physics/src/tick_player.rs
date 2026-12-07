@@ -3,31 +3,40 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
+use mcrs_voxel::BlockPos;
 
+use crate::Aabb;
 use crate::BlockAction;
+use crate::BlockFlags;
 use crate::BodyView;
+use crate::Collider;
+use crate::CollisionTable;
 use crate::CollisionWorld;
-use crate::Keys;
 use crate::MoveInput;
 use crate::MovePath;
 use crate::Mover;
 use crate::Orientation;
 use crate::Physics;
-use crate::PlayerFacts;
 use crate::PlayerState;
 use crate::PoseInputs;
+use crate::QueryVariant;
 use crate::Scratch;
 use crate::Side;
 use crate::StuckIgnore;
 use crate::View;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
-use crate::push_out;
+use crate::block_scan::ShapeContext;
+use crate::block_scan::block_at;
+use crate::block_scan::entity_shape;
+use crate::block_scan::floor_block;
+use crate::block_scan::state_at;
 use crate::select_pose;
 use crate::select_pose::pose_box_collides;
 use crate::tick_entity::applied_dy;
 use crate::tick_entity::jump;
 use crate::tolerance::CLIP;
+use crate::tolerance::COLLISION;
 use crate::travel;
 use crate::travel::TravelInput;
 
@@ -66,7 +75,7 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
     out.crouching = crouch_state(view, start, &facts, scratch);
     let move_input = input_vector(&keys, out, &facts);
     if !facts.spectator && !facts.passenger {
-        push_out::push_out_of_blocks(view.world, &view.tables.collision, out);
+        push_out_of_blocks(view.world, &view.tables.collision, out);
     }
     let sprint = sprint_state(start, out, &keys, &facts, move_input.forward);
     let flight = flight_steps(view, side, start, out, input, sprint);
@@ -400,4 +409,159 @@ fn collides_in<W: CollisionWorld, B: BodyView>(
 ) -> bool {
     let dimensions = state.attributes.player_dimensions(pose);
     pose_box_collides(view, &state.query_entity(), dimensions, scratch)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Keys {
+    pub forward: bool,
+    pub back: bool,
+    pub left: bool,
+    pub right: bool,
+    pub jump: bool,
+    pub shift: bool,
+    pub sprint: bool,
+    pub auto_jump: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PlayerFacts {
+    pub spectator: bool,
+    pub passenger: bool,
+    pub vehicle_takes_jump: bool,
+    pub sleeping: bool,
+    pub fall_flying: bool,
+    pub spin_attack: bool,
+    pub fed: bool,
+    pub sprint_window: u8,
+}
+
+impl Default for PlayerFacts {
+    fn default() -> Self {
+        Self {
+            spectator: false,
+            passenger: false,
+            vehicle_takes_jump: false,
+            sleeping: false,
+            fall_flying: false,
+            spin_attack: false,
+            fed: true,
+            sprint_window: 7,
+        }
+    }
+}
+
+const PUSH_SPEED: f64 = 0.1;
+
+const FACES: [Face; 4] = [Face::West, Face::East, Face::North, Face::South];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Face {
+    West,
+    East,
+    North,
+    South,
+}
+
+impl Face {
+    fn neighbour(self, cell: BlockPos) -> BlockPos {
+        match self {
+            Face::West => BlockPos::new(cell.x.saturating_sub(1), cell.y, cell.z),
+            Face::East => BlockPos::new(cell.x.saturating_add(1), cell.y, cell.z),
+            Face::North => BlockPos::new(cell.x, cell.y, cell.z.saturating_sub(1)),
+            Face::South => BlockPos::new(cell.x, cell.y, cell.z.saturating_add(1)),
+        }
+    }
+
+    fn distance(self, cell: BlockPos, point: DVec3) -> f64 {
+        match self {
+            Face::West => point.x - f64::from(cell.x),
+            Face::East => 1.0 - (point.x - f64::from(cell.x)),
+            Face::North => point.z - f64::from(cell.z),
+            Face::South => 1.0 - (point.z - f64::from(cell.z)),
+        }
+    }
+
+    fn push(self, velocity: &mut DVec3) {
+        match self {
+            Face::West => velocity.x = -PUSH_SPEED,
+            Face::East => velocity.x = PUSH_SPEED,
+            Face::North => velocity.z = -PUSH_SPEED,
+            Face::South => velocity.z = PUSH_SPEED,
+        }
+    }
+}
+
+fn push_out_of_blocks<W: CollisionWorld>(
+    world: &W,
+    table: &CollisionTable,
+    state: &mut PlayerState,
+) {
+    let dimensions = state.attributes.player_dimensions(state.pose);
+    let bounds = Aabb::of_body(state.body.position, dimensions.width, dimensions.height);
+    let reach = f64::from(dimensions.width) * 0.35;
+    let position = state.body.position;
+    let entity = state.query_entity();
+    let context = ShapeContext {
+        entity: &entity,
+        feet: position.y,
+        variant: QueryVariant::Collision,
+    };
+    let column = Column {
+        world,
+        table,
+        context: &context,
+        min_y: bounds.min.y,
+        max_y: bounds.max.y,
+    };
+    for (offset_x, offset_z) in [
+        (-reach, reach),
+        (-reach, -reach),
+        (reach, -reach),
+        (reach, reach),
+    ] {
+        let point = DVec3::new(position.x + offset_x, position.y, position.z + offset_z);
+        let cell = block_at(point);
+        if !column.blocked(cell) {
+            continue;
+        }
+        let mut nearest: Option<(Face, f64)> = None;
+        for face in FACES {
+            if column.blocked(face.neighbour(cell)) {
+                continue;
+            }
+            let distance = face.distance(cell, point);
+            if nearest.is_none_or(|(_, best)| distance < best) {
+                nearest = Some((face, distance));
+            }
+        }
+        if let Some((face, _)) = nearest {
+            face.push(&mut state.body.velocity);
+        }
+    }
+}
+
+struct Column<'a, W> {
+    world: &'a W,
+    table: &'a CollisionTable,
+    context: &'a ShapeContext<'a>,
+    min_y: f64,
+    max_y: f64,
+}
+
+impl<W: CollisionWorld> Column<'_, W> {
+    fn blocked(&self, cell: BlockPos) -> bool {
+        let column = Aabb::new(
+            DVec3::new(f64::from(cell.x), self.min_y, f64::from(cell.z)),
+            DVec3::new(f64::from(cell.x) + 1.0, self.max_y, f64::from(cell.z) + 1.0),
+        )
+        .deflate(COLLISION);
+        (floor_block(column.min.y)..=floor_block(column.max.y)).any(|y| {
+            let at = BlockPos::new(cell.x, y, cell.z);
+            let data = self.table.state(state_at(self.world, at));
+            data.flags.contains(BlockFlags::SUFFOCATES)
+                && entity_shape(self.table, data, at, self.context).is_some_and(|shape| {
+                    Collider::Block { shape, at }.intersects(self.table, &column)
+                })
+        })
+    }
 }

@@ -1,16 +1,16 @@
 use core::ops::ControlFlow;
-
 use glam::DVec3;
+use mcrs_minecraft_entity_key::EntityId;
+use mcrs_voxel::BlockPos;
+use mcrs_voxel::BlockStateId;
 
 use crate::Aabb;
 use crate::BodyView;
 use crate::Collider;
-use crate::ColliderSource;
 use crate::CollisionWorld;
 use crate::EntityCollider;
 use crate::QueryEntity;
 use crate::QueryVariant;
-use crate::SourcedCollider;
 use crate::View;
 use crate::block_scan;
 use crate::block_scan::ShapeContext;
@@ -115,4 +115,17 @@ pub(crate) fn border_collider<W: CollisionWorld>(
     let near = border.distance_inside(entity.position) < 2.0 * margin
         && border.contains_with_margin(entity.position, margin);
     near.then(|| Collider::Border(border.region()))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ColliderSource {
+    Block { pos: BlockPos, state: BlockStateId },
+    Entity(EntityId),
+    Border,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SourcedCollider {
+    pub collider: Collider,
+    pub source: ColliderSource,
 }

@@ -1,5 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
+use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
@@ -19,7 +20,6 @@ use crate::Physics;
 use crate::Rest;
 use crate::Scratch;
 use crate::Side;
-use crate::TickOutcome;
 use crate::Travel;
 use crate::View;
 use crate::block_effects;
@@ -37,7 +37,6 @@ use crate::tolerance::CLIP;
 use crate::tolerance::COLLISION;
 use crate::travel;
 use crate::travel::TravelInput;
-use mcrs_minecraft_pose::Dimensions;
 
 const DRAG: f32 = 0.98;
 const GROUND_BOUNCE: DVec3 = DVec3::new(0.7, -0.5, 0.7);
@@ -399,4 +398,11 @@ fn item_moves(entity: &EntityState) -> bool {
 
 pub(crate) fn applied_dy(resolved: &DVec3, start: DVec3, end: DVec3) -> f64 {
     if start == end { 0.0 } else { resolved.y }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TickOutcome {
+    pub landed: bool,
+    pub stuck_in_block: bool,
+    pub bounced: bool,
 }
