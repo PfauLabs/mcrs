@@ -7,8 +7,10 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::BlockStateArgument;
 use mcrs_minecraft_command_coordinate::{BlockPosArgument, Coordinates, block_floor};
 use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
+    Call, CommandContext, CommandFailure, CommandOutput, CommandRegistrar, CommandResult,
+    CommandSet, Feedback, Invocation,
 };
+use mcrs_minecraft_engine_host::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::voxel_update::BlockSetRequest;
 use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
@@ -19,7 +21,6 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use super::block_view::BlockView;
 use super::forced_columns::ForcedColumns;
-use super::landing::run_next_tick;
 
 const COMMAND_SET: BlockUpdateFlags =
     BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::SKIP_BLOCK_ENTITY_SIDEEFFECTS);
@@ -206,6 +207,24 @@ pub(crate) fn run(
         Feedback::SourceAndOperators,
     );
     Ok(changed)
+}
+
+pub(crate) fn run_next_tick<S: CommandSet>(
+    mut commands: Commands<'_, '_>,
+    context: &CommandContext<S>,
+    label: &DimensionLabel,
+    invocation: &Invocation,
+) {
+    let handoff = CommandHandoff::single(
+        label.0,
+        invocation.output,
+        context.line().to_owned(),
+        invocation.source.clone(),
+        invocation.stage(),
+    );
+    commands.queue(move |world: &mut World| {
+        world.get_resource_or_init::<DimMail>().hand_off(handoff);
+    });
 }
 
 #[cfg(test)]

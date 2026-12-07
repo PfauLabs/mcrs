@@ -3,7 +3,6 @@ mod fill;
 mod forced_columns;
 mod forceload;
 mod gamerule;
-mod landing;
 mod plugin;
 mod server_change;
 mod tick;
