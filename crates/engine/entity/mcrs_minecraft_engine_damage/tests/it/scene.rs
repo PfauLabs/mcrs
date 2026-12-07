@@ -25,10 +25,10 @@ use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_world::tick::TickSet;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_physics::EntityState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Executor {

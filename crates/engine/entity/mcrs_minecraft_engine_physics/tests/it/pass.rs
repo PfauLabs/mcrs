@@ -14,9 +14,9 @@ use mcrs_minecraft_engine_physics::TestScene;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
+use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_physics::BodyGrid;
-use mcrs_minecraft_physics::EntityState;
-use mcrs_minecraft_physics::Rest;
 use mcrs_minecraft_physics::TileBodies;
 use mcrs_minecraft_physics::grid_row;
 

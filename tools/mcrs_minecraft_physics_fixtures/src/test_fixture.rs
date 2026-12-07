@@ -13,7 +13,7 @@ use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::TeamSlot;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_physics::BlockAction;
+use mcrs_minecraft_entity_tick::BlockAction;
 
 pub struct TestFixture {
     pub blocks: TestBlocks,

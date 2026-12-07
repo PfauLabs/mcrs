@@ -1,6 +1,6 @@
 use mcrs_minecraft_damage::HitRecord;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_physics::EntityState;
+use mcrs_minecraft_entity_tick::EntityState;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Sensed<'a> {

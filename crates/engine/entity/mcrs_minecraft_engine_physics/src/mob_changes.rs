@@ -4,7 +4,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_physics::EntityState;
+use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 
 #[derive(Resource, Debug, Default)]

@@ -59,7 +59,7 @@ mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_item_entity.workspace = true
-mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_rule.workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_entity_tick"
+description = "The move procedure, the travel step, the block effects and the tick of an entity that is not a player"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_motion_state.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_query.workspace = true
+mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_voxel.workspace = true
+mcrs_minecraft_trig.workspace = true

@@ -11,12 +11,12 @@ use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
+use mcrs_minecraft_entity_tick::EntityState;
+use mcrs_minecraft_entity_tick::Side;
+use mcrs_minecraft_entity_tick::tick_entity;
 use mcrs_minecraft_motion_state::MotionRow;
-use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_physics::PushRules;
-use mcrs_minecraft_physics::Side;
 use mcrs_minecraft_physics::push_entity;
-use mcrs_minecraft_physics::tick_entity;
 use mcrs_minecraft_physics_fixtures::ListedBodies;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 

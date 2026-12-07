@@ -6,8 +6,8 @@ use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_mob_attributes::MobAttributes;
 use mcrs_minecraft_engine_physics::TestScene;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
+use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_physics::Rest;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::fixture::{edit, scene, spawn_pig, tick};

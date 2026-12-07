@@ -14,9 +14,9 @@ use crate::Rest;
 use crate::Side;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
+use crate::move_body::body_offset_block;
 use crate::move_body::friction_below;
 use crate::move_body::move_body;
-use crate::move_body::offset_block;
 use crate::open_air;
 use crate::rest::same_bits;
 use crate::travel;
@@ -221,7 +221,7 @@ fn living_mover(
     }
 }
 
-pub(crate) fn jump<W: CollisionWorld, B: BodyView>(
+pub fn jump<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     body: &mut Body,
     jump_strength: f64,
@@ -234,7 +234,7 @@ pub(crate) fn jump<W: CollisionWorld, B: BodyView>(
         .motion
         .jump_factor;
     if factor == 1.0 {
-        let below = offset_block(view.world, table, body, MOVEMENT_OFFSET);
+        let below = body_offset_block(view.world, table, body, MOVEMENT_OFFSET);
         factor = table.state(state_at(view.world, below)).motion.jump_factor;
     }
     let boost = jump_boost.map_or(0.0, |level| 0.1_f32 * (f32::from(level) + 1.0));
@@ -396,7 +396,7 @@ fn item_moves(entity: &EntityState) -> bool {
         .is_multiple_of(4)
 }
 
-pub(crate) fn applied_dy(resolved: &DVec3, start: DVec3, end: DVec3) -> f64 {
+pub fn applied_dy(resolved: &DVec3, start: DVec3, end: DVec3) -> f64 {
     if start == end { 0.0 } else { resolved.y }
 }
 

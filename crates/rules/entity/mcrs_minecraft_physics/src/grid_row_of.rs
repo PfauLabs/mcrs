@@ -1,10 +1,10 @@
 use mcrs_minecraft_entity_key::EntityId;
 
-use crate::EntityState;
 use mcrs_minecraft_collision_query::GridFlags;
 use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::PushTargets;
 use mcrs_minecraft_collision_query::TeamSlot;
+use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::MotionRow;
 
 #[must_use]

@@ -7,9 +7,9 @@ use mcrs_minecraft_engine_entity_motion::{
     Crowding, MotionHold, MotionState, MotionStep, StirredTiles,
 };
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{Age, ClientEntity};
-use mcrs_minecraft_physics::Side;
 
 use crate::client_tables::ClientTables;
 use crate::motion_tick::MotionTick;

@@ -104,6 +104,7 @@ mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_text_flatten.workspace = true
 mcrs_engine_link.workspace = true
 mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true

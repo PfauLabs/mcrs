@@ -25,9 +25,9 @@ use mcrs_minecraft_engine_world::voxel_update::BlockPlaced;
 use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_entity_key::TileKey;
+use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_physics::PushRules;
-use mcrs_minecraft_physics::Side;
 
 use crate::PhysicsTables;
 use crate::crowd_damage_type::CrowdDamageType;

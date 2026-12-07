@@ -4,7 +4,7 @@ use mcrs_voxel::BlockPos;
 use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
-use crate::move_body::offset_block;
+use crate::move_body::body_offset_block;
 use mcrs_minecraft_collision_query::BodyView;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -29,18 +29,18 @@ use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::StuckIgnore;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct EffectContext<'a> {
-    pub(crate) mover: &'a Mover,
-    pub(crate) stuck_ignore: StuckIgnore,
-    pub(crate) powder_snow_needs_inside: bool,
-    pub(crate) path: MovePath,
-    pub(crate) dy: f64,
-    pub(crate) flying: bool,
-    pub(crate) updates_fall: bool,
-    pub(crate) weaving: bool,
+pub struct EffectContext<'a> {
+    pub mover: &'a Mover,
+    pub stuck_ignore: StuckIgnore,
+    pub powder_snow_needs_inside: bool,
+    pub path: MovePath,
+    pub dy: f64,
+    pub flying: bool,
+    pub updates_fall: bool,
+    pub weaving: bool,
 }
 
-pub(crate) fn apply<W: CollisionWorld, B: BodyView>(
+pub fn apply<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     context: &EffectContext<'_>,
     body: &mut Body,
@@ -50,7 +50,7 @@ pub(crate) fn apply<W: CollisionWorld, B: BodyView>(
     let table = &view.tables.collision;
     let mover = context.mover;
     if body.flags.on_ground {
-        let at = offset_block(view.world, table, body, EFFECT_OFFSET);
+        let at = body_offset_block(view.world, table, body, EFFECT_OFFSET);
         let block = table.state(state_at(view.world, at));
         if block.flags.contains(BlockFlags::STEP_ACTION) {
             actions.push(BlockAction::Step(at));
@@ -257,7 +257,7 @@ fn fall_distance<W: CollisionWorld, B: BodyView>(
     }
     if body.flags.on_ground {
         if body.fall_distance > 0.0 {
-            let at = offset_block(view.world, &view.tables.collision, body, EFFECT_OFFSET);
+            let at = body_offset_block(view.world, &view.tables.collision, body, EFFECT_OFFSET);
             actions.push(BlockAction::Fall {
                 at,
                 distance: body.fall_distance,

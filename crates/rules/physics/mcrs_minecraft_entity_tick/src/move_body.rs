@@ -189,7 +189,7 @@ fn collide_velocity<W: CollisionWorld>(
     }
     let restitution = if mover.shift { 0.0 } else { mover.restitution };
     let before = body.velocity;
-    let effect = offset_block(world, table, body, EFFECT_OFFSET);
+    let effect = body_offset_block(world, table, body, EFFECT_OFFSET);
     let mut bounced = false;
     if clipped.x {
         body.velocity.x = -before.x * restitution;
@@ -236,7 +236,7 @@ fn apply_speed_factor<W: CollisionWorld>(
     body.velocity.z *= factor;
 }
 
-pub(crate) fn speed_factor<W: CollisionWorld>(
+pub fn speed_factor<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     body: &Body,
@@ -245,7 +245,7 @@ pub(crate) fn speed_factor<W: CollisionWorld>(
     let own = table.state(state_at(world, block_at(body.position)));
     let mut factor = own.motion.speed_factor;
     if !own.flags.contains(BlockFlags::OWN_SPEED_FACTOR) && factor == 1.0 {
-        let below = offset_block(world, table, body, MOVEMENT_OFFSET);
+        let below = body_offset_block(world, table, body, MOVEMENT_OFFSET);
         factor = table.state(state_at(world, below)).motion.speed_factor;
     }
     if let Some(efficiency) = efficiency {
@@ -259,11 +259,11 @@ pub(crate) fn friction_below<W: CollisionWorld>(
     table: &CollisionTable,
     body: &Body,
 ) -> f32 {
-    let below = offset_block(world, table, body, MOVEMENT_OFFSET);
+    let below = body_offset_block(world, table, body, MOVEMENT_OFFSET);
     table.state(state_at(world, below)).motion.friction
 }
 
-pub(crate) fn offset_block<W: CollisionWorld>(
+pub fn body_offset_block<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     body: &Body,

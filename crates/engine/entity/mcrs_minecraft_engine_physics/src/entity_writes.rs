@@ -6,7 +6,7 @@ use glam::DVec3;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_physics::Rest;
+use mcrs_minecraft_entity_tick::Rest;
 
 use crate::mob_index::MobIndex;
 

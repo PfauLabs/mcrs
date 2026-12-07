@@ -3,7 +3,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_physics::Mob;
-use mcrs_minecraft_physics::Rest;
+use mcrs_minecraft_entity_tick::Rest;
 
 use crate::attribute_changed::AttributeChanged;
 use crate::mob_attributes::MobAttributes;

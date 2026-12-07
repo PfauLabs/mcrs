@@ -25,21 +25,21 @@ const CLIMB_SPEED: f32 = 0.15;
 const CLIMB_UP: f64 = 0.2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct TravelInput<'a> {
-    pub(crate) mover: &'a Mover,
-    pub(crate) attributes: &'a MotionAttributes,
-    pub(crate) effects: &'a MotionEffects,
-    pub(crate) input: MoveInput,
-    pub(crate) speed: f32,
-    pub(crate) air_speed: f32,
-    pub(crate) yaw: f32,
-    pub(crate) jump: bool,
-    pub(crate) omnidirectional: bool,
-    pub(crate) climbs_powder_snow: bool,
-    pub(crate) player: bool,
+pub struct TravelInput<'a> {
+    pub mover: &'a Mover,
+    pub attributes: &'a MotionAttributes,
+    pub effects: &'a MotionEffects,
+    pub input: MoveInput,
+    pub speed: f32,
+    pub air_speed: f32,
+    pub yaw: f32,
+    pub jump: bool,
+    pub omnidirectional: bool,
+    pub climbs_powder_snow: bool,
+    pub player: bool,
 }
 
-pub(crate) fn travel<W: CollisionWorld, B: BodyView>(
+pub fn travel<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     input: &TravelInput<'_>,
     body: &mut Body,
@@ -104,7 +104,7 @@ pub(crate) fn travel<W: CollisionWorld, B: BodyView>(
     outcome
 }
 
-pub(crate) fn effective_gravity(gravity: f64, slow_falling: bool, vertical: f64) -> f64 {
+pub fn effective_gravity(gravity: f64, slow_falling: bool, vertical: f64) -> f64 {
     if slow_falling && vertical <= 0.0 {
         gravity.min(0.01)
     } else {
@@ -112,7 +112,7 @@ pub(crate) fn effective_gravity(gravity: f64, slow_falling: bool, vertical: f64)
     }
 }
 
-pub(crate) fn ground_friction<W: CollisionWorld, B: BodyView>(
+pub fn ground_friction<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     body: &Body,
     friction_modifier: f32,
@@ -127,7 +127,7 @@ pub(crate) fn ground_friction<W: CollisionWorld, B: BodyView>(
     }
 }
 
-pub(crate) fn modifier(factor: f32, modifier: f32) -> f32 {
+pub fn modifier(factor: f32, modifier: f32) -> f32 {
     (1.0 - (1.0 - factor) * modifier).clamp(0.0, 1.0)
 }
 
@@ -161,12 +161,12 @@ pub(crate) fn accelerate(body: &mut Body, input: MoveInput, speed: f32, yaw: f32
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Climb {
+pub enum Climb {
     Scaffolding,
     Other,
 }
 
-pub(crate) fn climbable<W: CollisionWorld, B: BodyView>(
+pub fn climbable<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     position: DVec3,
 ) -> Option<Climb> {

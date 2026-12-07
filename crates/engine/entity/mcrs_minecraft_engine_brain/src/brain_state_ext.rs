@@ -2,6 +2,7 @@ use mcrs_minecraft_brain_stage::PanicCauses;
 use mcrs_minecraft_brain_stage::PlayerTable;
 use mcrs_minecraft_engine_entity_motion::MobIntent;
 use mcrs_minecraft_entity_key::EntityId;
+use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_mob_control::BodyData;
 use mcrs_minecraft_mob_control::BodyFlags;
 use mcrs_minecraft_mob_control::ControlInput;
@@ -17,7 +18,6 @@ use mcrs_minecraft_mob_view::Panic;
 use mcrs_minecraft_motion_state::Living;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
-use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 

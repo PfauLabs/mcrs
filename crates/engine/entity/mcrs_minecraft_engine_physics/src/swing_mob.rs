@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
-use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 use mcrs_minecraft_swing::SwingModifiers;
 

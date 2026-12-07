@@ -1,5 +1,5 @@
 use bevy_ecs::component::Component;
-use mcrs_minecraft_physics::EntityState;
+use mcrs_minecraft_entity_tick::EntityState;
 
 use crate::StepOutcome;
 
