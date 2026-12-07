@@ -451,6 +451,7 @@ fn compile_typed_provider(
         TypedBlockStateProvider::Simple { state } => StateProvider::Simple(r.resolve(state)?),
         TypedBlockStateProvider::Weighted { entries } => StateProvider::Weighted(
             entries
+                .0
                 .iter()
                 .map(|entry| Ok((r.resolve(&entry.data)?, entry.weight.0)))
                 .collect::<Compiled<Vec<_>>>()?,
@@ -501,7 +502,7 @@ fn compile_typed_provider(
         } => StateProvider::Noise {
             noise: sampler(*seed, noise),
             scale: scale.0,
-            states: block_states_of(states, r)?,
+            states: block_states_of(&states.0, r)?,
         },
         TypedBlockStateProvider::NoiseThreshold {
             seed,
@@ -518,8 +519,8 @@ fn compile_typed_provider(
             threshold: threshold.0 as f32,
             high_chance: high_chance.0 as f32,
             default_state: r.resolve(default_state)?,
-            low_states: block_states_of(low_states, r)?,
-            high_states: block_states_of(high_states, r)?,
+            low_states: block_states_of(&low_states.0, r)?,
+            high_states: block_states_of(&high_states.0, r)?,
         },
         TypedBlockStateProvider::DualNoise {
             variety,
@@ -536,7 +537,7 @@ fn compile_typed_provider(
             variety_max: variety.max_inclusive(),
             noise: sampler(*seed, noise),
             scale: scale.0,
-            states: block_states_of(states, r)?,
+            states: block_states_of(&states.0, r)?,
         },
     })
 }

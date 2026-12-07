@@ -520,14 +520,14 @@ fn resolve_aliases(
                 }
             }
             PoolAlias::Random { alias, targets } => {
-                if let Some(target) = pick_weighted_by(targets, |w| w.weight.0, rng)
+                if let Some(target) = pick_weighted_by(&targets.0, |w| w.weight.0, rng)
                     && let Some(&pool) = frozen.pool_ids.get(&target.data)
                 {
                     out.insert(alias.clone(), pool);
                 }
             }
             PoolAlias::RandomGroup { groups } => {
-                if let Some(group) = pick_weighted_by(groups, |w| w.weight.0, rng) {
+                if let Some(group) = pick_weighted_by(&groups.0, |w| w.weight.0, rng) {
                     resolve_aliases(frozen, &group.data, rng, out);
                 }
             }

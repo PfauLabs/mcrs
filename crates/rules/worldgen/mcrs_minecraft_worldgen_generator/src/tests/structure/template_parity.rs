@@ -566,7 +566,11 @@ fn feature_key(feature: &Feature) -> Option<CaseKey> {
             overlay_processors,
             ..
         } => (
-            format!("{};{}", ids(fossil_structures), ids(overlay_structures)),
+            format!(
+                "{};{}",
+                ids(&fossil_structures.0),
+                ids(&overlay_structures.0)
+            ),
             format!(
                 "{};{}",
                 processors_key(Some(fossil_processors)),

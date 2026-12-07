@@ -4,7 +4,7 @@ use mcrs_minecraft_registries::{KeySet, Named, dispatch};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use mcrs_minecraft_codec::{Bounded, is_default, non_empty};
+use mcrs_minecraft_codec::{Bounded, NonEmpty, is_default};
 use mcrs_minecraft_codec::{Validate, validated};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
@@ -259,8 +259,7 @@ pub enum TreeDecorator<P = BlockStateProvider<Named>> {
         exclusion_radius_y: Bounded<0, 16>,
         block_provider: P,
         required_empty_blocks: Bounded<1, 16>,
-        #[serde(deserialize_with = "non_empty")]
-        directions: Vec<Direction>,
+        directions: NonEmpty<Direction>,
     },
     PlaceOnGround {
         #[serde(default, skip_serializing_if = "is_default")]
@@ -274,8 +273,7 @@ pub enum TreeDecorator<P = BlockStateProvider<Named>> {
     AttachedToLogs {
         probability: UnitFloat,
         block_provider: P,
-        #[serde(deserialize_with = "non_empty")]
-        directions: Vec<Direction>,
+        directions: NonEmpty<Direction>,
     },
 }
 

@@ -6,7 +6,7 @@ pub use mcrs_minecraft_biome::DecorationStep;
 
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
-use mcrs_minecraft_codec::{Bounded, PositiveInt, default_true, is_default, is_true, non_empty};
+use mcrs_minecraft_codec::{Bounded, NonEmpty, PositiveInt, default_true, is_default, is_true};
 use mcrs_minecraft_value_provider::{BoundedIntProvider, HeightProvider};
 use std::ops::RangeInclusive;
 
@@ -98,12 +98,10 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
         z: BoundedIntProvider<-16, 16>,
     },
     RandomlySelected {
-        #[serde(deserialize_with = "non_empty")]
-        placements: Vec<PlacementModifier<P>>,
+        placements: NonEmpty<PlacementModifier<P>>,
     },
     FixedPlacement {
-        #[serde(deserialize_with = "non_empty")]
-        positions: Vec<[i32; 3]>,
+        positions: NonEmpty<[i32; 3]>,
     },
 }
 
@@ -124,6 +122,7 @@ impl<P> PlacementModifier<P> {
                 min + x.0.min(z.0)..=max + x.1.max(z.1)
             }
             RandomlySelected { placements } => placements
+                .0
                 .iter()
                 .map(|placement| placement.xz_domain(min..=max))
                 .reduce(|a, b| *a.start().min(b.start())..=*a.end().max(b.end()))
@@ -131,6 +130,7 @@ impl<P> PlacementModifier<P> {
             FixedPlacement { positions } => {
                 let (min_section, max_section) = (min >> 4 << 4, max >> 4 << 4);
                 positions
+                    .0
                     .iter()
                     .map(|&[x, _, z]| (x & 15, z & 15))
                     .map(|(x, z)| (min_section + x.min(z), max_section + x.max(z)))
@@ -241,10 +241,13 @@ impl<P> PlacementModifier<P> {
                 z: z.clone(),
             },
             RandomlySelected { placements } => RandomlySelected {
-                placements: placements
-                    .iter()
-                    .map(|m| m.try_map(f))
-                    .collect::<Result<_, E>>()?,
+                placements: NonEmpty(
+                    placements
+                        .0
+                        .iter()
+                        .map(|m| m.try_map(f))
+                        .collect::<Result<_, E>>()?,
+                ),
             },
             FixedPlacement { positions } => FixedPlacement {
                 positions: positions.clone(),

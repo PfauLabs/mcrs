@@ -154,7 +154,7 @@ impl<'a> ConditionBaker<'a> {
                 chances,
             } => Test::TableBonus {
                 enchantment: self.enchantment(enchantment.as_location()),
-                chances: chances.clone().into_boxed_slice(),
+                chances: chances.0.clone().into_boxed_slice(),
             },
             ConditionShape::MatchBlock(predicate) => self.match_block(predicate),
             ConditionShape::MatchTool { predicate } => {

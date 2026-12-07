@@ -32,7 +32,7 @@ use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::predicate::Offset;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
 use mcrs_minecraft_codec::{
-    Bounded, NonNegativeInt, PositiveFloat, PositiveInt, is_default, non_empty,
+    Bounded, NonEmpty, NonNegativeInt, PositiveFloat, PositiveInt, is_default,
 };
 use mcrs_minecraft_entity::spawn::{MobCategory, SpawnerData};
 use mcrs_minecraft_registries::{KeySet, dispatch};
@@ -182,8 +182,7 @@ pub enum Structure {
     RuinedPortal {
         #[serde(flatten)]
         settings: StructureSettings,
-        #[serde(deserialize_with = "non_empty")]
-        setups: Vec<RuinedPortalSetup>,
+        setups: NonEmpty<RuinedPortalSetup>,
     },
     Shipwreck {
         #[serde(flatten)]
@@ -400,12 +399,10 @@ pub enum PoolAlias {
     },
     Random {
         alias: ResourceLocationBuf,
-        #[serde(deserialize_with = "non_empty")]
-        targets: Vec<Weighted<ResourceLocationBuf>>,
+        targets: NonEmpty<Weighted<ResourceLocationBuf>>,
     },
     RandomGroup {
-        #[serde(deserialize_with = "non_empty")]
-        groups: Vec<Weighted<Vec<PoolAlias>>>,
+        groups: NonEmpty<Weighted<Vec<PoolAlias>>>,
     },
 }
 

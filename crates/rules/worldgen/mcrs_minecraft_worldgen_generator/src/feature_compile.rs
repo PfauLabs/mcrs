@@ -474,6 +474,7 @@ pub(crate) fn compile_generator(
                 outer_layer: compile_provider(&blocks.outer_layer_provider, resolver, world)?,
                 inner_placements: blocks
                     .inner_placements
+                    .0
                     .iter()
                     .map(|state| {
                         missing(GeodeCrystal::resolve(state, resolver), state_named(state))
@@ -927,14 +928,15 @@ pub(crate) fn compile_generator(
             overlay_processors,
             max_empty_corners_allowed,
         } => {
-            if fossil_structures.len() != overlay_structures.len() {
+            if fossil_structures.0.len() != overlay_structures.0.len() {
                 return Err(FeatureCompileError::Template(
                     "fossil structure lists must be equal lengths".to_owned(),
                 ));
             }
             let pairs = fossil_structures
+                .0
                 .iter()
-                .zip(overlay_structures)
+                .zip(&overlay_structures.0)
                 .map(|(fossil, overlay)| {
                     Ok((
                         freeze_feature_template(corpus, resolver, fossil)?,

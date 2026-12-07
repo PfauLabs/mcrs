@@ -5,7 +5,7 @@ use std::ops::{Deref, DerefMut};
 use std::str::FromStr;
 use std::{fmt, ops};
 
-use mcrs_minecraft_codec::{ArgbInt, non_empty, optional_flag};
+use mcrs_minecraft_codec::{ArgbInt, NonEmpty, optional_flag};
 use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -354,14 +354,6 @@ impl<'de, I: TextSerde, T: DeserializeOwned + From<String>> Deserialize<'de> for
             }
         }
 
-        struct Siblings<T>(Vec<T>);
-
-        impl<'de, T: DeserializeOwned> Deserialize<'de> for Siblings<T> {
-            fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                non_empty(d).map(Siblings)
-            }
-        }
-
         struct InnerVisitor<I, T>(PhantomData<(I, T)>);
 
         impl<'de, I: TextSerde, T: DeserializeOwned + From<String>> Visitor<'de> for InnerVisitor<I, T> {
@@ -383,7 +375,7 @@ impl<'de, I: TextSerde, T: DeserializeOwned + From<String>> Deserialize<'de> for
                 }
                 while let Some(key) = map.next_key::<String>()? {
                     match key.as_str() {
-                        "extra" => style!(extra, Siblings<T>, |v: Siblings<T>| v.0),
+                        "extra" => style!(extra, NonEmpty<T>, |v: NonEmpty<T>| v.0),
                         "color" => style!(style.color, Color, Some),
                         "shadow_color" => style!(style.shadow_color, ArgbInt, Some),
                         "bold" => style!(style.bold, Flag, |v: Flag| v.0),

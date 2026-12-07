@@ -469,7 +469,7 @@ where
                 let portals = templates(ruined_portal::PORTALS);
                 let giant_portals = templates(ruined_portal::GIANT_PORTALS);
                 StructureKind::RuinedPortal {
-                    setups: setups.clone(),
+                    setups: setups.0.clone(),
                     portals,
                     giant_portals,
                 }
@@ -535,13 +535,13 @@ fn check_aliases(
             }
             PoolAlias::Random { alias, targets } => {
                 claim(seen, alias)?;
-                for weighted in targets {
+                for weighted in &targets.0 {
                     target(&weighted.data)?;
                 }
             }
             PoolAlias::RandomGroup { groups } => {
                 let before = seen.clone();
-                for group in groups {
+                for group in &groups.0 {
                     let mut chosen = before.clone();
                     check_aliases(structure, &group.data, pools, &mut chosen)?;
                     seen.extend(chosen);

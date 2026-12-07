@@ -4,7 +4,9 @@ use std::fmt;
 use crate::component::consume::positive_float;
 use crate::{Template, Text};
 use mcrs_minecraft_codec::validated;
-use mcrs_minecraft_codec::{Bounded, CompactList, Validate, default_true, is_default, is_true};
+use mcrs_minecraft_codec::{
+    Bounded, CompactList, NonEmpty, Validate, default_true, is_default, is_true,
+};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt::{from_tag, to_nbt_compound};
@@ -246,11 +248,7 @@ pub struct SingleOptionInput<M: Refs = Resolved> {
     pub key: InputKey,
     #[serde(default, skip_serializing_if = "is_default")]
     pub width: ControlWidth,
-    #[serde(
-        deserialize_with = "mcrs_minecraft_codec::non_empty",
-        bound(deserialize = "OptionEntry<M>: Deserialize<'de>")
-    )]
-    pub options: Vec<OptionEntry<M>>,
+    pub options: NonEmpty<OptionEntry<M>>,
     pub label: Text<M>,
     #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub label_visible: bool,
@@ -258,7 +256,14 @@ pub struct SingleOptionInput<M: Refs = Resolved> {
 
 impl<M: Refs> Validate for SingleOptionInput<M> {
     fn validate(&self) -> Result<(), String> {
-        if self.options.iter().filter(|option| option.initial).count() > 1 {
+        if self
+            .options
+            .0
+            .iter()
+            .filter(|option| option.initial)
+            .count()
+            > 1
+        {
             return Err("Multiple initial values".into());
         }
         Ok(())
@@ -549,11 +554,7 @@ dialog_type!(Confirmation {
 });
 
 dialog_type!(MultiAction {
-    #[serde(
-        deserialize_with = "mcrs_minecraft_codec::non_empty",
-        bound(deserialize = "ActionButton<M>: Deserialize<'de>")
-    )]
-    pub actions: Vec<ActionButton<M>>,
+    pub actions: NonEmpty<ActionButton<M>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_action: Option<ActionButton<M>>,
     #[serde(default, skip_serializing_if = "is_default")]

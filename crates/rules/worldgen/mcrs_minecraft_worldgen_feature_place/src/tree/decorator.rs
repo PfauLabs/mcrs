@@ -209,7 +209,7 @@ impl CompiledTreeDecorator {
                     provider,
                     [exclusion_radius_xz.0, exclusion_radius_y.0],
                     required_empty_blocks.0,
-                    directions,
+                    &directions.0,
                 );
             }
             TreeDecorator::PlaceOnGround {
@@ -225,7 +225,7 @@ impl CompiledTreeDecorator {
                 block_provider: provider,
                 directions,
             } => {
-                ctx.attach_to_logs(rng, probability, provider, directions);
+                ctx.attach_to_logs(rng, probability, provider, &directions.0);
             }
         }
     }

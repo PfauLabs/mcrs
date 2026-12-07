@@ -1,5 +1,6 @@
 use core::num::NonZeroI64;
 
+use mcrs_minecraft_codec::NonEmpty;
 use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
 use mcrs_minecraft_nbt_path::NbtPath;
@@ -78,8 +79,7 @@ pub(crate) enum ConditionShape {
     #[serde(rename = "minecraft:table_bonus", alias = "table_bonus")]
     TableBonus {
         enchantment: ResourceLocationBuf,
-        #[serde(deserialize_with = "non_empty")]
-        chances: Vec<f32>,
+        chances: NonEmpty<f32>,
     },
     #[serde(
         rename = "minecraft:damage_source_properties",
@@ -318,14 +318,6 @@ pub(crate) enum TypedFloat {
 pub(crate) struct DispatchCaseFile<P> {
     pub(crate) condition: ConditionFile,
     pub(crate) value: P,
-}
-
-fn non_empty<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<f32>, D::Error> {
-    let chances = Vec::<f32>::deserialize(deserializer)?;
-    if chances.is_empty() {
-        return Err(D::Error::invalid_length(0, &"at least one chance"));
-    }
-    Ok(chances)
 }
 
 fn unit_interval<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::Error> {

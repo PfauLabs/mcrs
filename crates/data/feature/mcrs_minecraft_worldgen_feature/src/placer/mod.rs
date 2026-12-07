@@ -219,7 +219,7 @@ mod tests {
     use crate::placement::VerticalDirection;
     use glam::IVec3;
     use mcrs_minecraft_block_predicate::provider::UnitFloat;
-    use mcrs_minecraft_codec::Bounded;
+    use mcrs_minecraft_codec::{Bounded, NonEmpty};
     use mcrs_minecraft_value_provider::{BoundedIntProvider, IntProvider};
 
     const AIR: VoxelId = VoxelId(0);
@@ -370,14 +370,14 @@ mod tests {
     #[test]
     fn randomly_selected_spends_one_draw_then_its_choice() {
         let modifiers = vec![Modifier::RandomlySelected {
-            placements: vec![
+            placements: NonEmpty(vec![
                 Modifier::InSquare {},
                 Modifier::Offset {
                     x: BoundedIntProvider(IntProvider::Constant(1)),
                     y: BoundedIntProvider(IntProvider::Constant(2)),
                     z: BoundedIntProvider(IntProvider::Constant(3)),
                 },
-            ],
+            ]),
         }];
         let (hits, rng) = run(&modifiers, ORIGIN, 21);
 

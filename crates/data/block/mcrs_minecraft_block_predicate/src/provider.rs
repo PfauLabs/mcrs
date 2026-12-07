@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::{PositiveFloat, non_empty};
+use mcrs_minecraft_codec::{NonEmpty, PositiveFloat};
 use std::fmt;
 use std::marker::PhantomData;
 use std::str::FromStr;
@@ -142,8 +142,7 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
         state: BlockState,
     },
     Weighted {
-        #[serde(deserialize_with = "non_empty")]
-        entries: Vec<Weighted<BlockState>>,
+        entries: NonEmpty<Weighted<BlockState>>,
     },
     RuleBased {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -170,8 +169,7 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
         seed: i64,
         noise: NoiseParam,
         scale: PositiveFloat,
-        #[serde(deserialize_with = "non_empty")]
-        states: Vec<BlockState>,
+        states: NonEmpty<BlockState>,
     },
     NoiseThreshold {
         seed: i64,
@@ -180,10 +178,8 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
         threshold: SignedUnitFloat,
         high_chance: UnitFloat,
         default_state: BlockState,
-        #[serde(deserialize_with = "non_empty")]
-        low_states: Vec<BlockState>,
-        #[serde(deserialize_with = "non_empty")]
-        high_states: Vec<BlockState>,
+        low_states: NonEmpty<BlockState>,
+        high_states: NonEmpty<BlockState>,
     },
     DualNoise {
         #[serde(deserialize_with = "variety_range")]
@@ -193,8 +189,7 @@ pub enum TypedBlockStateProvider<M: Refs = Resolved> {
         seed: i64,
         noise: NoiseParam,
         scale: PositiveFloat,
-        #[serde(deserialize_with = "non_empty")]
-        states: Vec<BlockState>,
+        states: NonEmpty<BlockState>,
     },
 }
 

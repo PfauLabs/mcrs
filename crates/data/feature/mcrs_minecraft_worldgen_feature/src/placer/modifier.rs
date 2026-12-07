@@ -124,12 +124,12 @@ impl PlacementModifier<Predicate> {
                 out.push(origin + IVec3::new(x.sample(rng), y.sample(rng), z.sample(rng)));
             }
             Self::RandomlySelected { placements } => {
-                let chosen = rng.next_i32_bound(placements.len() as i32) as usize;
-                if let Some(placement) = placements.get(chosen) {
+                let chosen = rng.next_i32_bound(placements.0.len() as i32) as usize;
+                if let Some(placement) = placements.0.get(chosen) {
                     placement.apply(volume, rng, origin, carries, out);
                 }
             }
-            Self::FixedPlacement { positions } => push_fixed_in_chunk(origin, positions, out),
+            Self::FixedPlacement { positions } => push_fixed_in_chunk(origin, &positions.0, out),
         }
     }
 }

@@ -17,7 +17,7 @@ use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::provider::{BlockStateProvider, UnitFloat};
-use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true, is_default, is_true, non_empty};
+use mcrs_minecraft_codec::{Bounded, NonEmpty, NonNegativeInt, default_true, is_default, is_true};
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::Rotation;
@@ -105,7 +105,7 @@ impl Feature {
                 fossil_structures,
                 overlay_structures,
                 ..
-            } => (&[], fossil_structures, overlay_structures),
+            } => (&[], &fossil_structures.0, &overlay_structures.0),
             _ => (&[], &[], &[]),
         };
         entries
@@ -309,10 +309,8 @@ pub enum Feature {
         state: BlockState,
     },
     Fossil {
-        #[serde(deserialize_with = "non_empty")]
-        fossil_structures: Vec<ResourceLocationBuf>,
-        #[serde(deserialize_with = "non_empty")]
-        overlay_structures: Vec<ResourceLocationBuf>,
+        fossil_structures: NonEmpty<ResourceLocationBuf>,
+        overlay_structures: NonEmpty<ResourceLocationBuf>,
         fossil_processors: Holder<ProcessorList>,
         overlay_processors: Holder<ProcessorList>,
         max_empty_corners_allowed: Bounded<0, 7>,
@@ -676,8 +674,7 @@ pub struct GeodeBlockSettings {
     pub alternate_inner_layer_provider: BlockStateProvider<Named>,
     pub middle_layer_provider: BlockStateProvider<Named>,
     pub outer_layer_provider: BlockStateProvider<Named>,
-    #[serde(deserialize_with = "non_empty")]
-    pub inner_placements: Vec<BlockState>,
+    pub inner_placements: NonEmpty<BlockState>,
     pub cannot_replace: KeySet<Block>,
     pub invalid_blocks: KeySet<Block>,
 }

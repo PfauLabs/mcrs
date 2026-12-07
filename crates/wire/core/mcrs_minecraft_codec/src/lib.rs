@@ -22,6 +22,6 @@ pub use hex_rgb::HexRgb;
 pub use int_array::IntArray;
 pub use java_integer::{Number, int_value};
 pub use lenient::{lenient, lenient_float};
-pub use non_empty::non_empty;
+pub use non_empty::NonEmpty;
 pub use unique_entries::unique_entries;
 pub use validate::Validate;
