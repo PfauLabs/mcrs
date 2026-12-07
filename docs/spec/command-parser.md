@@ -37,8 +37,12 @@ and the errors. It does not prescribe an architecture.
 - **Argument**: a node with a name and an argument type. It reads a value from the command line.
 - **Argument type**: the rule that reads a value. CMD-ARG states the six types of the command
   library. Other documents state the types of the game.
-- **Child**: a node that can follow another node. The children of a node have an order: the
-  order of registration (CMD-TREE-002).
+- **Child**: a node that can follow another node. The children of a node have an order. The
+  command set gives the order of the children of the root. A child that the command set does
+  not name follows the named children, in the order of registration. The children of each other
+  node have the order of registration (CMD-TREE-002).
+- **Command set**: the list of commands that the server registers, in an order that the server
+  selects.
 - **Redirect**: a link from a node to a node that is not its child. After the node, the parse
   continues at the children of the redirect target.
 - **Requirement**: a predicate of a node over the source. A node whose requirement fails does
@@ -335,8 +339,10 @@ Provenance: `library_source`. Kind: semantic. Confidence: high.
 ### CMD-TREE-002: Children are keyed by name
 
 - **Behavior:** the children of one node have distinct names. A literal and an argument with
-  the same name collide. The children of one node have one fixed order. The server selects
-  that order.
+  the same name collide. The children of one node have one fixed order.
+  - The command set gives the order of the children of the root. A child that the command set
+    does not name follows the named children, in the order of registration.
+  - The children of each other node have the order of registration.
 - **Invariants:** the `commands` packet, the parse, the suggestions and the usage text visit
   the children in that same order.
 
