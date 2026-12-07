@@ -5,7 +5,7 @@ use bevy::math::{IRect, IVec2, Vec2};
 
 use mcrs_minecraft_font::Font;
 
-use crate::text_draw::{Shadow, draw_str};
+use mcrs_minecraft_gui_primitives::{Shadow, draw_str};
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_item_icon::Durability;
@@ -82,9 +82,9 @@ impl Decorated {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gui_test_assets::corpus_font;
     use bevy::math::Vec2;
     use mcrs_minecraft_font::Weight;
+    use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
 
     #[test]
     fn bar_width_and_hue_follow_the_damage() {

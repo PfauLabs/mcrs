@@ -21,7 +21,7 @@ use mcrs_minecraft_client_world::game_mode::PermissionLevel;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
-use mcrs_minecraft_gui_primitives::ItemIcons;
+use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;

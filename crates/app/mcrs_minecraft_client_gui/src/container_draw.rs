@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
-use mcrs_minecraft_gui_primitives::SlotIcon;
+use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiBand;

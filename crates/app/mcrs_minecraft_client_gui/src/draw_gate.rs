@@ -9,8 +9,8 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::shown_drag_preview::ShownDragPreview;
 use mcrs_minecraft_font::ClientLanguage;
-use mcrs_minecraft_gui_primitives::ItemIcons;
-use mcrs_minecraft_gui_primitives::SlotIcon;
+use mcrs_minecraft_gui_item_icon::ItemIcons;
+use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiPointer;
 

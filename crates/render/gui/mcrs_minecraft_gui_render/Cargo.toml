@@ -16,6 +16,7 @@ bytemuck = { version = "1", features = ["derive"] }
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_item_icon.workspace = true
 mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true

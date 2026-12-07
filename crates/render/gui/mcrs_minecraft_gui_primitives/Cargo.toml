@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_gui_primitives"
-description = "The draw primitives of the GUI: text, sprites, tiled textures, outlined boxes, tooltips, item icons and their decorations"
+description = "The draw primitives of the GUI: text, sprites, tiled textures, outlined boxes and tooltips"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,6 +15,7 @@ workspace = true
 test-support = [
     "dep:mcrs_minecraft_client_jar",
     "dep:mcrs_minecraft_game_registries",
+    "dep:mcrs_minecraft_item_table",
     "mcrs_minecraft_game_registries/test-support",
     "mcrs_minecraft_model/test-support",
 ]
@@ -26,12 +27,8 @@ mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_registries = { workspace = true, optional = true }
 mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
-mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_stack.workspace = true
-mcrs_minecraft_item_icon = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_model.workspace = true
-mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_table = { workspace = true, optional = true }
+mcrs_minecraft_model = { workspace = true, optional = true }
 bevy = { version = "0.20.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]

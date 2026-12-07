@@ -7,7 +7,7 @@ use bevy::prelude::{
 use mcrs_minecraft_engine_item::SlotChanged;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_gui_primitives::SlotIcon;
+use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_inventory_client::InventoryClientSet;
 use mcrs_minecraft_item_icon::IconSources;
 use mcrs_minecraft_item_stack::StackWithTable;

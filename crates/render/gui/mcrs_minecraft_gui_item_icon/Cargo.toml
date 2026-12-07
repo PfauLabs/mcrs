@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_gui_item_icon"
+description = "Item icons in the GUI: the icon of a slot, the icon draw into a GUI layer, and the count and durability decorations"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_primitives.workspace = true
+mcrs_minecraft_gui_scene.workspace = true
+mcrs_minecraft_item_icon = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_model.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+bevy = { version = "0.20.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }

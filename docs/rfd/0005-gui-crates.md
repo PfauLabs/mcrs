@@ -202,7 +202,8 @@ exists for each item.
 | `mcrs_minecraft_container_gesture` | 3 | yes | The state machine of the click, drag and quick-move gestures of a container, and the drag preview value | Dependency: no Bevy. A bot takes it without a GUI. |
 | `mcrs_minecraft_gui_atlas` | 6 | no: Bevy asset, image | The GUI image assets, the atlas layout and load, the sprites, the stitch requests | Dependency: `resource_pack` and Bevy image, and no window. Boundary: the images of a pack, apart from the frame. |
 | `mcrs_minecraft_gui_scene` | 6 | no: Bevy window | Layers, GUI size, pointer, phases, the generic draw gates, the F3 chord | Dependency: Bevy window and `client_widget`. Boundary: the frame that each draw writes into. |
-| `mcrs_minecraft_gui_primitives` | 6 | no: Bevy | Text, tooltip, item icon, decorations, sprite draw, tile, box, the in-game gradient | Dependency: the font layout and the item crates (`item_stack`, `item_table`, `registries`, `model`). The scene takes none of them. |
+| `mcrs_minecraft_gui_primitives` | 6 | no: Bevy | Text, tooltip, sprite draw, tile, box, the in-game gradient | Dependency: the font layout. The scene does not take it. |
+| `mcrs_minecraft_gui_item_icon` | 6 | no: Bevy, `model` | The item icon of a slot, the icon draw, the count and durability decorations | Dependency: the item crates (`item_stack`, `item_table`, `registries`, `model`). The scene and the primitives take none of them. |
 | `mcrs_minecraft_gui_render` | 6 | no: wgpu | The batch, the pipeline, the extract, the background and the panorama view | Dependency: wgpu (determination 7). |
 | `mcrs_minecraft_gui_screen` | 6 | yes, not checked: Bevy 0.20 has no build for `wasm32v1-none` | The screen stack, the shared parts of a screen, `Backdrop`, `WorldShown`, `ShowsFigure`, `GuiFade` | Dependency: Bevy ECS, app, input and math only (determination 5). A dialog takes it. |
 | `mcrs_minecraft_gui_menu` | 6 | no: Bevy | The host of a widget menu: layout state, draw, input, cursor | Boundary: the widget host that every screen crate and a dialog share. It reads no client world. |
@@ -329,7 +330,7 @@ holds all the types that it reads.
 | `gui_frame_changed` | `GuiSize`, `GuiAtlasLayout`, `Font` | `gui_scene`, module `draw_gate` |
 | `layer_stale::<Kind>` | `gui_frame_changed`, `layer_due` | `gui_scene`, module `draw_gate` |
 | `changed_or_removed::<Component>` | Any component | The crate of the hotbar, module `draw_gate` (determination 27) |
-| `ItemIcons::changed` | `ItemTable`, `CurrentRegistries`, `ItemModels`, `IconMeshes` | `gui_primitives`, module `item_icons` |
+| `ItemIcons::changed` | `ItemTable`, `CurrentRegistries`, `ItemModels`, `IconMeshes` | `gui_item_icon`, module `item_icons` |
 | `slot_view_changed` | `ShownDragPreview`, `SlotIcon`, the holders and the open menu | `gui_container`, module `slot_view_changed` |
 
 **The tooltip.** `Tooltip` is a component on the layer entity of each screen kind. The input
@@ -1152,6 +1153,26 @@ open:
 - Does `ItemIcons` give the `SlotIcon` of a stack to `slot_icon_plugin`?
 - Does `gui_render` own `Decorated`, because the batch draws the decorations of each icon?
 
+### Amendment: the item icons leave `gui_primitives`
+
+This part replaces the modules `item_icons`, `slot_icon` and `item_decorations` of
+`gui_primitives` in the text above.
+
+**The problem.** The item icons take four crates that no other primitive takes: `item_stack`,
+`item_table`, `registries` and `model`. A user that draws only text and sprites pays for them.
+
+**The model.**
+
+- The crate `mcrs_minecraft_gui_item_icon` holds `ItemIcons`, `SlotIcon`, `Decorated` and
+  `CountLabel`.
+- `gui_item_icon` takes `gui_primitives` for the text draw of the count.
+- `gui_primitives` takes no item crate in production. Its feature `test-support` takes
+  `item_table`, `game_registries` and `model`, because `gui_test_assets` keeps `TABLE` and
+  `MODELS`.
+- `gui_render` and `client_gui` take both crates.
+- `Decorated` stays with the icons. `gui_render` is its one production user, but the
+  decorations are the item part of a slot, and `gui_render` does not need to own them.
+
 ## Migration
 
 The migration lands in a series of pull requests. Each step is one commit, and each commit builds
@@ -1440,7 +1461,7 @@ The maintainer considered these options.
 | The screen stack in a client part above layer 4 | Rejected (determination 5). The stack holds no network and no world, so it is layer 6, and `gui_render` and `gui_menu` may take it. |
 | `inventory_clicks` whole in `gui_container` | Rejected. It imports eight creative modules and the chat key, so `gui_container` would depend on `gui_creative` and `gui_chat`. |
 | The kernel writes the resource `DragPreview` | Rejected. The kernel has no Bevy. It returns the value, and `gui_container` writes the resource. |
-| `gui_primitives` inside `gui_scene` | Rejected. The primitives take the font layout and the item crates, and the scene does not. |
+| `gui_primitives` inside `gui_scene` | Rejected. The primitives take the font layout, and the scene does not. |
 | The figure inside `gui_container` | Rejected (determination 22). The container screens would take `entity_render`. |
 | Keep the immediate-mode scene; the draw order as a chain of sets | Rejected (determination 10). |
 | Move the atlas by `ResMut<MainWorld>` | Rejected (determination 11). |
