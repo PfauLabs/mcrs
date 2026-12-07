@@ -306,6 +306,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_falling_block`: The rules of a falling block: which blocks fall, the start, the tick and the landing
 - `mcrs_minecraft_goals`: The goals of passive mobs for the AI stage: the goal selector, keyed random values, float, panic, random stroll, look at a player and look around, the random position searches, the goal list of the pig and the brain of each mob type with goals
 - `mcrs_minecraft_menu_geometry`: The geometry of a menu screen as data: the window area, the entry areas and the entry under the pointer
+- `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
 - `mcrs_minecraft_physics`: The entity physics kernel: boxes, block shapes, the collision algorithm, step-up and the move procedure

@@ -116,6 +116,7 @@ mcrs_minecraft_entity_key = { path = "crates/data/entity/mcrs_minecraft_entity_k
 mcrs_minecraft_collision_shape = { path = "crates/rules/physics/mcrs_minecraft_collision_shape" }
 mcrs_minecraft_collision_query = { path = "crates/rules/physics/mcrs_minecraft_collision_query" }
 mcrs_minecraft_collision_world = { path = "crates/rules/physics/mcrs_minecraft_collision_world" }
+mcrs_minecraft_motion_state = { path = "crates/rules/physics/mcrs_minecraft_motion_state" }
 mcrs_minecraft_physics = { path = "crates/rules/entity/mcrs_minecraft_physics" }
 mcrs_minecraft_physics_fixtures = { path = "tools/mcrs_minecraft_physics_fixtures" }
 mcrs_minecraft_pathfind = { path = "crates/rules/mob/mcrs_minecraft_pathfind" }

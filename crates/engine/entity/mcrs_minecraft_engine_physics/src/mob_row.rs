@@ -1,6 +1,6 @@
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_physics::Category;
-use mcrs_minecraft_physics::MotionRow;
+use mcrs_minecraft_motion_state::Category;
+use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_pose::Dimensions;
 
 #[must_use]

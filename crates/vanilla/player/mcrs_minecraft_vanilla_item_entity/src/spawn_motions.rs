@@ -22,9 +22,9 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Start;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_physics::Body;
+use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics::EntityState;
-use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Form;

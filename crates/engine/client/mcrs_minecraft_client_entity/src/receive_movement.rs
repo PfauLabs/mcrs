@@ -5,8 +5,9 @@ use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_engine_entity_visual::{SNAP_DISTANCE, in_ticking_area};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{PacketPath, Placement, Rotation};
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_physics::{Orientation, PlayerState, Relative, Teleport, apply_teleport};
+use mcrs_minecraft_physics::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol_game::PositionFlag;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,

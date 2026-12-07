@@ -32,8 +32,8 @@ use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
 use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
-use mcrs_minecraft_physics::MoveInput;
-use mcrs_minecraft_physics::Steering;
+use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Steering;
 
 fn pig(scene: &mut TestScene, id: u64, position: DVec3) -> Entity {
     let row = mob_row(&EntityTypeData::PIG);

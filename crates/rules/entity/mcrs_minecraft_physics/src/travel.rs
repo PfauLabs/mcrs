@@ -2,10 +2,6 @@ use glam::DVec3;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
-use crate::Body;
-use crate::MotionAttributes;
-use crate::MotionEffects;
-use crate::MoveInput;
 use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
@@ -19,6 +15,10 @@ use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
+use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::MotionAttributes;
+use mcrs_minecraft_motion_state::MotionEffects;
+use mcrs_minecraft_motion_state::MoveInput;
 
 const CLIMB_SPEED: f32 = 0.15;
 

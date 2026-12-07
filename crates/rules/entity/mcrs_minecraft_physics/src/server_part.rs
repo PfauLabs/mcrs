@@ -8,7 +8,6 @@ use crate::PlayerState;
 use crate::PushOutcome;
 use crate::PushRules;
 use crate::Side;
-use crate::StuckIgnore;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
 use crate::push;
@@ -20,6 +19,7 @@ use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_motion_state::StuckIgnore;
 
 const DECAY: f64 = 0.98;
 

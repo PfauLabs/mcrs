@@ -1,6 +1,6 @@
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_physics::CORPSE_REMOVAL_TICKS;
+use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
 use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 use mcrs_minecraft_swing::SwingModifiers;
@@ -79,7 +79,7 @@ mod tests {
     use super::*;
     use glam::DVec3;
     use mcrs_minecraft_entity_key::EntityUuid;
-    use mcrs_minecraft_physics::{Body, Living};
+    use mcrs_minecraft_motion_state::{Body, Living};
 
     fn living_state() -> EntityState {
         EntityState::new(

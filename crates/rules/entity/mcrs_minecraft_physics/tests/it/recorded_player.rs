@@ -9,7 +9,7 @@ use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_physics::Orientation;
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_physics::PlayerInput;
 use mcrs_minecraft_physics::PlayerState;
 use mcrs_minecraft_physics::Relative;

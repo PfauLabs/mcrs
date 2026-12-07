@@ -6,8 +6,8 @@ use mcrs_voxel::BlockStateId;
 
 use crate::TestBlocks;
 use crate::movement_speeds::movement_speeds;
-use mcrs_minecraft_physics::MotionAttributes;
-use mcrs_minecraft_physics::MotionEffects;
+use mcrs_minecraft_motion_state::MotionAttributes;
+use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_physics::SprintSpeed;
 
 const MOVEMENT_SPEED_RANGE: ValueRange = ValueRange {

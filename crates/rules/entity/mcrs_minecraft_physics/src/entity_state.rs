@@ -1,9 +1,9 @@
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::Body;
-use crate::Living;
 use crate::MovePath;
 use crate::Rest;
+use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::Living;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EntityState {

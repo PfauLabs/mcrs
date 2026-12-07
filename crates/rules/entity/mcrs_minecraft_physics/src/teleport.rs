@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_trig::Sine;
 
-use crate::Orientation;
 use crate::PlayerState;
+use mcrs_minecraft_motion_state::Orientation;
 
 const RADIANS_PER_DEGREE: f64 = 0.017453292519943295;
 

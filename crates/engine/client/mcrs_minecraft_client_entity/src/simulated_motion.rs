@@ -3,7 +3,8 @@ use mcrs_minecraft_engine_entity_motion::{MotionKind, MotionState};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
-use mcrs_minecraft_physics::{Body, EntityState, MotionRow};
+use mcrs_minecraft_motion_state::{Body, MotionRow};
+use mcrs_minecraft_physics::EntityState;
 
 pub(crate) fn simulated_motion(
     client: &ClientEntity,

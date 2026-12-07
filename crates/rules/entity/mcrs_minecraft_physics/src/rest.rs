@@ -1,4 +1,4 @@
-use crate::Body;
+use mcrs_minecraft_motion_state::Body;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Rest {

@@ -5,9 +5,8 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::entity::physics::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_physics::{
-    BlockAction, Keys, Orientation, PlayerFacts, PlayerInput, Side, tick_player,
-};
+use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_physics::{BlockAction, Keys, PlayerFacts, PlayerInput, Side, tick_player};
 
 use crate::collision_tables::ClientPhysicsTables;
 use crate::collision_view::ClientBlocks;

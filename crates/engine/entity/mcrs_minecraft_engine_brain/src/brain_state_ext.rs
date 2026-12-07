@@ -14,10 +14,10 @@ use mcrs_minecraft_mob_view::Intents;
 use mcrs_minecraft_mob_view::MobFlags;
 use mcrs_minecraft_mob_view::MobView;
 use mcrs_minecraft_mob_view::Panic;
+use mcrs_minecraft_motion_state::Living;
+use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_physics::EntityState;
-use mcrs_minecraft_physics::Living;
-use mcrs_minecraft_physics::MoveInput;
-use mcrs_minecraft_physics::Steering;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::BlockPos;
 

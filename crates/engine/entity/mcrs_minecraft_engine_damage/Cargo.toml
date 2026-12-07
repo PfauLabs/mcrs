@@ -25,6 +25,7 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_motion_state.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }

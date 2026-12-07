@@ -1,5 +1,5 @@
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_physics::MotionAttributes;
+use mcrs_minecraft_motion_state::MotionAttributes;
 
 pub(crate) fn motion_field(attribute: Attribute) -> Option<fn(&mut MotionAttributes) -> &mut f64> {
     let field: fn(&mut MotionAttributes) -> &mut f64 = match attribute {

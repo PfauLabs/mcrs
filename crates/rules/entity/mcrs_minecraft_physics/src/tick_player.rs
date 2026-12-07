@@ -6,15 +6,12 @@ use mcrs_minecraft_trig::Sine;
 use mcrs_voxel::BlockPos;
 
 use crate::BlockAction;
-use crate::MoveInput;
 use crate::MovePath;
 use crate::Mover;
-use crate::Orientation;
 use crate::Physics;
 use crate::PlayerState;
 use crate::PoseInputs;
 use crate::Side;
-use crate::StuckIgnore;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
 use crate::select_pose;
@@ -39,6 +36,9 @@ use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::entity_shape;
 use mcrs_minecraft_collision_world::floor_block;
 use mcrs_minecraft_collision_world::state_at;
+use mcrs_minecraft_motion_state::MoveInput;
+use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_motion_state::StuckIgnore;
 
 const DRAG: f32 = 0.98;
 const JUMP_DELAY: u8 = 10;
@@ -224,7 +224,7 @@ pub(crate) fn zero_small_speeds(velocity: &mut DVec3) {
 fn player_jump<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,
     out: &mut PlayerState,
-    body: &mut crate::Body,
+    body: &mut mcrs_minecraft_motion_state::Body,
     keys: &Keys,
     flight: bool,
     sprint: bool,

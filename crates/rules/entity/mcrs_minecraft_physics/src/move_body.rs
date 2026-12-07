@@ -1,9 +1,7 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::Body;
 use crate::ClippedAxes;
-use crate::MoveFlags;
 use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
@@ -27,6 +25,8 @@ use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_collision_world::state_at;
+use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::MoveFlags;
 
 const MINOR_ANGLE: f32 = 0.139_626_34;
 

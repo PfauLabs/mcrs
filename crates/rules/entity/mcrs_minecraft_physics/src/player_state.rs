@@ -1,11 +1,11 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::Body;
-use crate::MotionAttributes;
-use crate::MotionEffects;
 use crate::SprintSpeed;
 use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_motion_state::Body;
+use mcrs_minecraft_motion_state::MotionAttributes;
+use mcrs_minecraft_motion_state::MotionEffects;
 use mcrs_minecraft_pose::Pose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

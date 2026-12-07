@@ -7,9 +7,10 @@ use mcrs_minecraft_entity::SPRINT_MODIFIER;
 use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceChange, InstanceEdit, InstanceModifier,
 };
+use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ClientConnection, ClientNetworkSystems};
-use mcrs_minecraft_physics::{Orientation, PlayerState, Relative, Teleport, apply_teleport};
+use mcrs_minecraft_physics::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
 use mcrs_minecraft_protocol_game::MoveFlags;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundRespawn};

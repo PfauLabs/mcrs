@@ -1,5 +1,5 @@
 use bevy_ecs::component::Component;
-use mcrs_minecraft_physics::Steering;
+use mcrs_minecraft_motion_state::Steering;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub struct MobIntent {
