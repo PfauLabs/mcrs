@@ -2,6 +2,7 @@ use alloc::borrow::Cow;
 use core::hash::Hash;
 use core::hash::Hasher;
 
+use crate::entity_form::EntityForm;
 use crate::float_key;
 
 #[derive(Clone, Debug)]
@@ -108,3 +109,12 @@ pub struct BlockId(pub u16);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BlockTagId(pub u16);
+
+impl EntityForm for Tool {
+    fn borrow_static(&'static self) -> Self {
+        Self {
+            rules: Cow::Borrowed(&self.rules),
+            ..*self
+        }
+    }
+}

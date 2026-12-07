@@ -4,6 +4,8 @@ use core::hash::Hasher;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
+use crate::entity_form::EntityForm;
+
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct CustomData(pub NbtCompound);
@@ -50,3 +52,5 @@ fn tags_equal(left: &NbtTag, right: &NbtTag) -> bool {
         (left, right) => left == right,
     }
 }
+
+impl EntityForm for CustomData {}

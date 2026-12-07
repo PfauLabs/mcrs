@@ -1,3 +1,5 @@
+use crate::entity_form::EntityForm;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct Damage(pub i32);
@@ -8,3 +10,5 @@ impl Damage {
         if value >= 0 { Some(Self(value)) } else { None }
     }
 }
+
+impl EntityForm for Damage {}

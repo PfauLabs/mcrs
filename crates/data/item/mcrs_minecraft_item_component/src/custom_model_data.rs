@@ -4,6 +4,7 @@ use core::hash::Hash;
 use core::hash::Hasher;
 
 use crate::ArgbColor;
+use crate::entity_form::EntityForm;
 use crate::float_key;
 
 #[derive(Clone, Debug, Default)]
@@ -40,3 +41,5 @@ impl Hash for CustomModelData {
         self.colors.hash(state);
     }
 }
+
+impl EntityForm for CustomModelData {}

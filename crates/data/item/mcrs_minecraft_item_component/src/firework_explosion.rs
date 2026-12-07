@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::FireworkShape;
+use crate::entity_form::EntityForm;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
@@ -11,3 +12,5 @@ pub struct FireworkExplosion {
     pub has_trail: bool,
     pub has_twinkle: bool,
 }
+
+impl EntityForm for FireworkExplosion {}

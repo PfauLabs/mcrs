@@ -1,6 +1,7 @@
 use core::hash::Hash;
 use core::hash::Hasher;
 
+use crate::entity_form::EntityForm;
 use crate::float_key;
 
 #[derive(Clone, Copy, Debug)]
@@ -55,3 +56,5 @@ impl Hash for AttackRange {
         self.keys().hash(state);
     }
 }
+
+impl EntityForm for AttackRange {}

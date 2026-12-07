@@ -1,6 +1,7 @@
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
+use crate::entity_form::EntityForm;
 use crate::identifier::Identifier;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -21,5 +22,11 @@ impl ItemModel {
     #[must_use]
     pub fn get(&self) -> ResourceLocation<'_> {
         self.0.as_location()
+    }
+}
+
+impl EntityForm for ItemModel {
+    fn borrow_static(&'static self) -> Self {
+        Self::from_static(self.get())
     }
 }

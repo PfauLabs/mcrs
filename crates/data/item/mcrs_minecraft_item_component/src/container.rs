@@ -4,6 +4,7 @@ use core::num::NonZeroU8;
 use crate::ItemComponent;
 use crate::MaxStackSize;
 use crate::PatchEntry;
+use crate::entity_form::EntityForm;
 
 #[derive(Clone, Debug, Default, PartialEq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
@@ -136,3 +137,5 @@ fn put_entry(patch: &mut Vec<PatchEntry>, entry: PatchEntry) {
         Err(index) => patch.insert(index, entry),
     }
 }
+
+impl EntityForm for Container {}

@@ -5,6 +5,7 @@ use core::hash::Hasher;
 use mcrs_minecraft_text::Text;
 
 use crate::Neutral;
+use crate::entity_form::EntityForm;
 
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
@@ -32,4 +33,14 @@ impl Neutral for Lore {
     const NEUTRAL: &'static Self = &Self {
         lines: Cow::Borrowed(&[]),
     };
+}
+
+impl EntityForm for Lore {
+    const NEUTRAL: Option<&'static Self> = Some(<Self as Neutral>::NEUTRAL);
+
+    fn borrow_static(&'static self) -> Self {
+        Self {
+            lines: Cow::Borrowed(&self.lines),
+        }
+    }
 }
