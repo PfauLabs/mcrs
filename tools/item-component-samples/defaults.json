@@ -1,0 +1,119 @@
+{
+ "values": [
+  {
+   "kind": "use_effects",
+   "input": "{}"
+  },
+  {
+   "kind": "custom_model_data",
+   "input": "{}"
+  },
+  {
+   "kind": "tooltip_display",
+   "input": "{}"
+  },
+  {
+   "kind": "food",
+   "input": "{\"nutrition\":1,\"saturation\":0.5}"
+  },
+  {
+   "kind": "consumable",
+   "input": "{}"
+  },
+  {
+   "kind": "consumable",
+   "input": "{\"on_consume_effects\":[{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:speed\"}]},{\"type\":\"minecraft:teleport_randomly\"}]}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[]}"
+  },
+  {
+   "kind": "weapon",
+   "input": "{}"
+  },
+  {
+   "kind": "attack_range",
+   "input": "{}"
+  },
+  {
+   "kind": "attack_animation",
+   "input": "{}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\":\"head\"}"
+  },
+  {
+   "kind": "death_protection",
+   "input": "{}"
+  },
+  {
+   "kind": "blocks_attacks",
+   "input": "{}"
+  },
+  {
+   "kind": "piercing_weapon",
+   "input": "{}"
+  },
+  {
+   "kind": "kinetic_weapon",
+   "input": "{}"
+  },
+  {
+   "kind": "writable_book_content",
+   "input": "{}"
+  },
+  {
+   "kind": "written_book_content",
+   "input": "{\"title\":\"T\",\"author\":\"A\"}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\":\"minecraft:iron\",\"pattern\":{\"asset_id\":\"mcrs:p\",\"description\":\"d\"}}"
+  },
+  {
+   "kind": "instrument",
+   "input": "{\"sound_event\":\"minecraft:item.goat_horn.sound.0\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"d\"}"
+  },
+  {
+   "kind": "lodestone_tracker",
+   "input": "{}"
+  },
+  {
+   "kind": "fireworks",
+   "input": "{}"
+  },
+  {
+   "kind": "fireworks",
+   "input": "{\"explosions\":[{\"shape\":\"star\"}]}"
+  },
+  {
+   "kind": "profile",
+   "input": "{\"id\":[1,2,3,4],\"name\":\"Steve\"}"
+  },
+  {
+   "kind": "container_loot",
+   "input": "{\"loot_table\":\"minecraft:chests/simple_dungeon\"}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\"}]}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"effects\":{\"contains\":[{\"minecraft:speed\":{\"ambient\":false}}]}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:fireworks\":{}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:written_book_content\":{\"resolved\":true}}}"
+  }
+ ],
+ "errors": [],
+ "decodes": [],
+ "decode_errors": []
+}
