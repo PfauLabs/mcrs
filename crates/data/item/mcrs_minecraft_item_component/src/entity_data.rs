@@ -3,7 +3,6 @@ use core::hash::Hasher;
 
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 
-use crate::EntityTypeId;
 use crate::custom_data::compounds_equal;
 
 #[derive(Clone, Debug)]
@@ -41,3 +40,6 @@ impl Hash for EntityData {
         self.data.child_tags.len().hash(state);
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EntityTypeId(pub u16);

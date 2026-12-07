@@ -1,7 +1,7 @@
 use alloc::borrow::Cow;
 use alloc::vec::Vec;
+use core::num::NonZeroU8;
 
-use crate::EnchantmentLevel;
 use crate::Neutral;
 use crate::entity_form::EntityForm;
 
@@ -40,3 +40,12 @@ impl EntityForm for Enchantments {
 fn is_strictly_ascending(entries: &[EnchantmentLevel]) -> bool {
     entries.is_sorted_by(|left, right| left.enchantment < right.enchantment)
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct EnchantmentLevel {
+    pub enchantment: EnchantmentId,
+    pub level: NonZeroU8,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EnchantmentId(pub u16);

@@ -1,5 +1,3 @@
-use crate::MobEffectId;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct EffectInstance {
@@ -24,3 +22,6 @@ impl EffectInstance {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct MobEffectId(pub u16);

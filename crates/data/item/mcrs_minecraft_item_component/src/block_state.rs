@@ -1,7 +1,7 @@
 use alloc::borrow::Cow;
+use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::BlockStateProperty;
 use crate::entity_form::EntityForm;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -41,4 +41,10 @@ impl EntityForm for BlockState {
     fn borrow_static(&'static self) -> Self {
         Self(Cow::Borrowed(&self.0))
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BlockStateProperty {
+    pub name: String,
+    pub value: String,
 }

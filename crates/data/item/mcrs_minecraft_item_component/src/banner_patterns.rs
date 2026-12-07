@@ -1,7 +1,19 @@
 use alloc::vec::Vec;
 
-use crate::BannerLayer;
+use mcrs_minecraft_banner_pattern::BannerPattern;
+
+use crate::DyeColor;
+use crate::RegistryValue;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]
 pub struct BannerPatterns(pub Vec<BannerLayer>);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct BannerLayer {
+    pub pattern: RegistryValue<BannerPatternId, BannerPattern>,
+    pub color: DyeColor,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BannerPatternId(pub u16);

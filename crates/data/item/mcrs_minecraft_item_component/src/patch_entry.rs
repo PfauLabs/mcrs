@@ -1,10 +1,10 @@
+use alloc::boxed::Box;
+
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::Builtin;
 use crate::BuiltinKey;
-use crate::CustomValue;
-use crate::UndecodedValue;
 use crate::UndecodedWireValue;
 use crate::patch_key::PatchKey;
 
@@ -45,4 +45,16 @@ fn undecoded_key(name: ResourceLocation<'_>) -> PatchKey<'_> {
         Some(key) => PatchKey::Builtin(key),
         None => PatchKey::Undecoded(name),
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct UndecodedValue {
+    pub name: ResourceLocationBuf,
+    pub bytes: Box<[u8]>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct CustomValue {
+    pub key: &'static str,
+    pub bytes: Box<[u8]>,
 }

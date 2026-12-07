@@ -1,12 +1,10 @@
 use core::hash::Hash;
 use core::hash::Hasher;
 
+use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
-use mcrs_minecraft_attribute_key::ModifierOperation;
-
-use crate::AttributeId;
 use crate::ModifierDisplay;
 use crate::SlotGroup;
 use crate::float_key;
@@ -67,3 +65,6 @@ impl Hash for AttributeModifier {
         self.display.hash(state);
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct AttributeId(pub u16);

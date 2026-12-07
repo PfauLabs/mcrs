@@ -1,7 +1,6 @@
 use alloc::borrow::Cow;
 
 use crate::EntityTypeId;
-use crate::EntityTypeTagId;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum EntityTypeSet {
@@ -17,3 +16,6 @@ impl EntityTypeSet {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct EntityTypeTagId(pub u16);
