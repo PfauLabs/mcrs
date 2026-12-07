@@ -3,7 +3,6 @@ use mcrs_minecraft_entity_key::KeyedStream;
 
 use crate::BlockAction;
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::GridRow;
 use crate::MovePath;
 use crate::Mover;
@@ -20,6 +19,7 @@ use crate::push;
 use crate::tick_entity::jump;
 use crate::tick_player::player_mover;
 use crate::tick_player::zero_small_speeds;
+use mcrs_minecraft_collision_world::CollisionWorld;
 
 const DECAY: f64 = 0.98;
 

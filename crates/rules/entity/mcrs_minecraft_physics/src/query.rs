@@ -5,16 +5,16 @@ use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::EntityCollider;
-use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_collision_world::QueryVariant;
 use crate::View;
-use mcrs_minecraft_collision_world::scan;
-use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::COLLISION;
 use mcrs_minecraft_collision_shape::Collider;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::QueryVariant;
+use mcrs_minecraft_collision_world::ShapeContext;
+use mcrs_minecraft_collision_world::scan;
 
 pub fn query_colliders<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,

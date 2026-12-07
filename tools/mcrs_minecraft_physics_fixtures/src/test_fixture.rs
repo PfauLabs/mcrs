@@ -4,12 +4,12 @@ use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::TestBlocks;
 use crate::TestWorld;
+use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_physics::BlockAction;
 use mcrs_minecraft_physics::GridFlags;
 use mcrs_minecraft_physics::GridRow;
 use mcrs_minecraft_physics::NoBodies;
 use mcrs_minecraft_physics::PushTargets;
-use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_physics::Scratch;
 use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_physics::TeamSlot;

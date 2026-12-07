@@ -2,8 +2,8 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::Body;
-use mcrs_minecraft_collision_world::QueryEntity;
 use crate::Side;
+use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_pose::Dimensions;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

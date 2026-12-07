@@ -4,21 +4,12 @@ use mcrs_voxel::BlockPos;
 use crate::BlockAction;
 use crate::Body;
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::Living;
 use crate::MovePath;
 use crate::Mover;
-use mcrs_minecraft_collision_world::QueryVariant;
 use crate::StuckIgnore;
 use crate::View;
-use mcrs_minecraft_collision_world::ShapeContext;
-use mcrs_minecraft_collision_world::any_section;
-use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_collision_world::entity_shape;
-use mcrs_minecraft_collision_world::floor_block;
-use mcrs_minecraft_collision_world::state_at;
 use crate::move_body::offset_block;
-use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;
@@ -27,6 +18,15 @@ use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::InsideShape;
 use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::EFFECT_OFFSET;
+use mcrs_minecraft_collision_world::QueryVariant;
+use mcrs_minecraft_collision_world::ShapeContext;
+use mcrs_minecraft_collision_world::any_section;
+use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_collision_world::entity_shape;
+use mcrs_minecraft_collision_world::floor_block;
+use mcrs_minecraft_collision_world::state_at;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct EffectContext<'a> {

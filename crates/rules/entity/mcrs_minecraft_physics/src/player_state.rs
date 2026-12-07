@@ -4,8 +4,8 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use crate::Body;
 use crate::MotionAttributes;
 use crate::MotionEffects;
-use mcrs_minecraft_collision_world::QueryEntity;
 use crate::SprintSpeed;
+use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_pose::Pose;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

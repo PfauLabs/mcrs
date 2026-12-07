@@ -2,19 +2,19 @@ use glam::DVec3;
 use mcrs_voxel::SectionPos;
 
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionSection;
-use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::EntityCollider;
 use crate::EntityState;
 use crate::MotionRow;
 use crate::MovePath;
-use mcrs_minecraft_collision_world::QueryEntity;
 use crate::Rest;
-use mcrs_minecraft_collision_world::SectionLookup;
 use crate::View;
-use mcrs_minecraft_collision_world::floor_block;
 use crate::query;
 use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_world::CollisionSection;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::SectionLookup;
+use mcrs_minecraft_collision_world::floor_block;
 
 #[must_use]
 pub fn in_open_air<W: CollisionWorld, B: BodyView>(

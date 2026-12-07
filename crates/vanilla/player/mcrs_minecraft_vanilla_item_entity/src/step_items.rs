@@ -8,6 +8,7 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::system::Single;
 use glam::DVec3;
+use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion::StepOutcome;
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
@@ -19,7 +20,6 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
 use mcrs_minecraft_item_entity::merge_due;
-use mcrs_minecraft_collision_world::block_at;
 
 const VOID_DEPTH: f64 = 64.0;
 

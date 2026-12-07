@@ -4,7 +4,6 @@ use mcrs_minecraft_trig::Sine;
 
 use crate::Body;
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::MotionAttributes;
 use crate::MotionEffects;
 use crate::MoveInput;
@@ -13,12 +12,13 @@ use crate::Mover;
 use crate::MoverKind;
 use crate::Scratch;
 use crate::View;
-use mcrs_minecraft_collision_world::block_at;
-use mcrs_minecraft_collision_world::state_at;
 use crate::move_body;
 use crate::move_body::friction_below;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::ShapeClass;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_collision_world::state_at;
 
 const CLIMB_SPEED: f32 = 0.15;
 

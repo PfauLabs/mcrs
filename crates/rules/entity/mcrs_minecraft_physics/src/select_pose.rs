@@ -2,13 +2,13 @@ use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_pose::Pose;
 
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionWorld;
-use mcrs_minecraft_collision_world::QueryEntity;
 use crate::Scratch;
 use crate::View;
 use crate::query;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::COLLISION;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::QueryEntity;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PoseInputs {

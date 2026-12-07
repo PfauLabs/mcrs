@@ -1,14 +1,14 @@
 use glam::DVec3;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::Collider;
+use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_physics::Body;
 use mcrs_minecraft_physics::MoveFlags;
 use mcrs_minecraft_physics::Mover;
 use mcrs_minecraft_physics::MoverKind;
 use mcrs_minecraft_physics::NoBodies;
 use mcrs_minecraft_physics::Probe;
-use mcrs_minecraft_collision_world::QueryEntity;
-use mcrs_minecraft_collision_world::QueryVariant;
 use mcrs_minecraft_physics::Resolved;
 use mcrs_minecraft_physics::Scratch;
 use mcrs_minecraft_physics::Side;

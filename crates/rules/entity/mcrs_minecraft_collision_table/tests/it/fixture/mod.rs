@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use glam::DVec3;
+use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_fixtures::FixtureFile;
 use mcrs_minecraft_physics::Body;
@@ -10,7 +11,6 @@ use mcrs_minecraft_physics::Living;
 use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_physics::MoveFlags;
 use mcrs_minecraft_physics::Travel;
-use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;

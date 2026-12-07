@@ -3,17 +3,17 @@ use mcrs_voxel::BlockPos;
 
 use crate::Body;
 use crate::BodyView;
-use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::MoveFlags;
 use crate::PlayerState;
 use crate::View;
-use mcrs_minecraft_collision_world::state_at;
 use crate::move_body::offset_block;
 use crate::move_body::speed_factor;
-use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use crate::travel;
 use crate::travel::modifier;
 use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::EFFECT_OFFSET;
+use mcrs_minecraft_collision_world::state_at;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observation {
