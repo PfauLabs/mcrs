@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use mcrs_minecraft_item_shape_spike::names::Names;
 use mcrs_minecraft_item_shape_spike::shape::{NodeId, Shapes};
 use mcrs_minecraft_item_shape_spike::tree::{self, Format, Tree};
-use mcrs_minecraft_item_shape_spike::value::{V, nbt_eq, same, same_in_order};
+use mcrs_minecraft_item_shape_spike::value::{V, nbt_eq, same, same_in_order, same_maps_free};
 use mcrs_minecraft_item_shape_spike::wire::Walk;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_wire::Decode;
@@ -77,6 +77,11 @@ fn same_through_wire(walk: &Walk, node: NodeId, value: &V, expected: &V) -> Resu
     check(same_in_order(&again, expected), || format!("{again:?} != {expected:?}"))
 }
 
+fn same_through_wire_maps_free(walk: &Walk, node: NodeId, value: &V, expected: &V) -> Result<(), String> {
+    let again = read_all(walk, node, &write(walk, node, value)?)?;
+    check(same_maps_free(&again, expected), || format!("{again:?} != {expected:?}"))
+}
+
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
@@ -98,7 +103,7 @@ fn sample_cells(walk: &Walk, node: NodeId, sample: &Json) -> Vec<Cell> {
     let to_wire = |from: &Result<V, String>| -> Cell {
         Some(from.as_ref().map_err(Clone::clone).and_then(|value| {
             let expected = from_wire.as_ref().map_err(|error| format!("wire read: {error}"))?;
-            same_through_wire(walk, node, value, expected)
+            same_through_wire_maps_free(walk, node, value, expected)
         }))
     };
     if let Some(text) = sample.get("value") {
@@ -106,20 +111,28 @@ fn sample_cells(walk: &Walk, node: NodeId, sample: &Json) -> Vec<Cell> {
         return vec![bytes, wire_cell, None, None, None, None, None, input, None];
     }
     let json = parse(&sample["json"]);
-    let from_json = read_json(walk, node, &sample["json"]).map_err(|error| format!("json read: {error}"));
     let nbt_tag = NbtTag::decode(&mut hex(&sample["nbt"]).as_slice()).map_err(|error| format!("{error:?}"));
     let from_nbt = nbt_tag
         .as_ref()
         .map_err(Clone::clone)
         .and_then(|tag| walk.read_saved(node, &tree::from_nbt(tag), Format::Nbt))
         .map_err(|error| format!("nbt read: {error}"));
+    let saved_from_nbt = sample.get("saved_source").and_then(Json::as_str) == Some("nbt");
+    let from_json = if saved_from_nbt {
+        from_nbt.clone()
+    } else {
+        read_json(walk, node, &sample["json"]).map_err(|error| format!("json read: {error}"))
+    };
     let json_cell = from_json.as_ref().map_err(Clone::clone).and_then(|value| same_json(walk, node, value, &json));
     let nbt_cell = from_nbt.as_ref().map_err(Clone::clone).and_then(|value| {
         let written = tree::to_nbt(&walk.write_saved(node, value)?);
         let expected = nbt_tag.as_ref().map_err(Clone::clone)?;
         check(nbt_eq(&written, expected), || format!("wrote {written:?} want {expected:?}"))
     });
-    let input = to_wire(&read_json(walk, node, &sample["input"]).map_err(|error| format!("input read: {error}")));
+    let input = Some(read_json(walk, node, &sample["input"]).map_err(|error| format!("input read: {error}")).and_then(|value| {
+        let expected = from_wire.as_ref().map_err(|error| format!("wire read: {error}"))?;
+        same_through_wire(walk, node, &value, expected)
+    }));
     let hash = on_wire(&|value| {
         let found = tree::hash(&walk.write_saved(node, value)?) as i32;
         check(Some(i64::from(found)) == sample["hash"].as_i64(), || format!("hash {found} want {}", sample["hash"]))
@@ -130,7 +143,7 @@ fn sample_cells(walk: &Walk, node: NodeId, sample: &Json) -> Vec<Cell> {
         Some(json_cell),
         Some(nbt_cell),
         on_wire(&|value| same_json(walk, node, value, &json)),
-        to_wire(&from_json),
+        if saved_from_nbt { None } else { to_wire(&from_json) },
         to_wire(&from_nbt),
         input,
         hash,
@@ -373,15 +386,18 @@ fn every_sample_walks_through_the_shape_file() {
         }
     }
 
-    println!("\n== wire reads outside the totals ==");
-    for case in wire_reads["decodes"].as_array().unwrap() {
+    let decodes = wire_reads["decodes"].as_array().unwrap();
+    let mut refused_decodes = 0;
+    for case in decodes {
         let name = case["type"].as_str().unwrap();
         let node = shapes.type_root(shapes.type_id(name).unwrap()).unwrap().1;
-        let outcome = read_all(&walk, node, &hex(&case["wire"]))
-            .and_then(|value| walk.write_saved(node, &value))
-            .map(|written| tree::to_json(&written).to_string());
-        println!("{name} {} -> {outcome:?}, recorded {}", case["wire"], case["json"]);
+        assert_eq!(case["expected"], "decode_error", "each recorded wire read expects a decode error");
+        match read_all(&walk, node, &hex(&case["wire"])) {
+            Ok(value) => failures.push(format!("wire read {name} {}: decoded {value:?}", case["wire"])),
+            Err(_) => refused_decodes += 1,
+        }
     }
+    println!("\nwire reads refused: {refused_decodes}/{}", decodes.len());
 
     let (invented_file, invented_values) = invented_shapes();
     let invented_types: Vec<String> = invented_values.iter().map(|(name, _)| (*name).to_owned()).collect();

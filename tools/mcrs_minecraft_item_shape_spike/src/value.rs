@@ -39,6 +39,7 @@ pub enum V {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Order {
     Kept,
+    MapsFree,
     Ignored,
 }
 
@@ -48,6 +49,10 @@ pub fn same(left: &V, right: &V) -> bool {
 
 pub fn same_in_order(left: &V, right: &V) -> bool {
     equal(left, right, Order::Kept)
+}
+
+pub fn same_maps_free(left: &V, right: &V) -> bool {
+    equal(left, right, Order::MapsFree)
 }
 
 fn equal(left: &V, right: &V, order: Order) -> bool {
@@ -74,7 +79,7 @@ fn equal(left: &V, right: &V, order: Order) -> bool {
         },
         (List(a), List(b)) | (Record(a), Record(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(x, y)),
         (Ids(a), Ids(b)) => a == b,
-        (Set(a), Set(b)) => in_order(order, a, b, |x, y| same(x, y)),
+        (Set(a), Set(b)) => in_order(set_order(order), a, b, |x, y| same(x, y)),
         (Map(a), Map(b)) => in_order(order, a, b, |(k, v), (l, w)| same(k, l) && same(v, w)),
         (Keyed(a), Keyed(b)) => in_order(order, a, b, |(p, k, v), (q, l, w)| p == q && k == l && same(v, w)),
         (Inline(a), Inline(b)) => same(a, b),
@@ -101,10 +106,17 @@ fn bound_eq(left: Option<&Bound>, right: Option<&Bound>) -> bool {
     }
 }
 
+fn set_order(order: Order) -> Order {
+    match order {
+        Order::MapsFree => Order::Kept,
+        other => other,
+    }
+}
+
 fn in_order<T>(order: Order, left: &[T], right: &[T], eq: impl Fn(&T, &T) -> bool) -> bool {
     match order {
         Order::Kept => left.len() == right.len() && left.iter().zip(right).all(|(x, y)| eq(x, y)),
-        Order::Ignored => unordered(left, right, eq),
+        Order::MapsFree | Order::Ignored => unordered(left, right, eq),
     }
 }
 

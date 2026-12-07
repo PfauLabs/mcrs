@@ -17,6 +17,12 @@ pub enum Tag {
     Word { key: String, words: Vec<(String, i32)> },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutOfRange {
+    Error,
+    Clamp,
+}
+
 #[derive(Clone, Debug)]
 pub enum FieldDefault {
     None,
@@ -43,7 +49,7 @@ pub enum Roots {
 pub enum Node {
     Unit,
     Bool,
-    Byte,
+    Byte(OutOfRange),
     Int { min: i64, max: i64 },
     FixedInt { colour: bool },
     Long,
@@ -72,6 +78,7 @@ pub enum Node {
     Slots { max: Option<usize> },
     TypedNbt(String),
     SavedNbt(NodeId),
+    Unsaved(NodeId),
     Use(NodeId),
 }
 
@@ -174,7 +181,7 @@ impl Shapes {
             let node = match word {
                 "unit" => Node::Unit,
                 "bool" => Node::Bool,
-                "byte" => Node::Byte,
+                "byte" => Node::Byte(OutOfRange::Error),
                 "long" => Node::Long,
                 "double" => Node::Double,
                 "name" => Node::Name,
@@ -192,12 +199,23 @@ impl Shapes {
         if bare.is_some() {
             self.count("bare");
         }
+        let unsaved = match object.get("saved") {
+            None => false,
+            Some(Json::String(word)) if word == "none" => self.counted("saved:none"),
+            Some(other) => return Err(format!("bad saved attribute {other}")),
+        };
         let (kind, body) = object
             .iter()
-            .find(|(key, _)| key.as_str() != "bare")
+            .find(|(key, _)| !matches!(key.as_str(), "bare" | "saved"))
             .ok_or_else(|| format!("empty shape {shape}"))?;
         self.count(kind);
         let node = match kind.as_str() {
+            "unit" => Node::Unit,
+            "byte" => Node::Byte(match body.get("wire").and_then(Json::as_str) {
+                Some("clamp") => OutOfRange::Clamp,
+                None => OutOfRange::Error,
+                Some(other) => return Err(format!("bad byte wire attribute {other}")),
+            }),
             "use" => {
                 let name = body.as_str().ok_or("use")?;
                 Node::Use(*ids.get(name).ok_or_else(|| format!("no node {name}"))?)
@@ -324,7 +342,8 @@ impl Shapes {
             }
             other => return Err(format!("unknown kind {other}")),
         };
-        Ok(self.push(node))
+        let node = self.push(node);
+        Ok(if unsaved { self.push(Node::Unsaved(node)) } else { node })
     }
 }
 

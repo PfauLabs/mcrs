@@ -63,7 +63,7 @@ fn string(tree: &Tree) -> Res<&str> {
 }
 
 impl Walk<'_> {
-    fn field_default(&self, fields: &[Field], index: usize, values: &[V]) -> Res<Option<V>> {
+    pub(crate) fn field_default(&self, fields: &[Field], index: usize, values: &[V]) -> Res<Option<V>> {
         let field = &fields[index];
         let value = match &field.default {
             FieldDefault::None => return Ok(None),
@@ -104,7 +104,7 @@ impl Walk<'_> {
                 (other, Format::Nbt) => V::Bool(number(other)? != 0.0),
                 (other, Format::Json) => return Err(format!("not a boolean: {other:?}")),
             },
-            Node::Byte => V::Byte(to_int(tree)? as i8),
+            Node::Byte(_) => V::Byte(to_int(tree)? as i8),
             Node::Int { min, max } => {
                 let value = to_int(tree)?;
                 if !(*min..=*max).contains(&i64::from(value)) {
@@ -356,7 +356,7 @@ impl Walk<'_> {
                 };
                 V::Typed(self.names.id(registry, &name)?, NbtTag::Compound(compound))
             }
-            Node::SavedNbt(inner) => self.read_saved(*inner, tree, format)?,
+            Node::SavedNbt(inner) | Node::Unsaved(inner) => self.read_saved(*inner, tree, format)?,
             Node::Use(_) => return Err("unresolved use".into()),
         })
     }
@@ -403,7 +403,7 @@ impl Walk<'_> {
         Ok(match (self.shapes.node(node)?, value) {
             (Node::Unit, V::Unit) => Tree::Map(Vec::new()),
             (Node::Bool, V::Bool(value)) => Tree::Bool(*value),
-            (Node::Byte, V::Byte(value)) => Tree::Byte(*value),
+            (Node::Byte(_), V::Byte(value)) => Tree::Byte(*value),
             (Node::Int { .. } | Node::FixedInt { .. }, V::Int(value)) => Tree::Int(*value),
             (Node::Long, V::Long(value)) => Tree::Long(*value),
             (Node::Float { .. }, V::Float(value)) => Tree::Float(*value),
@@ -546,6 +546,7 @@ impl Walk<'_> {
                 Tree::Map(entries)
             }
             (Node::SavedNbt(inner), value) => self.write_saved(*inner, value)?,
+            (Node::Unsaved(_), _) => return Err("the type has no saved form".into()),
             (node, value) => return Err(format!("saved write: {node:?} does not take {value:?}")),
         })
     }

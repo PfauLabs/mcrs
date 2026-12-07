@@ -3,9 +3,9 @@ use mcrs_minecraft_wire::{Decode, Encode, VarInt};
 
 use crate::names::Names;
 use crate::saved;
-use crate::shape::{Node, NodeId, Roots, Shapes, Tag};
+use crate::shape::{Node, NodeId, OutOfRange, Roots, Shapes, Tag};
 use crate::tree::{self, Format};
-use crate::value::V;
+use crate::value::{V, same};
 
 pub struct Walk<'a> {
     pub shapes: &'a Shapes,
@@ -65,8 +65,12 @@ impl Walk<'_> {
         Ok(match self.shapes.node(node)? {
             Node::Unit => V::Unit,
             Node::Bool => V::Bool(boolean(r)?),
-            Node::Byte => {
-                let value = u8::try_from(var_int(r)?).map_err(|_| "unsigned byte out of range".to_owned())?;
+            Node::Byte(out_of_range) => {
+                let value = var_int(r)?;
+                let value = match out_of_range {
+                    OutOfRange::Error => u8::try_from(value).map_err(|_| "unsigned byte out of range".to_owned())?,
+                    OutOfRange::Clamp => value.clamp(0, 255) as u8,
+                };
                 V::Byte(value as i8)
             }
             Node::Int { .. } => V::Int(var_int(r)?),
@@ -98,15 +102,17 @@ impl Walk<'_> {
                 V::List((0..n).map(|_| self.read(*item, r)).collect::<Res<_>>()?)
             }
             Node::Repeat { item, count, .. } => V::List((0..*count).map(|_| self.read(*item, r)).collect::<Res<_>>()?),
-            Node::Record { fields, .. } => V::Record(
-                fields
-                    .iter()
-                    .map(|field| {
-                        let value = self.read(field.shape, r)?;
-                        Ok(if field.held { value } else { saved::absent(self.shapes, field.shape)? })
-                    })
-                    .collect::<Res<_>>()?,
-            ),
+            Node::Record { fields, .. } => {
+                let mut values: Vec<V> = Vec::new();
+                for (index, field) in fields.iter().enumerate() {
+                    let value = match self.read(field.shape, r)? {
+                        V::Opt(None) => self.field_default(fields, index, &values)?.unwrap_or(V::Opt(None)),
+                        value => value,
+                    };
+                    values.push(if field.held { value } else { saved::absent(self.shapes, field.shape)? });
+                }
+                V::Record(values)
+            }
             Node::Set(item) => {
                 let n = count(r, None)?;
                 let mut items: Vec<V> = Vec::new();
@@ -205,6 +211,7 @@ impl Walk<'_> {
                 V::Typed(id, nbt(r)?)
             }
             Node::SavedNbt(inner) => self.read_saved(*inner, &tree::from_nbt(&nbt(r)?), Format::Nbt)?,
+            Node::Unsaved(inner) => self.read(*inner, r)?,
             Node::Use(_) => return Err("unresolved use".into()),
         })
     }
@@ -232,7 +239,7 @@ impl Walk<'_> {
         match (self.shapes.node(node)?, value) {
             (Node::Unit, V::Unit) => {}
             (Node::Bool, V::Bool(value)) => w.push(u8::from(*value)),
-            (Node::Byte, V::Byte(value)) => put_var_int(w, i32::from(*value as u8)),
+            (Node::Byte(_), V::Byte(value)) => put_var_int(w, i32::from(*value as u8)),
             (Node::Int { .. }, V::Int(value)) => put_var_int(w, *value),
             (Node::FixedInt { .. }, V::Int(value)) => w.extend(value.to_be_bytes()),
             (Node::Long, V::Long(value)) => w.extend(value.to_be_bytes()),
@@ -264,8 +271,14 @@ impl Walk<'_> {
                 }
             }
             (Node::Record { fields, .. }, V::Record(values)) if fields.len() == values.len() => {
-                for (field, value) in fields.iter().zip(values) {
-                    self.write(field.shape, value, w)?;
+                for (index, (field, value)) in fields.iter().zip(values).enumerate() {
+                    let omitted = matches!(self.shapes.node(field.shape)?, Node::Optional(_))
+                        && self.field_default(fields, index, values)?.is_some_and(|default| same(value, &default));
+                    if omitted {
+                        w.push(0);
+                    } else {
+                        self.write(field.shape, value, w)?;
+                    }
                 }
             }
             (Node::Map { key, value: shape }, V::Map(entries)) => {
@@ -337,6 +350,7 @@ impl Walk<'_> {
                 put_nbt(w, tag)?;
             }
             (Node::SavedNbt(inner), value) => put_nbt(w, &tree::to_nbt(&self.write_saved(*inner, value)?))?,
+            (Node::Unsaved(inner), value) => self.write(*inner, value, w)?,
             (node, value) => return Err(format!("wire write: {node:?} does not take {value:?}")),
         }
         Ok(())
