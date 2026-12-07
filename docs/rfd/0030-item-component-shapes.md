@@ -183,8 +183,8 @@ with a stack". This RFD uses that list.
 ### The spike
 
 The specification author wrote `docs/spec/fixtures/item-component-shapes.json` and
-`docs/spec/fixtures/item-component-samples.json` on the branch `deslop-itemshape-spike`, commit
-`47612b326`. Each of the 122 types has a shape and one sample from the game: the input, the
+`docs/spec/fixtures/item-component-samples.json` in commit
+`decab1344`. Each of the 122 types has a shape and one sample from the game: the input, the
 saved form in JSON and in NBT, the hash and the wire bytes. A check read the field `wire` of
 each sample by its shape, to the last byte. No check read the other fields.
 
@@ -219,7 +219,7 @@ The spike found these forms. The first text had none of them.
   - four ints of 4 bytes that the saved form writes as one Int Array tag (`profile`).
 
 The author of this text read sections 8.1 to 8.4 of `item-stack.md` against the shape file of
-commit `47612b326`. The specification stated these reader forms, and that shape file did not
+commit `decab1344`. The specification stated these reader forms, and that shape file did not
 have them:
 
 - one bare string for `potion_contents` (STK-SHP-041) and for `profile` (STK-SHP-024);
@@ -238,12 +238,12 @@ the keys for the hash, and STK-PAT-007 compares trees.
 ### The walk
 
 The walk is the crate `tools/mcrs_minecraft_item_shape_spike` on the branch
-`deslop-itemshape-spike`, commit `188b70d6b`. It is throwaway code. Its `src/` has 1890 lines,
+`deslop-itemshape-spike`, commit `f60e07f0b`. It is throwaway code. Its `src/` has 1890 lines,
 and its one test has 416 lines. The specification author changed the shape file first, as the
-first revision of this text asked. The last such commit is `7d58437b6`.
+first revision of this text asked. The last such commit is `e80ccdf22`.
 
 The command is `cargo nextest run -p mcrs_minecraft_item_shape_spike --no-capture`. The author
-of this text ran it at `188b70d6b`, with `CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` set to the
+of this text ran it at `f60e07f0b`, with `CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` set to the
 empty string, so the lint driver did not run. The samples file has 131 samples of the 122 component
 types and one sample of each of the 15 predicate types.
 
@@ -362,7 +362,7 @@ pub struct Field {
 ```
 
 The enum has 31 kinds: 16 leaves and 15 kinds that hold a node. The shape file of commit
-`47612b326` also had 31 names, and the two sets were different. `link` of that file is not a
+`decab1344` also had 31 names, and the two sets were different. `link` of that file is not a
 kind: a node that refers to its own shape is a node index, as `use` is. `Multimap` was new.
 The shape file that the walk reads has the kinds of this enum.
 
@@ -932,9 +932,9 @@ path. A component type leaves the sum when its name leaves `for_each_builtin!`: 
 holds it as bytes, as it holds 78 types today.
 
 1. **Done.** The specification author wrote the shape file for the 122 types and recorded one
-   sample of each type: the input, the saved form, the hash and the wire bytes. The spike is on
-   the branch `deslop-itemshape-spike`, commit `47612b326`. Its check read only the wire bytes.
-2. **Done: the walk, in the spike worktree.** Commit `188b70d6b` of the branch
+   sample of each type: the input, the saved form, the hash and the wire bytes. The spike is
+   commit `decab1344`. Its check read only the wire bytes.
+2. **Done: the walk, in the spike worktree.** Commit `f60e07f0b` of the branch
    `deslop-itemshape-spike`. It is throwaway code and it does not merge. Section "The walk"
    gives the matrix: each column that decides the test passes for the 122 component types and
    the 15 predicate types. Section "Verdict" states what that proves. The plan of the step was:
@@ -962,7 +962,13 @@ holds it as bytes, as it holds 78 types today.
    map as a set when one side comes from a saved form (STK-SHP-070). The column `bytes` shows
    the compare of the plan: 119 of 122 and 9 of 15, and each failure is the order of the keys
    of a compound in a network NBT. Decision 2 gives the reason.
-3. Move the registry files to `item_component_key` (move 1 of the draft of RFD 28).
+3. **Part of step 4.** The generator owns each file of `item_component_key` and deletes a file
+   that it does not write. Thus a hand-written file cannot move there. The flags of
+   `data_component_type_flags.rs` are data: persistence is `saved: none`, `UNIT` is the kind
+   `unit`, `NBT_WIRE` is the kind `nbt`, and `NESTED` is the kind `stack`. The shape file gets
+   one more root attribute for the swap animation. In step 4 the generator writes the keys and
+   the flags from the shape file, and the hand-written files end. The crate stays std in this
+   step, because no `no_std` user reaches it.
 4. The crate `item_shape`: the shape, the table, the generator step, the check and the cursor.
    `skip_value.rs` and `shape_skip.rs` end. A test compares the bounds of each recorded stack
    with the bounds of the typed decode. The crate reads the samples file in a test over a
@@ -989,7 +995,7 @@ codec, `StackView::get` and the decoder of the predicate types.
 ### The changes to the shape file
 
 The specification author made these changes before the walk, in the commits up to
-`7d58437b6`. The shape file that the walk reads has each of them.
+`e80ccdf22`. The shape file that the walk reads has each of them.
 
 - Add the section `predicates` with a shape for each of the 15 predicate types. In a
   `keyed_map` with two registries, the value of a predicate type gets that shape in place of
@@ -1200,15 +1206,15 @@ Why that is enough to start:
 
 The first code steps, in this order:
 
-1. **The bench**, in `item_stack`. It is step 1 of the method of section "Costs". It adds no
-   crate and changes no behaviour. The maintainer sets the thresholds before its first run.
-2. **Step 3**: the registry files move from `item_component` to `item_component_key`. The
-   users are `item` and `registry_catalog`. It adds no crate.
-3. **Step 4**: the new crate `item_shape`, the generator step in `mcrs_minecraft_update`, and
-   the end of `skip_value.rs` and `shape_skip.rs` in `item_stack`. It is the first step of the
-   new model. This RFD is published before its pull request, because it adds a crate.
+1. **Done: the bench**, in `item_stack`, with the fixtures crate
+   `tools/mcrs_minecraft_item_stack_fixtures`. It is step 1 of the method of section "Costs". It
+   changes no behaviour. The maintainer sets the thresholds before the next run.
+2. **Step 4**, with step 3 in it: the new crate `item_shape`, the generator step in
+   `mcrs_minecraft_update` that writes the keys and the flags of `item_component_key`, and the
+   end of `skip_value.rs` and `shape_skip.rs` in `item_stack`. It is the first step of the new
+   model. This RFD is published before its pull request, because it adds a crate.
 
-The first migration step is step 3. The bench is not a migration step: it gives the numbers
+The first migration step is step 4. The bench is not a migration step: it gives the numbers
 that the later steps compare.
 
 No one step proves the value as bytes. Each step gives a part, and each part is a gate.
@@ -1262,7 +1268,7 @@ value. Step 2 states the compare of each format.
 - `docs/spec/item-stack.md`: STK-PAT-007, STK-EQ-005, STK-EQ-006, STK-TYP-001 to STK-TYP-004,
   STK-NET-009, section 8 with STK-SHP-065 to STK-SHP-072, deviation D16, experiment E35.
 - The walk: `tools/mcrs_minecraft_item_shape_spike`, branch `deslop-itemshape-spike`, commit
-  `188b70d6b`.
+  `f60e07f0b`.
 
 ## Status
 
@@ -1275,7 +1281,7 @@ vocabulary has 31 kinds and the attributes of section "The shape". The tests of 
 would refute this" changed, and section "Why the first test did not fit" gives the reason. Step
 1 of the migration is done. The walk of step 2 is the proof, and no code of it exists.
 
-2026-12-07: final text of the prediscussion, after the walk at commit `188b70d6b`. Step 2 of
+2026-12-07: final text of the prediscussion, after the walk at commit `f60e07f0b`. Step 2 of
 the migration is done. The vocabulary has the word `OutOfRange` of `Byte` and the default rule
 for the reader and the writer. Section "The decisions from the walk" answers three questions,
 and section "Verdict" states what is proven. No determination exists. The maintainer
