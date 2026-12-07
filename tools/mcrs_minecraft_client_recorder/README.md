@@ -8,8 +8,8 @@ each step of an experiment up through the server console. A human plays the vani
 the input agent of `tools/vanilla-client` plays it (see "Record without a human"). The tool writes one recording for each step. These tests read the recordings:
 
 - `own_player_follows_the_recorded_client_ticks` in
-  `crates/rules/entity/mcrs_minecraft_physics/tests/it/recorded_player.rs` reads
-  `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player`.
+  `crates/rules/physics/mcrs_minecraft_player_tick/tests/it/recorded_player.rs` reads
+  `crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player`.
 - `a_vanilla_client_raises_no_flag` in `crates/rules/entity/mcrs_minecraft_move_predict/tests/it/conformance.rs`
   reads the same directory and `crates/rules/entity/mcrs_minecraft_move_predict/tests/fixtures/conformance`,
   subdirectories included.
@@ -49,7 +49,7 @@ After the last step the tool stops the server. Make sure that each file
 experiment again.
 
 The second argument of `record.sh` is the output directory `<out>`. Without it, the recordings
-of `e9` to `e23` go to `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player`, the recordings of
+of `e9` to `e23` go to `crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player`, the recordings of
 the scenarios `pose_*` (the experiments of `docs/spec/player-pose.md`, section 9) go to
 `recordings/pose` in this directory, the recordings of the scenarios `inventory_*` go to
 `recordings/inventory` in this directory, and the others go to

@@ -186,7 +186,7 @@ last move packet before the teleport. An accept is not a move packet.
 
 These recordings of the vanilla client agree with this rule:
 
-- In `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player/e21_teleport_while_falling.txt`, a
+- In `crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player/e21_teleport_while_falling.txt`, a
   teleport adds 10 degrees to the yaw. The client sends no move packet between the teleport and
   the end of the next client tick. That tick sends `move_player_pos_rot` with the new yaw.
 - In `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/a4_respawn.txt`, the player stands still

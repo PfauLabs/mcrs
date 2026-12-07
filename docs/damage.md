@@ -23,7 +23,7 @@ migration.
 | health bar, death screen, hurt animation | derived on the client from `Vitals` and from the damage event packet | rendering plugins |
 
 A player and a mob carry the same `Vitals` component. No second model of a living entity exists.
-`Living` in `mcrs_minecraft_physics` loses the health fields. The motion step reads the alive bit
+`Living` in `mcrs_minecraft_motion_state` loses the health fields. The motion step reads the alive bit
 from `Vitals`.
 
 ## 2. Crate map
@@ -41,7 +41,7 @@ from `Vitals`.
 | `mcrs_minecraft_client_world` | 4 | `Vitals` on the own player, written from the health packet |
 | `mcrs_minecraft_client_gui` | 6 | health HUD plugin, death screen plugin |
 
-`mcrs_minecraft_damage` stops its dependency on `mcrs_minecraft_physics`. A balance tool takes
+`mcrs_minecraft_damage` stops its dependency on `mcrs_minecraft_motion_state`. A balance tool takes
 `mcrs_minecraft_damage` and `mcrs_minecraft_entity_key` only.
 
 ## 3. The kernel

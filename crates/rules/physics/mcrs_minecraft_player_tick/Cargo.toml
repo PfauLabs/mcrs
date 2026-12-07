@@ -1,6 +1,6 @@
 [package]
-name = "mcrs_minecraft_physics"
-description = "The entity physics kernel: boxes, block shapes, the collision algorithm, step-up and the move procedure"
+name = "mcrs_minecraft_player_tick"
+description = "The tick of a player, the pose selection and the observed velocity"
 version.workspace = true
 edition.workspace = true
 
@@ -14,7 +14,6 @@ workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_collision_world.workspace = true
@@ -25,6 +24,7 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_trig.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_body_grid.workspace = true
 criterion = { workspace = true }
 mcrs_minecraft_client_ticks.workspace = true
 mcrs_minecraft_core.workspace = true

@@ -8,10 +8,10 @@ use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_motion_state::Orientation;
-use mcrs_minecraft_physics::Keys;
-use mcrs_minecraft_physics::PlayerFacts;
-use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::tick_player;
+use mcrs_minecraft_player_tick::Keys;
+use mcrs_minecraft_player_tick::PlayerFacts;
+use mcrs_minecraft_player_tick::PlayerInput;
+use mcrs_minecraft_player_tick::tick_player;
 
 use crate::collision_tables::ClientPhysicsTables;
 use crate::collision_view::ClientBlocks;

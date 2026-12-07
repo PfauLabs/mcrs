@@ -20,7 +20,7 @@ Design note for the pose and the eye height of a player. Behaviour comes from
 | Crate | Layer | Content |
 |-------|-------|---------|
 | `mcrs_minecraft_pose` (`no_std`) | 3, data | `Pose` with the wire codec; `Dimensions`, `Scaling`; `Pose::player_dimensions` |
-| `mcrs_minecraft_physics` | 3, rules | `select_pose(view, &PoseInputs) -> Pose`; `tick_player` calls it |
+| `mcrs_minecraft_player_tick` | 3, rules | `select_pose(view, &PoseInputs) -> Pose`; `tick_player` calls it |
 | `mcrs_minecraft_engine` | 4 | the components `Pose` and `ShiftKey` on a player; the ingest of `player_input`; the set `PoseSystems::{Select, Publish}`; the entity data of a player for trackers and for the player |
 | `mcrs_minecraft_vanilla_*` (the plugin that holds player movement) | 5 | the system that calls `select_pose` in `PoseSystems::Select` |
 | `mcrs_minecraft_client` | 7 | the eye filter and the reach ray read the pose of the local player |

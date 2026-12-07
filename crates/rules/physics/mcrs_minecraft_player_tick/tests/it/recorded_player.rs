@@ -11,8 +11,6 @@ use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::Orientation;
-use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::tick_player;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_physics_fixtures::set_attribute;
@@ -22,6 +20,8 @@ use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
+use mcrs_minecraft_player_tick::PlayerInput;
+use mcrs_minecraft_player_tick::tick_player;
 use mcrs_voxel::BlockPos;
 
 #[test]
@@ -51,8 +51,8 @@ fn own_player_follows_the_recorded_client_ticks() {
     }
 }
 
-fn held_keys(keys: &mcrs_minecraft_client_ticks::Keys) -> mcrs_minecraft_physics::Keys {
-    mcrs_minecraft_physics::Keys {
+fn held_keys(keys: &mcrs_minecraft_client_ticks::Keys) -> mcrs_minecraft_player_tick::Keys {
+    mcrs_minecraft_player_tick::Keys {
         forward: keys.forward,
         back: keys.backward,
         left: keys.left,

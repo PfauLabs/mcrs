@@ -159,7 +159,7 @@ Per tile, the grid holds the public bodies sorted by bucket (4 × 4 blocks, full
 `EntityUuid`. A query merges the sorted runs of the buckets that it touches, which gives the order
 of PHY-CMP-012 step 4 without a sort.
 
-`BodyGrid` (planned: one resource in `mcrs_minecraft_physics`) holds `F_T` for each tile: the
+`BodyGrid` (planned: one resource in `mcrs_minecraft_body_grid`) holds `F_T` for each tile: the
 bodies in bucket order and the index of the first body of each bucket, so a query takes the bodies
 of a bucket as one slice. The grid has one owner system. Before `MotionStep`, the owner system
 updates the tiles of the movers, of the spawns and of the despawns. It also updates the rows of
@@ -996,17 +996,24 @@ an impulse that the server sends to the client (PHY-SRV-007) starts from it.
 
 | Crate | Bevy | Content |
 |-------|------|---------|
-| `mcrs_minecraft_physics` (new) | no | numbers and the sine table, shapes, tables (types), masks, world and body views, the query of PHY-SHP-012, the move procedure, step-up, flags, ticks, `PlayerState`, `tick_player`, PHY-SRV-008 and PHY-SRV-010, push, rest, in-air batch, `BodyGrid` |
+| `mcrs_minecraft_collision_shape` (new) | no | boxes, shapes, colliders, the collision table types |
+| `mcrs_minecraft_collision_world` (new) | no | the world view, masks, the world border, the overlay of blocks, the block scan, the support query, the sight ray |
+| `mcrs_minecraft_collision_query` (new) | no | the body view, `Scratch`, the query of PHY-SHP-012, the collision algorithm, step-up |
+| `mcrs_minecraft_motion_state` (new) | no | the motion values of an entity: body, flags, attributes, effects, `MotionRow` |
+| `mcrs_minecraft_player_motion_state` (new) | no | `PlayerState` and the teleport rule |
+| `mcrs_minecraft_entity_tick` (new) | no | the move procedure, the travel step, the block effects, ticks, rest, in-air batch |
+| `mcrs_minecraft_body_grid` (new) | no | `BodyGrid`, push |
+| `mcrs_minecraft_player_tick` (new) | no | `tick_player`, PHY-SRV-008 and PHY-SRV-010, the pose selection |
 | `mcrs_minecraft_collision_table` (new) | no | builds `CollisionTable` from the block definitions of `mcrs_minecraft_block` |
 | `mcrs_minecraft_entity_key` | no | `EntityUuid`, `WriterKey`, `YzxPos` (planned: `WriterKey` and `YzxPos` move here) |
 | `mcrs_minecraft_move_validate` (new) | no | L0, L1 |
-| `mcrs_minecraft_move_predict` (new) | no | L2, `KeptChanges`, `Pusher` |
+| `mcrs_minecraft_move_predict` (new) | no | L2, `KeptChanges`, `Pusher`, `server_part` |
 | `mcrs_minecraft_engine_physics` (new) | yes | the resources of §6.2, `entity_tick`, the grid update, the apply step of the queues and claims, the life cycle, brick projection, tile events, the AI link |
 | `mcrs_minecraft_brain` (new) | no | the AI stage kernel |
 | `mcrs_minecraft_engine` (extended) | yes | L0/L1 hooks on the network threads, L2 systems, crossing, `PlayerRows` consumers |
 | `mcrs_minecraft_replication` (extended) | no | the codec for entities that are not players (REPL §7.11) |
 
-A foreign-host anticheat links `_physics`, `_collision_table`, `_move_validate` and `_move_predict`,
+A foreign-host anticheat links the crates that `_move_predict` names, `_collision_table` and `_move_validate`,
 implements `CollisionWorld` and `BodyView`, and gives the `Pusher` list of each player.
 
 ## 9. Kernel API
@@ -1089,7 +1096,7 @@ pub fn tick_player<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>, side: Side, start: &PlayerState, input: &PlayerInput,
     out: &mut PlayerState, actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
 );                                          // derives the box from the pose on read
-/// PHY-CMP-023 step 3, on the server copy; step 1 is `server_jump`.
+/// PHY-CMP-023 step 3, on the server copy; step 1 is `server_jump`. Both live in `mcrs_minecraft_move_predict`.
 pub fn server_part<B: BodyView, W: CollisionWorld>(
     view: View<'_, W, B>, state: &mut PlayerState, copy: &ServerCopy<'_>,
     actions: &mut Vec<BlockAction>, scratch: &mut Scratch,
@@ -1243,7 +1250,7 @@ creaking whose home block is in another cell; block-break progress reaches every
 
 ### 10.6 Benchmarks
 
-- `crates/rules/entity/mcrs_minecraft_physics/benches/`: one benchmark for each kernel entry point.
+- `crates/rules/physics/mcrs_minecraft_player_tick/benches/`: one benchmark for each kernel entry point.
 - `tick_load` and `bot_load`: 10k players with 100k and 1M entities; they measure the AI lag and the host time between ticks.
 
 ## 15. Open questions

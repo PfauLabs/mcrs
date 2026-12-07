@@ -61,7 +61,7 @@ mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_collision_query.workspace = true
-mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_player_tick.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource_id.workspace = true
@@ -103,7 +103,7 @@ mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_text_flatten.workspace = true
 mcrs_engine_link.workspace = true
-mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_player_tick.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true

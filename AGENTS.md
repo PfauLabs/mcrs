@@ -226,7 +226,7 @@ add a new use of what is listed here.
   define the aspect are required; every other method has a default body that
   returns `None`, `false` or empty. The crate that owns the trait owns the one
   empty host. A closure that a caller passes for one call is `impl Fn`, never `&dyn`.
-  `BodyView` and `NoBodies` in `mcrs_minecraft_physics` show a small trait with its
+  `BodyView` and `NoBodies` in `mcrs_minecraft_collision_query` show a small trait with its
   one empty host.
 - **No allocation on a hot path.** Scratch buffers belong to the caller. Borrow
   the input. An error is data, rendered to text at the edge. A hot path that

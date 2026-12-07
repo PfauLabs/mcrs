@@ -14,15 +14,15 @@ use mcrs_minecraft_move_predict::Outcome;
 use mcrs_minecraft_move_predict::Prediction;
 use mcrs_minecraft_move_predict::Pusher;
 use mcrs_minecraft_move_validate::Move;
-use mcrs_minecraft_physics::Keys;
-use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::tick_player;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
+use mcrs_minecraft_player_tick::Keys;
+use mcrs_minecraft_player_tick::PlayerInput;
+use mcrs_minecraft_player_tick::tick_player;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 

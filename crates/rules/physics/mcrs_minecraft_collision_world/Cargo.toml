@@ -16,3 +16,6 @@ mcrs_minecraft_entity_key.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_physics_fixtures.workspace = true

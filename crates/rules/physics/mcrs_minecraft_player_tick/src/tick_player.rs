@@ -186,7 +186,7 @@ fn flight_steps<W: CollisionWorld, B: BodyView>(
     flight
 }
 
-pub(crate) fn player_mover(key: EntityUuid, side: Side, state: &PlayerState) -> Mover {
+pub fn player_mover(key: EntityUuid, side: Side, state: &PlayerState) -> Mover {
     let attributes = &state.attributes;
     Mover {
         step_height: attributes.step_height as f32,
@@ -211,7 +211,7 @@ fn flight_impulse(keys: &Keys, flight_speed: f32) -> f64 {
     direction * f64::from(flight_speed * FLIGHT_IMPULSE)
 }
 
-pub(crate) fn zero_small_speeds(velocity: &mut DVec3) {
+pub fn zero_small_speeds(velocity: &mut DVec3) {
     if velocity.x * velocity.x + velocity.z * velocity.z < 9.0e-6 {
         velocity.x = 0.0;
         velocity.z = 0.0;

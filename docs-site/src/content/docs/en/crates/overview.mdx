@@ -156,7 +156,7 @@ sources:
   - crates/base/math/mcrs_minecraft_numeric/Cargo.toml
   - crates/data/registry/mcrs_minecraft_pack_file/Cargo.toml
   - crates/data/variant/mcrs_minecraft_particle/Cargo.toml
-  - crates/rules/entity/mcrs_minecraft_physics/Cargo.toml
+  - crates/rules/physics/mcrs_minecraft_player_tick/Cargo.toml
   - crates/engine/player/mcrs_minecraft_player_holders/Cargo.toml
   - crates/data/entity/mcrs_minecraft_pose/Cargo.toml
   - crates/data/item/mcrs_minecraft_potion/Cargo.toml
@@ -443,7 +443,7 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_noise` | Perlin, simplex, normal and blended noise and the interval and grid types they sample over | yes | - | - |
 | `mcrs_minecraft_particle` | Particle types and their options as data packs and attributes write them | yes | - | - |
 | `mcrs_minecraft_pathfind` | Path type queries and ground node evaluation | yes | - | - |
-| `mcrs_minecraft_physics` | The entity physics kernel: boxes, block shapes, the collision algorithm, step-up and the move procedure | yes | - | - |
+| `mcrs_minecraft_player_tick` | The tick of a player, the pose selection and the observed velocity | yes | - | - |
 | `mcrs_minecraft_pose` | The pose of an entity with its wire codec, and the dimensions of a player in each pose | yes | yes | - |
 | `mcrs_minecraft_potion` | The keys of the potion registry and of its tags, and the effects of each potion | yes | - | - |
 | `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates | yes | - | yes |

@@ -1,8 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
-use crate::tick_player::player_mover;
-use crate::tick_player::zero_small_speeds;
 use mcrs_minecraft_body_grid::PushOutcome;
 use mcrs_minecraft_body_grid::PushRules;
 use mcrs_minecraft_body_grid::push_entity;
@@ -20,6 +18,8 @@ use mcrs_minecraft_entity_tick::block_effects::EffectContext;
 use mcrs_minecraft_entity_tick::jump;
 use mcrs_minecraft_motion_state::StuckIgnore;
 use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_player_tick::player_mover;
+use mcrs_minecraft_player_tick::zero_small_speeds;
 
 const DECAY: f64 = 0.98;
 

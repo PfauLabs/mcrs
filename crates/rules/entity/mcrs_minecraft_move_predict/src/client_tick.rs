@@ -1,5 +1,5 @@
 use mcrs_minecraft_move_validate::Move;
-use mcrs_minecraft_physics::PlayerInput;
+use mcrs_minecraft_player_tick::PlayerInput;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ClientTick {

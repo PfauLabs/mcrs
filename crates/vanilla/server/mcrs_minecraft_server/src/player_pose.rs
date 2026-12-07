@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_physics::{PoseInputs, select_pose};
+use mcrs_minecraft_player_tick::{PoseInputs, select_pose};
 use mcrs_minecraft_pose::Pose;
 
 #[derive(Clone, Copy, Debug, Default)]

@@ -1,27 +1,20 @@
 use glam::DVec3;
-use mcrs_minecraft_body_grid::PushRules;
-use mcrs_minecraft_collision_query::GridFlags;
-use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_query::NoBodies;
-use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
-use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_tick::Side;
 use mcrs_minecraft_motion_state::MoveFlags;
 use mcrs_minecraft_motion_state::Orientation;
-use mcrs_minecraft_physics::Keys;
-use mcrs_minecraft_physics::Observation;
-use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::ServerCopy;
-use mcrs_minecraft_physics::observed_velocity;
-use mcrs_minecraft_physics::server_part;
-use mcrs_minecraft_physics::tick_player;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_player_motion_state::Relative;
 use mcrs_minecraft_player_motion_state::Teleport;
 use mcrs_minecraft_player_motion_state::apply_teleport;
+use mcrs_minecraft_player_tick::Keys;
+use mcrs_minecraft_player_tick::Observation;
+use mcrs_minecraft_player_tick::PlayerInput;
+use mcrs_minecraft_player_tick::observed_velocity;
+use mcrs_minecraft_player_tick::tick_player;
 use mcrs_voxel::BlockPos;
 
 fn on_stone() -> TestFixture {
@@ -327,44 +320,6 @@ fn srv_010_a_teleport_rotates_the_velocity_by_the_table() {
     assert_eq!((rotation.yaw, rotation.pitch), (90.0, 90.0));
     assert_eq!(state.body.velocity, DVec3::new(0.0, 0.25, 0.0));
     assert!(state.body.flags.on_ground && state.body.fall_distance == 2.0);
-}
-
-#[test]
-fn cmp_023_the_server_copy_decays_before_the_cutoff() {
-    let mut fixture = on_stone();
-    let mut state = settled(&mut fixture);
-    let row = GridRow {
-        position: state.body.position,
-        previous: state.body.position,
-        height: 1.8,
-        flags: GridFlags::PUSHABLE | GridFlags::PLAYER,
-        ..TestFixture::mob(0, 0.0, 0.0)
-    };
-    let copy = ServerCopy {
-        start: state.body.position,
-        row: &row,
-        rules: PushRules::default(),
-        stream: KeyedStream::new(&row.key, 1),
-    };
-    state.body.velocity = DVec3::new(0.003, 0.0, 0.0);
-    let view = fixture.view();
-    server_part(
-        view,
-        &mut state,
-        &copy,
-        &mut Vec::new(),
-        &mut Scratch::new(),
-    );
-    assert_eq!(state.body.velocity.x, 0.0);
-    state.body.velocity = DVec3::new(0.1, 0.0, 0.0);
-    server_part(
-        view,
-        &mut state,
-        &copy,
-        &mut Vec::new(),
-        &mut Scratch::new(),
-    );
-    assert_eq!(state.body.velocity.x, 0.1 * 0.98);
 }
 
 #[test]

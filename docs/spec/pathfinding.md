@@ -441,7 +441,7 @@ health 20 confirms the limit: 16 on hard, 12 on normal and 8 on easy.
 the evaluator uses the block colliders of PHY-SHP and the world border. It does not use entity
 colliders. A shape that depends on the entity (PHY-SHP-003) uses the state of the mob at the issue
 tick: its fall distance, its shift key state and the bottom of its own box, not of the tested box.
-The implementation can use `query::intersects` with `NoBodies` of `mcrs_minecraft_physics`.
+The implementation can use `query::intersects` with `NoBodies` of `mcrs_minecraft_collision_query`.
 
 The sweep to a node `p` starts from the box of the mob at the issue tick. Let `v = (p.x - x + sx /
 2, p.y - y + sy / 2, p.z - z + sz / 2)`, where `(x, y, z)` is the position and `(sx, sy, sz)` the
@@ -779,7 +779,7 @@ after the decay. The vertical input stays 0. The jump control sets the jump inpu
 tick of a jump, and to false in each other tick. PHY-INP-004 then applies the jump.
 
 **PATH-MOV-004** (`design`, semantic, confidence: medium). The guidance writes the result of the
-move control and the jump control into the walker row of `mcrs_minecraft_physics` in this way:
+move control and the jump control into the walker row of `mcrs_minecraft_motion_state` in this way:
 
 - It runs in the tile task, before `tick_entity` of the row, in each tick in which the mob has a
   navigation.

@@ -5030,10 +5030,10 @@ dependencies = [
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_network",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_player_motion_state",
+ "mcrs_minecraft_player_tick",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_game",
@@ -5069,6 +5069,7 @@ dependencies = [
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_physics_fixtures",
  "mcrs_voxel",
 ]
 
@@ -5115,6 +5116,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_physics_fixtures",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
 ]
@@ -7306,12 +7308,13 @@ dependencies = [
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_entity_key",
  "mcrs_minecraft_entity_tick",
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_move_validate",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_player_motion_state",
+ "mcrs_minecraft_player_tick",
  "mcrs_voxel",
  "rustc-hash 2.1.1",
 ]
@@ -7455,28 +7458,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_physics"
-version = "0.5.8"
-dependencies = [
- "criterion",
- "glam",
- "mcrs_minecraft_body_grid",
- "mcrs_minecraft_client_ticks",
- "mcrs_minecraft_collision_query",
- "mcrs_minecraft_collision_shape",
- "mcrs_minecraft_collision_world",
- "mcrs_minecraft_core",
- "mcrs_minecraft_entity_key",
- "mcrs_minecraft_entity_tick",
- "mcrs_minecraft_motion_state",
- "mcrs_minecraft_physics_fixtures",
- "mcrs_minecraft_player_motion_state",
- "mcrs_minecraft_pose",
- "mcrs_minecraft_trig",
- "mcrs_voxel",
-]
-
-[[package]]
 name = "mcrs_minecraft_physics_fixtures"
 version = "0.5.8"
 dependencies = [
@@ -7546,6 +7527,28 @@ dependencies = [
  "mcrs_minecraft_motion_state",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_trig",
+]
+
+[[package]]
+name = "mcrs_minecraft_player_tick"
+version = "0.5.8"
+dependencies = [
+ "criterion",
+ "glam",
+ "mcrs_minecraft_body_grid",
+ "mcrs_minecraft_client_ticks",
+ "mcrs_minecraft_collision_query",
+ "mcrs_minecraft_collision_shape",
+ "mcrs_minecraft_collision_world",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_entity_tick",
+ "mcrs_minecraft_motion_state",
+ "mcrs_minecraft_physics_fixtures",
+ "mcrs_minecraft_player_motion_state",
+ "mcrs_minecraft_pose",
+ "mcrs_minecraft_trig",
+ "mcrs_voxel",
 ]
 
 [[package]]
@@ -8105,8 +8108,8 @@ dependencies = [
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_nbt_path",
  "mcrs_minecraft_network",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_player_holders",
+ "mcrs_minecraft_player_tick",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_predicate",
  "mcrs_minecraft_probe",

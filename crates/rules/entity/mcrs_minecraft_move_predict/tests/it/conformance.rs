@@ -36,7 +36,7 @@ const HONEST: [&str; 2] = [
     "tests/fixtures/conformance",
     concat!(
         env!("MCRS_WORKSPACE_ROOT"),
-        "/crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player"
+        "/crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player"
     ),
 ];
 

@@ -3,7 +3,7 @@ paths:
   - "crates/**/mcrs_engine_*/**"
   - "crates/**/mcrs_minecraft_engine*/**"
   - "crates/rules/world/mcrs_minecraft_simulation/**"
-  - "crates/rules/entity/mcrs_minecraft_physics/**"
+  - "crates/rules/physics/**"
   - "crates/rules/mob/mcrs_minecraft_brain/**"
   - "crates/rules/mob/mcrs_minecraft_brain_stage/**"
   - "crates/rules/mob/mcrs_minecraft_goals/**"

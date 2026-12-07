@@ -293,6 +293,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_mob_control`: The per-tick controls of a mob without Bevy: the path follower of a straight route, the move control, the jump control, the look control and the body rotation
 - `mcrs_minecraft_mob_view`: What a mob control reads of a mob: the mob view with its flags, the intents of a goal and the control flags, without Bevy
 
+### player
+
+- `mcrs_minecraft_player_motion_state`: The motion state of a player and the teleport rule
+- `mcrs_minecraft_player_tick`: The tick of a player, the pose selection and the observed velocity
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
@@ -314,8 +319,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_motion_state`: The motion values of an entity that a host stores
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
-- `mcrs_minecraft_physics`: The entity physics kernel: boxes, block shapes, the collision algorithm, step-up and the move procedure
-- `mcrs_minecraft_player_motion_state`: The motion state of a player and the teleport rule
 - `mcrs_minecraft_simulation`: Block simulation kernels: the step and update chain over a volume, their queues and ordering policies
 - `mcrs_minecraft_swing`: Pure arm-swing cooldown window and status-effect duration scaling
 

@@ -76,7 +76,7 @@ Each rule has an ID with the prefix `ATR`. The second part names the section.
   string of 16 hexadecimal digits, the bits of the value.
 - `assets/mcrs/reports/registries.json`, registry `minecraft:attribute`: the numeric ids.
 - `assets/mcrs/reports/packets.json`: `update_attributes` is play clientbound 134.
-- `crates/rules/entity/mcrs_minecraft_physics/tests/fixtures/player/e9_sprint_stone.txt`, `e12_fly.txt` and
+- `crates/rules/physics/mcrs_minecraft_player_tick/tests/fixtures/player/e9_sprint_stone.txt`, `e12_fly.txt` and
   `e10_jump_boost.txt`: recordings of a vanilla client. A line `< attribute` is one entry of an
   `update_attributes` packet for the own player. `tools/mcrs_minecraft_client_recorder/README.md`
   states the format.

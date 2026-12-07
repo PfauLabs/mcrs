@@ -17,3 +17,6 @@ mcrs_minecraft_entity_key.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_voxel.workspace = true
 bitflags = "2"
+
+[dev-dependencies]
+mcrs_minecraft_physics_fixtures.workspace = true
