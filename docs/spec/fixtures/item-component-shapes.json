@@ -1,5 +1,78 @@
 {
   "nodes": {
+    "block_predicate": {
+      "record": [
+        {"name": "blocks", "shape": {"optional": {"entry_set": "block"}}},
+        {
+          "name": "state",
+          "shape": {
+            "optional": {
+              "map": {
+                "key": {"string": {"max": 32767}},
+                "value": {
+                  "choice": {
+                    "tag": "bool",
+                    "cases": [
+                      {
+                        "record": [
+                          {"name": "min", "shape": {"optional": {"string": {"max": 32767}}}},
+                          {"name": "max", "shape": {"optional": {"string": {"max": 32767}}}}
+                        ]
+                      },
+                      {"string": {"max": 32767}}
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {"name": "nbt", "shape": {"optional": {"nbt": {"saved": "snbt"}}}},
+        {
+          "name": "components",
+          "shape": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+          "default": {}
+        },
+        {
+          "name": "predicates",
+          "shape": {
+            "keyed_map": {
+              "keys": ["data_component_type", "data_component_predicate_type"],
+              "value": "saved_nbt",
+              "max": 64
+            }
+          },
+          "default": {}
+        }
+      ]
+    },
+    "block_predicates": {"list": {"item": {"use": "block_predicate"}, "min": 1, "single": "bare"}},
+    "consume_effect": {
+      "choice": {
+        "tag": {"key": "type", "entry": "consume_effect_type"},
+        "cases": [
+          {
+            "record": [
+              {"name": "effects", "shape": {"list": {"item": {"use": "effect_instance"}}}},
+              {"name": "probability", "shape": {"float": {"min": 0.0, "max": 1.0}}, "default": 1.0}
+            ]
+          },
+          {"record": [{"name": "effects", "shape": {"entry_set": "mob_effect"}}]},
+          {"record": []},
+          {
+            "record": [
+              {
+                "name": "diameter",
+                "shape": {"float": {"min": 0.0, "min_exclusive": true, "max": 3.4028235e+38}},
+                "default": 16.0
+              },
+              {"name": "directional_particles", "shape": "bool", "default": true}
+            ]
+          },
+          {"record": [{"name": "sound", "shape": {"use": "sound_event"}}]}
+        ]
+      }
+    },
     "dye_color": {
       "word": [
         "white",
@@ -44,6 +117,18 @@
     "enchantment_levels": {
       "map": {"key": {"entry": "enchantment"}, "value": {"int": {"min": 1, "max": 255}}}
     },
+    "filterable_string_1024": {
+      "record": [
+        {"name": "raw", "shape": {"string": {"max": 1024}}},
+        {"name": "filtered", "shape": {"optional": {"string": {"max": 1024}}}}
+      ]
+    },
+    "filterable_text": {
+      "record": [
+        {"name": "raw", "shape": "text"},
+        {"name": "filtered", "shape": {"optional": "text"}}
+      ]
+    },
     "firework_explosion": {
       "record": [
         {
@@ -56,11 +141,32 @@
         {"name": "has_twinkle", "shape": "bool", "default": false}
       ]
     },
+    "kinetic_condition": {
+      "record": [
+        {"name": "max_duration_ticks", "shape": {"int": {"min": 0}}},
+        {"name": "min_speed", "shape": {"float": "any"}, "default": 0.0},
+        {"name": "min_relative_speed", "shape": {"float": "any"}, "default": 0.0}
+      ]
+    },
     "property": {
       "record": [
         {"name": "name", "shape": {"string": {"max": 64}}},
         {"name": "value", "shape": {"string": {"max": 32767}}},
         {"name": "signature", "shape": {"optional": {"string": {"max": 1024}}}}
+      ]
+    },
+    "resolvable_float": {"choice": {"tag": "bool", "cases": ["name", {"float": "any"}]}},
+    "resolvable_int": {"choice": {"tag": "bool", "cases": ["name", "fixed_int"]}},
+    "sign_text": {
+      "record": [
+        {"name": "messages", "shape": {"repeat": {"item": "text", "count": 4}}, "write": "always"},
+        {
+          "name": "filtered_messages",
+          "shape": {"optional": {"repeat": {"item": "text", "count": 4}}},
+          "default": {"field": "messages"}
+        },
+        {"name": "color", "shape": {"use": "dye_color"}, "default": "black", "write": "always"},
+        {"name": "has_glowing_text", "shape": "bool", "default": false, "write": "always"}
       ]
     },
     "slot_group": {
@@ -89,6 +195,23 @@
         }
       }
     },
+    "swing_animation": {
+      "record": [
+        {"name": "type", "shape": {"word": ["none", "whack", "stab"]}, "default": "whack"},
+        {"name": "duration", "shape": {"int": {"min": 0}}, "default": 6}
+      ]
+    },
+    "trim_material": {
+      "entry_or_inline": {
+        "registry": "trim_material",
+        "inline": {
+          "record": [
+            {"name": "palette_id", "shape": "name"},
+            {"name": "description", "shape": "text"}
+          ]
+        }
+      }
+    },
     "uuid": {"repeat": {"item": "fixed_int", "count": 4}}
   },
   "types": {
@@ -97,12 +220,23 @@
     "minecraft:max_damage": {"int": {"min": 1}},
     "minecraft:damage": {"int": {"min": 0}},
     "minecraft:unbreakable": "unit",
+    "minecraft:use_effects": {
+      "record": [
+        {"name": "can_sprint", "shape": "bool", "default": false},
+        {"name": "interact_vibrations", "shape": "bool", "default": true},
+        {"name": "speed_multiplier", "shape": {"float": {"min": 0.0, "max": 1.0}}, "default": 0.2}
+      ]
+    },
     "minecraft:custom_name": "text",
+    "minecraft:minimum_attack_charge": {"float": {"min": 0.0, "max": 1.0}},
+    "minecraft:damage_type": {"entry": "damage_type"},
     "minecraft:item_name": "text",
     "minecraft:item_model": "name",
     "minecraft:lore": {"list": {"item": "text", "max": 256}},
     "minecraft:rarity": {"word": ["common", "uncommon", "rare", "epic"]},
     "minecraft:enchantments": {"use": "enchantment_levels"},
+    "minecraft:can_place_on": {"use": "block_predicates"},
+    "minecraft:can_break": {"use": "block_predicates"},
     "minecraft:attribute_modifiers": {
       "list": {
         "item": {
@@ -152,13 +286,64 @@
       ]
     },
     "minecraft:repair_cost": {"int": {"min": 0}},
+    "minecraft:creative_slot_lock": "unit",
     "minecraft:enchantment_glint_override": "bool",
+    "minecraft:intangible_projectile": {"saved_nbt": "unit"},
     "minecraft:food": {
       "record": [
         {"name": "nutrition", "shape": {"int": {"min": 0}}},
         {"name": "saturation", "shape": {"float": "any"}},
         {"name": "can_always_eat", "shape": "bool", "default": false}
       ]
+    },
+    "minecraft:consumable": {
+      "record": [
+        {
+          "name": "consume_seconds",
+          "shape": {"float": {"min": 0.0, "max": 3.4028235e+38}},
+          "default": 1.6
+        },
+        {
+          "name": "animation",
+          "shape": {
+            "word": [
+              "none",
+              "eat",
+              "drink",
+              "block",
+              "bow",
+              "trident",
+              "crossbow",
+              "spyglass",
+              "toot_horn",
+              "brush",
+              "bundle",
+              "spear"
+            ]
+          },
+          "default": "eat"
+        },
+        {"name": "sound", "shape": {"optional": {"use": "sound_event"}}},
+        {"name": "has_consume_particles", "shape": "bool", "default": true},
+        {
+          "name": "on_consume_effects",
+          "shape": {"list": {"item": {"use": "consume_effect"}}},
+          "default": []
+        }
+      ]
+    },
+    "minecraft:use_remainder": "stack",
+    "minecraft:use_cooldown": {
+      "record": [
+        {
+          "name": "seconds",
+          "shape": {"float": {"min": 0.0, "min_exclusive": true, "max": 3.4028235e+38}}
+        },
+        {"name": "cooldown_group", "shape": {"optional": "name"}}
+      ]
+    },
+    "minecraft:damage_resistant": {
+      "record": [{"name": "types", "shape": {"entry_set": "damage_type"}}]
     },
     "minecraft:tool": {
       "record": [
@@ -188,6 +373,16 @@
         {"name": "can_destroy_blocks_in_creative", "shape": "bool", "default": true}
       ]
     },
+    "minecraft:weapon": {
+      "record": [
+        {"name": "item_damage_per_attack", "shape": {"int": {"min": 0}}, "default": 1},
+        {
+          "name": "disable_blocking_for_seconds",
+          "shape": {"float": {"min": 0.0, "max": 3.4028235e+38}},
+          "default": 0.0
+        }
+      ]
+    },
     "minecraft:attack_range": {
       "record": [
         {"name": "min_reach", "shape": {"float": {"min": 0.0, "max": 64.0}}, "default": 0.0},
@@ -206,6 +401,7 @@
         {"name": "mob_factor", "shape": {"float": {"min": 0.0, "max": 2.0}}, "default": 1.0}
       ]
     },
+    "minecraft:enchantable": {"record": [{"name": "value", "shape": {"int": {"min": 1}}}]},
     "minecraft:equippable": {
       "record": [
         {
@@ -226,7 +422,96 @@
         {"name": "shearing_sound", "shape": {"optional": {"use": "sound_event"}}}
       ]
     },
+    "minecraft:repairable": {"record": [{"name": "items", "shape": {"entry_set": "item"}}]},
+    "minecraft:glider": "unit",
+    "minecraft:tooltip_style": "name",
+    "minecraft:death_protection": {
+      "record": [
+        {
+          "name": "death_effects",
+          "shape": {"list": {"item": {"use": "consume_effect"}}},
+          "default": []
+        }
+      ]
+    },
+    "minecraft:blocks_attacks": {
+      "record": [
+        {
+          "name": "block_delay_seconds",
+          "shape": {"float": {"min": 0.0, "max": 3.4028235e+38}},
+          "default": 0.0
+        },
+        {
+          "name": "disable_cooldown_scale",
+          "shape": {"float": {"min": 0.0, "max": 3.4028235e+38}},
+          "default": 1.0
+        },
+        {
+          "name": "damage_reductions",
+          "shape": {
+            "list": {
+              "item": {
+                "record": [
+                  {
+                    "name": "horizontal_blocking_angle",
+                    "shape": {"float": {"min": 0.0, "min_exclusive": true, "max": 3.4028235e+38}},
+                    "default": 90.0
+                  },
+                  {"name": "type", "shape": {"optional": {"entry_set": "damage_type"}}},
+                  {"name": "base", "shape": {"float": "any"}},
+                  {"name": "factor", "shape": {"float": "any"}}
+                ]
+              }
+            }
+          },
+          "default": [{"horizontal_blocking_angle": 90.0, "base": 0.0, "factor": 1.0}]
+        },
+        {
+          "name": "item_damage",
+          "shape": {
+            "record": [
+              {"name": "threshold", "shape": {"float": {"min": 0.0, "max": 3.4028235e+38}}},
+              {"name": "base", "shape": {"float": "any"}},
+              {"name": "factor", "shape": {"float": "any"}}
+            ]
+          },
+          "default": {"threshold": 1.0, "base": 0.0, "factor": 1.0}
+        },
+        {"name": "bypassed_by", "shape": {"optional": {"entry_set": "damage_type"}}},
+        {"name": "block_sound", "shape": {"optional": {"use": "sound_event"}}},
+        {"name": "disabled_sound", "shape": {"optional": {"use": "sound_event"}}}
+      ]
+    },
+    "minecraft:piercing_weapon": {
+      "record": [
+        {"name": "deals_knockback", "shape": "bool", "default": true},
+        {"name": "dismounts", "shape": "bool", "default": false},
+        {"name": "sound", "shape": {"optional": {"use": "sound_event"}}},
+        {"name": "hit_sound", "shape": {"optional": {"use": "sound_event"}}}
+      ]
+    },
+    "minecraft:kinetic_weapon": {
+      "record": [
+        {"name": "contact_cooldown_ticks", "shape": {"int": {"min": 0}}, "default": 10},
+        {"name": "delay_ticks", "shape": {"int": {"min": 0}}, "default": 0},
+        {"name": "dismount_conditions", "shape": {"optional": {"use": "kinetic_condition"}}},
+        {"name": "knockback_conditions", "shape": {"optional": {"use": "kinetic_condition"}}},
+        {"name": "damage_conditions", "shape": {"optional": {"use": "kinetic_condition"}}},
+        {"name": "forward_movement", "shape": {"float": "any"}, "default": 0.0},
+        {"name": "damage_multiplier", "shape": {"float": "any"}, "default": 1.0},
+        {"name": "sound", "shape": {"optional": {"use": "sound_event"}}},
+        {"name": "hit_sound", "shape": {"optional": {"use": "sound_event"}}}
+      ]
+    },
+    "minecraft:attack_animation": {"use": "swing_animation"},
+    "minecraft:interact_animation": {"use": "swing_animation"},
+    "minecraft:additional_trade_cost": {"int": {"min": -2147483648, "max": 2147483647}},
+    "minecraft:block_transformer": {"entry": "block_transformer"},
+    "minecraft:villager_food": {
+      "record": [{"name": "nutrition", "shape": {"int": {"min": 1, "max": 2147483647}}}]
+    },
     "minecraft:stored_enchantments": {"use": "enchantment_levels"},
+    "minecraft:dye": {"use": "dye_color"},
     "minecraft:dyed_color": "fixed_int",
     "minecraft:map_id": {"int": {}},
     "minecraft:map_decorations": {
@@ -244,6 +529,7 @@
         }
       }
     },
+    "minecraft:map_post_processing": {"word": ["lock", "scale"]},
     "minecraft:charged_projectiles": {"list": {"item": "stack", "max": 1024}},
     "minecraft:bundle_contents": {"list": {"item": "stack"}},
     "minecraft:potion_contents": {
@@ -258,6 +544,7 @@
         {"name": "custom_name", "shape": {"optional": {"string": {}}}}
       ]
     },
+    "minecraft:potion_duration_scale": {"float": {"min": 0.0, "max": 3.4028235e+38}},
     "minecraft:suspicious_stew_effects": {
       "list": {
         "item": {
@@ -267,6 +554,37 @@
           ]
         }
       }
+    },
+    "minecraft:writable_book_content": {
+      "record": [
+        {
+          "name": "pages",
+          "shape": {"list": {"item": {"use": "filterable_string_1024"}, "max": 100}},
+          "default": []
+        }
+      ]
+    },
+    "minecraft:written_book_content": {
+      "record": [
+        {
+          "name": "title",
+          "shape": {
+            "record": [
+              {"name": "raw", "shape": {"string": {"max": 32}}},
+              {"name": "filtered", "shape": {"optional": {"string": {"max": 32}}}}
+            ]
+          },
+          "write": "always"
+        },
+        {"name": "author", "shape": {"string": {"max": 32767}}, "write": "always"},
+        {"name": "generation", "shape": {"int": {"min": 0, "max": 3}}, "default": 0},
+        {
+          "name": "pages",
+          "shape": {"list": {"item": {"use": "filterable_text"}, "max": 2147483647}},
+          "default": []
+        },
+        {"name": "resolved", "shape": "bool", "default": false}
+      ]
     },
     "minecraft:trim": {
       "record": [
@@ -301,6 +619,12 @@
         }
       ]
     },
+    "minecraft:debug_stick_state": {
+      "saved_nbt": {"map": {"key": {"entry": "block"}, "value": {"string": {"max": 32767}}}}
+    },
+    "minecraft:entity_data": {"typed_nbt": "entity_type"},
+    "minecraft:bucket_entity_data": "nbt",
+    "minecraft:block_entity_data": {"typed_nbt": "block_entity_type"},
     "minecraft:instrument": {
       "entry_or_inline": {
         "registry": "instrument",
@@ -318,7 +642,11 @@
         }
       }
     },
+    "minecraft:provides_trim_material": {"use": "trim_material"},
     "minecraft:ominous_bottle_amplifier": {"int": {"min": 0, "max": 4}},
+    "minecraft:jukebox_playable": {"entry_or_inline": {"registry": "jukebox_song", "inline": null}},
+    "minecraft:provides_banner_patterns": {"entry_set": "banner_pattern"},
+    "minecraft:recipes": {"saved_nbt": {"list": {"item": "name"}}},
     "minecraft:lodestone_tracker": {
       "record": [
         {
@@ -383,6 +711,7 @@
         ]
       }
     },
+    "minecraft:note_block_sound": "name",
     "minecraft:banner_patterns": {
       "list": {
         "item": {
@@ -406,6 +735,15 @@
         }
       }
     },
+    "minecraft:base_color": {"use": "dye_color"},
+    "minecraft:pot_decorations": {
+      "record": [
+        {"name": "back", "shape": {"optional": "stack"}},
+        {"name": "left", "shape": {"optional": "stack"}},
+        {"name": "right", "shape": {"optional": "stack"}},
+        {"name": "front", "shape": {"optional": "stack"}}
+      ]
+    },
     "minecraft:container": {"slots": {"max": 256}},
     "minecraft:block_state": {"map": {"key": {"string": {}}, "value": {"string": {}}}},
     "minecraft:bees": {
@@ -419,6 +757,31 @@
         }
       }
     },
+    "minecraft:sulfur_cube_content": "stack",
+    "minecraft:lock": {
+      "saved_nbt": {
+        "record": [
+          {"name": "items", "shape": {"optional": {"entry_set": "item"}}},
+          {"name": "count", "shape": {"optional": {"bounds": "int"}}},
+          {
+            "name": "components",
+            "shape": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+            "default": {}
+          },
+          {
+            "name": "predicates",
+            "shape": {
+              "keyed_map": {
+                "keys": ["data_component_type", "data_component_predicate_type"],
+                "value": "saved_nbt",
+                "max": 64
+              }
+            },
+            "default": {}
+          }
+        ]
+      }
+    },
     "minecraft:container_loot": {
       "saved_nbt": {
         "record": [
@@ -427,8 +790,88 @@
         ]
       }
     },
+    "minecraft:break_sound": {"use": "sound_event"},
+    "minecraft:compostable": {"record": [{"name": "layers", "shape": {"use": "resolvable_int"}}]},
+    "minecraft:cooking_fuel": {
+      "record": [
+        {"name": "burn_time", "shape": {"use": "resolvable_int"}},
+        {"name": "speed_multiplier", "shape": {"use": "resolvable_float"}}
+      ]
+    },
+    "minecraft:brewing_fuel": {
+      "record": [
+        {"name": "uses", "shape": {"use": "resolvable_int"}},
+        {"name": "speed_multiplier", "shape": {"use": "resolvable_float"}}
+      ]
+    },
+    "minecraft:mob_visibility": {
+      "record": [
+        {"name": "targeting_entity_types", "shape": {"entry_set": "entity_type"}},
+        {"name": "visibility", "shape": {"float": {"min": 0.0, "max": 10.0}}}
+      ]
+    },
+    "minecraft:villager/variant": {"entry": "villager_type"},
+    "minecraft:wolf/variant": {"entry": "wolf_variant"},
+    "minecraft:wolf/sound_variant": {"entry": "wolf_sound_variant"},
+    "minecraft:wolf/collar": {"use": "dye_color"},
+    "minecraft:fox/variant": {"word": ["red", "snow"]},
+    "minecraft:salmon/size": {"word": ["small", "medium", "large"]},
+    "minecraft:parrot/variant": {"word": ["red_blue", "blue", "green", "yellow_blue", "gray"]},
+    "minecraft:tropical_fish/pattern": {
+      "word": {
+        "kob": 0,
+        "sunstreak": 256,
+        "snooper": 512,
+        "dasher": 768,
+        "brinely": 1024,
+        "spotty": 1280,
+        "flopper": 1,
+        "stripey": 257,
+        "glitter": 513,
+        "blockfish": 769,
+        "betty": 1025,
+        "clayfish": 1281
+      }
+    },
+    "minecraft:tropical_fish/base_color": {"use": "dye_color"},
+    "minecraft:tropical_fish/pattern_color": {"use": "dye_color"},
+    "minecraft:mooshroom/variant": {"word": ["red", "brown"]},
+    "minecraft:rabbit/variant": {
+      "word": {
+        "brown": 0,
+        "white": 1,
+        "black": 2,
+        "white_splotched": 3,
+        "gold": 4,
+        "salt": 5,
+        "evil": 99
+      }
+    },
+    "minecraft:pig/variant": {"entry": "pig_variant"},
+    "minecraft:pig/sound_variant": {"entry": "pig_sound_variant"},
+    "minecraft:cow/variant": {"entry": "cow_variant"},
+    "minecraft:cow/sound_variant": {"entry": "cow_sound_variant"},
+    "minecraft:chicken/variant": {"entry": "chicken_variant"},
+    "minecraft:chicken/sound_variant": {"entry": "chicken_sound_variant"},
+    "minecraft:zombie_nautilus/variant": {"entry": "zombie_nautilus_variant"},
+    "minecraft:frog/variant": {"entry": "frog_variant"},
+    "minecraft:horse/variant": {
+      "word": ["white", "creamy", "chestnut", "brown", "black", "gray", "dark_brown"]
+    },
     "minecraft:painting/variant": {
       "entry_or_inline": {"registry": "painting_variant", "inline": null}
-    }
+    },
+    "minecraft:llama/variant": {"word": ["creamy", "white", "brown", "gray"]},
+    "minecraft:axolotl/variant": {"word": ["lucy", "wild", "gold", "cyan", "blue"]},
+    "minecraft:cat/variant": {"entry": "cat_variant"},
+    "minecraft:cat/sound_variant": {"entry": "cat_sound_variant"},
+    "minecraft:cat/collar": {"use": "dye_color"},
+    "minecraft:sheep/color": {"use": "dye_color"},
+    "minecraft:shulker/color": {"use": "dye_color"},
+    "minecraft:provides_pottery_pattern": {"entry": "decorated_pot_pattern"},
+    "minecraft:sign_text_front": {"use": "sign_text"},
+    "minecraft:sign_text_back": {"use": "sign_text"},
+    "minecraft:waxed": "unit",
+    "minecraft:cushion/color": {"use": "dye_color"}
   }
 }
