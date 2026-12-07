@@ -3482,10 +3482,13 @@ Steps:
 2. Give each wire form of the kind "decode" to the reader. Read the JSON of the result.
 3. Put the results into `docs/spec/fixtures/item-component-wire-reads.json`.
 
-Each case has an id one larger than the largest id of its list, or the id -1. The cases cover these
-lists: the rarity, the variants of llama, horse, parrot, mooshroom, fox, axolotl and rabbit, the
-salmon size, the tropical fish pattern, the dye colour, the swing type, the firework shape, the
-equipment slot, the operation, the slot group, the display type and the use animation.
+Each case has an id one larger than the largest id of its list, or the id -1. The horse list has
+one more case with the id 8. The cases cover these lists:
+
+- the rarity, the dye colour, the swing type and the use animation;
+- the variants of llama, horse, parrot, mooshroom, fox, axolotl and rabbit;
+- the salmon size and the tropical fish pattern;
+- the firework shape, the equipment slot, the operation, the slot group and the display type.
 
 Results:
 
