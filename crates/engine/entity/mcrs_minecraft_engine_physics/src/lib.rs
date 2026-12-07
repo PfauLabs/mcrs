@@ -18,7 +18,6 @@ mod mobs;
 mod physics_tables;
 mod swing_mob;
 
-pub use crowd_damage_type::CrowdDamageType;
 pub use entity_motion_plugin::EntityMotionPlugin;
 pub use entity_physics_plugin::EntityPhysicsPlugin;
 pub use entity_writes::EntityWrite;

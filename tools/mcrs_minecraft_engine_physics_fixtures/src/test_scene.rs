@@ -25,6 +25,7 @@ use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
 use mcrs_minecraft_engine_world::world::storage::view::WorldViewMut;
+use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, TileKey};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_motion_state::Body;
@@ -34,6 +35,7 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
+use mcrs_minecraft_protocol_game::entity::MobLooks;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_minecraft_volume::Denied;
@@ -44,9 +46,8 @@ use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
 use crate::floor::FLOOR;
-use mcrs_minecraft_engine_physics::CrowdDamageType;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
-use mcrs_minecraft_engine_physics::MobIndex;
+use mcrs_minecraft_engine_physics::Mob;
 use mcrs_minecraft_engine_physics::PhysicsTables;
 
 const MIN_Y: i32 = -2048;
@@ -193,12 +194,6 @@ impl TestScene {
         Ok(old_state)
     }
 
-    pub fn set_crowd_damage_type(&mut self, damage_type: Option<u32>) {
-        self.app
-            .world_mut()
-            .insert_resource(CrowdDamageType(damage_type));
-    }
-
     pub fn spawn(&mut self, id: EntityId, state: EntityState, motion: MotionRow) -> Entity {
         self.spawn_with_vitals(id, state, motion, Vitals::default())
     }
@@ -211,13 +206,23 @@ impl TestScene {
         vitals: Vitals,
     ) -> Entity {
         let world = self.app.world_mut();
-        let mut entity = world.spawn((MotionState(state), MotionKind(motion), MotionId(id)));
+        let kind = if state.living.is_some() {
+            &EntityTypeData::PIG
+        } else {
+            &EntityTypeData::ITEM
+        };
+        let mob = Mob {
+            kind,
+            uuid: state.key.as_u128(),
+            looks: MobLooks::default(),
+            custom_name: None,
+            tags: Vec::new(),
+        };
+        let mut entity = world.spawn((MotionState(state), MotionKind(motion), MotionId(id), mob));
         if state.living.is_some() {
             entity.insert((MobIntent::default(), vitals, HitRecord::default()));
         }
-        let entity = entity.id();
-        world.resource_mut::<MobIndex>().insert(state.key, entity);
-        entity
+        entity.id()
     }
 
     #[must_use]

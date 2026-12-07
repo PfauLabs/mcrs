@@ -1,3 +1,4 @@
+use core::mem;
 use std::collections::VecDeque;
 
 use bevy_ecs::message::MessageReader;
@@ -50,16 +51,19 @@ pub(crate) fn spawn_mob_entities(
     clock: Res<BirthClock>,
     registries: Option<Res<CurrentRegistries>>,
     mut ids: ResMut<CellEntityIds>,
-    mut index: ResMut<MobIndex>,
+    index: Res<MobIndex>,
     mut changes: ResMut<MobChanges>,
     mut waiting: ResMut<WaitingSpawns>,
 ) {
     let waiting = &mut waiting.0;
     let start = waiting.len();
     waiting.extend(requests.read().cloned());
-    if let Some(new) = waiting.make_contiguous().get_mut(start..) {
+    let queued = waiting.make_contiguous();
+    if let Some(new) = queued.get_mut(start..) {
         new.sort_by_key(|request| request.uuid);
     }
+    let kept = drop_repeated_uuids(queued, start);
+    waiting.truncate(kept);
     let registries = registries.as_deref().map(|registries| &**registries);
     while let Some(front) = waiting.front() {
         let key = EntityUuid::from_u128(front.uuid);
@@ -111,7 +115,6 @@ pub(crate) fn spawn_mob_entities(
                 mob,
             ))
             .id();
-        index.insert(key, entity);
         changes.spawned.push(Spawned {
             entity,
             id,
@@ -119,4 +122,29 @@ pub(crate) fn spawn_mob_entities(
             vitals,
         });
     }
+}
+
+fn drop_repeated_uuids(queued: &mut [MobSpawnRequest], start: usize) -> usize {
+    let mut kept = start;
+    for next in start..queued.len() {
+        let Some(uuid) = queued.get(next).map(|request| request.uuid) else {
+            break;
+        };
+        let earlier = queued.get(..kept).unwrap_or_default();
+        let repeated = earlier.last().is_some_and(|last| last.uuid == uuid)
+            || earlier
+                .get(..start)
+                .unwrap_or_default()
+                .iter()
+                .any(|request| request.uuid == uuid);
+        if repeated {
+            tracing::warn!(uuid, "a mob with this UUID exists; the spawn is refused");
+            continue;
+        }
+        if let Some([first, .., last]) = queued.get_mut(kept..=next) {
+            mem::swap(first, last);
+        }
+        kept += 1;
+    }
+    kept
 }

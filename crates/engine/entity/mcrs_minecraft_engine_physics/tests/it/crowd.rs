@@ -1,3 +1,5 @@
+use std::sync::LazyLock;
+
 use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
@@ -17,9 +19,12 @@ use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_physics_fixtures::FLOOR;
 use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_world::game_rules::GameRules;
+use mcrs_minecraft_entity_data_key::damage_type_keys;
+use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Rest;
+use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
@@ -28,6 +33,7 @@ use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Dimensions;
+use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::BlockPos;
 
 const PEN: i32 = 14;
@@ -144,7 +150,15 @@ fn a_dense_crowd_with_room_to_spread_comes_to_rest() {
     );
 }
 
-const CRAMMING: u32 = 7;
+static CRAMMING: LazyLock<u32> = LazyLock::new(|| {
+    test_registries()
+        .id_of(
+            DAMAGE_TYPE.location(),
+            damage_type_keys::CRAMMING.location(),
+        )
+        .map(u32::from)
+        .expect("the test registries hold the damage type `cramming`")
+});
 
 fn add_pig(scene: &mut TestScene, index: u32, position: DVec3, health: f32) -> Entity {
     let motion = MotionRow::living(Category::Walker, Dimensions::scalable(0.9, 0.9));
@@ -211,7 +225,9 @@ fn a_stack_at_one_point_spreads_once_one_body_moves() {
 
 fn crowd_in_hole(first: i32, last: i32, count: u32, health: f32, order: SpawnOrder) -> TestScene {
     let mut scene = scene();
-    scene.set_crowd_damage_type(Some(CRAMMING));
+    scene
+        .app
+        .insert_resource(CurrentRegistries::new(test_registries().clone()));
     for x in first - 1..=last + 1 {
         for z in -1..=1 {
             if z == 0 && (first..=last).contains(&x) {
@@ -273,7 +289,7 @@ fn strike_the_first_pig_outside_the_crowd(
         return;
     };
     pending.retain(|request| request.target != victim);
-    let hit = Hit::new(100.0, DamageSource::of(CRAMMING));
+    let hit = Hit::new(100.0, DamageSource::of(*CRAMMING));
     pending.push(DamageRequest::new(
         victim,
         hit,

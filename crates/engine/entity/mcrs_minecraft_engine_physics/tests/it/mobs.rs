@@ -14,6 +14,7 @@ use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_damage::PendingHits;
 use mcrs_minecraft_engine_entity_motion::MobIntent;
 use mcrs_minecraft_engine_entity_motion::MotionId;
+use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion::Movers;
 use mcrs_minecraft_engine_physics::Mob;
 use mcrs_minecraft_engine_physics::MobChanges;
@@ -272,6 +273,42 @@ fn a_spawn_request_makes_one_mob_per_uuid_and_a_death_despawns_it() {
         None,
         "a mob despawned from outside the pass frees its UUID too"
     );
+}
+
+#[test]
+fn a_request_that_waits_for_an_id_keeps_its_uuid_from_a_later_request() {
+    let mut scene = TestScene::new(1, 0, 0, 1);
+    let request = |uuid: u128, x: f64| MobSpawnRequest {
+        kind: &EntityTypeData::PIG,
+        position: DVec3::new(x, f64::from(FLOOR), 5.5),
+        uuid,
+        setup: SpawnSetup::None,
+        extras: MobExtras::default(),
+    };
+    for (uuid, x) in [(5, 5.5), (6, 7.5)] {
+        scene.app.world_mut().write_message(request(uuid, x));
+    }
+    scene.step();
+    for (uuid, x) in [(5, 9.5), (7, 12.5)] {
+        scene.app.world_mut().write_message(request(uuid, x));
+    }
+    scene.step();
+    let ids = EntityIdRange::starting_at(100).expect("the range fits");
+    scene
+        .app
+        .world_mut()
+        .resource_mut::<CellEntityIds>()
+        .add(ids);
+    scene.step();
+
+    let world = scene.app.world_mut();
+    let mut mobs = world.query::<(&Mob, &MotionState)>();
+    let mut spawned: Vec<(u128, f64)> = mobs
+        .iter(world)
+        .map(|(mob, state)| (mob.uuid, state.0.body.position.x))
+        .collect();
+    spawned.sort_by_key(|(uuid, _)| *uuid);
+    assert_eq!(spawned, [(5, 5.5), (6, 7.5), (7, 12.5)]);
 }
 
 #[test]

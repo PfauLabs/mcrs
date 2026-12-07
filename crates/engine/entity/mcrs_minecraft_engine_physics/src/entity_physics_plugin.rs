@@ -33,6 +33,7 @@ use crate::mob_changes::clear_mob_changes;
 use crate::mob_changes::has_mob_changes;
 use crate::mob_index::MobIndex;
 use crate::mob_index::forget_mob;
+use crate::mob_index::index_mob;
 use crate::mob_spawn::WaitingSpawns;
 use crate::mob_spawn::has_waiting_spawns;
 use crate::mob_spawn::spawn_mob_entities;
@@ -58,6 +59,7 @@ impl Plugin for EntityPhysicsPlugin {
         app.init_resource::<CrowdDamageType>();
         app.init_resource::<WaitingSpawns>();
         app.add_message::<MobSpawnRequest>();
+        app.add_observer(index_mob);
         app.add_observer(forget_mob);
         app.add_systems(
             FixedUpdate,
