@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_physics::MobExtras;
 use mcrs_minecraft_engine_physics::MobIndex;
 use mcrs_minecraft_engine_physics::MobSpawnRequest;
 use mcrs_minecraft_engine_physics::SpawnSetup;
-use mcrs_minecraft_engine_physics::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
 use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
 use mcrs_minecraft_entity::EntityTypeData;

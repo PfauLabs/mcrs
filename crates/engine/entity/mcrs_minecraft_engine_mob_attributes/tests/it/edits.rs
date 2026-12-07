@@ -4,7 +4,7 @@ use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_mob_attributes::MobAttributes;
-use mcrs_minecraft_engine_physics::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
 use mcrs_minecraft_entity_tick::Rest;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

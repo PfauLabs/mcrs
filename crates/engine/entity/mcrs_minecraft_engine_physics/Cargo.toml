@@ -33,13 +33,11 @@ mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_physics_fixtures = { workspace = true, optional = true }
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 rustc-hash.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
-mcrs_minecraft_simulation = { workspace = true, optional = true }
 mcrs_minecraft_swing.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
@@ -51,15 +49,13 @@ bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
 criterion = { workspace = true }
 mcrs_minecraft_collision_world.workspace = true
-mcrs_minecraft_engine_physics = { workspace = true, features = ["testing"] }
+mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_simulation.workspace = true
+mcrs_minecraft_physics_fixtures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-
-[features]
-testing = ["dep:mcrs_minecraft_simulation", "dep:mcrs_minecraft_physics_fixtures"]
 
 [[bench]]
 name = "entity_pass"

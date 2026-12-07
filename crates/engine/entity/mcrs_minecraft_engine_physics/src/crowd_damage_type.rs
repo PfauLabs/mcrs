@@ -6,7 +6,7 @@ use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Resource, Clone, Copy, Debug, Default)]
-pub(crate) struct CrowdDamageType(pub(crate) Option<u32>);
+pub struct CrowdDamageType(pub Option<u32>);
 
 pub(crate) fn find_crowd_damage_type(
     mut found: ResMut<CrowdDamageType>,

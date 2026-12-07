@@ -21,7 +21,6 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_entity_motion_replication::NetworkIds;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
-use mcrs_minecraft_engine_physics::FLOOR;
 use mcrs_minecraft_engine_physics::MobChanges;
 use mcrs_minecraft_engine_physics::MobExtras;
 use mcrs_minecraft_engine_physics::MobIndex;
@@ -29,8 +28,9 @@ use mcrs_minecraft_engine_physics::MobSpawnRequest;
 use mcrs_minecraft_engine_physics::MobSwing;
 use mcrs_minecraft_engine_physics::MobSwingSpec;
 use mcrs_minecraft_engine_physics::SpawnSetup;
-use mcrs_minecraft_engine_physics::TestScene;
 use mcrs_minecraft_engine_physics::swing_mob;
+use mcrs_minecraft_engine_physics_fixtures::FLOOR;
+use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
 use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;

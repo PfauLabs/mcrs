@@ -43,11 +43,11 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
-use crate::EntityPhysicsPlugin;
-use crate::PhysicsTables;
-use crate::crowd_damage_type::CrowdDamageType;
 use crate::floor::FLOOR;
-use crate::mob_index::MobIndex;
+use mcrs_minecraft_engine_physics::CrowdDamageType;
+use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
+use mcrs_minecraft_engine_physics::MobIndex;
+use mcrs_minecraft_engine_physics::PhysicsTables;
 
 const MIN_Y: i32 = -2048;
 const HEIGHT: u32 = 4096;

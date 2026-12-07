@@ -8,7 +8,7 @@ use std::hash::Hasher;
 
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPoolBuilder;
-use mcrs_minecraft_engine_physics::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::TestScene;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Rest;
 

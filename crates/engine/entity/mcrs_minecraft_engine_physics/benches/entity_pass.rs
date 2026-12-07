@@ -4,7 +4,7 @@ use bevy_tasks::available_parallelism;
 use criterion::Criterion;
 use criterion::criterion_group;
 use criterion::criterion_main;
-use mcrs_minecraft_engine_physics::TestScene;
+use mcrs_minecraft_engine_physics_fixtures::TestScene;
 
 const WARM_UP_TICKS: u32 = 100;
 

@@ -5,8 +5,6 @@ mod entity_motion_plugin;
 mod entity_physics_plugin;
 mod entity_writes;
 mod first_looks;
-#[cfg(feature = "testing")]
-mod floor;
 mod mob_body;
 mod mob_changes;
 mod mob_index;
@@ -19,15 +17,12 @@ mod mob_vitals;
 mod mobs;
 mod physics_tables;
 mod swing_mob;
-#[cfg(feature = "testing")]
-mod test_scene;
 
+pub use crowd_damage_type::CrowdDamageType;
 pub use entity_motion_plugin::EntityMotionPlugin;
 pub use entity_physics_plugin::EntityPhysicsPlugin;
 pub use entity_writes::EntityWrite;
 pub use entity_writes::EntityWrites;
-#[cfg(feature = "testing")]
-pub use floor::FLOOR;
 pub use mob_body::mob_body;
 pub use mob_changes::MobChanges;
 pub use mob_changes::Spawned;
@@ -44,5 +39,3 @@ pub use mobs::Mob;
 pub use physics_tables::PhysicsTables;
 pub use swing_mob::MobSwingSpec;
 pub use swing_mob::swing_mob;
-#[cfg(feature = "testing")]
-pub use test_scene::TestScene;

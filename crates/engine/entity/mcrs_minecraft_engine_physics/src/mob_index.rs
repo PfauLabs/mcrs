@@ -18,7 +18,7 @@ impl MobIndex {
         self.0.get(&uuid).copied()
     }
 
-    pub(crate) fn insert(&mut self, uuid: EntityUuid, entity: Entity) {
+    pub fn insert(&mut self, uuid: EntityUuid, entity: Entity) {
         self.0.insert(uuid, entity);
     }
 
