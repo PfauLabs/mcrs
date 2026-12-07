@@ -1,0 +1,171 @@
+{
+ "values": [
+  {
+   "kind": "max_stack_size",
+   "input": "16"
+  },
+  {
+   "kind": "max_damage",
+   "input": "2147483647"
+  },
+  {
+   "kind": "damage",
+   "input": "300"
+  },
+  {
+   "kind": "unbreakable",
+   "input": "{}"
+  },
+  {
+   "kind": "custom_name",
+   "input": "{\"text\":\"Name\",\"color\":\"red\",\"extra\":[{\"translate\":\"item.minecraft.stone\"}]}"
+  },
+  {
+   "kind": "item_name",
+   "input": "{\"translate\":\"item.minecraft.stone\"}"
+  },
+  {
+   "kind": "item_model",
+   "input": "\"minecraft:stone\""
+  },
+  {
+   "kind": "lore",
+   "input": "[\"a\",{\"text\":\"b\",\"italic\":false}]"
+  },
+  {
+   "kind": "rarity",
+   "input": "\"uncommon\""
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5}"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "input": "[{\"type\":\"minecraft:attack_damage\",\"id\":\"mcrs:a\",\"amount\":2.5,\"operation\":\"add_multiplied_base\",\"slot\":\"hand\",\"display\":{\"type\":\"override\",\"value\":\"x\"}},{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]"
+  },
+  {
+   "kind": "tooltip_display",
+   "input": "{\"hide_tooltip\":true,\"hidden_components\":[\"minecraft:lore\",\"minecraft:creative_slot_lock\"]}"
+  },
+  {
+   "kind": "repair_cost",
+   "input": "7"
+  },
+  {
+   "kind": "food",
+   "input": "{\"nutrition\":4,\"saturation\":1.8000001,\"can_always_eat\":true}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[{\"blocks\":\"#minecraft:mineable/pickaxe\",\"speed\":6.0,\"correct_for_drops\":true},{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"]},{\"blocks\":\"minecraft:dirt\",\"correct_for_drops\":false}],\"default_mining_speed\":2.0,\"damage_per_block\":2,\"can_destroy_blocks_in_creative\":false}"
+  },
+  {
+   "kind": "map_id",
+   "input": "-1"
+  },
+  {
+   "kind": "map_decorations",
+   "input": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0},\"b\":{\"type\":\"minecraft:banner_red\",\"x\":-1.5,\"z\":2.5,\"rotation\":359.5}}"
+  },
+  {
+   "kind": "profile",
+   "input": "{\"id\":[1,2,3,4],\"properties\":[{\"name\":\"textures\",\"value\":\"t\",\"signature\":\"s\"},{\"name\":\"x\",\"value\":\"1\"}],\"cape\":\"mcrs:cape\",\"model\":\"slim\"}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\":\"offhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}"
+  },
+  {
+   "kind": "dyed_color",
+   "input": "[1.0,0.5,0.0]"
+  },
+  {
+   "kind": "custom_model_data",
+   "input": "{\"floats\":[1,-0.5],\"flags\":[false,true],\"strings\":[\"\",\"a b\"],\"colors\":[[1.0,0.0,0.0],255]}"
+  },
+  {
+   "kind": "enchantment_glint_override",
+   "input": "false"
+  },
+  {
+   "kind": "block_state",
+   "input": "{\"facing\":\"north\",\"half\":\"top\"}"
+  },
+  {
+   "kind": "lodestone_tracker",
+   "input": "{\"target\":{\"dimension\":\"minecraft:overworld\",\"pos\":[1,-2,3]},\"tracked\":false}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\":{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"},\"pattern\":\"minecraft:coast\"}"
+  },
+  {
+   "kind": "potion_contents",
+   "input": "{\"potion\":\"minecraft:night_vision\",\"custom_color\":255,\"custom_effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":200,\"show_icon\":false},{\"id\":\"minecraft:poison\",\"show_particles\":false}],\"custom_name\":\"x\"}"
+  },
+  {
+   "kind": "custom_data",
+   "input": "\"{a:1b,b:[I;1,2],c:[1,2],d:{e:\\\"x\\\"},f:5L,g:[B;1b]}\""
+  },
+  {
+   "kind": "suspicious_stew_effects",
+   "input": "[{\"id\":\"minecraft:speed\"},{\"id\":\"minecraft:slowness\",\"duration\":200}]"
+  },
+  {
+   "kind": "ominous_bottle_amplifier",
+   "input": "3"
+  },
+  {
+   "kind": "instrument",
+   "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"durability_damage\":2,\"description\":\"Horn\"}"
+  },
+  {
+   "kind": "bundle_contents",
+   "input": "[\"minecraft:arrow\",{\"id\":\"minecraft:arrow\",\"count\":1,\"components\":{\"minecraft:max_stack_size\":64}}]"
+  },
+  {
+   "kind": "charged_projectiles",
+   "input": "[{\"id\":\"minecraft:firework_rocket\",\"components\":{\"minecraft:fireworks\":{\"flight_duration\":3,\"explosions\":[{\"shape\":\"creeper\",\"colors\":[255]}]}}}]"
+  },
+  {
+   "kind": "container",
+   "input": "[{\"slot\":5,\"item\":\"minecraft:stone\"},{\"slot\":2,\"item\":{\"id\":\"minecraft:apple\",\"count\":3,\"components\":{\"!minecraft:food\":{}}}}]"
+  },
+  {
+   "kind": "container_loot",
+   "input": "{\"loot_table\":\"minecraft:chests/simple_dungeon\",\"seed\":-1}"
+  },
+  {
+   "kind": "bees",
+   "input": "[{\"entity_data\":\"{id:\\\"bee\\\",HasNectar:1b}\",\"ticks_in_hive\":-1,\"min_ticks_in_hive\":2400}]"
+  },
+  {
+   "kind": "firework_explosion",
+   "input": "{\"shape\":\"star\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}"
+  },
+  {
+   "kind": "fireworks",
+   "input": "{\"flight_duration\":255,\"explosions\":[{\"shape\":\"burst\",\"colors\":[1]}]}"
+  },
+  {
+   "kind": "banner_patterns",
+   "input": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"},{\"pattern\":{\"asset_id\":\"mcrs:x\",\"translation_key\":\"block.mcrs.banner.x\"},\"color\":\"light_blue\"}]"
+  },
+  {
+   "kind": "stored_enchantments",
+   "input": "{\"sharpness\":255}"
+  },
+  {
+   "kind": "painting/variant",
+   "input": "\"minecraft:kebab\""
+  },
+  {
+   "kind": "attack_range",
+   "input": "{\"min_reach\":2.0,\"max_reach\":4.5,\"min_creative_reach\":2.0,\"max_creative_reach\":6.5,\"hitbox_margin\":0.125,\"mob_factor\":0.5}"
+  }
+ ],
+ "errors": [],
+ "decodes": [],
+ "decode_errors": []
+}
