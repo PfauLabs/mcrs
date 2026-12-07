@@ -1,4 +1,3 @@
-shallow-module mcrs_minecraft_gui_primitives
 wide-directory crates/app/mcrs_minecraft_client/src/
 wide-directory crates/app/mcrs_minecraft_client_gui/src/
 wide-directory crates/data/item/mcrs_minecraft_item/src/
