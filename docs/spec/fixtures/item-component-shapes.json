@@ -1,5 +1,14 @@
 {
   "nodes": {
+    "attribute_modifier_predicate": {
+      "record": [
+        {"name": "attribute", "shape": {"optional": {"entry_set": "attribute"}}},
+        {"name": "id", "shape": {"optional": "name"}},
+        {"name": "amount", "shape": {"bounds": "double"}, "default": {}},
+        {"name": "operation", "shape": {"optional": {"use": "operation"}}},
+        {"name": "slot", "shape": {"optional": {"use": "slot_group"}}}
+      ]
+    },
     "block_predicate": {
       "record": [
         {"name": "blocks", "shape": {"optional": {"entry_set": "block"}}},
@@ -12,6 +21,7 @@
                 "value": {
                   "choice": {
                     "tag": "bool",
+                    "saved": {"order": [1, 0]},
                     "cases": [
                       {
                         "record": [
@@ -38,7 +48,7 @@
           "shape": {
             "keyed_map": {
               "keys": ["data_component_type", "data_component_predicate_type"],
-              "value": "saved_nbt",
+              "value": "predicate",
               "max": 64
             }
           },
@@ -47,6 +57,132 @@
       ]
     },
     "block_predicates": {"list": {"item": {"use": "block_predicate"}, "min": 1, "single": "bare"}},
+    "collection_attribute_modifiers": {
+      "record": [
+        {"name": "contains", "shape": {"optional": {"list": {"item": {"use": "attribute_modifier_predicate"}}}}},
+        {
+          "name": "count",
+          "shape": {
+            "optional": {
+              "list": {
+                "item": {
+                  "record": [
+                    {"name": "test", "shape": {"use": "attribute_modifier_predicate"}},
+                    {"name": "count", "shape": {"bounds": "int"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {"name": "size", "shape": {"optional": {"bounds": "int"}}}
+      ]
+    },
+    "collection_firework_explosions": {
+      "record": [
+        {"name": "contains", "shape": {"optional": {"list": {"item": {"use": "firework_explosion_predicate"}}}}},
+        {
+          "name": "count",
+          "shape": {
+            "optional": {
+              "list": {
+                "item": {
+                  "record": [
+                    {"name": "test", "shape": {"use": "firework_explosion_predicate"}},
+                    {"name": "count", "shape": {"bounds": "int"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {"name": "size", "shape": {"optional": {"bounds": "int"}}}
+      ]
+    },
+    "collection_items": {
+      "record": [
+        {"name": "contains", "shape": {"optional": {"list": {"item": {"use": "item_predicate"}}}}},
+        {
+          "name": "count",
+          "shape": {
+            "optional": {
+              "list": {
+                "item": {
+                  "record": [
+                    {"name": "test", "shape": {"use": "item_predicate"}},
+                    {"name": "count", "shape": {"bounds": "int"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {"name": "size", "shape": {"optional": {"bounds": "int"}}}
+      ]
+    },
+    "collection_mob_effects": {
+      "record": [
+        {"name": "contains", "shape": {"optional": {"list": {"item": {"use": "mob_effects_predicate"}}}}},
+        {
+          "name": "count",
+          "shape": {
+            "optional": {
+              "list": {
+                "item": {
+                  "record": [
+                    {"name": "test", "shape": {"use": "mob_effects_predicate"}},
+                    {"name": "count", "shape": {"bounds": "int"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {"name": "size", "shape": {"optional": {"bounds": "int"}}}
+      ]
+    },
+    "collection_strings": {
+      "record": [
+        {"name": "contains", "shape": {"optional": {"list": {"item": {"string": {}}}}}},
+        {
+          "name": "count",
+          "shape": {
+            "optional": {
+              "list": {
+                "item": {
+                  "record": [
+                    {"name": "test", "shape": {"string": {}}},
+                    {"name": "count", "shape": {"bounds": "int"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {"name": "size", "shape": {"optional": {"bounds": "int"}}}
+      ]
+    },
+    "collection_texts": {
+      "record": [
+        {"name": "contains", "shape": {"optional": {"list": {"item": "text"}}}},
+        {
+          "name": "count",
+          "shape": {
+            "optional": {
+              "list": {
+                "item": {
+                  "record": [
+                    {"name": "test", "shape": "text"},
+                    {"name": "count", "shape": {"bounds": "int"}}
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {"name": "size", "shape": {"optional": {"bounds": "int"}}}
+      ]
+    },
     "consume_effect": {
       "choice": {
         "tag": {"key": "type", "entry": "consume_effect_type"},
@@ -99,8 +235,8 @@
         {"name": "duration", "shape": {"int": {}}, "default": 0},
         {"name": "ambient", "shape": "bool", "default": false},
         {"name": "show_particles", "shape": "bool", "default": true},
-        {"name": "show_icon", "shape": "bool", "default": true, "write": "always"},
-        {"name": "hidden_effect", "shape": {"optional": {"link": "effect_details"}}}
+        {"name": "show_icon", "shape": "bool", "default": {"field": "show_particles"}, "write": "always"},
+        {"name": "hidden_effect", "shape": {"optional": {"use": "effect_details"}}}
       ]
     },
     "effect_instance": {
@@ -110,8 +246,67 @@
         {"name": "duration", "shape": {"int": {}}, "default": 0},
         {"name": "ambient", "shape": "bool", "default": false},
         {"name": "show_particles", "shape": "bool", "default": true},
-        {"name": "show_icon", "shape": "bool", "default": true, "write": "always"},
-        {"name": "hidden_effect", "shape": {"optional": {"link": "effect_details"}}}
+        {"name": "show_icon", "shape": "bool", "default": {"field": "show_particles"}, "write": "always"},
+        {"name": "hidden_effect", "shape": {"optional": {"use": "effect_details"}}}
+      ]
+    },
+    "enchantment_predicate": {
+      "record": [
+        {"name": "enchantments", "shape": {"optional": {"entry_set": "enchantment"}}},
+        {"name": "levels", "shape": {"bounds": "int"}, "default": {}}
+      ]
+    },
+    "firework_explosion_predicate": {
+      "record": [
+        {"name": "shape", "shape": {"optional": {"use": "firework_shape"}}},
+        {"name": "has_twinkle", "shape": {"optional": "bool"}},
+        {"name": "has_trail", "shape": {"optional": "bool"}}
+      ]
+    },
+    "item_predicate": {
+      "record": [
+        {"name": "items", "shape": {"optional": {"entry_set": "item"}}},
+        {"name": "count", "shape": {"bounds": "int"}, "default": {}},
+        {
+          "name": "components",
+          "shape": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
+          "default": {}
+        },
+        {
+          "name": "predicates",
+          "shape": {
+            "keyed_map": {
+              "keys": ["data_component_type", "data_component_predicate_type"],
+              "value": "predicate",
+              "max": 64
+            }
+          },
+          "default": {}
+        }
+      ]
+    },
+    "mob_effects_predicate": {
+      "map": {
+        "key": {"entry": "mob_effect"},
+        "value": {
+          "record": [
+            {"name": "amplifier", "shape": {"bounds": "int"}, "default": {}},
+            {"name": "duration", "shape": {"bounds": "int"}, "default": {}},
+            {"name": "ambient", "shape": {"optional": "bool"}},
+            {"name": "visible", "shape": {"optional": "bool"}}
+          ]
+        }
+      }
+    },
+    "potion_effect_instance": {
+      "record": [
+        {"name": "id", "shape": {"entry": "mob_effect"}},
+        {"name": "amplifier", "shape": "byte", "default": 0},
+        {"name": "duration", "shape": {"int": {}}, "default": 0},
+        {"name": "ambient", "shape": "bool", "default": false},
+        {"name": "show_particles", "shape": "bool", "default": true},
+        {"name": "show_icon", "shape": "bool", "default": {"field": "show_particles"}, "write": "always"},
+        {"name": "hidden_effect", "shape": {"optional": {"use": "effect_details"}}, "held": "no"}
       ]
     },
     "enchantment_levels": {
@@ -131,16 +326,14 @@
     },
     "firework_explosion": {
       "record": [
-        {
-          "name": "shape",
-          "shape": {"word": ["small_ball", "large_ball", "star", "creeper", "burst"]}
-        },
+        {"name": "shape", "shape": {"use": "firework_shape"}},
         {"name": "colors", "shape": {"list": {"item": "fixed_int"}}, "default": []},
         {"name": "fade_colors", "shape": {"list": {"item": "fixed_int"}}, "default": []},
         {"name": "has_trail", "shape": "bool", "default": false},
         {"name": "has_twinkle", "shape": "bool", "default": false}
       ]
     },
+    "firework_shape": {"word": ["small_ball", "large_ball", "star", "creeper", "burst"]},
     "kinetic_condition": {
       "record": [
         {"name": "max_duration_ticks", "shape": {"int": {"min": 0}}},
@@ -148,15 +341,23 @@
         {"name": "min_relative_speed", "shape": {"float": "any"}, "default": 0.0}
       ]
     },
+    "operation": {"word": ["add_value", "add_multiplied_base", "add_multiplied_total"]},
+    "player_name": {"string": {"max": 16, "chars": [33, 126]}},
+    "properties": {"multimap": {"item": {"use": "property"}, "key": "name", "max": 16}},
     "property": {
       "record": [
         {"name": "name", "shape": {"string": {"max": 64}}},
         {"name": "value", "shape": {"string": {"max": 32767}}},
         {"name": "signature", "shape": {"optional": {"string": {"max": 1024}}}}
-      ]
+      ],
+      "bare": "value"
     },
-    "resolvable_float": {"choice": {"tag": "bool", "cases": ["name", {"float": "any"}]}},
-    "resolvable_int": {"choice": {"tag": "bool", "cases": ["name", "fixed_int"]}},
+    "resolvable_float": {
+      "choice": {"tag": "bool", "saved": {"order": [1, 0]}, "cases": ["name", {"float": "any"}]}
+    },
+    "resolvable_int": {
+      "choice": {"tag": "bool", "saved": {"order": [1, 0]}, "cases": ["name", "fixed_int"]}
+    },
     "sign_text": {
       "record": [
         {"name": "messages", "shape": {"repeat": {"item": "text", "count": 4}}, "write": "always"},
@@ -212,7 +413,64 @@
         }
       }
     },
-    "uuid": {"repeat": {"item": "fixed_int", "count": 4}}
+    "uuid": {"repeat": {"item": "fixed_int", "count": 4, "saved": "int_array"}}
+  },
+  "predicates": {
+    "minecraft:damage": {
+      "record": [
+        {"name": "durability", "shape": {"bounds": "int"}, "default": {}},
+        {"name": "damage", "shape": {"bounds": "int"}, "default": {}}
+      ]
+    },
+    "minecraft:enchantments": {"list": {"item": {"use": "enchantment_predicate"}}},
+    "minecraft:stored_enchantments": {"list": {"item": {"use": "enchantment_predicate"}}},
+    "minecraft:potion_contents": {
+      "record": [
+        {"name": "potions", "shape": {"optional": {"entry_set": "potion"}}},
+        {"name": "effects", "shape": {"optional": {"use": "collection_mob_effects"}}}
+      ]
+    },
+    "minecraft:custom_data": {"nbt": {"saved": "snbt"}},
+    "minecraft:container": {
+      "record": [{"name": "items", "shape": {"optional": {"use": "collection_items"}}}]
+    },
+    "minecraft:bundle_contents": {
+      "record": [{"name": "items", "shape": {"optional": {"use": "collection_items"}}}]
+    },
+    "minecraft:firework_explosion": {"use": "firework_explosion_predicate"},
+    "minecraft:fireworks": {
+      "record": [
+        {"name": "explosions", "shape": {"optional": {"use": "collection_firework_explosions"}}},
+        {"name": "flight_duration", "shape": {"bounds": "int"}, "default": {}}
+      ]
+    },
+    "minecraft:writable_book_content": {
+      "record": [{"name": "pages", "shape": {"optional": {"use": "collection_strings"}}}]
+    },
+    "minecraft:written_book_content": {
+      "record": [
+        {"name": "pages", "shape": {"optional": {"use": "collection_texts"}}},
+        {"name": "author", "shape": {"optional": {"string": {}}}},
+        {"name": "title", "shape": {"optional": {"string": {}}}},
+        {"name": "generation", "shape": {"bounds": "int"}, "default": {}},
+        {"name": "resolved", "shape": {"optional": "bool"}}
+      ]
+    },
+    "minecraft:attribute_modifiers": {
+      "record": [
+        {"name": "modifiers", "shape": {"optional": {"use": "collection_attribute_modifiers"}}}
+      ]
+    },
+    "minecraft:trim": {
+      "record": [
+        {"name": "material", "shape": {"optional": {"entry_set": "trim_material"}}},
+        {"name": "pattern", "shape": {"optional": {"entry_set": "trim_pattern"}}}
+      ]
+    },
+    "minecraft:jukebox_playable": {
+      "record": [{"name": "song", "shape": {"optional": {"entry_set": "jukebox_song"}}}]
+    },
+    "minecraft:villager/variant": {"entry_set": "villager_type"}
   },
   "types": {
     "minecraft:custom_data": "nbt",
@@ -244,10 +502,7 @@
             {"name": "type", "shape": {"entry": "attribute"}},
             {"name": "id", "shape": "name"},
             {"name": "amount", "shape": "double"},
-            {
-              "name": "operation",
-              "shape": {"word": ["add_value", "add_multiplied_base", "add_multiplied_total"]}
-            },
+            {"name": "operation", "shape": {"use": "operation"}},
             {"name": "slot", "shape": {"use": "slot_group"}, "default": "any"},
             {
               "name": "display",
@@ -272,7 +527,7 @@
         {"name": "floats", "shape": {"list": {"item": {"float": "any"}}}, "default": []},
         {"name": "flags", "shape": {"list": {"item": "bool"}}, "default": []},
         {"name": "strings", "shape": {"list": {"item": {"string": {}}}}, "default": []},
-        {"name": "colors", "shape": {"list": {"item": "fixed_int"}}, "default": []}
+        {"name": "colors", "shape": {"list": {"item": {"fixed_int": "colour"}}}, "default": []}
       ]
     },
     "minecraft:tooltip_display": {
@@ -512,7 +767,7 @@
     },
     "minecraft:stored_enchantments": {"use": "enchantment_levels"},
     "minecraft:dye": {"use": "dye_color"},
-    "minecraft:dyed_color": "fixed_int",
+    "minecraft:dyed_color": {"fixed_int": "colour"},
     "minecraft:map_id": {"int": {}},
     "minecraft:map_decorations": {
       "saved_nbt": {
@@ -538,11 +793,12 @@
         {"name": "custom_color", "shape": {"optional": "fixed_int"}},
         {
           "name": "custom_effects",
-          "shape": {"list": {"item": {"use": "effect_instance"}}},
+          "shape": {"list": {"item": {"use": "potion_effect_instance"}}},
           "default": []
         },
         {"name": "custom_name", "shape": {"optional": {"string": {}}}}
-      ]
+      ],
+      "bare": "potion"
     },
     "minecraft:potion_duration_scale": {"float": {"min": 0.0, "max": 3.4028235e+38}},
     "minecraft:suspicious_stew_effects": {
@@ -644,7 +900,23 @@
     },
     "minecraft:provides_trim_material": {"use": "trim_material"},
     "minecraft:ominous_bottle_amplifier": {"int": {"min": 0, "max": 4}},
-    "minecraft:jukebox_playable": {"entry_or_inline": {"registry": "jukebox_song", "inline": null}},
+    "minecraft:jukebox_playable": {
+      "entry_or_inline": {
+        "registry": "jukebox_song",
+        "inline": {
+          "record": [
+            {"name": "sound_event", "shape": {"use": "sound_event"}},
+            {"name": "description", "shape": "text"},
+            {
+              "name": "length_in_seconds",
+              "shape": {"float": {"min": 0.0, "min_exclusive": true, "max": 3.4028235e+38}}
+            },
+            {"name": "comparator_output", "shape": {"int": {"min": 0, "max": 15}}}
+          ]
+        },
+        "saved": "wire_only"
+      }
+    },
     "minecraft:provides_banner_patterns": {"entry_set": "banner_pattern"},
     "minecraft:recipes": {"saved_nbt": {"list": {"item": "name"}}},
     "minecraft:lodestone_tracker": {
@@ -677,31 +949,25 @@
     "minecraft:profile": {
       "choice": {
         "tag": "bool",
+        "saved": {"order": [1, 0]},
         "cases": [
           {
             "record": [
-              {"name": "name", "shape": {"optional": {"string": {"max": 16}}}},
+              {"name": "name", "shape": {"optional": {"use": "player_name"}}},
               {"name": "id", "shape": {"optional": {"use": "uuid"}}},
-              {
-                "name": "properties",
-                "shape": {"list": {"item": {"use": "property"}, "max": 16}},
-                "default": []
-              },
+              {"name": "properties", "shape": {"use": "properties"}, "default": []},
               {"name": "texture", "shape": {"optional": "name"}},
               {"name": "cape", "shape": {"optional": "name"}},
               {"name": "elytra", "shape": {"optional": "name"}},
               {"name": "model", "shape": {"optional": {"word": ["wide", "slim"]}}}
-            ]
+            ],
+            "bare": "name"
           },
           {
             "record": [
               {"name": "id", "shape": {"use": "uuid"}},
-              {"name": "name", "shape": {"string": {"max": 16}}},
-              {
-                "name": "properties",
-                "shape": {"list": {"item": {"use": "property"}, "max": 16}},
-                "default": []
-              },
+              {"name": "name", "shape": {"use": "player_name"}},
+              {"name": "properties", "shape": {"use": "properties"}, "default": []},
               {"name": "texture", "shape": {"optional": "name"}},
               {"name": "cape", "shape": {"optional": "name"}},
               {"name": "elytra", "shape": {"optional": "name"}},
@@ -758,30 +1024,7 @@
       }
     },
     "minecraft:sulfur_cube_content": "stack",
-    "minecraft:lock": {
-      "saved_nbt": {
-        "record": [
-          {"name": "items", "shape": {"optional": {"entry_set": "item"}}},
-          {"name": "count", "shape": {"optional": {"bounds": "int"}}},
-          {
-            "name": "components",
-            "shape": {"keyed_map": {"keys": ["data_component_type"], "value": "own"}},
-            "default": {}
-          },
-          {
-            "name": "predicates",
-            "shape": {
-              "keyed_map": {
-                "keys": ["data_component_type", "data_component_predicate_type"],
-                "value": "saved_nbt",
-                "max": 64
-              }
-            },
-            "default": {}
-          }
-        ]
-      }
-    },
+    "minecraft:lock": {"saved_nbt": {"use": "item_predicate"}},
     "minecraft:container_loot": {
       "saved_nbt": {
         "record": [

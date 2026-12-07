@@ -1,849 +1,1314 @@
 {
   "samples": {
-    "minecraft:custom_data": {
-      "input": "\"{a:1b,b:[I;1,2],c:[1,2],d:{e:\\\"x\\\"},f:5L,g:[B;1b]}\"",
-      "json": "{\"a\":1,\"b\":[1,2],\"c\":[1,2],\"d\":{\"e\":\"x\"},\"f\":5,\"g\":[1]}",
-      "nbt": "0a01000161010b00016200000002000000010000000209000163030000000200000001000000020a000164080001650001780004000166000000000000000507000167000000010100",
-      "hash": 823425453,
-      "wire": "0a01000161010b00016200000002000000010000000209000163030000000200000001000000020a000164080001650001780004000166000000000000000507000167000000010100"
-    },
-    "minecraft:max_stack_size": {
-      "input": "16",
-      "json": "16",
-      "nbt": "0300000010",
-      "hash": 1769065625,
-      "wire": "10"
-    },
-    "minecraft:max_damage": {
-      "input": "2147483647",
-      "json": "2147483647",
-      "nbt": "037fffffff",
-      "hash": -1250168092,
-      "wire": "ffffffff07"
-    },
-    "minecraft:damage": {
-      "input": "300",
-      "json": "300",
-      "nbt": "030000012c",
-      "hash": 2132257092,
-      "wire": "ac02"
-    },
-    "minecraft:unbreakable": {
-      "input": "{}",
-      "json": "{}",
-      "nbt": "0a00",
-      "hash": -982207288,
-      "wire": ""
-    },
-    "minecraft:use_effects": {
-      "input": "{\"can_sprint\":true,\"interact_vibrations\":false,\"speed_multiplier\":0.5}",
-      "json": "{\"can_sprint\":true,\"interact_vibrations\":false,\"speed_multiplier\":0.5}",
-      "nbt": "0a010013696e7465726163745f766962726174696f6e730005001073706565645f6d756c7469706c6965723f00000001000a63616e5f737072696e740100",
-      "hash": 1668803792,
-      "wire": "01003f000000"
-    },
-    "minecraft:custom_name": {
-      "input": "{\"text\":\"Name\",\"color\":\"red\",\"extra\":[{\"translate\":\"item.minecraft.stone\"}]}",
-      "json": "{\"text\":\"Name\",\"extra\":[{\"translate\":\"item.minecraft.stone\"}],\"color\":\"red\"}",
-      "nbt": "0a080005636f6c6f72000372656409000565787472610a000000010800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e65000800047465787400044e616d6500",
-      "hash": -129082791,
-      "wire": "0a080005636f6c6f72000372656409000565787472610a000000010800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e65000800047465787400044e616d6500"
-    },
-    "minecraft:minimum_attack_charge": {
-      "input": "0.25",
-      "json": "0.25",
-      "nbt": "053e800000",
-      "hash": -1754288493,
-      "wire": "3e800000"
-    },
-    "minecraft:damage_type": {
-      "input": "\"lava\"",
-      "json": "\"minecraft:lava\"",
-      "nbt": "08000e6d696e6563726166743a6c617661",
-      "hash": 1312494734,
-      "wire": "18"
-    },
-    "minecraft:item_name": {
-      "input": "{\"translate\":\"item.minecraft.stone\"}",
-      "json": "{\"translate\":\"item.minecraft.stone\"}",
-      "nbt": "0a0800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e6500",
-      "hash": 1287035347,
-      "wire": "0a0800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e6500"
-    },
-    "minecraft:item_model": {
-      "input": "\"minecraft:stone\"",
-      "json": "\"minecraft:stone\"",
-      "nbt": "08000f6d696e6563726166743a73746f6e65",
-      "hash": 1992329975,
-      "wire": "0f6d696e6563726166743a73746f6e65"
-    },
-    "minecraft:lore": {
-      "input": "[\"a\",{\"text\":\"b\",\"italic\":false}]",
-      "json": "[\"a\",{\"text\":\"b\",\"italic\":false}]",
-      "nbt": "090a0000000208000000016100080004746578740001620100066974616c69630000",
-      "hash": 1818469919,
-      "wire": "02080001610a080004746578740001620100066974616c69630000"
-    },
-    "minecraft:rarity": {
-      "input": "\"uncommon\"",
-      "json": "\"uncommon\"",
-      "nbt": "080008756e636f6d6d6f6e",
-      "hash": -1278428462,
-      "wire": "01"
-    },
-    "minecraft:enchantments": {
-      "input": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5}",
-      "json": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5}",
-      "nbt": "0a0300136d696e6563726166743a73686172706e657373000000050300146d696e6563726166743a756e627265616b696e670000000300",
-      "hash": 1231404551,
-      "wire": "0228032105"
-    },
-    "minecraft:can_place_on": {
-      "input": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":{\"b\":2}}]",
-      "json": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"minecraft:custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":\"{b:2b}\"}]",
-      "nbt": "090a000000020800036e6274000f7b613a31622c6e616d653a2278227d0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100300106d696e6563726166743a64616d616765000000070a00156d696e6563726166743a637573746f6d5f6461746103000178000186a00800046e616d6500046d63727300000a000a707265646963617465730a00106d696e6563726166743a64616d616765000a00156d696e6563726166743a637573746f6d5f6e616d65000800156d696e6563726166743a637573746f6d5f6461746100057b783a317d08001a6d696e6563726166743a76696c6c616765722f76617269616e7400106d696e6563726166743a706c61696e7300090006626c6f636b730800000002000f6d696e6563726166743a73746f6e65000e6d696e6563726166743a646972740a000573746174650a00036167650800036d696e0001310800036d61780001330000000800036e627400067b623a32627d00",
-      "hash": 1423720923,
-      "wire": "020103010901010361676500010131010133010a01000161010800046e616d6500017800030110000a03000178000186a00800046e616d6500046d6372730003070401000a0000060a0001040800057b783a317d010e0800106d696e6563726166743a706c61696e730000010a0100016202000000"
-    },
-    "minecraft:can_break": {
-      "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"axis\":\"y\",\"lit\":{}}}",
-      "json": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"lit\":{},\"axis\":\"y\"}}",
-      "nbt": "0a080006626c6f636b73000f236d696e6563726166743a6c6f67730a000573746174650a00036c697400080004617869730001790000",
-      "hash": 1105267054,
-      "wire": "0101000e6d696e6563726166743a6c6f677301020461786973010179036c6974000000000000"
-    },
-    "minecraft:attribute_modifiers": {
-      "input": "[{\"type\":\"minecraft:attack_damage\",\"id\":\"mcrs:a\",\"amount\":2.5,\"operation\":\"add_multiplied_base\",\"slot\":\"hand\",\"display\":{\"type\":\"override\",\"value\":\"x\"}},{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]",
-      "json": "[{\"type\":\"minecraft:attack_damage\",\"id\":\"mcrs:a\",\"amount\":2.5,\"operation\":\"add_multiplied_base\",\"slot\":\"hand\",\"display\":{\"value\":\"x\",\"type\":\"override\"}},{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]",
-      "nbt": "090a00000002060006616d6f756e7440040000000000000a0007646973706c61790800047479706500086f7665727269646508000576616c756500017800080002696400066d6372733a61080004736c6f74000468616e640800047479706500176d696e6563726166743a61747461636b5f64616d6167650800096f7065726174696f6e00136164645f6d756c7469706c6965645f6261736500060006616d6f756e743ff00000000000000a0007646973706c617908000474797065000668696464656e00080002696400066d6372733a6208000474797065000f6d696e6563726166743a61726d6f720800096f7065726174696f6e00096164645f76616c756500",
-      "hash": 2129162739,
-      "wire": "0203066d6372733a6140040000000000000103020800017801066d6372733a623ff0000000000000000001"
-    },
-    "minecraft:custom_model_data": {
-      "input": "{\"floats\":[1,-0.5],\"flags\":[false,true],\"strings\":[\"\",\"a b\"],\"colors\":[[1.0,0.0,0.0],255]}",
-      "json": "{\"floats\":[1.0,-0.5],\"flags\":[false,true],\"strings\":[\"\",\"a b\"],\"colors\":[-65536,255]}",
-      "nbt": "0a090006666c6f61747305000000023f800000bf000000090007737472696e6773080000000200000003612062090005666c61677301000000020001090006636f6c6f72730300000002ffff0000000000ff00",
-      "hash": 1487800240,
-      "wire": "023f800000bf00000002000102000361206202ffff0000000000ff"
-    },
-    "minecraft:tooltip_display": {
-      "input": "{\"hide_tooltip\":true,\"hidden_components\":[\"minecraft:lore\",\"minecraft:creative_slot_lock\"]}",
-      "json": "{\"hide_tooltip\":true,\"hidden_components\":[\"minecraft:lore\",\"minecraft:creative_slot_lock\"]}",
-      "nbt": "0a01000c686964655f746f6f6c7469700109001168696464656e5f636f6d706f6e656e74730800000002000e6d696e6563726166743a6c6f7265001c6d696e6563726166743a63726561746976655f736c6f745f6c6f636b00",
-      "hash": 242760463,
-      "wire": "01020b14"
-    },
-    "minecraft:repair_cost": {
-      "input": "7",
-      "json": "7",
-      "nbt": "0300000007",
-      "hash": -1726626450,
-      "wire": "07"
-    },
-    "minecraft:creative_slot_lock": {
-      "value": "instance",
-      "wire": ""
-    },
-    "minecraft:enchantment_glint_override": {
-      "input": "false",
-      "json": "false",
-      "nbt": "0100",
-      "hash": 828198337,
-      "wire": "00"
-    },
-    "minecraft:intangible_projectile": {
-      "input": "{}",
-      "json": "{}",
-      "nbt": "0a00",
-      "hash": -982207288,
-      "wire": "0a00"
-    },
-    "minecraft:food": {
-      "input": "{\"nutrition\":4,\"saturation\":1.8000001,\"can_always_eat\":true}",
-      "json": "{\"nutrition\":4,\"saturation\":1.8000001,\"can_always_eat\":true}",
-      "nbt": "0a05000a73617475726174696f6e3fe666670300096e7574726974696f6e0000000401000e63616e5f616c776179735f6561740100",
-      "hash": 1467924712,
-      "wire": "043fe6666701"
-    },
-    "minecraft:consumable": {
-      "input": "{\"consume_seconds\":2.5,\"animation\":\"drink\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"hidden_effect\":{\"duration\":5,\"hidden_effect\":{\"amplifier\":2}}}],\"probability\":0.5},{\"type\":\"minecraft:remove_effects\",\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"]},{\"type\":\"minecraft:remove_effects\",\"effects\":\"minecraft:poison\"},{\"type\":\"clear_all_effects\"},{\"type\":\"minecraft:teleport_randomly\",\"diameter\":8.0,\"directional_particles\":false},{\"type\":\"minecraft:play_sound\",\"sound\":\"minecraft:entity.item.break\"}]}",
-      "json": "{\"consume_seconds\":2.5,\"animation\":\"drink\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100,\"show_icon\":true},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"show_icon\":false,\"hidden_effect\":{\"duration\":5,\"show_icon\":true,\"hidden_effect\":{\"amplifier\":2,\"show_icon\":true}}}],\"probability\":0.5,\"type\":\"minecraft:apply_effects\"},{\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"],\"type\":\"minecraft:remove_effects\"},{\"effects\":\"minecraft:poison\",\"type\":\"minecraft:remove_effects\"},{\"type\":\"minecraft:clear_all_effects\"},{\"diameter\":8.0,\"directional_particles\":false,\"type\":\"minecraft:teleport_randomly\"},{\"sound\":\"minecraft:entity.item.break\",\"type\":\"minecraft:play_sound\"}]}",
-      "nbt": "0a0900126f6e5f636f6e73756d655f656666656374730a00000006090007656666656374730a000000020300086475726174696f6e0000006401000973686f775f69636f6e01010009616d706c6966696572010800026964000f6d696e6563726166743a7370656564000300086475726174696f6e0000001401000973686f775f69636f6e000a000d68696464656e5f6566666563740300086475726174696f6e0000000501000973686f775f69636f6e010a000d68696464656e5f65666665637401000973686f775f69636f6e01010009616d706c6966696572020000010007616d6269656e7401080002696400126d696e6563726166743a736c6f776e65737301000e73686f775f7061727469636c6573000005000b70726f626162696c6974793f0000000800047479706500176d696e6563726166743a6170706c795f6566666563747300090007656666656374730800000002000f6d696e6563726166743a737065656400126d696e6563726166743a736c6f776e6573730800047479706500186d696e6563726166743a72656d6f76655f65666665637473000800076566666563747300106d696e6563726166743a706f69736f6e0800047479706500186d696e6563726166743a72656d6f76655f656666656374730008000474797065001b6d696e6563726166743a636c6561725f616c6c5f6566666563747300010015646972656374696f6e616c5f7061727469636c6573000500086469616d657465724100000008000474797065001b6d696e6563726166743a74656c65706f72745f72616e646f6d6c7900080005736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b0800047479706500146d696e6563726166743a706c61795f736f756e64000a0005736f756e64080008736f756e645f696400086d6372733a73697005000572616e6765410000000005000f636f6e73756d655f7365636f6e6473402000000100156861735f636f6e73756d655f7061727469636c657300080009616e696d6174696f6e00056472696e6b00",
-      "hash": -1363481455,
-      "wire": "40200000020100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05"
-    },
-    "minecraft:use_remainder": {
-      "input": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}",
-      "json": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}",
-      "nbt": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100300106d696e6563726166743a64616d616765000000070a00156d696e6563726166743a756e627265616b61626c65000800156d696e6563726166743a637573746f6d5f6e616d6500056e616d65640a0016216d696e6563726166743a7265706169725f636f73740000030005636f756e7400000003080002696400176d696e6563726166743a6469616d6f6e645f73776f726400",
-      "hash": -1619506781,
-      "wire": "b10803040101100307060800056e616d65640413"
-    },
-    "minecraft:use_cooldown": {
-      "input": "{\"seconds\":2.5,\"cooldown_group\":\"mcrs:shared\"}",
-      "json": "{\"seconds\":2.5,\"cooldown_group\":\"mcrs:shared\"}",
-      "nbt": "0a0500077365636f6e64734020000008000e636f6f6c646f776e5f67726f7570000b6d6372733a73686172656400",
-      "hash": -2072528149,
-      "wire": "40200000010b6d6372733a736861726564"
-    },
-    "minecraft:damage_resistant": {
-      "input": "{\"types\":[\"minecraft:in_fire\",\"minecraft:lava\"]}",
-      "json": "{\"types\":[\"minecraft:in_fire\",\"minecraft:lava\"]}",
-      "nbt": "0a0900057479706573080000000200116d696e6563726166743a696e5f66697265000e6d696e6563726166743a6c61766100",
-      "hash": -1151359168,
-      "wire": "031518"
-    },
-    "minecraft:tool": {
-      "input": "{\"rules\":[{\"blocks\":\"#minecraft:mineable/pickaxe\",\"speed\":6.0,\"correct_for_drops\":true},{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"]},{\"blocks\":\"minecraft:dirt\",\"correct_for_drops\":false}],\"default_mining_speed\":2.0,\"damage_per_block\":2,\"can_destroy_blocks_in_creative\":false}",
-      "json": "{\"rules\":[{\"blocks\":\"#minecraft:mineable/pickaxe\",\"speed\":6.0,\"correct_for_drops\":true},{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"]},{\"blocks\":\"minecraft:dirt\",\"correct_for_drops\":false}],\"default_mining_speed\":2.0,\"damage_per_block\":2,\"can_destroy_blocks_in_creative\":false}",
-      "nbt": "0a03001064616d6167655f7065725f626c6f636b0000000205001464656661756c745f6d696e696e675f73706565644000000001001e63616e5f64657374726f795f626c6f636b735f696e5f63726561746976650009000572756c65730a00000003080006626c6f636b73001b236d696e6563726166743a6d696e6561626c652f7069636b617865010011636f72726563745f666f725f64726f707301050005737065656440c0000000090006626c6f636b730800000002000f6d696e6563726166743a73746f6e65000e6d696e6563726166743a6469727400080006626c6f636b73000e6d696e6563726166743a64697274010011636f72726563745f666f725f64726f7073000000",
-      "hash": 1884551689,
-      "wire": "03001a6d696e6563726166743a6d696e6561626c652f7069636b6178650140c00000010103010900000209000100400000000200"
-    },
-    "minecraft:weapon": {
-      "input": "{\"item_damage_per_attack\":3,\"disable_blocking_for_seconds\":5.0}",
-      "json": "{\"item_damage_per_attack\":3,\"disable_blocking_for_seconds\":5.0}",
-      "nbt": "0a0300166974656d5f64616d6167655f7065725f61747461636b0000000305001c64697361626c655f626c6f636b696e675f666f725f7365636f6e647340a0000000",
-      "hash": 647617357,
-      "wire": "0340a00000"
-    },
-    "minecraft:attack_range": {
-      "input": "{\"min_reach\":2.0,\"max_reach\":4.5,\"min_creative_reach\":2.0,\"max_creative_reach\":6.5,\"hitbox_margin\":0.125,\"mob_factor\":0.5}",
-      "json": "{\"min_reach\":2.0,\"max_reach\":4.5,\"min_creative_reach\":2.0,\"max_creative_reach\":6.5,\"hitbox_margin\":0.125,\"mob_factor\":0.5}",
-      "nbt": "0a0500126d61785f63726561746976655f726561636840d0000005000a6d6f625f666163746f723f0000000500096d696e5f7265616368400000000500126d696e5f63726561746976655f7265616368400000000500096d61785f72656163684090000005000d686974626f785f6d617267696e3e00000000",
-      "hash": -957880261,
-      "wire": "40000000409000004000000040d000003e0000003f000000"
-    },
-    "minecraft:enchantable": {
-      "input": "{\"value\":15}",
-      "json": "{\"value\":15}",
-      "nbt": "0a03000576616c75650000000f00",
-      "hash": -199463215,
-      "wire": "0f"
-    },
-    "minecraft:equippable": {
-      "input": "{\"slot\":\"offhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}",
-      "json": "{\"slot\":\"offhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}",
-      "nbt": "0a01000b64697370656e7361626c650001001165717569705f6f6e5f696e746572616374010a000b65717569705f736f756e64080008736f756e645f696400096d6372733a736e697005000572616e67654060000000090010616c6c6f7765645f656e746974696573080000000200106d696e6563726166743a7a6f6d626965000d6d696e6563726166743a70696708000e7368656172696e675f736f756e64001f6d696e6563726166743a6974656d2e61726d6f722e65717569705f69726f6e080004736c6f7400076f666668616e6408000861737365745f696400066d6372733a6100",
-      "hash": 2118928971,
-      "wire": "050100096d6372733a736e6970014060000001066d6372733a610001039c016700010101000135"
-    },
-    "minecraft:repairable": {
-      "input": "{\"items\":\"#minecraft:planks\"}",
-      "json": "{\"items\":\"#minecraft:planks\"}",
-      "nbt": "0a0800056974656d730011236d696e6563726166743a706c616e6b7300",
-      "hash": -1036843399,
-      "wire": "00106d696e6563726166743a706c616e6b73"
-    },
-    "minecraft:glider": {
-      "input": "{}",
-      "json": "{}",
-      "nbt": "0a00",
-      "hash": -982207288,
-      "wire": ""
-    },
-    "minecraft:tooltip_style": {
-      "input": "\"custom:style\"",
-      "json": "\"custom:style\"",
-      "nbt": "08000c637573746f6d3a7374796c65",
-      "hash": -1300375334,
-      "wire": "0c637573746f6d3a7374796c65"
-    },
-    "minecraft:death_protection": {
-      "input": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"},{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:regeneration\",\"amplifier\":1,\"duration\":900},{\"id\":\"minecraft:fire_resistance\",\"duration\":800}]}]}",
-      "json": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"},{\"effects\":[{\"id\":\"minecraft:regeneration\",\"amplifier\":1,\"duration\":900,\"show_icon\":true},{\"id\":\"minecraft:fire_resistance\",\"duration\":800,\"show_icon\":true}],\"type\":\"minecraft:apply_effects\"}]}",
-      "nbt": "0a09000d64656174685f656666656374730a0000000208000474797065001b6d696e6563726166743a636c6561725f616c6c5f6566666563747300090007656666656374730a000000020300086475726174696f6e0000038401000973686f775f69636f6e01010009616d706c696669657201080002696400166d696e6563726166743a726567656e65726174696f6e000300086475726174696f6e0000032001000973686f775f69636f6e01080002696400196d696e6563726166743a666972655f726573697374616e6365000800047479706500176d696e6563726166743a6170706c795f656666656374730000",
-      "hash": 955193365,
-      "wire": "0202000209018407000101000b00a006000101003f800000"
-    },
-    "minecraft:blocks_attacks": {
-      "input": "{\"block_delay_seconds\":0.25,\"disable_cooldown_scale\":2.0,\"damage_reductions\":[{\"horizontal_blocking_angle\":45.0,\"type\":\"#minecraft:bypasses_shield\",\"base\":1.0,\"factor\":0.5},{\"type\":[\"minecraft:in_fire\",\"minecraft:lava\"],\"base\":0.0,\"factor\":1.0}],\"item_damage\":{\"threshold\":3.0,\"base\":1.0,\"factor\":0.25},\"bypassed_by\":\"minecraft:in_fire\",\"block_sound\":\"minecraft:entity.item.break\",\"disabled_sound\":{\"sound_id\":\"mcrs:off\"}}",
-      "json": "{\"block_delay_seconds\":0.25,\"disable_cooldown_scale\":2.0,\"damage_reductions\":[{\"horizontal_blocking_angle\":45.0,\"type\":\"#minecraft:bypasses_shield\",\"base\":1.0,\"factor\":0.5},{\"type\":[\"minecraft:in_fire\",\"minecraft:lava\"],\"base\":0.0,\"factor\":1.0}],\"item_damage\":{\"threshold\":3.0,\"base\":1.0,\"factor\":0.25},\"bypassed_by\":\"minecraft:in_fire\",\"block_sound\":\"minecraft:entity.item.break\",\"disabled_sound\":{\"sound_id\":\"mcrs:off\"}}",
-      "nbt": "0a050013626c6f636b5f64656c61795f7365636f6e64733e8000000a000e64697361626c65645f736f756e64080008736f756e645f696400086d6372733a6f66660008000b62797061737365645f627900116d696e6563726166743a696e5f6669726508000b626c6f636b5f736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b09001164616d6167655f726564756374696f6e730a00000002050019686f72697a6f6e74616c5f626c6f636b696e675f616e676c654234000008000474797065001a236d696e6563726166743a62797061737365735f736869656c64050006666163746f723f000000050004626173653f8000000009000474797065080000000200116d696e6563726166743a696e5f66697265000e6d696e6563726166743a6c617661050006666163746f723f8000000500046261736500000000000a000b6974656d5f64616d6167650500097468726573686f6c6440400000050006666163746f723e800000050004626173653f8000000005001664697361626c655f636f6f6c646f776e5f7363616c654000000000",
-      "hash": 413623399,
-      "wire": "3e8000004000000002423400000100196d696e6563726166743a62797061737365735f736869656c643f8000003f00000042b4000001031518000000003f800000404000003f8000003e800000010215018e050100086d6372733a6f666600"
-    },
-    "minecraft:piercing_weapon": {
-      "input": "{\"deals_knockback\":false,\"dismounts\":true,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":{\"sound_id\":\"mcrs:hit\",\"range\":4.0}}",
-      "json": "{\"deals_knockback\":false,\"dismounts\":true,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":{\"sound_id\":\"mcrs:hit\",\"range\":4.0}}",
-      "nbt": "0a0a00096869745f736f756e64080008736f756e645f696400086d6372733a68697405000572616e67654080000000080005736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b01000f6465616c735f6b6e6f636b6261636b000100096469736d6f756e74730100",
-      "hash": -1638682714,
-      "wire": "0001018e050100086d6372733a6869740140800000"
-    },
-    "minecraft:kinetic_weapon": {
-      "input": "{\"contact_cooldown_ticks\":5,\"delay_ticks\":2,\"dismount_conditions\":{\"max_duration_ticks\":10},\"knockback_conditions\":{\"max_duration_ticks\":20,\"min_speed\":1.5},\"forward_movement\":0.5,\"damage_multiplier\":2.0,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":\"minecraft:item.armor.equip_generic\"}",
-      "json": "{\"contact_cooldown_ticks\":5,\"delay_ticks\":2,\"dismount_conditions\":{\"max_duration_ticks\":10},\"knockback_conditions\":{\"max_duration_ticks\":20,\"min_speed\":1.5},\"forward_movement\":0.5,\"damage_multiplier\":2.0,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":\"minecraft:item.armor.equip_generic\"}",
-      "nbt": "0a030016636f6e746163745f636f6f6c646f776e5f7469636b73000000050a00136469736d6f756e745f636f6e646974696f6e730300126d61785f6475726174696f6e5f7469636b730000000a00050010666f72776172645f6d6f76656d656e743f0000000800096869745f736f756e6400226d696e6563726166743a6974656d2e61726d6f722e65717569705f67656e657269630a00146b6e6f636b6261636b5f636f6e646974696f6e730300126d61785f6475726174696f6e5f7469636b73000000140500096d696e5f73706565643fc0000000080005736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b03000b64656c61795f7469636b730000000205001164616d6167655f6d756c7469706c6965724000000000",
-      "hash": -877865240,
-      "wire": "0502010a000000000000000001143fc0000000000000003f00000040000000018e050133"
-    },
-    "minecraft:attack_animation": {
-      "input": "{\"type\":\"stab\",\"duration\":10}",
-      "json": "{\"type\":\"stab\",\"duration\":10}",
-      "nbt": "0a0300086475726174696f6e0000000a0800047479706500047374616200",
-      "hash": -2140542379,
-      "wire": "020a"
-    },
-    "minecraft:interact_animation": {
-      "input": "{\"type\":\"none\"}",
-      "json": "{\"type\":\"none\"}",
-      "nbt": "0a0800047479706500046e6f6e6500",
-      "hash": -178357229,
-      "wire": "0006"
-    },
-    "minecraft:additional_trade_cost": {
-      "value": "300",
-      "wire": "ac02"
-    },
-    "minecraft:block_transformer": {
-      "input": "\"minecraft:hoe\"",
-      "json": "\"minecraft:hoe\"",
-      "nbt": "08000d6d696e6563726166743a686f65",
-      "hash": 217335778,
-      "wire": "01"
-    },
-    "minecraft:villager_food": {
-      "input": "{\"nutrition\":4}",
-      "json": "{\"nutrition\":4}",
-      "nbt": "0a0300096e7574726974696f6e0000000400",
-      "hash": -964794316,
-      "wire": "04"
-    },
-    "minecraft:stored_enchantments": {
-      "input": "{\"sharpness\":255}",
-      "json": "{\"minecraft:sharpness\":255}",
-      "nbt": "0a0300136d696e6563726166743a73686172706e657373000000ff00",
-      "hash": -604126434,
-      "wire": "0121ff01"
-    },
-    "minecraft:dye": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
-    },
-    "minecraft:dyed_color": {
-      "input": "[1.0,0.5,0.0]",
-      "json": "-33024",
-      "nbt": "03ffff7f00",
-      "hash": -1800841571,
-      "wire": "ffff7f00"
-    },
-    "minecraft:map_id": {
-      "input": "-1",
-      "json": "-1",
-      "nbt": "03ffffffff",
-      "hash": 932039068,
-      "wire": "ffffffff0f"
-    },
-    "minecraft:map_decorations": {
-      "input": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0},\"b\":{\"type\":\"minecraft:banner_red\",\"x\":-1.5,\"z\":2.5,\"rotation\":359.5}}",
-      "json": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0},\"b\":{\"type\":\"minecraft:banner_red\",\"x\":-1.5,\"z\":2.5,\"rotation\":359.5}}",
-      "nbt": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d696e6563726166743a7461726765745f78000a000162050008726f746174696f6e43b3c00006000178bff80000000000000600017a40040000000000000800047479706500146d696e6563726166743a62616e6e65725f7265640000",
-      "hash": 1162819269,
-      "wire": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d696e6563726166743a7461726765745f78000a000162050008726f746174696f6e43b3c00006000178bff80000000000000600017a40040000000000000800047479706500146d696e6563726166743a62616e6e65725f7265640000"
-    },
-    "minecraft:map_post_processing": {
-      "value": "scale",
-      "wire": "01"
-    },
-    "minecraft:charged_projectiles": {
-      "input": "[{\"id\":\"minecraft:firework_rocket\",\"components\":{\"minecraft:fireworks\":{\"flight_duration\":3,\"explosions\":[{\"shape\":\"creeper\",\"colors\":[255]}]}}}]",
-      "json": "[{\"id\":\"minecraft:firework_rocket\",\"components\":{\"minecraft:fireworks\":{\"flight_duration\":3,\"explosions\":[{\"shape\":\"creeper\",\"colors\":[255]}]}}}]",
-      "nbt": "090a000000010a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7309000a6578706c6f73696f6e730a000000010800057368617065000763726565706572090006636f6c6f72730300000001000000ff0001000f666c696768745f6475726174696f6e030000080002696400196d696e6563726166743a66697265776f726b5f726f636b657400",
-      "hash": 1981916395,
-      "wire": "018a0b0101004703010301000000ff000000"
-    },
-    "minecraft:bundle_contents": {
-      "input": "[\"minecraft:arrow\",{\"id\":\"minecraft:arrow\",\"count\":1,\"components\":{\"minecraft:max_stack_size\":64}}]",
-      "json": "[{\"id\":\"minecraft:arrow\"},{\"id\":\"minecraft:arrow\",\"components\":{\"minecraft:max_stack_size\":64}}]",
-      "nbt": "090a000000020800026964000f6d696e6563726166743a6172726f77000a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a6500000040000800026964000f6d696e6563726166743a6172726f7700",
-      "hash": -128193339,
-      "wire": "02880801000088080101000140"
-    },
-    "minecraft:potion_contents": {
-      "input": "{\"potion\":\"minecraft:night_vision\",\"custom_color\":255,\"custom_effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":200,\"show_icon\":false},{\"id\":\"minecraft:poison\",\"show_particles\":false,\"hidden_effect\":{\"amplifier\":2,\"duration\":40}}],\"custom_name\":\"x\"}",
-      "json": "{\"potion\":\"minecraft:night_vision\",\"custom_color\":255,\"custom_effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":200,\"show_icon\":false},{\"id\":\"minecraft:poison\",\"show_particles\":false,\"show_icon\":false}],\"custom_name\":\"x\"}",
-      "nbt": "0a080006706f74696f6e00166d696e6563726166743a6e696768745f766973696f6e03000c637573746f6d5f636f6c6f72000000ff08000b637573746f6d5f6e616d6500017809000e637573746f6d5f656666656374730a000000020300086475726174696f6e000000c801000973686f775f69636f6e00010009616d706c6966696572010800026964000f6d696e6563726166743a73706565640001000973686f775f69636f6e00080002696400106d696e6563726166743a706f69736f6e01000e73686f775f7061727469636c6573000000",
-      "hash": 1620748362,
-      "wire": "010401000000ff020001c8010001000012000000000000010178"
-    },
-    "minecraft:potion_duration_scale": {
-      "input": "1.5",
-      "json": "1.5",
-      "nbt": "053fc00000",
-      "hash": -1709970540,
-      "wire": "3fc00000"
-    },
-    "minecraft:suspicious_stew_effects": {
-      "input": "[{\"id\":\"minecraft:speed\"},{\"id\":\"minecraft:slowness\",\"duration\":200}]",
-      "json": "[{\"id\":\"minecraft:speed\"},{\"id\":\"minecraft:slowness\",\"duration\":200}]",
-      "nbt": "090a000000020800026964000f6d696e6563726166743a7370656564000300086475726174696f6e000000c8080002696400126d696e6563726166743a736c6f776e65737300",
-      "hash": 436431258,
-      "wire": "0200a00101c801"
-    },
-    "minecraft:writable_book_content": {
-      "input": "{\"pages\":[\"hello\",{\"raw\":\"raw\",\"filtered\":\"filtered\"}]}",
-      "json": "{\"pages\":[{\"raw\":\"hello\"},{\"raw\":\"raw\",\"filtered\":\"filtered\"}]}",
-      "nbt": "0a09000570616765730a00000002080003726177000568656c6c6f0008000866696c7465726564000866696c746572656408000372617700037261770000",
-      "hash": -1449969471,
-      "wire": "020568656c6c6f0003726177010866696c7465726564"
-    },
-    "minecraft:written_book_content": {
-      "input": "{\"title\":{\"raw\":\"Title\",\"filtered\":\"Filt\"},\"author\":\"author\",\"generation\":2,\"pages\":[{\"raw\":\"page\"},{\"raw\":{\"text\":\"a\",\"bold\":true},\"filtered\":\"b\"}],\"resolved\":true}",
-      "json": "{\"title\":{\"raw\":\"Title\",\"filtered\":\"Filt\"},\"author\":\"author\",\"generation\":2,\"pages\":[{\"raw\":\"page\"},{\"raw\":{\"text\":\"a\",\"bold\":true},\"filtered\":\"b\"}],\"resolved\":true}",
-      "nbt": "0a03000a67656e65726174696f6e0000000209000570616765730a000000020800037261770004706167650008000866696c74657265640001620a000372617708000474657874000161010004626f6c64010000080006617574686f720006617574686f720a00057469746c6508000866696c7465726564000446696c7408000372617700055469746c65000100087265736f6c7665640100",
-      "hash": -1102873608,
-      "wire": "055469746c65010446696c7406617574686f72020208000470616765000a08000474657874000161010004626f6c640100010800016201"
-    },
-    "minecraft:trim": {
-      "input": "{\"material\":{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"},\"pattern\":\"minecraft:coast\"}",
-      "json": "{\"material\":{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"},\"pattern\":\"minecraft:coast\"}",
-      "nbt": "0a0a00086d6174657269616c08000a70616c657474655f696400086d6372733a70616c08000b6465736372697074696f6e000350616c000800077061747465726e000f6d696e6563726166743a636f61737400",
-      "hash": 727484036,
-      "wire": "00086d6372733a70616c08000350616c02"
-    },
-    "minecraft:debug_stick_state": {
-      "input": "{\"minecraft:oak_log\":\"axis\",\"minecraft:redstone_wire\":\"power\"}",
-      "json": "{\"minecraft:oak_log\":\"axis\",\"minecraft:redstone_wire\":\"power\"}",
-      "nbt": "0a0800116d696e6563726166743a6f616b5f6c6f670004617869730800176d696e6563726166743a72656473746f6e655f776972650005706f77657200",
-      "hash": -1520891584,
-      "wire": "0a0800116d696e6563726166743a6f616b5f6c6f670004617869730800176d696e6563726166743a72656473746f6e655f776972650005706f77657200"
-    },
-    "minecraft:entity_data": {
-      "input": "{\"id\":\"minecraft:pig\",\"NoAI\":true,\"Tags\":[\"a\"]}",
-      "json": "{\"id\":\"minecraft:pig\",\"NoAI\":1,\"Tags\":[\"a\"]}",
-      "nbt": "0a0800026964000d6d696e6563726166743a7069670100044e6f41490109000454616773080000000100016100",
-      "hash": 939412574,
-      "wire": "670a0100044e6f41490109000454616773080000000100016100"
-    },
-    "minecraft:bucket_entity_data": {
-      "input": "\"{Health:3.0f,Age:-200,id:\\\"minecraft:cod\\\"}\"",
-      "json": "{\"Health\":3.0,\"id\":\"minecraft:cod\",\"Age\":-200}",
-      "nbt": "0a0500064865616c7468404000000800026964000d6d696e6563726166743a636f64030003416765ffffff3800",
-      "hash": 968025640,
-      "wire": "0a0500064865616c7468404000000800026964000d6d696e6563726166743a636f64030003416765ffffff3800"
-    },
-    "minecraft:block_entity_data": {
-      "input": "{\"id\":\"minecraft:mob_spawner\",\"Delay\":20,\"SpawnData\":{\"entity\":{\"id\":\"minecraft:pig\"}}}",
-      "json": "{\"SpawnData\":{\"entity\":{\"id\":\"minecraft:pig\"}},\"id\":\"minecraft:mob_spawner\",\"Delay\":20}",
-      "nbt": "0a0a0009537061776e446174610a0006656e746974790800026964000d6d696e6563726166743a7069670000080002696400156d696e6563726166743a6d6f625f737061776e657201000544656c61791400",
-      "hash": 1172525059,
-      "wire": "090a0a0009537061776e446174610a0006656e746974790800026964000d6d696e6563726166743a706967000001000544656c61791400"
-    },
-    "minecraft:instrument": {
-      "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"durability_damage\":2,\"description\":\"Horn\"}",
-      "json": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"durability_damage\":2,\"description\":\"Horn\"}",
-      "nbt": "0a08000b736f756e645f6576656e74001b6d696e6563726166743a656e746974792e6974656d2e627265616b0300116475726162696c6974795f64616d6167650000000205000572616e67654380000008000b6465736372697074696f6e0004486f726e05000c7573655f6475726174696f6e40e0000000",
-      "hash": -2078737599,
-      "wire": "008e0540e000004380000002080004486f726e"
-    },
-    "minecraft:provides_trim_material": {
-      "input": "{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"}",
-      "json": "{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"}",
-      "nbt": "0a08000a70616c657474655f696400086d6372733a70616c08000b6465736372697074696f6e000350616c00",
-      "hash": -953120295,
-      "wire": "00086d6372733a70616c08000350616c"
-    },
-    "minecraft:ominous_bottle_amplifier": {
-      "input": "3",
-      "json": "3",
-      "nbt": "0300000003",
-      "hash": -499649379,
-      "wire": "03"
-    },
-    "minecraft:jukebox_playable": {
-      "input": "\"minecraft:pigstep\"",
-      "json": "\"minecraft:pigstep\"",
-      "nbt": "0800116d696e6563726166743a70696773746570",
-      "hash": -1338710766,
-      "wire": "10"
-    },
-    "minecraft:provides_banner_patterns": {
-      "input": "[\"minecraft:globe\",\"minecraft:creeper\"]",
-      "json": "[\"minecraft:globe\",\"minecraft:creeper\"]",
-      "nbt": "090800000002000f6d696e6563726166743a676c6f626500116d696e6563726166743a63726565706572",
-      "hash": 957047153,
-      "wire": "030d04"
-    },
-    "minecraft:recipes": {
-      "input": "[\"minecraft:stone\",\"oak_planks\"]",
-      "json": "[\"minecraft:stone\",\"minecraft:oak_planks\"]",
-      "nbt": "090800000002000f6d696e6563726166743a73746f6e6500146d696e6563726166743a6f616b5f706c616e6b73",
-      "hash": -1839187313,
-      "wire": "090800000002000f6d696e6563726166743a73746f6e6500146d696e6563726166743a6f616b5f706c616e6b73"
-    },
-    "minecraft:lodestone_tracker": {
-      "input": "{\"target\":{\"dimension\":\"minecraft:overworld\",\"pos\":[1,-2,3]},\"tracked\":false}",
-      "json": "{\"target\":{\"dimension\":\"minecraft:overworld\",\"pos\":[1,-2,3]},\"tracked\":false}",
-      "nbt": "0a010007747261636b6564000a00067461726765740b0003706f730000000300000001fffffffe0000000308000964696d656e73696f6e00136d696e6563726166743a6f766572776f726c640000",
-      "hash": -466420401,
-      "wire": "01136d696e6563726166743a6f766572776f726c640000004000003ffe00"
-    },
-    "minecraft:firework_explosion": {
-      "input": "{\"shape\":\"star\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}",
-      "json": "{\"shape\":\"star\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}",
-      "nbt": "0a09000b666164655f636f6c6f72730300000001000000ff0100096861735f747261696c010800057368617065000473746172090006636f6c6f7273030000000200ff00000000ff0001000b6861735f7477696e6b6c650100",
-      "hash": -336287925,
-      "wire": "020200ff00000000ff0001000000ff0101"
-    },
-    "minecraft:fireworks": {
-      "input": "{\"flight_duration\":255,\"explosions\":[{\"shape\":\"burst\",\"colors\":[1]}]}",
-      "json": "{\"flight_duration\":-1,\"explosions\":[{\"shape\":\"burst\",\"colors\":[1]}]}",
-      "nbt": "0a09000a6578706c6f73696f6e730a00000001080005736861706500056275727374090006636f6c6f72730300000001000000010001000f666c696768745f6475726174696f6eff00",
-      "hash": -982044680,
-      "wire": "ff0101040100000001000000"
-    },
-    "minecraft:profile": {
-      "input": "{\"id\":[1,2,3,4],\"properties\":[{\"name\":\"x\",\"value\":\"1\"},{\"name\":\"textures\",\"value\":\"t\",\"signature\":\"s\"},{\"name\":\"x\",\"value\":\"2\"}],\"cape\":\"mcrs:cape\",\"model\":\"slim\"}",
-      "json": "{\"id\":[1,2,3,4],\"properties\":[{\"name\":\"x\",\"value\":\"1\"},{\"name\":\"x\",\"value\":\"2\"},{\"name\":\"textures\",\"value\":\"t\",\"signature\":\"s\"}],\"cape\":\"mcrs:cape\",\"model\":\"slim\"}",
-      "nbt": "0a0800056d6f64656c0004736c696d0b0002696400000004000000010000000200000003000000040800046361706500096d6372733a6361706509000a70726f706572746965730a000000030800046e616d6500017808000576616c7565000131000800046e616d6500017808000576616c7565000132000800097369676e61747572650001730800046e616d650008746578747572657308000576616c75650001740000",
-      "hash": -1444183847,
-      "wire": "00000100000001000000020000000300000004030178013100017801320008746578747572657301740101730001096d6372733a63617065000101"
-    },
-    "minecraft:note_block_sound": {
-      "input": "\"minecraft:block.bell.use\"",
-      "json": "\"minecraft:block.bell.use\"",
-      "nbt": "0800186d696e6563726166743a626c6f636b2e62656c6c2e757365",
-      "hash": -1594984633,
-      "wire": "186d696e6563726166743a626c6f636b2e62656c6c2e757365"
-    },
-    "minecraft:banner_patterns": {
-      "input": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"},{\"pattern\":{\"asset_id\":\"mcrs:x\",\"translation_key\":\"block.mcrs.banner.x\"},\"color\":\"light_blue\"}]",
-      "json": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"},{\"pattern\":{\"asset_id\":\"mcrs:x\",\"translation_key\":\"block.mcrs.banner.x\"},\"color\":\"light_blue\"}]",
-      "nbt": "090a00000002080005636f6c6f7200037265640800077061747465726e00116d696e6563726166743a6372656570657200080005636f6c6f72000a6c696768745f626c75650a00077061747465726e08000f7472616e736c6174696f6e5f6b65790013626c6f636b2e6d6372732e62616e6e65722e7808000861737365745f696400066d6372733a780000",
-      "hash": 1709605774,
-      "wire": "02050e00066d6372733a7813626c6f636b2e6d6372732e62616e6e65722e7803"
-    },
-    "minecraft:base_color": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
-    },
-    "minecraft:pot_decorations": {
-      "input": "{\"back\":\"minecraft:brick\",\"right\":{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:damage\":7}}}",
-      "json": "{\"back\":{\"id\":\"minecraft:brick\"},\"right\":{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:damage\":7}}}",
-      "nbt": "0a0a00046261636b0800026964000f6d696e6563726166743a627269636b000a000572696768740a000a636f6d706f6e656e74730300106d696e6563726166743a64616d6167650000000700030005636f756e7400000003080002696400176d696e6563726166743a6469616d6f6e645f73776f72640000",
-      "hash": -221813722,
-      "wire": "018e090100000001b108030100030700"
-    },
-    "minecraft:container": {
-      "input": "[{\"slot\":5,\"item\":\"minecraft:stone\"},{\"slot\":2,\"item\":{\"id\":\"minecraft:apple\",\"count\":3,\"components\":{\"!minecraft:food\":{}}}}]",
-      "json": "[{\"slot\":2,\"item\":{\"id\":\"minecraft:apple\",\"count\":3,\"components\":{\"!minecraft:food\":{}}}},{\"slot\":5,\"item\":{\"id\":\"minecraft:stone\"}}]",
-      "nbt": "090a000000020a00046974656d0a000a636f6d706f6e656e74730a000f216d696e6563726166743a666f6f640000030005636f756e74000000030800026964000f6d696e6563726166743a6170706c6500030004736c6f7400000002000a00046974656d0800026964000f6d696e6563726166743a73746f6e6500030004736c6f740000000500",
-      "hash": 1870052786,
-      "wire": "0600000186080300011700000101010000"
-    },
-    "minecraft:block_state": {
-      "input": "{\"facing\":\"north\",\"half\":\"top\"}",
-      "json": "{\"facing\":\"north\",\"half\":\"top\"}",
-      "nbt": "0a08000468616c660003746f70080006666163696e6700056e6f72746800",
-      "hash": 1071775203,
-      "wire": "0206666163696e67056e6f7274680468616c6603746f70"
-    },
-    "minecraft:bees": {
-      "input": "[{\"entity_data\":\"{id:\\\"bee\\\",HasNectar:1b}\",\"ticks_in_hive\":-1,\"min_ticks_in_hive\":2400}]",
-      "json": "[{\"entity_data\":{\"HasNectar\":1,\"id\":\"minecraft:bee\"},\"ticks_in_hive\":-1,\"min_ticks_in_hive\":2400}]",
-      "nbt": "090a0000000103000d7469636b735f696e5f68697665ffffffff0a000b656e746974795f646174610100094861734e6563746172010800026964000d6d696e6563726166743a626565000300116d696e5f7469636b735f696e5f686976650000096000",
-      "hash": -1122153002,
-      "wire": "010b0a0100094861734e65637461720100ffffffff0fe012"
-    },
-    "minecraft:sulfur_cube_content": {
-      "input": "{\"id\":\"minecraft:slime_ball\",\"count\":2,\"components\":{\"minecraft:custom_name\":\"named\",\"!minecraft:repair_cost\":{}}}",
-      "json": "{\"id\":\"minecraft:slime_ball\",\"count\":2,\"components\":{\"minecraft:custom_name\":\"named\",\"!minecraft:repair_cost\":{}}}",
-      "nbt": "0a0a000a636f6d706f6e656e74730800156d696e6563726166743a637573746f6d5f6e616d6500056e616d65640a0016216d696e6563726166743a7265706169725f636f73740000030005636f756e7400000002080002696400146d696e6563726166743a736c696d655f62616c6c00",
-      "hash": -1578044455,
-      "wire": "9309020101060800056e616d656413"
-    },
-    "minecraft:lock": {
-      "input": "{\"items\":[\"minecraft:stone\",\"minecraft:apple\"],\"count\":{\"min\":5,\"max\":5},\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:custom_data\":\"{k:1b}\"},\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1}},\"minecraft:custom_name\":{}}}",
-      "json": "{\"items\":[\"minecraft:stone\",\"minecraft:apple\"],\"count\":5,\"components\":{\"minecraft:custom_data\":{\"k\":1},\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1}},\"minecraft:custom_name\":{}}}",
-      "nbt": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100a00156d696e6563726166743a637573746f6d5f646174610100016b0100000a000a707265646963617465730a00106d696e6563726166743a64616d6167650a000a6475726162696c6974790300036d696e0000000100000a00156d696e6563726166743a637573746f6d5f6e616d650000030005636f756e74000000050900056974656d730800000002000f6d696e6563726166743a73746f6e65000f6d696e6563726166743a6170706c6500",
-      "hash": 2021233834,
-      "wire": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100a00156d696e6563726166743a637573746f6d5f646174610100016b0100000a000a707265646963617465730a00106d696e6563726166743a64616d6167650a000a6475726162696c6974790300036d696e0000000100000a00156d696e6563726166743a637573746f6d5f6e616d650000030005636f756e74000000050900056974656d730800000002000f6d696e6563726166743a73746f6e65000f6d696e6563726166743a6170706c6500"
-    },
-    "minecraft:container_loot": {
-      "input": "{\"loot_table\":\"minecraft:chests/simple_dungeon\",\"seed\":-1}",
-      "json": "{\"loot_table\":\"minecraft:chests/simple_dungeon\",\"seed\":-1}",
-      "nbt": "0a04000473656564ffffffffffffffff08000a6c6f6f745f7461626c65001f6d696e6563726166743a6368657374732f73696d706c655f64756e67656f6e00",
-      "hash": -170001230,
-      "wire": "0a04000473656564ffffffffffffffff08000a6c6f6f745f7461626c65001f6d696e6563726166743a6368657374732f73696d706c655f64756e67656f6e00"
-    },
-    "minecraft:break_sound": {
-      "input": "{\"sound_id\":\"mcrs:custom\",\"range\":12.5}",
-      "json": "{\"sound_id\":\"mcrs:custom\",\"range\":12.5}",
-      "nbt": "0a080008736f756e645f6964000b6d6372733a637573746f6d05000572616e67654148000000",
-      "hash": -1169531666,
-      "wire": "000b6d6372733a637573746f6d0141480000"
-    },
-    "minecraft:compostable": {
-      "input": "{\"layers\":\"minecraft:compostable/low\"}",
-      "json": "{\"layers\":\"minecraft:compostable/low\"}",
-      "nbt": "0a0800066c617965727300196d696e6563726166743a636f6d706f737461626c652f6c6f7700",
-      "hash": 2075224535,
-      "wire": "00196d696e6563726166743a636f6d706f737461626c652f6c6f77"
-    },
-    "minecraft:cooking_fuel": {
-      "input": "{\"burn_time\":200,\"speed_multiplier\":\"minecraft:cooking/speed_default\"}",
-      "json": "{\"burn_time\":200,\"speed_multiplier\":\"minecraft:cooking/speed_default\"}",
-      "nbt": "0a0300096275726e5f74696d65000000c808001073706565645f6d756c7469706c696572001f6d696e6563726166743a636f6f6b696e672f73706565645f64656661756c7400",
-      "hash": -298078591,
-      "wire": "01000000c8001f6d696e6563726166743a636f6f6b696e672f73706565645f64656661756c74"
-    },
-    "minecraft:brewing_fuel": {
-      "input": "{\"uses\":\"minecraft:brewing/uses_default\",\"speed_multiplier\":0.5}",
-      "json": "{\"uses\":\"minecraft:brewing/uses_default\",\"speed_multiplier\":0.5}",
-      "nbt": "0a05001073706565645f6d756c7469706c6965723f00000008000475736573001e6d696e6563726166743a62726577696e672f757365735f64656661756c7400",
-      "hash": 1267576900,
-      "wire": "001e6d696e6563726166743a62726577696e672f757365735f64656661756c74013f000000"
-    },
-    "minecraft:mob_visibility": {
-      "input": "{\"targeting_entity_types\":\"#minecraft:skeletons\",\"visibility\":2.5}",
-      "json": "{\"targeting_entity_types\":\"#minecraft:skeletons\",\"visibility\":2.5}",
-      "nbt": "0a05000a7669736962696c69747940200000080016746172676574696e675f656e746974795f74797065730014236d696e6563726166743a736b656c65746f6e7300",
-      "hash": 1924184184,
-      "wire": "00136d696e6563726166743a736b656c65746f6e7340200000"
-    },
-    "minecraft:villager/variant": {
-      "input": "\"minecraft:plains\"",
-      "json": "\"minecraft:plains\"",
-      "nbt": "0800106d696e6563726166743a706c61696e73",
-      "hash": -459207864,
-      "wire": "02"
-    },
-    "minecraft:wolf/variant": {
-      "input": "\"minecraft:pale\"",
-      "json": "\"minecraft:pale\"",
-      "nbt": "08000e6d696e6563726166743a70616c65",
-      "hash": 1202064139,
-      "wire": "03"
-    },
-    "minecraft:wolf/sound_variant": {
-      "input": "\"minecraft:classic\"",
-      "json": "\"minecraft:classic\"",
-      "nbt": "0800116d696e6563726166743a636c6173736963",
-      "hash": 1518560481,
-      "wire": "02"
-    },
-    "minecraft:wolf/collar": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
-    },
-    "minecraft:fox/variant": {
-      "input": "\"snow\"",
-      "json": "\"snow\"",
-      "nbt": "080004736e6f77",
-      "hash": -1511535024,
-      "wire": "01"
-    },
-    "minecraft:salmon/size": {
-      "input": "\"large\"",
-      "json": "\"large\"",
-      "nbt": "0800056c61726765",
-      "hash": -886537313,
-      "wire": "02"
-    },
-    "minecraft:parrot/variant": {
-      "input": "\"gray\"",
-      "json": "\"gray\"",
-      "nbt": "08000467726179",
-      "hash": -727074367,
-      "wire": "04"
-    },
-    "minecraft:tropical_fish/pattern": {
-      "input": "\"clayfish\"",
-      "json": "\"clayfish\"",
-      "nbt": "080008636c617966697368",
-      "hash": 1395160473,
-      "wire": "810a"
-    },
-    "minecraft:tropical_fish/base_color": {
-      "input": "\"black\"",
-      "json": "\"black\"",
-      "nbt": "080005626c61636b",
-      "hash": 1821130656,
-      "wire": "0f"
-    },
-    "minecraft:tropical_fish/pattern_color": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
-    },
-    "minecraft:mooshroom/variant": {
-      "input": "\"brown\"",
-      "json": "\"brown\"",
-      "nbt": "08000562726f776e",
-      "hash": -541737949,
-      "wire": "01"
-    },
-    "minecraft:rabbit/variant": {
-      "input": "\"evil\"",
-      "json": "\"evil\"",
-      "nbt": "0800046576696c",
-      "hash": 1619861300,
-      "wire": "63"
-    },
-    "minecraft:pig/variant": {
-      "input": "\"minecraft:temperate\"",
-      "json": "\"minecraft:temperate\"",
-      "nbt": "0800136d696e6563726166743a74656d706572617465",
-      "hash": -791318887,
-      "wire": "01"
-    },
-    "minecraft:pig/sound_variant": {
-      "input": "\"minecraft:mini\"",
-      "json": "\"minecraft:mini\"",
-      "nbt": "08000e6d696e6563726166743a6d696e69",
-      "hash": -449486635,
-      "wire": "02"
-    },
-    "minecraft:cow/variant": {
-      "input": "\"minecraft:warm\"",
-      "json": "\"minecraft:warm\"",
-      "nbt": "08000e6d696e6563726166743a7761726d",
-      "hash": -74576610,
-      "wire": "02"
-    },
-    "minecraft:cow/sound_variant": {
-      "input": "\"minecraft:moody\"",
-      "json": "\"minecraft:moody\"",
-      "nbt": "08000f6d696e6563726166743a6d6f6f6479",
-      "hash": -1242310052,
-      "wire": "01"
-    },
-    "minecraft:chicken/variant": {
-      "input": "\"minecraft:temperate\"",
-      "json": "\"minecraft:temperate\"",
-      "nbt": "0800136d696e6563726166743a74656d706572617465",
-      "hash": -791318887,
-      "wire": "01"
-    },
-    "minecraft:chicken/sound_variant": {
-      "input": "\"minecraft:picky\"",
-      "json": "\"minecraft:picky\"",
-      "nbt": "08000f6d696e6563726166743a7069636b79",
-      "hash": 410346763,
-      "wire": "01"
-    },
-    "minecraft:zombie_nautilus/variant": {
-      "input": "\"minecraft:warm\"",
-      "json": "\"minecraft:warm\"",
-      "nbt": "08000e6d696e6563726166743a7761726d",
-      "hash": -74576610,
-      "wire": "01"
-    },
-    "minecraft:frog/variant": {
-      "input": "\"minecraft:warm\"",
-      "json": "\"minecraft:warm\"",
-      "nbt": "08000e6d696e6563726166743a7761726d",
-      "hash": -74576610,
-      "wire": "02"
-    },
-    "minecraft:horse/variant": {
-      "input": "\"dark_brown\"",
-      "json": "\"dark_brown\"",
-      "nbt": "08000a6461726b5f62726f776e",
-      "hash": -337512376,
-      "wire": "06"
-    },
-    "minecraft:painting/variant": {
-      "input": "\"minecraft:kebab\"",
-      "json": "\"minecraft:kebab\"",
-      "nbt": "08000f6d696e6563726166743a6b65626162",
-      "hash": -670067346,
-      "wire": "19"
-    },
-    "minecraft:llama/variant": {
-      "input": "\"gray\"",
-      "json": "\"gray\"",
-      "nbt": "08000467726179",
-      "hash": -727074367,
-      "wire": "03"
-    },
-    "minecraft:axolotl/variant": {
-      "input": "\"blue\"",
-      "json": "\"blue\"",
-      "nbt": "080004626c7565",
-      "hash": 199633461,
-      "wire": "04"
-    },
-    "minecraft:cat/variant": {
-      "input": "\"minecraft:jellie\"",
-      "json": "\"minecraft:jellie\"",
-      "nbt": "0800106d696e6563726166743a6a656c6c6965",
-      "hash": -1538227354,
-      "wire": "04"
-    },
-    "minecraft:cat/sound_variant": {
-      "input": "\"minecraft:royal\"",
-      "json": "\"minecraft:royal\"",
-      "nbt": "08000f6d696e6563726166743a726f79616c",
-      "hash": 1746426940,
-      "wire": "01"
-    },
-    "minecraft:cat/collar": {
-      "input": "\"black\"",
-      "json": "\"black\"",
-      "nbt": "080005626c61636b",
-      "hash": 1821130656,
-      "wire": "0f"
-    },
-    "minecraft:sheep/color": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
-    },
-    "minecraft:shulker/color": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
-    },
-    "minecraft:provides_pottery_pattern": {
-      "input": "\"minecraft:skull\"",
-      "json": "\"minecraft:skull\"",
-      "nbt": "08000f6d696e6563726166743a736b756c6c",
-      "hash": 8614449,
-      "wire": "15"
-    },
-    "minecraft:sign_text_front": {
-      "input": "{\"messages\":[\"a\",{\"text\":\"b\",\"bold\":true},\"c\",\"d\"],\"filtered_messages\":[\"a\",\"x\",\"c\",\"d\"],\"color\":\"red\",\"has_glowing_text\":true}",
-      "json": "{\"messages\":[\"a\",{\"text\":\"b\",\"bold\":true},\"c\",\"d\"],\"filtered_messages\":[\"a\",\"x\",\"c\",\"d\"],\"color\":\"red\",\"has_glowing_text\":true}",
-      "nbt": "0a09001166696c74657265645f6d6573736167657308000000040001610001780001630001640100106861735f676c6f77696e675f7465787401080005636f6c6f7200037265640900086d657373616765730a000000040800000001610008000474657874000162010004626f6c640100080000000163000800000001640000",
-      "hash": 2064696376,
-      "wire": "080001610a08000474657874000162010004626f6c640100080001630800016401080001610800017808000163080001640e01"
-    },
-    "minecraft:sign_text_back": {
-      "input": "{\"messages\":[\"a\",\"b\",\"\",\"\"],\"filtered_messages\":[\"a\",\"b\",\"\",\"\"]}",
-      "json": "{\"messages\":[\"a\",\"b\",\"\",\"\"],\"color\":\"black\",\"has_glowing_text\":false}",
-      "nbt": "0a0100106861735f676c6f77696e675f7465787400080005636f6c6f720005626c61636b0900086d6573736167657308000000040001610001620000000000",
-      "hash": -502804048,
-      "wire": "0800016108000162080000080000000f00"
-    },
-    "minecraft:waxed": {
-      "input": "{}",
-      "json": "{}",
-      "nbt": "0a00",
-      "hash": -982207288,
-      "wire": ""
-    },
-    "minecraft:cushion/color": {
-      "input": "\"light_blue\"",
-      "json": "\"light_blue\"",
-      "nbt": "08000a6c696768745f626c7565",
-      "hash": -2058146727,
-      "wire": "03"
+    "minecraft:custom_data": [
+      {
+        "input": "\"{a:1b,b:[I;1,2],c:[1,2],d:{e:\\\"x\\\"},f:5L,g:[B;1b]}\"",
+        "json": "{\"a\":1,\"b\":[1,2],\"c\":[1,2],\"d\":{\"e\":\"x\"},\"f\":5,\"g\":[1]}",
+        "nbt": "0a01000161010b00016200000002000000010000000209000163030000000200000001000000020a000164080001650001780004000166000000000000000507000167000000010100",
+        "hash": 823425453,
+        "wire": "0a01000161010b00016200000002000000010000000209000163030000000200000001000000020a000164080001650001780004000166000000000000000507000167000000010100"
+      }
+    ],
+    "minecraft:max_stack_size": [
+      {
+        "input": "16",
+        "json": "16",
+        "nbt": "0300000010",
+        "hash": 1769065625,
+        "wire": "10"
+      }
+    ],
+    "minecraft:max_damage": [
+      {
+        "input": "2147483647",
+        "json": "2147483647",
+        "nbt": "037fffffff",
+        "hash": -1250168092,
+        "wire": "ffffffff07"
+      }
+    ],
+    "minecraft:damage": [
+      {
+        "input": "300",
+        "json": "300",
+        "nbt": "030000012c",
+        "hash": 2132257092,
+        "wire": "ac02"
+      }
+    ],
+    "minecraft:unbreakable": [
+      {
+        "input": "{}",
+        "json": "{}",
+        "nbt": "0a00",
+        "hash": -982207288,
+        "wire": ""
+      }
+    ],
+    "minecraft:use_effects": [
+      {
+        "input": "{\"can_sprint\":true,\"interact_vibrations\":false,\"speed_multiplier\":0.5}",
+        "json": "{\"can_sprint\":true,\"interact_vibrations\":false,\"speed_multiplier\":0.5}",
+        "nbt": "0a010013696e7465726163745f766962726174696f6e730005001073706565645f6d756c7469706c6965723f00000001000a63616e5f737072696e740100",
+        "hash": 1668803792,
+        "wire": "01003f000000"
+      }
+    ],
+    "minecraft:custom_name": [
+      {
+        "input": "{\"text\":\"Name\",\"color\":\"red\",\"extra\":[{\"translate\":\"item.minecraft.stone\"}]}",
+        "json": "{\"text\":\"Name\",\"extra\":[{\"translate\":\"item.minecraft.stone\"}],\"color\":\"red\"}",
+        "nbt": "0a080005636f6c6f72000372656409000565787472610a000000010800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e65000800047465787400044e616d6500",
+        "hash": -129082791,
+        "wire": "0a080005636f6c6f72000372656409000565787472610a000000010800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e65000800047465787400044e616d6500"
+      }
+    ],
+    "minecraft:minimum_attack_charge": [
+      {
+        "input": "0.25",
+        "json": "0.25",
+        "nbt": "053e800000",
+        "hash": -1754288493,
+        "wire": "3e800000"
+      }
+    ],
+    "minecraft:damage_type": [
+      {
+        "input": "\"lava\"",
+        "json": "\"minecraft:lava\"",
+        "nbt": "08000e6d696e6563726166743a6c617661",
+        "hash": 1312494734,
+        "wire": "18"
+      }
+    ],
+    "minecraft:item_name": [
+      {
+        "input": "{\"translate\":\"item.minecraft.stone\"}",
+        "json": "{\"translate\":\"item.minecraft.stone\"}",
+        "nbt": "0a0800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e6500",
+        "hash": 1287035347,
+        "wire": "0a0800097472616e736c61746500146974656d2e6d696e6563726166742e73746f6e6500"
+      }
+    ],
+    "minecraft:item_model": [
+      {
+        "input": "\"minecraft:stone\"",
+        "json": "\"minecraft:stone\"",
+        "nbt": "08000f6d696e6563726166743a73746f6e65",
+        "hash": 1992329975,
+        "wire": "0f6d696e6563726166743a73746f6e65"
+      }
+    ],
+    "minecraft:lore": [
+      {
+        "input": "[\"a\",{\"text\":\"b\",\"italic\":false}]",
+        "json": "[\"a\",{\"text\":\"b\",\"italic\":false}]",
+        "nbt": "090a0000000208000000016100080004746578740001620100066974616c69630000",
+        "hash": 1818469919,
+        "wire": "02080001610a080004746578740001620100066974616c69630000"
+      }
+    ],
+    "minecraft:rarity": [
+      {
+        "input": "\"uncommon\"",
+        "json": "\"uncommon\"",
+        "nbt": "080008756e636f6d6d6f6e",
+        "hash": -1278428462,
+        "wire": "01"
+      }
+    ],
+    "minecraft:enchantments": [
+      {
+        "input": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5}",
+        "json": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5}",
+        "nbt": "0a0300136d696e6563726166743a73686172706e657373000000050300146d696e6563726166743a756e627265616b696e670000000300",
+        "hash": 1231404551,
+        "wire": "0228032105"
+      }
+    ],
+    "minecraft:can_place_on": [
+      {
+        "input": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":{\"b\":2}}]",
+        "json": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"minecraft:custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":\"{b:2b}\"}]",
+        "nbt": "090a000000020800036e6274000f7b613a31622c6e616d653a2278227d0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100300106d696e6563726166743a64616d616765000000070a00156d696e6563726166743a637573746f6d5f6461746103000178000186a00800046e616d6500046d63727300000a000a707265646963617465730a00106d696e6563726166743a64616d616765000a00156d696e6563726166743a637573746f6d5f6e616d65000800156d696e6563726166743a637573746f6d5f6461746100057b783a317d08001a6d696e6563726166743a76696c6c616765722f76617269616e7400106d696e6563726166743a706c61696e7300090006626c6f636b730800000002000f6d696e6563726166743a73746f6e65000e6d696e6563726166743a646972740a000573746174650a00036167650800036d696e0001310800036d61780001330000000800036e627400067b623a32627d00",
+        "hash": 1423720923,
+        "wire": "020103010901010361676500010131010133010a01000161010800046e616d6500017800030110000a03000178000186a00800046e616d6500046d6372730003070401000a0000060a0001040800057b783a317d010e0800106d696e6563726166743a706c61696e730000010a0100016202000000"
+      },
+      {
+        "input": "[{\"blocks\":\"minecraft:stone\"}]",
+        "json": "{\"blocks\":\"minecraft:stone\"}",
+        "nbt": "0a080006626c6f636b73000f6d696e6563726166743a73746f6e6500",
+        "hash": -1161294463,
+        "wire": "0101020100000000"
+      }
+    ],
+    "minecraft:can_break": [
+      {
+        "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"axis\":\"y\",\"lit\":{}}}",
+        "json": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"lit\":{},\"axis\":\"y\"}}",
+        "nbt": "0a080006626c6f636b73000f236d696e6563726166743a6c6f67730a000573746174650a00036c697400080004617869730001790000",
+        "hash": 1105267054,
+        "wire": "0101000e6d696e6563726166743a6c6f677301020461786973010179036c6974000000000000"
+      },
+      {
+        "input": "{\"blocks\":\"minecraft:oak_log\",\"state\":{\"axis\":\"y\"}}",
+        "json": "{\"blocks\":\"minecraft:oak_log\",\"state\":{\"axis\":\"y\"}}",
+        "nbt": "0a080006626c6f636b7300116d696e6563726166743a6f616b5f6c6f670a00057374617465080004617869730001790000",
+        "hash": -300573918,
+        "wire": "0101023301010461786973010179000000"
+      }
+    ],
+    "minecraft:attribute_modifiers": [
+      {
+        "input": "[{\"type\":\"minecraft:attack_damage\",\"id\":\"mcrs:a\",\"amount\":2.5,\"operation\":\"add_multiplied_base\",\"slot\":\"hand\",\"display\":{\"type\":\"override\",\"value\":\"x\"}},{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]",
+        "json": "[{\"type\":\"minecraft:attack_damage\",\"id\":\"mcrs:a\",\"amount\":2.5,\"operation\":\"add_multiplied_base\",\"slot\":\"hand\",\"display\":{\"value\":\"x\",\"type\":\"override\"}},{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]",
+        "nbt": "090a00000002060006616d6f756e7440040000000000000a0007646973706c61790800047479706500086f7665727269646508000576616c756500017800080002696400066d6372733a61080004736c6f74000468616e640800047479706500176d696e6563726166743a61747461636b5f64616d6167650800096f7065726174696f6e00136164645f6d756c7469706c6965645f6261736500060006616d6f756e743ff00000000000000a0007646973706c617908000474797065000668696464656e00080002696400066d6372733a6208000474797065000f6d696e6563726166743a61726d6f720800096f7065726174696f6e00096164645f76616c756500",
+        "hash": 2129162739,
+        "wire": "0203066d6372733a6140040000000000000103020800017801066d6372733a623ff0000000000000000001"
+      },
+      {
+        "input": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]",
+        "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]",
+        "nbt": "090a00000001060006616d6f756e74bff8000000000000080002696400066d6372733a6308000474797065000f6d696e6563726166743a61726d6f720800096f7065726174696f6e00146164645f6d756c7469706c6965645f746f74616c00",
+        "hash": 1438469014,
+        "wire": "0101066d6372733a63bff8000000000000020000"
+      }
+    ],
+    "minecraft:custom_model_data": [
+      {
+        "input": "{\"floats\":[1,-0.5],\"flags\":[false,true],\"strings\":[\"\",\"a b\"],\"colors\":[[1.0,0.0,0.0],255]}",
+        "json": "{\"floats\":[1.0,-0.5],\"flags\":[false,true],\"strings\":[\"\",\"a b\"],\"colors\":[-65536,255]}",
+        "nbt": "0a090006666c6f61747305000000023f800000bf000000090007737472696e6773080000000200000003612062090005666c61677301000000020001090006636f6c6f72730300000002ffff0000000000ff00",
+        "hash": 1487800240,
+        "wire": "023f800000bf00000002000102000361206202ffff0000000000ff"
+      }
+    ],
+    "minecraft:tooltip_display": [
+      {
+        "input": "{\"hide_tooltip\":true,\"hidden_components\":[\"minecraft:lore\",\"minecraft:creative_slot_lock\"]}",
+        "json": "{\"hide_tooltip\":true,\"hidden_components\":[\"minecraft:lore\",\"minecraft:creative_slot_lock\"]}",
+        "nbt": "0a01000c686964655f746f6f6c7469700109001168696464656e5f636f6d706f6e656e74730800000002000e6d696e6563726166743a6c6f7265001c6d696e6563726166743a63726561746976655f736c6f745f6c6f636b00",
+        "hash": 242760463,
+        "wire": "01020b14"
+      }
+    ],
+    "minecraft:repair_cost": [
+      {
+        "input": "7",
+        "json": "7",
+        "nbt": "0300000007",
+        "hash": -1726626450,
+        "wire": "07"
+      }
+    ],
+    "minecraft:creative_slot_lock": [
+      {
+        "value": "{}",
+        "wire": ""
+      }
+    ],
+    "minecraft:enchantment_glint_override": [
+      {
+        "input": "false",
+        "json": "false",
+        "nbt": "0100",
+        "hash": 828198337,
+        "wire": "00"
+      }
+    ],
+    "minecraft:intangible_projectile": [
+      {
+        "input": "{}",
+        "json": "{}",
+        "nbt": "0a00",
+        "hash": -982207288,
+        "wire": "0a00"
+      }
+    ],
+    "minecraft:food": [
+      {
+        "input": "{\"nutrition\":4,\"saturation\":1.8000001,\"can_always_eat\":true}",
+        "json": "{\"nutrition\":4,\"saturation\":1.8000001,\"can_always_eat\":true}",
+        "nbt": "0a05000a73617475726174696f6e3fe666670300096e7574726974696f6e0000000401000e63616e5f616c776179735f6561740100",
+        "hash": 1467924712,
+        "wire": "043fe6666701"
+      }
+    ],
+    "minecraft:consumable": [
+      {
+        "input": "{\"consume_seconds\":2.5,\"animation\":\"drink\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"hidden_effect\":{\"duration\":5,\"hidden_effect\":{\"amplifier\":2}}}],\"probability\":0.5},{\"type\":\"minecraft:remove_effects\",\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"]},{\"type\":\"minecraft:remove_effects\",\"effects\":\"minecraft:poison\"},{\"type\":\"clear_all_effects\"},{\"type\":\"minecraft:teleport_randomly\",\"diameter\":8.0,\"directional_particles\":false},{\"type\":\"minecraft:play_sound\",\"sound\":\"minecraft:entity.item.break\"}]}",
+        "json": "{\"consume_seconds\":2.5,\"animation\":\"drink\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100,\"show_icon\":true},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"show_icon\":false,\"hidden_effect\":{\"duration\":5,\"show_icon\":true,\"hidden_effect\":{\"amplifier\":2,\"show_icon\":true}}}],\"probability\":0.5,\"type\":\"minecraft:apply_effects\"},{\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"],\"type\":\"minecraft:remove_effects\"},{\"effects\":\"minecraft:poison\",\"type\":\"minecraft:remove_effects\"},{\"type\":\"minecraft:clear_all_effects\"},{\"diameter\":8.0,\"directional_particles\":false,\"type\":\"minecraft:teleport_randomly\"},{\"sound\":\"minecraft:entity.item.break\",\"type\":\"minecraft:play_sound\"}]}",
+        "nbt": "0a0900126f6e5f636f6e73756d655f656666656374730a00000006090007656666656374730a000000020300086475726174696f6e0000006401000973686f775f69636f6e01010009616d706c6966696572010800026964000f6d696e6563726166743a7370656564000300086475726174696f6e0000001401000973686f775f69636f6e000a000d68696464656e5f6566666563740300086475726174696f6e0000000501000973686f775f69636f6e010a000d68696464656e5f65666665637401000973686f775f69636f6e01010009616d706c6966696572020000010007616d6269656e7401080002696400126d696e6563726166743a736c6f776e65737301000e73686f775f7061727469636c6573000005000b70726f626162696c6974793f0000000800047479706500176d696e6563726166743a6170706c795f6566666563747300090007656666656374730800000002000f6d696e6563726166743a737065656400126d696e6563726166743a736c6f776e6573730800047479706500186d696e6563726166743a72656d6f76655f65666665637473000800076566666563747300106d696e6563726166743a706f69736f6e0800047479706500186d696e6563726166743a72656d6f76655f656666656374730008000474797065001b6d696e6563726166743a636c6561725f616c6c5f6566666563747300010015646972656374696f6e616c5f7061727469636c6573000500086469616d657465724100000008000474797065001b6d696e6563726166743a74656c65706f72745f72616e646f6d6c7900080005736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b0800047479706500146d696e6563726166743a706c61795f736f756e64000a0005736f756e64080008736f756e645f696400086d6372733a73697005000572616e6765410000000005000f636f6e73756d655f7365636f6e6473402000000100156861735f636f6e73756d655f7061727469636c657300080009616e696d6174696f6e00056472696e6b00",
+        "hash": -1363481455,
+        "wire": "40200000020100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05"
+      }
+    ],
+    "minecraft:use_remainder": [
+      {
+        "input": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}",
+        "json": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}",
+        "nbt": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100300106d696e6563726166743a64616d616765000000070a00156d696e6563726166743a756e627265616b61626c65000800156d696e6563726166743a637573746f6d5f6e616d6500056e616d65640a0016216d696e6563726166743a7265706169725f636f73740000030005636f756e7400000003080002696400176d696e6563726166743a6469616d6f6e645f73776f726400",
+        "hash": -1619506781,
+        "wire": "b10803040101100307060800056e616d65640413"
+      }
+    ],
+    "minecraft:use_cooldown": [
+      {
+        "input": "{\"seconds\":2.5,\"cooldown_group\":\"mcrs:shared\"}",
+        "json": "{\"seconds\":2.5,\"cooldown_group\":\"mcrs:shared\"}",
+        "nbt": "0a0500077365636f6e64734020000008000e636f6f6c646f776e5f67726f7570000b6d6372733a73686172656400",
+        "hash": -2072528149,
+        "wire": "40200000010b6d6372733a736861726564"
+      }
+    ],
+    "minecraft:damage_resistant": [
+      {
+        "input": "{\"types\":[\"minecraft:in_fire\",\"minecraft:lava\"]}",
+        "json": "{\"types\":[\"minecraft:in_fire\",\"minecraft:lava\"]}",
+        "nbt": "0a0900057479706573080000000200116d696e6563726166743a696e5f66697265000e6d696e6563726166743a6c61766100",
+        "hash": -1151359168,
+        "wire": "031518"
+      }
+    ],
+    "minecraft:tool": [
+      {
+        "input": "{\"rules\":[{\"blocks\":\"#minecraft:mineable/pickaxe\",\"speed\":6.0,\"correct_for_drops\":true},{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"]},{\"blocks\":\"minecraft:dirt\",\"correct_for_drops\":false}],\"default_mining_speed\":2.0,\"damage_per_block\":2,\"can_destroy_blocks_in_creative\":false}",
+        "json": "{\"rules\":[{\"blocks\":\"#minecraft:mineable/pickaxe\",\"speed\":6.0,\"correct_for_drops\":true},{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"]},{\"blocks\":\"minecraft:dirt\",\"correct_for_drops\":false}],\"default_mining_speed\":2.0,\"damage_per_block\":2,\"can_destroy_blocks_in_creative\":false}",
+        "nbt": "0a03001064616d6167655f7065725f626c6f636b0000000205001464656661756c745f6d696e696e675f73706565644000000001001e63616e5f64657374726f795f626c6f636b735f696e5f63726561746976650009000572756c65730a00000003080006626c6f636b73001b236d696e6563726166743a6d696e6561626c652f7069636b617865010011636f72726563745f666f725f64726f707301050005737065656440c0000000090006626c6f636b730800000002000f6d696e6563726166743a73746f6e65000e6d696e6563726166743a6469727400080006626c6f636b73000e6d696e6563726166743a64697274010011636f72726563745f666f725f64726f7073000000",
+        "hash": 1884551689,
+        "wire": "03001a6d696e6563726166743a6d696e6561626c652f7069636b6178650140c00000010103010900000209000100400000000200"
+      }
+    ],
+    "minecraft:weapon": [
+      {
+        "input": "{\"item_damage_per_attack\":3,\"disable_blocking_for_seconds\":5.0}",
+        "json": "{\"item_damage_per_attack\":3,\"disable_blocking_for_seconds\":5.0}",
+        "nbt": "0a0300166974656d5f64616d6167655f7065725f61747461636b0000000305001c64697361626c655f626c6f636b696e675f666f725f7365636f6e647340a0000000",
+        "hash": 647617357,
+        "wire": "0340a00000"
+      }
+    ],
+    "minecraft:attack_range": [
+      {
+        "input": "{\"min_reach\":2.0,\"max_reach\":4.5,\"min_creative_reach\":2.0,\"max_creative_reach\":6.5,\"hitbox_margin\":0.125,\"mob_factor\":0.5}",
+        "json": "{\"min_reach\":2.0,\"max_reach\":4.5,\"min_creative_reach\":2.0,\"max_creative_reach\":6.5,\"hitbox_margin\":0.125,\"mob_factor\":0.5}",
+        "nbt": "0a0500126d61785f63726561746976655f726561636840d0000005000a6d6f625f666163746f723f0000000500096d696e5f7265616368400000000500126d696e5f63726561746976655f7265616368400000000500096d61785f72656163684090000005000d686974626f785f6d617267696e3e00000000",
+        "hash": -957880261,
+        "wire": "40000000409000004000000040d000003e0000003f000000"
+      }
+    ],
+    "minecraft:enchantable": [
+      {
+        "input": "{\"value\":15}",
+        "json": "{\"value\":15}",
+        "nbt": "0a03000576616c75650000000f00",
+        "hash": -199463215,
+        "wire": "0f"
+      }
+    ],
+    "minecraft:equippable": [
+      {
+        "input": "{\"slot\":\"offhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}",
+        "json": "{\"slot\":\"offhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}",
+        "nbt": "0a01000b64697370656e7361626c650001001165717569705f6f6e5f696e746572616374010a000b65717569705f736f756e64080008736f756e645f696400096d6372733a736e697005000572616e67654060000000090010616c6c6f7765645f656e746974696573080000000200106d696e6563726166743a7a6f6d626965000d6d696e6563726166743a70696708000e7368656172696e675f736f756e64001f6d696e6563726166743a6974656d2e61726d6f722e65717569705f69726f6e080004736c6f7400076f666668616e6408000861737365745f696400066d6372733a6100",
+        "hash": 2118928971,
+        "wire": "050100096d6372733a736e6970014060000001066d6372733a610001039c016700010101000135"
+      }
+    ],
+    "minecraft:repairable": [
+      {
+        "input": "{\"items\":\"#minecraft:planks\"}",
+        "json": "{\"items\":\"#minecraft:planks\"}",
+        "nbt": "0a0800056974656d730011236d696e6563726166743a706c616e6b7300",
+        "hash": -1036843399,
+        "wire": "00106d696e6563726166743a706c616e6b73"
+      }
+    ],
+    "minecraft:glider": [
+      {
+        "input": "{}",
+        "json": "{}",
+        "nbt": "0a00",
+        "hash": -982207288,
+        "wire": ""
+      }
+    ],
+    "minecraft:tooltip_style": [
+      {
+        "input": "\"custom:style\"",
+        "json": "\"custom:style\"",
+        "nbt": "08000c637573746f6d3a7374796c65",
+        "hash": -1300375334,
+        "wire": "0c637573746f6d3a7374796c65"
+      }
+    ],
+    "minecraft:death_protection": [
+      {
+        "input": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"},{\"type\":\"minecraft:apply_effects\",\"effects\":[{\"id\":\"minecraft:regeneration\",\"amplifier\":1,\"duration\":900},{\"id\":\"minecraft:fire_resistance\",\"duration\":800}]}]}",
+        "json": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"},{\"effects\":[{\"id\":\"minecraft:regeneration\",\"amplifier\":1,\"duration\":900,\"show_icon\":true},{\"id\":\"minecraft:fire_resistance\",\"duration\":800,\"show_icon\":true}],\"type\":\"minecraft:apply_effects\"}]}",
+        "nbt": "0a09000d64656174685f656666656374730a0000000208000474797065001b6d696e6563726166743a636c6561725f616c6c5f6566666563747300090007656666656374730a000000020300086475726174696f6e0000038401000973686f775f69636f6e01010009616d706c696669657201080002696400166d696e6563726166743a726567656e65726174696f6e000300086475726174696f6e0000032001000973686f775f69636f6e01080002696400196d696e6563726166743a666972655f726573697374616e6365000800047479706500176d696e6563726166743a6170706c795f656666656374730000",
+        "hash": 955193365,
+        "wire": "0202000209018407000101000b00a006000101003f800000"
+      }
+    ],
+    "minecraft:blocks_attacks": [
+      {
+        "input": "{\"block_delay_seconds\":0.25,\"disable_cooldown_scale\":2.0,\"damage_reductions\":[{\"horizontal_blocking_angle\":45.0,\"type\":\"#minecraft:bypasses_shield\",\"base\":1.0,\"factor\":0.5},{\"type\":[\"minecraft:in_fire\",\"minecraft:lava\"],\"base\":0.0,\"factor\":1.0}],\"item_damage\":{\"threshold\":3.0,\"base\":1.0,\"factor\":0.25},\"bypassed_by\":\"minecraft:in_fire\",\"block_sound\":\"minecraft:entity.item.break\",\"disabled_sound\":{\"sound_id\":\"mcrs:off\"}}",
+        "json": "{\"block_delay_seconds\":0.25,\"disable_cooldown_scale\":2.0,\"damage_reductions\":[{\"horizontal_blocking_angle\":45.0,\"type\":\"#minecraft:bypasses_shield\",\"base\":1.0,\"factor\":0.5},{\"type\":[\"minecraft:in_fire\",\"minecraft:lava\"],\"base\":0.0,\"factor\":1.0}],\"item_damage\":{\"threshold\":3.0,\"base\":1.0,\"factor\":0.25},\"bypassed_by\":\"minecraft:in_fire\",\"block_sound\":\"minecraft:entity.item.break\",\"disabled_sound\":{\"sound_id\":\"mcrs:off\"}}",
+        "nbt": "0a050013626c6f636b5f64656c61795f7365636f6e64733e8000000a000e64697361626c65645f736f756e64080008736f756e645f696400086d6372733a6f66660008000b62797061737365645f627900116d696e6563726166743a696e5f6669726508000b626c6f636b5f736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b09001164616d6167655f726564756374696f6e730a00000002050019686f72697a6f6e74616c5f626c6f636b696e675f616e676c654234000008000474797065001a236d696e6563726166743a62797061737365735f736869656c64050006666163746f723f000000050004626173653f8000000009000474797065080000000200116d696e6563726166743a696e5f66697265000e6d696e6563726166743a6c617661050006666163746f723f8000000500046261736500000000000a000b6974656d5f64616d6167650500097468726573686f6c6440400000050006666163746f723e800000050004626173653f8000000005001664697361626c655f636f6f6c646f776e5f7363616c654000000000",
+        "hash": 413623399,
+        "wire": "3e8000004000000002423400000100196d696e6563726166743a62797061737365735f736869656c643f8000003f00000042b4000001031518000000003f800000404000003f8000003e800000010215018e050100086d6372733a6f666600"
+      }
+    ],
+    "minecraft:piercing_weapon": [
+      {
+        "input": "{\"deals_knockback\":false,\"dismounts\":true,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":{\"sound_id\":\"mcrs:hit\",\"range\":4.0}}",
+        "json": "{\"deals_knockback\":false,\"dismounts\":true,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":{\"sound_id\":\"mcrs:hit\",\"range\":4.0}}",
+        "nbt": "0a0a00096869745f736f756e64080008736f756e645f696400086d6372733a68697405000572616e67654080000000080005736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b01000f6465616c735f6b6e6f636b6261636b000100096469736d6f756e74730100",
+        "hash": -1638682714,
+        "wire": "0001018e050100086d6372733a6869740140800000"
+      }
+    ],
+    "minecraft:kinetic_weapon": [
+      {
+        "input": "{\"contact_cooldown_ticks\":5,\"delay_ticks\":2,\"dismount_conditions\":{\"max_duration_ticks\":10},\"knockback_conditions\":{\"max_duration_ticks\":20,\"min_speed\":1.5},\"forward_movement\":0.5,\"damage_multiplier\":2.0,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":\"minecraft:item.armor.equip_generic\"}",
+        "json": "{\"contact_cooldown_ticks\":5,\"delay_ticks\":2,\"dismount_conditions\":{\"max_duration_ticks\":10},\"knockback_conditions\":{\"max_duration_ticks\":20,\"min_speed\":1.5},\"forward_movement\":0.5,\"damage_multiplier\":2.0,\"sound\":\"minecraft:entity.item.break\",\"hit_sound\":\"minecraft:item.armor.equip_generic\"}",
+        "nbt": "0a030016636f6e746163745f636f6f6c646f776e5f7469636b73000000050a00136469736d6f756e745f636f6e646974696f6e730300126d61785f6475726174696f6e5f7469636b730000000a00050010666f72776172645f6d6f76656d656e743f0000000800096869745f736f756e6400226d696e6563726166743a6974656d2e61726d6f722e65717569705f67656e657269630a00146b6e6f636b6261636b5f636f6e646974696f6e730300126d61785f6475726174696f6e5f7469636b73000000140500096d696e5f73706565643fc0000000080005736f756e64001b6d696e6563726166743a656e746974792e6974656d2e627265616b03000b64656c61795f7469636b730000000205001164616d6167655f6d756c7469706c6965724000000000",
+        "hash": -877865240,
+        "wire": "0502010a000000000000000001143fc0000000000000003f00000040000000018e050133"
+      }
+    ],
+    "minecraft:attack_animation": [
+      {
+        "input": "{\"type\":\"stab\",\"duration\":10}",
+        "json": "{\"type\":\"stab\",\"duration\":10}",
+        "nbt": "0a0300086475726174696f6e0000000a0800047479706500047374616200",
+        "hash": -2140542379,
+        "wire": "020a"
+      }
+    ],
+    "minecraft:interact_animation": [
+      {
+        "input": "{\"type\":\"none\"}",
+        "json": "{\"type\":\"none\"}",
+        "nbt": "0a0800047479706500046e6f6e6500",
+        "hash": -178357229,
+        "wire": "0006"
+      }
+    ],
+    "minecraft:additional_trade_cost": [
+      {
+        "value": "300",
+        "wire": "ac02"
+      }
+    ],
+    "minecraft:block_transformer": [
+      {
+        "input": "\"minecraft:hoe\"",
+        "json": "\"minecraft:hoe\"",
+        "nbt": "08000d6d696e6563726166743a686f65",
+        "hash": 217335778,
+        "wire": "01"
+      }
+    ],
+    "minecraft:villager_food": [
+      {
+        "input": "{\"nutrition\":4}",
+        "json": "{\"nutrition\":4}",
+        "nbt": "0a0300096e7574726974696f6e0000000400",
+        "hash": -964794316,
+        "wire": "04"
+      }
+    ],
+    "minecraft:stored_enchantments": [
+      {
+        "input": "{\"sharpness\":255}",
+        "json": "{\"minecraft:sharpness\":255}",
+        "nbt": "0a0300136d696e6563726166743a73686172706e657373000000ff00",
+        "hash": -604126434,
+        "wire": "0121ff01"
+      }
+    ],
+    "minecraft:dye": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ],
+    "minecraft:dyed_color": [
+      {
+        "input": "[1.0,0.5,0.0]",
+        "json": "-33024",
+        "nbt": "03ffff7f00",
+        "hash": -1800841571,
+        "wire": "ffff7f00"
+      },
+      {
+        "input": "16711680",
+        "json": "16711680",
+        "nbt": "0300ff0000",
+        "hash": 603347239,
+        "wire": "00ff0000"
+      }
+    ],
+    "minecraft:map_id": [
+      {
+        "input": "-1",
+        "json": "-1",
+        "nbt": "03ffffffff",
+        "hash": 932039068,
+        "wire": "ffffffff0f"
+      }
+    ],
+    "minecraft:map_decorations": [
+      {
+        "input": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0},\"b\":{\"type\":\"minecraft:banner_red\",\"x\":-1.5,\"z\":2.5,\"rotation\":359.5}}",
+        "json": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0},\"b\":{\"type\":\"minecraft:banner_red\",\"x\":-1.5,\"z\":2.5,\"rotation\":359.5}}",
+        "nbt": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d696e6563726166743a7461726765745f78000a000162050008726f746174696f6e43b3c00006000178bff80000000000000600017a40040000000000000800047479706500146d696e6563726166743a62616e6e65725f7265640000",
+        "hash": 1162819269,
+        "wire": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d696e6563726166743a7461726765745f78000a000162050008726f746174696f6e43b3c00006000178bff80000000000000600017a40040000000000000800047479706500146d696e6563726166743a62616e6e65725f7265640000"
+      }
+    ],
+    "minecraft:map_post_processing": [
+      {
+        "value": "scale",
+        "wire": "01"
+      }
+    ],
+    "minecraft:charged_projectiles": [
+      {
+        "input": "[{\"id\":\"minecraft:firework_rocket\",\"components\":{\"minecraft:fireworks\":{\"flight_duration\":3,\"explosions\":[{\"shape\":\"creeper\",\"colors\":[255]}]}}}]",
+        "json": "[{\"id\":\"minecraft:firework_rocket\",\"components\":{\"minecraft:fireworks\":{\"flight_duration\":3,\"explosions\":[{\"shape\":\"creeper\",\"colors\":[255]}]}}}]",
+        "nbt": "090a000000010a000a636f6d706f6e656e74730a00136d696e6563726166743a66697265776f726b7309000a6578706c6f73696f6e730a000000010800057368617065000763726565706572090006636f6c6f72730300000001000000ff0001000f666c696768745f6475726174696f6e030000080002696400196d696e6563726166743a66697265776f726b5f726f636b657400",
+        "hash": 1981916395,
+        "wire": "018a0b0101004703010301000000ff000000"
+      }
+    ],
+    "minecraft:bundle_contents": [
+      {
+        "input": "[\"minecraft:arrow\",{\"id\":\"minecraft:arrow\",\"count\":1,\"components\":{\"minecraft:max_stack_size\":64}}]",
+        "json": "[{\"id\":\"minecraft:arrow\"},{\"id\":\"minecraft:arrow\",\"components\":{\"minecraft:max_stack_size\":64}}]",
+        "nbt": "090a000000020800026964000f6d696e6563726166743a6172726f77000a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a6500000040000800026964000f6d696e6563726166743a6172726f7700",
+        "hash": -128193339,
+        "wire": "02880801000088080101000140"
+      }
+    ],
+    "minecraft:potion_contents": [
+      {
+        "input": "{\"potion\":\"minecraft:night_vision\",\"custom_color\":255,\"custom_effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":200,\"show_icon\":false},{\"id\":\"minecraft:poison\",\"show_particles\":false,\"hidden_effect\":{\"amplifier\":2,\"duration\":40}}],\"custom_name\":\"x\"}",
+        "json": "{\"potion\":\"minecraft:night_vision\",\"custom_color\":255,\"custom_effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":200,\"show_icon\":false},{\"id\":\"minecraft:poison\",\"show_particles\":false,\"show_icon\":false}],\"custom_name\":\"x\"}",
+        "nbt": "0a080006706f74696f6e00166d696e6563726166743a6e696768745f766973696f6e03000c637573746f6d5f636f6c6f72000000ff08000b637573746f6d5f6e616d6500017809000e637573746f6d5f656666656374730a000000020300086475726174696f6e000000c801000973686f775f69636f6e00010009616d706c6966696572010800026964000f6d696e6563726166743a73706565640001000973686f775f69636f6e00080002696400106d696e6563726166743a706f69736f6e01000e73686f775f7061727469636c6573000000",
+        "hash": 1620748362,
+        "wire": "010401000000ff020001c8010001000012000000000000010178"
+      },
+      {
+        "input": "\"minecraft:swiftness\"",
+        "json": "{\"potion\":\"minecraft:swiftness\"}",
+        "nbt": "0a080006706f74696f6e00136d696e6563726166743a73776966746e65737300",
+        "hash": -1164789092,
+        "wire": "010d000000"
+      }
+    ],
+    "minecraft:potion_duration_scale": [
+      {
+        "input": "1.5",
+        "json": "1.5",
+        "nbt": "053fc00000",
+        "hash": -1709970540,
+        "wire": "3fc00000"
+      }
+    ],
+    "minecraft:suspicious_stew_effects": [
+      {
+        "input": "[{\"id\":\"minecraft:speed\"},{\"id\":\"minecraft:slowness\",\"duration\":200}]",
+        "json": "[{\"id\":\"minecraft:speed\"},{\"id\":\"minecraft:slowness\",\"duration\":200}]",
+        "nbt": "090a000000020800026964000f6d696e6563726166743a7370656564000300086475726174696f6e000000c8080002696400126d696e6563726166743a736c6f776e65737300",
+        "hash": 436431258,
+        "wire": "0200a00101c801"
+      }
+    ],
+    "minecraft:writable_book_content": [
+      {
+        "input": "{\"pages\":[\"hello\",{\"raw\":\"raw\",\"filtered\":\"filtered\"}]}",
+        "json": "{\"pages\":[{\"raw\":\"hello\"},{\"raw\":\"raw\",\"filtered\":\"filtered\"}]}",
+        "nbt": "0a09000570616765730a00000002080003726177000568656c6c6f0008000866696c7465726564000866696c746572656408000372617700037261770000",
+        "hash": -1449969471,
+        "wire": "020568656c6c6f0003726177010866696c7465726564"
+      }
+    ],
+    "minecraft:written_book_content": [
+      {
+        "input": "{\"title\":{\"raw\":\"Title\",\"filtered\":\"Filt\"},\"author\":\"author\",\"generation\":2,\"pages\":[{\"raw\":\"page\"},{\"raw\":{\"text\":\"a\",\"bold\":true},\"filtered\":\"b\"}],\"resolved\":true}",
+        "json": "{\"title\":{\"raw\":\"Title\",\"filtered\":\"Filt\"},\"author\":\"author\",\"generation\":2,\"pages\":[{\"raw\":\"page\"},{\"raw\":{\"text\":\"a\",\"bold\":true},\"filtered\":\"b\"}],\"resolved\":true}",
+        "nbt": "0a03000a67656e65726174696f6e0000000209000570616765730a000000020800037261770004706167650008000866696c74657265640001620a000372617708000474657874000161010004626f6c64010000080006617574686f720006617574686f720a00057469746c6508000866696c7465726564000446696c7408000372617700055469746c65000100087265736f6c7665640100",
+        "hash": -1102873608,
+        "wire": "055469746c65010446696c7406617574686f72020208000470616765000a08000474657874000161010004626f6c640100010800016201"
+      }
+    ],
+    "minecraft:trim": [
+      {
+        "input": "{\"material\":{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"},\"pattern\":\"minecraft:coast\"}",
+        "json": "{\"material\":{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"},\"pattern\":\"minecraft:coast\"}",
+        "nbt": "0a0a00086d6174657269616c08000a70616c657474655f696400086d6372733a70616c08000b6465736372697074696f6e000350616c000800077061747465726e000f6d696e6563726166743a636f61737400",
+        "hash": 727484036,
+        "wire": "00086d6372733a70616c08000350616c02"
+      }
+    ],
+    "minecraft:debug_stick_state": [
+      {
+        "input": "{\"minecraft:oak_log\":\"axis\",\"minecraft:redstone_wire\":\"power\"}",
+        "json": "{\"minecraft:oak_log\":\"axis\",\"minecraft:redstone_wire\":\"power\"}",
+        "nbt": "0a0800116d696e6563726166743a6f616b5f6c6f670004617869730800176d696e6563726166743a72656473746f6e655f776972650005706f77657200",
+        "hash": -1520891584,
+        "wire": "0a0800116d696e6563726166743a6f616b5f6c6f670004617869730800176d696e6563726166743a72656473746f6e655f776972650005706f77657200"
+      }
+    ],
+    "minecraft:entity_data": [
+      {
+        "input": "{\"id\":\"minecraft:pig\",\"NoAI\":true,\"Tags\":[\"a\"]}",
+        "json": "{\"id\":\"minecraft:pig\",\"NoAI\":1,\"Tags\":[\"a\"]}",
+        "nbt": "0a0800026964000d6d696e6563726166743a7069670100044e6f41490109000454616773080000000100016100",
+        "hash": 939412574,
+        "wire": "670a0100044e6f41490109000454616773080000000100016100"
+      }
+    ],
+    "minecraft:bucket_entity_data": [
+      {
+        "input": "\"{Health:3.0f,Age:-200,id:\\\"minecraft:cod\\\"}\"",
+        "json": "{\"Health\":3.0,\"id\":\"minecraft:cod\",\"Age\":-200}",
+        "nbt": "0a0500064865616c7468404000000800026964000d6d696e6563726166743a636f64030003416765ffffff3800",
+        "hash": 968025640,
+        "wire": "0a0500064865616c7468404000000800026964000d6d696e6563726166743a636f64030003416765ffffff3800"
+      }
+    ],
+    "minecraft:block_entity_data": [
+      {
+        "input": "{\"id\":\"minecraft:mob_spawner\",\"Delay\":20,\"SpawnData\":{\"entity\":{\"id\":\"minecraft:pig\"}}}",
+        "json": "{\"SpawnData\":{\"entity\":{\"id\":\"minecraft:pig\"}},\"id\":\"minecraft:mob_spawner\",\"Delay\":20}",
+        "nbt": "0a0a0009537061776e446174610a0006656e746974790800026964000d6d696e6563726166743a7069670000080002696400156d696e6563726166743a6d6f625f737061776e657201000544656c61791400",
+        "hash": 1172525059,
+        "wire": "090a0a0009537061776e446174610a0006656e746974790800026964000d6d696e6563726166743a706967000001000544656c61791400"
+      }
+    ],
+    "minecraft:instrument": [
+      {
+        "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"durability_damage\":2,\"description\":\"Horn\"}",
+        "json": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"durability_damage\":2,\"description\":\"Horn\"}",
+        "nbt": "0a08000b736f756e645f6576656e74001b6d696e6563726166743a656e746974792e6974656d2e627265616b0300116475726162696c6974795f64616d6167650000000205000572616e67654380000008000b6465736372697074696f6e0004486f726e05000c7573655f6475726174696f6e40e0000000",
+        "hash": -2078737599,
+        "wire": "008e0540e000004380000002080004486f726e"
+      }
+    ],
+    "minecraft:provides_trim_material": [
+      {
+        "input": "{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"}",
+        "json": "{\"palette_id\":\"mcrs:pal\",\"description\":\"Pal\"}",
+        "nbt": "0a08000a70616c657474655f696400086d6372733a70616c08000b6465736372697074696f6e000350616c00",
+        "hash": -953120295,
+        "wire": "00086d6372733a70616c08000350616c"
+      }
+    ],
+    "minecraft:ominous_bottle_amplifier": [
+      {
+        "input": "3",
+        "json": "3",
+        "nbt": "0300000003",
+        "hash": -499649379,
+        "wire": "03"
+      }
+    ],
+    "minecraft:jukebox_playable": [
+      {
+        "input": "\"minecraft:pigstep\"",
+        "json": "\"minecraft:pigstep\"",
+        "nbt": "0800116d696e6563726166743a70696773746570",
+        "hash": -1338710766,
+        "wire": "10"
+      }
+    ],
+    "minecraft:provides_banner_patterns": [
+      {
+        "input": "[\"minecraft:globe\",\"minecraft:creeper\"]",
+        "json": "[\"minecraft:globe\",\"minecraft:creeper\"]",
+        "nbt": "090800000002000f6d696e6563726166743a676c6f626500116d696e6563726166743a63726565706572",
+        "hash": 957047153,
+        "wire": "030d04"
+      }
+    ],
+    "minecraft:recipes": [
+      {
+        "input": "[\"minecraft:stone\",\"oak_planks\"]",
+        "json": "[\"minecraft:stone\",\"minecraft:oak_planks\"]",
+        "nbt": "090800000002000f6d696e6563726166743a73746f6e6500146d696e6563726166743a6f616b5f706c616e6b73",
+        "hash": -1839187313,
+        "wire": "090800000002000f6d696e6563726166743a73746f6e6500146d696e6563726166743a6f616b5f706c616e6b73"
+      }
+    ],
+    "minecraft:lodestone_tracker": [
+      {
+        "input": "{\"target\":{\"dimension\":\"minecraft:overworld\",\"pos\":[1,-2,3]},\"tracked\":false}",
+        "json": "{\"target\":{\"dimension\":\"minecraft:overworld\",\"pos\":[1,-2,3]},\"tracked\":false}",
+        "nbt": "0a010007747261636b6564000a00067461726765740b0003706f730000000300000001fffffffe0000000308000964696d656e73696f6e00136d696e6563726166743a6f766572776f726c640000",
+        "hash": -466420401,
+        "wire": "01136d696e6563726166743a6f766572776f726c640000004000003ffe00"
+      }
+    ],
+    "minecraft:firework_explosion": [
+      {
+        "input": "{\"shape\":\"star\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}",
+        "json": "{\"shape\":\"star\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}",
+        "nbt": "0a09000b666164655f636f6c6f72730300000001000000ff0100096861735f747261696c010800057368617065000473746172090006636f6c6f7273030000000200ff00000000ff0001000b6861735f7477696e6b6c650100",
+        "hash": -336287925,
+        "wire": "020200ff00000000ff0001000000ff0101"
+      }
+    ],
+    "minecraft:fireworks": [
+      {
+        "input": "{\"flight_duration\":255,\"explosions\":[{\"shape\":\"burst\",\"colors\":[1]}]}",
+        "json": "{\"flight_duration\":-1,\"explosions\":[{\"shape\":\"burst\",\"colors\":[1]}]}",
+        "nbt": "0a09000a6578706c6f73696f6e730a00000001080005736861706500056275727374090006636f6c6f72730300000001000000010001000f666c696768745f6475726174696f6eff00",
+        "hash": -982044680,
+        "wire": "ff0101040100000001000000"
+      }
+    ],
+    "minecraft:profile": [
+      {
+        "input": "{\"id\":[1,2,3,4],\"properties\":[{\"name\":\"x\",\"value\":\"1\"},{\"name\":\"textures\",\"value\":\"t\",\"signature\":\"s\"},{\"name\":\"x\",\"value\":\"2\"}],\"cape\":\"mcrs:cape\",\"model\":\"slim\"}",
+        "json": "{\"id\":[1,2,3,4],\"properties\":[{\"name\":\"x\",\"value\":\"1\"},{\"name\":\"x\",\"value\":\"2\"},{\"name\":\"textures\",\"value\":\"t\",\"signature\":\"s\"}],\"cape\":\"mcrs:cape\",\"model\":\"slim\"}",
+        "nbt": "0a0800056d6f64656c0004736c696d0b0002696400000004000000010000000200000003000000040800046361706500096d6372733a6361706509000a70726f706572746965730a000000030800046e616d6500017808000576616c7565000131000800046e616d6500017808000576616c7565000132000800097369676e61747572650001730800046e616d650008746578747572657308000576616c75650001740000",
+        "hash": -1444183847,
+        "wire": "00000100000001000000020000000300000004030178013100017801320008746578747572657301740101730001096d6372733a63617065000101"
+      },
+      {
+        "input": "\"Notch\"",
+        "json": "{\"name\":\"Notch\"}",
+        "nbt": "0a0800046e616d6500054e6f74636800",
+        "hash": -1744970702,
+        "wire": "0001054e6f746368000000000000"
+      },
+      {
+        "input": "{\"id\":[1,2,3,4],\"name\":\"Steve\",\"properties\":[{\"name\":\"a\",\"value\":\"1\"},{\"name\":\"b\",\"value\":\"2\",\"signature\":\"s\"},{\"name\":\"c\",\"value\":\"3\"}]}",
+        "json": "{\"id\":[1,2,3,4],\"name\":\"Steve\",\"properties\":[{\"name\":\"a\",\"value\":\"1\"},{\"name\":\"b\",\"value\":\"2\",\"signature\":\"s\"},{\"name\":\"c\",\"value\":\"3\"}]}",
+        "nbt": "0a0800046e616d65000553746576650b00026964000000040000000100000002000000030000000409000a70726f706572746965730a000000030800046e616d6500016108000576616c7565000131000800097369676e61747572650001730800046e616d6500016208000576616c7565000132000800046e616d6500016308000576616c75650001330000",
+        "hash": 1136474215,
+        "wire": "010000000100000002000000030000000405537465766503016101310001620132010173016301330000000000"
+      },
+      {
+        "input": "{\"name\":\"Alex\",\"properties\":{\"textures\":[\"v1\",\"v2\"]}}",
+        "json": "{\"name\":\"Alex\",\"properties\":[{\"name\":\"textures\",\"value\":\"v1\"},{\"name\":\"textures\",\"value\":\"v2\"}]}",
+        "nbt": "0a0800046e616d650004416c657809000a70726f706572746965730a000000020800046e616d650008746578747572657308000576616c756500027631000800046e616d650008746578747572657308000576616c7565000276320000",
+        "hash": 1825399223,
+        "wire": "000104416c65780002087465787475726573027631000874657874757265730276320000000000"
+      }
+    ],
+    "minecraft:note_block_sound": [
+      {
+        "input": "\"minecraft:block.bell.use\"",
+        "json": "\"minecraft:block.bell.use\"",
+        "nbt": "0800186d696e6563726166743a626c6f636b2e62656c6c2e757365",
+        "hash": -1594984633,
+        "wire": "186d696e6563726166743a626c6f636b2e62656c6c2e757365"
+      }
+    ],
+    "minecraft:banner_patterns": [
+      {
+        "input": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"},{\"pattern\":{\"asset_id\":\"mcrs:x\",\"translation_key\":\"block.mcrs.banner.x\"},\"color\":\"light_blue\"}]",
+        "json": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"},{\"pattern\":{\"asset_id\":\"mcrs:x\",\"translation_key\":\"block.mcrs.banner.x\"},\"color\":\"light_blue\"}]",
+        "nbt": "090a00000002080005636f6c6f7200037265640800077061747465726e00116d696e6563726166743a6372656570657200080005636f6c6f72000a6c696768745f626c75650a00077061747465726e08000f7472616e736c6174696f6e5f6b65790013626c6f636b2e6d6372732e62616e6e65722e7808000861737365745f696400066d6372733a780000",
+        "hash": 1709605774,
+        "wire": "02050e00066d6372733a7813626c6f636b2e6d6372732e62616e6e65722e7803"
+      }
+    ],
+    "minecraft:base_color": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ],
+    "minecraft:pot_decorations": [
+      {
+        "input": "{\"back\":\"minecraft:brick\",\"right\":{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:damage\":7}}}",
+        "json": "{\"back\":{\"id\":\"minecraft:brick\"},\"right\":{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:damage\":7}}}",
+        "nbt": "0a0a00046261636b0800026964000f6d696e6563726166743a627269636b000a000572696768740a000a636f6d706f6e656e74730300106d696e6563726166743a64616d6167650000000700030005636f756e7400000003080002696400176d696e6563726166743a6469616d6f6e645f73776f72640000",
+        "hash": -221813722,
+        "wire": "018e090100000001b108030100030700"
+      }
+    ],
+    "minecraft:container": [
+      {
+        "input": "[{\"slot\":5,\"item\":\"minecraft:stone\"},{\"slot\":2,\"item\":{\"id\":\"minecraft:apple\",\"count\":3,\"components\":{\"!minecraft:food\":{}}}}]",
+        "json": "[{\"slot\":2,\"item\":{\"id\":\"minecraft:apple\",\"count\":3,\"components\":{\"!minecraft:food\":{}}}},{\"slot\":5,\"item\":{\"id\":\"minecraft:stone\"}}]",
+        "nbt": "090a000000020a00046974656d0a000a636f6d706f6e656e74730a000f216d696e6563726166743a666f6f640000030005636f756e74000000030800026964000f6d696e6563726166743a6170706c6500030004736c6f7400000002000a00046974656d0800026964000f6d696e6563726166743a73746f6e6500030004736c6f740000000500",
+        "hash": 1870052786,
+        "wire": "0600000186080300011700000101010000"
+      }
+    ],
+    "minecraft:block_state": [
+      {
+        "input": "{\"facing\":\"north\",\"half\":\"top\"}",
+        "json": "{\"facing\":\"north\",\"half\":\"top\"}",
+        "nbt": "0a08000468616c660003746f70080006666163696e6700056e6f72746800",
+        "hash": 1071775203,
+        "wire": "0206666163696e67056e6f7274680468616c6603746f70"
+      }
+    ],
+    "minecraft:bees": [
+      {
+        "input": "[{\"entity_data\":\"{id:\\\"bee\\\",HasNectar:1b}\",\"ticks_in_hive\":-1,\"min_ticks_in_hive\":2400}]",
+        "json": "[{\"entity_data\":{\"HasNectar\":1,\"id\":\"minecraft:bee\"},\"ticks_in_hive\":-1,\"min_ticks_in_hive\":2400}]",
+        "nbt": "090a0000000103000d7469636b735f696e5f68697665ffffffff0a000b656e746974795f646174610100094861734e6563746172010800026964000d6d696e6563726166743a626565000300116d696e5f7469636b735f696e5f686976650000096000",
+        "hash": -1122153002,
+        "wire": "010b0a0100094861734e65637461720100ffffffff0fe012"
+      }
+    ],
+    "minecraft:sulfur_cube_content": [
+      {
+        "input": "{\"id\":\"minecraft:slime_ball\",\"count\":2,\"components\":{\"minecraft:custom_name\":\"named\",\"!minecraft:repair_cost\":{}}}",
+        "json": "{\"id\":\"minecraft:slime_ball\",\"count\":2,\"components\":{\"minecraft:custom_name\":\"named\",\"!minecraft:repair_cost\":{}}}",
+        "nbt": "0a0a000a636f6d706f6e656e74730800156d696e6563726166743a637573746f6d5f6e616d6500056e616d65640a0016216d696e6563726166743a7265706169725f636f73740000030005636f756e7400000002080002696400146d696e6563726166743a736c696d655f62616c6c00",
+        "hash": -1578044455,
+        "wire": "9309020101060800056e616d656413"
+      }
+    ],
+    "minecraft:lock": [
+      {
+        "input": "{\"items\":[\"minecraft:stone\",\"minecraft:apple\"],\"count\":{\"min\":5,\"max\":5},\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:custom_data\":\"{k:1b}\"},\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1}},\"minecraft:custom_name\":{}}}",
+        "json": "{\"items\":[\"minecraft:stone\",\"minecraft:apple\"],\"count\":5,\"components\":{\"minecraft:custom_data\":{\"k\":1},\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1}},\"minecraft:custom_name\":{}}}",
+        "nbt": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100a00156d696e6563726166743a637573746f6d5f646174610100016b0100000a000a707265646963617465730a00106d696e6563726166743a64616d6167650a000a6475726162696c6974790300036d696e0000000100000a00156d696e6563726166743a637573746f6d5f6e616d650000030005636f756e74000000050900056974656d730800000002000f6d696e6563726166743a73746f6e65000f6d696e6563726166743a6170706c6500",
+        "hash": 2021233834,
+        "wire": "0a0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100a00156d696e6563726166743a637573746f6d5f646174610100016b0100000a000a707265646963617465730a00106d696e6563726166743a64616d6167650a000a6475726162696c6974790300036d696e0000000100000a00156d696e6563726166743a637573746f6d5f6e616d650000030005636f756e74000000050900056974656d730800000002000f6d696e6563726166743a73746f6e65000f6d696e6563726166743a6170706c6500"
+      },
+      {
+        "input": "{\"count\":{\"min\":2,\"max\":10},\"predicates\":{\"minecraft:container\":{\"items\":{\"size\":0}}}}",
+        "json": "{\"count\":{\"min\":2,\"max\":10},\"predicates\":{\"minecraft:container\":{\"items\":{\"size\":0}}}}",
+        "nbt": "0a0a000a707265646963617465730a00136d696e6563726166743a636f6e7461696e65720a00056974656d7303000473697a65000000000000000a0005636f756e740300036d696e000000020300036d61780000000a0000",
+        "hash": -1323453985,
+        "wire": "0a0a000a707265646963617465730a00136d696e6563726166743a636f6e7461696e65720a00056974656d7303000473697a65000000000000000a0005636f756e740300036d696e000000020300036d61780000000a0000"
+      }
+    ],
+    "minecraft:container_loot": [
+      {
+        "input": "{\"loot_table\":\"minecraft:chests/simple_dungeon\",\"seed\":-1}",
+        "json": "{\"loot_table\":\"minecraft:chests/simple_dungeon\",\"seed\":-1}",
+        "nbt": "0a04000473656564ffffffffffffffff08000a6c6f6f745f7461626c65001f6d696e6563726166743a6368657374732f73696d706c655f64756e67656f6e00",
+        "hash": -170001230,
+        "wire": "0a04000473656564ffffffffffffffff08000a6c6f6f745f7461626c65001f6d696e6563726166743a6368657374732f73696d706c655f64756e67656f6e00"
+      }
+    ],
+    "minecraft:break_sound": [
+      {
+        "input": "{\"sound_id\":\"mcrs:custom\",\"range\":12.5}",
+        "json": "{\"sound_id\":\"mcrs:custom\",\"range\":12.5}",
+        "nbt": "0a080008736f756e645f6964000b6d6372733a637573746f6d05000572616e67654148000000",
+        "hash": -1169531666,
+        "wire": "000b6d6372733a637573746f6d0141480000"
+      }
+    ],
+    "minecraft:compostable": [
+      {
+        "input": "{\"layers\":\"minecraft:compostable/low\"}",
+        "json": "{\"layers\":\"minecraft:compostable/low\"}",
+        "nbt": "0a0800066c617965727300196d696e6563726166743a636f6d706f737461626c652f6c6f7700",
+        "hash": 2075224535,
+        "wire": "00196d696e6563726166743a636f6d706f737461626c652f6c6f77"
+      }
+    ],
+    "minecraft:cooking_fuel": [
+      {
+        "input": "{\"burn_time\":200,\"speed_multiplier\":\"minecraft:cooking/speed_default\"}",
+        "json": "{\"burn_time\":200,\"speed_multiplier\":\"minecraft:cooking/speed_default\"}",
+        "nbt": "0a0300096275726e5f74696d65000000c808001073706565645f6d756c7469706c696572001f6d696e6563726166743a636f6f6b696e672f73706565645f64656661756c7400",
+        "hash": -298078591,
+        "wire": "01000000c8001f6d696e6563726166743a636f6f6b696e672f73706565645f64656661756c74"
+      }
+    ],
+    "minecraft:brewing_fuel": [
+      {
+        "input": "{\"uses\":\"minecraft:brewing/uses_default\",\"speed_multiplier\":0.5}",
+        "json": "{\"uses\":\"minecraft:brewing/uses_default\",\"speed_multiplier\":0.5}",
+        "nbt": "0a05001073706565645f6d756c7469706c6965723f00000008000475736573001e6d696e6563726166743a62726577696e672f757365735f64656661756c7400",
+        "hash": 1267576900,
+        "wire": "001e6d696e6563726166743a62726577696e672f757365735f64656661756c74013f000000"
+      }
+    ],
+    "minecraft:mob_visibility": [
+      {
+        "input": "{\"targeting_entity_types\":\"#minecraft:skeletons\",\"visibility\":2.5}",
+        "json": "{\"targeting_entity_types\":\"#minecraft:skeletons\",\"visibility\":2.5}",
+        "nbt": "0a05000a7669736962696c69747940200000080016746172676574696e675f656e746974795f74797065730014236d696e6563726166743a736b656c65746f6e7300",
+        "hash": 1924184184,
+        "wire": "00136d696e6563726166743a736b656c65746f6e7340200000"
+      }
+    ],
+    "minecraft:villager/variant": [
+      {
+        "input": "\"minecraft:plains\"",
+        "json": "\"minecraft:plains\"",
+        "nbt": "0800106d696e6563726166743a706c61696e73",
+        "hash": -459207864,
+        "wire": "02"
+      }
+    ],
+    "minecraft:wolf/variant": [
+      {
+        "input": "\"minecraft:pale\"",
+        "json": "\"minecraft:pale\"",
+        "nbt": "08000e6d696e6563726166743a70616c65",
+        "hash": 1202064139,
+        "wire": "03"
+      }
+    ],
+    "minecraft:wolf/sound_variant": [
+      {
+        "input": "\"minecraft:classic\"",
+        "json": "\"minecraft:classic\"",
+        "nbt": "0800116d696e6563726166743a636c6173736963",
+        "hash": 1518560481,
+        "wire": "02"
+      }
+    ],
+    "minecraft:wolf/collar": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ],
+    "minecraft:fox/variant": [
+      {
+        "input": "\"snow\"",
+        "json": "\"snow\"",
+        "nbt": "080004736e6f77",
+        "hash": -1511535024,
+        "wire": "01"
+      }
+    ],
+    "minecraft:salmon/size": [
+      {
+        "input": "\"large\"",
+        "json": "\"large\"",
+        "nbt": "0800056c61726765",
+        "hash": -886537313,
+        "wire": "02"
+      }
+    ],
+    "minecraft:parrot/variant": [
+      {
+        "input": "\"gray\"",
+        "json": "\"gray\"",
+        "nbt": "08000467726179",
+        "hash": -727074367,
+        "wire": "04"
+      }
+    ],
+    "minecraft:tropical_fish/pattern": [
+      {
+        "input": "\"clayfish\"",
+        "json": "\"clayfish\"",
+        "nbt": "080008636c617966697368",
+        "hash": 1395160473,
+        "wire": "810a"
+      }
+    ],
+    "minecraft:tropical_fish/base_color": [
+      {
+        "input": "\"black\"",
+        "json": "\"black\"",
+        "nbt": "080005626c61636b",
+        "hash": 1821130656,
+        "wire": "0f"
+      }
+    ],
+    "minecraft:tropical_fish/pattern_color": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ],
+    "minecraft:mooshroom/variant": [
+      {
+        "input": "\"brown\"",
+        "json": "\"brown\"",
+        "nbt": "08000562726f776e",
+        "hash": -541737949,
+        "wire": "01"
+      }
+    ],
+    "minecraft:rabbit/variant": [
+      {
+        "input": "\"evil\"",
+        "json": "\"evil\"",
+        "nbt": "0800046576696c",
+        "hash": 1619861300,
+        "wire": "63"
+      }
+    ],
+    "minecraft:pig/variant": [
+      {
+        "input": "\"minecraft:temperate\"",
+        "json": "\"minecraft:temperate\"",
+        "nbt": "0800136d696e6563726166743a74656d706572617465",
+        "hash": -791318887,
+        "wire": "01"
+      }
+    ],
+    "minecraft:pig/sound_variant": [
+      {
+        "input": "\"minecraft:mini\"",
+        "json": "\"minecraft:mini\"",
+        "nbt": "08000e6d696e6563726166743a6d696e69",
+        "hash": -449486635,
+        "wire": "02"
+      }
+    ],
+    "minecraft:cow/variant": [
+      {
+        "input": "\"minecraft:warm\"",
+        "json": "\"minecraft:warm\"",
+        "nbt": "08000e6d696e6563726166743a7761726d",
+        "hash": -74576610,
+        "wire": "02"
+      }
+    ],
+    "minecraft:cow/sound_variant": [
+      {
+        "input": "\"minecraft:moody\"",
+        "json": "\"minecraft:moody\"",
+        "nbt": "08000f6d696e6563726166743a6d6f6f6479",
+        "hash": -1242310052,
+        "wire": "01"
+      }
+    ],
+    "minecraft:chicken/variant": [
+      {
+        "input": "\"minecraft:temperate\"",
+        "json": "\"minecraft:temperate\"",
+        "nbt": "0800136d696e6563726166743a74656d706572617465",
+        "hash": -791318887,
+        "wire": "01"
+      }
+    ],
+    "minecraft:chicken/sound_variant": [
+      {
+        "input": "\"minecraft:picky\"",
+        "json": "\"minecraft:picky\"",
+        "nbt": "08000f6d696e6563726166743a7069636b79",
+        "hash": 410346763,
+        "wire": "01"
+      }
+    ],
+    "minecraft:zombie_nautilus/variant": [
+      {
+        "input": "\"minecraft:warm\"",
+        "json": "\"minecraft:warm\"",
+        "nbt": "08000e6d696e6563726166743a7761726d",
+        "hash": -74576610,
+        "wire": "01"
+      }
+    ],
+    "minecraft:frog/variant": [
+      {
+        "input": "\"minecraft:warm\"",
+        "json": "\"minecraft:warm\"",
+        "nbt": "08000e6d696e6563726166743a7761726d",
+        "hash": -74576610,
+        "wire": "02"
+      }
+    ],
+    "minecraft:horse/variant": [
+      {
+        "input": "\"dark_brown\"",
+        "json": "\"dark_brown\"",
+        "nbt": "08000a6461726b5f62726f776e",
+        "hash": -337512376,
+        "wire": "06"
+      }
+    ],
+    "minecraft:painting/variant": [
+      {
+        "input": "\"minecraft:kebab\"",
+        "json": "\"minecraft:kebab\"",
+        "nbt": "08000f6d696e6563726166743a6b65626162",
+        "hash": -670067346,
+        "wire": "19"
+      }
+    ],
+    "minecraft:llama/variant": [
+      {
+        "input": "\"gray\"",
+        "json": "\"gray\"",
+        "nbt": "08000467726179",
+        "hash": -727074367,
+        "wire": "03"
+      }
+    ],
+    "minecraft:axolotl/variant": [
+      {
+        "input": "\"blue\"",
+        "json": "\"blue\"",
+        "nbt": "080004626c7565",
+        "hash": 199633461,
+        "wire": "04"
+      }
+    ],
+    "minecraft:cat/variant": [
+      {
+        "input": "\"minecraft:jellie\"",
+        "json": "\"minecraft:jellie\"",
+        "nbt": "0800106d696e6563726166743a6a656c6c6965",
+        "hash": -1538227354,
+        "wire": "04"
+      }
+    ],
+    "minecraft:cat/sound_variant": [
+      {
+        "input": "\"minecraft:royal\"",
+        "json": "\"minecraft:royal\"",
+        "nbt": "08000f6d696e6563726166743a726f79616c",
+        "hash": 1746426940,
+        "wire": "01"
+      }
+    ],
+    "minecraft:cat/collar": [
+      {
+        "input": "\"black\"",
+        "json": "\"black\"",
+        "nbt": "080005626c61636b",
+        "hash": 1821130656,
+        "wire": "0f"
+      }
+    ],
+    "minecraft:sheep/color": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ],
+    "minecraft:shulker/color": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ],
+    "minecraft:provides_pottery_pattern": [
+      {
+        "input": "\"minecraft:skull\"",
+        "json": "\"minecraft:skull\"",
+        "nbt": "08000f6d696e6563726166743a736b756c6c",
+        "hash": 8614449,
+        "wire": "15"
+      }
+    ],
+    "minecraft:sign_text_front": [
+      {
+        "input": "{\"messages\":[\"a\",{\"text\":\"b\",\"bold\":true},\"c\",\"d\"],\"filtered_messages\":[\"a\",\"x\",\"c\",\"d\"],\"color\":\"red\",\"has_glowing_text\":true}",
+        "json": "{\"messages\":[\"a\",{\"text\":\"b\",\"bold\":true},\"c\",\"d\"],\"filtered_messages\":[\"a\",\"x\",\"c\",\"d\"],\"color\":\"red\",\"has_glowing_text\":true}",
+        "nbt": "0a09001166696c74657265645f6d6573736167657308000000040001610001780001630001640100106861735f676c6f77696e675f7465787401080005636f6c6f7200037265640900086d657373616765730a000000040800000001610008000474657874000162010004626f6c640100080000000163000800000001640000",
+        "hash": 2064696376,
+        "wire": "080001610a08000474657874000162010004626f6c640100080001630800016401080001610800017808000163080001640e01"
+      }
+    ],
+    "minecraft:sign_text_back": [
+      {
+        "input": "{\"messages\":[\"a\",\"b\",\"\",\"\"],\"filtered_messages\":[\"a\",\"b\",\"\",\"\"]}",
+        "json": "{\"messages\":[\"a\",\"b\",\"\",\"\"],\"color\":\"black\",\"has_glowing_text\":false}",
+        "nbt": "0a0100106861735f676c6f77696e675f7465787400080005636f6c6f720005626c61636b0900086d6573736167657308000000040001610001620000000000",
+        "hash": -502804048,
+        "wire": "0800016108000162080000080000000f00"
+      }
+    ],
+    "minecraft:waxed": [
+      {
+        "input": "{}",
+        "json": "{}",
+        "nbt": "0a00",
+        "hash": -982207288,
+        "wire": ""
+      }
+    ],
+    "minecraft:cushion/color": [
+      {
+        "input": "\"light_blue\"",
+        "json": "\"light_blue\"",
+        "nbt": "08000a6c696768745f626c7565",
+        "hash": -2058146727,
+        "wire": "03"
+      }
+    ]
+  },
+  "predicates": {
+    "minecraft:damage": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1,\"max\":5},\"damage\":3}}}",
+        "json": "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1,\"max\":5},\"damage\":3}}}",
+        "nbt": "0a0a000a707265646963617465730a00106d696e6563726166743a64616d61676503000664616d616765000000030a000a6475726162696c6974790300036d696e000000010300036d61780000000500000000",
+        "hash": -1020079548,
+        "wire": "01000000000101000a03000664616d616765000000030a000a6475726162696c6974790300036d696e000000010300036d6178000000050000"
+      }
+    ],
+    "minecraft:enchantments": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"minecraft:sharpness\",\"levels\":{\"min\":2}}]}}",
+        "json": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"minecraft:sharpness\",\"levels\":{\"min\":2}}]}}",
+        "nbt": "0a0a000a707265646963617465730900166d696e6563726166743a656e6368616e746d656e74730a0000000108000c656e6368616e746d656e747300136d696e6563726166743a73686172706e6573730a00066c6576656c730300036d696e0000000200000000",
+        "hash": 207245375,
+        "wire": "0100000000010101090a0000000108000c656e6368616e746d656e747300136d696e6563726166743a73686172706e6573730a00066c6576656c730300036d696e000000020000"
+      }
+    ],
+    "minecraft:stored_enchantments": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:stored_enchantments\":[{\"enchantments\":[\"minecraft:mending\",\"minecraft:unbreaking\"]},{\"levels\":1}]}}",
+        "json": "{\"predicates\":{\"minecraft:stored_enchantments\":[{\"enchantments\":[\"minecraft:mending\",\"minecraft:unbreaking\"]},{\"levels\":1}]}}",
+        "nbt": "0a0a000a7072656469636174657309001d6d696e6563726166743a73746f7265645f656e6368616e746d656e74730a0000000209000c656e6368616e746d656e7473080000000200116d696e6563726166743a6d656e64696e6700146d696e6563726166743a756e627265616b696e67000300066c6576656c7300000001000000",
+        "hash": 1899956879,
+        "wire": "0100000000010102090a0000000209000c656e6368616e746d656e7473080000000200116d696e6563726166743a6d656e64696e6700146d696e6563726166743a756e627265616b696e67000300066c6576656c730000000100"
+      }
+    ],
+    "minecraft:potion_contents": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"minecraft:swiftness\",\"effects\":{\"contains\":[{\"minecraft:speed\":{\"amplifier\":{\"min\":1},\"ambient\":false}}],\"size\":{\"max\":3}}}}}",
+        "json": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"minecraft:swiftness\",\"effects\":{\"contains\":[{\"minecraft:speed\":{\"amplifier\":{\"min\":1},\"ambient\":false}}],\"size\":{\"max\":3}}}}}",
+        "nbt": "0a0a000a707265646963617465730a00196d696e6563726166743a706f74696f6e5f636f6e74656e74730a000765666665637473090008636f6e7461696e730a000000010a000f6d696e6563726166743a73706565640a0009616d706c69666965720300036d696e0000000100010007616d6269656e740000000a000473697a650300036d6178000000030000080007706f74696f6e7300136d696e6563726166743a73776966746e657373000000",
+        "hash": 1682325969,
+        "wire": "01000000000101030a0a000765666665637473090008636f6e7461696e730a000000010a000f6d696e6563726166743a73706565640a0009616d706c69666965720300036d696e0000000100010007616d6269656e740000000a000473697a650300036d6178000000030000080007706f74696f6e7300136d696e6563726166743a73776966746e65737300"
+      }
+    ],
+    "minecraft:custom_data": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:custom_data\":\"{x:1b}\"}}",
+        "json": "{\"predicates\":{\"minecraft:custom_data\":\"{x:1b}\"}}",
+        "nbt": "0a0a000a707265646963617465730800156d696e6563726166743a637573746f6d5f6461746100067b783a31627d0000",
+        "hash": -1690141427,
+        "wire": "01000000000101040800067b783a31627d"
+      }
+    ],
+    "minecraft:container": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:container\":{\"items\":{\"contains\":[{\"items\":\"minecraft:stone\",\"count\":{\"min\":1,\"max\":64},\"predicates\":{\"minecraft:damage\":{\"damage\":1}}}],\"count\":[{\"test\":{\"items\":\"minecraft:dirt\"},\"count\":2}]}}}}",
+        "json": "{\"predicates\":{\"minecraft:container\":{\"items\":{\"contains\":[{\"items\":\"minecraft:stone\",\"count\":{\"min\":1,\"max\":64},\"predicates\":{\"minecraft:damage\":{\"damage\":1}}}],\"count\":[{\"test\":{\"items\":\"minecraft:dirt\"},\"count\":2}]}}}}",
+        "nbt": "0a0a000a707265646963617465730a00136d696e6563726166743a636f6e7461696e65720a00056974656d73090008636f6e7461696e730a000000010a000a707265646963617465730a00106d696e6563726166743a64616d61676503000664616d6167650000000100000a0005636f756e740300036d696e000000010300036d617800000040000800056974656d73000f6d696e6563726166743a73746f6e6500090005636f756e740a000000010a0004746573740800056974656d73000e6d696e6563726166743a6469727400030005636f756e74000000020000000000",
+        "hash": 277577443,
+        "wire": "01000000000101050a0a00056974656d73090008636f6e7461696e730a000000010a000a707265646963617465730a00106d696e6563726166743a64616d61676503000664616d6167650000000100000a0005636f756e740300036d696e000000010300036d617800000040000800056974656d73000f6d696e6563726166743a73746f6e6500090005636f756e740a000000010a0004746573740800056974656d73000e6d696e6563726166743a6469727400030005636f756e7400000002000000"
+      }
+    ],
+    "minecraft:bundle_contents": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:bundle_contents\":{\"items\":{\"size\":{\"min\":1}}}}}",
+        "json": "{\"predicates\":{\"minecraft:bundle_contents\":{\"items\":{\"size\":{\"min\":1}}}}}",
+        "nbt": "0a0a000a707265646963617465730a00196d696e6563726166743a62756e646c655f636f6e74656e74730a00056974656d730a000473697a650300036d696e000000010000000000",
+        "hash": -1419054401,
+        "wire": "01000000000101060a0a00056974656d730a000473697a650300036d696e00000001000000"
+      }
+    ],
+    "minecraft:firework_explosion": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:firework_explosion\":{\"shape\":\"star\",\"has_twinkle\":true}}}",
+        "json": "{\"predicates\":{\"minecraft:firework_explosion\":{\"shape\":\"star\",\"has_twinkle\":true}}}",
+        "nbt": "0a0a000a707265646963617465730a001c6d696e6563726166743a66697265776f726b5f6578706c6f73696f6e080005736861706500047374617201000b6861735f7477696e6b6c6501000000",
+        "hash": -1476889576,
+        "wire": "01000000000101070a080005736861706500047374617201000b6861735f7477696e6b6c650100"
+      }
+    ],
+    "minecraft:fireworks": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:fireworks\":{\"flight_duration\":{\"min\":1,\"max\":3},\"explosions\":{\"contains\":[{\"shape\":\"burst\",\"has_trail\":false}]}}}}",
+        "json": "{\"predicates\":{\"minecraft:fireworks\":{\"explosions\":{\"contains\":[{\"shape\":\"burst\",\"has_trail\":false}]},\"flight_duration\":{\"min\":1,\"max\":3}}}}",
+        "nbt": "0a0a000a707265646963617465730a00136d696e6563726166743a66697265776f726b730a000a6578706c6f73696f6e73090008636f6e7461696e730a000000010100096861735f747261696c0008000573686170650005627572737400000a000f666c696768745f6475726174696f6e0300036d696e000000010300036d61780000000300000000",
+        "hash": 1411015494,
+        "wire": "01000000000101080a0a000a6578706c6f73696f6e73090008636f6e7461696e730a000000010100096861735f747261696c0008000573686170650005627572737400000a000f666c696768745f6475726174696f6e0300036d696e000000010300036d6178000000030000"
+      }
+    ],
+    "minecraft:writable_book_content": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:writable_book_content\":{\"pages\":{\"contains\":[\"hello\"],\"size\":1}}}}",
+        "json": "{\"predicates\":{\"minecraft:writable_book_content\":{\"pages\":{\"contains\":[\"hello\"],\"size\":1}}}}",
+        "nbt": "0a0a000a707265646963617465730a001f6d696e6563726166743a7772697461626c655f626f6f6b5f636f6e74656e740a00057061676573090008636f6e7461696e730800000001000568656c6c6f03000473697a650000000100000000",
+        "hash": -1731503192,
+        "wire": "01000000000101090a0a00057061676573090008636f6e7461696e730800000001000568656c6c6f03000473697a65000000010000"
+      }
+    ],
+    "minecraft:written_book_content": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:written_book_content\":{\"pages\":{\"contains\":[\"Page\"]},\"author\":\"Alex\",\"title\":\"T\",\"generation\":{\"max\":1},\"resolved\":true}}}",
+        "json": "{\"predicates\":{\"minecraft:written_book_content\":{\"pages\":{\"contains\":[\"Page\"]},\"author\":\"Alex\",\"title\":\"T\",\"generation\":{\"max\":1},\"resolved\":true}}}",
+        "nbt": "0a0a000a707265646963617465730a001e6d696e6563726166743a7772697474656e5f626f6f6b5f636f6e74656e740a000a67656e65726174696f6e0300036d617800000001000a00057061676573090008636f6e7461696e73080000000100045061676500080006617574686f720004416c65780800057469746c650001540100087265736f6c76656401000000",
+        "hash": 27594817,
+        "wire": "010000000001010a0a0a000a67656e65726174696f6e0300036d617800000001000a00057061676573090008636f6e7461696e73080000000100045061676500080006617574686f720004416c65780800057469746c650001540100087265736f6c7665640100"
+      }
+    ],
+    "minecraft:attribute_modifiers": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":{\"min\":0.5,\"max\":2.0},\"operation\":\"add_value\",\"slot\":\"armor\"}]}}}}",
+        "json": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":{\"min\":0.5,\"max\":2.0},\"operation\":\"add_value\",\"slot\":\"armor\"}]}}}}",
+        "nbt": "0a0a000a707265646963617465730a001d6d696e6563726166743a6174747269627574655f6d6f646966696572730a00096d6f64696669657273090008636f6e7461696e730a000000010a0006616d6f756e740600036d696e3fe00000000000000600036d6178400000000000000000080009617474726962757465000f6d696e6563726166743a61726d6f72080002696400066d6372733a62080004736c6f74000561726d6f720800096f7065726174696f6e00096164645f76616c75650000000000",
+        "hash": 689931641,
+        "wire": "010000000001010b0a0a00096d6f64696669657273090008636f6e7461696e730a000000010a0006616d6f756e740600036d696e3fe00000000000000600036d6178400000000000000000080009617474726962757465000f6d696e6563726166743a61726d6f72080002696400066d6372733a62080004736c6f74000561726d6f720800096f7065726174696f6e00096164645f76616c7565000000"
+      }
+    ],
+    "minecraft:trim": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:gold\",\"pattern\":[\"minecraft:coast\",\"minecraft:dune\"]}}}",
+        "json": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:gold\",\"pattern\":[\"minecraft:coast\",\"minecraft:dune\"]}}}",
+        "nbt": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800086d6174657269616c000e6d696e6563726166743a676f6c640900077061747465726e0800000002000f6d696e6563726166743a636f617374000e6d696e6563726166743a64756e65000000",
+        "hash": -1097172736,
+        "wire": "010000000001010c0a0800086d6174657269616c000e6d696e6563726166743a676f6c640900077061747465726e0800000002000f6d696e6563726166743a636f617374000e6d696e6563726166743a64756e6500"
+      }
+    ],
+    "minecraft:jukebox_playable": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:pigstep\"}}}",
+        "json": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:pigstep\"}}}",
+        "nbt": "0a0a000a707265646963617465730a001a6d696e6563726166743a6a756b65626f785f706c617961626c65080004736f6e6700116d696e6563726166743a70696773746570000000",
+        "hash": 637279290,
+        "wire": "010000000001010d0a080004736f6e6700116d696e6563726166743a7069677374657000"
+      }
+    ],
+    "minecraft:villager/variant": [
+      {
+        "type": "minecraft:can_break",
+        "input": "{\"predicates\":{\"minecraft:villager/variant\":[\"minecraft:plains\",\"minecraft:desert\"]}}",
+        "json": "{\"predicates\":{\"minecraft:villager/variant\":[\"minecraft:plains\",\"minecraft:desert\"]}}",
+        "nbt": "0a0a000a7072656469636174657309001a6d696e6563726166743a76696c6c616765722f76617269616e74080000000200106d696e6563726166743a706c61696e7300106d696e6563726166743a6465736572740000",
+        "hash": 456988224,
+        "wire": "010000000001010e09080000000200106d696e6563726166743a706c61696e7300106d696e6563726166743a646573657274"
+      }
+    ]
+  },
+  "refused": [
+    {
+      "type": "minecraft:jukebox_playable",
+      "input": "{\"sound_event\":\"minecraft:music_disc.cat\",\"description\":\"x\",\"length_in_seconds\":10.0,\"comparator_output\":5}"
     }
-  }
+  ]
 }
