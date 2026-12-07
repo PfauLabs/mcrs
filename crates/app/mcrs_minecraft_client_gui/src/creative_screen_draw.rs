@@ -28,7 +28,6 @@ use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::draw_str;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
@@ -146,7 +145,7 @@ pub(crate) fn rebuild_creative_text(
 impl CreativeTextTooltip {
     fn request(&self, target: TextTarget, pointer: GuiPointer, request: &mut Tooltip) {
         if let Some((_, lines)) = self.lines.iter().find(|(known, _)| *known == target) {
-            request.request_lines(point(pointer.point()), lines);
+            request.request_lines(pointer.point().ivec2(), lines);
         }
     }
 }
@@ -187,7 +186,7 @@ fn creative_screen(
 ) {
     let state = frame.state;
     let geometry = state.geometry(frame.size, frame.content);
-    let top_left = point(geometry.window());
+    let top_left = geometry.window().ivec2();
     let tab = state.selected();
     let kind = tab.kind();
     let mut out = layer.redraw();
@@ -217,7 +216,7 @@ fn creative_screen(
     if kind.has_title() {
         draw_str(
             frame.font,
-            (top_left + point(CreativeGeometry::TITLE)).as_vec2(),
+            (top_left + CreativeGeometry::TITLE.ivec2()).as_vec2(),
             frame.language.get(tab.title_key()),
             LABEL_COLOR,
             false,
@@ -236,7 +235,7 @@ fn creative_screen(
     }
     request_destroy_tooltip(frame, text_tooltip, request, hit);
     let carried = frame.carried();
-    menu_screen::draw_carried(layer, carried, frame.drag, point(frame.pointer.point()));
+    menu_screen::draw_carried(layer, carried, frame.drag, frame.pointer.point().ivec2());
 }
 
 fn draw_tab_icon(
@@ -249,7 +248,7 @@ fn draw_tab_icon(
     let Some(stack) = frame.content.tab_icon(picture.tab) else {
         return;
     };
-    let at = top_left + point(picture.icon);
+    let at = top_left + picture.icon.ivec2();
     icons.draw_stack(layer, at, stack, Overlays::None);
 }
 
@@ -260,8 +259,8 @@ fn draw_slots(
     geometry: CreativeGeometry,
     hit: CreativeHit,
 ) {
-    let top_left = point(geometry.window());
-    let highlight = hit.corner().map(|corner| top_left + point(corner));
+    let top_left = geometry.window().ivec2();
+    let highlight = hit.corner().map(|corner| top_left + corner.ivec2());
     if let Some(at) = highlight {
         layer.push(highlight_sprite(at, "container/slot_highlight_back"));
     }
@@ -269,7 +268,7 @@ fn draw_slots(
         let Some(corner) = slot.corner() else {
             continue;
         };
-        let at = top_left + point(corner);
+        let at = top_left + corner.ivec2();
         if let CreativeHit::GridSlot(index) = slot {
             if let Some(stack) = frame.state.grid_stack(index, frame.content) {
                 icons.draw_stack(layer, at, stack, Overlays::Stack);

@@ -9,6 +9,7 @@ test = false
 doctest = false
 
 [dependencies]
+glam = { workspace = true, features = ["libm"] }
 libm.workspace = true
 
 [lints]

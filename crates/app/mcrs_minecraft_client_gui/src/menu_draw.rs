@@ -168,7 +168,6 @@ mod tests {
     use mcrs_minecraft_gui_atlas::GuiSpriteId;
     use mcrs_minecraft_gui_primitives::draw_sprite;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
-    use mcrs_minecraft_gui_primitives::irect;
     use mcrs_minecraft_gui_primitives::shadow_color;
     use mcrs_minecraft_gui_scene::GuiQuad;
     use mcrs_minecraft_gui_scene::WHITE;
@@ -285,7 +284,11 @@ mod tests {
                 let quads = quads(&menu(widget, mouse));
                 let mut expected = Vec::new();
                 for (id, at) in sprites {
-                    draw_sprite(&ATLAS.layout.sprite(id), irect(at), &mut expected);
+                    draw_sprite(
+                        &ATLAS.layout.sprite(id),
+                        IRect::from_corners(at.min(), at.max()),
+                        &mut expected,
+                    );
                 }
                 assert_eq!(quads[..expected.len()], expected[..], "case {case}");
                 let colours: Vec<u32> = quads[expected.len()..]
@@ -391,7 +394,11 @@ mod tests {
                 );
                 let mut expected = Vec::new();
                 if let Some(id) = frame {
-                    draw_sprite(&ATLAS.layout.sprite(id), irect(rect), &mut expected);
+                    draw_sprite(
+                        &ATLAS.layout.sprite(id),
+                        IRect::from_corners(rect.min(), rect.max()),
+                        &mut expected,
+                    );
                 }
                 assert_eq!(quads[..expected.len()], expected[..], "case {case}");
                 let drawn: Vec<GuiQuad> = quads[expected.len()..]

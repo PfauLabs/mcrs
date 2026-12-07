@@ -1,3 +1,4 @@
+use bevy::math::IRect;
 use mcrs_minecraft_client_widget::{
     EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, GuiPoint, Widget,
 };
@@ -9,7 +10,6 @@ use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::{draw_str, draw_text};
-use mcrs_minecraft_gui_primitives::{irect, point};
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::QuadSink;
 
@@ -67,7 +67,11 @@ pub(crate) fn draw_edit_box_part(
             } else {
                 GuiSpriteId::TextField
             };
-            draw_sprite(&atlas.sprite(id), irect(rect), out);
+            draw_sprite(
+                &atlas.sprite(id),
+                IRect::from_corners(rect.min(), rect.max()),
+                out,
+            );
         }
         EditBoxPart::Text {
             at, text, color, ..
@@ -75,13 +79,13 @@ pub(crate) fn draw_edit_box_part(
         | EditBoxPart::Suggestion { at, text, color } => {
             draw_run(font, at, text, color, out);
         }
-        EditBoxPart::Hint { at, hint } => draw_text(font, point(at), hint, Shadow::Drawn, out),
+        EditBoxPart::Hint { at, hint } => draw_text(font, at.ivec2(), hint, Shadow::Drawn, out),
         EditBoxPart::Selection { rect, invert } => out.push(GuiQuad::Highlight {
-            rect: irect(rect),
+            rect: IRect::from_corners(rect.min(), rect.max()),
             invert,
         }),
         EditBoxPart::CaretBar { rect, color } => out.push(GuiQuad::Fill {
-            rect: irect(rect),
+            rect: IRect::from_corners(rect.min(), rect.max()),
             color,
         }),
         EditBoxPart::CaretUnderscore { at, color } => draw_run(font, at, UNDERSCORE, color, out),
@@ -92,7 +96,7 @@ pub(crate) fn draw_edit_box_part(
 fn draw_run(font: &Font, at: GuiPoint, text: &str, color: u32, out: &mut impl QuadSink) {
     draw_str(
         font,
-        point(at).as_vec2(),
+        at.ivec2().as_vec2(),
         text,
         color,
         false,

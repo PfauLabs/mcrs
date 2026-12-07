@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::EscapeRule;
@@ -33,7 +32,9 @@ pub struct ContainerScreen;
 
 #[must_use]
 pub(crate) fn inventory_window_corner(size: GuiSize) -> IVec2 {
-    point(MenuGeometry::INVENTORY.window(size.width, size.height))
+    MenuGeometry::INVENTORY
+        .window(size.width, size.height)
+        .ivec2()
 }
 
 pub(crate) fn place_container_figure(

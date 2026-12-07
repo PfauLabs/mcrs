@@ -1155,7 +1155,7 @@ open:
 
 ### Amendment: the item icons leave `gui_primitives`
 
-This part replaces the modules `item_icons`, `slot_icon` and `item_decorations` of
+This part replaces the modules `item_icons`, `slot_icon`, `item_decorations` and `irect` of
 `gui_primitives` in the text above.
 
 **The problem.** The item icons take four crates that no other primitive takes: `item_stack`,
@@ -1172,6 +1172,10 @@ This part replaces the modules `item_icons`, `slot_icon` and `item_decorations` 
 - `gui_render` and `client_gui` take both crates.
 - `Decorated` stays with the icons. `gui_render` is its one production user, but the
   decorations are the item part of a slot, and `gui_render` does not need to own them.
+- `irect` and `point` end. `GuiPoint::ivec2` and the corners `GuiRect::min` and
+  `GuiRect::max` replace them in `client_widget`, which owns the two types. These return glam
+  `IVec2`. The caller makes the `IRect` with `IRect::from_corners`, because `IRect` is a type of
+  `bevy_math` and `client_widget` takes no Bevy crate.
 
 ## Migration
 

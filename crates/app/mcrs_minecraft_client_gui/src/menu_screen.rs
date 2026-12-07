@@ -15,7 +15,6 @@ use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::background_region;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
-use mcrs_minecraft_gui_primitives::{irect, point};
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::QuadSink;
@@ -71,7 +70,7 @@ pub(crate) fn menu_screen(
         figure,
     } = contents;
     let corner = geometry.window(size.width, size.height);
-    let top_left = point(corner);
+    let top_left = corner.ivec2();
     let pointer = GuiPoint::new(cursor.x, cursor.y);
     let inventory = geometry.is_inventory();
     let mut out = layer.redraw();
@@ -104,7 +103,7 @@ pub(crate) fn menu_screen(
     let carried_stack = stacks.carried();
     let carried = carried_stack.and_then(&icon_of);
     for entry in geometry.entries() {
-        let at = top_left + point(entry.corner);
+        let at = top_left + entry.corner.ivec2();
         if let Some(preview) = drag.entry(entry.index)
             && carried_stack.is_some()
         {
@@ -178,7 +177,7 @@ pub(crate) fn draw_carried(
 
 fn recipe_book(out: &mut impl QuadSink, corner: GuiPoint, pointer: GuiPoint) {
     let button = recipe_book_button(corner);
-    let button_area = irect(button);
+    let button_area = IRect::from_corners(button.min(), button.max());
     out.push(sprite(
         button_area.min,
         button_area.size(),
@@ -206,7 +205,7 @@ pub(crate) fn background(
         part.source.x.saturating_add(part.source.width),
         part.source.y.saturating_add(part.source.height),
     );
-    let at = top_left + point(part.destination);
+    let at = top_left + part.destination.ivec2();
     out.push(GuiQuad::Texels {
         rect: IRect::from_corners(at, at + source.size()),
         texels: Rect::from_corners(
@@ -559,7 +558,7 @@ mod tests {
         let out = &layer.quads();
         let top_left = inventory_window_corner(SIZE);
         let corners: Vec<IVec2> = (9..12)
-            .map(|index| top_left + point(MenuGeometry::INVENTORY.entry(index).unwrap()))
+            .map(|index| top_left + MenuGeometry::INVENTORY.entry(index).unwrap().ivec2())
             .collect();
         let fills: Vec<IRect> = (out.iter())
             .filter_map(|quad| match quad {

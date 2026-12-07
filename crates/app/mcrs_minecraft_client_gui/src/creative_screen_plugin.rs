@@ -33,7 +33,6 @@ use crate::loaded_creative_report::LoadedCreativeReport;
 use crate::menu_input;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::StitchRequests;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
@@ -190,7 +189,7 @@ pub(crate) fn place_creative_figure(
     (state, content): (Res<CreativeScreenState>, Res<CreativeTabContent>),
     mut screens: Query<&mut ShowsFigure, With<CreativeScreen>>,
 ) {
-    let origin = point(state.geometry(*size, &content).window());
+    let origin = state.geometry(*size, &content).window().ivec2();
     let placement =
         creative_figure(state.selected().kind()).map(|placement| placed_at(placement, origin));
     for mut figure in &mut screens {

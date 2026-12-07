@@ -34,7 +34,6 @@ use mcrs_minecraft_font::{
     ClientLanguage, Font, Span, SpanEvents, Wrap, text_spans_with_events, wrap,
 };
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -443,7 +442,7 @@ fn input_mouse(
     font: &Font,
     now_ms: u64,
 ) {
-    let cursor = point(keys.pointer.point());
+    let cursor = keys.pointer.point().ivec2();
     let size = *keys.size;
     let rect = chat_view::input_bounds(size);
     let width = |text: &str| font.str_width(text);
@@ -482,7 +481,7 @@ fn mouse(
     request_ids: &mut RequestIds,
 ) -> bool {
     let shift = menu_input::modifiers(&keys.keys).shift;
-    let (size, cursor) = (*keys.size, point(keys.pointer.point()));
+    let (size, cursor) = (*keys.size, keys.pointer.point().ivec2());
     let left = keys.buttons.just_pressed(MouseButton::Left) && !*keys.input_dragging;
     let rows = chat_suggestions::list_rows(size, font, screen);
     let over = rows.as_ref().and_then(|rows| {

@@ -12,7 +12,6 @@ use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_text;
 use mcrs_minecraft_gui_primitives::tile_texture;
-use mcrs_minecraft_gui_primitives::{irect, point};
 use mcrs_minecraft_gui_scene::GuiQuad;
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::WHITE;
@@ -30,7 +29,8 @@ pub(crate) fn draw_scroll_area(
     font: &Font,
     out: &mut impl QuadSink,
 ) -> bool {
-    let rect = irect(widget.rect());
+    let rect = widget.rect();
+    let rect = IRect::from_corners(rect.min(), rect.max());
     let frame = widget.list_frame();
     let mut scrolls = false;
     let (background, header, footer) = match world {
@@ -46,7 +46,7 @@ pub(crate) fn draw_scroll_area(
         ),
     };
     if let Some(frame) = frame {
-        let start = rect.min.saturating_sub(point(frame.background_origin));
+        let start = rect.min.saturating_sub(frame.background_origin.ivec2());
         let tile = IVec2::splat(BACKGROUND_TILE);
         tile_texture(atlas, background, rect, start, tile, out);
     }
@@ -70,17 +70,21 @@ pub(crate) fn draw_scroll_area(
             (header, frame.header_separator),
             (footer, frame.footer_separator),
         ] {
-            let separator = irect(separator);
+            let separator = IRect::from_corners(separator.min(), separator.max());
             let tile = IVec2::new(BACKGROUND_TILE, separator.height());
             tile_texture(atlas, texture, separator, separator.min, tile, out);
         }
     }
     if let Some(scrollbar) = widget.scrollbar() {
         let track = atlas.sprite(GuiSpriteId::ScrollerBackground);
-        draw_sprite(&track, irect(scrollbar.track), out);
+        draw_sprite(
+            &track,
+            IRect::from_corners(scrollbar.track.min(), scrollbar.track.max()),
+            out,
+        );
         draw_sprite(
             &atlas.sprite(GuiSpriteId::Scroller),
-            irect(scrollbar.thumb),
+            IRect::from_corners(scrollbar.thumb.min(), scrollbar.thumb.max()),
             out,
         );
     }
@@ -95,12 +99,14 @@ fn draw_rows(
     font: &Font,
     out: &mut impl QuadSink,
 ) {
-    let area = irect(widget.rect());
+    let area = widget.rect();
+    let area = IRect::from_corners(area.min(), area.max());
     let shift = widget
         .scroll_offset()
         .map_or(0, |offset| offset.floor() as i32);
     let shown = |row: usize| {
-        let bounds = irect(list.row_rect(widget.rect(), row)?);
+        let row_rect = list.row_rect(widget.rect(), row)?;
+        let bounds = IRect::from_corners(row_rect.min(), row_rect.max());
         let bounds = IRect::from_corners(
             bounds.min.saturating_sub(IVec2::new(0, shift)),
             bounds.max.saturating_sub(IVec2::new(0, shift)),
@@ -265,7 +271,13 @@ mod tests {
                 widgets.mouse_wheel(200.0, 50.0, wheel, &mut Vec::new());
                 let quads = quads(widgets);
 
-                let clip = run_at(&quads, &[GuiQuad::Clip { rect: irect(area) }]).unwrap();
+                let clip = run_at(
+                    &quads,
+                    &[GuiQuad::Clip {
+                        rect: IRect::from_corners(area.min(), area.max()),
+                    }],
+                )
+                .unwrap();
                 let end = quads
                     .iter()
                     .rposition(|quad| *quad == GuiQuad::EndClip)

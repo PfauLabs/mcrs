@@ -17,7 +17,6 @@ use mcrs_minecraft_client_world::chat::Chat;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_primitives::Tooltip;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_primitives::{draw_centered_text, draw_tinted_text};
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiConfig;
@@ -296,7 +295,7 @@ pub fn draw(
     };
     let font = &*font;
     let size = *size;
-    let mouse = point(pointer.point());
+    let mouse = pointer.point().ivec2();
     let open = input.is_some();
     let hud_hidden = hud_hidden(hud.as_deref());
     if hud_hidden && !open {

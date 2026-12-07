@@ -14,7 +14,6 @@ use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_gui_primitives::Tooltip;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
@@ -89,7 +88,7 @@ pub(crate) fn container_draw(
             stacks: &stacks.open,
             drag: drag.as_deref().map_or(&no_drag, ShownDragPreview::preview),
             size: *size,
-            cursor: point(pointer.point()),
+            cursor: pointer.point().ivec2(),
             figure: figure
                 .and_then(|figure| figure.0)
                 .map(|placement| placement.rect),

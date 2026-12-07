@@ -1,4 +1,4 @@
-use bevy::math::{IVec2, Vec2};
+use bevy::math::{IRect, IVec2, Vec2};
 use mcrs_minecraft_client_widget::{
     ButtonSprite, CHECKBOX_SIZE, GuiRect, LINE_HEIGHT, Overflow, Widget, WidgetKind, WidgetSprite,
     checkbox_label_origin,
@@ -14,7 +14,6 @@ use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_outlined_box;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_str;
-use mcrs_minecraft_gui_primitives::{irect, point};
 use mcrs_minecraft_gui_scene::QuadSink;
 use mcrs_minecraft_gui_scene::{GuiQuad, WHITE};
 
@@ -60,7 +59,11 @@ fn draw_sprites(
                 ButtonSprite::Highlighted => GuiSpriteId::ButtonHighlighted,
                 ButtonSprite::Disabled => GuiSpriteId::ButtonDisabled,
             };
-            draw_sprite(&atlas.sprite(id), irect(rect), out);
+            draw_sprite(
+                &atlas.sprite(id),
+                IRect::from_corners(rect.min(), rect.max()),
+                out,
+            );
         }
         Some(WidgetSprite::Checkbox {
             selected,
@@ -73,7 +76,11 @@ fn draw_sprites(
                 (true, true) => GuiSpriteId::CheckboxSelectedHighlighted,
             };
             let square = GuiRect::new(rect.x, rect.y, CHECKBOX_SIZE, CHECKBOX_SIZE);
-            draw_sprite(&atlas.sprite(id), irect(square), out);
+            draw_sprite(
+                &atlas.sprite(id),
+                IRect::from_corners(square.min(), square.max()),
+                out,
+            );
         }
         Some(WidgetSprite::Slider {
             bar_highlighted,
@@ -90,8 +97,16 @@ fn draw_sprites(
             } else {
                 GuiSpriteId::SliderHandle
             };
-            draw_sprite(&atlas.sprite(bar), irect(rect), out);
-            draw_sprite(&atlas.sprite(handle), irect(handle_rect), out);
+            draw_sprite(
+                &atlas.sprite(bar),
+                IRect::from_corners(rect.min(), rect.max()),
+                out,
+            );
+            draw_sprite(
+                &atlas.sprite(handle),
+                IRect::from_corners(handle_rect.min(), handle_rect.max()),
+                out,
+            );
         }
         Some(WidgetSprite::Image {
             active,
@@ -106,7 +121,11 @@ fn draw_sprites(
                 (false, false) => image.inactive,
                 (false, true) => image.inactive_highlighted,
             };
-            draw_sprite(&atlas.sprite(id), irect(rect), out);
+            draw_sprite(
+                &atlas.sprite(id),
+                IRect::from_corners(rect.min(), rect.max()),
+                out,
+            );
         }
         _ => {}
     }
@@ -115,7 +134,11 @@ fn draw_sprites(
         && let Some(entry) = menu.icons.iter().find(|entry| entry.widget == widget.id())
     {
         let bounds = GuiRect::new(origin.x, origin.y, icon.width, icon.height);
-        draw_sprite(&atlas.sprite(entry.sprite), irect(bounds), out);
+        draw_sprite(
+            &atlas.sprite(entry.sprite),
+            IRect::from_corners(bounds.min(), bounds.max()),
+            out,
+        );
     }
 }
 
@@ -125,7 +148,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
     match *widget.kind() {
         WidgetKind::Checkbox { .. } => {
             let count = i32::try_from(caption.lines().count()).unwrap_or(i32::MAX);
-            let origin = point(checkbox_label_origin(widget.rect(), count));
+            let origin = checkbox_label_origin(widget.rect(), count).ivec2();
             for (line, text) in (0..).zip(caption.lines()) {
                 let at = origin + IVec2::new(0, LINE_HEIGHT * line);
                 draw_str(font, at.as_vec2(), text, color, false, Shadow::Drawn, out);
@@ -137,7 +160,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                 if let Some(origin) = widget.line_origin(line, font.str_width(text)) {
                     draw_str(
                         font,
-                        point(origin).as_vec2(),
+                        origin.ivec2().as_vec2(),
                         text,
                         color,
                         false,
@@ -154,9 +177,11 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
                 return false;
             };
             if let Some(clip) = layout.clip {
-                out.push(GuiQuad::Clip { rect: irect(clip) });
+                out.push(GuiQuad::Clip {
+                    rect: IRect::from_corners(clip.min(), clip.max()),
+                });
             }
-            let origin = point(layout.origin);
+            let origin = layout.origin.ivec2();
             match cut_room(widget, width, font) {
                 Some(room) => {
                     let start = caption.get(..cut_end(font, caption, room)).unwrap_or("");
@@ -226,5 +251,6 @@ pub(crate) fn draw_section_label_box(menu: &Menu, widget: &Widget, out: &mut imp
     if menu.widgets.focused() != Some(widget.id()) {
         return;
     }
-    draw_outlined_box(irect(widget.rect()), WHITE, out);
+    let rect = widget.rect();
+    draw_outlined_box(IRect::from_corners(rect.min(), rect.max()), WHITE, out);
 }

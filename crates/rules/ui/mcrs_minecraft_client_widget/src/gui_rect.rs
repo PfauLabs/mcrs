@@ -1,3 +1,5 @@
+use glam::IVec2;
+
 use crate::alignment::Alignment;
 use crate::arithmetic;
 use crate::gui_extent::GuiExtent;
@@ -43,6 +45,16 @@ impl GuiRect {
             && x < left + f64::from(self.width)
             && top <= y
             && y < top + f64::from(self.height)
+    }
+
+    #[must_use]
+    pub const fn min(self) -> IVec2 {
+        IVec2::new(self.x, self.y)
+    }
+
+    #[must_use]
+    pub fn max(self) -> IVec2 {
+        IVec2::new(self.right(), self.bottom())
     }
 
     pub fn contains_point(self, point: GuiPoint) -> bool {

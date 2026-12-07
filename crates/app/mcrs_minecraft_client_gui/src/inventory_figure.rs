@@ -18,7 +18,6 @@ use crate::container_screen::place_container_figure;
 use crate::creative_screen_plugin::place_creative_figure;
 use crate::figure_points::figure_points;
 use crate::figure_projection;
-use mcrs_minecraft_gui_primitives::point;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::ShowsFigure;
@@ -116,7 +115,7 @@ pub(crate) fn pose_inventory_figure(
     };
     let pose = motion.map_or(Pose::Standing, |motion| motion.0.pose);
     let points = figure_points(placement, pose.player_dimensions());
-    let angles = figure_projection::figure_angles(points.eye, point(pointer.point()).as_vec2());
+    let angles = figure_projection::figure_angles(points.eye, pointer.point().ivec2().as_vec2());
     let frame = FigureFrame {
         clip_from_figure: figure_projection::clip_from_figure(
             points.feet,
