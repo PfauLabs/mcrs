@@ -1,0 +1,153 @@
+{
+ "values": [
+  {
+   "kind": "enchantments",
+   "input": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5,\"minecraft:efficiency\":2,\"minecraft:fortune\":1,\"minecraft:mending\":1,\"minecraft:protection\":4,\"minecraft:looting\":2,\"minecraft:power\":1}"
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"minecraft:power\":1,\"minecraft:looting\":2,\"minecraft:protection\":4,\"minecraft:mending\":1,\"minecraft:fortune\":1,\"minecraft:efficiency\":2,\"minecraft:sharpness\":5,\"minecraft:unbreaking\":3}"
+  },
+  {
+   "kind": "block_state",
+   "input": "{\"facing\":\"north\",\"half\":\"top\",\"waterlogged\":\"false\",\"shape\":\"straight\"}"
+  },
+  {
+   "kind": "block_state",
+   "input": "{\"shape\":\"straight\",\"waterlogged\":\"false\",\"half\":\"top\",\"facing\":\"north\"}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"axis\":\"y\",\"lit\":{},\"age\":\"1\",\"facing\":\"up\"}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"facing\":\"up\",\"age\":\"1\",\"lit\":{},\"axis\":\"y\"}}"
+  },
+  {
+   "kind": "can_place_on",
+   "input": "[{\"blocks\":\"minecraft:stone\",\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":3,\"minecraft:custom_name\":\"x\",\"minecraft:rarity\":\"rare\"},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"minecraft:custom_data\":\"{x:1}\"}}]"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":3,\"minecraft:custom_name\":\"x\",\"minecraft:rarity\":\"rare\"},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"minecraft:custom_data\":\"{x:1}\"}}"
+  },
+  {
+   "kind": "can_place_on",
+   "input": "[{\"blocks\":\"minecraft:stone\",\"components\":{\"minecraft:rarity\":\"rare\",\"minecraft:custom_name\":\"x\",\"minecraft:damage\":3,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:custom_data\":\"{x:1}\",\"minecraft:custom_name\":{},\"minecraft:damage\":{}}}]"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"components\":{\"minecraft:rarity\":\"rare\",\"minecraft:custom_name\":\"x\",\"minecraft:damage\":3,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:custom_data\":\"{x:1}\",\"minecraft:custom_name\":{},\"minecraft:damage\":{}}}"
+  },
+  {
+   "kind": "use_remainder",
+   "input": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}"
+  },
+  {
+   "kind": "use_remainder",
+   "input": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"!minecraft:repair_cost\":{},\"minecraft:unbreakable\":{},\"minecraft:custom_name\":\"named\",\"minecraft:damage\":7,\"minecraft:max_stack_size\":16}}"
+  },
+  {
+   "kind": "block_state",
+   "input": "{\"facing\":\"north\",\"half\":\"top\"}"
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"minecraft:unbreaking\":3,\"minecraft:sharpness\":5}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"lit\":{},\"axis\":\"y\"}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\":\"minecraft:oak_log\",\"state\":{\"axis\":\"y\"}}"
+  },
+  {
+   "kind": "can_place_on",
+   "input": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"minecraft:custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":\"{b:2b}\"}]"
+  },
+  {
+   "kind": "can_place_on",
+   "input": "{\"blocks\":\"minecraft:stone\"}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"items\":[\"minecraft:stone\",\"minecraft:apple\"],\"count\":5,\"components\":{\"minecraft:custom_data\":{\"k\":1},\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1}},\"minecraft:custom_name\":{}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"count\":{\"min\":2,\"max\":10},\"predicates\":{\"minecraft:container\":{\"items\":{\"size\":0}}}}"
+  },
+  {
+   "kind": "use_remainder",
+   "input": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}"
+  },
+  {
+   "kind": "sign_text_front",
+   "input": "{\"messages\":[\"a\",\"b\",\"c\",\"d\"]}"
+  },
+  {
+   "kind": "sign_text_front",
+   "input": "{\"messages\":[\"a\",\"b\",\"c\",\"d\"],\"filtered_messages\":[\"a\",\"b\",\"c\",\"d\"]}"
+  },
+  {
+   "kind": "sign_text_front",
+   "input": "{\"messages\":[\"a\",\"b\",\"c\",\"d\"],\"filtered_messages\":[\"a\",\"b\",\"c\",\"x\"]}"
+  },
+  {
+   "kind": "writable_book_content",
+   "input": "{\"pages\":[\"hello\",\"world\"]}"
+  },
+  {
+   "kind": "writable_book_content",
+   "input": "{\"pages\":[{\"raw\":\"r\"},\"s\"]}"
+  },
+  {
+   "kind": "written_book_content",
+   "input": "{\"title\":\"T\",\"author\":\"a\",\"pages\":[\"p\",{\"text\":\"x\",\"bold\":true},{\"raw\":\"r\",\"filtered\":\"f\"}]}"
+  }
+ ],
+ "errors": [
+  {
+   "kind": "writable_book_content",
+   "input": "{\"pages\":[{\"filtered\":\"x\"}]}"
+  },
+  {
+   "kind": "written_book_content",
+   "input": "{\"title\":{\"filtered\":\"T\"},\"author\":\"a\"}"
+  }
+ ],
+ "decodes": [
+  {
+   "kind": "sign_text_front",
+   "wire": "0800016108000162080001630800016401080001610800016208000163080001640f00"
+  },
+  {
+   "kind": "sign_text_front",
+   "wire": "0800016108000162080001630800016401080001610800016208000163080001780f00"
+  },
+  {
+   "kind": "sign_text_front",
+   "wire": "08000161080001620800016308000164000f00"
+  },
+  {
+   "kind": "potion_contents",
+   "wire": "00000100ac02280001010000"
+  },
+  {
+   "kind": "potion_contents",
+   "wire": "00000100ffffffff0f280001010000"
+  },
+  {
+   "kind": "potion_contents",
+   "wire": "000001008002280001010000"
+  },
+  {
+   "kind": "potion_contents",
+   "wire": "00000100ff01280001010000"
+  }
+ ],
+ "decode_errors": []
+}
