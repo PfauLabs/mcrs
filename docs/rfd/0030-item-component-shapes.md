@@ -19,6 +19,10 @@ the count of kinds and the first two tests of section "What would refute this". 
 the vocabulary that the facts need, and a test that follows from RFD 2. Section "Why the first
 test did not fit" gives the reason for the change.
 
+A walk then read and wrote each sample in each format with that vocabulary. Section "The walk"
+gives its results, section "The decisions from the walk" gives three decisions, and section
+"Verdict" states what the walk proves and what it does not.
+
 ## Problem
 
 `item_component` has 78 entries in `src/`, and the limit of RFD 14 is 15. The crate holds one
@@ -214,8 +218,9 @@ The spike found these forms. The first text had none of them.
   - a word with stated ids (`rabbit/variant`, `tropical_fish/pattern`);
   - four ints of 4 bytes that the saved form writes as one Int Array tag (`profile`).
 
-The author of this text read sections 8.1 to 8.4 of `item-stack.md` against the shape file.
-The specification states these reader forms, and the shape file does not have them:
+The author of this text read sections 8.1 to 8.4 of `item-stack.md` against the shape file of
+commit `47612b326`. The specification stated these reader forms, and that shape file did not
+have them:
 
 - one bare string for `potion_contents` (STK-SHP-041) and for `profile` (STK-SHP-024);
 - a list of 3 numbers for a colour (STK-SHP-032);
@@ -229,6 +234,64 @@ the keys for the hash, and STK-PAT-007 compares trees.
 
 `item` has a serde decoder of the item predicate and of the 15 predicate types today, in
 `component/predicate.rs`. `item_component_key` holds the keys of the predicate type registry.
+
+### The walk
+
+The walk is the crate `tools/mcrs_minecraft_item_shape_spike` on the branch
+`deslop-itemshape-spike`, commit `188b70d6b`. It is throwaway code. Its `src/` has 1890 lines,
+and its one test has 416 lines. The specification author changed the shape file first, as the
+first revision of this text asked. The last such commit is `7d58437b6`.
+
+The command is `cargo nextest run -p mcrs_minecraft_item_shape_spike --no-capture`. The author
+of this text ran it at `188b70d6b`, with `CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` set to the
+empty string, so the lint driver did not run. The samples file has 131 samples of the 122 component
+types and one sample of each of the 15 predicate types.
+
+| Column | Compare | Components | Predicates |
+|---|---|---|---|
+| `wire` | read the wire form, write it, read it again; the two values are equal, with each order kept | 122/122 | 15/15 |
+| `json` | read the saved JSON and write it; equal as trees | 119/119 | 15/15 |
+| `nbt` | read the saved NBT and write it; equal as trees | 119/119 | 15/15 |
+| `w2j` | read the wire form and write the saved JSON | 119/119 | 15/15 |
+| `j2w` | read the saved JSON, then compare with the value of the wire form; maps as sets | 117/117 | 15/15 |
+| `n2w` | read the saved NBT, then compare with the value of the wire form; maps as sets | 119/119 | 15/15 |
+| `input` | read the input, then compare with the value of the wire form | 122/122 | 15/15 |
+| `hash` | read the wire form and hash the saved write | 119/119 | 15/15 |
+| `bytes` | read the wire form and write it; equal byte for byte | 119/122 | 9/15 |
+
+- A row is one type, and it holds each sample of that type. The 3 types with no saved form
+  have only the columns `wire`, `input` and `bytes`. The 2 types with free NBT at the root
+  have no column `j2w` (STK-SHP-065).
+- The column `bytes` does not decide the result of the test. Each of its 9 failures passes the
+  columns `wire`, `nbt` and `n2w`. Thus the written bytes hold an equal tree, and they differ
+  from the sample only in the order of the keys of a compound. The 9 are `container_loot`,
+  `lock`, `map_decorations` and 6 predicate samples.
+- The walk refuses each of the 37 recorded wire forms with a word id out of its list (deviation
+  D16 of `item-stack.md`). It refuses the one recorded saved form of an inline song.
+- A table with 43 invented type names passes the columns `wire`, `json`, `nbt` and `hash`.
+- The walk has one function for each format and each direction, with one arm for each kind.
+  No function takes a component type or a path. A type id occurs in two places: the root
+  lookup of a patch entry, and the root lookup of a key of a `KeyedMap`. `grep` finds no name
+  of a component type in `src/`.
+
+The walk added to the vocabulary of this text:
+
+- a parameter of `Byte` with two words, for a number out of `0..255` on the wire: a decode
+  error, or the nearest limit (STK-SHP-065);
+- the rule of a default for a writer and for the wire (section "The decisions from the walk");
+- an `EntryOrInline` with no inline node: its wire reader refuses the var-int 0.
+
+The walk holds a value as a tree in memory. Its node list has the 31 kinds, a node for a
+reference and a node for the root attribute `saved`. Neither of the two is a kind.
+
+What the walk does not reach:
+
+- The attribute `saved` with the word `none` has no invented case.
+- The word `Clamp` of `Byte` has no invented case, and no recorded sample has a number out of
+  `0..255`. Experiment E35 of `item-stack.md` shows the rule, and the walk does not run it.
+- No invented case has an optional field with a default. Only the recorded samples of the two
+  sign types reach the wire part of the default rule.
+- No sample is a stack that holds a component of a type with no saved form.
 
 ## Determination
 
@@ -258,7 +321,7 @@ A shape is a node in a flat table. A node refers to another node by its index.
 pub enum Shape {
     Unit,
     Bool,
-    Byte,
+    Byte(OutOfRange),
     Int { min: i32, max: i32 },
     FixedInt(IntForm),
     Long,
@@ -280,7 +343,7 @@ pub enum Shape {
     Map { key: NodeId, value: NodeId },
     Multimap { item: NodeId, key: u8, max: u32 },
     KeyedMap { roots: Roots, max: u32 },
-    EntryOrInline { table: NameTable, inline: NodeId, saved: InlineForm },
+    EntryOrInline { table: NameTable, inline: Option<NodeId>, saved: InlineForm },
     EntrySet(NameTable),
     Choice { tag: Tag, cases: &'static [NodeId] },
     Stack,
@@ -298,9 +361,10 @@ pub struct Field {
 }
 ```
 
-The enum has 31 kinds: 16 leaves and 15 kinds that hold a node. The shape file of the spike
-also has 31 names, and the two sets are different. `link` of the file is not a kind: a node
-that refers to its own shape is a node index, as `use` is. `Multimap` is new.
+The enum has 31 kinds: 16 leaves and 15 kinds that hold a node. The shape file of commit
+`47612b326` also had 31 names, and the two sets were different. `link` of that file is not a
+kind: a node that refers to its own shape is a node index, as `use` is. `Multimap` was new.
+The shape file that the walk reads has the kinds of this enum.
 
 **A kind and an attribute.** A kind has a value form, a check or an equality of its own. An
 attribute changes how one format writes or accepts a value, and nothing else. Thus `Bounds` is
@@ -339,22 +403,26 @@ word of a list that names a format rule.
 
 | Place | Attribute | Rule |
 |---|---|---|
-| A field | `default` | The reader takes this value when the key is absent. The value is a constant, or the value of another field of the same record. |
-| A field | `write` | `Omit`: the saved writer omits the field when its value is equal to the default. `Always`: it writes the field. |
+| A field | `default` | The value is a constant, or the value of another field of the same record. The reader of each format takes it when the field is absent. The writer of each format writes the absent form when the value is equal to it. Section "The decisions from the walk" gives the rule. |
+| A field | `write` | `Always`: the saved writer writes the field also when its value is equal to the default. The word has no effect on the wire. |
 | A field | `held` | `No`: each reader reads the field and drops it. The value holds the absent form, and each writer writes the absent form. |
 | A record | `bare` | The saved reader also accepts one bare value of the field with this index. Each other field is then absent. The writer writes the record. |
 | A root | `saved` | `None`: the type is not a saved type (STK-TYP-002). |
+| `Byte` | `OutOfRange` | The wire form is a var-int. `Error`: the wire reader refuses a number out of `0..255`. `Clamp`: it takes the nearest limit, so 300 gives 255 and -1 gives 0. |
 | `FixedInt` | `IntForm` | `Colour`: the saved reader also accepts a list of 3 numbers (STK-SHP-032). |
 | `String` | `chars` | The saved reader refuses a code unit out of this range. |
 | `Word` | the id of each word | The wire id of a word is data. It is the index of the word when the file gives a list. |
 | `Nbt` | `NbtForm` | `Snbt`: the saved writer gives one SNBT string. The reader accepts a string and a compound in each form. |
 | `List` | `single` | `Bare`: the saved writer gives a list of one element as that element. The reader accepts both. |
 | `Repeat` | `ArrayForm` | `IntArray`: the saved form in NBT is one Int Array tag, and the hash node is an int array. |
-| `EntryOrInline` | `InlineForm` | `WireOnly`: the saved form has no inline case. An inline value has no saved form, and STK-NET-009 applies. |
+| `EntryOrInline` | `InlineForm` | `WireOnly`: the saved form has no inline case. An inline value has no saved form, and STK-NET-009 applies. A node with no inline node has no inline case in each format. |
 | `Choice` | `Tag` | The wire tag is a boolean, a var-int or a registry entry. The saved tag is a key with a word, a key with a registry entry, or `None`. With `None`, the tag gives an order of the cases, and the saved reader takes the first case of that order that accepts the value. |
 
-That is 3 attributes of a field, 1 of a record, 1 of a root and 8 parameters of kinds that
+That is 3 attributes of a field, 1 of a record, 1 of a root and 9 parameters of kinds that
 select a format rule. A limit, a range and a count are also parameters. They select no rule.
+The earlier revision gave `Byte` no parameter. The walk showed that two readers of one range
+do two different things with a number out of it. The range is `0..255` in both, so the range
+selects no rule. The word `OutOfRange` selects it.
 
 - A field of the kind `Optional` has no key when it has no value. A field with the default
   "the empty list" has no key when the list is empty. Thus the four states of `Presence` of the
@@ -376,7 +444,7 @@ result has another node.
 
 ### The value
 
-A value is in the value form. The value form is the wire form with eight differences. Each one
+A value is in the value form. The value form is the wire form with ten differences. Each one
 is the rule of a kind or of an attribute, not of a component type.
 
 | Kind or attribute | Wire form | Value form |
@@ -389,6 +457,8 @@ is the rule of a kind or of an attribute, not of a component type.
 | `Position` | one long, which holds the low bits of each int | the 3 ints |
 | `SavedNbt` | one network NBT | the value form of the node |
 | A field with `held: No` | the field can have a value | the field has its absent form |
+| `Byte` with `Clamp` | a var-int, also out of `0..255` | the byte |
+| An optional field with a `default` | the Boolean `00`, or `01` and a value | the value; it is the default for `00` |
 
 A saved position can hold an int that the wire long cannot (STK-SHP-039 gives `y` = 4096). The
 value holds the 3 ints, so a saved form stays the same after a read.
@@ -417,10 +487,97 @@ stay in a value. 6 types have this kind.
 - **The exceptions of STK-PAT-007.** STK-SHP-017 is the kind `Set`. STK-SHP-027 states that the
   order of the property groups of a profile has no effect and that the form of the profile has
   an effect. The kind `Multimap` gives the first statement. The kind `Choice` gives the second,
-  because the value holds the tag of its form. No code confirms the shape of `profile`.
+  because the value holds the tag of its form. The 4 samples of `profile` pass the walk.
 - **The hash of a value in a hash map** walks the same shape. It gives only the length of a
   map, of a multimap and of a set. It skips a float, a text, an NBT and a stack, as `Lore` and
   `Tool` skip a part today.
+
+### The decisions from the walk
+
+The walk left three questions. Each answer is a decision of this RFD, with its reason from
+RFD 2. Section "The edits to the specification" lists the text that each answer changes.
+
+**1. A default is one rule for the reader and the writer.** STK-SHP-065 states that a default
+"states nothing about a writer". This RFD does not keep that sentence.
+
+- A field has a default when the shape file gives it one: a constant, or `{"field": X}`.
+- The reader of each format takes the default when the field is absent.
+- The saved writer omits the field when its value is equal to the default. `write: Always`
+  turns that off for one field.
+- The wire writer writes the Boolean `00` for an optional field whose value is equal to its
+  default. A field that is not optional has no absent form on the wire, so it is always
+  written there.
+- The value holds the value of the field, never the absent form.
+
+Reasons:
+
+- "One way to do one thing": with the sentence of STK-SHP-065, a default is two concepts. One
+  is in the shape file. The other is a writer rule in the text of one type, as STK-SHP-071 is
+  for the sign text. The walk has one function, `field_default`, for both.
+- "Simple where people build": an author of a shape learns one attribute and one exception
+  word. Without the rule, each field with a default needs a sentence about its writer.
+- "A claim is something that somebody can check": the rule is in the shape file, so the walk
+  checks it against each sample. 100 fields have a default, and 4 of them name another field.
+  Each saved column of the matrix passes. A sample checks the writer of a field only when it
+  holds that field at its default value, and the author did not count those fields.
+- The rule is the wider idea that RFD 2 asks a specification to state when it offers itself.
+  The writer of the sign text is then no exception, and Q12 of `item-stack.md` closes.
+
+The rule is true only together with `write: Always`. The word has 9 users in the shape file:
+`show_icon` of the three effect nodes, three fields of the sign text, `title` and `author` of
+the written book, and `decal` of `trim`.
+
+**2. The cause decides where an order is free, not a list of types.** STK-SHP-070 names the
+maps whose entry order is the choice of the writer, and it names `lock` for the keys of a
+compound. The walk found the same difference in `container_loot`, in `map_decorations` and in
+6 predicate samples. The rule has two causes, and each one is a property of a kind.
+
+- **A compound in a network NBT has no order.** That is true for each value whose wire form
+  holds a network NBT: `SavedNbt`, `TypedNbt`, `Nbt`, `Text`, and the value of a `KeyedMap` of
+  `Predicate`. A compare of such bytes is a compare of trees.
+- **A map of the kinds `Map`, `KeyedMap` and the patch of a `Stack` has the order that its
+  writer chose.** Equality ignores that order. A value keeps the order that it has, so a wire
+  form that is read and written again has the same order outside a network NBT.
+- This model writes the keys of a compound in the order of the fields of the shape. It writes
+  the entries of a map in the order of the value.
+
+Reasons:
+
+- "The game decides behaviour and data": the game gives two orders of the enchantments in two
+  runs, so an order is not data here. RFD 2 does not carry over a result that depends on
+  order or timing.
+- "A claim is something that somebody can check": a list of types is true until the next type.
+  A rule by kind is checked by the walk for each type that uses the kind.
+- "Nothing in the design stands in the way of scale": one input gives one output in this
+  model. The order of the fields is a fixed order.
+
+**3. The saved writer of a stack skips a component of a type with no saved form.** It does not
+refuse the stack.
+
+- STK-NET-009 decides it. A stack from the wire must have a saved form, and the check ignores
+  each patch entry of a type that is not a saved type. Thus such a stack has a saved form, and
+  that form has no key for the entry. A writer that refuses contradicts the rule.
+- "Vanilla by default": the three types are not saved types (STK-TYP-002), so no save file
+  has them. A world that cannot be saved because one stack holds `creative_slot_lock` is a
+  defect that a player sees.
+- "Correctness in the types": the skip is not a silent wrong value, because the type has no
+  saved form by its declaration. The saved write of one value of such a type is another call.
+  It has no result, and it gives an error that the caller can match.
+- The mechanism is the root attribute `saved`. The walk of a patch reads it at the root lookup
+  and skips the entry. No function names one of the three types.
+- The hash of such an entry is not decided here. Q4 of `item-stack.md` is open.
+
+The walk does not show this decision. Its saved write gives an error for such a root, and no
+sample holds such a stack.
+
+**An open point for the owner: the word `Clamp`.** Deviation D16 refuses a word id out of its
+list, because no conforming writer produces one. The same reason applies to an amplifier out
+of `0..255`: the saved reader keeps 8 bits, so no writer of this model gives 300. With a
+second deviation, `Byte` has one rule, the word `OutOfRange` ends, and the sample becomes a
+case of a decode error. Against it: experiment E35 shows that the game clamps, and RFD 2 asks for an
+exact match of the protocol. The recommendation of the author is the deviation. The
+maintainer decides, as RFD 2 states for a deliberate difference. Until then the vocabulary has
+the two words.
 
 ### The four codecs
 
@@ -578,8 +735,9 @@ Three rows have a weak base, and this text does not hide that.
 
 - `held: No` gives the rule of STK-SHP-042 for the wire. That paragraph has the provenance
   `design`, and U4 of `item-stack.md` is open.
-- No rule of `item-stack.md` states the inline song of `jukebox_playable`, and the shape file
-  has no inline shape. That is a gap of the specification. This RFD does not state that shape.
+- STK-SHP-069 states the inline song of `jukebox_playable` now, and the shape file has it.
+  Q10 of `item-stack.md` is open: the reader of `painting/variant` refuses the inline case, and
+  the reader of `jukebox_playable` reads it.
 - The saved reader takes the map form of the properties in an order that the specification
   leaves open.
 
@@ -605,8 +763,8 @@ not an answer.
   so it stays the witness of K.
 - A predicate type is not a component type. The count of 122 and the patch do not change.
 
-No predicate type has a shape today, and 4 of the 15 occur in a sample. The vocabulary of this
-text is final for the 122 component types only.
+Each of the 15 predicate types has a shape and one sample now (STK-SHP-068). Each sample is a
+value of `can_break`, and it passes each column of the walk. No predicate type added a kind.
 
 ### Where the set is closed
 
@@ -776,8 +934,10 @@ holds it as bytes, as it holds 78 types today.
 1. **Done.** The specification author wrote the shape file for the 122 types and recorded one
    sample of each type: the input, the saved form, the hash and the wire bytes. The spike is on
    the branch `deslop-itemshape-spike`, commit `47612b326`. Its check read only the wire bytes.
-2. **The walk, in the spike worktree.** It is throwaway code and it does not merge. It is the
-   proof of this RFD.
+2. **Done: the walk, in the spike worktree.** Commit `188b70d6b` of the branch
+   `deslop-itemshape-spike`. It is throwaway code and it does not merge. Section "The walk"
+   gives the matrix: each column that decides the test passes for the 122 component types and
+   the 15 predicate types. Section "Verdict" states what that proves. The plan of the step was:
    - The specification author first changes the shape file as section "The changes to the shape
      file" lists.
    - The walk has one function for each kind and each format. No function takes a component
@@ -791,14 +951,22 @@ holds it as bytes, as it holds 78 types today.
    - It runs the same steps on a table with invented type names that uses each kind and each
      attribute.
    - It reports each sample that fails, each kind and attribute that it added, and its lines.
-   One sample for each type does not reach each attribute value. The specification author adds
-   samples for these: bounds with two different limits, a list of one element and of two, each
-   case of each choice, a profile with three property names, the map form of the properties, a
-   bare string, a colour as a list, and one value of each predicate type.
+
+   One sample for each type does not reach each attribute value. The specification author added
+   samples for these: bounds with two different limits, a list of one element and of two, a
+   profile with three property names, the map form of the properties, a bare string, a colour
+   as a list, and one value of each predicate type.
+
+   The walk differs from the plan in one compare. The plan asked for a binary wire form byte
+   for byte. The walk compares the values of two wire forms, and it compares the entries of a
+   map as a set when one side comes from a saved form (STK-SHP-070). The column `bytes` shows
+   the compare of the plan: 119 of 122 and 9 of 15, and each failure is the order of the keys
+   of a compound in a network NBT. Decision 2 gives the reason.
 3. Move the registry files to `item_component_key` (move 1 of the draft of RFD 28).
 4. The crate `item_shape`: the shape, the table, the generator step, the check and the cursor.
    `skip_value.rs` and `shape_skip.rs` end. A test compares the bounds of each recorded stack
-   with the bounds of the typed decode.
+   with the bounds of the typed decode. The crate reads the samples file in a test over a
+   table, with the columns of the walk that its code reaches. The spike crate is not merged.
 5. The saved write by shape. A test compares it with `saved_form.rs` for each recorded stack and
    each item definition. `saved_form.rs` ends. The hash uses the new write.
 6. The saved read by shape. `saved.rs` ends, and the bake of `item_table` reads through the
@@ -820,8 +988,8 @@ codec, `StackView::get` and the decoder of the predicate types.
 
 ### The changes to the shape file
 
-The specification author makes these changes before the walk. Each one needs a rule of the
-specification.
+The specification author made these changes before the walk, in the commits up to
+`7d58437b6`. The shape file that the walk reads has each of them.
 
 - Add the section `predicates` with a shape for each of the 15 predicate types. In a
   `keyed_map` with two registries, the value of a predicate type gets that shape in place of
@@ -834,11 +1002,28 @@ specification.
   not held.
 - The two effect nodes: the default of `show_icon` is the field `show_particles`.
 - Each colour: add the colour form to its `fixed_int`.
-- `jukebox_playable`: add the inline shape and mark it wire only. A rule of `item-stack.md`
-  must state that shape first.
+- `jukebox_playable`: add the inline shape and mark it wire only (STK-SHP-069).
 - Each choice with a boolean tag: state that the saved form has no tag, and the order of the
   cases.
 - Remove `link`; use `use`.
+
+### The edits to the specification
+
+The specification author makes these edits to `docs/spec/item-stack.md` and to the fixtures.
+An implementer does not make them.
+
+| Rule | Edit | Gates |
+|---|---|---|
+| STK-SHP-065 | Replace the sentence that a default "states nothing about a writer" with the rule of decision 1. State `write: always` as its one exception. | step 5 |
+| STK-SHP-071 and Q12 | The writer of the sign text is a case of the default rule. Remove the words "exception to STK-SHP-001" when the rule covers them, and close Q12. | step 5 |
+| STK-SHP-070 | State the two causes of decision 2 in place of the sentence about `lock`: each compound in a network NBT, and each map of the wire form. Name `container_loot`, `map_decorations` and the value of an entry of `predicates` as examples. | step 4 |
+| STK-TYP-002, section 6.1 | State decision 3: the saved writer of a stack skips a patch entry of a type that is not a saved type. Record one sample of a stack with such an entry: its wire form and its saved form. | step 5 |
+| STK-SHP-034, STK-SHP-065 | Add one sample with the amplifier 300 on the wire and one with -1 to `item-component-samples.json`, with the value that the reader gives. The file `item-component-wire-reads.json` holds only cases that expect a decode error. If the maintainer takes the deviation, the two cases go to that file, and `{"byte": {"wire": "clamp"}}` leaves the shape file. | step 4 |
+| the samples | List each field with a default that no sample holds at its default value, and add a sample for each. A sample that fails gives the field `write: always`. | step 5 |
+| the shape file | No change for decisions 1 to 3. The file has each attribute that they use. | |
+
+The walk also needs three invented cases, which the implementer of step 4 writes: a root with
+`saved: none`, a `Byte` with `Clamp`, and an optional field with a default.
 
 This RFD does not cut `engine_item`. Its rows become the typed views that a plugin registers,
 and one component holds the patch. That is the work of its own RFD, with open question 1 of
@@ -879,22 +1064,21 @@ RFD 8 is in prediscussion. This RFD changes five of its statements.
 
 ## Risks
 
-- **The irregular forms.** The count of 31 kinds comes from the shape file and from sections 8.1
-  to 8.4 of `item-stack.md`. The saved reader accepts more forms than the writer gives. The
-  author did not read each rule of section 8 against the shape file, and no check read a saved
-  form or a hash by its shape.
-- **The predicate types.** They have no shape. A predicate can need a kind that the 122
-  component types do not need.
-- **One sample for each type.** A sample shows one value. It does not show each case of a
-  choice or each form that a reader accepts.
-- **Text in the value.** The wire NBT of a text and its saved form must agree byte for byte in
-  each direction.
-- **The map order.** The wire write keeps the order of the entries that it received. A test
-  with recorded bytes shows whether a typed decode of today changes that order.
+- **The irregular forms.** The saved reader accepts more forms than the writer gives. The walk
+  reads each form that a sample has. The author did not read each rule of section 8 against
+  the shape file, so a reader form with no sample can be absent from it.
+- **The samples.** 131 samples for 122 types do not show each case of each choice, each limit
+  or each form that a reader accepts. The table of invented types covers each kind and each
+  attribute but the three that section "The walk" names.
+- **Text in the value.** The wire NBT of a text and its saved form agree as trees in the walk.
+  The production value holds the bytes of the NBT, so its writer must give a fixed order.
+- **The map order.** A value keeps the order of its entries, and equality ignores it. The tests
+  of `item_stack` with recorded bytes show whether the typed decode of today changes an order.
 - **The tests.** `tests/it` of `item_stack` has 3512 lines, and many tests build typed values.
   Their inputs change form. No assertion gets weaker.
 - **`profile`.** Its shape uses `Multimap`, `bare`, `chars` and a choice with no saved tag. No
-  other type uses `Multimap`. No code confirms the shape.
+  other type uses `Multimap`. Its 4 samples pass each column, and one invented type uses
+  `Multimap`.
 - **The value form below `SavedNbt`.** A value of such a type is not the NBT that the wire had.
   A proxy that passes a frame keeps the bytes. A server writes the keys of a compound in the
   order of the fields. A client reads a compound as a map, so the order has no effect.
@@ -903,22 +1087,36 @@ RFD 8 is in prediscussion. This RFD changes five of its statements.
 
 ## What is unproven
 
-- The saved write and the saved read by shape, for any type. No code exists.
-- That 31 kinds give each of the 122 types in four codecs. The spike confirms the wire read of
-  one sample for each type, with a shape file that this text changes.
-- That the same kinds give the 15 predicate types.
-- The value form: the scratch build has no tag, no set and no shortest var-int. No code has a
-  multimap, a field that is not held or a value below `SavedNbt`.
-- The equality of `profile` by the kinds `Multimap` and `Choice`.
-- That `predicate`, `loot_condition` and `loot_table` can read an item predicate as a value,
-  with no second decoder.
-- The value of a component type key in a keyed map of predicates. One sample has `{}`.
-- The counts of `shallow-module`. They are design counts with no margin for two crates.
-- Each witness of the pair table after the migration. Three of the four are measured for the
-  crates of today.
-- The cost of the production code. Only the scratch numbers exist.
-- The seam of `engine_item`.
+The walk proves the vocabulary and the four codecs over a value that is a tree in memory.
+Section "Verdict" lists what it proves. These claims have no code yet.
+
+- **The value as bytes.** The walk holds a tree with one allocation for each list and each
+  string. No code writes the value form into one buffer, and no code reads a field from it.
+- **The cursor.** `ValueRef`, `View` with 10 variants, `Typed` and `Holds` over a real patch.
+  The scratch build compiled the traits for one scalar.
+- **The two flags of a root**: the copy on the wire and the equality of bytes.
+- **The serde form of the saved codec.** The walk reads and writes a tree of its own. No code
+  is a `Serialize` or a `DeserializeSeed` implementation by shape, and no code hashes through
+  the serializer of `node_serializer.rs`.
+- **The cost of the production code.** Only the scratch numbers exist.
+- **The count of lines.** The walk has 1890 lines for the declaration reader and the four
+  codecs. It has no check, no cursor, no typed view and no serde form. It is an estimate
+  against 6986, not a result.
+- **The seam of `engine_item`.**
+- **The counts of `shallow-module`** of each crate. They are design counts with no margin for
+  `item_shape` and `item_stack`.
+- **Each witness of the pair table** after the migration. Three of the four are measured for
+  the crates of today.
+- That `predicate`, `loot_condition` and `loot_table` can read an item predicate as a value
+  through the cursor, with no second decoder. The walk shows only that the shape decodes it.
 - That the generated file can live in `item_shape` by the rules of the generator.
+- **The three gaps of the walk**: an invented case for `saved: none`, a case for `Clamp`, and
+  an invented case for an optional field with a default.
+- **Decision 3.** No sample is a stack that holds a component of a type with no saved form.
+- **Decision 1 for each field.** A field with a default and no sample at that default has no
+  check of its writer.
+- The value of a component type key in a keyed map of predicates. The samples have only `{}`.
+- The wire form of `potion_contents` with a hidden effect (U4 of `item-stack.md`).
 
 ## What would refute this
 
@@ -928,23 +1126,31 @@ A developer holds one model of a crate. A claim is something that somebody can c
 test below is a check.
 
 - **A walk needs the component type.** A function of a walk below the root lookup takes a type
-  id or a path, or one node gives two results below two roots. The walk of step 2 shows it:
-  its functions have no such parameter.
+  id or a path, or one node gives two results below two roots. The walk of step 2 did not fire
+  this test: its functions have no such parameter. The test stays for the production walk.
 - **A parameter selects code.** A parameter of a kind or an attribute is not a number, a name,
   a node, a field index or a word that names a format rule. A parameter with one word for each
   type that uses it is such a selector.
 - **A kind has no case with an invented name.** The walk of step 2 runs on a table of type
   names that the game does not have. A kind or an attribute that has no case in that table
-  holds the rule of one type.
+  holds the rule of one type. Each of the 31 kinds has a case. Three attribute values have
+  none: `saved: none`, `Clamp`, and the default of an optional field. An invented case for
+  each one must pass before step 4 merges, or the attribute value leaves the vocabulary.
 - **A sample fails.** The walk does not give one recorded sample in one format. Step 2 states
-  the compare of each format. No shape that passes the three tests above gives the sample.
+  the compare of each format. No shape that passes the three tests above gives the sample. No
+  sample failed in the walk of step 2. The test stays for each new sample and for the
+  production walk, which runs the same samples file.
 - **A reader pays for a kind that it does not use.** `View` has 10 variants. A reader of a
   value sees them and not the 31 kinds. A kind that needs a variant for one type refutes this
   RFD. Each reader that matches `View` then holds that type in mind.
 - **More code.** After step 8, count the lines of `item_shape`, `item_stack`, `item_stack_saved`
   and `item_stack_hash`, without the generated table. They replace 6986 lines: the five files
   with one arm for each type (4229) and `item_component/src` (2757). A larger count refutes
-  this RFD. The walk of step 2 gives the first estimate.
+  this RFD. The walk of step 2 has 1890 lines without a cursor, a check and a serde form.
+  That number is an estimate and not a result.
+- **The value as bytes costs more than a tree.** Step 4 writes the value form and the cursor.
+  When a kind cannot be read from one buffer without an allocation or a second table, the
+  value becomes a tree of nodes. The shape, the codecs by walk and the crate table stay.
 - The maintainer reads the rule of raw retention against a value in an encoded form. Then the
   value becomes a tree of nodes. The shape, the codecs by walk and the crate table stay.
 - The bench of the production code is over the threshold for the wire read, the saved read or
@@ -957,6 +1163,67 @@ test below is a check.
   entries.
 - A reader of an item predicate cannot read it as a value. Then two decoders of a predicate
   stay, and the value "One way to do one thing" of RFD 2 fails.
+
+## Verdict
+
+**The vocabulary and the four codecs are proven. The value as bytes and the cost are not.** The
+design is proven enough to start the migration, with one gate.
+
+What the walk proves:
+
+- 31 kinds and the attributes of section "The shape" give each of the 122 component types and
+  each of the 15 predicate types. That is true for the wire read and write, the saved read and
+  write in JSON and in NBT, and the hash.
+- One description serves each format. No codec has an arm for a component type, and no
+  function below the root lookup takes a type id.
+- The predicate types need no kind of their own.
+- The first and the fourth test of section "What would refute this" did not fire. The third
+  test is open for three attribute values, and it fired for no kind.
+- The second test did not fire. Each parameter of the walk is a number, a name, a node, a
+  field index or a word of a closed list, and no list has one word for each type. Five words
+  have one user in the shape file: `Clamp`, `WireOnly`, `IntArray`, `Bare` of a list and
+  `held: No`. Each of them but `Clamp` has an invented case.
+
+What the walk does not prove is in section "What is unproven". The largest part is the
+principle "a value is bytes". The walk holds a tree, which is the fallback of section "Options
+not chosen". Thus the walk proves the shape model for both value forms. It proves neither the
+read nor the cost of the byte form.
+
+Why that is enough to start:
+
+- The steps that come first do not depend on the open part. They are true for a value as bytes
+  and for a value as a tree.
+- "Simplicity that can grow": the fallback is a change of the value and of the cursor. The
+  shape, the walks, the generator and the crate table stay.
+- "Momentum": the part that gives most of the result is the end of one arm for each type in
+  four codecs. The walk shows that part.
+
+The first code steps, in this order:
+
+1. **The bench**, in `item_stack`. It is step 1 of the method of section "Costs". It adds no
+   crate and changes no behaviour. The maintainer sets the thresholds before its first run.
+2. **Step 3**: the registry files move from `item_component` to `item_component_key`. The
+   users are `item` and `registry_catalog`. It adds no crate.
+3. **Step 4**: the new crate `item_shape`, the generator step in `mcrs_minecraft_update`, and
+   the end of `skip_value.rs` and `shape_skip.rs` in `item_stack`. It is the first step of the
+   new model. This RFD is published before its pull request, because it adds a crate.
+
+The first migration step is step 3. The bench is not a migration step: it gives the numbers
+that the later steps compare.
+
+No one step proves the value as bytes. Each step gives a part, and each part is a gate.
+
+| Step | What it measures | Test that it can fire |
+|---|---|---|
+| 4 | the value form in one buffer, the check, the cursor; the bench of the wire read; the count of `shallow-module` and the lines of `item_shape` | the value as bytes, the bench, `shallow-module` |
+| 5 and 6 | the saved walk as `Serialize` and `DeserializeSeed`; the bench of the saved read and of the hash | the bench, more code |
+| 7 | the typed views over a real patch; the bench of a click | a reader pays for a kind, the bench |
+
+When a test fires, the value becomes a tree before the next step. The last exit is before
+step 8. Step 8 deletes the typed codecs, so no step after it has a way back.
+
+Before step 4 merges: the three invented cases pass, and the maintainer decides the word
+`Clamp`. Before step 5 starts: the specification has the edits of decisions 1 and 3.
 
 ## Why the first test did not fit
 
@@ -993,7 +1260,9 @@ value. Step 2 states the compare of each format.
 - `AGENTS.md`, sections "Layers", "Data-driven, not hardcoded" and "Ownership, locks, dispatch
   and allocation". `.agents/rules/codec.md`.
 - `docs/spec/item-stack.md`: STK-PAT-007, STK-EQ-005, STK-EQ-006, STK-TYP-001 to STK-TYP-004,
-  section 8.
+  STK-NET-009, section 8 with STK-SHP-065 to STK-SHP-072, deviation D16, experiment E35.
+- The walk: `tools/mcrs_minecraft_item_shape_spike`, branch `deslop-itemshape-spike`, commit
+  `188b70d6b`.
 
 ## Status
 
@@ -1005,3 +1274,9 @@ RFD 1 did not run on this text.
 vocabulary has 31 kinds and the attributes of section "The shape". The tests of section "What
 would refute this" changed, and section "Why the first test did not fit" gives the reason. Step
 1 of the migration is done. The walk of step 2 is the proof, and no code of it exists.
+
+2026-12-07: final text of the prediscussion, after the walk at commit `188b70d6b`. Step 2 of
+the migration is done. The vocabulary has the word `OutOfRange` of `Byte` and the default rule
+for the reader and the writer. Section "The decisions from the walk" answers three questions,
+and section "Verdict" states what is proven. No determination exists. The maintainer
+publishes.
