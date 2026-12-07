@@ -1,0 +1,40 @@
+[package]
+name = "mcrs_minecraft_vanilla_command_set"
+description = "The vanilla command set and the views of the registries, the mobs and the blocks of a dimension that a vanilla command reads"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_command.workspace = true
+mcrs_minecraft_command_argument.workspace = true
+mcrs_minecraft_command_argument_vanilla.workspace = true
+mcrs_minecraft_command_engine.workspace = true
+mcrs_minecraft_command_registry.workspace = true
+mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity_motion.workspace = true
+mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_physics.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_entity_tick.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_voxel.workspace = true
+bevy_ecs.workspace = true
+bevy_math.workspace = true

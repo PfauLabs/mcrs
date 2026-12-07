@@ -1,4 +1,3 @@
-use crate::set::VanillaCommands;
 use bevy_app::SubApp;
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{BuildError, NodeId};
@@ -10,6 +9,7 @@ use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Branch {

@@ -1,4 +1,3 @@
-use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::{BoolArgument, IntegerArgument};
@@ -11,6 +10,7 @@ use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use super::server_change::ServerChange;
 

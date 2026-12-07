@@ -1,4 +1,3 @@
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::StringArgument;
@@ -13,6 +12,7 @@ use mcrs_minecraft_engine_shared::{BanEntry, BanList, EditBans};
 use mcrs_minecraft_network::client::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DEFAULT_REASON: &str = "multiplayer.disconnect.banned.reason.default";
 

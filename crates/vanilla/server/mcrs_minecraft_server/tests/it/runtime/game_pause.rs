@@ -23,7 +23,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::TextContent;
 use mcrs_minecraft_server::{VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin};
-use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::command::commands::load_stone_column;

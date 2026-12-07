@@ -1,8 +1,5 @@
-use crate::dimension_view::DimensionView;
 use crate::entity_view::EntityView;
-use crate::mob_view::MobView;
 use crate::select::{DeadPlayers, SelectionBuffers, select};
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::DoubleArgument;
@@ -22,6 +19,9 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_path::Number;
 use mcrs_minecraft_snbt::{java_double, text_form};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::DimensionView;
+use mcrs_minecraft_vanilla_command_set::MobView;
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Form {

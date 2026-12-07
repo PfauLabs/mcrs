@@ -1,4 +1,3 @@
-use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::StringArgument;
@@ -10,6 +9,7 @@ use mcrs_minecraft_command_engine::{
 use mcrs_minecraft_engine_host::edit_whitelist;
 use mcrs_minecraft_engine_shared::{EditWhitelist, Whitelist, WhitelistEntry};
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Branch {

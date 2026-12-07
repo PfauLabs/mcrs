@@ -105,7 +105,7 @@ impl VanillaWorld<'_, '_> {
         }
     }
 
-    pub(crate) fn mobs(&self) -> impl Iterator<Item = MobView<'_>> {
+    pub fn mobs(&self) -> impl Iterator<Item = MobView<'_>> {
         let mut views: Vec<MobView<'_>> = self
             .mobs
             .iter()
@@ -116,12 +116,12 @@ impl VanillaWorld<'_, '_> {
         views.into_iter()
     }
 
-    pub(crate) fn mob(&self, source: SourceMob) -> Option<MobView<'_>> {
+    pub fn mob(&self, source: SourceMob) -> Option<MobView<'_>> {
         let view = self.mobs.get(source.entity).ok().map(mob_view)?;
         (view.id == source.id).then_some(view)
     }
 
-    pub(crate) fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {
+    pub fn mob_by_uuid(&self, uuid: u128) -> Option<MobView<'_>> {
         let entity = self.index.as_deref()?.get(EntityUuid::from_u128(uuid))?;
         self.mobs.get(entity).ok().map(mob_view)
     }

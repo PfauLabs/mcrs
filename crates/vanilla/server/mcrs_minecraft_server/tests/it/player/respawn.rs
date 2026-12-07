@@ -31,7 +31,8 @@ use mcrs_minecraft_save::{PlayerDat, RespawnData};
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,
 };
-use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::{load_stone_column, load_stone_column_at};
 use crate::host_app::{self, Arrival, PlayServer, sent_to};

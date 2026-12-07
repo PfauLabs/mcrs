@@ -51,17 +51,15 @@ mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_server.workspace = true
-mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "std"] }
 mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_vanilla_item_entity.workspace = true
-mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_rule.workspace = true
 mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_engine_world.workspace = true
@@ -70,7 +68,6 @@ mcrs_minecraft_nbt_path.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_simulation.workspace = true
-mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"], optional = true }
 mcrs_minecraft_worldgen_structure = { workspace = true, optional = true }

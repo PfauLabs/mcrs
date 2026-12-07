@@ -9,7 +9,8 @@ use mcrs_minecraft_server::{
     VanillaDeathMessagesPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,
 };
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};

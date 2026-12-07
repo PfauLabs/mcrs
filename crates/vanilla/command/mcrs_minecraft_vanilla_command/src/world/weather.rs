@@ -1,4 +1,3 @@
-use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
@@ -8,6 +7,7 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use super::server_change::ServerChange;
 

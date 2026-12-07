@@ -1,6 +1,5 @@
 use crate::entity_view::EntityView;
 use crate::select::{DeadPlayers, SelectionBuffers, select};
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::DoubleArgument;
@@ -18,6 +17,7 @@ use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSet, Instance
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::{Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 static NO_INSTANCES: AttributeSet = AttributeSet::new();
 

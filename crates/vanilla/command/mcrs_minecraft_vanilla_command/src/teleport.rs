@@ -1,7 +1,6 @@
 use crate::entity_view::EntityView;
 use crate::relative_move::{DimensionChange, Pose, RelativeRotation, relative_move};
 use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self};
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -23,6 +22,7 @@ use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Teleport {

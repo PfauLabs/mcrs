@@ -28,9 +28,9 @@ use mcrs_minecraft_protocol_game::text::{IntoText, Text};
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_vanilla_command::RelativeRotation;
 use mcrs_minecraft_vanilla_command::{
-    Teleport, TeleportPlayer, VanillaCommands, VanillaCommandsPlugin, VanillaContext,
-    WorldCommandsPlugin,
+    Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
 };
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;

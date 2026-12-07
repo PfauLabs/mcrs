@@ -11,7 +11,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::{Color, IntoText, Text};
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
-use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 
 use crate::host_app::{self, PlayServer};
 use crate::support::{chats, chats_to, reply};

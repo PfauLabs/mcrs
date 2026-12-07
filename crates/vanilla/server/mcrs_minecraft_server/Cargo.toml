@@ -22,6 +22,7 @@ mcrs_minecraft_chat_server.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_command_engine.workspace = true
 mcrs_minecraft_vanilla_command.workspace = true
+mcrs_minecraft_vanilla_command_set.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true

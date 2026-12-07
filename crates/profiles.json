@@ -17,5 +17,14 @@
       "mcrs_minecraft_inventory_player",
       "mcrs_minecraft_inventory_transaction"
     ]
+  },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_vanilla_command_set",
+    "refuses": [
+      "mcrs_minecraft_vanilla_*",
+      "mcrs_minecraft_worldgen*",
+      "!mcrs_minecraft_worldgen_key"
+    ]
   }
 ]

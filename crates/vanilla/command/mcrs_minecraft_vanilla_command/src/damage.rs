@@ -1,6 +1,5 @@
 use crate::mob_hit::HitMob;
 use crate::select::{DeadPlayers, SelectionBuffers, select};
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
@@ -15,6 +14,7 @@ use mcrs_minecraft_damage::{
 };
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_minecraft_text::{Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const DAMAGE_TYPE: ResourceLocation<'static> = rl!("minecraft:damage_type");
 

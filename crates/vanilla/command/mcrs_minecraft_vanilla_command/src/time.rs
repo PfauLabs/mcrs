@@ -1,4 +1,3 @@
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
@@ -15,6 +14,7 @@ use mcrs_minecraft_environment_key::registry_keys::{WORLD_CLOCK, WorldClock};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Text, TranslateArg};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 const MIN_RATE: f32 = 1.0e-5;
 const MAX_RATE: f32 = 1000.0;

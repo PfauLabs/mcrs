@@ -22,12 +22,12 @@ fn local(axis: i32) -> Option<usize> {
     usize::try_from(axis & SectionPos::MASK as i32).ok()
 }
 
-pub(crate) fn unloaded() -> CommandFailure {
+pub fn unloaded() -> CommandFailure {
     CommandFailure::translate("argument.pos.unloaded", vec![])
 }
 
 #[derive(SystemParam)]
-pub(crate) struct DimensionView<'w, 's> {
+pub struct DimensionView<'w, 's> {
     dimension: Query<
         'w,
         's,
@@ -56,7 +56,7 @@ pub(crate) struct DimensionView<'w, 's> {
 }
 
 impl DimensionView<'_, '_> {
-    pub(crate) fn dimension(&self) -> Option<Entity> {
+    pub fn dimension(&self) -> Option<Entity> {
         self.dimension.single().ok().map(|(entity, ..)| entity)
     }
 
@@ -81,7 +81,7 @@ impl DimensionView<'_, '_> {
         }
     }
 
-    pub(crate) fn loaded(&self, x: i32, z: i32) -> bool {
+    pub fn loaded(&self, x: i32, z: i32) -> bool {
         self.column(x, z).is_some_and(|column| {
             column.iter().all(|section| match section {
                 SectionLookup::Loaded(entity) => self
@@ -93,7 +93,7 @@ impl DimensionView<'_, '_> {
         })
     }
 
-    pub(crate) fn readable(&self, [x, y, z]: [i32; 3]) -> Result<(), CommandFailure> {
+    pub fn readable(&self, [x, y, z]: [i32; 3]) -> Result<(), CommandFailure> {
         if !self.loaded(x, z) {
             return Err(unloaded());
         }
@@ -108,14 +108,14 @@ impl DimensionView<'_, '_> {
         Ok(())
     }
 
-    pub(crate) fn block_state(&self, pos: [i32; 3]) -> Option<BlockStateId> {
+    pub fn block_state(&self, pos: [i32; 3]) -> Option<BlockStateId> {
         let (.., section_index) = self.dimension.single().ok()?;
         let [x, y, z] = pos;
         let blocks = section_index.blocks(SectionPos::from(BlockPos::new(x, y, z)))?;
         blocks.get_cell(local(x)?, local(y)?, local(z)?)
     }
 
-    pub(crate) fn block_entity(&self, pos: [i32; 3]) -> Option<&GeneratedBlockEntity> {
+    pub fn block_entity(&self, pos: [i32; 3]) -> Option<&GeneratedBlockEntity> {
         let section = self.section(pos)?;
         let [x, y, z] = pos;
         let pos = BlockPos::new(x, y, z);
@@ -125,7 +125,7 @@ impl DimensionView<'_, '_> {
         })
     }
 
-    pub(crate) fn height(&self, heightmap: HeightmapName, x: i32, z: i32) -> Option<i32> {
+    pub fn height(&self, heightmap: HeightmapName, x: i32, z: i32) -> Option<i32> {
         let (_, surface, solid, motion, no_leaves) =
             self.columns.get(self.column_entity(x, z)?).ok()?;
         let heights = match heightmap {

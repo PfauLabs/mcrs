@@ -39,7 +39,8 @@ use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin, VanillaItemPlugin, VanillaSwingPlugin,
 };
-use mcrs_minecraft_vanilla_command::{VanillaCommands, VanillaCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
+use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_voxel::BlockPos;
 
 use crate::command::commands::load_stone_column;

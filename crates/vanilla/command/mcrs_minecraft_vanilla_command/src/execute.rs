@@ -1,8 +1,6 @@
 use crate::data::saved_data;
-use crate::dimension_view::{DimensionView, unloaded};
 use crate::entity_view::EntityView;
 use crate::select::{DeadPlayers, SelectionBuffers, select};
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
@@ -23,6 +21,8 @@ use mcrs_minecraft_command_engine::{
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_vanilla_command_set::{DimensionView, unloaded};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Test {

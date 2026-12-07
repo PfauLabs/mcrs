@@ -1,5 +1,3 @@
-use crate::mob_view::display_name;
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
@@ -26,6 +24,8 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_vanilla_command_set::display_name;
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_vanilla_item_entity::ItemSpawnRequest;
 use mcrs_voxel::BlockPos;
 use std::collections::HashSet;

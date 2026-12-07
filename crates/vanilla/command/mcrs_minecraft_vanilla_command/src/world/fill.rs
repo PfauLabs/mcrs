@@ -1,5 +1,3 @@
-use crate::dimension_view::DimensionView;
-use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -18,6 +16,8 @@ use mcrs_minecraft_engine_world::world::sub_app::DimensionLabel;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;
+use mcrs_minecraft_vanilla_command_set::DimensionView;
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use super::forced_columns::ForcedColumns;

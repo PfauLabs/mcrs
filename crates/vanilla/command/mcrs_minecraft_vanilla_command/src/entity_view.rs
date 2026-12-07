@@ -1,4 +1,3 @@
-use crate::mob_view::MobView;
 use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_command_argument_vanilla::{Candidate, EntityBounds};
@@ -8,6 +7,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::MobView;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum EntityView<'c> {

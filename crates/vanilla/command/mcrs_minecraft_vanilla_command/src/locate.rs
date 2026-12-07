@@ -1,4 +1,3 @@
-use crate::set::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_math::IVec3;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
@@ -11,6 +10,7 @@ use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConf
 use mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text};
+use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_minecraft_worldgen_generator::structures::nearest_biome;
 use mcrs_minecraft_worldgen_key::registry_keys::BIOME;
