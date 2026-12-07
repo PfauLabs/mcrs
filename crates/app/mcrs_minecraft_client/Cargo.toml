@@ -60,6 +60,7 @@ uuid = { workspace = true, optional = true }
 mcrs_minecraft_client_gui.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_debug.workspace = true
 mcrs_minecraft_gui_primitives.workspace = true
 mcrs_minecraft_gui_render.workspace = true
 mcrs_minecraft_gui_scene.workspace = true

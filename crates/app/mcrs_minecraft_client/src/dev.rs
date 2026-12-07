@@ -9,10 +9,11 @@ use crate::loader::Loader;
 use crate::stream;
 use crate::terrain_debug_entry;
 use crate::{dev_census, dev_entry_frame, dev_flight, dev_raster, dev_traces};
-use mcrs_minecraft_client_gui::debug_screen::{DebugScreenSet, collecting};
-use mcrs_minecraft_client_gui::{debug_entry_fps, debug_entry_system_specs};
 use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;
 use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
+use mcrs_minecraft_gui_debug::{
+    DebugScreenSet, collecting, display_fps, display_system_specs, display_version,
+};
 
 pub struct DevPlugin {
     pub preselected_world: Option<String>,
@@ -93,10 +94,10 @@ impl Plugin for DevPlugin {
             Update,
             (
                 dev_entry_frame::display
-                    .after(debug_entry_fps::display)
-                    .before(debug_entry_fps::display_version),
+                    .after(display_fps)
+                    .before(display_version),
                 dev_entry_frame::display_triangles
-                    .after(debug_entry_system_specs::display)
+                    .after(display_system_specs)
                     .before(terrain_debug_entry::display)
                     .run_if(resource_exists::<Loader>),
             )

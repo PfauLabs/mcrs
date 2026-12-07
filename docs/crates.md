@@ -419,11 +419,12 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_client`: Minecraft client: window, asset corpus, environment registries and the voxel renderer
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
-- `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher, slot item models and the F3 debug screen
+- `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models
 
 ### Other
 
 - `mcrs_minecraft_console`: The server console: command lines from the standard input, run as the server, and their answers in the log in English
+- `mcrs_minecraft_gui_debug`: The F3 debug screen of a Minecraft client, its overlay toggle, the chunk map and the light levels view
 - `mcrs_minecraft_server_settings`: The settings of a server run that the MCRS_ environment variables set, read in one place
 
 ## tools

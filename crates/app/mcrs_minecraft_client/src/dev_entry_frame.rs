@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::terrain_debug_entry;
-use mcrs_minecraft_client_gui::debug_displayer::DebugScreenDisplayer;
+use mcrs_minecraft_gui_debug::DebugScreenDisplayer;
 use mcrs_minecraft_render_probe::probe::{self, CpuTimings, GpuTimings};
 use mcrs_minecraft_render_probe::{DrawnTriangles, ReportedCounts};
 

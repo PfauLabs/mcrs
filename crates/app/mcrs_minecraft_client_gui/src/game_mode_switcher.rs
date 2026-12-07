@@ -324,30 +324,18 @@ fn draw_switcher(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::toggle_overlay::toggle_overlay;
-    use bevy::input::common_conditions::input_just_released;
     use bevy::window::CursorGrabMode;
+    use mcrs_minecraft_gui_debug::DebugOverlayPlugin;
     use mcrs_minecraft_gui_scene::DebugOverlay;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
 
     fn key_app(permission: u8) -> App {
         let mut app = App::new();
-        app.add_plugins(GuiScreenPlugin)
+        app.add_plugins((GuiScreenPlugin, GameModeSwitcherPlugin, DebugOverlayPlugin))
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Screen>()
-            .init_resource::<DebugModifier>()
-            .init_resource::<DebugOverlay>()
-            .add_message::<ChatMessage>()
-            .add_systems(
-                Update,
-                (
-                    switch_game_mode,
-                    toggle_overlay
-                        .run_if(input_just_released(KeyCode::F3))
-                        .in_set(DebugOverlayToggle),
-                )
-                    .chain(),
-            );
+            .init_resource::<GuiSize>()
+            .init_resource::<Time<Real>>();
         app.world_mut().spawn((
             Player,
             PlayerGameMode(GameMode::Survival),

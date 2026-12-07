@@ -2,8 +2,7 @@ use bevy::camera::visibility::VisibilitySystems;
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
 use bevy::render::{ExtractSchedule, RenderApp};
-use mcrs_minecraft_client_gui::debug_entry_system_specs;
-use mcrs_minecraft_client_gui::debug_screen::{DebugScreenSet, collecting};
+use mcrs_minecraft_gui_debug::{DebugScreenSet, collecting, display_system_specs};
 
 use crate::loader::Loader;
 use crate::{cave, config, entities, sign_text, stream, terrain_debug_entry};
@@ -45,7 +44,7 @@ impl Plugin for ClientTerrainPlugin {
                 ),
                 step_debug_view.run_if(input_just_pressed(KeyCode::F10)),
                 terrain_debug_entry::display
-                    .after(debug_entry_system_specs::display)
+                    .after(display_system_specs)
                     .in_set(DebugScreenSet::Collect)
                     .run_if(collecting)
                     .run_if(resource_exists::<Loader>),

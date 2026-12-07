@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_client_gui"
-description = "The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher, slot item models and the F3 debug screen"
+description = "The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models"
 version.workspace = true
 edition.workspace = true
 
@@ -68,7 +68,6 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_render_probe.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_save.workspace = true
@@ -89,12 +88,7 @@ bevy = { version = "0.20.1", default-features = false, features = [
     "bevy_clipboard",
     "keyboard",
     "mouse",
-    "bevy_text",
-    "bevy_ui",
-    "bevy_ui_render",
-    "default_font",
 ] }
-mcrs_minecraft_dimension_key.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }
@@ -105,6 +99,7 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_gui_debug.workspace = true
 mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_gui_render.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }

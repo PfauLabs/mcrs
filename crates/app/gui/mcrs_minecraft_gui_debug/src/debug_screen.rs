@@ -1,5 +1,4 @@
 use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
-use bevy::input::common_conditions::input_just_released;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
 use bevy::render::{ExtractSchedule, RenderApp};
@@ -9,9 +8,9 @@ use bevy::ui_render::RenderUiSystems;
 
 use crate::chunk_map::ChunkMap;
 use crate::debug_displayer::DebugScreenDisplayer;
+use crate::debug_overlay_plugin::DebugOverlayPlugin;
 use crate::light_levels::LightLevels;
-use crate::toggle_overlay::toggle_overlay;
-use mcrs_minecraft_gui_scene::{DebugModifier, DebugOverlay, DebugOverlayToggle};
+use mcrs_minecraft_gui_scene::{DebugOverlay, DebugOverlayToggle};
 
 #[derive(Resource, Clone, Copy, Default, ExtractResource)]
 #[extract_app(RenderApp)]
@@ -108,7 +107,7 @@ impl Plugin for DebugScreenPlugin {
                 crate::debug_entry_fps::HISTORY,
             ));
         }
-        app.init_resource::<DebugOverlay>()
+        app.add_plugins(DebugOverlayPlugin)
             .init_resource::<mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink>(
             )
             .init_resource::<DebugScreenDisplayer>()
@@ -139,18 +138,13 @@ impl Plugin for DebugScreenPlugin {
                     .chain()
                     .run_if(refresh_active),
             )
-            .init_resource::<DebugModifier>()
             .add_systems(Startup, spawn)
             .add_systems(
                 Update,
                 (
-                    (
-                        toggle_overlay
-                            .run_if(input_just_released(KeyCode::F3))
-                            .in_set(DebugOverlayToggle),
-                        schedule_refresh.run_if(refresh_scheduled),
-                    )
-                        .chain()
+                    schedule_refresh
+                        .run_if(refresh_scheduled)
+                        .after(DebugOverlayToggle)
                         .before(DebugScreenSet::Clear),
                     clear_displayer.in_set(DebugScreenSet::Clear),
                     (render, log_debug_screen.run_if(refresh_logging))

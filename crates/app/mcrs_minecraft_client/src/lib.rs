@@ -126,14 +126,14 @@ impl PluginGroup for ClientPlugins {
                 gui_scale: self.0.gui_scale(),
             })
             .add(camera::CameraPlugin)
-            .add(mcrs_minecraft_client_gui::debug_screen::DebugScreenPlugin {
+            .add(mcrs_minecraft_gui_debug::DebugScreenPlugin {
                 stats_interval: self.0.stats_interval(),
                 always_time_passes: self.0.always_time_passes(),
             })
-            .add(mcrs_minecraft_client_gui::chunk_map::ChunkMapPlugin {
+            .add(mcrs_minecraft_gui_debug::ChunkMapPlugin {
                 visible: self.0.chunk_map(),
             })
-            .add(mcrs_minecraft_client_gui::light_levels::LightLevelsPlugin::<
+            .add(mcrs_minecraft_gui_debug::LightLevelsPlugin::<
                 camera::PlayerCamera,
             >::new(self.0.light_levels()))
             .add(sky::SkyPlugin)

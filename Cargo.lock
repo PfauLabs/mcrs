@@ -4674,6 +4674,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_gui_atlas",
+ "mcrs_minecraft_gui_debug",
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_render",
  "mcrs_minecraft_gui_scene",
@@ -4828,7 +4829,6 @@ dependencies = [
  "mcrs_minecraft_creative_content",
  "mcrs_minecraft_creative_report",
  "mcrs_minecraft_damage",
- "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_engine_entity_visual",
  "mcrs_minecraft_engine_inventory_click",
  "mcrs_minecraft_engine_inventory_menu",
@@ -4844,6 +4844,7 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_gui_atlas",
+ "mcrs_minecraft_gui_debug",
  "mcrs_minecraft_gui_item_icon",
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_render",
@@ -4872,7 +4873,6 @@ dependencies = [
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_registries",
  "mcrs_minecraft_render",
- "mcrs_minecraft_render_probe",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_save",
@@ -6399,6 +6399,24 @@ dependencies = [
  "serde",
  "serde_json",
  "wgpu-types",
+]
+
+[[package]]
+name = "mcrs_minecraft_gui_debug"
+version = "0.5.8"
+dependencies = [
+ "bevy",
+ "mcrs_minecraft_client_world",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_engine_world",
+ "mcrs_minecraft_gui_scene",
+ "mcrs_minecraft_network",
+ "mcrs_minecraft_render_probe",
+ "mcrs_minecraft_resource",
+ "mcrs_minecraft_resource_id",
+ "mcrs_minecraft_volume",
+ "mcrs_voxel",
 ]
 
 [[package]]
