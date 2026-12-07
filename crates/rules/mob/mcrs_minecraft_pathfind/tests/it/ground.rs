@@ -6,9 +6,10 @@ use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobFlags, MobInputs, Node, PathTypeTable, SearchRegion,
     SearchScratch,
 };
-use mcrs_minecraft_physics::{
-    CollisionSection, CollisionWorld, SectionLookup, SectionMasks, Tables, WorldBorder,
+use mcrs_minecraft_collision_world::{
+    CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
 };
+use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_physics_fixtures::{TestFixture, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 

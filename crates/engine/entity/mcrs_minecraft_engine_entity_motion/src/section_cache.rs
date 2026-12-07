@@ -1,10 +1,10 @@
 use glam::DVec3;
 use glam::IVec3;
-use mcrs_minecraft_physics::CollisionSection;
-use mcrs_minecraft_physics::CollisionWorld;
-use mcrs_minecraft_physics::SectionLookup;
-use mcrs_minecraft_physics::SectionMasks;
-use mcrs_minecraft_physics::WorldBorder;
+use mcrs_minecraft_collision_world::CollisionSection;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::SectionLookup;
+use mcrs_minecraft_collision_world::SectionMasks;
+use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;

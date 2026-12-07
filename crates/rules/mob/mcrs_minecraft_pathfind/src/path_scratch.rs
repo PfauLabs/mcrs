@@ -1,5 +1,5 @@
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_physics::SectionLookup;
+use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_voxel::{BlockPos, SectionPos};
 use rustc_hash::FxHashMap;
 

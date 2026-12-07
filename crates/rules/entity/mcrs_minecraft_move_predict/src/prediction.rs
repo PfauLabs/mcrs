@@ -2,9 +2,9 @@ use std::collections::VecDeque;
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_physics::BlockOverlay;
+use mcrs_minecraft_collision_world::BlockOverlay;
 use mcrs_minecraft_physics::BodyView;
-use mcrs_minecraft_physics::CollisionWorld;
+use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_physics::MoveFlags;
 use mcrs_minecraft_physics::Observation;
 use mcrs_minecraft_physics::Orientation;

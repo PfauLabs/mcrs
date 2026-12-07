@@ -19,7 +19,7 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::Lifetime;
 use mcrs_minecraft_item_entity::merge_due;
-use mcrs_minecraft_physics::block_at;
+use mcrs_minecraft_collision_world::block_at;
 
 const VOID_DEPTH: f64 = 64.0;
 

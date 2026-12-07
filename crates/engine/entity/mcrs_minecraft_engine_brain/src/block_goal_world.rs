@@ -8,7 +8,7 @@ use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_shape::StateCollision;
-use mcrs_minecraft_physics::sight_clear;
+use mcrs_minecraft_collision_world::sight_clear;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume::Unavailable;
 use mcrs_voxel::BlockPos;

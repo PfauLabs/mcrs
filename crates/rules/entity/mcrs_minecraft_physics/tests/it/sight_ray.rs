@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_physics::sight_clear;
+use mcrs_minecraft_collision_world::sight_clear;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::BlockPos;

@@ -5,13 +5,13 @@ use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
 use crate::BodyView;
-use crate::CollisionWorld;
+use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::EntityCollider;
-use crate::QueryEntity;
-use crate::QueryVariant;
+use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::QueryVariant;
 use crate::View;
-use crate::block_scan;
-use crate::block_scan::ShapeContext;
+use mcrs_minecraft_collision_world::scan;
+use mcrs_minecraft_collision_world::ShapeContext;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::COLLISION;
 use mcrs_minecraft_collision_shape::Collider;
@@ -43,7 +43,7 @@ pub fn query_colliders<W: CollisionWorld, B: BodyView>(
         feet: feet.unwrap_or(entity.position.y),
         variant,
     };
-    let _ = block_scan::scan(
+    let _ = scan(
         view.world,
         &view.tables.collision,
         &context,
@@ -86,7 +86,7 @@ pub fn intersects<W: CollisionWorld, B: BodyView>(
         feet: entity.position.y,
         variant: QueryVariant::Collision,
     };
-    block_scan::scan(view.world, table, &context, &bounds, |_, _| {
+    scan(view.world, table, &context, &bounds, |_, _| {
         ControlFlow::Break(())
     })
     .is_break()

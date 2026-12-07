@@ -238,6 +238,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_collision_shape`: Boxes, voxel shapes, colliders and the collision table of the block states
 - `mcrs_minecraft_collision_table`: Builds the collision table of the physics kernel from the block definitions and the block tags
+- `mcrs_minecraft_collision_world`: How a kernel reads the blocks of a world, and the queries that read only blocks
 
 ### command
 

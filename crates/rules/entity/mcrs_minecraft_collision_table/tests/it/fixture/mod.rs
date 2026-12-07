@@ -10,7 +10,7 @@ use mcrs_minecraft_physics::Living;
 use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_physics::MoveFlags;
 use mcrs_minecraft_physics::Travel;
-use mcrs_minecraft_physics::WorldBorder;
+use mcrs_minecraft_collision_world::WorldBorder;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use serde::Deserialize;

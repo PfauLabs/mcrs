@@ -25,7 +25,7 @@ use mcrs_minecraft_falling_block::Silence;
 use mcrs_minecraft_falling_block::Support;
 use mcrs_minecraft_falling_block::WaterBeside;
 use mcrs_minecraft_falling_block::WaterContact;
-use mcrs_minecraft_physics::block_at;
+use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelEvent;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;

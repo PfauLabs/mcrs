@@ -2,8 +2,8 @@ use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_pose::Pose;
 
 use crate::BodyView;
-use crate::CollisionWorld;
-use crate::QueryEntity;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::QueryEntity;
 use crate::Scratch;
 use crate::View;
 use crate::query;

@@ -21,12 +21,12 @@ pub const EFFECT_OFFSET: f32 = 0.2;
 pub const MOVEMENT_OFFSET: f32 = 0.500_001;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Support {
-    pub(crate) block: Option<BlockPos>,
-    pub(crate) missed: bool,
+pub struct Support {
+    pub block: Option<BlockPos>,
+    pub missed: bool,
 }
 
-pub(crate) fn find_support<W: CollisionWorld>(
+pub fn find_support<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     context: &ShapeContext<'_>,

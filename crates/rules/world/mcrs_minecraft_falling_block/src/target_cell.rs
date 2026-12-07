@@ -1,6 +1,6 @@
 use glam::DVec3;
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_physics::block_at;
+use mcrs_minecraft_collision_world::block_at;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 

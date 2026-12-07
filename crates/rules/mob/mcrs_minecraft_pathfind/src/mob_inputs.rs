@@ -1,6 +1,6 @@
 use crate::PathInputs;
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_physics::QueryEntity;
+use mcrs_minecraft_collision_world::QueryEntity;
 
 #[derive(Clone, Debug)]
 #[non_exhaustive]

@@ -4,25 +4,24 @@ use mcrs_voxel::BlockPos;
 use crate::Body;
 use crate::BodyView;
 use crate::ClippedAxes;
-use crate::CollisionWorld;
+use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::MoveFlags;
 use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
 use crate::Physics;
 use crate::Probe;
-use crate::QueryEntity;
-use crate::QueryVariant;
+use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::QueryVariant;
 use crate::Scratch;
 use crate::View;
-use crate::block_scan::ShapeContext;
-use crate::block_scan::block_at;
-use crate::block_scan::state_at;
+use mcrs_minecraft_collision_world::ShapeContext;
+use mcrs_minecraft_collision_world::block_at;
+use mcrs_minecraft_collision_world::state_at;
 use crate::query;
 use crate::resolve;
-use crate::support;
-use crate::support::EFFECT_OFFSET;
-use crate::support::MOVEMENT_OFFSET;
+use mcrs_minecraft_collision_world::EFFECT_OFFSET;
+use mcrs_minecraft_collision_world::MOVEMENT_OFFSET;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;
@@ -132,7 +131,7 @@ fn find_support<W: CollisionWorld, B: BodyView>(
         feet: body.position.y,
         variant: QueryVariant::Collision,
     };
-    let found = support::find_support(
+    let found = mcrs_minecraft_collision_world::find_support(
         view.world,
         &view.tables.collision,
         &context,
@@ -273,7 +272,7 @@ pub(crate) fn offset_block<W: CollisionWorld>(
     let flags = body.support.map_or(BlockFlags::empty(), |at| {
         table.state(state_at(world, at)).flags
     });
-    support::offset_block(body.support, flags, body.position, offset)
+    mcrs_minecraft_collision_world::offset_block(body.support, flags, body.position, offset)
 }
 
 const STEP: f64 = 0.05;

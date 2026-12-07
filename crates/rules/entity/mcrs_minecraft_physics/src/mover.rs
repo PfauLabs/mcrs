@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 use crate::Body;
-use crate::QueryEntity;
+use mcrs_minecraft_collision_world::QueryEntity;
 use crate::Side;
 use mcrs_minecraft_pose::Dimensions;
 

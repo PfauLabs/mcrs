@@ -1,6 +1,6 @@
 use crate::path_type_table::PathState;
 use crate::{PathInputs, PathScratch, PathTypeTable, SearchRegion};
-use mcrs_minecraft_physics::{CollisionSection, CollisionWorld, SectionLookup};
+use mcrs_minecraft_collision_world::{CollisionSection, CollisionWorld, SectionLookup};
 use mcrs_voxel::{BlockPos, LocalPos, SectionPos};
 
 pub struct PathQueries<'a, 'w, W: CollisionWorld + 'w> {

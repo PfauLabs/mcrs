@@ -3,13 +3,13 @@ use core::ops::ControlFlow;
 use glam::DVec3;
 
 use crate::BodyView;
-use crate::CollisionWorld;
-use crate::QueryEntity;
-use crate::QueryVariant;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::QueryEntity;
+use mcrs_minecraft_collision_world::QueryVariant;
 use crate::Scratch;
 use crate::View;
-use crate::block_scan;
-use crate::block_scan::ShapeContext;
+use mcrs_minecraft_collision_world::scan;
+use mcrs_minecraft_collision_world::ShapeContext;
 use crate::collide::collide;
 use crate::query;
 use mcrs_minecraft_collision_shape::Aabb;
@@ -135,7 +135,7 @@ fn gather_static<W: CollisionWorld>(
         feet: entity.position.y,
         variant: QueryVariant::Collision,
     };
-    let _ = block_scan::scan(world, table, &context, query, |collider, _| {
+    let _ = scan(world, table, &context, query, |collider, _| {
         out.push(collider);
         ControlFlow::Continue(())
     });

@@ -23,13 +23,13 @@ use mcrs_minecraft_collision_shape::ShapeId;
 use mcrs_minecraft_collision_shape::StateCollision;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct ShapeContext<'a> {
-    pub(crate) entity: &'a QueryEntity,
-    pub(crate) feet: f64,
-    pub(crate) variant: QueryVariant,
+pub struct ShapeContext<'a> {
+    pub entity: &'a QueryEntity,
+    pub feet: f64,
+    pub variant: QueryVariant,
 }
 
-pub(crate) fn scan<W: CollisionWorld>(
+pub fn scan<W: CollisionWorld>(
     world: &W,
     table: &CollisionTable,
     context: &ShapeContext<'_>,
@@ -76,7 +76,7 @@ pub(crate) fn scan<W: CollisionWorld>(
     ControlFlow::Continue(())
 }
 
-pub(crate) fn any_section<W: CollisionWorld>(
+pub fn any_section<W: CollisionWorld>(
     world: &W,
     low: [i32; 3],
     high: [i32; 3],
@@ -163,7 +163,7 @@ fn collider_at<S: CollisionSection>(
         .then_some((collider, state))
 }
 
-pub(crate) fn entity_shape(
+pub fn entity_shape(
     table: &CollisionTable,
     data: StateCollision,
     at: BlockPos,
@@ -225,7 +225,7 @@ pub fn block_at(position: DVec3) -> BlockPos {
     )
 }
 
-pub(crate) fn state_at<W: CollisionWorld>(world: &W, at: BlockPos) -> BlockStateId {
+pub fn state_at<W: CollisionWorld>(world: &W, at: BlockPos) -> BlockStateId {
     match world.section(SectionPos::from(at)) {
         SectionLookup::Loaded(section) => section.state(LocalPos::from(at)),
         SectionLookup::Outside | SectionLookup::Unloaded => BlockStateId::AIR,

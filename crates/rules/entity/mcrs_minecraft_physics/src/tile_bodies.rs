@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_key::TILE_WIDTH;
 use mcrs_minecraft_entity_key::TileKey;
 
 use crate::GridRow;
-use crate::floor_block;
+use mcrs_minecraft_collision_world::floor_block;
 
 const BUCKET: i32 = 1;
 pub(crate) const BUCKETS: usize = (TILE_WIDTH.get() / BUCKET.unsigned_abs()) as usize;

@@ -47,6 +47,7 @@ mcrs_minecraft_game_rule_key.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
 criterion = { workspace = true }
+mcrs_minecraft_collision_world.workspace = true
 mcrs_minecraft_engine_physics = { workspace = true, features = ["testing"] }
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }

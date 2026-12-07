@@ -24,7 +24,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_physics::Body;
 use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_physics::MotionRow;
-use mcrs_minecraft_physics::block_at;
+use mcrs_minecraft_collision_world::block_at;
 use mcrs_minecraft_replication::SpawnLook;
 
 use crate::Form;

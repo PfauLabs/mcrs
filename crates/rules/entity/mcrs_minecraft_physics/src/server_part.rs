@@ -3,7 +3,7 @@ use mcrs_minecraft_entity_key::KeyedStream;
 
 use crate::BlockAction;
 use crate::BodyView;
-use crate::CollisionWorld;
+use mcrs_minecraft_collision_world::CollisionWorld;
 use crate::GridRow;
 use crate::MovePath;
 use crate::Mover;

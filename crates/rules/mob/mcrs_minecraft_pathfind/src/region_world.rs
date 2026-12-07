@@ -1,8 +1,9 @@
 use crate::{GroundEvaluator, SearchRegion, SearchScratch};
 use mcrs_minecraft_collision_shape::Aabb;
-use mcrs_minecraft_physics::{
-    CollisionSection, CollisionWorld, NoBodies, SectionLookup, SectionMasks, View, WorldBorder,
+use mcrs_minecraft_collision_world::{
+    CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
 };
+use mcrs_minecraft_physics::{NoBodies, View};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 struct RegionWorld<'a, 'w, W: CollisionWorld + 'w> {

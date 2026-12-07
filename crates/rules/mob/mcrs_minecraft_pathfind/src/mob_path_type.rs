@@ -1,7 +1,7 @@
 use crate::malus_table::TYPES;
 use crate::{MobFlags, PathQueries};
 use mcrs_minecraft_collision_shape::PathType;
-use mcrs_minecraft_physics::CollisionWorld;
+use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_voxel::BlockPos;
 
 impl<W: CollisionWorld> PathQueries<'_, '_, W> {

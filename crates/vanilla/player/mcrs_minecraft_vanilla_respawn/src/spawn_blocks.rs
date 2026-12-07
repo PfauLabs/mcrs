@@ -10,7 +10,7 @@ use mcrs_minecraft_collision_shape::StateCollision;
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_physics::NoBodies;
-use mcrs_minecraft_physics::QueryEntity;
+use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_physics::View;
 use mcrs_minecraft_physics::intersects;

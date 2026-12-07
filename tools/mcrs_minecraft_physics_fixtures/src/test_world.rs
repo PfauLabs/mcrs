@@ -16,11 +16,11 @@ use mcrs_minecraft_collision_shape::InsideBoxes;
 use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_collision_shape::StateSpec;
-use mcrs_minecraft_physics::CollisionSection;
-use mcrs_minecraft_physics::CollisionWorld;
-use mcrs_minecraft_physics::SectionLookup;
-use mcrs_minecraft_physics::SectionMasks;
-use mcrs_minecraft_physics::WorldBorder;
+use mcrs_minecraft_collision_world::CollisionSection;
+use mcrs_minecraft_collision_world::CollisionWorld;
+use mcrs_minecraft_collision_world::SectionLookup;
+use mcrs_minecraft_collision_world::SectionMasks;
+use mcrs_minecraft_collision_world::WorldBorder;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TestWorld {

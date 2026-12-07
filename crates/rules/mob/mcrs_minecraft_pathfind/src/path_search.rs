@@ -1,6 +1,6 @@
 use crate::targets;
 use crate::{GroundEvaluator, Path, PathStatus, SearchLimits};
-use mcrs_minecraft_physics::CollisionWorld;
+use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
