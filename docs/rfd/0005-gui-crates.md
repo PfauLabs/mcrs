@@ -205,10 +205,10 @@ exists for each item.
 | `mcrs_minecraft_gui_primitives` | 6 | no: Bevy | Text, tooltip, sprite draw, tile, box, the in-game gradient | Dependency: the font layout. The scene does not take it. |
 | `mcrs_minecraft_gui_item_icon` | 6 | no: Bevy, `model` | The item icon of a slot, the icon draw, the count and durability decorations | Dependency: the item crates (`item_stack`, `item_table`, `registries`, `model`). The scene and the primitives take none of them. |
 | `mcrs_minecraft_gui_render` | 6 | no: wgpu | The batch, the pipeline, the extract, the background and the panorama view | Dependency: wgpu (determination 7). |
-| `mcrs_minecraft_gui_screen` | 6 | yes, not checked: Bevy 0.20 has no build for `wasm32v1-none` | The screen stack, the shared parts of a screen, `Backdrop`, `WorldShown`, `ShowsFigure`, `GuiFade` | Dependency: Bevy ECS, app, input and math only (determination 5). A dialog takes it. |
+| `mcrs_minecraft_gui_screen` | 6 | yes, not checked: Bevy 0.20 has no build for `wasm32v1-none` | The screen stack, the shared parts of a screen, `Backdrop`, `WorldShown`, `ShowsFigure`, `FigurePlacementSystems`, `GuiFade` | Dependency: Bevy ECS, app, input and math only (determination 5). A dialog takes it. |
 | `mcrs_minecraft_gui_menu` | 6 | no: Bevy | The host of a widget menu: layout state, draw, input, cursor | Boundary: the widget host that every screen crate and a dialog share. It reads no client world. |
 | `mcrs_minecraft_gui_chat` | 7 | no: Bevy | Chat lines, chat screen, chat key, suggestions | Dependency: `chat_client` with `bevy`, `command`. |
-| `mcrs_minecraft_gui_figure` | 7 | no: Bevy | The inventory figure: placement, projection, pose | Dependency: `pose`, `entity_visual` and `entity_render` (determination 22). |
+| `mcrs_minecraft_gui_figure` | 7 | no: Bevy | The inventory figure: placement, projection, pose | Dependency: `pose`, `entity_visual` and `entity_render` (determination 22). The crate is in `crates/app/gui`, because it reads the client world and the network. |
 | `mcrs_minecraft_gui_container` | 7 | no: Bevy | Container screens, hotbar, item tooltip, container backgrounds, the Bevy side of the gestures | Dependency: `container_gesture`, the inventory engine crates, `item_tooltip`, `player_holders`. |
 | `mcrs_minecraft_gui_creative` | 7 | no: Bevy | The creative screen | Dependency: `creative_content`, `creative_report`. |
 | `mcrs_minecraft_gui_hud` | 7 | no: Bevy | Health, game mode switcher | Boundary: the parts that draw over a world with no screen, and the switcher of the chord F3 and F4. Its dependencies `damage` and `entity_attribute` are not unique to it. |
@@ -832,10 +832,11 @@ after step 10). Modules: `atlas_quad`, `gui_batch`, `gui_batch_build`, `gui_item
 
 **`mcrs_minecraft_gui_screen`** (11 files, new). Modules: `screen_entry`, `screen_stack`,
 `top_screen`, `escape_rule`, `world_pause`, `backdrop`, `world_shown`, `shows_figure`,
-`close_top_screen`, `gui_fade` (determination 25), `gui_screen_plugin`.
+`close_top_screen`, `gui_fade` (determination 25), `gui_screen_plugin`,
+`figure_placement_systems` (step 19).
 
 - Items: the table "The shared parts" of section "The screen model", and `FigurePlacement`: a
-  rect and a scale. Its creative placement goes to `gui_creative`, and its feet and eye points
+  rect and a scale. The set `FigurePlacementSystems` holds the systems that write `ShowsFigure`. Its creative placement goes to `gui_creative`, and its feet and eye points
   stay in `gui_figure`.
 - Dependencies: `bevy_ecs`, `bevy_app`, `bevy_input`, `bevy_math`. It is `#![no_std]`, but no
   check builds it without `std`. The check of `xtask portability` builds for `wasm32v1-none`,
@@ -865,9 +866,10 @@ half), `hover` (becomes the resolved hit), `viewer` (the kernel half), `modifier
 - `inventory_window_corner` of `inventory_figure` moves with the survival placement to
   `gui_container` in step 9. A test of `menu_screen` reads it.
 - Public names: `InventoryFigurePlugin`, `InventoryFigure`, `FigureView`.
-- Dependencies: `primitives` (for `irect`), `scene`, `gui_screen`, `client_world`,
-  `entity_render`, `entity_visual`, `entity`, `pose`, `item_icon`, `network`, `protocol_game`. It
-  has no edge to `menu_geometry`, `inventory_client` or a screen crate.
+- Dependencies: `scene`, `gui_screen`, `client_world`, `entity_render`, `entity_visual`,
+  `engine_entity_visual`, `entity_type_key`, `pose`, `network`, `protocol_game`, `uuid`.
+  Dev-dependency: `item_icon`. It has no edge to `menu_geometry`, `inventory_client` or a screen
+  crate.
 
 **`mcrs_minecraft_gui_container`** (16 files). Modules: `menu_screen`, `menu_stacks`,
 `menu_label_text`, `hotbar`, `shown_drag_preview` (→), `gesture_input` (→), `inventory_clicks`
@@ -1221,7 +1223,7 @@ Line counts are estimates of the added lines, from `wc -l` of the modules that c
 | 16 | `gui_menu` | Move the menu host; add its own `menu_test_app` | about 2,300 |
 | 17 | `creative_content`, `creative_report`, `menu_geometry`, `client_gui` | The search type, the tab accessor, the embedded report | about 400 |
 | 18 | `gui_chat` | Move chat | about 1,400 |
-| 19 | `gui_figure` | Move the inventory figure | about 450 |
+| 19 | `gui_figure`, `gui_screen` | Done: move the inventory figure; the set `FigurePlacementSystems` | about 450 |
 | 20 | `gui_container` | Move the container screens | about 2,900 |
 | 21 | `gui_creative` | Move the creative screen | about 3,200 |
 | 22 | `gui_debug`, `gui_hud` | Done for `gui_debug`: the F3 screen. Then the HUD | about 1,400, 900 |
@@ -1244,7 +1246,7 @@ What each move needs, and the step that provides it:
 | 15 multi-line edit box | step 14, WID-MLE-001 to WID-MLE-023 | 14 |
 | 16 `gui_menu` | `Menu` as a component, `gui_screen`, the primitives | 7, 9, 10 |
 | 18 `gui_chat` | `ChatScreen` as an entity, `gui_menu` | 9, 16 |
-| 19 `gui_figure` | `ShowsFigure`, `gui_primitives` | 7, 9 |
+| 19 `gui_figure` | `ShowsFigure`, `gui_scene` | 7, 9 |
 | 20 `gui_container` | `container_gesture`, `gui_menu`, the stitch requests, the split of `inventory_clicks` | 4, 5, 9, 16 |
 | 21 `gui_creative` | `gui_container`, the search type | 17, 20 |
 | 22 `gui_debug` | `gui_scene` with `debug_chord` | 7 |
@@ -1440,6 +1442,21 @@ The move of `gui_debug` is done. The crate is the first crate in `crates/app/gui
   dev-dependency on `gui_debug`.
 - `debug_entry_fps` and `debug_entry_system_specs` each have a function `display`. The root of
   the crate re-exports them as `display_fps` and `display_system_specs`.
+
+### Step 19: the inventory figure
+
+The move of `gui_figure` is done. The crate is in `crates/app/gui`, because the layer check
+refuses its edges to `client_world` and `network` from `crates/render`.
+
+- `gui_screen` has the system set `FigurePlacementSystems`. The systems that write `ShowsFigure`
+  are in the set, and the pose system of the figure runs after it. So the figure and the screen
+  crates do not name the systems of each other.
+- `placed_at` moves from `figure_points` to `container_screen`, because the container screen and
+  the creative screen are its users. It moves with the survival placement to `gui_container` in
+  step 20.
+- The tests of `gui_figure` use the survival and creative placements at the window corner of an
+  854 by 480 window as fixed values. The test of `container_screen` checks the survival rect.
+- The crate uses std: `mcrs_minecraft_network` and `mcrs_minecraft_entity_render` need it.
 
 ### The moves
 

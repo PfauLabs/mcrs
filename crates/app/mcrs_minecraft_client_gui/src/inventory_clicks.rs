@@ -33,6 +33,7 @@ use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
+use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
@@ -69,12 +70,15 @@ impl Plugin for InventoryClicksPlugin {
             .add_systems(
                 PostUpdate,
                 (
-                    place_container_figure.before(GuiPhase::Draw).run_if(
-                        resource_exists::<GuiSize>.and_then(
-                            any_match_filter::<Added<ContainerScreen>>
-                                .or_else(resource_changed::<GuiSize>),
+                    place_container_figure
+                        .in_set(FigurePlacementSystems)
+                        .before(GuiPhase::Draw)
+                        .run_if(
+                            resource_exists::<GuiSize>.and_then(
+                                any_match_filter::<Added<ContainerScreen>>
+                                    .or_else(resource_changed::<GuiSize>),
+                            ),
                         ),
-                    ),
                     close_under_another_screen.before(GuiPhase::Draw).run_if(
                         menu_screen_kind::any_menu_screen
                             .and_then(not(resource_equals(Screen::None))),

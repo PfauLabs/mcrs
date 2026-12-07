@@ -11,8 +11,6 @@ use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 
-use crate::figure_points::placed_at;
-
 pub(crate) const SURVIVAL_FIGURE: FigurePlacement = FigurePlacement {
     rect: IRect {
         min: IVec2::new(26, 8),
@@ -29,6 +27,14 @@ pub(crate) const SURVIVAL_FIGURE: FigurePlacement = FigurePlacement {
     ShowsFigure
 )]
 pub struct ContainerScreen;
+
+#[must_use]
+pub(crate) fn placed_at(placement: FigurePlacement, origin: IVec2) -> FigurePlacement {
+    FigurePlacement {
+        rect: IRect::from_corners(origin + placement.rect.min, origin + placement.rect.max),
+        ..placement
+    }
+}
 
 #[must_use]
 pub(crate) fn inventory_window_corner(size: GuiSize) -> IVec2 {

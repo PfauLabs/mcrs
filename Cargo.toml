@@ -291,6 +291,7 @@ mcrs_minecraft_client_control = { path = "crates/app/mcrs_minecraft_client_contr
 mcrs_minecraft_client_entity = { path = "crates/engine/client/mcrs_minecraft_client_entity" }
 mcrs_minecraft_client_gui = { path = "crates/app/mcrs_minecraft_client_gui" }
 mcrs_minecraft_gui_debug = { path = "crates/app/gui/mcrs_minecraft_gui_debug" }
+mcrs_minecraft_gui_figure = { path = "crates/app/gui/mcrs_minecraft_gui_figure" }
 mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_options" }
 mcrs_minecraft_client_widget = { path = "crates/rules/ui/mcrs_minecraft_client_widget" }
 mcrs_minecraft_fog = { path = "crates/render/shader/mcrs_minecraft_fog" }

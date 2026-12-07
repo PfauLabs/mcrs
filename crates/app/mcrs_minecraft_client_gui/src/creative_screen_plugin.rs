@@ -8,6 +8,7 @@ use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
 use mcrs_minecraft_inventory_client::CreativeScreen;
@@ -17,6 +18,7 @@ use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::click_state::InventoryClickSystems;
+use crate::container_screen::placed_at;
 use crate::creative_inventory_clicks::CreativeInventoryClicksPlugin;
 use crate::creative_item_tooltip::request_creative_item_tooltip;
 use crate::creative_screen_draw::{
@@ -28,7 +30,6 @@ use crate::creative_stitch_requests::creative_stitch_requests;
 use crate::creative_tab_content::CreativeInputs;
 use crate::creative_tab_content::CreativeTabContent;
 use crate::draw_gate::slot_view_changed;
-use crate::figure_points::placed_at;
 use crate::loaded_creative_report::LoadedCreativeReport;
 use crate::menu_input;
 use mcrs_minecraft_font::ClientLanguage;
@@ -75,13 +76,16 @@ impl Plugin for CreativeScreenPlugin {
             .configure_sets(Update, CreativeContentSystems.before(InventoryClickSystems))
             .add_systems(
                 PostUpdate,
-                place_creative_figure.before(GuiPhase::Draw).run_if(
-                    resource_exists::<GuiSize>.and_then(
-                        any_match_filter::<Added<CreativeScreen>>
-                            .or_else(resource_changed::<CreativeScreenState>)
-                            .or_else(resource_changed::<GuiSize>),
+                place_creative_figure
+                    .in_set(FigurePlacementSystems)
+                    .before(GuiPhase::Draw)
+                    .run_if(
+                        resource_exists::<GuiSize>.and_then(
+                            any_match_filter::<Added<CreativeScreen>>
+                                .or_else(resource_changed::<CreativeScreenState>)
+                                .or_else(resource_changed::<GuiSize>),
+                        ),
                     ),
-                ),
             )
             .add_systems(
                 PostUpdate,

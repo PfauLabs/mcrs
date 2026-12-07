@@ -14,14 +14,14 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
 use uuid::Uuid;
 
-use crate::container_screen::place_container_figure;
-use crate::creative_screen_plugin::place_creative_figure;
-use crate::figure_points::figure_points;
-use crate::figure_projection;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
+use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
+
+use crate::figure_points::figure_points;
+use crate::figure_projection;
 
 const FULL_LIGHT: EntityLight = EntityLight { block: 15, sky: 15 };
 
@@ -32,8 +32,7 @@ impl Plugin for InventoryFigurePlugin {
         app.add_observer(spawn_inventory_figure).add_systems(
             PostUpdate,
             pose_inventory_figure
-                .after(place_container_figure)
-                .after(place_creative_figure)
+                .after(FigurePlacementSystems)
                 .before(EntitySlotSystems)
                 .run_if(
                     resource_exists::<FigureView>.and_then(
@@ -63,7 +62,7 @@ impl Plugin for InventoryFigurePlugin {
 pub struct InventoryFigure;
 
 #[must_use]
-pub fn inventory_figure(uuid: Uuid) -> Option<impl Bundle> {
+pub(crate) fn inventory_figure(uuid: Uuid) -> Option<impl Bundle> {
     let host = host_living_entity(EntityType::Player, uuid, Placement::default())?;
     Some((
         host,
@@ -146,8 +145,7 @@ pub(crate) fn pose_inventory_figure(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container_screen::SURVIVAL_FIGURE;
-    use crate::figure_points::placed_at;
+    use crate::figure_points::SURVIVAL_FIGURE_AT_ORIGIN;
     use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenEntry, ScreenReplace};
 
     #[test]
@@ -169,10 +167,7 @@ mod tests {
             replace: ScreenReplace::None,
         };
         let inventory = world
-            .spawn((
-                entry,
-                ShowsFigure(Some(placed_at(SURVIVAL_FIGURE, IVec2::new(125, 37)))),
-            ))
+            .spawn((entry, ShowsFigure(Some(SURVIVAL_FIGURE_AT_ORIGIN))))
             .id();
         let shown = |app: &mut App| {
             app.update();

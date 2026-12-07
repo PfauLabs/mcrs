@@ -39,12 +39,10 @@ mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_player_holders.workspace = true
-mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_drag.workspace = true
 mcrs_minecraft_inventory_menu = { workspace = true, features = ["bevy"] }
@@ -75,7 +73,6 @@ mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true
 time.workspace = true
-uuid.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "async_executor",

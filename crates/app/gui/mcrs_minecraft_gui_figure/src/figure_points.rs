@@ -4,13 +4,23 @@ use mcrs_minecraft_pose::Dimensions;
 
 const FEET_DROP_BLOCKS: f32 = 0.0625;
 
-#[must_use]
-pub(crate) fn placed_at(placement: FigurePlacement, origin: IVec2) -> FigurePlacement {
-    FigurePlacement {
-        rect: IRect::from_corners(origin + placement.rect.min, origin + placement.rect.max),
-        ..placement
-    }
-}
+#[cfg(test)]
+pub(crate) const SURVIVAL_FIGURE_AT_ORIGIN: FigurePlacement = FigurePlacement {
+    rect: IRect {
+        min: IVec2::new(151, 45),
+        max: IVec2::new(200, 115),
+    },
+    units_per_block: 30.0,
+};
+
+#[cfg(test)]
+pub(crate) const CREATIVE_FIGURE_AT_ORIGIN: FigurePlacement = FigurePlacement {
+    rect: IRect {
+        min: IVec2::new(198, 43),
+        max: IVec2::new(230, 86),
+    },
+    units_per_block: 20.0,
+};
 
 #[must_use]
 pub(crate) fn figure_points(placement: FigurePlacement, dimensions: Dimensions) -> FigurePoints {
@@ -30,22 +40,14 @@ pub(crate) struct FigurePoints {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::container_screen::SURVIVAL_FIGURE;
-    use crate::creative_screen_state::CREATIVE_FIGURE;
     use mcrs_minecraft_pose::Pose;
 
     const ORIGIN: IVec2 = IVec2::new(125, 37);
 
     #[test]
     fn placement_matches_the_inventory_of_an_854_by_480_window() {
-        assert_eq!(
-            placed_at(SURVIVAL_FIGURE, ORIGIN).rect,
-            IRect::new(151, 45, 200, 115),
-            "the figure rectangle of the experiment"
-        );
-
-        let survival = SURVIVAL_FIGURE;
-        let creative = CREATIVE_FIGURE;
+        let survival = SURVIVAL_FIGURE_AT_ORIGIN;
+        let creative = CREATIVE_FIGURE_AT_ORIGIN;
         let poses = [
             (survival, Pose::Standing, 50.5, 71.875, 23.275),
             (survival, Pose::Crouching, 50.5, 67.375, 29.275),
@@ -53,7 +55,7 @@ mod tests {
             (creative, Pose::Crouching, 89.0, 43.75, 18.35),
         ];
         for (placement, pose, centre_x, feet_y, eye_y) in poses {
-            let points = figure_points(placed_at(placement, ORIGIN), pose.player_dimensions());
+            let points = figure_points(placement, pose.player_dimensions());
             let expected = FigurePoints {
                 feet: ORIGIN.as_vec2() + Vec2::new(centre_x, feet_y),
                 eye: ORIGIN.as_vec2() + Vec2::new(centre_x, eye_y),

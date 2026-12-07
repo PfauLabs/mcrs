@@ -253,8 +253,7 @@ mod tests {
     use mcrs_minecraft_player_holders::restore_holders;
     use mcrs_minecraft_resource::ResourceLocation;
 
-    use crate::container_screen::{SURVIVAL_FIGURE, inventory_window_corner};
-    use crate::figure_points::placed_at;
+    use crate::container_screen::{SURVIVAL_FIGURE, inventory_window_corner, placed_at};
     use mcrs_minecraft_gui_scene::GuiSize;
     use mcrs_minecraft_text::Text;
 
