@@ -45,7 +45,7 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Плагин - это структура, которая реализует `Plugin`. Плагин ниже регистрирует ресурс `Ticks`, в котором хранится число, и одну систему. Система работает в `FixedUpdate` и прибавляет к числу единицу на каждом тике сервера.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[derive(Resource, Default)]\nstruct Ticks<const ALL: bool>(u32);"} to={"    }\n}"} title="Плагин, который считает тики" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs" from={"#[derive(Resource, Default)]\nstruct Ticks<const ALL: bool>(u32);"} to={"    }\n}"} title="Плагин, который считает тики" />
 
 Код взят из тестового файла репозитория, где плагин считает тики в верхнем мире и в Незере. Чтобы запустить два варианта плагина, тест использует константный обобщенный параметр `ALL`. Читайте код как простой `CountTicks` и не обращайте внимания на `ALL`.
 
@@ -65,7 +65,7 @@ import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
 
 Тест показывает оба вызова и то, что сервер из них строит:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to="OVERWORLD, Rate(2)" title="Один плагин в каждом мире и один только в верхнем" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to="OVERWORLD, Rate(2)" title="Один плагин в каждом мире и один только в верхнем" />
 
 ## Шаг 4: запустите тест, который проверяет счет
 

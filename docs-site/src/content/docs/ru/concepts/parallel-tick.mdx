@@ -47,7 +47,7 @@ mcrs построен на Bevy ECS (entity component system). В ECS повед
 
 Сейчас это подтверждают две проверки. Первая - тест `tick_determinism.rs`. Он прогоняет мир из двух ячеек 46 тиков, а в тестовом профиле `full` - 60 тиков: один раз со всеми мирами inline в одном потоке, другой раз с потоками. После каждого тика тест хеширует выбранное состояние секций, колонок, света, блок-сущностей и позиций игроков и падает на первом тике, где хеши различаются.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="Тест: потоки и один поток должны дать одинаковый мир" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="Тест: потоки и один поток должны дать одинаковый мир" />
 
 ## Запустите проверку хеша сами
 

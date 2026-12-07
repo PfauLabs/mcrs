@@ -24,7 +24,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Тест ниже собирает команду `echo` с одним целочисленным аргументом:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs" from={"#[derive(Clone, Copy)]\nstruct Echo {"} to={"        Ok(Echo { times })\n    }\n}"} title="Тест: узлы команды echo с одним целочисленным аргументом" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs" from={"#[derive(Clone, Copy)]\nstruct Echo {"} to={"        Ok(Echo { times })\n    }\n}"} title="Тест: узлы команды echo с одним целочисленным аргументом" />
 
 Билдер получает `CommandRegistrar`. Начиная с `NodeId::ROOT`, он добавляет под родительский узел литеральный узел через `literal` или узел аргумента через `arg`. Узел, на котором строка команды заканчивается, вызывает `runs(...)`. Билдер возвращает дескрипторы аргументов, и по ним обработчик потом читает значения.
 
@@ -34,7 +34,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Узел запрашивает уровень через `requires(PermissionCheck::Require(level))`. Уровней пять, они упорядочены, и источник проходит проверку, если его уровень не ниже требуемого.
 
-<Example file="crates/rules/command/mcrs_minecraft_command/src/permission.rs" from={"#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]\npub enum CommandLevel"} title="CommandLevel" />
+<Example file="crates/rules/command/mcrs_minecraft_command/src/command_level.rs" from={"#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]\npub enum CommandLevel"} title="CommandLevel" />
 
 Игрок с уровнем ниже требуемого не видит узел в дереве и не может его выполнить. Уровень игрока берется из списка операторов или из уровня сервера по умолчанию.
 
@@ -44,7 +44,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Обработчик команды `echo` выглядит так:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs" from="fn run_echo(" to={"    Ok(times)\n}"} title="Тест: обработчик команды echo" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/commands.rs" from="fn run_echo(" to={"    Ok(times)\n}"} title="Тест: обработчик команды echo" />
 
 Первый параметр обработчика - `In<Call<...>>`, остальные - обычные параметры системы. Обработчик возвращает `CommandResult`, то есть либо число, которое команда сообщает при успехе, либо ошибку. Текст он отправляет через `CommandOutput`, а `Feedback` определяет, кто этот текст услышит: только источник или источник и все операторы.
 

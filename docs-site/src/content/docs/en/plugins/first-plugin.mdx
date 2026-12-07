@@ -11,7 +11,7 @@ sources:
   - crates/engine/core/mcrs_minecraft_engine_host/src/sub_app_builder.rs
   - crates/engine/world/mcrs_minecraft_engine_world/src/world_cells.rs
   - src/main.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs
   - crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs
   - issue:280
   - issue:321
@@ -60,7 +60,7 @@ A detailed install and run guide will appear before the alpha. Until then, use t
 
 A plugin is a struct that implements `Plugin`. The plugin below registers a resource named `Ticks`, which holds a number, and one system. The system runs in `FixedUpdate` and adds one to the number on each server tick.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[derive(Resource, Default)]\nstruct Ticks<const ALL: bool>(u32);"} to={"    }\n}"} title="A plugin that counts ticks" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs" from={"#[derive(Resource, Default)]\nstruct Ticks<const ALL: bool>(u32);"} to={"    }\n}"} title="A plugin that counts ticks" />
 
 This code comes from a test file of the repository, where the plugin counts ticks in the overworld and in the nether. The test uses a const generic `ALL` to run two variants of the plugin. Read the code as a plain `CountTicks` and ignore `ALL`.
 
@@ -80,7 +80,7 @@ Each dimension runs as a separate Bevy `SubApp` with its own `World`. A plugin t
 
 The test shows both calls and what the server builds from them:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to="OVERWORLD, Rate(2)" title="One plugin in every world, one in the overworld only" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to="OVERWORLD, Rate(2)" title="One plugin in every world, one in the overworld only" />
 
 ## Step 4: run the test that checks the count
 

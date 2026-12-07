@@ -19,7 +19,7 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/capture_holders.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/item_file_codec.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/item_plugin.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/persistence.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/world/persistence.rs
   - issue:159
   - pr:744
   - pr:767
@@ -79,7 +79,7 @@ The cause says why the server takes the snapshot: `Autosave`, `Leave`, `Dimensio
 
 A repository test registers a codec that records every cause it gets:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/persistence.rs" from="impl Plugin for CauseRecorderPlugin" to={"    Ok(None)\n}"} title="Test: a codec that records its causes" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/world/persistence.rs" from="impl Plugin for CauseRecorderPlugin" to={"    Ok(None)\n}"} title="Test: a codec that records its causes" />
 
 The test moves a player from the overworld to the End and then lets the player leave. The overworld records `DimensionChange`, and the End records `Leave`.
 
@@ -87,7 +87,7 @@ The test moves a player from the overworld to the End and then lets the player l
 
 A test can drive the registry directly. It applies a `PersistedSnapshot` that holds your key, which is what the server does with a player file it has read. Then it moves the player and captures the snapshot again in the new world. The repository test of the player inventory works this way. It adds `ItemPersistencePlugin` of `mcrs_minecraft_engine_item` and `InventoryPersistencePlugin` of `mcrs_minecraft_vanilla_inventory`, which registers the inventory, the ender chest, the selected hotbar slot and the worn equipment:[^pr744]
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/persistence.rs" from={"#[test]\nfn an_inventory_crosses_a_dimension_change"} title="Test: an inventory crosses a dimension change" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/world/persistence.rs" from={"#[test]\nfn an_inventory_crosses_a_dimension_change"} title="Test: an inventory crosses a dimension change" />
 
 After the move, the part of the snapshot that goes to the file in the End holds the same items. For your own component, add your plugin with `add_persistence_plugin`, put your key into the snapshot and compare what comes back. Use `capture_file` for a `Persisted` component and `capture` for a `TravelOnly` one, because only `capture` includes the travel-only keys. The harness `PlayServer` lives in the integration tests of the server crate, as [Test a plugin without a client](/docs/en/plugins/testing/) explains.
 

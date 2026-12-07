@@ -61,7 +61,7 @@ cargo tree -e normal --prefix none | grep -i -E "bevy|tokio" || echo "no bevy, n
 
 Для текста `mcrs_minecraft_text_flatten::flatten` принимает `Projection::Drawn` или `Projection::Plain` и `TextHost`; пустой хост задает `NoHost`. `mcrs_minecraft_lang::template_pieces` возвращает `Result` при разборе шаблонов перевода.
 
-Некоторыми API нижних слоев можно пользоваться еще до их подключения к движку: `mcrs_raknet` дает транспорт без ввода-вывода и необязательный UDP-драйвер `tokio`; `GameRulePreset` и `McrsGameRule` задают значения игровых правил; `VerticalWindow` и `VerticalGridPolicy` переводят координаты и выбирают окно; `mcrs_minecraft_pathfind` дает таблицы и запросы типов пути. Сервер пока не использует их для транспорта Bedrock, пресетов правил, сдвига вертикального окна или поиска пути.
+Некоторыми API нижних слоев можно пользоваться еще до их подключения к движку: `mcrs_raknet` дает транспорт без ввода-вывода и необязательный UDP-драйвер `tokio`; `GameRulePreset` и `McrsGameRule` задают значения игровых правил; `mcrs_minecraft_pathfind` дает таблицы и запросы типов пути. Сервер пока не использует их для транспорта Bedrock, пресетов правил или поиска пути.
 
 ## Что пока не работает
 

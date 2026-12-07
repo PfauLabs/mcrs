@@ -44,13 +44,13 @@ import { Aside } from '@astrojs/starlight/components';
 
 В Paper для этого вызывают `setCancelled(true)` у `AsyncChatEvent`. Здесь вы пишете наблюдателя, то есть функцию с параметром `On<PlayerChatEvent>`, и выставляете поле в ней.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_cancels_a_chat_line_stops_its_broadcast"} title="Тест: наблюдатель отменяет строку" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from={"#[test]\nfn an_observer_that_cancels_a_chat_line_stops_its_broadcast"} title="Тест: наблюдатель отменяет строку" />
 
 ## Замена текста
 
 Запишите в `event.text` новый `Text`, и рассылка возьмет его. Тест ниже еще читает `event.player`, чтобы показать, кто говорил.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Тест: наблюдатель переписывает строку в ***" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/command/chat.rs" from={"#[test]\nfn an_observer_that_replaces_a_chat_line_changes_its_broadcast"} title="Тест: наблюдатель переписывает строку в ***" />
 
 ## Наблюдателя добавляет плагин измерения
 

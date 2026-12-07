@@ -12,8 +12,8 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_world/src/world_cells.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/schedule_ambiguity.rs
   - docs/physics-architecture.md
   - src/main.rs
   - issue:367
@@ -135,7 +135,7 @@ How strict the guarantee is depends on the part of the game. The project defines
 
 Outside the exact tier, mcrs matches the distributions of the reference game's random numbers and does not reproduce its exact sequences.
 
-For your plugin this comes down to one rule. If one of your systems must run before another, say so with `.before()` or `.after()`, and never rely on the order you happen to observe. CI runs the simulation schedules with ambiguity detection set to error, so an unordered conflict fails a test.[^323] The tests are [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs) and [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs).
+For your plugin this comes down to one rule. If one of your systems must run before another, say so with `.before()` or `.after()`, and never rely on the order you happen to observe. CI runs the simulation schedules with ambiguity detection set to error, so an unordered conflict fails a test.[^323] The tests are [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs) and [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/schedule_ambiguity.rs).
 
 ## An error does not stop the server
 

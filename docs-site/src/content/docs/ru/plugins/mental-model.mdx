@@ -109,7 +109,7 @@ Bevy сравнивает сигнатуры ваших систем. Если �
 
 За пределами точного уровня mcrs повторяет распределения случайных чисел эталонной игры, но сами последовательности не воспроизводит.
 
-Для плагина из этого следует одно правило. Если одна ваша система должна выполняться раньше другой, задайте это через `.before()` или `.after()` и не полагайтесь на порядок, который случайно увидели при запуске. CI запускает расписания симуляции так, что неоднозначный порядок считается ошибкой, поэтому неупорядоченный конфликт роняет тест.[^323] Тесты лежат в [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs) и [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/schedule_ambiguity.rs).
+Для плагина из этого следует одно правило. Если одна ваша система должна выполняться раньше другой, задайте это через `.before()` или `.after()` и не полагайтесь на порядок, который случайно увидели при запуске. CI запускает расписания симуляции так, что неоднозначный порядок считается ошибкой, поэтому неупорядоченный конфликт роняет тест.[^323] Тесты лежат в [tick_determinism.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs) и [schedule_ambiguity.rs](https://github.com/PfauLabs/mcrs/blob/main/crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/schedule_ambiguity.rs).
 
 ## Ошибка не останавливает сервер
 

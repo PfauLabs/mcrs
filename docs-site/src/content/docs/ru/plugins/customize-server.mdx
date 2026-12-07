@@ -36,7 +36,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 `disable::<T>()` - метод билдера группы плагинов Bevy, а `T` - плагин, который вы убираете. Тест из репозитория тем же методом запускает сервер без генерации мира и освещения:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Тест: сервер без генерации мира и освещения" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Тест: сервер без генерации мира и освещения" />
 
 Этот тест вызывает еще и `MinecraftServerPlugins::embedded()`. Он дает сервер, который работает внутри другого процесса. Такой сервер слушает только loopback, берет порт, который назначит ОС, и оставляет пулы задач приложению-хозяину.
 

@@ -13,7 +13,7 @@ sources:
   - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_inventory_input.rs
   - crates/engine/player/mcrs_minecraft_inventory_server/src/apply_click.rs
   - crates/engine/player/mcrs_minecraft_inventory_server/src/open_menu_sync.rs
-  - crates/engine/player/mcrs_minecraft_inventory_server/tests/it/menu.rs
+  - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/tests/it/server/menu.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/vanilla_inventory_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/apply_close.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/launch_drops.rs
@@ -53,8 +53,8 @@ sources:
   - issue:131
   - issue:521
   - crates/data/item/mcrs_minecraft_menu_key/src/menu_keys.rs
-  - crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs
-  - crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs
+  - crates/app/mcrs_minecraft_client/tests/it/menus/screen_clicks.rs
+  - crates/app/mcrs_minecraft_client/tests/it/menus/creative_screen_clicks.rs
   - pr:1016
   - pr:1025
   - pr:1024
@@ -66,7 +66,7 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_inventory.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_death/src/drop_held_stacks.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/enchantment_effects.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/death_drops.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/death_drops.rs
   - pr:1063
   - pr:1064
   - pr:1084
@@ -75,13 +75,11 @@ sources:
   - crates/engine/entity/mcrs_minecraft_replication/src/entity_codec.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
   - crates/data/item/mcrs_minecraft_item_stack/src/saved.rs
-  - crates/data/item/mcrs_minecraft_item_stack/src/wire_value.rs
-  - crates/data/item/mcrs_minecraft_item_component/src/count.rs
-  - crates/data/item/mcrs_minecraft_item_component/src/kind.rs
+  - crates/data/item/mcrs_minecraft_item_stack/src/wire_read.rs
+  - crates/data/item/mcrs_minecraft_item_component/src/item_template.rs
   - crates/data/item/mcrs_minecraft_item_component/src/lib.rs
   - crates/data/item/mcrs_minecraft_item/src/stack.rs
   - docs/rfd/0008-item-stack-model.md
-  - crates/data/item/mcrs_minecraft_item_component/src/item_template.rs
   - crates/data/item/mcrs_minecraft_item_stack/src/item_stack.rs
   - crates/data/item/mcrs_minecraft_item_stack/src/stack_with_table.rs
   - crates/data/item/mcrs_minecraft_item_stack/src/wire_stack.rs
@@ -89,7 +87,7 @@ sources:
   - crates/data/item/mcrs_minecraft_item_stack/src/hashed_stack.rs
   - crates/engine/player/mcrs_minecraft_inventory_server/src/set_creative_mode_slot.rs
   - crates/data/protocol/mcrs_minecraft_protocol_game/src/serverbound.rs
-  - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/item/wire_frame.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/item/stack/wire_frame.rs
   - crates/render/gui/mcrs_minecraft_gui_screen/src/screen_entry.rs
   - crates/app/mcrs_minecraft_client_gui/src/creative_screen_state.rs
   - crates/app/mcrs_minecraft_client_gui/src/menu_screen_kind.rs

@@ -10,13 +10,13 @@ tracking: [153, 160, 181, 190, 1110, 1180]
 sources:
   - docs/physics-architecture.md
   - docs/minecraft-bevy-sharding-architecture.md
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/examples/state_hash.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/motion_step.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity_motion/src/body_grid_owner.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/entity_motion_plugin.rs
-  - crates/engine/entity/mcrs_minecraft_engine_physics/src/test_scene.rs
+  - tools/mcrs_minecraft_engine_physics_fixtures/src/test_scene.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/damage_plugin.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/apply_hits.rs
   - crates/engine/entity/mcrs_minecraft_engine_damage/src/tick_vitals.rs
@@ -32,7 +32,7 @@ sources:
   - pr:1106
   - docs/lag-compensation.md
   - crates/network/mcrs_minecraft_network/src/play_pings.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player_attack.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/player_attack.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/bus.rs
   - crates/engine/core/mcrs_minecraft_engine_edge/src/dim_inputs.rs
   - issue:367
@@ -93,7 +93,7 @@ The project sorts determinism into three tiers:[^367]
 
 Two checks hold this today. The first is the test `tick_determinism.rs`. It ticks a world of two cells for 46 ticks, or for 60 ticks in the `full` test profile, once with every world inline on one thread and once with threads. It hashes selected section, column, light, block-entity and player-position state after every tick and fails at the first tick where the hashes differ.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="The test: threads and inline must give the same world" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/runtime/tick_determinism.rs" from="fn assert_threads_do_not_change_the_world(" title="The test: threads and inline must give the same world" />
 
 ## Run the hash check yourself
 

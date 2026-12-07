@@ -10,7 +10,7 @@ tracking: [281, 283, 287, 785]
 sources:
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - src/main.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/client_join.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/engine/core/mcrs_minecraft_engine_server/src/require.rs
   - crates/engine/core/mcrs_minecraft_engine_server/src/server_thread.rs
@@ -77,7 +77,7 @@ The binary switches mob AI off like this:
 
 `disable::<T>()` is a method of the Bevy plugin group builder, and `T` is the plugin you leave out. A repository test uses the same method to start a server without world generation and lighting:
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/client_join.rs" from="fn a_client_without_an_app_joins_the_embedded_server_offline" to="StopOnDrop(Arc::new(AtomicBool::new(false)))" title="Test: a server without world generation and lighting" />
 
 That test also calls `MinecraftServerPlugins::embedded()`. It gives a server that runs inside another process. Such a server listens on loopback only, takes a port that the OS assigns, and leaves the task pools to the host app.
 

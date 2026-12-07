@@ -39,7 +39,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Тест из репозитория проверяет каждое правило. Он добавляет один счетчик в каждый мир, а другой счетчик только в верхний мир. Затем он проверяет, что в Незере второго счетчика нет, а верхний мир получил значение плагина, добавленного для его ключа.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to={"        1\n    );"} title="Тест: плагин для каждого мира и плагин для одного ключа" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to={"        1\n    );"} title="Тест: плагин для каждого мира и плагин для одного ключа" />
 
 ## У глобального состояния один писатель
 

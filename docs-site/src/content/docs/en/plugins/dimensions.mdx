@@ -13,7 +13,7 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_world/src/entity/player/mod.rs
   - docs/command-dimensions.md
   - crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs
   - crates/engine/core/mcrs_engine_cell/src/sub_app_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - issue:159
@@ -60,7 +60,7 @@ One more rule applies to unique plugins, which is the Bevy name for a plugin tha
 
 The repository test checks each rule. It adds one counter to every world and another counter only to the overworld. Then it asserts that the nether has no second counter and that the overworld got the value of the plugin added for its key.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to={"        1\n    );"} title="Test: a plugin for every world and a plugin for one key" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs" from={"#[test]\nfn dimension_plugins_run_in_every_world_or_in_the_world_of_their_key"} to={"        1\n    );"} title="Test: a plugin for every world and a plugin for one key" />
 
 ## Global state has one writer
 

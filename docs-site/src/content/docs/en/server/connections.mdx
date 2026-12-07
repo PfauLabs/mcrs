@@ -19,8 +19,8 @@ sources:
   - crates/network/mcrs_minecraft_network/src/intent.rs
   - crates/wire/mcrs_minecraft_nbt/src/budget.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/ops.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/proxy_forwarding.rs
-  - crates/vanilla/server/mcrs_minecraft_server/tests/it/login_profile.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs
+  - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/login_profile.rs
   - crates/network/mcrs_minecraft_network/tests/it/proxy_protocol.rs
   - crates/engine/core/mcrs_minecraft_engine_server/tests/it/connection_limits.rs
   - docs/spec/proxy-forwarding.md
@@ -67,7 +67,7 @@ When the check passes, the player gets the UUID, the name and the profile proper
 
 An app that embeds the server sets the `forwarding` field of `ServerNetworkPlugin` to a `ForwardingSecret`, and `ForwardingSecret::new` returns an error for an empty secret. The end-to-end test does this and then logs in through a fake proxy, not through a real Velocity. The [proxy-forwarding spec](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/proxy-forwarding.md) states every check and its order.
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="plugins.network.forwarding = Some(" title="A server that expects Velocity forwarding" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="plugins.network.forwarding = Some(" title="A server that expects Velocity forwarding" />
 
 ## Read the player address from a PROXY header
 

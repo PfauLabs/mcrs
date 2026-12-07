@@ -33,7 +33,7 @@ Modern forwarding в Velocity сообщает серверу, кто игрок
 
 Приложение, которое встраивает сервер, задает полю `forwarding` в `ServerNetworkPlugin` значение `ForwardingSecret`, а `ForwardingSecret::new` возвращает ошибку для пустого секрета. Сквозной тест делает именно это и затем входит через поддельный прокси, а не через настоящий Velocity. Все проверки и их порядок описаны в [спецификации proxy-forwarding](https://github.com/PfauLabs/mcrs/blob/main/docs/spec/proxy-forwarding.md).
 
-<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="plugins.network.forwarding = Some(" title="Сервер, который ждет forwarding от Velocity" />
+<Example file="crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs" from="let mut plugins = MinecraftServerPlugins::embedded();" to="plugins.network.forwarding = Some(" title="Сервер, который ждет forwarding от Velocity" />
 
 ## Адрес игрока из заголовка PROXY
 
