@@ -1,25 +1,13 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
+use crate::core_ticks::CoreTicks;
+use crate::process_usage::ProcessUsage;
 use crate::round;
 use serde::Serialize;
 
 #[cfg(target_os = "macos")]
 use crate::os_macos as platform;
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct CoreTicks {
-    pub user: u64,
-    pub system: u64,
-    pub nice: u64,
-    pub idle: u64,
-}
-
-#[derive(Clone, Copy, Debug, Default)]
-pub struct ProcessUsage {
-    pub cpu_nanos: u64,
-    pub rss_bytes: u64,
-}
 
 pub struct Snapshot {
     at: Instant,

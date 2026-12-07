@@ -6,7 +6,8 @@
 use std::ffi::c_void;
 use std::mem::{MaybeUninit, size_of};
 
-use crate::os::{CoreTicks, ProcessUsage};
+use crate::core_ticks::CoreTicks;
+use crate::process_usage::ProcessUsage;
 
 pub fn core_ticks() -> Vec<CoreTicks> {
     let mut count: libc::natural_t = 0;
