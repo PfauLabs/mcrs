@@ -2232,8 +2232,7 @@ tags:
 
 A number with a zero fraction, for example `1.0`, is an integer number. Thus a JSON round trip can
 change the tag kinds. The writer of JSON writes a Float tag or a Double tag with a fraction, also
-when the fraction is zero. Thus the Float tag `3.0f` gives `3.0`. The texts `3` and `3.0` give the
-same tag, so a comparison of two saved forms in JSON compares each number by its value. For example, `{"n":true}` gives `{n:1b}`. The statements on JSON have the
+when the fraction is zero. Thus the Float tag `3.0f` gives `3.0`. For example, `{"n":true}` gives `{n:1b}`. The statements on JSON have the
 provenance `source_suggested`, except the cases of experiment E28.
 
 The hash node of each tag kind is the node of STK-HSH-005 with the same name. A Compound tag is a
@@ -2848,7 +2847,7 @@ the order of the keys of the JSON text. Thus the reference writes a JSON input w
 its keys, and a wire form from the saved form in JSON has the order of that JSON. This is not true
 for the two enchantment types. Two runs of the game with one JSON input gave two different orders
 of the enchantments. A read of the saved form in NBT gives an order that is not specified, because
-an NBT compound has no order.
+an NBT compound has no order. This sentence has the provenance `source_suggested`.
 
 The wire form of `minecraft:lock` is one network NBT of its saved form (STK-SHP-068). The order of
 the keys of each compound in that NBT is not specified. Two JSON inputs with the keys in two
@@ -3164,6 +3163,11 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
   for the VarInt 0 (deviation D14). The reader of `minecraft:jukebox_playable` reads the inline song,
   and STK-NET-009 then refuses the stack. Must the two readers agree? The owner decides which rule
   applies to both.
+- **Q12**: STK-SHP-065 and STK-SHP-071. The writer of each format omits the filtered lines of a
+  sign text when they are equal to `messages`. No attribute of the shape file states this for the
+  wire form, because `write` applies only to the writer of the saved form. Thus the shape file and
+  STK-SHP-071 differ. Does the shape file get an attribute for this writer, or does the rule stay
+  outside the shape file as an exception?
 - **Q9**: STK-SHP-002. The four integer component types are signed 32-bit integers in the game.
   Does this project keep 32 bits, or use a smaller type with a deviation as D3?
 - **U2**: STK-CMD-003. If `[]` is valid in the command form.
@@ -3653,6 +3657,8 @@ Steps:
 3. For each case of the kind "value", compare the wire forms of the two runs. Compare the wire form
    of each input with the wire form of the same entries in the reverse order.
 4. For each case of the kind "decode", read the saved form in JSON.
+5. Give the wire form `AC02 00` of `minecraft:fireworks` to the reader as one case of the kind
+   "decode", in a file of its own.
 
 The cases cover these values:
 
@@ -3682,9 +3688,9 @@ Results:
   the raw value of its page. A map with only `filtered` is an error for a page and for a title.
 - The amplifier `300` and `256` give 255, and the saved form in JSON is `-1`. The amplifier `-1`
   gives 0.
-- A decode of `flight_duration` with the VarInt 300 succeeds. Then the writer of the saved form
-  refuses the value, so the oracle stops. The cases of `tools/item-component-samples/follow-ups.json`
-  have no such wire form.
+- The decode of `AC02 00` of `minecraft:fireworks` succeeds, with the flight duration 300. Then the
+  writer of the saved form refuses the value, so the oracle stops. This agrees with deviation D10.
+  Thus `tools/item-component-samples/follow-ups.json` does not hold this case.
 
 **E36.** Rule: STK-SHP-065.
 
