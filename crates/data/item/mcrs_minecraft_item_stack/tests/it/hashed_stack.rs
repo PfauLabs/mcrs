@@ -13,8 +13,6 @@ use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;
 use mcrs_minecraft_item_stack::HashedStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_stack::hash_stack;
@@ -22,9 +20,6 @@ use mcrs_minecraft_item_stack::matches_hashed;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::Names;
-use mcrs_minecraft_item_stack_fixtures::golden_cases;
-use mcrs_minecraft_item_stack_fixtures::unhex;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
@@ -32,7 +27,9 @@ use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
+use crate::common::golden_cases;
 use crate::common::stack;
+use crate::common::unhex;
 use crate::common::var_int;
 
 const AIR: u16 = 0;

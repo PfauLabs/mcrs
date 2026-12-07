@@ -1,8 +1,10 @@
+use std::error::Error;
+use std::fmt;
+use std::fmt::Debug;
 use std::hint::black_box;
 use std::io::Cursor;
 
 use criterion::Criterion;
-use criterion::criterion_group;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::hash_stack;
@@ -30,27 +32,62 @@ struct Recorded {
     stack: ItemTemplate,
 }
 
-fn recorded() -> Vec<Recorded> {
-    golden_cases(GoldenSet::All)
-        .into_iter()
-        .map(|golden| {
-            let type_id = COMPONENT_TYPES
-                .iter()
-                .position(|path| *path == golden.kind)
-                .and_then(|id| u8::try_from(id).ok())
-                .expect("the kind has a type id below 128");
-            let wire = [unhex("01 01 01 00"), vec![type_id], unhex(&golden.wire)].concat();
-            let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(&golden.nbt))))
-                .expect("the golden holds one NBT value");
-            let mut patch = NbtCompound::new();
-            patch.put(&format!("minecraft:{}", golden.kind), nbt);
-            let mut saved = NbtCompound::new();
-            saved.put("id", NbtTag::String("minecraft:stone".into()));
-            saved.put("components", NbtTag::Compound(patch));
-            let stack = read_saved(&saved, &Names).expect("the game saved a valid component");
-            Recorded { wire, saved, stack }
-        })
-        .collect()
+#[derive(Debug)]
+struct BenchError(String);
+
+impl fmt::Display for BenchError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl Error for BenchError {}
+
+fn failed(step: &str, error: impl Debug) -> BenchError {
+    BenchError(format!("{step}: {error:?}"))
+}
+
+fn recorded() -> Result<Vec<Recorded>, BenchError> {
+    let mut cases = Vec::new();
+    for golden in golden_cases(GoldenSet::All).map_err(|error| failed("golden", error))? {
+        let type_id = COMPONENT_TYPES
+            .iter()
+            .position(|path| *path == golden.kind)
+            .and_then(|id| u8::try_from(id).ok())
+            .ok_or_else(|| failed("type id", golden.kind))?;
+        let digits = |text: &str| unhex(text).ok_or_else(|| failed("hex", golden.case));
+        let wire = [digits("01 01 01 00")?, vec![type_id], digits(&golden.wire)?].concat();
+        let nbt = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(digits(&golden.nbt)?)))
+            .map_err(|error| failed("nbt", error))?;
+        let mut patch = NbtCompound::new();
+        patch.put(&format!("minecraft:{}", golden.kind), nbt);
+        let mut saved = NbtCompound::new();
+        saved.put("id", NbtTag::String("minecraft:stone".into()));
+        saved.put("components", NbtTag::Compound(patch));
+        let stack = read_saved(&saved, &Names).map_err(|error| failed("saved read", error))?;
+        cases.push(Recorded { wire, saved, stack });
+    }
+    Ok(cases)
+}
+
+fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
+    let mut output = Vec::new();
+    let mut scratch = HashScratch::default();
+    for case in cases {
+        let mut input = case.wire.as_slice();
+        read_wire(&mut input, &Names).map_err(|error| failed("wire read", error))?;
+        write_wire(Some(&case.stack), &Names, &mut output)
+            .map_err(|error| failed("wire write", error))?;
+        read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
+        write_saved(&case.stack, &Names).map_err(|error| failed("saved write", error))?;
+        hash_stack(Some(&case.stack), &Names, &mut scratch)
+            .map_err(|error| failed("hash", error))?;
+    }
+    Ok(())
+}
+
+fn sink<T, E>(result: Result<T, E>) {
+    drop(black_box(result));
 }
 
 fn per_stack(cases: &[Recorded], mut operation: impl FnMut(&Recorded)) -> f64 {
@@ -72,32 +109,32 @@ fn report(cases: &[Recorded]) {
             "wire read",
             per_stack(cases, |case| {
                 let mut input = case.wire.as_slice();
-                black_box(read_wire(&mut input, &Names).expect("the wire reads"));
+                sink(read_wire(&mut input, &Names));
             }),
         ),
         (
             "wire write",
             per_stack(cases, |case| {
                 output.clear();
-                write_wire(Some(&case.stack), &Names, &mut output).expect("the stack writes");
+                sink(write_wire(Some(&case.stack), &Names, &mut output));
             }),
         ),
         (
             "saved read",
             per_stack(cases, |case| {
-                black_box(read_saved(&case.saved, &Names).expect("the saved form reads"));
+                sink(read_saved(&case.saved, &Names));
             }),
         ),
         (
             "saved write",
             per_stack(cases, |case| {
-                black_box(write_saved(&case.stack, &Names).expect("the stack saves"));
+                sink(write_saved(&case.stack, &Names));
             }),
         ),
         (
             "hash",
             per_stack(cases, |case| {
-                black_box(hash_stack(Some(&case.stack), &Names, &mut scratch).expect("it hashes"));
+                sink(hash_stack(Some(&case.stack), &Names, &mut scratch));
             }),
         ),
     ];
@@ -107,55 +144,56 @@ fn report(cases: &[Recorded]) {
     }
 }
 
-fn codecs(criterion: &mut Criterion) {
-    let cases = recorded();
-    report(&cases);
+fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
     let mut group = criterion.benchmark_group("item_stack");
     group.bench_function("wire_read", |bench| {
         bench.iter(|| {
-            for case in &cases {
+            for case in cases {
                 let mut input = case.wire.as_slice();
-                black_box(read_wire(&mut input, &Names).expect("the wire reads"));
+                sink(read_wire(&mut input, &Names));
             }
         });
     });
     group.bench_function("wire_write", |bench| {
         let mut output = Vec::new();
         bench.iter(|| {
-            for case in &cases {
+            for case in cases {
                 output.clear();
-                write_wire(Some(&case.stack), &Names, &mut output).expect("the stack writes");
+                sink(write_wire(Some(&case.stack), &Names, &mut output));
             }
         });
     });
     group.bench_function("saved_read", |bench| {
         bench.iter(|| {
-            for case in &cases {
-                black_box(read_saved(&case.saved, &Names).expect("the saved form reads"));
+            for case in cases {
+                sink(read_saved(&case.saved, &Names));
             }
         });
     });
     group.bench_function("saved_write", |bench| {
         bench.iter(|| {
-            for case in &cases {
-                black_box(write_saved(&case.stack, &Names).expect("the stack saves"));
+            for case in cases {
+                sink(write_saved(&case.stack, &Names));
             }
         });
     });
     group.bench_function("hash", |bench| {
         let mut scratch = HashScratch::default();
         bench.iter(|| {
-            for case in &cases {
-                black_box(hash_stack(Some(&case.stack), &Names, &mut scratch).expect("it hashes"));
+            for case in cases {
+                sink(hash_stack(Some(&case.stack), &Names, &mut scratch));
             }
         });
     });
     group.finish();
 }
 
-criterion_group! {
-    name = benches;
-    config = Criterion::default().sample_size(20);
-    targets = codecs
+fn main() -> Result<(), BenchError> {
+    let cases = recorded()?;
+    validate(&cases)?;
+    report(&cases);
+    let mut criterion = Criterion::default().sample_size(20).configure_from_args();
+    codecs(&mut criterion, &cases);
+    criterion.final_summary();
+    Ok(())
 }
-criterion::criterion_main!(benches);

@@ -1,10 +1,10 @@
-pub fn unhex(hex: &str) -> Vec<u8> {
+pub fn unhex(hex: &str) -> Option<Vec<u8>> {
     let digits: Vec<char> = hex.chars().filter(|digit| !digit.is_whitespace()).collect();
     digits
         .chunks(2)
         .map(|pair| {
             let pair: String = pair.iter().collect();
-            u8::from_str_radix(&pair, 16).expect("the fixture holds hex digits")
+            u8::from_str_radix(&pair, 16).ok()
         })
         .collect()
 }

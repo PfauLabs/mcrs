@@ -1,6 +1,9 @@
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack_fixtures as fixtures;
+use mcrs_minecraft_item_stack_fixtures::GoldenCase;
+use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_wire::Encode;
@@ -39,4 +42,12 @@ pub(crate) fn same_map(left: &NbtCompound, right: &NbtCompound) -> bool {
             .child_tags
             .iter()
             .all(|(key, value)| right.get(key).is_some_and(|other| same(value, other)))
+}
+
+pub(crate) fn unhex(hex: &str) -> Vec<u8> {
+    fixtures::unhex(hex).expect("the test holds hex digits")
+}
+
+pub(crate) fn golden_cases(set: GoldenSet) -> Vec<GoldenCase> {
+    fixtures::golden_cases(set).expect("the golden has every field")
 }

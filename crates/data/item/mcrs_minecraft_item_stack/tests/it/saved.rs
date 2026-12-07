@@ -37,7 +37,6 @@ use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Unbreakable;
-use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved;
@@ -46,7 +45,7 @@ use mcrs_minecraft_item_stack::read_saved_with_slot;
 use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_saved_optional;
 use mcrs_minecraft_item_stack::write_saved_with_slot;
-use mcrs_minecraft_item_stack_fixtures::unhex;
+use mcrs_minecraft_item_stack_fixtures::DenseNames as Names;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -55,7 +54,6 @@ use mcrs_minecraft_profile::Profile;
 use mcrs_minecraft_profile::ProfileIdentity;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_profile::SkinPatch;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
@@ -68,6 +66,7 @@ use serde::Deserialize;
 use crate::common::same;
 use crate::common::same_map;
 use crate::common::stack;
+use crate::common::unhex;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;
@@ -80,53 +79,6 @@ const DIRT_BLOCK: u16 = 1;
 const MINEABLE_PICKAXE: u16 = 0;
 const MAX_STACK_SIZE_TYPE: u16 = 0;
 const DAMAGE_TYPE: u16 = 1;
-
-struct Names;
-
-impl Names {
-    fn paths(table: NameTable) -> &'static [&'static str] {
-        match table {
-            NameTable::Item => &["air", "stone", "diamond_sword"],
-            NameTable::Enchantment => &["sharpness", "unbreaking"],
-            NameTable::Attribute => &["attack_damage"],
-            NameTable::Block => &["stone", "dirt"],
-            NameTable::BlockTag => &["mineable/pickaxe"],
-            NameTable::ComponentType => &[
-                "max_stack_size",
-                "damage",
-                "entity_data",
-                "block_entity_data",
-            ],
-            NameTable::MapDecorationType => &["player", "red_x", "target_x", "banner_red"],
-            NameTable::SoundEvent => &["item.armor.equip_iron", "entity.item.break"],
-            NameTable::EntityType => &["pig", "zombie"],
-            NameTable::EntityTypeTag => &["skeletons"],
-            NameTable::MobEffect => &["speed", "slowness", "haste"],
-            NameTable::Potion => &["water"],
-            NameTable::TrimMaterial => &["amethyst"],
-            NameTable::TrimPattern => &["bolt", "coast"],
-            NameTable::Instrument => &["ponder_goat_horn"],
-            _ => &[],
-        }
-    }
-}
-
-impl NameLookup for Names {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        if name.namespace() != "minecraft" {
-            return None;
-        }
-        let index = Self::paths(table)
-            .iter()
-            .position(|path| *path == name.path())?;
-        u16::try_from(index).ok()
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        let path = Self::paths(table).get(usize::from(id))?;
-        ResourceLocation::new("minecraft", path).ok()
-    }
-}
 
 fn saved(snbt: &str) -> NbtCompound {
     parse_compound(snbt).expect("the test input is valid SNBT")

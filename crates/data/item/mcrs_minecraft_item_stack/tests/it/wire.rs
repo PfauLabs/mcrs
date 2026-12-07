@@ -57,8 +57,6 @@ use mcrs_minecraft_item_stack::write_wire_not_empty;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::IndexedNames;
-use mcrs_minecraft_item_stack_fixtures::golden_cases;
-use mcrs_minecraft_item_stack_fixtures::unhex;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_nbt::NbtQuotaExceeded;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
@@ -75,8 +73,10 @@ use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
 use serde::Deserialize;
 
+use crate::common::golden_cases;
 use crate::common::same;
 use crate::common::stack;
+use crate::common::unhex;
 use crate::common::var_int;
 
 const AIR: u16 = 0;

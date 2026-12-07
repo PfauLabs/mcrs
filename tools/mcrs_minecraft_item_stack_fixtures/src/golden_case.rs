@@ -43,7 +43,25 @@ const HOLDERS: [(&str, &str); 9] = [
     ("instrument_inline_full", "instrument"),
 ];
 
-pub fn golden_cases(set: GoldenSet) -> Vec<GoldenCase> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GoldenError {
+    pub case: &'static str,
+    pub field: &'static str,
+}
+
+impl core::fmt::Display for GoldenError {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            formatter,
+            "the golden of {} has no valid {}",
+            self.case, self.field
+        )
+    }
+}
+
+impl core::error::Error for GoldenError {}
+
+pub fn golden_cases(set: GoldenSet) -> Result<Vec<GoldenCase>, GoldenError> {
     let records = fixture("item_records").text();
     let holders = fixture("item_holders").text();
     let older: &[(&str, &str)] = match set {
@@ -61,22 +79,25 @@ pub fn golden_cases(set: GoldenSet) -> Vec<GoldenCase> {
     let mut cases = Vec::new();
     for (golden, separator, names) in sources {
         for (case, kind) in names {
-            let field = |name: &str| -> String {
+            let field = |name: &'static str| -> Result<String, GoldenError> {
                 let prefix = format!("{case} {name}{separator}");
                 golden
                     .lines()
                     .find_map(|line| line.strip_prefix(&prefix))
-                    .expect("the golden has the field")
-                    .to_owned()
+                    .map(str::to_owned)
+                    .ok_or(GoldenError { case, field: name })
             };
             cases.push(GoldenCase {
                 case,
                 kind,
-                nbt: field("nbt"),
-                wire: field("wire"),
-                hash: field("hash").parse().expect("the hash is a number"),
+                nbt: field("nbt")?,
+                wire: field("wire")?,
+                hash: field("hash")?.parse().map_err(|_| GoldenError {
+                    case,
+                    field: "hash",
+                })?,
             });
         }
     }
-    cases
+    Ok(cases)
 }
