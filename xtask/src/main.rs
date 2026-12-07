@@ -20,7 +20,7 @@ mod checks;
 mod comments;
 mod crate_map;
 mod debt;
-mod example_dependencies;
+mod dependency_tree;
 mod git;
 mod keys;
 mod layer_dependencies;

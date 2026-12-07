@@ -285,15 +285,6 @@ const ENTITY_RENDER_FORBIDDEN: [&str; 7] = [
     "mcrs_minecraft_engine_server",
 ];
 
-const PROXY_PACKAGES: [&str; 1] = ["mcrs_minecraft_protocol_game"];
-
-const PROXY_FORBIDDEN: [&str; 4] = [
-    "mcrs_minecraft_inventory_click",
-    "mcrs_minecraft_inventory_menu",
-    "mcrs_minecraft_inventory_player",
-    "mcrs_minecraft_inventory_transaction",
-];
-
 const CLIENT_USABLE_PACKAGES: [&str; 3] = [
     "mcrs_minecraft_engine_item",
     "mcrs_minecraft_inventory_client",
@@ -571,7 +562,8 @@ impl Context {
             Check::NoBevy => self.no_bevy(),
             Check::Layers => self.layers(),
             Check::LayerDependencies => crate::layer_dependencies::check(self.workspace()?),
-            Check::ExampleDependencies => crate::example_dependencies::check(&self.root),
+            Check::Profiles => crate::dependency_tree::check_profiles(&self.root),
+            Check::ExampleDependencies => crate::dependency_tree::check_examples(&self.root),
             Check::CrateMap => crate::crate_map::check(&self.root),
             Check::Debt => crate::debt::check(&self.root, &self.head, self.base()?),
             Check::NoStd => self.build_for(
@@ -714,15 +706,6 @@ impl Context {
         if !linked.is_empty() {
             return Err(format!(
                 "a model bake links the network, a client or a server ({}); a viewer bakes from the pack alone",
-                linked.join(", ")
-            ));
-        }
-        for package in PROXY_PACKAGES {
-            self.linked_forbidden(package, &PROXY_FORBIDDEN, &mut linked)?;
-        }
-        if !linked.is_empty() {
-            return Err(format!(
-                "the play-state packets link an inventory layout or rules crate ({}); a proxy takes the packets alone, so move the key or value they need to a key or data crate",
                 linked.join(", ")
             ));
         }

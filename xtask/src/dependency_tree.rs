@@ -1,10 +1,90 @@
 use crate::metadata::Workspace;
+use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-pub fn check(root: &Path) -> Result<String, String> {
+fn standalone(root: &Path, package: &str) -> Result<String, String> {
+    let output = Command::new("cargo")
+        .args([
+            "tree",
+            "--locked",
+            "--config",
+            "resolver.feature-unification=\"selected\"",
+            "--package",
+            package,
+            "--edges",
+            "normal",
+            "--prefix",
+            "depth",
+            "--format",
+            "{p}",
+            "--color",
+            "never",
+            "--target",
+            "all",
+        ])
+        .current_dir(root)
+        .output()
+        .map_err(|error| format!("cargo tree for {package}: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "cargo tree for {package}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+fn matches(pattern: &str, name: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => name.starts_with(prefix),
+        None => name == pattern,
+    }
+}
+
+fn is_forbidden(patterns: &[String], name: &str) -> bool {
+    let excluded = patterns
+        .iter()
+        .filter_map(|pattern| pattern.strip_prefix('!'))
+        .any(|pattern| matches(pattern, name));
+    !excluded
+        && patterns
+            .iter()
+            .filter(|pattern| !pattern.starts_with('!'))
+            .any(|pattern| matches(pattern, name))
+}
+
+fn forbidden_path(forbidden: &[String], tree: &str) -> Result<Option<String>, String> {
+    let mut path = Vec::new();
+    for line in tree.lines().filter(|line| !line.is_empty()) {
+        let depth_end = line
+            .find(|character: char| !character.is_ascii_digit())
+            .ok_or_else(|| format!("invalid dependency tree line: {line}"))?;
+        let depth: usize = line[..depth_end]
+            .parse()
+            .map_err(|error| format!("invalid dependency depth: {error}"))?;
+        let name = line[depth_end..]
+            .split_whitespace()
+            .next()
+            .ok_or_else(|| format!("missing dependency name: {line}"))?;
+        if depth > path.len() {
+            return Err(format!("missing dependency parent: {line}"));
+        }
+        path.truncate(depth);
+        path.push(name);
+        if depth > 0 && is_forbidden(forbidden, name) {
+            return Ok(Some(path.join(" -> ")));
+        }
+    }
+    if path.is_empty() {
+        return Err("cargo returned an empty dependency tree".to_owned());
+    }
+    Ok(None)
+}
+
+pub fn check_examples(root: &Path) -> Result<String, String> {
     let workspace = Workspace::load(root)?;
     let policy_path = root.join("examples/dependencies.json");
     let policy: BTreeMap<String, Vec<String>> = serde_json::from_slice(
@@ -28,40 +108,15 @@ pub fn check(root: &Path) -> Result<String, String> {
                 package.name
             )
         })?;
-        let output = Command::new("cargo")
-            .args([
-                "tree",
-                "--locked",
-                "--config",
-                "resolver.feature-unification=\"selected\"",
-                "--package",
-                &package.name,
-                "--edges",
-                "normal",
-                "--prefix",
-                "depth",
-                "--format",
-                "{p}",
-                "--color",
-                "never",
-                "--target",
-                "all",
-            ])
-            .current_dir(root)
-            .output()
-            .map_err(|error| format!("cargo tree for {}: {error}", package.name))?;
-        if !output.status.success() {
+        let tree = standalone(root, &package.name)?;
+        if let Some(path) = forbidden_path(forbidden, &tree)
+            .map_err(|error| format!("example {}: {error}", package.name))?
+        {
             return Err(format!(
-                "cargo tree for {}: {}",
-                package.name,
-                String::from_utf8_lossy(&output.stderr)
+                "example {} has a forbidden dependency: {path}",
+                package.name
             ));
         }
-        check_tree(
-            &package.name,
-            forbidden,
-            &String::from_utf8_lossy(&output.stdout),
-        )?;
     }
     Ok(format!(
         "{} example dependency policies checked",
@@ -69,56 +124,63 @@ pub fn check(root: &Path) -> Result<String, String> {
     ))
 }
 
-fn matches(pattern: &str, name: &str) -> bool {
-    match pattern.strip_suffix('*') {
-        Some(prefix) => name.starts_with(prefix),
-        None => name == pattern,
-    }
+const TABLE: &str = "crates/profiles.json";
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Profile {
+    Proxy,
+    Bot,
+    MinigameServer,
+    OnlineWorldMap,
+    ModelAndStructureViewer,
+    KernelCaller,
 }
 
-fn is_forbidden(patterns: &[String], name: &str) -> bool {
-    let excluded = patterns
-        .iter()
-        .filter_map(|pattern| pattern.strip_prefix('!'))
-        .any(|pattern| matches(pattern, name));
-    !excluded
-        && patterns
-            .iter()
-            .filter(|pattern| !pattern.starts_with('!'))
-            .any(|pattern| matches(pattern, name))
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Row {
+    profile: Profile,
+    #[serde(rename = "crate")]
+    root: String,
+    refuses: Vec<String>,
 }
 
-fn check_tree(example: &str, forbidden: &[String], tree: &str) -> Result<(), String> {
-    let mut path = Vec::new();
-    for line in tree.lines().filter(|line| !line.is_empty()) {
-        let depth_end = line
-            .find(|character: char| !character.is_ascii_digit())
-            .ok_or_else(|| format!("invalid dependency tree line: {line}"))?;
-        let depth: usize = line[..depth_end]
-            .parse()
-            .map_err(|error| format!("invalid dependency depth: {error}"))?;
-        let name = line[depth_end..]
-            .split_whitespace()
-            .next()
-            .ok_or_else(|| format!("missing dependency name: {line}"))?;
-        if depth > path.len() {
-            return Err(format!("missing dependency parent: {line}"));
-        }
-        path.truncate(depth);
-        path.push(name);
-        if depth > 0 && is_forbidden(forbidden, name) {
-            return Err(format!(
-                "example {example} has a forbidden dependency: {}",
-                path.join(" -> ")
-            ));
+pub fn check_profiles(root: &Path) -> Result<String, String> {
+    let path = root.join(TABLE);
+    let rows: Vec<Row> = serde_json::from_slice(
+        &fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?,
+    )
+    .map_err(|error| {
+        format!(
+            "{}: {error}; use a profile of the closed table",
+            path.display()
+        )
+    })?;
+    check_rows(&rows, |package| standalone(root, package))
+}
+
+fn check_rows(
+    rows: &[Row],
+    tree_of: impl Fn(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    let mut refused = Vec::new();
+    for row in rows {
+        let tree = tree_of(&row.root)?;
+        let path = forbidden_path(&row.refuses, &tree)
+            .map_err(|error| format!("{}: {error}", row.root))?;
+        if let Some(path) = path {
+            refused.push(format!("{:?} {}: {path}", row.profile, row.root));
         }
     }
-    if path.is_empty() {
-        return Err(format!(
-            "cargo returned an empty dependency tree for {example}"
-        ));
+    if refused.is_empty() {
+        Ok(format!("{} profile rows checked", rows.len()))
+    } else {
+        Err(format!(
+            "the stand-alone tree of a profile crate holds a dependency that its profile refuses ({}); move the code that needs it out of the crate, or remove the dependency",
+            refused.join("; ")
+        ))
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -144,21 +206,45 @@ mod tests {
                 Some("ping -> bevy"),
             ),
         ] {
-            let result = check_tree("ping", &forbidden, tree);
-            match expected {
-                Some(path) => assert!(
-                    result.unwrap_err().contains(path),
-                    "the diagnostic must show the dependency path"
-                ),
-                None => assert!(result.is_ok(), "allowed dependencies must pass: {result:?}"),
-            }
+            assert_eq!(
+                forbidden_path(&forbidden, tree),
+                Ok(expected.map(str::to_owned)),
+                "the diagnostic must show the dependency path of {tree:?}"
+            );
         }
     }
 
     #[test]
     fn workspace_examples_obey_dependency_policies() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-        check(root).unwrap();
+        check_examples(root).unwrap();
+    }
+
+    #[test]
+    fn a_refused_dependency_in_the_tree_of_a_row_is_reported_with_its_path() {
+        let rows: Vec<Row> = serde_json::from_str(
+            r#"[
+                {"profile": "proxy", "crate": "edge", "refuses": ["bevy*", "game"]},
+                {"profile": "kernel-caller", "crate": "kernel", "refuses": ["tokio"]}
+            ]"#,
+        )
+        .unwrap();
+        let trees = |package: &str| {
+            Ok(match package {
+                "edge" => "0edge v0.1.0\n1codec v0.1.0\n2game v0.1.0\n",
+                _ => "0kernel v0.1.0\n1bevy_ecs v0.1.0\n",
+            }
+            .to_owned())
+        };
+        let error = check_rows(&rows, trees).unwrap_err();
+        assert!(
+            error.contains("Proxy edge: edge -> codec -> game"),
+            "the row and the path to the refused crate must be named: {error}"
+        );
+        assert!(
+            !error.contains("kernel"),
+            "a row that refuses only tokio must accept bevy_ecs: {error}"
+        );
     }
 }
 
@@ -244,7 +330,7 @@ fn resolves_normal_dependencies_without_test_features() {
             status.success(),
             "the local fixture must resolve without a registry"
         );
-        let result = check(&fixture.0);
+        let result = check_examples(&fixture.0);
         match expected {
             Some(path) => assert!(
                 result.unwrap_err().contains(path),

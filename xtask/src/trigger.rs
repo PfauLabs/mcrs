@@ -10,6 +10,7 @@ pub enum Check {
     NoBevy,
     Layers,
     LayerDependencies,
+    Profiles,
     ExampleDependencies,
     Wasm32,
     NoStd,
@@ -31,6 +32,7 @@ impl Check {
             Check::NoBevy => "no-bevy",
             Check::Layers => "layers",
             Check::LayerDependencies => "layer-dependencies",
+            Check::Profiles => "profiles",
             Check::ExampleDependencies => "example-dependencies",
             Check::Wasm32 => "wasm32",
             Check::NoStd => "no-std",
@@ -115,7 +117,7 @@ impl Trigger {
                 "in CI on every pull request and every push to main: the tests of the changed crates and their dependents"
             }
             Trigger::Portability => {
-                "in CI on every pull request and every push to main: the builds without Bevy, for wasm32 and for a target without std"
+                "in CI on every pull request and every push to main: the layer and profile dependency checks, the builds without Bevy, for wasm32 and for a target without std"
             }
             Trigger::Full => "the whole test suite, exhaustive sweeps included",
             Trigger::Gpu => "the tests that need a Metal GPU",
@@ -150,7 +152,7 @@ impl Trigger {
 pub const fn checks(trigger: Trigger) -> &'static [Check] {
     use Check::{
         Clippy, Comments, CrateMap, Debt, EcsLint, ExampleDependencies, Fmt, Keys,
-        LayerDependencies, Layers, NoBevy, NoStd, Parity, RegistryModel, Test, Wasm32,
+        LayerDependencies, Layers, NoBevy, NoStd, Parity, Profiles, RegistryModel, Test, Wasm32,
     };
     match trigger {
         Trigger::Edit => &[Fmt],
@@ -172,6 +174,7 @@ pub const fn checks(trigger: Trigger) -> &'static [Check] {
             NoBevy,
             Layers,
             LayerDependencies,
+            Profiles,
             ExampleDependencies,
             Wasm32,
             NoStd,
