@@ -198,5 +198,5 @@
     ru: "На crates.io ничего не опубликовано, примеров сервера, лобби и арены нет, API не стабилен. Пресеты правил не подключены к геймплею; вертикальные окна пока не преобразуют сетевые пакеты и не сдвигают окно клиента."
   state: partial
   issues: [180, 287, 321, 299, 669, 677]
-  evidence: "xtask/src/checks.rs; examples/dependencies.json; examples/worldgen_preview/tests/it/main.rs; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs; crates/base/vocab/mcrs_voxel/tests/vertical_window.rs"
+  evidence: "xtask/src/checks.rs; examples/dependencies.json; examples/worldgen_preview/tests/it/main.rs; crates/data/world/mcrs_minecraft_game_rule/tests/presets.rs"
   verified: 2026-11-30

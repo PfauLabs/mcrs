@@ -308,6 +308,36 @@ mod tests {
             }
         }
 
+        fn edit_box_quads(
+            id: WidgetId,
+            rect: GuiRect,
+            border: bool,
+            act: fn(&mut Widgets),
+            now_ms: u64,
+        ) -> Vec<GuiQuad> {
+            let look = if border {
+                EditBoxLook::Form
+            } else {
+                EditBoxLook::Chat
+            };
+            let mut edit = EditBox::new(look);
+            edit.set("ab");
+            let widget = Widget::new(id, rect, String::new(), WidgetKind::EditBox(edit));
+            let mut menu = menu(widget, GuiPoint::new(300, 200));
+            act(&mut menu.widgets);
+            let mut quads = Vec::new();
+            draw_menu(
+                &menu,
+                WorldShown::Hidden,
+                now_ms,
+                GUI,
+                &ATLAS.layout,
+                corpus_font(),
+                &mut quads,
+            );
+            quads
+        }
+
         #[test]
         fn an_edit_box_draws_its_frame_cursor_and_selection_by_state_and_blink() {
             const BOX: WidgetId = WidgetId(1);
@@ -372,26 +402,7 @@ mod tests {
                 (true, focus_all, 300, LIT, vec![highlight]),
             ];
             for (case, (border, act, now_ms, frame, parts)) in cases.into_iter().enumerate() {
-                let look = if border {
-                    EditBoxLook::Form
-                } else {
-                    EditBoxLook::Chat
-                };
-                let mut edit = EditBox::new(look);
-                edit.set("ab");
-                let widget = Widget::new(BOX, rect, String::new(), WidgetKind::EditBox(edit));
-                let mut menu = menu(widget, GuiPoint::new(300, 200));
-                act(&mut menu.widgets);
-                let mut quads = Vec::new();
-                draw_menu(
-                    &menu,
-                    WorldShown::Hidden,
-                    now_ms,
-                    GUI,
-                    &ATLAS.layout,
-                    corpus_font(),
-                    &mut quads,
-                );
+                let quads = edit_box_quads(BOX, rect, border, act, now_ms);
                 let mut expected = Vec::new();
                 if let Some(id) = frame {
                     draw_sprite(
