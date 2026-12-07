@@ -12,7 +12,12 @@ impl Names {
         let mut by_id: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (registry, body) in registries.as_object().into_iter().flatten() {
             let mut list = Vec::new();
-            for (entry, data) in body.get("entries").and_then(Json::as_object).into_iter().flatten() {
+            for (entry, data) in body
+                .get("entries")
+                .and_then(Json::as_object)
+                .into_iter()
+                .flatten()
+            {
                 if let Some(id) = data.get("protocol_id").and_then(Json::as_u64) {
                     let id = id as usize;
                     if list.len() <= id {
@@ -23,8 +28,19 @@ impl Names {
             }
             by_id.insert(registry.clone(), list);
         }
-        for (registry, list) in names.get("entries").and_then(Json::as_object).into_iter().flatten() {
-            let list = list.as_array().into_iter().flatten().filter_map(Json::as_str).map(str::to_owned).collect();
+        for (registry, list) in names
+            .get("entries")
+            .and_then(Json::as_object)
+            .into_iter()
+            .flatten()
+        {
+            let list = list
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Json::as_str)
+                .map(str::to_owned)
+                .collect();
             by_id.entry(registry.clone()).or_insert(list);
         }
         Names { by_id }
@@ -50,5 +66,9 @@ impl Names {
 }
 
 pub fn namespaced(name: &str) -> String {
-    if name.contains(':') { name.to_owned() } else { format!("minecraft:{name}") }
+    if name.contains(':') {
+        name.to_owned()
+    } else {
+        format!("minecraft:{name}")
+    }
 }

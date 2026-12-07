@@ -57,7 +57,10 @@ fn put_nbt(w: &mut Vec<u8>, tag: &NbtTag) -> Res<()> {
 }
 
 fn index(cases: usize, id: i32) -> Res<usize> {
-    usize::try_from(id).ok().filter(|id| *id < cases).ok_or_else(|| format!("case {id} out of range"))
+    usize::try_from(id)
+        .ok()
+        .filter(|id| *id < cases)
+        .ok_or_else(|| format!("case {id} out of range"))
 }
 
 impl Walk<'_> {
@@ -68,7 +71,9 @@ impl Walk<'_> {
             Node::Byte(out_of_range) => {
                 let value = var_int(r)?;
                 let value = match out_of_range {
-                    OutOfRange::Error => u8::try_from(value).map_err(|_| "unsigned byte out of range".to_owned())?,
+                    OutOfRange::Error => {
+                        u8::try_from(value).map_err(|_| "unsigned byte out of range".to_owned())?
+                    }
                     OutOfRange::Clamp => value.clamp(0, 255) as u8,
                 };
                 V::Byte(value as i8)
@@ -86,30 +91,51 @@ impl Walk<'_> {
             }
             Node::Word(words) => {
                 let id = var_int(r)?;
-                words.iter().find(|(_, word)| *word == id).ok_or_else(|| format!("word id {id} out of list"))?;
+                words
+                    .iter()
+                    .find(|(_, word)| *word == id)
+                    .ok_or_else(|| format!("word id {id} out of list"))?;
                 V::Id(id)
             }
             Node::Text => V::Text(nbt(r)?),
             Node::Nbt { .. } => V::Nbt(nbt(r)?),
             Node::Position => {
                 let packed = i64::from_be_bytes(take(r)?);
-                V::Pos([(packed >> 38) as i32, (packed << 52 >> 52) as i32, (packed << 26 >> 38) as i32])
+                V::Pos([
+                    (packed >> 38) as i32,
+                    (packed << 52 >> 52) as i32,
+                    (packed << 26 >> 38) as i32,
+                ])
             }
             Node::Bounds(_) => return Err("bounds have no wire form".into()),
-            Node::Optional(inner) => V::Opt(if boolean(r)? { Some(Box::new(self.read(*inner, r)?)) } else { None }),
+            Node::Optional(inner) => V::Opt(if boolean(r)? {
+                Some(Box::new(self.read(*inner, r)?))
+            } else {
+                None
+            }),
             Node::List { item, max, .. } => {
                 let n = count(r, *max)?;
                 V::List((0..n).map(|_| self.read(*item, r)).collect::<Res<_>>()?)
             }
-            Node::Repeat { item, count, .. } => V::List((0..*count).map(|_| self.read(*item, r)).collect::<Res<_>>()?),
+            Node::Repeat { item, count, .. } => V::List(
+                (0..*count)
+                    .map(|_| self.read(*item, r))
+                    .collect::<Res<_>>()?,
+            ),
             Node::Record { fields, .. } => {
                 let mut values: Vec<V> = Vec::new();
                 for (index, field) in fields.iter().enumerate() {
                     let value = match self.read(field.shape, r)? {
-                        V::Opt(None) => self.field_default(fields, index, &values)?.unwrap_or(V::Opt(None)),
+                        V::Opt(None) => self
+                            .field_default(fields, index, &values)?
+                            .unwrap_or(V::Opt(None)),
                         value => value,
                     };
-                    values.push(if field.held { value } else { saved::absent(self.shapes, field.shape)? });
+                    values.push(if field.held {
+                        value
+                    } else {
+                        saved::absent(self.shapes, field.shape)?
+                    });
                 }
                 V::Record(values)
             }
@@ -126,11 +152,17 @@ impl Walk<'_> {
             }
             Node::Map { key, value } => {
                 let n = count(r, None)?;
-                V::Map((0..n).map(|_| Ok((self.read(*key, r)?, self.read(*value, r)?))).collect::<Res<_>>()?)
+                V::Map(
+                    (0..n)
+                        .map(|_| Ok((self.read(*key, r)?, self.read(*value, r)?)))
+                        .collect::<Res<_>>()?,
+                )
             }
             Node::Multimap { item, key, max } => {
                 let n = count(r, *max)?;
-                let items = (0..n).map(|_| self.read(*item, r)).collect::<Res<Vec<_>>>()?;
+                let items = (0..n)
+                    .map(|_| self.read(*item, r))
+                    .collect::<Res<Vec<_>>>()?;
                 V::List(saved::group(items, *key))
             }
             Node::KeyedMap { roots, max } => {
@@ -160,7 +192,9 @@ impl Walk<'_> {
                 }
                 V::Keyed(entries)
             }
-            Node::EntryOrInline { registry, inline, .. } => match var_int(r)? {
+            Node::EntryOrInline {
+                registry, inline, ..
+            } => match var_int(r)? {
                 0 => V::Inline(Box::new(self.read(inline.ok_or("no inline case")?, r)?)),
                 reference => {
                     self.names.name(registry, reference - 1)?;
@@ -187,7 +221,10 @@ impl Walk<'_> {
                     }
                     Tag::Word { words, .. } => {
                         let id = var_int(r)?;
-                        let position = words.iter().position(|(_, word)| *word == id).ok_or("word id out of list")?;
+                        let position = words
+                            .iter()
+                            .position(|(_, word)| *word == id)
+                            .ok_or("word id out of list")?;
                         index(cases.len(), i32::try_from(position).map_err(|_| "case")?)?
                     }
                 };
@@ -198,7 +235,11 @@ impl Walk<'_> {
                 let n = count(r, *max)?;
                 let mut slots = Vec::new();
                 for _ in 0..n {
-                    slots.push(V::Opt(if boolean(r)? { Some(Box::new(self.read_stack(r)?)) } else { None }));
+                    slots.push(V::Opt(if boolean(r)? {
+                        Some(Box::new(self.read_stack(r)?))
+                    } else {
+                        None
+                    }));
                 }
                 while matches!(slots.last(), Some(V::Opt(None))) {
                     slots.pop();
@@ -210,7 +251,9 @@ impl Walk<'_> {
                 self.names.name(registry, id)?;
                 V::Typed(id, nbt(r)?)
             }
-            Node::SavedNbt(inner) => self.read_saved(*inner, &tree::from_nbt(&nbt(r)?), Format::Nbt)?,
+            Node::SavedNbt(inner) => {
+                self.read_saved(*inner, &tree::from_nbt(&nbt(r)?), Format::Nbt)?
+            }
             Node::Unsaved(inner) => self.read(*inner, r)?,
             Node::Use(_) => return Err("unresolved use".into()),
         })
@@ -232,7 +275,12 @@ impl Walk<'_> {
             set.push((id, self.read(root, r)?));
         }
         let removed = (0..removals).map(|_| var_int(r)).collect::<Res<Vec<_>>>()?;
-        Ok(V::Stack { item, count, set, removed })
+        Ok(V::Stack {
+            item,
+            count,
+            set,
+            removed,
+        })
     }
 
     pub fn write(&self, node: NodeId, value: &V, w: &mut Vec<u8>) -> Res<()> {
@@ -249,7 +297,9 @@ impl Walk<'_> {
             (Node::Entry(_) | Node::Word(_), V::Id(id)) => put_var_int(w, *id),
             (Node::Text, V::Text(tag)) | (Node::Nbt { .. }, V::Nbt(tag)) => put_nbt(w, tag)?,
             (Node::Position, V::Pos([x, y, z])) => {
-                let packed = ((i64::from(*x) & 0x3FF_FFFF) << 38) | ((i64::from(*z) & 0x3FF_FFFF) << 12) | (i64::from(*y) & 0xFFF);
+                let packed = ((i64::from(*x) & 0x3FF_FFFF) << 38)
+                    | ((i64::from(*z) & 0x3FF_FFFF) << 12)
+                    | (i64::from(*y) & 0xFFF);
                 w.extend(packed.to_be_bytes());
             }
             (Node::Optional(inner), V::Opt(value)) => match value {
@@ -259,7 +309,10 @@ impl Walk<'_> {
                 }
                 None => w.push(0),
             },
-            (Node::List { item, .. } | Node::Multimap { item, .. } | Node::Set(item), V::List(items) | V::Set(items)) => {
+            (
+                Node::List { item, .. } | Node::Multimap { item, .. } | Node::Set(item),
+                V::List(items) | V::Set(items),
+            ) => {
                 put_var_int(w, len(items.len())?);
                 for value in items {
                     self.write(*item, value, w)?;
@@ -273,7 +326,9 @@ impl Walk<'_> {
             (Node::Record { fields, .. }, V::Record(values)) if fields.len() == values.len() => {
                 for (index, (field, value)) in fields.iter().zip(values).enumerate() {
                     let omitted = matches!(self.shapes.node(field.shape)?, Node::Optional(_))
-                        && self.field_default(fields, index, values)?.is_some_and(|default| same(value, &default));
+                        && self
+                            .field_default(fields, index, values)?
+                            .is_some_and(|default| same(value, &default));
                     if omitted {
                         w.push(0);
                     } else {
@@ -310,7 +365,13 @@ impl Walk<'_> {
                 }
             }
             (Node::EntryOrInline { .. }, V::Ref(id)) => put_var_int(w, id + 1),
-            (Node::EntryOrInline { inline: Some(inline), .. }, V::Inline(value)) => {
+            (
+                Node::EntryOrInline {
+                    inline: Some(inline),
+                    ..
+                },
+                V::Inline(value),
+            ) => {
                 w.push(0);
                 self.write(*inline, value, w)?;
             }
@@ -349,7 +410,9 @@ impl Walk<'_> {
                 put_var_int(w, *id);
                 put_nbt(w, tag)?;
             }
-            (Node::SavedNbt(inner), value) => put_nbt(w, &tree::to_nbt(&self.write_saved(*inner, value)?))?,
+            (Node::SavedNbt(inner), value) => {
+                put_nbt(w, &tree::to_nbt(&self.write_saved(*inner, value)?))?
+            }
             (Node::Unsaved(inner), value) => self.write(*inner, value, w)?,
             (node, value) => return Err(format!("wire write: {node:?} does not take {value:?}")),
         }
@@ -357,7 +420,13 @@ impl Walk<'_> {
     }
 
     fn write_stack(&self, stack: &V, w: &mut Vec<u8>) -> Res<()> {
-        let V::Stack { item, count, set, removed } = stack else {
+        let V::Stack {
+            item,
+            count,
+            set,
+            removed,
+        } = stack
+        else {
             return Err("not a stack".into());
         };
         put_var_int(w, *item);

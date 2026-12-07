@@ -32,7 +32,12 @@ pub enum V {
     Tag(String),
     Ids(Vec<i32>),
     Case(usize, Box<V>),
-    Stack { item: i32, count: i32, set: Vec<(i32, V)>, removed: Vec<i32> },
+    Stack {
+        item: i32,
+        count: i32,
+        set: Vec<(i32, V)>,
+        removed: Vec<i32>,
+    },
     Typed(i32, NbtTag),
 }
 
@@ -71,22 +76,38 @@ fn equal(left: &V, right: &V, order: Order) -> bool {
         (Nbt(a), Nbt(b)) => nbt_eq(a, b),
         (Typed(a, x), Typed(b, y)) => a == b && nbt_eq(x, y),
         (Pos(a), Pos(b)) => a == b,
-        (Bounds(a, b), Bounds(c, d)) => bound_eq(a.as_ref(), c.as_ref()) && bound_eq(b.as_ref(), d.as_ref()),
+        (Bounds(a, b), Bounds(c, d)) => {
+            bound_eq(a.as_ref(), c.as_ref()) && bound_eq(b.as_ref(), d.as_ref())
+        }
         (Opt(a), Opt(b)) => match (a, b) {
             (Some(a), Some(b)) => same(a, b),
             (None, None) => true,
             _ => false,
         },
-        (List(a), List(b)) | (Record(a), Record(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(x, y)),
+        (List(a), List(b)) | (Record(a), Record(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| same(x, y))
+        }
         (Ids(a), Ids(b)) => a == b,
         (Set(a), Set(b)) => in_order(set_order(order), a, b, |x, y| same(x, y)),
         (Map(a), Map(b)) => in_order(order, a, b, |(k, v), (l, w)| same(k, l) && same(v, w)),
-        (Keyed(a), Keyed(b)) => in_order(order, a, b, |(p, k, v), (q, l, w)| p == q && k == l && same(v, w)),
+        (Keyed(a), Keyed(b)) => in_order(order, a, b, |(p, k, v), (q, l, w)| {
+            p == q && k == l && same(v, w)
+        }),
         (Inline(a), Inline(b)) => same(a, b),
         (Case(i, a), Case(j, b)) => i == j && same(a, b),
         (
-            Stack { item, count, set, removed },
-            Stack { item: other_item, count: other_count, set: other_set, removed: other_removed },
+            Stack {
+                item,
+                count,
+                set,
+                removed,
+            },
+            Stack {
+                item: other_item,
+                count: other_count,
+                set: other_set,
+                removed: other_removed,
+            },
         ) => {
             item == other_item
                 && count == other_count
@@ -126,7 +147,10 @@ pub fn unordered<T>(left: &[T], right: &[T], eq: impl Fn(&T, &T) -> bool) -> boo
     }
     let mut used = vec![false; right.len()];
     left.iter().all(|x| {
-        let found = right.iter().enumerate().find(|(index, y)| !used[*index] && eq(x, y));
+        let found = right
+            .iter()
+            .enumerate()
+            .find(|(index, y)| !used[*index] && eq(x, y));
         match found {
             Some((index, _)) => {
                 used[index] = true;
@@ -140,11 +164,19 @@ pub fn unordered<T>(left: &[T], right: &[T], eq: impl Fn(&T, &T) -> bool) -> boo
 pub fn nbt_eq(left: &NbtTag, right: &NbtTag) -> bool {
     match (left, right) {
         (NbtTag::Compound(a), NbtTag::Compound(b)) => {
-            unordered(&a.child_tags, &b.child_tags, |(k, v), (l, w)| k == l && nbt_eq(v, w))
+            unordered(&a.child_tags, &b.child_tags, |(k, v), (l, w)| {
+                k == l && nbt_eq(v, w)
+            })
         }
-        (NbtTag::List(a), NbtTag::List(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| nbt_eq(x, y)),
-        (NbtTag::Float(a), NbtTag::Float(b)) => a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()),
-        (NbtTag::Double(a), NbtTag::Double(b)) => a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()),
+        (NbtTag::List(a), NbtTag::List(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| nbt_eq(x, y))
+        }
+        (NbtTag::Float(a), NbtTag::Float(b)) => {
+            a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+        }
+        (NbtTag::Double(a), NbtTag::Double(b)) => {
+            a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan())
+        }
         _ => left == right,
     }
 }

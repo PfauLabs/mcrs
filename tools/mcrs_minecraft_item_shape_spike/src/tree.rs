@@ -27,7 +27,10 @@ pub enum Format {
 impl Tree {
     pub fn get(&self, key: &str) -> Option<&Tree> {
         match self {
-            Tree::Map(entries) => entries.iter().find(|(name, _)| name == key).map(|(_, value)| value),
+            Tree::Map(entries) => entries
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value),
             _ => None,
         }
     }
@@ -74,16 +77,23 @@ pub fn from_json(json: &Json) -> Result<Tree, String> {
         },
         Json::String(value) => Tree::Str(value.clone()),
         Json::Array(items) => Tree::List(items.iter().map(from_json).collect::<Result<_, _>>()?),
-        Json::Object(map) => {
-            Tree::Map(map.iter().map(|(key, value)| Ok((key.clone(), from_json(value)?))).collect::<Result<_, String>>()?)
-        }
+        Json::Object(map) => Tree::Map(
+            map.iter()
+                .map(|(key, value)| Ok((key.clone(), from_json(value)?)))
+                .collect::<Result<_, String>>()?,
+        ),
         Json::Null => return Err("null".into()),
     })
 }
 
 pub fn to_json(tree: &Tree) -> Json {
     match tree {
-        Tree::Map(entries) => Json::Object(entries.iter().map(|(key, value)| (key.clone(), to_json(value))).collect()),
+        Tree::Map(entries) => Json::Object(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), to_json(value)))
+                .collect(),
+        ),
         Tree::List(items) => Json::Array(items.iter().map(to_json).collect()),
         Tree::Bool(value) => Json::Bool(*value),
         Tree::Float(value) => Json::from(f64::from(*value)),
@@ -100,16 +110,22 @@ pub fn json_matches(written: &Tree, expected: &Json) -> bool {
     match (written, expected) {
         (Tree::Map(entries), Json::Object(map)) => {
             entries.len() == map.len()
-                && entries.iter().all(|(key, value)| map.get(key).is_some_and(|other| json_matches(value, other)))
+                && entries.iter().all(|(key, value)| {
+                    map.get(key).is_some_and(|other| json_matches(value, other))
+                })
         }
         (Tree::Bool(a), Json::Bool(b)) => a == b,
         (Tree::Str(a), Json::String(b)) => a == b,
-        (Tree::Float(a), Json::Number(b)) => b.is_f64() && b.as_f64().is_some_and(|b| b as f32 == *a),
+        (Tree::Float(a), Json::Number(b)) => {
+            b.is_f64() && b.as_f64().is_some_and(|b| b as f32 == *a)
+        }
         (Tree::Double(a), Json::Number(b)) => b.is_f64() && b.as_f64() == Some(*a),
-        (_, Json::Array(items)) => written
-            .items()
-            .is_some_and(|mine| mine.len() == items.len() && mine.iter().zip(items).all(|(x, y)| json_matches(x, y))),
-        (_, Json::Number(b)) => !b.is_f64() && written.as_i64().is_some() && written.as_i64() == b.as_i64(),
+        (_, Json::Array(items)) => written.items().is_some_and(|mine| {
+            mine.len() == items.len() && mine.iter().zip(items).all(|(x, y)| json_matches(x, y))
+        }),
+        (_, Json::Number(b)) => {
+            !b.is_f64() && written.as_i64().is_some() && written.as_i64() == b.as_i64()
+        }
         _ => false,
     }
 }
@@ -117,7 +133,10 @@ pub fn json_matches(written: &Tree, expected: &Json) -> bool {
 pub fn to_nbt(tree: &Tree) -> NbtTag {
     match tree {
         Tree::Map(entries) => NbtTag::Compound(NbtCompound {
-            child_tags: entries.iter().map(|(key, value)| (key.clone(), to_nbt(value))).collect(),
+            child_tags: entries
+                .iter()
+                .map(|(key, value)| (key.clone(), to_nbt(value)))
+                .collect(),
         }),
         Tree::List(items) => NbtTag::List(items.iter().map(to_nbt).collect()),
         Tree::Bool(value) => NbtTag::Byte(i8::from(*value)),
@@ -128,7 +147,9 @@ pub fn to_nbt(tree: &Tree) -> NbtTag {
         Tree::Float(value) => NbtTag::Float(*value),
         Tree::Double(value) => NbtTag::Double(*value),
         Tree::Str(value) => NbtTag::String(value.clone()),
-        Tree::ByteArray(values) => NbtTag::ByteArray(values.iter().map(|value| *value as u8).collect()),
+        Tree::ByteArray(values) => {
+            NbtTag::ByteArray(values.iter().map(|value| *value as u8).collect())
+        }
         Tree::IntArray(values) => NbtTag::IntArray(values.clone()),
         Tree::LongArray(values) => NbtTag::LongArray(values.clone()),
     }
@@ -136,9 +157,13 @@ pub fn to_nbt(tree: &Tree) -> NbtTag {
 
 pub fn from_nbt(tag: &NbtTag) -> Tree {
     match tag {
-        NbtTag::Compound(compound) => {
-            Tree::Map(compound.child_tags.iter().map(|(key, value)| (key.clone(), from_nbt(value))).collect())
-        }
+        NbtTag::Compound(compound) => Tree::Map(
+            compound
+                .child_tags
+                .iter()
+                .map(|(key, value)| (key.clone(), from_nbt(value)))
+                .collect(),
+        ),
         NbtTag::List(items) => Tree::List(items.iter().map(from_nbt).collect()),
         NbtTag::Byte(value) => Tree::Byte(*value),
         NbtTag::Short(value) => Tree::Short(*value),
@@ -147,7 +172,9 @@ pub fn from_nbt(tag: &NbtTag) -> Tree {
         NbtTag::Float(value) => Tree::Float(*value),
         NbtTag::Double(value) => Tree::Double(*value),
         NbtTag::String(value) => Tree::Str(value.clone()),
-        NbtTag::ByteArray(values) => Tree::ByteArray(values.iter().map(|value| *value as i8).collect()),
+        NbtTag::ByteArray(values) => {
+            Tree::ByteArray(values.iter().map(|value| *value as i8).collect())
+        }
         NbtTag::IntArray(values) => Tree::IntArray(values.clone()),
         NbtTag::LongArray(values) => Tree::LongArray(values.clone()),
         NbtTag::End => Tree::Map(Vec::new()),
@@ -178,7 +205,12 @@ pub fn json_to_nbt_tree(tree: &Tree) -> Tree {
             }
         }
         Tree::List(items) => Tree::List(items.iter().map(json_to_nbt_tree).collect()),
-        Tree::Map(entries) => Tree::Map(entries.iter().map(|(key, value)| (key.clone(), json_to_nbt_tree(value))).collect()),
+        Tree::Map(entries) => Tree::Map(
+            entries
+                .iter()
+                .map(|(key, value)| (key.clone(), json_to_nbt_tree(value)))
+                .collect(),
+        ),
         other => other.clone(),
     }
 }
@@ -187,8 +219,10 @@ pub fn hash(tree: &Tree) -> u32 {
     let mut bytes = Vec::new();
     match tree {
         Tree::Map(entries) => {
-            let mut pairs: Vec<(u32, u32)> =
-                entries.iter().map(|(key, value)| (hash(&Tree::Str(key.clone())), hash(value))).collect();
+            let mut pairs: Vec<(u32, u32)> = entries
+                .iter()
+                .map(|(key, value)| (hash(&Tree::Str(key.clone())), hash(value)))
+                .collect();
             pairs.sort_unstable();
             bytes.push(0x02);
             for (key, value) in pairs {
@@ -262,7 +296,11 @@ fn crc32c(bytes: &[u8]) -> u32 {
     for byte in bytes {
         crc ^= u32::from(*byte);
         for _ in 0..8 {
-            crc = if crc & 1 == 1 { (crc >> 1) ^ 0x82F6_3B78 } else { crc >> 1 };
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0x82F6_3B78
+            } else {
+                crc >> 1
+            };
         }
     }
     !crc
@@ -270,7 +308,8 @@ fn crc32c(bytes: &[u8]) -> u32 {
 
 pub fn parse_json(text: &str) -> Result<Tree, String> {
     let mut reader = serde_json::Deserializer::from_str(text);
-    let tree = <JsonTree as serde::Deserialize>::deserialize(&mut reader).map_err(|error| error.to_string())?;
+    let tree = <JsonTree as serde::Deserialize>::deserialize(&mut reader)
+        .map_err(|error| error.to_string())?;
     reader.end().map_err(|error| error.to_string())?;
     Ok(tree.0)
 }
