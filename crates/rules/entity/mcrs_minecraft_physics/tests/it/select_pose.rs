@@ -1,9 +1,9 @@
 use glam::DVec3;
 use mcrs_minecraft_physics::NoBodies;
 use mcrs_minecraft_physics::PoseInputs;
-use mcrs_minecraft_physics::TestFixture;
 use mcrs_minecraft_physics::View;
 use mcrs_minecraft_physics::select_pose;
+use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_pose::Pose;
 use mcrs_voxel::BlockPos;
 

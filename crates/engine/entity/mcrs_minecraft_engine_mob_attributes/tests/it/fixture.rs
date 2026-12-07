@@ -16,7 +16,7 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_attribute::InstanceEdit;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_physics::Tables;
-use mcrs_minecraft_physics::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
 
 pub fn scene() -> TestScene {
     let mut scene = TestScene::empty(Tables::new(TestBlocks::new().table));

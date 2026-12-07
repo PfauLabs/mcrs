@@ -146,7 +146,7 @@ struct SlotEntryRef<'a> {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SlotEntry {
-        slot: Int,
+    slot: Int,
     item: Template<Named>,
 }
 

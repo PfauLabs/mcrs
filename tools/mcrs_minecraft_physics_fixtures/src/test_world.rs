@@ -6,21 +6,21 @@ use mcrs_voxel::SectionPos;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 
-use crate::Aabb;
-use crate::BlockFlags;
-use crate::BlockMotion;
-use crate::CollisionSection;
-use crate::CollisionTable;
-use crate::CollisionTableBuilder;
-use crate::CollisionWorld;
-use crate::ContextShape;
-use crate::InsideBoxes;
-use crate::InsideEffect;
-use crate::PathType;
-use crate::SectionLookup;
-use crate::SectionMasks;
-use crate::StateSpec;
-use crate::WorldBorder;
+use mcrs_minecraft_physics::Aabb;
+use mcrs_minecraft_physics::BlockFlags;
+use mcrs_minecraft_physics::BlockMotion;
+use mcrs_minecraft_physics::CollisionSection;
+use mcrs_minecraft_physics::CollisionTable;
+use mcrs_minecraft_physics::CollisionTableBuilder;
+use mcrs_minecraft_physics::CollisionWorld;
+use mcrs_minecraft_physics::ContextShape;
+use mcrs_minecraft_physics::InsideBoxes;
+use mcrs_minecraft_physics::InsideEffect;
+use mcrs_minecraft_physics::PathType;
+use mcrs_minecraft_physics::SectionLookup;
+use mcrs_minecraft_physics::SectionMasks;
+use mcrs_minecraft_physics::StateSpec;
+use mcrs_minecraft_physics::WorldBorder;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TestWorld {

@@ -28,7 +28,7 @@ use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_physics::Rest;
 use mcrs_minecraft_physics::Tables;
-use mcrs_minecraft_physics::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;

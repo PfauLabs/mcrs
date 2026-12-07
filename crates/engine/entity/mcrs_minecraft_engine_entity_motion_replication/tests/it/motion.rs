@@ -34,7 +34,7 @@ use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_physics::Rest;
 use mcrs_minecraft_physics::Tables;
-use mcrs_minecraft_physics::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_protocol_game::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::ReplicationData;

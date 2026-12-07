@@ -39,9 +39,9 @@ use mcrs_minecraft_physics::Living;
 use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_physics::PushRules;
 use mcrs_minecraft_physics::Side;
-use mcrs_minecraft_physics::TestFixture;
 use mcrs_minecraft_physics::TileBodies;
 use mcrs_minecraft_physics::grid_row;
+use mcrs_minecraft_physics_fixtures::TestFixture;
 
 #[derive(Resource)]
 struct Ground {

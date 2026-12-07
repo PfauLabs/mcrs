@@ -4,7 +4,8 @@ use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
     SearchRegion, SearchScratch,
 };
-use mcrs_minecraft_physics::{Aabb, PathType, TestFixture};
+use mcrs_minecraft_physics::{Aabb, PathType};
+use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_voxel::{BlockPos, BlockStateId};
 use std::hint::black_box;
 

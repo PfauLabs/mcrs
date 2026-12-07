@@ -5,7 +5,8 @@ use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobFlags, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
     SearchRegion, SearchScratch,
 };
-use mcrs_minecraft_physics::{Aabb, PathType, TestFixture};
+use mcrs_minecraft_physics::{Aabb, PathType};
+use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_voxel::{BlockPos, BlockStateId};

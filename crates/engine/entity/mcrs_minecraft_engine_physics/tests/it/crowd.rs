@@ -25,8 +25,8 @@ use mcrs_minecraft_physics::EntityState;
 use mcrs_minecraft_physics::Living;
 use mcrs_minecraft_physics::MotionRow;
 use mcrs_minecraft_physics::Rest;
-use mcrs_minecraft_physics::TestBlocks;
-use mcrs_minecraft_physics::TestRng;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_voxel::BlockPos;
 

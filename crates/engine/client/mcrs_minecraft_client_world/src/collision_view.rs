@@ -88,7 +88,7 @@ fn spans(extent: Extent, section_y: i32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_physics::TestBlocks;
+    use mcrs_minecraft_physics_fixtures::TestBlocks;
 
     use super::*;
     use crate::test_session::stone_floor;

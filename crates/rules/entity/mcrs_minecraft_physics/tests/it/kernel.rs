@@ -17,14 +17,14 @@ use mcrs_minecraft_physics::Shape;
 use mcrs_minecraft_physics::SourcedCollider;
 use mcrs_minecraft_physics::StateSpec;
 use mcrs_minecraft_physics::Tables;
-use mcrs_minecraft_physics::TestBlocks;
-use mcrs_minecraft_physics::TestFixture;
-use mcrs_minecraft_physics::TestWorld;
 use mcrs_minecraft_physics::View;
 use mcrs_minecraft_physics::WorldBorder;
 use mcrs_minecraft_physics::collide;
 use mcrs_minecraft_physics::query_colliders;
 use mcrs_minecraft_physics::resolve;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::BlockPos;
 
 fn unit_box(min: [f64; 3], max: [f64; 3]) -> Aabb {

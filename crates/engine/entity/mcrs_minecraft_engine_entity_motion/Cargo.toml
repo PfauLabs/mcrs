@@ -26,4 +26,4 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
-mcrs_minecraft_physics = { workspace = true, features = ["bevy", "testing"] }
+mcrs_minecraft_physics_fixtures.workspace = true

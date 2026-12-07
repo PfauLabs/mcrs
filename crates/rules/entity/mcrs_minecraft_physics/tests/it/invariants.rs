@@ -13,14 +13,14 @@ use mcrs_minecraft_physics::Resolved;
 use mcrs_minecraft_physics::Scratch;
 use mcrs_minecraft_physics::Side;
 use mcrs_minecraft_physics::SourcedCollider;
-use mcrs_minecraft_physics::TestFixture;
-use mcrs_minecraft_physics::TestRng;
-use mcrs_minecraft_physics::TestWorld;
 use mcrs_minecraft_physics::View;
 use mcrs_minecraft_physics::collide;
 use mcrs_minecraft_physics::move_body;
 use mcrs_minecraft_physics::query_colliders;
 use mcrs_minecraft_physics::resolve;
+use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_physics_fixtures::TestRng;
+use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_voxel::BlockPos;
 

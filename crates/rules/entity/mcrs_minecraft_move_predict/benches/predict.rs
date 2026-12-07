@@ -16,8 +16,8 @@ use mcrs_minecraft_physics::PlayerInput;
 use mcrs_minecraft_physics::PlayerState;
 use mcrs_minecraft_physics::Scratch;
 use mcrs_minecraft_physics::Side;
-use mcrs_minecraft_physics::TestFixture;
 use mcrs_minecraft_physics::tick_player;
+use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_voxel::BlockPos;
 
 const PLAYERS: usize = 10_000;

@@ -12,7 +12,8 @@ use mcrs_minecraft_network::client::{
     ClientConnection, ClientNetworkPlugin, JoinRequest, finish_configuration,
 };
 use mcrs_minecraft_network::metrics::PacketDispatcher;
-use mcrs_minecraft_physics::{PlayerState, Tables, TestBlocks};
+use mcrs_minecraft_physics::{PlayerState, Tables};
+use mcrs_minecraft_physics_fixtures::TestBlocks;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_protocol::Bounded;
 #[cfg(not(target_family = "wasm"))]

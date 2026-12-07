@@ -41,7 +41,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_physics::Tables;
-use mcrs_minecraft_physics::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_vanilla_item_entity::Collect;
 use mcrs_minecraft_vanilla_item_entity::ItemCollector;
 use mcrs_minecraft_vanilla_item_entity::ItemEntityCommandsExt;

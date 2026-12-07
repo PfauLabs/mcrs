@@ -18,7 +18,7 @@ glam.workspace = true
 rustc-hash.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_physics = { workspace = true, features = ["testing"] }
+mcrs_minecraft_physics_fixtures.workspace = true
 criterion.workspace = true
 mcrs_test_alloc.workspace = true
 mcrs_minecraft_random.workspace = true

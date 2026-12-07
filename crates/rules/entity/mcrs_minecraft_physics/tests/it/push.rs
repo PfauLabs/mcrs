@@ -2,15 +2,15 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_physics::GridFlags;
 use mcrs_minecraft_physics::GridRow;
-use mcrs_minecraft_physics::ListedBodies;
 use mcrs_minecraft_physics::PushOutcome;
 use mcrs_minecraft_physics::PushRules;
 use mcrs_minecraft_physics::PushTargets;
 use mcrs_minecraft_physics::Scratch;
-use mcrs_minecraft_physics::TestFixture;
-use mcrs_minecraft_physics::TestRng;
 use mcrs_minecraft_physics::push_entity;
 use mcrs_minecraft_physics::push_vector;
+use mcrs_minecraft_physics_fixtures::ListedBodies;
+use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_physics_fixtures::TestRng;
 
 const CASES: u32 = if cfg!(debug_assertions) { 300 } else { 20_000 };
 

@@ -1,0 +1,22 @@
+[package]
+name = "mcrs_minecraft_physics_fixtures"
+description = "The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true

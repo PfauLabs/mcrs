@@ -2,18 +2,18 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::BlockAction;
-use crate::GridFlags;
-use crate::GridRow;
-use crate::NoBodies;
-use crate::PushTargets;
-use crate::QueryEntity;
-use crate::Scratch;
-use crate::Tables;
-use crate::TeamSlot;
 use crate::TestBlocks;
 use crate::TestWorld;
-use crate::View;
+use mcrs_minecraft_physics::BlockAction;
+use mcrs_minecraft_physics::GridFlags;
+use mcrs_minecraft_physics::GridRow;
+use mcrs_minecraft_physics::NoBodies;
+use mcrs_minecraft_physics::PushTargets;
+use mcrs_minecraft_physics::QueryEntity;
+use mcrs_minecraft_physics::Scratch;
+use mcrs_minecraft_physics::Tables;
+use mcrs_minecraft_physics::TeamSlot;
+use mcrs_minecraft_physics::View;
 
 pub struct TestFixture {
     pub blocks: TestBlocks,

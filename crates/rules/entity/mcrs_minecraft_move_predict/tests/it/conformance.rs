@@ -23,13 +23,13 @@ use mcrs_minecraft_physics::Relative;
 use mcrs_minecraft_physics::SprintSpeed;
 use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_physics::Teleport;
-use mcrs_minecraft_physics::TestBlocks;
-use mcrs_minecraft_physics::TestWorld;
 use mcrs_minecraft_physics::View;
 use mcrs_minecraft_physics::apply_teleport;
-use mcrs_minecraft_physics::set_attribute;
-use mcrs_minecraft_physics::set_effect;
-use mcrs_minecraft_physics::test_state;
+use mcrs_minecraft_physics_fixtures::TestBlocks;
+use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_physics_fixtures::set_attribute;
+use mcrs_minecraft_physics_fixtures::set_effect;
+use mcrs_minecraft_physics_fixtures::test_state;
 use mcrs_voxel::BlockPos;
 
 const HONEST: [&str; 2] = [

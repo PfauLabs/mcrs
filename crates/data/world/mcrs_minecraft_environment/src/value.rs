@@ -162,8 +162,8 @@ pub struct BackgroundMusic {
 #[serde(deny_unknown_fields)]
 pub struct AmbientMood {
     pub sound: NamedSound,
-        pub tick_delay: Int,
-        pub block_search_extent: Int,
+    pub tick_delay: Int,
+    pub block_search_extent: Int,
     pub offset: f64,
 }
 

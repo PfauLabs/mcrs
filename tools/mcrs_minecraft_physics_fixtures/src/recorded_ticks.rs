@@ -4,11 +4,11 @@ use mcrs_minecraft_attribute_key::ValueRange;
 use mcrs_minecraft_attribute_key::fold;
 use mcrs_voxel::BlockStateId;
 
-use crate::MotionAttributes;
-use crate::MotionEffects;
-use crate::SprintSpeed;
 use crate::TestBlocks;
 use crate::movement_speeds::movement_speeds;
+use mcrs_minecraft_physics::MotionAttributes;
+use mcrs_minecraft_physics::MotionEffects;
+use mcrs_minecraft_physics::SprintSpeed;
 
 const MOVEMENT_SPEED_RANGE: ValueRange = ValueRange {
     min: 0.0,

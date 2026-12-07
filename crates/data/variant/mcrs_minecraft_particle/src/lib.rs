@@ -363,7 +363,7 @@ pub struct SculkChargeParticle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ShriekParticle {
-        pub delay: Int,
+    pub delay: Int,
 }
 
 #[registry_value]
@@ -425,7 +425,7 @@ impl<'de> Deserialize<'de> for PositionSource {
 #[serde(deny_unknown_fields)]
 pub struct VibrationParticle {
     pub destination: PositionSource,
-        pub arrival_in_ticks: Int,
+    pub arrival_in_ticks: Int,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

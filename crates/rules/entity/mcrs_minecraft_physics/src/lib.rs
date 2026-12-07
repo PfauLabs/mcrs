@@ -32,8 +32,6 @@ mod move_body;
 mod move_flags;
 mod move_outcome;
 mod move_path;
-#[cfg(feature = "testing")]
-mod movement_speeds;
 mod mover;
 mod mover_kind;
 mod observed_velocity;
@@ -46,8 +44,6 @@ mod push;
 mod push_targets;
 mod query;
 mod query_entity;
-#[cfg(feature = "testing")]
-mod recorded_ticks;
 mod resolve;
 mod rest;
 mod scratch;
@@ -63,10 +59,6 @@ mod support;
 mod tables;
 mod team_slot;
 mod teleport;
-#[cfg(feature = "testing")]
-mod test_fixture;
-#[cfg(feature = "testing")]
-mod test_world;
 mod tick_entity;
 mod tick_player;
 mod tile_bodies;
@@ -88,8 +80,6 @@ pub use body::Body;
 pub use body_grid::BodyGrid;
 pub use body_view::BodyView;
 pub use body_view::EntityCollider;
-#[cfg(feature = "testing")]
-pub use body_view::ListedBodies;
 pub use body_view::NoBodies;
 pub use category::Category;
 pub use collide::collide;
@@ -155,12 +145,6 @@ pub use query::intersects;
 pub use query::query_colliders;
 pub use query_entity::QueryEntity;
 pub use query_entity::QueryVariant;
-#[cfg(feature = "testing")]
-pub use recorded_ticks::set_attribute;
-#[cfg(feature = "testing")]
-pub use recorded_ticks::set_effect;
-#[cfg(feature = "testing")]
-pub use recorded_ticks::test_state;
 pub use resolve::Probe;
 pub use resolve::Resolved;
 pub use resolve::StepUp;
@@ -189,14 +173,6 @@ pub use team_slot::TeamSlot;
 pub use teleport::Relative;
 pub use teleport::Teleport;
 pub use teleport::apply_teleport;
-#[cfg(feature = "testing")]
-pub use test_fixture::TestFixture;
-#[cfg(feature = "testing")]
-pub use test_fixture::TestRng;
-#[cfg(feature = "testing")]
-pub use test_world::TestBlocks;
-#[cfg(feature = "testing")]
-pub use test_world::TestWorld;
 pub use tick_entity::TickOutcome;
 pub use tick_entity::tick_entity;
 pub use tick_player::Keys;

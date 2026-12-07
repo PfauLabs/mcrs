@@ -1,6 +1,6 @@
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_codec::Int;
+use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use serde::{Deserialize, Serialize};
 
 use crate::component::common::TypedEntityData;
@@ -29,8 +29,8 @@ pub struct Bees(pub Vec<BeeOccupant>);
 #[serde(deny_unknown_fields)]
 pub struct BeeOccupant {
     pub entity_data: TypedEntityData<EntityType>,
-        pub ticks_in_hive: Int,
-        pub min_ticks_in_hive: Int,
+    pub ticks_in_hive: Int,
+    pub min_ticks_in_hive: Int,
 }
 
 impl Encode for BeeOccupant {

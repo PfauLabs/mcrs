@@ -1,6 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_pathfind::MobInputs;
-use mcrs_minecraft_physics::{Aabb, TestFixture};
+use mcrs_minecraft_physics::Aabb;
+use mcrs_minecraft_physics_fixtures::TestFixture;
 
 pub fn mob(position: DVec3) -> MobInputs {
     MobInputs::new(

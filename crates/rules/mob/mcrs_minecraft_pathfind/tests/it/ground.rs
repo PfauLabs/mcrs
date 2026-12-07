@@ -7,8 +7,9 @@ use mcrs_minecraft_pathfind::{
 };
 use mcrs_minecraft_physics::{
     Aabb, CollisionSection, CollisionWorld, PathType, SectionLookup, SectionMasks, Tables,
-    TestFixture, TestWorld, WorldBorder,
+    WorldBorder,
 };
+use mcrs_minecraft_physics_fixtures::{TestFixture, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 struct TallWorld<'a>(&'a TestWorld);

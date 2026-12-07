@@ -3,7 +3,8 @@ use mcrs_minecraft_pathfind::{
     MalusTable, MobFlags, PathInputs, PathQueries, PathScratch, PathTypeTable, PathTypeTableError,
     SearchRegion, StateFlags,
 };
-use mcrs_minecraft_physics::{PathType, TestWorld};
+use mcrs_minecraft_physics::PathType;
+use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 #[test]

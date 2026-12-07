@@ -25,6 +25,6 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_physics = { workspace = true, features = ["testing"] }
+mcrs_minecraft_physics_fixtures.workspace = true
 serde.workspace = true
 serde_json.workspace = true

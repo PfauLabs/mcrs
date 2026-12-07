@@ -33,3 +33,4 @@ tracing.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_engine_physics = { workspace = true, features = ["testing"] }
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_physics_fixtures.workspace = true

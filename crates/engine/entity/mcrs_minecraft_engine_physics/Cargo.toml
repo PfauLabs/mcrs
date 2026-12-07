@@ -29,6 +29,7 @@ mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_physics_fixtures = { workspace = true, optional = true }
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 rustc-hash.workspace = true
@@ -53,7 +54,7 @@ serde.workspace = true
 serde_json.workspace = true
 
 [features]
-testing = ["dep:mcrs_minecraft_simulation", "mcrs_minecraft_physics/testing"]
+testing = ["dep:mcrs_minecraft_simulation", "dep:mcrs_minecraft_physics_fixtures"]
 
 [[bench]]
 name = "entity_pass"
