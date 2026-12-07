@@ -416,7 +416,7 @@ part must have at most 15 entries; the RFD of the crate shows the exact lists.
 
 | Crate | Cut | Criterion | New crates |
 |---|---|---|---|
-| `client_gui` | The cut of RFD 5. Eight of its 18 crates exist; ten screen crates do not. The 4 test files leave `src/`. Step 3 gives no part today (measurement 4). | RFD 5; step 1 | 10 |
+| `client_gui` | The cut of RFD 5. Nine of its 18 crates exist; nine do not. The 4 test files leave `src/`. Step 3 gives no part today (measurement 4). | RFD 5; step 1 | 10 |
 | `client_entity` | Placement gives about 20. Step 3 gives no part: `delta` is one file. No profile passes: each part holds Bevy and the client world. Wait for the cut of `client`. Candidate: the receive systems (`protocol_game`, `network`) apart from the simulation of entities. | Step 1; step 5 | 1, not settled |
 | `item_tooltip` | No cut. Placement gives about 13. | Step 1 | 0 |
 | `menu_geometry` | After the cut of `client_gui`: the container geometry below, the creative geometry above. The witness is the container screen crate of RFD 5. | Step 5; RFD 14 | 1 |
@@ -460,16 +460,18 @@ The directories after these cuts, with the count of today from `ls <directory> |
 
 | Directory | Today | After |
 |---|---|---|
-| `crates/app` | 5 | 11 |
+| `crates/app` | 6, with `gui` | 12 |
 | `crates/engine/client` | 3 | 11 |
 | `crates/rules/ui` | 7 | 12 |
 | `crates/rules/entity` | 8 | 13 |
 | `crates/render/world` | 5 | 10 |
-| `crates/render/gui` | 7 | 17, if the 10 screen crates of RFD 5 go there |
+| `crates/render/gui` | 8 | 9, with `gui_menu` of layer 6 |
+| `crates/app/gui` | 1 | 9, the crates of layer 7 of RFD 5 |
 | `tools` | 22, of which 15 hold a source file | 17 members with a source file |
 
-RFD 5 does not give the directory of its screen crates. If they go to `crates/render/gui`, that
-directory passes 15, and the RFD of `client_gui` gives a sub-group directory. `tools` has exactly
+RFD 5 puts its crates of layer 7 in the sub-group directory `crates/app/gui`. The layer check
+refuses a crate in `crates/render` that depends on `network` or on a crate in `crates/engine`,
+and each of these crates reads the client world. `gui_debug` is the first crate there. `tools` has exactly
 15 members with a Rust file today. Two more tool crates pass the limit, so the RFD of the tools
 gives a sub-group directory or puts the new library part outside `tools`.
 

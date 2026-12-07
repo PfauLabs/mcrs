@@ -225,6 +225,11 @@ Layer 6 depends on no network, no client world and no server, so `gui_render` an
 depend on `gui_screen`. The screen crates read the client world and the network, so they sit in
 layer 7, as does the later crate `mcrs_minecraft_gui_dialog` (section "Dialog readiness").
 
+The crates of layer 7 are in the directory `crates/app/gui`. The layer check of `xtask` refuses
+a crate in `crates/render` that depends on `network` or on a crate in `crates/engine`. A screen
+crate reads the client world, so it cannot be in `crates/render/gui`. The crates of layer 6 stay
+in `crates/render/gui`.
+
 ### Dependency graph
 
 An arrow means "depends on". The graph shows the main direct edges between GUI crates. The
@@ -762,7 +767,8 @@ of `mcrs_minecraft_model`. It has no Bevy and is not part of `mcrs_minecraft_res
 - `debug_chord` holds the state of the F3 chord. `DebugModifier` records that F3 served as a
   modifier. `DebugOverlay` records that the F3 screen shows. `DebugOverlayToggle` is the system
   set of the F3 overlay toggle. The game mode switcher writes `DebugModifier` and runs before the
-  set. `gui_debug` puts `toggle_overlay` in the set. So `gui_hud` does not depend on `gui_debug`.
+  set. `DebugOverlayPlugin` of `gui_debug` puts `toggle_overlay` in the set. So `gui_hud` does not
+  depend on `gui_debug`.
 - `GuiScenePlugin` holds only the generic scene: size, pointer, layers and phases. The fade
   belongs to `gui_screen` (determination 25). The
   tooltip, the batch and the glint belong to `GuiRenderPlugin`. The scene has no edge to
@@ -924,18 +930,21 @@ projection of `slot_icon`), `item_key_codes`, `wheel_notches`, `menu_background`
   `item_icon`, `item_key`, `item_stack`, `item_table`. Dev-dependencies: `model`,
   `mcrs_minecraft_resource`, `primitives` with `test-support`.
 
-**`mcrs_minecraft_gui_debug`** (9 files). Modules: `debug_screen`, `debug_displayer`,
-`debug_entry_fps`, `debug_entry_network`, `debug_entry_position`, `debug_entry_system_specs`,
-`chunk_map`, `light_levels`.
+**`mcrs_minecraft_gui_debug`** (10 files, in `crates/app/gui`). Modules: `debug_screen`,
+`debug_displayer`, `debug_entry_fps`, `debug_entry_network`, `debug_entry_position`,
+`debug_entry_system_specs`, `chunk_map`, `light_levels`, `debug_overlay_plugin` (→, from
+`toggle_overlay`).
 
 - The crate moves today's modules as they are (determination 15). Step 2 makes the refresh
   condition a named function with `mcrs::event_condition`. It draws with Bevy UI and Bevy text.
-- Public names: `DebugScreenPlugin`, `DebugScreenDisplayer`, `DebugScreenSet`, `ChunkMapPlugin`,
-  `LightLevelsPlugin`.
+- Public names: `DebugScreenPlugin`, `DebugOverlayPlugin`, `DebugScreenDisplayer`,
+  `DebugScreenSet`, `collecting`, `display_fps`, `display_version`, `display_system_specs`,
+  `ChunkMapPlugin`, `JoinedTraces`, `LightLevelsPlugin`. The client app orders its own debug
+  entries against the three display functions.
 - Dependencies: `scene` (for `DebugOverlay` and `DebugOverlayToggle`), `client_world`,
   `engine_world`, `network`, `render_probe`, `volume`, `mcrs_voxel`, `mcrs_minecraft_core`,
-  `mcrs_minecraft_resource`, Bevy UI and text. Dev-dependency: `mcrs_minecraft_dimension`. It
-  has no edge to `gui_screen`.
+  `mcrs_minecraft_resource`, Bevy UI and text. Dev-dependencies: `dimension_key`,
+  `resource_id`. It has no edge to `gui_screen`.
 
 **`mcrs_minecraft_gui_options`** (9 files). Modules: `options_screen`, `option_sub_screen`,
 `accessibility_settings_screen`, `controls_screen`, `mouse_settings_screen`,
@@ -1215,7 +1224,7 @@ Line counts are estimates of the added lines, from `wc -l` of the modules that c
 | 19 | `gui_figure` | Move the inventory figure | about 450 |
 | 20 | `gui_container` | Move the container screens | about 2,900 |
 | 21 | `gui_creative` | Move the creative screen | about 3,200 |
-| 22 | `gui_debug`, `gui_hud` | The F3 screen and the HUD | about 1,400, 900 |
+| 22 | `gui_debug`, `gui_hud` | Done for `gui_debug`: the F3 screen. Then the HUD | about 1,400, 900 |
 | 23 | `gui_options`, `gui_session`, `gui_worlds` | In this order | about 800, 1,400, 1,500 |
 | 24 | `client`, workspace | Delete `client_gui`; update `docs/crates.md` | small |
 
@@ -1415,6 +1424,22 @@ Between steps 9 and 11, `Screen` loses variants as screens move. A system that a
 open" reads both the enum and `ScreenStack` until step 11. That is one migration with one end.
 Step 11 deletes the old path. Each step reproduces today's screens, their parents and their Escape
 rules. It adds no feature, except the behaviours of the table in section "The screen model".
+
+### Step 22: the F3 screen
+
+The move of `gui_debug` is done. The crate is the first crate in `crates/app/gui`.
+
+- The step takes the F3 key out of `DebugScreenPlugin`. `DebugOverlayPlugin` adds
+  `DebugOverlay`, `DebugModifier` and the system `toggle_overlay` in the set
+  `DebugOverlayToggle`. `DebugScreenPlugin` adds `DebugOverlayPlugin`, so one plugin registers
+  the F3 key. The refresh of the F3 screen runs after the set.
+- The file `toggle_overlay` becomes `debug_overlay_plugin`, because the plugin is its primary
+  item.
+- The tests of the chord F3 and F4 check two plugins together: `GameModeSwitcherPlugin` and
+  `DebugOverlayPlugin`. They stay beside the switcher in `client_gui`, which has a
+  dev-dependency on `gui_debug`.
+- `debug_entry_fps` and `debug_entry_system_specs` each have a function `display`. The root of
+  the crate re-exports them as `display_fps` and `display_system_specs`.
 
 ### The moves
 
