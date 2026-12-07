@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use alloc::collections::BTreeMap;
+use alloc::vec::Vec;
 
 use glam::DVec3;
 use mcrs_voxel::BlockStateId;
@@ -37,7 +38,7 @@ pub enum ContextShape {
 #[derive(Debug)]
 pub struct CollisionTableBuilder {
     table: CollisionTable,
-    interned: HashMap<Vec<u64>, ShapeId>,
+    interned: BTreeMap<Vec<u64>, ShapeId>,
 }
 
 const PIXEL: f64 = 1.0 / 16.0;
@@ -56,7 +57,7 @@ impl CollisionTableBuilder {
                 scaffolding_bottom: ShapeId(0),
                 powder_snow_deep: ShapeId(0),
             },
-            interned: HashMap::new(),
+            interned: BTreeMap::new(),
         };
         builder.table.full_cube = builder
             .intern(&[Aabb::new(DVec3::ZERO, DVec3::ONE)])

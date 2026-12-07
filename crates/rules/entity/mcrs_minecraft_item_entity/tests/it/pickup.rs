@@ -1,7 +1,7 @@
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::pickup_box;
-use mcrs_minecraft_physics::Aabb;
 
 #[test]
 fn ien_pck_001_standing_player_pickup_reach_bounds() {

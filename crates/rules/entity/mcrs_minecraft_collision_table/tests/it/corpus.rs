@@ -1,10 +1,10 @@
 use std::time::Instant;
 
+use mcrs_minecraft_collision_shape::Axis;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::InsideShape;
+use mcrs_minecraft_collision_shape::ShapeClass;
 use mcrs_minecraft_collision_table::collision_table;
-use mcrs_minecraft_physics::Axis;
-use mcrs_minecraft_physics::BlockFlags;
-use mcrs_minecraft_physics::InsideShape;
-use mcrs_minecraft_physics::ShapeClass;
 use mcrs_voxel::BlockStateId;
 
 use crate::common;

@@ -1,4 +1,4 @@
-use crate::InsideEffect;
+use mcrs_minecraft_collision_shape::InsideEffect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StuckIgnore {

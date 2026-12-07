@@ -1,10 +1,10 @@
 use glam::DVec3;
 
-use crate::Aabb;
-use crate::Axis;
-use crate::Collider;
-use crate::CollisionTable;
-use crate::tolerance::COLLISION;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::Axis;
+use mcrs_minecraft_collision_shape::COLLISION;
+use mcrs_minecraft_collision_shape::Collider;
+use mcrs_minecraft_collision_shape::CollisionTable;
 
 #[must_use]
 pub fn collide(table: &CollisionTable, colliders: &[Collider], bounds: Aabb, d: DVec3) -> DVec3 {

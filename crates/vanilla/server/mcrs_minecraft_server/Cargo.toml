@@ -58,6 +58,7 @@ mcrs_minecraft_block_support = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_nbt_path.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_physics.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }

@@ -1,0 +1,17 @@
+[package]
+name = "mcrs_minecraft_collision_shape"
+description = "Boxes, voxel shapes, colliders and the collision table of the block states"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+glam = { workspace = true, features = ["nostd-libm"] }
+bitflags = "2"
+mcrs_voxel.workspace = true
+libm.workspace = true

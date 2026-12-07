@@ -1,20 +1,14 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::Aabb;
 use crate::BlockAction;
-use crate::BlockFlags;
 use crate::Body;
 use crate::BodyView;
 use crate::CollisionWorld;
-use crate::InsideEffect;
-use crate::InsideShape;
 use crate::Living;
 use crate::MovePath;
 use crate::Mover;
 use crate::QueryVariant;
-use crate::ShapeClass;
-use crate::StateCollision;
 use crate::StuckIgnore;
 use crate::View;
 use crate::block_scan::ShapeContext;
@@ -25,8 +19,14 @@ use crate::block_scan::floor_block;
 use crate::block_scan::state_at;
 use crate::move_body::offset_block;
 use crate::support::EFFECT_OFFSET;
-use crate::tolerance::CLIP;
-use crate::tolerance::COLLISION;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::COLLISION;
+use mcrs_minecraft_collision_shape::InsideEffect;
+use mcrs_minecraft_collision_shape::InsideShape;
+use mcrs_minecraft_collision_shape::ShapeClass;
+use mcrs_minecraft_collision_shape::StateCollision;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct EffectContext<'a> {
@@ -146,8 +146,8 @@ fn inside_boxes<'t, W: CollisionWorld, B: BodyView>(
                 variant: QueryVariant::Collision,
             };
             let deep = entity_shape(table, block, at, &shape_context)
-                .is_some_and(|shape| shape == table.powder_snow_deep);
-            deep.then(|| table.inside_boxes(table.powder_snow_deep_inside))
+                .is_some_and(|shape| shape == table.powder_snow_deep());
+            deep.then(|| table.inside_boxes(table.powder_snow_deep_inside()))
         }
     }
 }

@@ -1,7 +1,6 @@
 use glam::DVec3;
 use mcrs_voxel::SectionPos;
 
-use crate::Aabb;
 use crate::BodyView;
 use crate::CollisionSection;
 use crate::CollisionWorld;
@@ -15,6 +14,7 @@ use crate::SectionLookup;
 use crate::View;
 use crate::block_scan::floor_block;
 use crate::query;
+use mcrs_minecraft_collision_shape::Aabb;
 
 #[must_use]
 pub fn in_open_air<W: CollisionWorld, B: BodyView>(

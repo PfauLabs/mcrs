@@ -1,8 +1,8 @@
 use glam::DVec3;
 
-use crate::Axis;
-use crate::tolerance::CLIP;
-use crate::tolerance::COLLISION;
+use mcrs_minecraft_collision_shape::Axis;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::COLLISION;
 
 const LIMIT: f64 = 0.51;
 

@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_physics::Aabb;
+use mcrs_minecraft_collision_shape::Aabb;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pusher {

@@ -1,6 +1,6 @@
-use crate::Collider;
 use crate::EntityCollider;
 use crate::GridRow;
+use mcrs_minecraft_collision_shape::Collider;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scratch {

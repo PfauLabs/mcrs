@@ -1,9 +1,10 @@
 use glam::DVec3;
-use mcrs_minecraft_pathfind::{PathTypeTable, PathTypeTableError, StateFlags};
-use mcrs_minecraft_physics::{
+use mcrs_minecraft_collision_shape::{
     Aabb, BlockFlags, BlockMotion, CollisionTable, CollisionTableBuilder, InsideBoxes,
-    InsideEffect, PathType, StateSpec, Tables,
+    InsideEffect, PathType, StateSpec,
 };
+use mcrs_minecraft_pathfind::{PathTypeTable, PathTypeTableError, StateFlags};
+use mcrs_minecraft_physics::Tables;
 use mcrs_voxel::BlockStateId;
 use std::collections::HashMap;
 

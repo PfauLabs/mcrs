@@ -1,9 +1,9 @@
 use criterion::Criterion;
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, Path, PathSearch, SearchLimits, SearchRegion, SearchScratch,
 };
-use mcrs_minecraft_physics::PathType;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_voxel::BlockPos;
 use std::hint::black_box;

@@ -4,7 +4,6 @@ use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
-use crate::Aabb;
 use crate::BlockAction;
 use crate::Body;
 use crate::BodyView;
@@ -33,10 +32,11 @@ use crate::open_air;
 use crate::query;
 use crate::rest::same_bits;
 use crate::support::MOVEMENT_OFFSET;
-use crate::tolerance::CLIP;
-use crate::tolerance::COLLISION;
 use crate::travel;
 use crate::travel::TravelInput;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::COLLISION;
 
 const DRAG: f32 = 0.98;
 const GROUND_BOUNCE: DVec3 = DVec3::new(0.7, -0.5, 0.7);

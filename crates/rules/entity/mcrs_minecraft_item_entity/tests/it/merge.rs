@@ -1,4 +1,5 @@
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_item_entity::NEVER_AGES;
 use mcrs_minecraft_item_entity::NEVER_PICKED_UP;
@@ -6,7 +7,6 @@ use mcrs_minecraft_item_entity::Target;
 use mcrs_minecraft_item_entity::merge_box;
 use mcrs_minecraft_item_entity::merge_due;
 use mcrs_minecraft_item_entity::merge_target;
-use mcrs_minecraft_physics::Aabb;
 
 fn item_box(at: DVec3) -> Aabb {
     Aabb::of_body(at, 0.25, 0.25)

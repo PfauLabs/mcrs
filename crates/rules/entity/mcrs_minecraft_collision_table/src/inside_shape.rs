@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
-use mcrs_minecraft_physics::Aabb;
-use mcrs_minecraft_physics::InsideBoxes;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::InsideBoxes;
 
 pub(crate) fn inside_shape<'a, 'p>(
     path: &str,

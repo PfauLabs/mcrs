@@ -3,16 +3,16 @@ use core::ops::ControlFlow;
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::Aabb;
-use crate::BlockFlags;
-use crate::Collider;
-use crate::CollisionTable;
 use crate::CollisionWorld;
 use crate::block_scan;
 use crate::block_scan::ShapeContext;
 use crate::block_scan::floor_block;
-use crate::tolerance::CLIP;
-use crate::tolerance::SUPPORT_DEPTH;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::Collider;
+use mcrs_minecraft_collision_shape::CollisionTable;
+use mcrs_minecraft_collision_shape::SUPPORT_DEPTH;
 
 pub const SUPPORT_OFFSET: f32 = 1.0e-5;
 

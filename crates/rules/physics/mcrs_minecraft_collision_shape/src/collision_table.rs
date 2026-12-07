@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use mcrs_voxel::BlockStateId;
 
 use crate::Aabb;
@@ -119,5 +121,20 @@ impl CollisionTable {
     #[must_use]
     pub fn scaffolding_top(&self) -> ShapeId {
         self.scaffolding_top
+    }
+
+    #[must_use]
+    pub fn scaffolding_bottom(&self) -> ShapeId {
+        self.scaffolding_bottom
+    }
+
+    #[must_use]
+    pub fn powder_snow_deep(&self) -> ShapeId {
+        self.powder_snow_deep
+    }
+
+    #[must_use]
+    pub fn powder_snow_deep_inside(&self) -> BoxRange {
+        self.powder_snow_deep_inside
     }
 }

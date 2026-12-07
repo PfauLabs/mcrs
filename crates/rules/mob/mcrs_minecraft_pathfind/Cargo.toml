@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_physics.workspace = true
 mcrs_voxel.workspace = true
 glam.workspace = true

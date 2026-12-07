@@ -8,6 +8,7 @@ use bevy_ecs::system::{Commands, Local, Query, Res};
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::BlockSupport;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block::{BlockBreakSet, UseItemOnRequest, eye_position, in_reach, reach};
 use mcrs_minecraft_engine_item::{Selected, Slots, StackCommandsExt};
@@ -27,7 +28,6 @@ use mcrs_minecraft_inventory_player::OFF_HAND;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_item_component::{Count, InteractAnimation, Kind, SwingAnimation, SwingKind};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 use mcrs_minecraft_protocol_game::clientbound::{

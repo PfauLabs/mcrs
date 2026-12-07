@@ -54,5 +54,5 @@ fn grid_bits(min: f64, max: f64) -> Option<u32> {
 
 fn on_grid(value: f64, scale: f64) -> bool {
     let scaled = value * scale;
-    (scaled - scaled.round()).abs() < COLLISION * scale
+    (scaled - libm::round(scaled)).abs() < COLLISION * scale
 }

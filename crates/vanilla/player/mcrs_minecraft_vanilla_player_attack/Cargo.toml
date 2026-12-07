@@ -32,7 +32,7 @@ mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network.workspace = true
 mcrs_minecraft_trig.workspace = true
-mcrs_minecraft_physics.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }

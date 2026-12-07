@@ -234,6 +234,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_options`: The options a user sets on the client, with their ranges and their JSON form
 - `mcrs_minecraft_client_widget`: The widgets of the client GUI without rendering: rectangles, layout, pointer and keyboard input, focus and widget state
 
+### collision
+
+- `mcrs_minecraft_collision_shape`: Boxes, voxel shapes, colliders and the collision table of the block states
+- `mcrs_minecraft_collision_table`: Builds the collision table of the physics kernel from the block definitions and the block tags
+
 ### command
 
 - `mcrs_command`: Parses a command line against a command graph, gives suggestions and runs the stages of a parse, without allocation on the parse
@@ -293,7 +298,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_attack_cooldown`: The attack counter of a player and the charge it gives, shared by the server attack and the client
 - `mcrs_minecraft_chat_client`: The client chat screen without rendering: the input box, the history, client-side command suggestions, hint lines and the chat log
-- `mcrs_minecraft_collision_table`: Builds the collision table of the physics kernel from the block definitions and the block tags
 - `mcrs_minecraft_container_gesture`: The gesture state machine of a container screen without Bevy: press, drag, release, quick move and the double click, with the drag preview
 - `mcrs_minecraft_damage`: The hit procedure of a living entity without Bevy: the damage cooldown, the reductions, the absorption, the health change, the start of the death, the hit record
 - `mcrs_minecraft_entity_visual`: The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame

@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 glam = { workspace = true, features = ["std"] }
 mcrs_voxel.workspace = true
+mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_physics.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 rustc-hash.workspace = true

@@ -3,8 +3,8 @@ use std::sync::OnceLock;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block::definition::build_block_definitions;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_table::collision_table;
-use mcrs_minecraft_physics::CollisionTable;
 use mcrs_minecraft_registries::Tags;
 
 pub fn definitions() -> &'static BlockDefinitions {

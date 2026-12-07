@@ -1,4 +1,4 @@
-use mcrs_minecraft_physics::PathType;
+use mcrs_minecraft_collision_shape::PathType;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

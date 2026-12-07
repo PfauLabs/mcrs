@@ -2,7 +2,6 @@ use glam::DVec3;
 use mcrs_minecraft_trig as trig;
 use mcrs_minecraft_trig::Sine;
 
-use crate::BlockFlags;
 use crate::Body;
 use crate::BodyView;
 use crate::CollisionWorld;
@@ -13,12 +12,13 @@ use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
 use crate::Scratch;
-use crate::ShapeClass;
 use crate::View;
 use crate::block_scan::block_at;
 use crate::block_scan::state_at;
 use crate::move_body;
 use crate::move_body::friction_below;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::ShapeClass;
 
 const CLIMB_SPEED: f32 = 0.15;
 

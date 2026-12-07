@@ -1,6 +1,6 @@
 use crate::Category;
-use crate::InsideEffect;
 use crate::StuckIgnore;
+use mcrs_minecraft_collision_shape::InsideEffect;
 use mcrs_minecraft_pose::Dimensions;
 
 const LIFETIME: u32 = 6000;

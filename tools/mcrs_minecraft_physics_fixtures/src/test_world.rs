@@ -6,20 +6,20 @@ use mcrs_voxel::SectionPos;
 use rustc_hash::FxHashMap;
 use rustc_hash::FxHashSet;
 
-use mcrs_minecraft_physics::Aabb;
-use mcrs_minecraft_physics::BlockFlags;
-use mcrs_minecraft_physics::BlockMotion;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::BlockMotion;
+use mcrs_minecraft_collision_shape::CollisionTable;
+use mcrs_minecraft_collision_shape::CollisionTableBuilder;
+use mcrs_minecraft_collision_shape::ContextShape;
+use mcrs_minecraft_collision_shape::InsideBoxes;
+use mcrs_minecraft_collision_shape::InsideEffect;
+use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_collision_shape::StateSpec;
 use mcrs_minecraft_physics::CollisionSection;
-use mcrs_minecraft_physics::CollisionTable;
-use mcrs_minecraft_physics::CollisionTableBuilder;
 use mcrs_minecraft_physics::CollisionWorld;
-use mcrs_minecraft_physics::ContextShape;
-use mcrs_minecraft_physics::InsideBoxes;
-use mcrs_minecraft_physics::InsideEffect;
-use mcrs_minecraft_physics::PathType;
 use mcrs_minecraft_physics::SectionLookup;
 use mcrs_minecraft_physics::SectionMasks;
-use mcrs_minecraft_physics::StateSpec;
 use mcrs_minecraft_physics::WorldBorder;
 
 #[derive(Clone, Debug, Default, PartialEq)]

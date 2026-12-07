@@ -2,10 +2,10 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::Aabb;
 use crate::GridFlags;
 use crate::PushTargets;
 use crate::TeamSlot;
+use mcrs_minecraft_collision_shape::Aabb;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridRow {

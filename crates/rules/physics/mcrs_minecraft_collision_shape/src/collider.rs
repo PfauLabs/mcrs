@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 use core::ops::Range;
 
 use mcrs_voxel::BlockPos;

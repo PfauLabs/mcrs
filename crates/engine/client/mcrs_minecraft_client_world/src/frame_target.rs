@@ -1,12 +1,12 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData, dimensions};
-use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_volume::BlockVolume;
 
 use crate::block_target::{EntityBox, Reach, Target, target};

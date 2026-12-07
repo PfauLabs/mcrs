@@ -1,3 +1,7 @@
+use alloc::boxed::Box;
+use alloc::vec;
+use alloc::vec::Vec;
+
 use core::ops::Range;
 
 use glam::DVec3;
@@ -83,7 +87,7 @@ impl Shape {
         lines.get(end).copied().unwrap_or(0.0)
     }
 
-    pub(crate) fn any_box(&self, mut hit: impl FnMut(DVec3, DVec3) -> bool) -> bool {
+    pub fn any_box(&self, mut hit: impl FnMut(DVec3, DVec3) -> bool) -> bool {
         let corner = |cell: [usize; 3]| {
             DVec3::from_array(Axis::ALL.map(|axis| {
                 self.lines(axis)

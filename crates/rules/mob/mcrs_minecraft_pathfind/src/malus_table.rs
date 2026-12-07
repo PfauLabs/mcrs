@@ -1,4 +1,4 @@
-use mcrs_minecraft_physics::PathType;
+use mcrs_minecraft_collision_shape::PathType;
 
 pub(crate) const TYPES: [PathType; 27] = [
     PathType::Blocked,

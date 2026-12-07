@@ -1,5 +1,6 @@
 use crate::PathQueries;
-use mcrs_minecraft_physics::{CollisionWorld, PathType};
+use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_physics::CollisionWorld;
 use mcrs_voxel::BlockPos;
 
 impl<W: CollisionWorld> PathQueries<'_, '_, W> {

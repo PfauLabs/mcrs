@@ -1,11 +1,11 @@
 use crate::fixture::{BLOCKS, SPECIAL, TABLES, TYPES};
 use crate::mob::mob;
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::PathType;
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
     SearchRegion, SearchScratch, SearchStatus, find_path,
 };
-use mcrs_minecraft_physics::PathType;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_test_alloc::allocations;
 use mcrs_voxel::BlockPos;

@@ -1,8 +1,8 @@
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 
-use crate::BlockFlags;
-use crate::CollisionTable;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::CollisionTable;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SectionMasks {

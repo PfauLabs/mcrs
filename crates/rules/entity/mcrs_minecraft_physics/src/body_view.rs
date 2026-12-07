@@ -1,8 +1,8 @@
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::Aabb;
 use crate::GridRow;
+use mcrs_minecraft_collision_shape::Aabb;
 
 pub trait BodyView {
     fn colliders(&self, query: Aabb, mover: EntityUuid, out: &mut Vec<EntityCollider>);

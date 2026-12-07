@@ -1,5 +1,6 @@
 use bevy_app::{App, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::prelude::{Commands, Entity, IntoScheduleConfigs, Populated, With, World};
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity_motion::MotionPass;
 use mcrs_minecraft_engine_item::{ItemPlugin, ItemSet};
@@ -15,7 +16,6 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_item_entity::{Collect, ItemCollector, ItemEntityPlugin, ItemEntitySet};
 

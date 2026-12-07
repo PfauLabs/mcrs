@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_physics::Aabb;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;

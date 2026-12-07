@@ -1,7 +1,7 @@
 use crate::{GroundEvaluator, SearchRegion, SearchScratch};
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_physics::{
-    Aabb, CollisionSection, CollisionWorld, NoBodies, SectionLookup, SectionMasks, View,
-    WorldBorder,
+    CollisionSection, CollisionWorld, NoBodies, SectionLookup, SectionMasks, View, WorldBorder,
 };
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 

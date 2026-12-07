@@ -4820,6 +4820,7 @@ dependencies = [
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_widget",
  "mcrs_minecraft_client_world",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_command",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_container_gesture",
@@ -4865,7 +4866,6 @@ dependencies = [
  "mcrs_minecraft_model_file",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_network",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_player_holders",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol",
@@ -4972,6 +4972,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chat_client",
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
@@ -5035,12 +5036,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_collision_shape"
+version = "0.5.8"
+dependencies = [
+ "bitflags 2.10.0",
+ "glam",
+ "libm",
+ "mcrs_voxel",
+]
+
+[[package]]
 name = "mcrs_minecraft_collision_table"
 version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_registries",
@@ -5434,6 +5446,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_brain",
  "mcrs_minecraft_brain_stage",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
  "mcrs_minecraft_engine_entity_motion",
@@ -5739,6 +5752,7 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_damage",
@@ -6735,8 +6749,8 @@ version = "0.5.8"
 dependencies = [
  "bevy_ecs",
  "glam",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity_key",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_trig",
 ]
 
@@ -7174,6 +7188,7 @@ dependencies = [
  "criterion",
  "glam",
  "mcrs_minecraft_client_ticks",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_move_validate",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_physics_fixtures",
@@ -7309,6 +7324,7 @@ version = "0.5.8"
 dependencies = [
  "criterion",
  "glam",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_physics",
  "mcrs_minecraft_physics_fixtures",
  "mcrs_minecraft_random",
@@ -7326,6 +7342,7 @@ dependencies = [
  "criterion",
  "glam",
  "mcrs_minecraft_client_ticks",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_physics_fixtures",
@@ -7341,6 +7358,7 @@ version = "0.5.8"
 dependencies = [
  "glam",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_key",
  "mcrs_minecraft_physics",
@@ -7882,6 +7900,7 @@ dependencies = [
  "mcrs_minecraft_chat_server",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_client_jar",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument_vanilla",
@@ -8210,6 +8229,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_block_support",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_core",
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_item",
@@ -8222,7 +8242,6 @@ dependencies = [
  "mcrs_minecraft_item",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_nbt",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_pose",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_resource_id",
@@ -8431,6 +8450,7 @@ dependencies = [
  "bevy_tasks",
  "glam",
  "mcrs_engine_tile_delta",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_engine_entity_motion",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_item",
@@ -8485,6 +8505,7 @@ dependencies = [
  "glam",
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_attribute_key",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_engine_block",
  "mcrs_minecraft_engine_damage",
@@ -8501,7 +8522,6 @@ dependencies = [
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_game_rule_key",
  "mcrs_minecraft_network",
- "mcrs_minecraft_physics",
  "mcrs_minecraft_protocol",
  "mcrs_minecraft_protocol_game",
  "mcrs_minecraft_registries",
@@ -8519,6 +8539,7 @@ dependencies = [
  "glam",
  "libm",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",
  "mcrs_minecraft_damage",
  "mcrs_minecraft_dimension_key",

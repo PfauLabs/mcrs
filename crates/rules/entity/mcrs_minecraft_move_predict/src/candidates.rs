@@ -1,7 +1,7 @@
 use std::mem;
 
 use glam::DVec3;
-use mcrs_minecraft_physics::Aabb;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_physics::BlockAction;
 use mcrs_minecraft_physics::BlockOverlay;
 use mcrs_minecraft_physics::BodyView;

@@ -1,4 +1,4 @@
-use crate::CollisionTable;
+use mcrs_minecraft_collision_shape::CollisionTable;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tables {

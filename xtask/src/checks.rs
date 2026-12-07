@@ -30,7 +30,7 @@ const WASM32_PACKAGES: [&str; 13] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 28] = [
+const NO_STD_PACKAGES: [&str; 29] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
@@ -40,6 +40,7 @@ const NO_STD_PACKAGES: [&str; 28] = [
     "mcrs_minecraft_brain",
     "mcrs_minecraft_brain_stage",
     "mcrs_minecraft_client_widget",
+    "mcrs_minecraft_collision_shape",
     "mcrs_minecraft_container_click",
     "mcrs_minecraft_container_gesture",
     "mcrs_minecraft_attack_cooldown",
@@ -61,7 +62,7 @@ const NO_STD_PACKAGES: [&str; 28] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 184] = [
+const NO_BEVY_PACKAGES: [&str; 185] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -105,6 +106,7 @@ const NO_BEVY_PACKAGES: [&str; 184] = [
     "mcrs_minecraft_mob_fixtures",
     "mcrs_minecraft_mob_view",
     "mcrs_minecraft_client_ticks",
+    "mcrs_minecraft_collision_shape",
     "mcrs_minecraft_collision_table",
     "mcrs_minecraft_command",
     "mcrs_minecraft_command_argument",

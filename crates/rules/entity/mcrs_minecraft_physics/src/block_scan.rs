@@ -6,21 +6,21 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
-use crate::Aabb;
-use crate::BlockFlags;
-use crate::Collider;
 use crate::CollisionSection;
-use crate::CollisionTable;
 use crate::CollisionWorld;
 use crate::QueryEntity;
 use crate::QueryVariant;
 use crate::SectionLookup;
 use crate::SectionMasks;
-use crate::ShapeClass;
-use crate::ShapeId;
-use crate::StateCollision;
-use crate::tolerance::CLIP;
-use crate::tolerance::COLLISION;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::COLLISION;
+use mcrs_minecraft_collision_shape::Collider;
+use mcrs_minecraft_collision_shape::CollisionTable;
+use mcrs_minecraft_collision_shape::ShapeClass;
+use mcrs_minecraft_collision_shape::ShapeId;
+use mcrs_minecraft_collision_shape::StateCollision;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ShapeContext<'a> {
@@ -182,7 +182,7 @@ pub(crate) fn entity_shape(
             if above && !entity.shift {
                 Some(table.scaffolding_top())
             } else if bottom && feet > f64::from(at.y) - CLIP {
-                Some(table.scaffolding_bottom)
+                Some(table.scaffolding_bottom())
             } else {
                 None
             }
@@ -190,7 +190,7 @@ pub(crate) fn entity_shape(
         ShapeClass::PowderSnow if placement => None,
         ShapeClass::PowderSnow => {
             if entity.fall_distance > 2.5 {
-                Some(table.powder_snow_deep)
+                Some(table.powder_snow_deep())
             } else if entity.powder_snow_solid
                 || (entity.walks_on_powder_snow && above && !entity.shift)
             {

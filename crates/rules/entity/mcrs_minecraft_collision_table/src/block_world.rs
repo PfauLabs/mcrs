@@ -1,5 +1,5 @@
+use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_physics::CollisionSection;
-use mcrs_minecraft_physics::CollisionTable;
 use mcrs_minecraft_physics::CollisionWorld;
 use mcrs_minecraft_physics::SectionLookup;
 use mcrs_minecraft_physics::SectionMasks;

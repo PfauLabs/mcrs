@@ -1,7 +1,6 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::BlockFlags;
 use crate::Body;
 use crate::BodyView;
 use crate::CollisionWorld;
@@ -14,6 +13,7 @@ use crate::move_body::speed_factor;
 use crate::support::EFFECT_OFFSET;
 use crate::travel;
 use crate::travel::modifier;
+use mcrs_minecraft_collision_shape::BlockFlags;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observation {

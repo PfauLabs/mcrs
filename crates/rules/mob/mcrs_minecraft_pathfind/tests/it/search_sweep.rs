@@ -1,11 +1,11 @@
 use crate::dense_world::DenseWorld;
 use crate::fixture::SPECIAL;
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::{Aabb, PathType};
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobFlags, MobInputs, Path, PathSearch, PathStatus, SearchLimits,
     SearchRegion, SearchScratch,
 };
-use mcrs_minecraft_physics::{Aabb, PathType};
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;

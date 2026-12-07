@@ -1,5 +1,5 @@
 use crate::{PathTypeTableError, StateFlags};
-use mcrs_minecraft_physics::{CollisionTable, PathType};
+use mcrs_minecraft_collision_shape::{CollisionTable, PathType};
 use mcrs_voxel::BlockStateId;
 
 #[derive(Clone, Copy, Debug)]
@@ -42,7 +42,7 @@ impl PathTypeTable {
                 let state = collision.state(id);
                 let top = collision
                     .shape_without_context(state.class)
-                    .map_or(0.0, mcrs_minecraft_physics::Shape::top);
+                    .map_or(0.0, mcrs_minecraft_collision_shape::Shape::top);
                 PathState {
                     kind: state.path,
                     top,

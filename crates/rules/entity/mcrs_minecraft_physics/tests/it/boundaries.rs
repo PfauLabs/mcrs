@@ -1,8 +1,8 @@
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_physics::BlockOverlay;
 use mcrs_minecraft_physics::ColliderEnds;
 use mcrs_minecraft_physics::EntityCollider;

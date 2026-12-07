@@ -1,13 +1,13 @@
 use crate::fixture::{self, BLOCKS, SPECIAL, TABLES, TYPES};
 use crate::mob::mob;
 use glam::DVec3;
+use mcrs_minecraft_collision_shape::{Aabb, PathType};
 use mcrs_minecraft_pathfind::{
     GroundEvaluator, MalusTable, MobFlags, MobInputs, Node, PathTypeTable, SearchRegion,
     SearchScratch,
 };
 use mcrs_minecraft_physics::{
-    Aabb, CollisionSection, CollisionWorld, PathType, SectionLookup, SectionMasks, Tables,
-    WorldBorder,
+    CollisionSection, CollisionWorld, SectionLookup, SectionMasks, Tables, WorldBorder,
 };
 use mcrs_minecraft_physics_fixtures::{TestFixture, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};

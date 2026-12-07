@@ -1,6 +1,6 @@
 use glam::DVec3;
 
-use crate::BorderRegion;
+use mcrs_minecraft_collision_shape::BorderRegion;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WorldBorder {

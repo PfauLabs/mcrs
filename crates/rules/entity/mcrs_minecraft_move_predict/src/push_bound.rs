@@ -1,5 +1,5 @@
 use glam::DVec3;
-use mcrs_minecraft_physics::Aabb;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_physics::MIN_PUSH_DISTANCE;
 use mcrs_minecraft_physics::push_axis;
 

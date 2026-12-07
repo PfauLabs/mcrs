@@ -8,6 +8,7 @@ use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::frame_target::{FrameTarget, FrameTargetSystems};
 use mcrs_minecraft_client_world::local_motion::{LocalMotion, eye_height};
 use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_engine_item::{Selected, Slots, Stacks};
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
@@ -16,7 +17,6 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{ClientEntity, Living, Motion, SyncedData, dimensions};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_component::AttackRange;
-use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId};
 

@@ -4,9 +4,7 @@ use mcrs_minecraft_entity_key::EntityId;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 
-use crate::Aabb;
 use crate::BodyView;
-use crate::Collider;
 use crate::CollisionWorld;
 use crate::EntityCollider;
 use crate::QueryEntity;
@@ -14,7 +12,9 @@ use crate::QueryVariant;
 use crate::View;
 use crate::block_scan;
 use crate::block_scan::ShapeContext;
-use crate::tolerance::COLLISION;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::COLLISION;
+use mcrs_minecraft_collision_shape::Collider;
 
 pub fn query_colliders<W: CollisionWorld, B: BodyView>(
     view: View<'_, W, B>,

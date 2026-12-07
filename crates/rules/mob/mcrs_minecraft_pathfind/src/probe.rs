@@ -1,6 +1,7 @@
 use crate::{GroundEvaluator, MobFlags, NodeId};
 use glam::DVec3;
-use mcrs_minecraft_physics::{Aabb, CollisionWorld, PathType};
+use mcrs_minecraft_collision_shape::{Aabb, PathType};
+use mcrs_minecraft_physics::CollisionWorld;
 use mcrs_voxel::BlockPos;
 
 impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {

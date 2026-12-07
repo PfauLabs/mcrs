@@ -1,5 +1,5 @@
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_physics::Aabb;
 use mcrs_minecraft_physics::BodyView;
 use mcrs_minecraft_physics::EntityCollider;
 use mcrs_minecraft_physics::GridRow;

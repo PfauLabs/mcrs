@@ -5,10 +5,10 @@ use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
 use crate::CollisionSection;
-use crate::CollisionTable;
 use crate::CollisionWorld;
 use crate::SectionLookup;
-use crate::ShapeClass;
+use mcrs_minecraft_collision_shape::CollisionTable;
+use mcrs_minecraft_collision_shape::ShapeClass;
 
 #[must_use]
 pub fn sight_clear<W: CollisionWorld>(

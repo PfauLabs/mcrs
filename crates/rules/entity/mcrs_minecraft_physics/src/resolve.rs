@@ -2,10 +2,7 @@ use core::ops::ControlFlow;
 
 use glam::DVec3;
 
-use crate::Aabb;
 use crate::BodyView;
-use crate::Collider;
-use crate::CollisionTable;
 use crate::CollisionWorld;
 use crate::QueryEntity;
 use crate::QueryVariant;
@@ -15,7 +12,10 @@ use crate::block_scan;
 use crate::block_scan::ShapeContext;
 use crate::collide::collide;
 use crate::query;
-use crate::tolerance::CLIP;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::Collider;
+use mcrs_minecraft_collision_shape::CollisionTable;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Probe {

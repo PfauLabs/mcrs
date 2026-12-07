@@ -1,12 +1,9 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::Aabb;
-use crate::BlockFlags;
 use crate::Body;
 use crate::BodyView;
 use crate::ClippedAxes;
-use crate::CollisionTable;
 use crate::CollisionWorld;
 use crate::MoveFlags;
 use crate::MoveOutcome;
@@ -26,8 +23,11 @@ use crate::resolve;
 use crate::support;
 use crate::support::EFFECT_OFFSET;
 use crate::support::MOVEMENT_OFFSET;
-use crate::tolerance::CLIP;
-use crate::tolerance::COLLISION;
+use mcrs_minecraft_collision_shape::Aabb;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::CLIP;
+use mcrs_minecraft_collision_shape::COLLISION;
+use mcrs_minecraft_collision_shape::CollisionTable;
 
 const MINOR_ANGLE: f32 = 0.139_626_34;
 

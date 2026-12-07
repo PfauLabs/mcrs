@@ -1,6 +1,6 @@
-use mcrs_minecraft_physics::BlockFlags;
-use mcrs_minecraft_physics::BlockMotion;
-use mcrs_minecraft_physics::InsideEffect;
+use mcrs_minecraft_collision_shape::BlockFlags;
+use mcrs_minecraft_collision_shape::BlockMotion;
+use mcrs_minecraft_collision_shape::InsideEffect;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct NamedBlock {

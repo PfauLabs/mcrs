@@ -4,7 +4,8 @@ use crate::{
     StateFlags,
 };
 use glam::DVec3;
-use mcrs_minecraft_physics::{CollisionWorld, PathType, Tables};
+use mcrs_minecraft_collision_shape::PathType;
+use mcrs_minecraft_physics::{CollisionWorld, Tables};
 use mcrs_voxel::BlockPos;
 
 pub struct GroundEvaluator<'a, 'w, W: CollisionWorld + 'w> {

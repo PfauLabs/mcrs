@@ -1,6 +1,6 @@
 use bevy_ecs::component::Component;
+use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_entity_key::EntityId;
-use mcrs_minecraft_physics::Aabb;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct ItemCollector {
