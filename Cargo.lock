@@ -6937,6 +6937,7 @@ dependencies = [
 name = "mcrs_minecraft_item_stack"
 version = "0.5.8"
 dependencies = [
+ "criterion",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_fixtures",
