@@ -32,6 +32,7 @@ pub(crate) struct DimensionView<'w, 's> {
         'w,
         's,
         (
+            Entity,
             &'static ColumnIndex,
             &'static DimensionTypeConfig,
             &'static SectionIndex,
@@ -55,8 +56,12 @@ pub(crate) struct DimensionView<'w, 's> {
 }
 
 impl DimensionView<'_, '_> {
+    pub(crate) fn dimension(&self) -> Option<Entity> {
+        self.dimension.single().ok().map(|(entity, ..)| entity)
+    }
+
     fn column_entity(&self, x: i32, z: i32) -> Option<Entity> {
-        let (column_index, ..) = self.dimension.single().ok()?;
+        let (_, column_index, ..) = self.dimension.single().ok()?;
         let slot = column_index.get(&ColumnPos::new(
             x >> SectionPos::BITS,
             z >> SectionPos::BITS,
@@ -92,7 +97,7 @@ impl DimensionView<'_, '_> {
         if !self.loaded(x, z) {
             return Err(unloaded());
         }
-        let (_, config, _) = self.dimension.single().map_err(|_| unloaded())?;
+        let (_, _, config, _) = self.dimension.single().map_err(|_| unloaded())?;
         let height = i32::try_from(config.height).unwrap_or(i32::MAX);
         let inside = (config.min_y..config.min_y.saturating_add(height)).contains(&y)
             && (-MAX_XZ_BLOCKS..MAX_XZ_BLOCKS).contains(&x)

@@ -1,3 +1,4 @@
+use crate::dimension_view::DimensionView;
 use crate::{VanillaCommands, VanillaContext};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
@@ -19,7 +20,6 @@ use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
-use super::block_view::BlockView;
 use super::forced_columns::ForcedColumns;
 
 const COMMAND_SET: BlockUpdateFlags =
@@ -128,7 +128,7 @@ impl Region {
 
 #[derive(SystemParam)]
 pub(crate) struct FillWorld<'w, 's> {
-    view: BlockView<'w, 's>,
+    view: DimensionView<'w, 's>,
     rules: Option<Res<'w, GameRules>>,
     blocks: Option<Res<'w, Blocks>>,
     forced: Res<'w, ForcedColumns>,
@@ -162,13 +162,14 @@ pub(crate) fn run(
         Ok(BlockPos::new(x, y, z))
     };
     let (from, to) = (corner(command.from)?, corner(command.to)?);
-    let landing = |pos: BlockPos| !view.is_loaded(pos) && forced.contains(ColumnPos::from(pos));
+    let landing =
+        |pos: BlockPos| !view.loaded(pos.x, pos.z) && forced.contains(ColumnPos::from(pos));
     if landing(from) || landing(to) {
         run_next_tick(commands.reborrow(), &context, &label, &call.invocation);
         return Ok(0);
     }
-    view.readable(from)?;
-    view.readable(to)?;
+    view.readable([from.x, from.y, from.z])?;
+    view.readable([to.x, to.y, to.z])?;
     let region = Region::new(from, to);
     let limit = rules.as_deref().map_or_else(
         || GameRules::default().get(GameRule::MaxBlockModifications),
@@ -186,7 +187,7 @@ pub(crate) fn run(
         let Some(target) = region.target(call.branch, pos, state) else {
             continue;
         };
-        if view.block_state(pos) == Some(target) {
+        if view.block_state([pos.x, pos.y, pos.z]) == Some(target) {
             continue;
         }
         sets.write(BlockSetRequest {
