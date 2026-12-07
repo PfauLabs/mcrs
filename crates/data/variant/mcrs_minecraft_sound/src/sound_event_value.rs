@@ -1,7 +1,8 @@
 use core::hash::Hash;
 use core::hash::Hasher;
 
-use mcrs_minecraft_codec::lenient_float;
+use crate::sound_range::SoundRange;
+use mcrs_minecraft_codec::is_default;
 #[cfg(feature = "registry")]
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -17,17 +18,13 @@ pub type Sound<M> = Ref<M, SoundEvent, SoundEventValue>;
 #[derive(Clone, Debug, Serialize, Deserialize, Encode, Decode)]
 pub struct SoundEventValue {
     pub sound_id: ResourceLocationBuf,
-    #[serde(
-        default,
-        deserialize_with = "lenient_float",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub range: Option<f32>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub range: SoundRange,
 }
 
 impl SoundEventValue {
     fn range_key(&self) -> Option<u32> {
-        self.range.map(|range| {
+        self.range.0.map(|range| {
             if range.is_nan() {
                 f32::NAN.to_bits()
             } else {

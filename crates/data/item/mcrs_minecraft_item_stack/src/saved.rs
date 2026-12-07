@@ -102,7 +102,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use mcrs_minecraft_trim::TrimMaterial;
 use mcrs_minecraft_trim::TrimPattern;
 use mcrs_voxel::BlockPos;
@@ -806,7 +806,7 @@ impl<L: NameLookup> Reader<'_, L> {
                     .map(TagNumber::to_float);
                 Ok(SoundEventRef::Inline(SoundEventValue {
                     sound_id: sound_id.to_buf(),
-                    range,
+                    range: SoundRange(range),
                 }))
             }
             _ => Err(self.bad()),

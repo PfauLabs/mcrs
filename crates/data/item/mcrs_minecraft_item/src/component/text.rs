@@ -4,7 +4,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::component::book::size_limited;
-use crate::component::common::lenient;
+use crate::component::common::Lenient;
 use crate::component::enums::DyeColor;
 use mcrs_minecraft_wire::Bounded;
 
@@ -78,8 +78,8 @@ pub struct SignText<M: Refs = Resolved> {
 #[serde(deny_unknown_fields, bound = "Text<M::Nbt>: DeserializeOwned")]
 struct SignTextRepr<M: Refs> {
     messages: [Text<M::Nbt>; 4],
-    #[serde(default, deserialize_with = "lenient")]
-    filtered_messages: Option<[Text<M::Nbt>; 4]>,
+    #[serde(default)]
+    filtered_messages: Lenient<Option<[Text<M::Nbt>; 4]>>,
     #[serde(default = "black")]
     color: DyeColor,
     #[serde(default)]
@@ -96,7 +96,7 @@ impl<M: Refs> From<SignTextRepr<M>> for SignText<M> {
     fn from(repr: SignTextRepr<M>) -> Self {
         SignText::new(
             repr.messages,
-            repr.filtered_messages,
+            repr.filtered_messages.0,
             repr.color,
             repr.has_glowing_text,
         )

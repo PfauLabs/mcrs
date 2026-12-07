@@ -6,7 +6,7 @@ use crate::component::{
 use crate::harness::{Sample, entry, list_set, one_set, tag_set};
 use mcrs_minecraft_registries::{Ref, Resolved};
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_sound::{Sound, SoundEventValue};
+use mcrs_minecraft_sound::{Sound, SoundEventValue, SoundRange};
 use std::sync::Arc;
 
 impl Sample for BlocksAttacks {
@@ -64,7 +64,7 @@ impl Sample for BlocksAttacks {
                 block_sound: Some(item_break()),
                 disable_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
                     sound_id: rl!("mcrs:off").to_buf(),
-                    range: None,
+                    range: SoundRange(None),
                 }))),
             },
         ]
@@ -89,7 +89,7 @@ impl Sample for PiercingWeapon {
                 sound: Some(item_break()),
                 hit_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
                     sound_id: rl!("mcrs:hit").to_buf(),
-                    range: Some(4.0),
+                    range: SoundRange(Some(4.0)),
                 }))),
             },
         ]

@@ -24,7 +24,7 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use mcrs_minecraft_text::Text;
 
 const QUIET_NAN: u32 = 0x7fc0_0000;
@@ -56,7 +56,7 @@ fn sound(range: f32) -> SoundEventValue {
     let sound_id = ResourceLocationBuf::read("test:ping").expect("a valid identifier");
     SoundEventValue {
         sound_id,
-        range: Some(range),
+        range: SoundRange(Some(range)),
     }
 }
 

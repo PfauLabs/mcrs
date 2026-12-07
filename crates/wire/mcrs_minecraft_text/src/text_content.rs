@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::fmt;
 use std::marker::PhantomData;
 
-use mcrs_minecraft_codec::lenient;
+use mcrs_minecraft_codec::Lenient;
 use mcrs_minecraft_nbt::from_tag;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -65,8 +65,8 @@ struct TextRepr {
 #[serde(bound = "T: DeserializeOwned + From<String>")]
 struct TranslateRepr<T> {
     translate: String,
-    #[serde(default, deserialize_with = "lenient")]
-    fallback: Option<String>,
+    #[serde(default)]
+    fallback: Lenient<Option<String>>,
     #[serde(default)]
     with: Vec<TranslateArg<T>>,
 }
@@ -93,12 +93,12 @@ struct SelectorRepr<T> {
 #[serde(bound = "T: DeserializeOwned + From<String>")]
 struct NbtRepr<T> {
     nbt: String,
-    #[serde(default, deserialize_with = "lenient")]
-    interpret: bool,
-    #[serde(default, deserialize_with = "lenient")]
-    plain: bool,
-    #[serde(default, deserialize_with = "lenient")]
-    separator: Option<T>,
+    #[serde(default)]
+    interpret: Lenient<bool>,
+    #[serde(default)]
+    plain: Lenient<bool>,
+    #[serde(default)]
+    separator: Lenient<Option<T>>,
     #[serde(flatten)]
     source: DataSource,
 }
@@ -138,7 +138,7 @@ impl<T: DeserializeOwned + From<String>> TextContent<T> {
                 } = from_tag(tag()).map_err(E::custom)?;
                 TextContent::Translate {
                     translate: translate.into(),
-                    fallback: fallback.map(Cow::Owned),
+                    fallback: fallback.0.map(Cow::Owned),
                     with,
                 }
             }
@@ -165,9 +165,9 @@ impl<T: DeserializeOwned + From<String>> TextContent<T> {
             "nbt" => {
                 let NbtRepr::<T> {
                     nbt,
-                    interpret,
-                    plain,
-                    separator,
+                    interpret: Lenient(interpret),
+                    plain: Lenient(plain),
+                    separator: Lenient(separator),
                     source,
                 } = from_tag(tag()).map_err(E::custom)?;
                 if interpret && plain {

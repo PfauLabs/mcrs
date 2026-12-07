@@ -59,7 +59,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_snbt::parse_tag;
 use mcrs_minecraft_snbt::write_compound;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use serde::Deserialize;
@@ -302,7 +302,7 @@ fn an_equippable_takes_its_defaults_and_keeps_an_empty_entity_list_apart_from_no
     let mut snip = Equippable::new(EquippableSlot::Feet);
     snip.shearing_sound = Some(SoundEventRef::Inline(SoundEventValue {
         sound_id: ResourceLocationBuf::read("mcrs:snip").expect("an identifier"),
-        range: None,
+        range: SoundRange(None),
     }));
     let cases = [
         (

@@ -458,7 +458,7 @@ impl<L: NameLookup> Writer<'_, L> {
             SoundEventRef::Inline(inline) => {
                 put_var_int(output, WIRE_INLINE_VALUE);
                 self.identifier(inline.sound_id.as_location(), output)?;
-                self.optional(inline.range, output, |_, range, output| {
+                self.optional(inline.range.0, output, |_, range, output| {
                     output.extend_from_slice(&range.to_be_bytes());
                     Ok(())
                 })

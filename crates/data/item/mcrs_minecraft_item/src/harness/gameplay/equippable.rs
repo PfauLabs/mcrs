@@ -3,7 +3,7 @@ use crate::harness::{Sample, entry, list_set, one_set, tag_set};
 use mcrs_minecraft_nbt::{BYTE_ID, COMPOUND_ID, FLOAT_ID, STRING_ID};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use std::sync::Arc;
 
 impl Sample for Equippable {
@@ -19,7 +19,7 @@ impl Sample for Equippable {
             tags.push(("can_be_sheared", BYTE_ID));
         }
         match &self.shearing_sound {
-            Some(Ref::Inline(event)) if event.range.is_some() => tags.extend([
+            Some(Ref::Inline(event)) if event.range.0.is_some() => tags.extend([
                 ("shearing_sound", COMPOUND_ID),
                 ("shearing_sound.sound_id", STRING_ID),
                 ("shearing_sound.range", FLOAT_ID),
@@ -47,7 +47,7 @@ impl Sample for Equippable {
                 can_be_sheared: true,
                 shearing_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
                     sound_id: rl!("mcrs:snip").to_buf(),
-                    range: Some(3.5),
+                    range: SoundRange(Some(3.5)),
                 }))),
             },
             Equippable {
@@ -57,7 +57,7 @@ impl Sample for Equippable {
             Equippable {
                 equip_sound: Some(Ref::Inline(Arc::new(SoundEventValue {
                     sound_id: rl!("mcrs:equip").to_buf(),
-                    range: None,
+                    range: SoundRange(None),
                 }))),
                 allowed_entities: Some(one_set("pig")),
                 ..Equippable::new(EquipmentSlot::Body)

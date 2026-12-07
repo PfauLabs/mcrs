@@ -99,7 +99,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_trim::TrimMaterial;
 use mcrs_minecraft_trim::TrimPattern;
@@ -641,7 +641,10 @@ impl<L: NameLookup> Reader<'_, L> {
             let range = self.optional(input, |reader, input| {
                 Ok(f32::from_be_bytes(reader.bytes(input)?))
             })?;
-            return Ok(SoundEventRef::Inline(SoundEventValue { sound_id, range }));
+            return Ok(SoundEventRef::Inline(SoundEventValue {
+                sound_id,
+                range: SoundRange(range),
+            }));
         };
         Ok(SoundEventRef::Reference(SoundEventId(id)))
     }

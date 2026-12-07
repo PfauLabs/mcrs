@@ -5,7 +5,7 @@ use crate::harness::{Sample, entry};
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use std::sync::Arc;
 
 impl Sample for Instrument {
@@ -40,7 +40,7 @@ impl Sample for Instrument {
             Instrument(Ref::Inline(Arc::new(InstrumentValue {
                 sound_event: Ref::Inline(Arc::new(SoundEventValue {
                     sound_id: rl!("mcrs:toot").to_buf(),
-                    range: Some(16.0),
+                    range: SoundRange(Some(16.0)),
                 })),
                 use_duration: 0.0,
                 range: 1.5,

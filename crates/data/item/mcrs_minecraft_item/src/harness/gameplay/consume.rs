@@ -4,7 +4,7 @@ use crate::component::{Consumable, ConsumeEffect, DeathProtection, is_consume_se
 use crate::harness::{Sample, entry, list_set, one_set};
 use mcrs_minecraft_registries::Ref;
 use mcrs_minecraft_resource::rl;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use std::sync::Arc;
 
 impl Sample for Consumable {
@@ -34,7 +34,7 @@ impl Sample for Consumable {
                 animation: ItemUseAnimation::Drink,
                 sound: Some(Ref::Inline(Arc::new(SoundEventValue {
                     sound_id: rl!("mcrs:sip").to_buf(),
-                    range: Some(8.0),
+                    range: SoundRange(Some(8.0)),
                 }))),
                 has_consume_particles: false,
                 on_consume_effects: every_consume_effect(),
@@ -107,7 +107,7 @@ fn slowness_effect() -> MobEffectInstance {
 fn ding_sound() -> SoundEventValue {
     SoundEventValue {
         sound_id: rl!("mcrs:ding").to_buf(),
-        range: None,
+        range: SoundRange(None),
     }
 }
 

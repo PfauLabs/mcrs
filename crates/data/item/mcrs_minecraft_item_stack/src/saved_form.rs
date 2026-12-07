@@ -492,7 +492,7 @@ impl<L: NameLookup> Walk<'_, L> {
         match sound {
             SoundEventRef::Reference(id) => self.entry(sink, NameTable::SoundEvent, id.0),
             SoundEventRef::Inline(inline) => {
-                let range = inline.range.map(|range| sink.leaf(Leaf::Float(range)));
+                let range = inline.range.0.map(|range| sink.leaf(Leaf::Float(range)));
                 Ok(sink.fields([
                     Field::new(
                         "sound_id",

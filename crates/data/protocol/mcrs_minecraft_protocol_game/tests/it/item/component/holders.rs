@@ -1,6 +1,6 @@
 use crate::item::harness::{WireCodec, decode_component};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_sound::SoundEventValue;
+use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
@@ -125,7 +125,7 @@ fn reference_only_kinds_still_carry_the_entry_inline_on_the_wire() {
         JukeboxPlayable(WireRef(Ref::Inline(Arc::new(JukeboxSong {
             sound_event: Ref::Inline(Arc::new(SoundEventValue {
                 sound_id: rl!("mcrs:song").to_buf(),
-                range: None,
+                range: SoundRange(None),
             })),
             description: Text::translate("song.mcrs", Vec::new()),
             length_in_seconds: 1.0,
@@ -236,12 +236,12 @@ fn lenient_range_reads_any_nbt_number_and_no_json_non_number() {
         .push(("sound_id".into(), NbtTag::String("mcrs:custom".into())));
     compound.child_tags.push(("range".into(), NbtTag::Byte(1)));
     let event: SoundEventValue = mcrs_minecraft_nbt::from_tag(NbtTag::Compound(compound)).unwrap();
-    assert_eq!(event.range, Some(1.0));
+    assert_eq!(event.range, SoundRange(Some(1.0)));
     for input in [
         r#"{"sound_id":"mcrs:custom","range":false}"#,
         r#"{"sound_id":"mcrs:custom","range":{"deep":[1,[2]]}}"#,
     ] {
         let event: SoundEventValue = serde_json::from_str(input).unwrap();
-        assert_eq!(event.range, None, "{input}");
+        assert_eq!(event.range, SoundRange(None), "{input}");
     }
 }
