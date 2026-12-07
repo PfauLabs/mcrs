@@ -1,0 +1,524 @@
+# RFD 27: Cut the physics kernel into eight crates
+
+- Authors: andreypfau
+- State: prediscussion
+- Labels: crate, physics
+
+This RFD gives the design that closes the `wide-directory` finding of `mcrs_minecraft_physics`.
+It is step 6 of section "The order" of RFD 26. The crate becomes eight crates and one fixtures
+crate. Each new crate has at most 15 entries, a real witness for each pair, and no finding of
+`shallow-module`. No lint exception is necessary. Read this RFD before you split the crate, move
+one of its files, or add a file to one of the new crates.
+
+The state is prediscussion, because four questions are open. Section "Open questions" lists
+them. Names in this RFD drop the prefix `mcrs_minecraft_`.
+
+## Problem
+
+`physics` has 79 files in `src/`. The lint counts 75 entries, because a feature gates four
+modules. The limit of RFD 14 is 15. The baseline `.deslop-please.allow` holds the line of this
+crate.
+
+RFD 26 gives the direction: five parts, with witnesses that exist today. Three facts make the
+direction incomplete.
+
+- 70 files stay after the placement of step 1. Five crates hold at most 70 files only when each
+  crate is full. Thus the cut needs six crates or more.
+- A crate that holds only the state types shows more functions than it hides. The lint
+  `shallow-module` reports it.
+- A cut between two kernels makes each crate-private item that crosses the cut public. A public
+  item of layer 4 is a commitment to users.
+
+Thus the cut table needs three checks together: the count, the witness for each pair, and the
+result of `shallow-module` for each part.
+
+## What is known
+
+The author read the facts on the branch `deslop` at commit `155b6557f`. Each `cargo` command ran
+with `CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` in the environment.
+
+### The counts
+
+| Fact | Value | Command |
+|---|---|---|
+| Files in `src/` | 79 | `ls crates/rules/entity/mcrs_minecraft_physics/src \| wc -l` |
+| Entries by the lint | 75 | `deslop-please mcrs_minecraft_physics --lang rust --json` |
+| Modules behind the feature `testing` | 4 | `grep -n -A1 'cfg(feature' src/lib.rs` |
+| Crates with a normal dependency | 22 | `grep -rl '^mcrs_minecraft_physics\b' --include=Cargo.toml crates` |
+| Functions that the lint counts | 226 | the scratch copy of the lint, see "The method of the lint counts" |
+| Functions that the crate shows today | 51 | the same |
+
+The four gated modules are `movement_speeds`, `recorded_ticks`, `test_fixture` and `test_world`.
+The file `body_view.rs` also holds the gated type `ListedBodies`.
+
+### The users
+
+The author read the `use` lines of each `src/` outside test code. Then the author added the
+crates above each user, from `cargo metadata` with normal dependencies only. Six crates decide
+the witnesses.
+
+| Crate | Items of `physics` in its `src/` | Other users of `physics` in its tree |
+|---|---|---|
+| `item_entity` | `Aabb` | none |
+| `collision_table` | the shapes, the block tables, `CollisionWorld`, `SectionMasks`, `WorldBorder` | none |
+| `pathfind` | the items above, and `intersects`, `QueryEntity`, `EntityCollider`, `NoBodies`, `Tables`, `View` | none |
+| `engine_player` | `PlayerState`, `Teleport`, `Relative`, `apply_teleport`, `Orientation`, `CORPSE_REMOVAL_TICKS` | none |
+| `engine_entity_motion` | `tick_entity`, `EntityState`, `BodyGrid`, `TileBodies`, `push_entity` and their types; no item of the player tick | none |
+| `client_world` | `tick_player`, `PlayerInput`, `PlayerState`, `Teleport`; no item of the body grid and no push | `collision_table` |
+
+`falling_block` names only `block_at`. `move_predict` names the player tick, `push_axis` and
+`MIN_PUSH_DISTANCE`.
+
+### Three items have no production caller
+
+`server_part` with `server_jump`, `ColliderEnds`, and `limit_piston` with `PistonSums` have
+callers only in `tests/it`. `docs/physics-architecture.md` plans a caller for each of them:
+section 8.6 for the server part of a player, section 3.5 for `ColliderEnds`. The specification
+`docs/spec/entity-physics.md` gives the rule of each. Thus they are not speculative code, and
+this RFD keeps them.
+
+### The edges that fix the order of the parts
+
+- `collider.rs` uses the cell grid, the grid lines and two private functions of `shape.rs`. It
+  also reads `CollisionTable`. Thus a cut between the shapes and the table makes seven private
+  items of the shapes public.
+- `body_view.rs` names `GridRow`. `query.rs` and `resolve.rs` name `BodyView`. Thus the grid row
+  types are below the queries.
+- `push.rs` reads two buffers of `Scratch`. `grid_row_of.rs` reads `EntityState`. Thus the body
+  grid is above the queries and above the entity state.
+- `motion_row.rs` and `stuck_ignore.rs` name `InsideEffect`, which `collision_table.rs` holds in
+  each state. Thus the state types depend on the crate of the table.
+- `server_part.rs` calls `push_entity`, two private functions of `tick_player.rs`, and three
+  private items of the entity tick. It is the only file that names both the push and the player
+  tick.
+
+### The method of the lint counts
+
+The JSON of `deslop-please` holds counts only for a crate with a finding. Thus the author used a
+scratch copy of `deslop-please` 0.2.0 that prints the counts of each module that
+`src/lint/shallow.rs` judges. RFD 23 used the same method. The copy reports
+`mcrs_minecraft_gui_primitives` with 23 shown functions, 14 hidden functions and 15 things. The
+JSON of the installed lint gives the same numbers.
+
+The lint judges a crate and a module with child modules by one rule. Thus the author put the
+files of each part in one module directory of a scratch tree, and changed only the paths. The
+scratch tree is not in a commit. The lint then reports each part as it reports a crate. The
+numbers are exact for the code of today. They are an estimate for the new crates, for two
+reasons. An accessor that a cut adds is a wrapper, and the lint does not count a wrapper. The
+run with the feature `testing` gave the same numbers for each part, so the lint did not count
+the calls of the fixture modules. In a fixtures crate, such a call can count as shown.
+
+A crate is shallow when three conditions are true together: it shows more than 7 functions, one
+of its lists is longer than 7, and it hides no more functions than it shows.
+
+### Placement
+
+Step 1 of RFD 26 comes first. Determination 9 of RFD 14 moves four types.
+
+| File | Lines | Moves into | Reason |
+|---|---|---|---|
+| `keys.rs` | 11 | `tick_player.rs` | Only `tick_player.rs` takes `Keys` as a parameter. |
+| `player_facts.rs` | 26 | `tick_player.rs` | Only `tick_player.rs` takes `PlayerFacts` as a parameter. |
+| `tick_outcome.rs` | 6 | `tick_entity.rs` | Only `tick_entity.rs` returns `TickOutcome`. |
+| `sourced_collider.rs` | 18 | `query.rs` | Only `query.rs` writes `SourcedCollider` into a result. |
+
+These files stay.
+
+| File | Reason |
+|---|---|
+| `tables.rs` | `view.rs` holds `Tables` in a field only (determination 17). `Tables` has an `impl` block (determination 21). |
+| `sprint_speed.rs` | `player_state.rs` holds `SprintSpeed` in a field only. The type has a `Default` that a person wrote. |
+| `tile_bodies.rs` | `body_grid.rs` holds `TileBodies` in a field only. The type has an `impl` block. |
+| `collide.rs`, `open_air.rs`, `select_pose.rs` | The function is `pub` in `lib.rs`. It is the primary item of its file (determination 22). |
+| `push_out.rs` | The function has one calling file, but the file holds a procedure with two private types. See open question 2. |
+| `edge_back_off.rs` | The same case. See open question 2. |
+
+Determination 19 moves the four gated modules and `ListedBodies` out of `src/`. Eight crates name
+the feature `testing` in a dev-dependency, and `engine_physics` passes it on from its own feature
+`testing`. `docs/crates.md` names no fixtures crate for physics. Thus the fixtures need a new
+crate.
+
+After step 1 the crate has 70 files and `lib.rs`.
+
+## Determination
+
+None. The maintainer has not decided. Section "Proposal" is the proposal of the author.
+
+## Proposal
+
+### The crates
+
+Each crate is a rules crate of layer 4 without Bevy. The author proposes the new sub-group
+directory `crates/rules/physics/` for the eight crates (open question 4). The numbers of the lint
+come from the method above.
+
+| Crate | Entries | Shown | Hidden | Longest list | Lint |
+|---|---|---|---|---|---|
+| `collision_shape` | 15 | 26 | 40 | `Aabb`, 9 | passes: it hides more than it shows |
+| `collision_world` | 9 | 10 | 19 | 12 things | passes: it hides more than it shows |
+| `collision_query` | 13 | 8 | 10 | 12 things | passes: it hides more than it shows |
+| `motion_state` | 10 | 11 | 3 | 7 things; `MotionRow`, 5 | passes: no list is longer than 7 |
+| `player_motion_state` | 4 | 4 | 1 | 3 things | passes: it shows at most 7 functions |
+| `entity_tick` | 15 | 14 | 30 | 19 things | passes: it hides more than it shows |
+| `body_grid` | 6 | 7 | 15 | 6 things | passes: it shows at most 7 functions |
+| `player_tick` | 5 | 5 | 21 | 8 things | passes: it shows at most 7 functions |
+
+The entries include `lib.rs`. The counts of `body_grid`, `entity_tick` and `player_tick` assume
+that `server_part.rs` is in none of them (open question 1).
+
+**`mcrs_minecraft_collision_shape`.** Boxes, voxel shapes, colliders and the collision table of
+the block states.
+
+- Files: `aabb`, `axis`, `tolerance`, `cell_grid`, `grid_lines`, `shape`, `collider`,
+  `collision_table`, `collision_table_builder`, `inside_shape`, `inside_effect`, `block_flags`,
+  `block_motion`, `path_type`.
+- Public items: `Aabb`, `Axis`, `Shape`, `Collider`, `BorderRegion`, `CollisionTable`,
+  `ShapeClass`, `ShapeId`, `StateCollision`, `CollisionTableBuilder`, `ContextShape`, `StateSpec`,
+  `InsideShape`, `InsideBoxes`, `BoxRange`, `InsideEffect`, `BlockFlags`, `BlockMotion`, `PathType`.
+- Dependencies: `glam`, `bitflags`, `mcrs_voxel`.
+- Witness: `item_entity` builds with this crate and with no other part.
+
+**`mcrs_minecraft_collision_world`.** How a kernel reads the blocks of a world, and the queries
+that read only blocks.
+
+- Files: `collision_world`, `section_masks`, `world_border`, `block_overlay`, `block_scan`,
+  `query_entity`, `support`, `sight_ray`.
+- Public items: `CollisionWorld`, `CollisionSection`, `SectionLookup`, `SectionMasks`,
+  `WorldBorder`, `BlockOverlay`, `OverlaySection`, `QueryEntity`, `QueryVariant`, `block_at`,
+  `floor_block`, `offset_block`, `EFFECT_OFFSET`, `MOVEMENT_OFFSET`, `SUPPORT_OFFSET`,
+  `sight_clear`.
+- Dependencies: `collision_shape`, `glam`, `rustc-hash`, `mcrs_voxel`, `entity_key`.
+- Witness: `collision_table` builds with this crate and without `collision_query`.
+
+**`mcrs_minecraft_collision_query`.** How a kernel reads the bodies of a world, and the queries
+and the move resolution over blocks and bodies.
+
+- Files: `body_view`, `grid_row`, `grid_flags`, `push_targets`, `team_slot`, `scratch`, `tables`,
+  `view`, `query`, `collide`, `resolve`, `edge_back_off`.
+- Public items: `BodyView`, `NoBodies`, `EntityCollider`, `GridRow`, `GridFlags`, `PushTargets`,
+  `TeamSlot`, `CollisionRule`, `Scratch`, `Tables`, `View`, `query_colliders`, `intersects`,
+  `SourcedCollider`, `ColliderSource`, `collide`, `resolve`, `Probe`, `Resolved`, `StepUp`.
+- Dependencies: `collision_shape`, `collision_world`, `glam`, `bitflags`, `mcrs_voxel`,
+  `entity_key`.
+- Witness: `pathfind` builds with this crate and without each crate above it.
+- `BodyView` and its one empty host `NoBodies` stay in one crate, as `AGENTS.md` says.
+
+**`mcrs_minecraft_motion_state`.** The motion values of an entity that a host stores.
+
+- Files: `body`, `move_flags`, `category`, `living`, `motion_attributes`, `motion_effects`,
+  `motion_row`, `orientation`, `stuck_ignore`.
+- Public items: `Body`, `MoveFlags`, `Category`, `Living`, `MoveInput`, `Steering`, `Travel`,
+  `CORPSE_REMOVAL_TICKS`, `MotionAttributes`, `MotionEffects`, `MotionRow`, `Orientation`,
+  `StuckIgnore`.
+- Dependencies: `collision_shape` (for `InsideEffect`), `glam`, `mcrs_voxel`, `pose`.
+- Witness: `engine_player` builds with this crate and without `entity_tick`.
+
+**`mcrs_minecraft_player_motion_state`.** The motion state of a player and the teleport rule.
+
+- Files: `player_state`, `sprint_speed`, `teleport`.
+- Public items: `PlayerState`, `ItemUse`, `SprintSpeed`, `Teleport`, `Relative`, `apply_teleport`.
+- Dependencies: `motion_state`, `collision_world` (for `QueryEntity`), `glam`, `bitflags`,
+  `entity_key`, `pose`, `trig`.
+- Witness: `engine_entity_motion` builds with `motion_state` and without this crate.
+  `engine_player` builds with this crate and without `player_tick`.
+- Determination 24 of RFD 14 allows this small crate: five crates share it, and it holds one
+  model.
+
+**`mcrs_minecraft_entity_tick`.** The move procedure, the travel step, the block effects and the
+tick of an entity that is not a player.
+
+- Files: `move_body`, `move_outcome`, `mover`, `mover_kind`, `side`, `piston_limit`,
+  `block_action`, `block_effects`, `travel`, `open_air`, `tick_entity`, `rest`, `entity_state`,
+  `move_path`.
+- Public items: `move_body`, `MoveOutcome`, `ClippedAxes`, `Mover`, `Physics`, `MoverKind`, `Side`,
+  `limit_piston`, `PistonSums`, `BlockAction`, `in_open_air`, `tick_entity`, `TickOutcome`, `Rest`,
+  `same_bits`, `EntityState`, `MovePath`.
+- Dependencies: `collision_shape`, `collision_world`, `collision_query`, `motion_state`, `glam`,
+  `mcrs_voxel`, `entity_key`, `pose`, `trig`.
+- Witness: `engine_entity_motion` builds with this crate and without `player_tick`.
+  `client_world` builds with this crate and without `body_grid`.
+
+**`mcrs_minecraft_body_grid`.** The grid of the bodies of a dimension and the push between
+entities.
+
+- Files: `tile_bodies`, `body_grid`, `collider_ends`, `push`, `grid_row_of`.
+- Public items: `BodyGrid`, `TileBodies`, `ColliderEnds`, `grid_row`, `push_entity`,
+  `push_vector`, `push_axis`, `pushes`, `PushRules`, `PushOutcome`, `CROWD_DAMAGE`,
+  `MIN_PUSH_DISTANCE`.
+- Dependencies: `collision_shape`, `collision_world`, `collision_query`, `motion_state`,
+  `entity_tick`, `glam`, `rustc-hash`, `entity_key`. The feature `bevy` adds `bevy_ecs` for the
+  derive of `BodyGrid`.
+- Witness: `engine_entity_motion` builds with this crate and without `player_tick`.
+
+**`mcrs_minecraft_player_tick`.** The tick of a player, the pose selection and the observed
+velocity.
+
+- Files: `tick_player`, `push_out`, `select_pose`, `observed_velocity`.
+- Public items: `tick_player`, `PlayerInput`, `Keys`, `PlayerFacts`, `select_pose`, `PoseInputs`,
+  `observed_velocity`, `Observation`, `VelocityCandidates`.
+- Dependencies: each crate above except `body_grid`, and `glam`, `mcrs_voxel`, `entity_key`,
+  `pose`, `trig`.
+- Witness: `client_world` and `move_predict` are its users. `client_world` builds with this crate
+  and without `body_grid`.
+
+**`mcrs_minecraft_physics_fixtures`.** The test world, the test blocks, the kernel fixture, the
+listed bodies and the state of a recorded player tick.
+
+- Files: `test_world`, `test_fixture`, `recorded_ticks`, `movement_speeds`, and the new file
+  `listed_bodies` for the type that leaves `body_view.rs`. Six entries.
+- Dependencies: the crates above that its types name, and `entity`, `attribute_key`, `resource`.
+  These three leave the manifest of the kernel.
+- It is a fixtures crate, not a production crate. It goes to `tools/`, as `AGENTS.md` says and as
+  determination 1 of RFD 17 did for `mob_fixtures`. `tools/` has 11 Rust crates today. A scratch
+  directory with one Rust file under `tools/` gave no finding of `wide-directory`.
+- The feature `testing` of `physics` ends. Each of the eight dev-dependencies names this crate.
+  The feature `testing` of `engine_physics` names it as an optional dependency.
+
+### The edges
+
+Each line gives one crate and the parts that it depends on.
+
+| Crate | Depends on |
+|---|---|
+| `collision_shape` | no part |
+| `collision_world` | `collision_shape` |
+| `collision_query` | `collision_shape`, `collision_world` |
+| `motion_state` | `collision_shape` |
+| `player_motion_state` | `motion_state`, `collision_world` |
+| `entity_tick` | `collision_shape`, `collision_world`, `collision_query`, `motion_state` |
+| `body_grid` | `entity_tick` and each part that `entity_tick` depends on |
+| `player_tick` | `entity_tick`, `player_motion_state` and each part that they depend on |
+
+`body_grid` and `player_tick` have no edge between them.
+
+### The witness for each pair
+
+Determination 15 of RFD 14 asks for a witness for each of the 28 pairs. Each witness is a
+production crate. The first column is the crate that it builds with. Its tree does not hold the
+crates of the second column.
+
+| Witness | Builds with | Builds without |
+|---|---|---|
+| `item_entity` | `collision_shape` | each other part (7 pairs) |
+| `collision_table` | `collision_world` | `collision_query`, `motion_state`, `player_motion_state`, `entity_tick`, `body_grid`, `player_tick` (6 pairs) |
+| `pathfind` | `collision_query` | `motion_state`, `player_motion_state`, `entity_tick`, `body_grid`, `player_tick` (5 pairs) |
+| `engine_player` | `motion_state` | `entity_tick`, `body_grid`, `player_tick` (3 pairs) |
+| `engine_entity_motion` | `motion_state` | `player_motion_state` (1 pair) |
+| `engine_player` | `player_motion_state` | `entity_tick`, `body_grid`, `player_tick` (3 pairs) |
+| `client_world` | `entity_tick` | `body_grid` (1 pair) |
+| `engine_entity_motion` | `entity_tick` | `player_tick` (1 pair) |
+| `engine_entity_motion` | `body_grid` | `player_tick` (1 pair) |
+
+The check before the cut is the item list of section "The users". The check after the cut is
+`cargo tree -i <crate> -e normal --prefix none | cut -d' ' -f1 | sort -u` for each part. The
+witness is in the list of the first crate and not in the list of the second crate.
+
+Three pairs have one witness family only.
+
+- `collision_shape` against `collision_world`: only `item_entity`.
+- `entity_tick` against `body_grid`: only `client_world` and the two client crates above it.
+- `collision_query` against `entity_tick`: only `pathfind`, which no crate uses yet.
+
+No profile of RFD 26 is necessary. Thus this RFD adds no row to the profile check.
+
+### The items that become public
+
+A cut makes a crate-private item public when a file of an upper crate uses it. This is the cost
+of the design.
+
+| Crate | Items | Upper crates that use them |
+|---|---|---|
+| `collision_shape` | the constants `COLLISION`, `CLIP`, `SUPPORT_DEPTH`; `Shape::any_box`; accessors for the shape ids `scaffolding_bottom`, `powder_snow_deep` and the box range `powder_snow_deep_inside` of `CollisionTable` | each crate above |
+| `collision_world` | `ShapeContext` with 3 fields, `scan`, `any_section`, `entity_shape`, `state_at`, `find_support`, `Support` with 2 fields | `collision_query`, `entity_tick`, `player_tick` |
+| `collision_query` | the fields `entities`, `neighbours` and `ranked` of `Scratch`; `entity_colliders`; `back_off` and `Edge` with 5 fields | `entity_tick`, `body_grid`, `player_tick` |
+| `player_motion_state` | `PlayerState::query_entity` | `player_tick` |
+| `entity_tick` | `block_effects::apply`, `EffectContext` with 8 fields, `travel`, `TravelInput` with 11 fields, `Climb`, `climbable`, `effective_gravity`, `ground_friction`, `modifier`, `speed_factor`, `offset_block` of `move_body.rs`, `jump`, `applied_dy` | `player_tick` |
+
+The cut between `entity_tick` and `player_tick` has the highest cost: 10 functions and 3 types.
+RFD 26 names this cut, and two production crates are its witnesses. The fields `colliders`,
+`step_colliders`, `lines` and `candidates` of `Scratch` stay private. No type property moves to a
+user crate. No free function replaces a method.
+
+`entity_tick` has two functions with the name `offset_block` in its tree: the public one of
+`support.rs` and the private one of `move_body.rs`. The pull request of `entity_tick` gives the
+second one a name of its own.
+
+### The standard library
+
+`AGENTS.md` says that a new library crate starts as `#![no_std]` unless a dependency forbids it.
+
+- Six crates call `sqrt`, `floor`, `ceil` or `round` of `std`, and they use `glam` with the
+  feature `std`. `collision_table_builder.rs` uses `std::collections::HashMap`.
+- `motion_state` calls no float method of `std`, but it depends on `collision_shape`.
+- `player_motion_state` depends on `trig`, which is not `#![no_std]`.
+
+Thus each of the eight crates starts with `std`. See open question 3.
+
+### The tests and the benches
+
+Each module of `tests/it` moves to the crate of the items that it tests. No case is deleted.
+
+| Module | Moves to |
+|---|---|
+| `kernel` | `collision_query` |
+| `sight_ray` | `collision_world` |
+| `invariants`, `entity` | `entity_tick` |
+| `push`, `boundaries` | `body_grid` |
+| `player`, `recorded_player`, `select_pose`, and `tests/fixtures/player` | `player_tick` |
+| the cases of `server_part` in `player` | the crate of open question 1 |
+| `benches/kernel.rs` | `player_tick`, with `body_grid` as a dev-dependency |
+
+### What a user gets
+
+- A crate that needs a box takes `collision_shape` and three dependencies.
+- A host that builds the collision table takes two crates and no tick.
+- A path search takes the queries and no state of an entity.
+- A server crate that stores the state of a player takes no tick.
+- A client takes the player tick without the body grid and the push.
+- A foreign host for the movement checks links the crates that `move_predict` names, and
+  implements `CollisionWorld` and `BodyView` as before.
+
+### The texts that change
+
+The author searched each file that is not a Rust file for the name `mcrs_minecraft_physics`.
+
+- `AGENTS.md`: the example of `BodyView` and `NoBodies` names the crate `collision_query`.
+- `.agents/rules/simulation.md`: the path of `physics` becomes the paths of the new crates.
+- `docs/crates.md`: the eight crates and the fixtures crate replace the line of `physics`.
+- `docs/physics-architecture.md`, section 8.7 and two more lines: the table of crates.
+- `docs/damage.md`, `docs/pose.md`, `docs/spec/attributes.md`, `docs/spec/movement-checks.md`,
+  `docs/spec/pathfinding.md`: each names the crate of one item.
+- `docs-site`: `concepts/world-and-entities.mdx`, `crates/overview.mdx` in English and in
+  Russian, and `reference/glossary.mdx`.
+- `tools/mcrs_minecraft_client_recorder/README.md` and `record.sh`: the path of the recorded
+  fixtures and the name of the test crate.
+- `xtask/src/checks.rs`: the list of crate names holds `mcrs_minecraft_physics`.
+- The root `Cargo.toml`: the workspace dependencies.
+- `.deslop-please.allow`: the line of `physics` goes in step 8 of the migration.
+
+The published RFDs 5 and 23 name the crate as a fact of their date. They do not change.
+
+## Migration
+
+Each step is one pull request of the type `refactor`. No step changes behaviour. Each step moves
+the lowest part out of `physics`. `physics` then depends on the new crate, and each user changes
+its `use` lines in the same pull request. No step leaves a re-export of a moved item.
+
+1. **Placement.** Move the four types of section "Placement" into their files.
+2. **The fixtures crate.** Add `physics_fixtures` in `tools/`. Move the four gated modules and
+   `ListedBodies`. Remove the feature `testing` of `physics`.
+3. **`collision_shape`.** Add the directory `crates/rules/physics/`. Move its 14 files.
+4. **`collision_world`.** Move its 8 files.
+5. **`collision_query`.** Move its 12 files.
+6. **`motion_state`.** Move its 9 files.
+7. **`player_motion_state`.** Move its 3 files.
+8. **`entity_tick`.** Move its 14 files. `physics` then has 11 entries. Remove its line from
+   `.deslop-please.allow`.
+9. **`body_grid`.** Move its 5 files and the feature `bevy`.
+10. **`player_tick`.** Move the last files to `crates/rules/physics/mcrs_minecraft_player_tick`.
+    Put `server_part.rs` where the determination of open question 1 says. Delete the crate
+    `mcrs_minecraft_physics` and its path. Change the texts of section "The texts that change".
+
+The checks of each step:
+
+- `cargo nextest run -p <crate>` for each crate that the step touches;
+- `deslop-please --lang rust --allow .deslop-please.allow` reports no new finding;
+- the command of section "The witness for each pair" for each pair that the step makes;
+- `ls <crate>/src | wc -l` gives at most 15 for each new crate.
+
+`crates/rules` goes from 7 to 8 directories. `crates/rules/physics` ends with 8 crates.
+`crates/rules/entity` goes from 8 to 7 crates. `tools/` gets one crate.
+
+## Options not chosen
+
+- **Five crates, as RFD 26 estimates.** 70 files do not go into five crates unless each crate is
+  full. No set of five parts has a witness for each pair.
+- **The shapes apart from the block tables.** `collider.rs` makes seven private items of the
+  shapes public. The lint reports the shapes crate: 24 shown, 19 hidden, and `Aabb` shows 13
+  functions.
+- **One crate for the world aspect and the queries.** It has 20 files.
+- **One state crate with `EntityState`, `Rest` and `MovePath`.** The lint reports it: 13 shown,
+  4 hidden, 9 things. Without these three files the crate shows 7 things.
+- **The state of the player in `motion_state`.** The lint reports it: 15 shown, 4 hidden,
+  11 things.
+- **The state types in `entity_tick`.** The crate then has 23 files.
+- **The move procedure apart from the entity tick.** No production crate names `move_body`
+  without `tick_entity`. The pair has no witness.
+- **The grid rows and `BodyView` in `body_grid`.** `collision_query` then depends on
+  `body_grid` for `BodyView`, and `push.rs` of `body_grid` reads `Scratch` of `collision_query`.
+  The two crates then depend on each other.
+- **`server_part.rs` in `player_tick`.** `player_tick` then depends on `body_grid`. The pair
+  `entity_tick`, `body_grid` has no witness.
+- **`server_part.rs` in `body_grid`.** `body_grid` then depends on `player_tick`. The pairs
+  `entity_tick`, `player_tick` and `motion_state`, `player_motion_state` have no witness.
+- **The eight crates in `crates/rules/entity`.** The directory then holds 7 + 8 = 15 crates and
+  has no margin. A ninth crate of open question 1 gives 16. See open question 4.
+- **One box type with `mcrs_minecraft_voxel_shape`.** That crate has a box of `f32` for face
+  occlusion. The kernel has a box of `f64` for collision. A merge is a new design, not a cut.
+- **A feature in place of a crate, a module directory, a merge of two files, a unit struct as a
+  name space.** RFD 26 refuses each of them.
+
+## Open questions
+
+1. **Where does `server_part.rs` go?** It has no production caller. It names the push and the
+   player tick, so it must be above `body_grid` and `player_tick`. The author knows three
+   options.
+   - A ninth crate, `mcrs_minecraft_player_server_part`, with one file. Each pair then has a
+     witness, because no crate uses it. But it is a crate with one file and no user, and
+     determination 7 of RFD 26 refused a crate of one file.
+   - `move_predict`, which already holds both crates. `move_predict` goes from 11 to 12 entries.
+     But `move_predict` does not call it, and the maintainer ruled that a type moves only down.
+   - Wire the server part into the player pass of the server first, as leaf rule 3 of RFD 26
+     does for a library without a user. The new caller then shows the crate that owns it.
+   Each option makes `player_mover`, `zero_small_speeds`, `jump`, `block_effects::apply` and
+   `EffectContext` public.
+2. **Does determination 22 of RFD 14 move a crate-private procedure with one calling file?**
+   `back_off` has one caller, `move_body.rs`. `push_out_of_blocks` has one caller,
+   `tick_player.rs`. Each file also holds private types and helpers. This RFD keeps both files.
+   It puts `edge_back_off.rs` in `collision_query`, because the code reads only the query
+   interface, and because `entity_tick` has no free entry. If the answer is yes, `back_off`
+   goes into `move_body.rs`, `collision_query` has 12 entries, and `entity_tick` still has 15.
+3. **Do the eight crates start with `std`?** A change to `libm` moves the arithmetic of the
+   movement model to other functions. The parity fixtures of the player pin that arithmetic.
+   `trig` also needs the change first. The author proposes `std` in these pull requests, which
+   change no behaviour, and one issue for the change to `#![no_std]`.
+
+4. **Do the eight crates go to the new directory `crates/rules/physics`?** The other option is
+   `crates/rules/entity`, which then holds exactly 15 crates. The author proposes the new
+   directory. `collision_table` and `move_predict` stay in `crates/rules/entity` in each option.
+
+## What would reopen this
+
+- A new file in `collision_shape` or in `entity_tick`. Each has 15 entries, so it has no margin.
+- One more shown thing in `motion_state`. It shows 7 things, and the limit of the lint is 7.
+- A dependency from `item_entity` to an upper part. The pair `collision_shape`,
+  `collision_world` then has no witness.
+- A dependency from `client_world` to `body_grid` or to `move_predict`. The pair `entity_tick`,
+  `body_grid` then has no witness.
+- A user of `pathfind` that also holds `entity_tick`. This changes nothing: `pathfind` itself
+  stays the witness. A dependency from `pathfind` to `entity_tick` removes it.
+- A result of the installed lint on a new crate that differs from the table of section "The
+  crates".
+
+## Objections
+
+The review pass of RFD 1 did not run. No objection is recorded.
+
+## References
+
+- RFD 1: Requests for Discussion. `docs/rfd/0001-requests-for-discussion.md`.
+- RFD 14: The crate rule and the sub-group directories of a layer.
+  `docs/rfd/0014-crate-rule-and-layer-groups.md`.
+- RFD 17: The first batch of strict crate cuts. `docs/rfd/0017-strict-cuts-batch-one.md`.
+- RFD 23: The interfaces of the core, numeric and voxel crates.
+  `docs/rfd/0023-core-numeric-voxel-interfaces.md`.
+- RFD 26: The cut criteria for a crate that has no witness.
+  `docs/rfd/0026-crate-cut-criteria.md`.
+- `AGENTS.md`, sections "Layers" and "Ownership, locks, dispatch and allocation".
+- `docs/physics-architecture.md`, sections 3.5, 8.6 and 8.7.
+- `docs/spec/entity-physics.md`.
+
+## Status
+
+2026-12-07: first text. The author measured the facts at commit `155b6557f`. No determination
+exists. Four questions are open.
