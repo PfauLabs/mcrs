@@ -3,7 +3,7 @@ use mcrs_minecraft_resource::{ResourceLocationBuf, rl};
 use serde::{Deserialize, Serialize};
 
 use crate::discriminator::{object_atlas, object_player};
-use mcrs_minecraft_codec::default_true;
+use mcrs_minecraft_codec::{default_true, is_true};
 use mcrs_minecraft_profile::{Profile, ProfileIdentity};
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -33,7 +33,7 @@ pub enum ObjectInfo {
         #[serde(
             default = "default_true",
             deserialize_with = "nbt_flag",
-            skip_serializing_if = "Clone::clone"
+            skip_serializing_if = "is_true"
         )]
         hat: bool,
     },

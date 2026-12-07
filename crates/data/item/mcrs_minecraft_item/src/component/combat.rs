@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::{NonNegativeInt, default_true, is_default};
+use mcrs_minecraft_codec::{NonNegativeInt, default_true, is_default, is_true};
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
@@ -162,10 +162,7 @@ impl ItemDamageFunction {
 )]
 #[serde(deny_unknown_fields)]
 pub struct PiercingWeapon<M: Refs = Resolved> {
-    #[serde(
-        default = "default_true",
-        skip_serializing_if = "std::clone::Clone::clone"
-    )]
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub deals_knockback: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub dismounts: bool,

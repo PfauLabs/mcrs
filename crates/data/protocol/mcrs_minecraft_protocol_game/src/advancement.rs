@@ -51,12 +51,12 @@ pub struct DisplayInfo<M: Refs = Resolved> {
     pub frame: AdvancementType,
     #[serde(
         default = "mcrs_minecraft_codec::default_true",
-        skip_serializing_if = "Clone::clone"
+        skip_serializing_if = "mcrs_minecraft_codec::is_true"
     )]
     pub show_toast: bool,
     #[serde(
         default = "mcrs_minecraft_codec::default_true",
-        skip_serializing_if = "Clone::clone"
+        skip_serializing_if = "mcrs_minecraft_codec::is_true"
     )]
     pub announce_to_chat: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]

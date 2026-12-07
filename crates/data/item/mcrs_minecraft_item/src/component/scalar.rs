@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::{NonNegativeInt, PositiveInt, float_value, int_value};
+use mcrs_minecraft_codec::{NonNegativeInt, PositiveInt, int_value};
 use serde::de::Error as _;
 use serde::ser::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -157,7 +157,7 @@ macro_rules! float_newtype {
 
         impl<'de> Deserialize<'de> for $ty {
             fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-                let value = float_value(d)?;
+                let value = f32::deserialize(d)?;
                 float_in_range(value, $min, $max, $message)
                     .map($ty)
                     .map_err(D::Error::custom)

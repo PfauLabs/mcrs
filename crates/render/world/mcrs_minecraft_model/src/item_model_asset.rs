@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocation
 use std::fmt;
 use std::marker::PhantomData;
 
-use mcrs_minecraft_codec::{Validate, default_true, is_default};
+use mcrs_minecraft_codec::{Validate, default_true, is_default, is_true};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_item::TrimMaterial;
@@ -35,7 +35,7 @@ fn is_one(value: &f32) -> bool {
 #[serde(deny_unknown_fields)]
 pub struct ClientItem {
     pub model: UnbakedItemModel,
-    #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub hand_animation_on_swap: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub oversized_in_gui: bool,
@@ -669,12 +669,12 @@ impl<'de> DeserializeSeed<'de> for ComponentCaseSeed {
 pub enum RangeProperty {
     #[serde(rename = "minecraft:damage", alias = "damage")]
     Damage {
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         normalize: bool,
     },
     #[serde(rename = "minecraft:count", alias = "count")]
     Count {
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         normalize: bool,
     },
     #[serde(rename = "minecraft:custom_model_data", alias = "custom_model_data")]
@@ -700,13 +700,13 @@ pub enum RangeProperty {
     },
     #[serde(rename = "minecraft:time", alias = "time")]
     Time {
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         wobble: bool,
         source: TimeSource,
     },
     #[serde(rename = "minecraft:compass", alias = "compass")]
     Compass {
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         wobble: bool,
         target: CompassTarget,
     },

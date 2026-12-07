@@ -6,7 +6,7 @@ pub use mcrs_minecraft_biome::DecorationStep;
 
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::provider::UnitFloat;
-use mcrs_minecraft_codec::{Bounded, PositiveInt, default_true, is_default, non_empty};
+use mcrs_minecraft_codec::{Bounded, PositiveInt, default_true, is_default, is_true, non_empty};
 use mcrs_minecraft_value_provider::{BoundedIntProvider, HeightProvider};
 use std::ops::RangeInclusive;
 
@@ -73,9 +73,9 @@ pub enum PlacementModifier<P = BlockPredicate<Named>> {
     Cuboid {
         xz_size: BoundedIntProvider<1, 16>,
         y_size: BoundedIntProvider<1, 16>,
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         include_edges: bool,
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         include_interior: bool,
     },
     EnvironmentScan {

@@ -12,6 +12,7 @@ workspace = true
 
 [dependencies]
 mcrs_atomic_file.workspace = true
+mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_core.workspace = true
 icu_properties = { version = "2.1.2", default-features = false, features = ["compiled_data"] }
 mcrs_minecraft_environment.workspace = true

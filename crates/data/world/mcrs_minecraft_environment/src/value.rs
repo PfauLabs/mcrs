@@ -1,6 +1,6 @@
 use std::fmt;
 
-use mcrs_minecraft_codec::{NonNegativeInt, int_value, is_default};
+use mcrs_minecraft_codec::{CompactList, NonNegativeInt, int_value, is_default};
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_particle::ParticleOptions;
 use mcrs_minecraft_registries::Named;
@@ -183,12 +183,8 @@ pub struct AmbientSounds {
     pub loop_sound: Option<NamedSound>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mood: Option<AmbientMood>,
-    #[serde(
-        default,
-        with = "mcrs_minecraft_codec::compact_list",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub additions: Vec<AmbientAdditions>,
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub additions: CompactList<AmbientAdditions>,
 }
 
 #[cfg(test)]
@@ -225,7 +221,7 @@ mod tests {
             let listed = r#"{"additions":[{"sound":"minecraft:ambient.cave","tick_chance":0.5}]}"#;
             for (text, count) in [(one, 1), (two, 2), (listed, 1)] {
                 let read: AmbientSounds = serde_json::from_str(text).unwrap();
-                assert_eq!(read.additions.len(), count);
+                assert_eq!(read.additions.0.len(), count);
                 let expected = if count == 1 { one } else { two };
                 assert_eq!(serde_json::to_string(&read).unwrap(), expected);
             }

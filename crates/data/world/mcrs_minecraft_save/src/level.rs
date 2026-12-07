@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use mcrs_minecraft_codec::default_true;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
@@ -192,10 +193,6 @@ pub struct WorldGenSettings<M: Refs = Resolved> {
     pub generate_structures: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub legacy_custom_options: Option<String>,
-}
-
-fn default_true() -> bool {
-    true
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

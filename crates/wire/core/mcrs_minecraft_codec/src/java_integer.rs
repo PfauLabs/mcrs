@@ -1,7 +1,7 @@
 use std::fmt;
 
+use serde::Deserializer;
 use serde::de::{Visitor, value};
-use serde::{Deserialize, Deserializer};
 
 macro_rules! java_integer_value {
     ($name:ident, $ty:ty) => {
@@ -45,11 +45,6 @@ macro_rules! java_integer_value {
 }
 
 java_integer_value!(int_value, i32);
-java_integer_value!(long_value, i64);
-
-pub fn float_value<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
-    f32::deserialize(d)
-}
 
 pub enum Number {
     I64(i64, bool),

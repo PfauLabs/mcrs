@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::default_true;
+use mcrs_minecraft_codec::{default_true, is_true};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_voxel::BlockPos;
@@ -35,7 +35,7 @@ pub struct GlobalPos {
 pub struct LodestoneTracker {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<GlobalPos>,
-    #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub tracked: bool,
 }
 

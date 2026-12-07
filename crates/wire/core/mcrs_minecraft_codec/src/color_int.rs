@@ -4,7 +4,7 @@ use std::fmt;
 
 use crate::java_integer::{Number, int_value};
 
-pub fn argb_from_floats(a: f32, r: f32, g: f32, b: f32) -> i32 {
+pub(crate) fn argb_from_floats(a: f32, r: f32, g: f32, b: f32) -> i32 {
     let channel = |v: f32| (v * 255.0).floor() as i32 & 0xFF;
     (channel(a) << 24) | (channel(r) << 16) | (channel(g) << 8) | channel(b)
 }

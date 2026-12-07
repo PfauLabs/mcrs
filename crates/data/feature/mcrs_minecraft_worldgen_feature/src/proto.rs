@@ -17,7 +17,7 @@ use mcrs_minecraft_block_predicate::fluid_state::FluidState;
 use mcrs_minecraft_block_predicate::predicate::BlockPredicate;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_block_predicate::provider::{BlockStateProvider, UnitFloat};
-use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true, is_default, non_empty};
+use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true, is_default, is_true, non_empty};
 use mcrs_minecraft_core::Axis;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_core::Rotation;
@@ -326,7 +326,7 @@ pub enum Feature {
         use_potential_placements_chance: UnitDouble,
         #[serde(default = "d_chance_0_0", skip_serializing_if = "is_chance_0_0")]
         use_alternate_layer0_chance: UnitDouble,
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         placements_require_layer0_alternate: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         outer_wall_distance: Option<IntProvider>,
@@ -535,7 +535,7 @@ pub enum Feature {
     #[dispatch(SpringFeature)]
     Spring {
         state: FluidState,
-        #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+        #[serde(default = "default_true", skip_serializing_if = "is_true")]
         requires_block_below: bool,
         #[serde(default, skip_serializing_if = "is_default")]
         rock_count: IntOr<4>,

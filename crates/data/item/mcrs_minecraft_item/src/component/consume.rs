@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::default_true;
+use mcrs_minecraft_codec::{default_true, is_true};
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_nbt::nbt_flag;
 use mcrs_minecraft_registries::{Refs, Resolved, dispatch, registry_value};
@@ -15,7 +15,7 @@ use std::io::Write;
 macro_rules! checked_float {
     ($($vis:vis $name:ident: $value:ident in $min:literal $op:tt $max:expr => $message:literal),* $(,)?) => {$(
         $vis fn $name<'de, D: Deserializer<'de>>(d: D) -> Result<f32, D::Error> {
-            let $value = ::mcrs_minecraft_codec::float_value(d)?;
+            let $value = <f32 as ::serde::Deserialize>::deserialize(d)?;
             if $value.total_cmp(&$min).$op() && $value.total_cmp(&$max).is_le() {
                 Ok($value)
             } else {
@@ -82,7 +82,7 @@ pub enum ConsumeEffect<M: Refs = Resolved> {
         #[serde(
             default = "default_true",
             deserialize_with = "nbt_flag",
-            skip_serializing_if = "std::clone::Clone::clone"
+            skip_serializing_if = "is_true"
         )]
         directional_particles: bool,
     },
@@ -114,10 +114,7 @@ pub struct Consumable<M: Refs = Resolved> {
     pub animation: ItemUseAnimation,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound: Option<Sound<M>>,
-    #[serde(
-        default = "default_true",
-        skip_serializing_if = "std::clone::Clone::clone"
-    )]
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub has_consume_particles: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub on_consume_effects: Vec<ConsumeEffect<M>>,

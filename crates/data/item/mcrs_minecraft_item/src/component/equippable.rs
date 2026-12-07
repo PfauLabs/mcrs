@@ -1,4 +1,4 @@
-use mcrs_minecraft_codec::default_true;
+use mcrs_minecraft_codec::{default_true, is_true};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
@@ -120,19 +120,19 @@ pub struct Equippable<M: Refs = Resolved> {
     #[serde(
         default = "default_true",
         deserialize_with = "true_or_default",
-        skip_serializing_if = "std::clone::Clone::clone"
+        skip_serializing_if = "is_true"
     )]
     pub dispensable: bool,
     #[serde(
         default = "default_true",
         deserialize_with = "true_or_default",
-        skip_serializing_if = "std::clone::Clone::clone"
+        skip_serializing_if = "is_true"
     )]
     pub swappable: bool,
     #[serde(
         default = "default_true",
         deserialize_with = "true_or_default",
-        skip_serializing_if = "std::clone::Clone::clone"
+        skip_serializing_if = "is_true"
     )]
     pub damage_on_hurt: bool,
     #[serde(

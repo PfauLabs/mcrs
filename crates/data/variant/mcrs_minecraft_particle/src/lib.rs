@@ -4,7 +4,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_codec::{PositiveInt, float_value, int_value};
+use mcrs_minecraft_codec::{PositiveInt, int_value};
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::Template;
 use mcrs_minecraft_item::component::{ArgbInt, RgbInt};
@@ -272,7 +272,6 @@ pub struct GeyserParticle {
 #[serde(deny_unknown_fields)]
 pub struct GeyserBaseParticle {
     pub water_blocks: PositiveInt,
-    #[serde(deserialize_with = "float_value")]
     pub burst_impulse_base: f32,
 }
 
@@ -283,7 +282,7 @@ fn one() -> f32 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(deny_unknown_fields)]
 pub struct PowerParticle {
-    #[serde(default = "one", deserialize_with = "float_value")]
+    #[serde(default = "one")]
     pub power: f32,
 }
 
@@ -301,7 +300,7 @@ impl ParticleScale {
 
 impl<'de> Deserialize<'de> for ParticleScale {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let scale = float_value(d)?;
+        let scale = f32::deserialize(d)?;
         if !(Self::MIN..=Self::MAX).contains(&scale) {
             return Err(D::Error::custom(format_args!(
                 "Value must be within range [{:?};{:?}]: {scale:?}",
@@ -345,11 +344,7 @@ fn is_one(power: &f32) -> bool {
 pub struct SpellParticle {
     #[serde(default = "white", skip_serializing_if = "is_white")]
     pub color: RgbInt,
-    #[serde(
-        default = "one",
-        deserialize_with = "float_value",
-        skip_serializing_if = "is_one"
-    )]
+    #[serde(default = "one", skip_serializing_if = "is_one")]
     pub power: f32,
 }
 
@@ -362,7 +357,6 @@ pub struct ColorParticle {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Encode, Decode)]
 #[serde(deny_unknown_fields)]
 pub struct SculkChargeParticle {
-    #[serde(deserialize_with = "float_value")]
     pub roll: f32,
 }
 

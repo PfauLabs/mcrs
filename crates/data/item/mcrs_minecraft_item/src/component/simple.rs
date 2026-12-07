@@ -2,7 +2,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 use std::ops::Not;
 
-use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true};
+use mcrs_minecraft_codec::{Bounded, NonNegativeInt, default_true, is_true};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -32,7 +32,7 @@ checked_float! {
 pub struct UseEffects {
     #[serde(default, skip_serializing_if = "Not::not")]
     pub can_sprint: bool,
-    #[serde(default = "default_true", skip_serializing_if = "Clone::clone")]
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
     pub interact_vibrations: bool,
     #[serde(
         default = "speed_multiplier",

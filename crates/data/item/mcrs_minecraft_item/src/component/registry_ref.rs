@@ -250,7 +250,7 @@ pub struct Tool<M: Refs = Resolved> {
     #[serde(
         default = "mcrs_minecraft_codec::default_true",
         deserialize_with = "creative_or_default",
-        skip_serializing_if = "std::clone::Clone::clone"
+        skip_serializing_if = "mcrs_minecraft_codec::is_true"
     )]
     pub can_destroy_blocks_in_creative: bool,
 }

@@ -517,7 +517,7 @@ macro_rules! dialog_type {
             pub pause: bool,
             #[serde(default, skip_serializing_if = "is_default")]
             pub after_action: AfterAction,
-            #[serde(default, skip_serializing_if = "CompactList::is_empty")]
+            #[serde(default, skip_serializing_if = "is_default")]
             pub body: CompactList<DialogBody<M>>,
             #[serde(default, skip_serializing_if = "Vec::is_empty")]
             pub inputs: Vec<Input<M>>,

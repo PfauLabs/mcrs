@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 
 pub use mcrs_minecraft_codec::CompactList;
 use mcrs_minecraft_codec::{
-    Bounded, NonNegativeInt, default_true, float_value, int_value, is_default, optional_flag,
+    Bounded, NonNegativeInt, default_true, int_value, is_default, is_true, optional_flag,
 };
 use mcrs_minecraft_resource::{Registered, ResourceKeyBuf, ResourceLocationBuf};
 
@@ -226,7 +226,7 @@ impl<R: Registered, V: FromWire<Wire: Clone>> FromWire for WireRef<Resolved, R, 
 }
 
 macro_rules! resolvable {
-    ($name:ident, $scalar:ty, $registry:ident, $expecting:literal, $number:ident) => {
+    ($name:ident, $scalar:ty, $registry:ident, $expecting:literal, $number:path) => {
         #[derive(Clone, Debug, PartialEq)]
         pub enum $name {
             Constant($scalar),
@@ -299,7 +299,7 @@ resolvable!(
     f32,
     ContextFloatProvider,
     "a float or a context float provider id",
-    float_value
+    f32::deserialize
 );
 
 #[mcrs_minecraft_registries::registry_value]
@@ -329,7 +329,7 @@ pub struct MobEffectDetails {
     pub duration: i32,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub ambient: bool,
-    #[serde(skip_serializing_if = "std::clone::Clone::clone")]
+    #[serde(skip_serializing_if = "is_true")]
     pub show_particles: bool,
     pub show_icon: bool,
     #[serde(skip_serializing_if = "Option::is_none")]

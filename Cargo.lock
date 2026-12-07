@@ -7794,6 +7794,7 @@ dependencies = [
  "icu_properties",
  "libc",
  "mcrs_atomic_file",
+ "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_key",
  "mcrs_minecraft_environment",
