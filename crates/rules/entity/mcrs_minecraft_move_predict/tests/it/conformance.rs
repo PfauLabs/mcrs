@@ -20,16 +20,16 @@ use mcrs_minecraft_move_predict::Outcome;
 use mcrs_minecraft_move_predict::Prediction;
 use mcrs_minecraft_move_predict::Pusher;
 use mcrs_minecraft_move_validate::Move;
-use mcrs_minecraft_physics::PlayerState;
-use mcrs_minecraft_physics::Relative;
-use mcrs_minecraft_physics::SprintSpeed;
-use mcrs_minecraft_physics::Teleport;
-use mcrs_minecraft_physics::apply_teleport;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestWorld;
 use mcrs_minecraft_physics_fixtures::set_attribute;
 use mcrs_minecraft_physics_fixtures::set_effect;
 use mcrs_minecraft_physics_fixtures::test_state;
+use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_player_motion_state::Relative;
+use mcrs_minecraft_player_motion_state::SprintSpeed;
+use mcrs_minecraft_player_motion_state::Teleport;
+use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_voxel::BlockPos;
 
 const HONEST: [&str; 2] = [

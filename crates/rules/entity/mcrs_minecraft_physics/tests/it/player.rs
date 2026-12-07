@@ -10,18 +10,18 @@ use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_physics::Keys;
 use mcrs_minecraft_physics::Observation;
 use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::PlayerState;
 use mcrs_minecraft_physics::PushRules;
-use mcrs_minecraft_physics::Relative;
 use mcrs_minecraft_physics::ServerCopy;
 use mcrs_minecraft_physics::Side;
-use mcrs_minecraft_physics::Teleport;
-use mcrs_minecraft_physics::apply_teleport;
 use mcrs_minecraft_physics::observed_velocity;
 use mcrs_minecraft_physics::server_part;
 use mcrs_minecraft_physics::tick_player;
 use mcrs_minecraft_physics_fixtures::TestFixture;
 use mcrs_minecraft_physics_fixtures::TestWorld;
+use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_player_motion_state::Relative;
+use mcrs_minecraft_player_motion_state::Teleport;
+use mcrs_minecraft_player_motion_state::apply_teleport;
 use mcrs_voxel::BlockPos;
 
 fn on_stone() -> TestFixture {

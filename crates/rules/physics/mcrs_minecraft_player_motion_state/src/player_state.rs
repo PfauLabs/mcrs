@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityUuid;
 
-use crate::SprintSpeed;
+use crate::sprint_speed::SprintSpeed;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionAttributes;
@@ -69,7 +69,7 @@ impl PlayerState {
         }
     }
 
-    pub(crate) fn query_entity(&self) -> QueryEntity {
+    pub fn query_entity(&self) -> QueryEntity {
         QueryEntity {
             key: self.key,
             position: self.body.position,

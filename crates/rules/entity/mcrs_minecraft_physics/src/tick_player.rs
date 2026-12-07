@@ -9,7 +9,6 @@ use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
 use crate::Physics;
-use crate::PlayerState;
 use crate::PoseInputs;
 use crate::Side;
 use crate::block_effects;
@@ -39,6 +38,7 @@ use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_player_motion_state::PlayerState;
 
 const DRAG: f32 = 0.98;
 const JUMP_DELAY: u8 = 10;

@@ -1,8 +1,8 @@
 use glam::DVec3;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_physics::PlayerState;
-use mcrs_minecraft_physics::SprintSpeed;
+use mcrs_minecraft_player_motion_state::PlayerState;
+use mcrs_minecraft_player_motion_state::SprintSpeed;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 

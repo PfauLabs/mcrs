@@ -22,7 +22,7 @@ use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportState, landing, position_packet, teleport_to,
 };
 use mcrs_minecraft_engine_world::session::Owner;
-use mcrs_minecraft_physics::{Relative, Teleport};
+use mcrs_minecraft_player_motion_state::{Relative, Teleport};
 use mcrs_minecraft_text::Text;
 
 pub struct MovementPlugin;

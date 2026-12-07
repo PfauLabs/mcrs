@@ -10,7 +10,7 @@ use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{Abilities, GameMode};
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_physics::{PlayerState, SprintSpeed};
+use mcrs_minecraft_player_motion_state::{PlayerState, SprintSpeed};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundSetEntityData,

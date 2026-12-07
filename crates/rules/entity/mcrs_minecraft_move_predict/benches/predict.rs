@@ -14,10 +14,10 @@ use mcrs_minecraft_move_predict::Pusher;
 use mcrs_minecraft_move_validate::Move;
 use mcrs_minecraft_physics::Keys;
 use mcrs_minecraft_physics::PlayerInput;
-use mcrs_minecraft_physics::PlayerState;
 use mcrs_minecraft_physics::Side;
 use mcrs_minecraft_physics::tick_player;
 use mcrs_minecraft_physics_fixtures::TestFixture;
+use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_voxel::BlockPos;
 
 const PLAYERS: usize = 10_000;

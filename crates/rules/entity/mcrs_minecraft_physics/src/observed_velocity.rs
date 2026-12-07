@@ -1,7 +1,6 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::PlayerState;
 use crate::move_body::offset_block;
 use crate::move_body::speed_factor;
 use crate::travel;
@@ -14,6 +13,7 @@ use mcrs_minecraft_collision_world::EFFECT_OFFSET;
 use mcrs_minecraft_collision_world::state_at;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MoveFlags;
+use mcrs_minecraft_player_motion_state::PlayerState;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Observation {

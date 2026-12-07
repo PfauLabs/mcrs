@@ -1,4 +1,4 @@
-use mcrs_minecraft_physics::Teleport;
+use mcrs_minecraft_player_motion_state::Teleport;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Outcome {

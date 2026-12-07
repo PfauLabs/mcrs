@@ -390,7 +390,7 @@ mod tests {
     use super::*;
     use crate::options::ClientOptionsPlugin;
     use mcrs_minecraft_engine_world::entity::physics::Rotation;
-    use mcrs_minecraft_physics::PlayerState;
+    use mcrs_minecraft_player_motion_state::PlayerState;
     use mcrs_minecraft_pose::Pose;
 
     fn camera_far(app: &mut App) -> f32 {

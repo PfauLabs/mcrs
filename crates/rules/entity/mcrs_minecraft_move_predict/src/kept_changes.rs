@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use mcrs_minecraft_physics::PlayerState;
+use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;

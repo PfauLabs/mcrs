@@ -4,7 +4,6 @@ use mcrs_minecraft_entity_key::KeyedStream;
 use crate::BlockAction;
 use crate::MovePath;
 use crate::Mover;
-use crate::PlayerState;
 use crate::PushOutcome;
 use crate::PushRules;
 use crate::Side;
@@ -20,6 +19,7 @@ use mcrs_minecraft_collision_query::Scratch;
 use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_motion_state::StuckIgnore;
+use mcrs_minecraft_player_motion_state::PlayerState;
 
 const DECAY: f64 = 0.98;
 

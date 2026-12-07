@@ -8,7 +8,7 @@ use crate::TestBlocks;
 use crate::movement_speeds::movement_speeds;
 use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_motion_state::MotionEffects;
-use mcrs_minecraft_physics::SprintSpeed;
+use mcrs_minecraft_player_motion_state::SprintSpeed;
 
 const MOVEMENT_SPEED_RANGE: ValueRange = ValueRange {
     min: 0.0,
