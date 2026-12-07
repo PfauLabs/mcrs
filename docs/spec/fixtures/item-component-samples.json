@@ -129,11 +129,11 @@
     ],
     "minecraft:can_place_on": [
       {
-        "input": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":{\"b\":2}}]",
+        "input": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":{\"b\":2}}]",
         "json": "[{\"blocks\":[\"minecraft:stone\",\"minecraft:dirt\"],\"state\":{\"age\":{\"min\":\"1\",\"max\":\"3\"}},\"nbt\":\"{a:1b,name:\\\"x\\\"}\",\"components\":{\"minecraft:custom_data\":{\"x\":100000,\"name\":\"mcrs\"},\"minecraft:damage\":7,\"minecraft:max_stack_size\":16},\"predicates\":{\"minecraft:damage\":{},\"minecraft:custom_name\":{},\"minecraft:custom_data\":\"{x:1}\",\"minecraft:villager/variant\":\"minecraft:plains\"}},{\"nbt\":\"{b:2b}\"}]",
         "nbt": "090a000000020800036e6274000f7b613a31622c6e616d653a2278227d0a000a636f6d706f6e656e74730300186d696e6563726166743a6d61785f737461636b5f73697a65000000100300106d696e6563726166743a64616d616765000000070a00156d696e6563726166743a637573746f6d5f6461746103000178000186a00800046e616d6500046d63727300000a000a707265646963617465730a00106d696e6563726166743a64616d616765000a00156d696e6563726166743a637573746f6d5f6e616d65000800156d696e6563726166743a637573746f6d5f6461746100057b783a317d08001a6d696e6563726166743a76696c6c616765722f76617269616e7400106d696e6563726166743a706c61696e7300090006626c6f636b730800000002000f6d696e6563726166743a73746f6e65000e6d696e6563726166743a646972740a000573746174650a00036167650800036d696e0001310800036d61780001330000000800036e627400067b623a32627d00",
         "hash": 1423720923,
-        "wire": "020103010901010361676500010131010133010a01000161010800046e616d6500017800030110000a03000178000186a00800046e616d6500046d6372730003070401000a0000060a0001040800057b783a317d010e0800106d696e6563726166743a706c61696e730000010a0100016202000000"
+        "wire": "020103010901010361676500010131010133010a01000161010800046e616d650001780003000a03000178000186a00800046e616d6500046d63727300030701100401000a0000060a0001040800057b783a317d010e0800106d696e6563726166743a706c61696e730000010a0100016202000000"
       },
       {
         "input": "[{\"blocks\":\"minecraft:stone\"}]",
@@ -145,11 +145,11 @@
     ],
     "minecraft:can_break": [
       {
-        "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"axis\":\"y\",\"lit\":{}}}",
+        "input": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"lit\":{},\"axis\":\"y\"}}",
         "json": "{\"blocks\":\"#minecraft:logs\",\"state\":{\"lit\":{},\"axis\":\"y\"}}",
         "nbt": "0a080006626c6f636b73000f236d696e6563726166743a6c6f67730a000573746174650a00036c697400080004617869730001790000",
         "hash": 1105267054,
-        "wire": "0101000e6d696e6563726166743a6c6f677301020461786973010179036c6974000000000000"
+        "wire": "0101000e6d696e6563726166743a6c6f67730102036c69740000000461786973010179000000"
       },
       {
         "input": "{\"blocks\":\"minecraft:oak_log\",\"state\":{\"axis\":\"y\"}}",
