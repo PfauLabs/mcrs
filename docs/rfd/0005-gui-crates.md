@@ -1177,6 +1177,9 @@ This part replaces the modules `item_icons`, `slot_icon`, `item_decorations` and
   `IVec2`. The caller makes the `IRect` with `IRect::from_corners`, because `IRect` is a type of
   `bevy_math` and `client_widget` takes no Bevy crate.
 
+This part closes two questions of the previous amendment: `client_widget` owns the conversions
+of `irect` and `point`, and `gui_item_icon` owns `Decorated`.
+
 ## Migration
 
 The migration lands in a series of pull requests. Each step is one commit, and each commit builds
