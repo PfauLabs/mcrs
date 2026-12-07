@@ -6934,6 +6934,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_item_shape_spike"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_snbt",
+ "mcrs_minecraft_text",
+ "mcrs_minecraft_wire",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mcrs_minecraft_item_stack"
 version = "0.5.8"
 dependencies = [

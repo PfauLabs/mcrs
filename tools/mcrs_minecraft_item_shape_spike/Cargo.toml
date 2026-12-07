@@ -1,0 +1,20 @@
+[package]
+name = "mcrs_minecraft_item_shape_spike"
+description = "Throwaway walk that reads and writes the recorded item component samples through the shape file"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_snbt.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_wire.workspace = true
+serde.workspace = true
+serde_json.workspace = true
