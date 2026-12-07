@@ -133,19 +133,23 @@ fn sample_cells(walk: &Walk, node: NodeId, sample: &Json) -> Vec<Cell> {
         let expected = from_wire.as_ref().map_err(|error| format!("wire read: {error}"))?;
         same_through_wire(walk, node, &value, expected)
     }));
-    let hash = on_wire(&|value| {
+    let read_source = sample.get("wire_source").and_then(Json::as_str) == Some("read");
+    let hash = sample.get("hash").and_then(|_| {
+        on_wire(&|value| {
         let found = tree::hash(&walk.write_saved(node, value)?) as i32;
         check(Some(i64::from(found)) == sample["hash"].as_i64(), || format!("hash {found} want {}", sample["hash"]))
+        })
     });
+    let after_wire = |cell: Cell| if read_source { None } else { cell };
     vec![
         bytes,
         wire_cell,
         Some(json_cell),
         Some(nbt_cell),
         on_wire(&|value| same_json(walk, node, value, &json)),
-        if saved_from_nbt { None } else { to_wire(&from_json) },
-        to_wire(&from_nbt),
-        input,
+        after_wire(if saved_from_nbt { None } else { to_wire(&from_json) }),
+        after_wire(to_wire(&from_nbt)),
+        after_wire(input),
         hash,
     ]
 }

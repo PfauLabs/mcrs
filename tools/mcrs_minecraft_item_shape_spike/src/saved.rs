@@ -562,6 +562,9 @@ impl Walk<'_> {
         let mut components = Vec::new();
         for (id, value) in set {
             let (name, root) = self.shapes.type_root(*id)?;
+            if matches!(self.shapes.node(root)?, Node::Unsaved(_)) {
+                continue;
+            }
             components.push((name.to_owned(), self.write_saved(root, value)?));
         }
         for id in removed {
