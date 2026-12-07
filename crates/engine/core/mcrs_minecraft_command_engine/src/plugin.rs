@@ -14,7 +14,7 @@ use crate::running_command::RunningCommand;
 use bevy_app::{App, FixedPreUpdate, Plugin, Update};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_command_graph::GraphBuilder;
+use mcrs_command_graph::{GraphBuilder, NodeId};
 use mcrs_minecraft_engine_host::CommandHandoff;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
@@ -50,7 +50,11 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
         let Some(tree) = app.world_mut().remove_resource::<CommandTreeBuilder<S>>() else {
             return;
         };
-        let graph = match tree.builder.freeze() {
+        let mut builder = tree.builder;
+        let graph = match builder
+            .order_children(NodeId::ROOT, S::ROOT_ORDER)
+            .and_then(|()| builder.freeze())
+        {
             Ok(graph) => graph,
             Err(error) => {
                 tracing::error!("the command tree does not freeze: {error}");

@@ -45,27 +45,41 @@ pub fn player_tree<'a, A: WireArgument, H, L>(
     graph: &'a Graph<A, PermissionCheck, H>,
     source: &Source<'_, L>,
 ) -> Result<PlayerTree<'a>, A::WireError> {
-    let mut numbers: Vec<Option<usize>> = vec![None; graph.node_count()];
-    let mut count = 0;
+    let mut visible = vec![false; graph.node_count()];
     for (id, node) in graph.nodes() {
-        let visible = match node.parent() {
+        let shown = match node.parent() {
             None => true,
             Some(parent) => {
-                numbers.get(parent.index()).copied().flatten().is_some()
+                visible.get(parent.index()).copied().unwrap_or(false)
                     && node.requirement().passes(source.level)
             }
         };
-        if visible && let Some(slot) = numbers.get_mut(id.index()) {
-            *slot = Some(count);
-            count += 1;
+        if let Some(slot) = visible.get_mut(id.index()) {
+            *slot = shown;
+        }
+    }
+    let mut numbers: Vec<Option<usize>> = vec![None; graph.node_count()];
+    let mut order = Vec::new();
+    let mut pending = vec![NodeId::ROOT];
+    while let Some(id) = pending.pop() {
+        let Some(slot) = numbers.get_mut(id.index()) else {
+            continue;
+        };
+        if slot.is_some() || !visible.get(id.index()).copied().unwrap_or(false) {
+            continue;
+        }
+        *slot = Some(order.len());
+        order.push(id);
+        if let Some(node) = graph.node(id) {
+            pending.extend(node.children().iter().rev());
         }
     }
     let number_of = |id: NodeId| numbers.get(id.index()).copied().flatten();
-    let mut nodes = Vec::with_capacity(count);
-    for (id, node) in graph.nodes() {
-        if number_of(id).is_none() {
+    let mut nodes = Vec::with_capacity(order.len());
+    for &id in &order {
+        let Some(node) = graph.node(id) else {
             continue;
-        }
+        };
         let kind = match node.kind() {
             NodeKind::Root => CommandNodeKind::Root,
             NodeKind::Literal(name) => CommandNodeKind::Literal(Cow::Borrowed(name)),

@@ -134,6 +134,18 @@ impl<A: PartialEq, R: PartialEq + Default, H> GraphBuilder<A, R, H> {
         Ok(())
     }
 
+    pub fn order_children(&mut self, node: NodeId, names: &[&str]) -> Result<(), BuildError> {
+        let mut children = core::mem::take(&mut self.node_mut(node)?.children);
+        children.sort_by_key(|child| {
+            self.nodes
+                .get(child.index())
+                .and_then(|child| names.iter().position(|&name| name == child.kind.name()))
+                .unwrap_or(names.len())
+        });
+        self.node_mut(node)?.children = children;
+        Ok(())
+    }
+
     fn child_named(
         &self,
         parent: NodeId,

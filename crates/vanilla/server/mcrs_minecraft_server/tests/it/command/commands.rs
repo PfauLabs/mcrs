@@ -29,6 +29,7 @@ use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_vanilla_command::RelativeRotation;
 use mcrs_minecraft_vanilla_command::{
     Teleport, TeleportPlayer, VanillaCommands, VanillaCommandsPlugin, VanillaContext,
+    WorldCommandsPlugin,
 };
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
@@ -1756,5 +1757,60 @@ fn list_names_every_player_in_join_order_with_the_configured_limit() {
                 .add_child(separator())
                 .add_child(id("Amy", "00000000-0000-0000-0000-000000000002"))
         )]
+    );
+}
+
+fn operator_tree(add_command_plugins: fn(&mut bevy_app::App)) -> Vec<u8> {
+    let mut app = host_app::make_host_app();
+    app.add_plugins(CommandPlugin::<VanillaCommands>::new());
+    add_command_plugins(&mut app);
+    let mut server = PlayServer::start(app, &[(OPERATOR, 4)], 0);
+    let (_, packets) = server.join(OPERATOR, "Op");
+    packets
+        .iter()
+        .find_map(|packet| match packet {
+            PacketPayload::Commands(bytes) => Some(bytes.to_vec()),
+            _ => None,
+        })
+        .expect("the player receives its tree on joining")
+}
+
+#[test]
+fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
+    let vanilla_first = operator_tree(|app| {
+        app.add_plugins((VanillaCommandsPlugin, WorldCommandsPlugin));
+    });
+    let world_first = operator_tree(|app| {
+        app.add_plugins((WorldCommandsPlugin, VanillaCommandsPlugin));
+    });
+    assert_eq!(vanilla_first, world_first);
+    let packets = [PacketPayload::Commands(vanilla_first.into())];
+    assert_eq!(
+        root_literals(&packets),
+        [
+            "execute",
+            "gamemode",
+            "teleport",
+            "tp",
+            "locate",
+            "summon",
+            "kill",
+            "damage",
+            "attribute",
+            "data",
+            "time",
+            "ban",
+            "pardon",
+            "banlist",
+            "op",
+            "deop",
+            "list",
+            "whitelist",
+            "fill",
+            "forceload",
+            "gamerule",
+            "weather",
+            "tick"
+        ]
     );
 }

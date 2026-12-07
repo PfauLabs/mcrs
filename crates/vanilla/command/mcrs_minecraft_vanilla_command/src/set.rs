@@ -29,6 +29,32 @@ impl CommandSet for VanillaCommands {
     type Argument = VanillaArgument;
     type Error = ArgumentError;
     type Lookup = VanillaWorld<'static, 'static>;
+
+    const ROOT_ORDER: &'static [&'static str] = &[
+        "execute",
+        "gamemode",
+        "teleport",
+        "tp",
+        "locate",
+        "summon",
+        "kill",
+        "damage",
+        "attribute",
+        "data",
+        "time",
+        "ban",
+        "pardon",
+        "banlist",
+        "op",
+        "deop",
+        "list",
+        "whitelist",
+        "fill",
+        "forceload",
+        "gamerule",
+        "weather",
+        "tick",
+    ];
 }
 
 pub type VanillaContext<'w, 's> = CommandContext<'w, 's, VanillaCommands>;
