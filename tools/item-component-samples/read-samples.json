@@ -1,0 +1,32 @@
+{
+ "values": [
+  {
+   "kind": "potion_contents",
+   "input": "{\"custom_effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":-1,\"duration\":40,\"show_icon\":true}]}"
+  },
+  {
+   "kind": "potion_contents",
+   "input": "{\"custom_effects\":[{\"id\":\"minecraft:speed\",\"duration\":40,\"show_icon\":true}]}"
+  },
+  {
+   "kind": "use_remainder",
+   "input": "{\"id\":\"minecraft:diamond_sword\",\"count\":3,\"components\":{\"minecraft:max_stack_size\":16,\"minecraft:damage\":7,\"minecraft:custom_name\":\"named\",\"minecraft:unbreakable\":{},\"!minecraft:repair_cost\":{}}}"
+  }
+ ],
+ "errors": [],
+ "decodes": [
+  {
+   "kind": "potion_contents",
+   "wire": "00000100ac02280001010000"
+  },
+  {
+   "kind": "potion_contents",
+   "wire": "00000100ffffffff0f280001010000"
+  },
+  {
+   "kind": "use_remainder",
+   "wire": "b10803050101100307060800056e616d6564041413"
+  }
+ ],
+ "decode_errors": []
+}

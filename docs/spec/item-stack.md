@@ -99,11 +99,14 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   `item_registry_refs` and `inventory_packets` of `tools/fixtures.json`. The codecs of the game write each expected value of these goldens.
 - `docs/spec/fixtures/item-component-shapes.json`: the shape file. STK-SHP-065 states it.
 - `docs/spec/fixtures/item-component-samples.json`: the samples that the game wrote for the cases
-  of `tools/item-component-samples/cases.json` (experiment E32).
+  of `tools/item-component-samples/cases.json` (experiment E32), `defaults.json` (experiment E37)
+  and `read-samples.json` (experiment E38) of the same directory.
 - `docs/spec/fixtures/item-component-wire-reads.json`: the values that the game read from the wire
   forms of `tools/item-component-samples/wire-reads.json` (experiment E33).
 - `tools/item-component-samples/follow-ups.json`: the cases of experiment E35.
 - `tools/item-component-samples/registry-ids.json`: the entries of experiment E36.
+- `tools/item-component-samples/defaults.json`: the cases of experiment E37.
+- `tools/item-component-samples/read-samples.json`: the cases of experiment E38.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -482,8 +485,18 @@ equal to the maximum damage.
 empty map `{}`. The writer writes `{}` for the empty stack. The reader gives the empty stack for a
 map that has no keys.
 
-**STK-SAV-009** (`source_suggested`, semantic). The writer omits each patch entry of a component
-type that is not a saved type. The writer reports no error for it.
+**STK-SAV-009** (`source_suggested_black_box_confirmed`, semantic). The writer omits each patch
+entry of a component type that is not a saved type. The writer reports no error for it. Thus the
+saved form of a stack with such an entry has no key for that entry. A stack from the wire has a
+saved form (STK-NET-009), also when its patch holds such an entry.
+
+A write of one component of such a type to the saved form, outside a component patch, is an error.
+The writer gives the error to its caller and gives no saved form. This paragraph has the provenance
+`design`, because no observer of the game sees such a write.
+
+Experiment E38 shows the omission. The wire form of `minecraft:use_remainder` with a value entry of
+`minecraft:creative_slot_lock` gives a saved form without that entry. The fixture
+`docs/spec/fixtures/item-component-samples.json` holds this sample.
 
 **STK-SAV-010** (`source_suggested`, wire). The saved stack with slot is the saved stack with one
 more key:
@@ -1062,7 +1075,8 @@ the type ids from that file.
 
 **STK-TYP-002** (`source_suggested`, semantic). Three component types are not saved types:
 `minecraft:creative_slot_lock`, `minecraft:additional_trade_cost` and
-`minecraft:map_post_processing`. Each other component type is a saved type.
+`minecraft:map_post_processing`. Each other component type is a saved type. The writer of the
+saved stack omits a patch entry of these three types (STK-SAV-009).
 
 **STK-TYP-003** (`source_suggested_black_box_confirmed`, wire). Each component type can occur in a
 wire stack. The column "Wire" of the table states the kind of the wire form:
@@ -1230,9 +1244,12 @@ These statements apply to each table:
   optional field.
 - The reader of the saved form ignores a key that the table does not list.
 - The writer of the saved form always writes a necessary field.
-- The writer of the saved form omits an optional field whose value is equal to its default. An
-  extra key changes the hash (STK-HSH-004).
-- The wire form has each field, also a field whose value is equal to its default.
+- The writer of the saved form omits an optional field whose value is equal to its default.
+  STK-SHP-065 states the one exception to this statement. An extra key changes the hash
+  (STK-HSH-004).
+- The wire form has each field, also a field whose value is equal to its default. When the wire
+  form of a field with a default starts with a Boolean, the writer writes `00` for a value equal to
+  the default (STK-SHP-065).
 - The reader of the wire form does not check the range, unless the rule states a check.
 - A number of elements in the wire form is a VarInt. A negative number is a decode error.
 - "No limit" means that only the size of the file or of the packet limits the length.
@@ -1985,8 +2002,8 @@ The unsigned byte has these forms:
   Experiment E35 confirms this statement. The reader of `flight_duration` (STK-SHP-058) is
   different.
 
-The writer of the saved form always writes `show_icon`. This is an exception to STK-SHP-001. It
-omits each other field whose value is equal to its default.
+The writer of the saved form always writes `show_icon`, because the shape file gives it
+`write: always` (STK-SHP-065). It omits each other field whose value is equal to its default.
 
 A hidden effect has the fields of the table without `id`. Its effect kind is the `id` of the
 effect instance that holds it. A hidden effect can hold a hidden effect. The rules put no limit on
@@ -2101,9 +2118,9 @@ An inline trim pattern has these fields:
 | `description` | text (STK-SHP-004) | each text | necessary | one network NBT |
 | `decal` | boolean | `false`, `true` | `false` | one byte |
 
-The writer of the saved form always writes `decal`, also when its value is `false`. This is an
-exception to STK-SHP-001. `palette_id` and `asset_id` name assets of a resource pack. No reader
-checks that the asset exists.
+The writer of the saved form always writes `decal`, also when its value is `false`, because the
+shape file gives it `write: always` (STK-SHP-065). `palette_id` and `asset_id` name assets of a
+resource pack. No reader checks that the asset exists.
 
 For example, the trim with the reference `minecraft:amethyst` (id 0) and the reference
 `minecraft:coast` (id 1) has the wire form `01 02`. The inline material
@@ -2708,16 +2725,42 @@ For each data-pack registry that a sample uses, the numeric id of an entry is it
 of entries of that registry in `assets/mcrs/reports/names.json`. Experiment E36 confirms this for
 22 registries.
 
-A `default` that names a field, as `{"field": "messages"}`, gives the value that a reader takes when
-the key is absent. It states nothing about a writer. A rule of section 8 states when a writer omits
-such a field (STK-SHP-071).
+The key `default` of a field gives the default of that field. The default is a constant, or the
+value of another field of the same map, as `{"field": "messages"}`. A field with a default obeys
+these statements in each format:
+
+- The reader takes the default when the field is absent.
+- The writer of the saved form omits the field when its value is equal to the default.
+- The writer of the wire form writes the Boolean `00` for a field of the shape `optional` when its
+  value is equal to the default. The wire form of each other field has no absent form. Thus the
+  writer always writes such a field (STK-SHP-001).
+- A form without the field and a form with the field equal to the default give equal values.
+
+The key `write` with the value `always` is the one exception. The writer of the saved form then
+writes the field also when its value is equal to the default. For example, `show_icon`
+(STK-SHP-034) and `decal` of `minecraft:trim` have `write: always`. For each field with a default,
+at least one sample holds the field at its default. Experiment E37 gives the samples that the
+other experiments do not give.
+
+A sample with the key `wire_source` and the value `read` holds in its field `wire` a wire form that
+the game read. Its fields `input`, `json`, `nbt` and `hash` hold the saved form and the hash of
+the value that the reader gave. Such a sample has one of these differences:
+
+- A write of the value to the wire form gives different bytes, as for the amplifier `300`.
+- A read of the saved form gives a different value, as for a patch entry of a type that is not a
+  saved type (STK-SAV-009).
+
+Thus a comparison of such a sample must start from its field `wire`. A sample of a value whose hash
+is not specified (Q4) has no field `hash`. Experiment E38 gives these samples.
 
 The key `saved` with the value `none` beside the kind of a component type states that the type is
-not a saved type (STK-TYP-002). The shape `{"unit": {}}` is the same shape as `"unit"`. The shape
+not a saved type (STK-TYP-002). The writer of the saved form of a stack omits a patch entry of such
+a type (STK-SAV-009). The shape `{"unit": {}}` is the same shape as `"unit"`. The shape
 `"byte"` is the unsigned byte of STK-SHP-034. Its reader of the wire form gives a decode error for a
 number out of `0..255`, as for `flight_duration` (STK-SHP-058). The shape
 `{"byte": {"wire": "clamp"}}` is the same unsigned byte, but its reader of the wire form changes such
-a number to the nearest limit, as for the amplifier (STK-SHP-034).
+a number to the nearest limit, as for the amplifier (STK-SHP-034). Two samples of
+`minecraft:potion_contents` hold the amplifier `300` and `-1` on the wire (experiment E38).
 
 **STK-SHP-066** (`source_suggested_black_box_confirmed`, wire). Some values have two cases, and a
 boolean byte selects the case on the wire. The saved form has no tag for the case. The reader of
@@ -2829,8 +2872,10 @@ of 4 more component types: `minecraft:sign_text_front`, `minecraft:sign_text_bac
 `minecraft:writable_book_content` and `minecraft:written_book_content`. STK-SHP-001 to STK-SHP-005
 apply to each rule of this section. Experiment E35 gives the facts of this section.
 
-**STK-SHP-070** (`source_suggested_black_box_confirmed`, unspecified). These values are maps in the
-wire form:
+**STK-SHP-070** (`source_suggested_black_box_confirmed`, unspecified). Two causes make an order in
+the wire form free. Each cause is a property of a form, not of a component type.
+
+The first cause is a map of the wire form. These values are maps in the wire form:
 
 - `minecraft:enchantments` and `minecraft:stored_enchantments` (STK-SHP-015, STK-SHP-060);
 - `minecraft:block_state` (STK-SHP-038);
@@ -2849,9 +2894,17 @@ for the two enchantment types. Two runs of the game with one JSON input gave two
 of the enchantments. A read of the saved form in NBT gives an order that is not specified, because
 an NBT compound has no order. This sentence has the provenance `source_suggested`.
 
-The wire form of `minecraft:lock` is one network NBT of its saved form (STK-SHP-068). The order of
-the keys of each compound in that NBT is not specified. Two JSON inputs with the keys in two
-different orders gave the same wire form.
+The second cause is a compound in a network NBT. A compound has no order. This is true for each
+value whose wire form holds a network NBT:
+
+- a text (STK-SHP-004);
+- a value of the shapes `nbt`, `saved_nbt` and `typed_nbt` of the shape file, for example
+  `minecraft:lock` (STK-SHP-068), `minecraft:container_loot` and `minecraft:map_decorations`;
+- the value of an entry of `predicates` of a block predicate (STK-SHP-067).
+
+The order of the keys of each compound in such a network NBT is not specified. A reader must
+accept each order. A parity test must compare the keys of each such compound as a set. For
+`minecraft:lock`, two JSON inputs with the keys in two different orders gave the same wire form.
 
 **STK-SHP-071** (`source_suggested_black_box_confirmed`, wire). `minecraft:sign_text_front` and
 `minecraft:sign_text_back` have the same shape:
@@ -2866,12 +2919,13 @@ different orders gave the same wire form.
 The value always holds the two lists of lines. When a form has no filtered lines, the filtered
 lines of the value are equal to `messages`. This statement has the provenance `source_suggested`.
 
-The writer of each format writes no filtered lines when they are equal to `messages`. The writer of
-the saved form then omits the key `filtered_messages`. The writer of the wire form then writes the
-Boolean `00`. When the filtered lines are different, each writer writes them. This statement is an
-exception to STK-SHP-001. Experiment E35 shows it: the wire form with `01` and 4 lines equal to
-`messages` gives a saved form without `filtered_messages`. The writer of the saved form always
-writes `messages`, `color` and `has_glowing_text`.
+The default of `filtered_messages` is the value of `messages`, so the default rule of STK-SHP-065
+applies. When the filtered lines are equal to `messages`, the writer of the saved form omits the
+key `filtered_messages`. The writer of the wire form then writes the Boolean `00`. When the
+filtered lines are different, each writer writes them. Experiment E35 shows it: the wire form with `01` and
+4 lines equal to `messages` gives a saved form without `filtered_messages`. The writer of the saved
+form always writes `messages`, because it is necessary. The shape file gives `color` and
+`has_glowing_text` `write: always`, so the writer of the saved form always writes them too.
 
 For example, `{"messages":["a","b","",""]}` has the wire form
 `08 0001 61 08 0001 62 08 0000 08 0000 00 0F 00`. Each line is a String tag of network NBT. Limits:
@@ -3163,11 +3217,6 @@ elements in the same order. Prototypes: 1 prototype has `minecraft:writable_book
   for the VarInt 0 (deviation D14). The reader of `minecraft:jukebox_playable` reads the inline song,
   and STK-NET-009 then refuses the stack. Must the two readers agree? The owner decides which rule
   applies to both.
-- **Q12**: STK-SHP-065 and STK-SHP-071. The writer of each format omits the filtered lines of a
-  sign text when they are equal to `messages`. No attribute of the shape file states this for the
-  wire form, because `write` applies only to the writer of the saved form. Thus the shape file and
-  STK-SHP-071 differ. Does the shape file get an attribute for this writer, or does the rule stay
-  outside the shape file as an exception?
 - **Q9**: STK-SHP-002. The four integer component types are signed 32-bit integers in the game.
   Does this project keep 32 bits, or use a smaller type with a deviation as D3?
 - **U2**: STK-CMD-003. If `[]` is valid in the command form.
@@ -3706,3 +3755,66 @@ Results:
 
 - The 324 entries of the 22 registries have the id that is equal to their index in
   `assets/mcrs/reports/names.json`.
+
+**E37.** Rules: STK-SHP-001 and STK-SHP-065.
+
+Steps:
+
+1. Give `tools/item-component-samples/defaults.json` to `tools/vanilla-oracle`, with the golden
+   `item_plain`. Each case holds one or more fields with a default at that default, as an absent
+   key.
+2. Read the JSON, the NBT, the wire form and the hash of each value.
+3. Put each value into `docs/spec/fixtures/item-component-samples.json`, as E32 does.
+
+The cases cover these fields:
+
+| Component type | Fields at their default |
+|----------------|-------------------------|
+| `use_effects`, `custom_model_data`, `tooltip_display`, `weapon`, `attack_range`, `death_protection`, `blocks_attacks`, `piercing_weapon`, `kinetic_weapon`, `writable_book_content`, `lodestone_tracker`, `fireworks` | each field with a default, with the input `{}` |
+| `attack_animation` | `type` and `duration` |
+| `food` | `can_always_eat` |
+| `consumable` | each field with a default; then `duration` of an effect instance, and `diameter` and `directional_particles` of `minecraft:teleport_randomly` |
+| `tool` | each field with a default |
+| `equippable` | each field with a default |
+| `written_book_content` | `generation`, `pages` and `resolved` |
+| `trim` | `decal` of an inline pattern |
+| `instrument` | `durability_damage` of an inline instrument |
+| `fireworks` | `colors` of an explosion |
+| `profile` | `properties` of a full profile |
+| `container_loot` | `seed` |
+| `can_break` | `amount` of an attribute modifier predicate, `amplifier` of an effect predicate, and `flight_duration` and `generation` of the predicates `minecraft:fireworks` and `minecraft:written_book_content` |
+
+Results:
+
+- The saved form in JSON of each value has no key for a field at its default, except a field with
+  `write: always`.
+- `decal` of the inline trim pattern is `false` in the saved form. `show_icon` of the effect
+  instance is `true`, equal to `show_particles`.
+- With the samples of E32 and E38, each of the 100 fields with a default in the shape file has
+  a sample at its default.
+
+**E38.** Rules: STK-SAV-009, STK-SHP-034 and STK-SHP-065.
+
+Steps:
+
+1. Give the field `decodes` of `tools/item-component-samples/read-samples.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`. Read the JSON of each value.
+2. Give that JSON as the field `values` of the same file. Read the NBT, the wire form and the hash.
+3. Put each value into `docs/spec/fixtures/item-component-samples.json` with the key
+   `wire_source` and the value `read`. Its field `wire` is the wire form of step 1.
+4. Do not record the hash of the stack with the entry of `minecraft:creative_slot_lock` (Q4).
+
+The cases:
+
+| Component type | Wire form | Rule |
+|----------------|-----------|------|
+| `potion_contents` | an effect instance with the amplifier `300` | STK-SHP-034 |
+| `potion_contents` | an effect instance with the amplifier `-1` | STK-SHP-034 |
+| `use_remainder` | a stack with 4 value entries, 1 removal entry and a value entry of `minecraft:creative_slot_lock` | STK-SAV-009 |
+
+Results:
+
+- The amplifier `300` gives 255, and the saved form in JSON is `-1`. The amplifier `-1` gives 0,
+  and the saved form has no key `amplifier`.
+- The stack decodes. Its saved form has the 4 value entries and the removal entry, and no key for
+  `minecraft:creative_slot_lock`. The game reports no error.
