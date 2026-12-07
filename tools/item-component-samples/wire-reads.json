@@ -1,0 +1,155 @@
+{
+ "values": [],
+ "errors": [],
+ "decodes": [
+  {
+   "kind": "rarity",
+   "wire": "04"
+  },
+  {
+   "kind": "rarity",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "llama/variant",
+   "wire": "04"
+  },
+  {
+   "kind": "llama/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "horse/variant",
+   "wire": "07"
+  },
+  {
+   "kind": "horse/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "horse/variant",
+   "wire": "08"
+  },
+  {
+   "kind": "parrot/variant",
+   "wire": "05"
+  },
+  {
+   "kind": "parrot/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "salmon/size",
+   "wire": "03"
+  },
+  {
+   "kind": "salmon/size",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "mooshroom/variant",
+   "wire": "02"
+  },
+  {
+   "kind": "mooshroom/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "fox/variant",
+   "wire": "02"
+  },
+  {
+   "kind": "fox/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "axolotl/variant",
+   "wire": "05"
+  },
+  {
+   "kind": "axolotl/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "rabbit/variant",
+   "wire": "06"
+  },
+  {
+   "kind": "rabbit/variant",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "tropical_fish/pattern",
+   "wire": "02"
+  },
+  {
+   "kind": "tropical_fish/pattern",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "cat/collar",
+   "wire": "10"
+  },
+  {
+   "kind": "cat/collar",
+   "wire": "ffffffff0f"
+  },
+  {
+   "kind": "attack_animation",
+   "wire": "030a"
+  },
+  {
+   "kind": "attack_animation",
+   "wire": "ffffffff0f0a"
+  },
+  {
+   "kind": "firework_explosion",
+   "wire": "050200ff00000000ff0001000000ff0101"
+  },
+  {
+   "kind": "firework_explosion",
+   "wire": "ffffffff0f0200ff00000000ff0001000000ff0101"
+  },
+  {
+   "kind": "equippable",
+   "wire": "080100096d6372733a736e6970014060000001066d6372733a610001039c016700010101000135"
+  },
+  {
+   "kind": "equippable",
+   "wire": "ffffffff0f0100096d6372733a736e6970014060000001066d6372733a610001039c016700010101000135"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "0101066d6372733a623ff0000000000000030001"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "0101066d6372733a623ff0000000000000ffffffff0f0001"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "0101066d6372733a623ff0000000000000000b01"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "0101066d6372733a623ff000000000000000ffffffff0f01"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "0101066d6372733a623ff0000000000000000003"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "0101066d6372733a623ff00000000000000000ffffffff0f"
+  },
+  {
+   "kind": "consumable",
+   "wire": "402000000c0100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05"
+  },
+  {
+   "kind": "consumable",
+   "wire": "40200000ffffffff0f0100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05"
+  }
+ ],
+ "decode_errors": []
+}

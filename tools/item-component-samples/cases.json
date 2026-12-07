@@ -178,7 +178,7 @@
   },
   {
    "kind": "creative_slot_lock",
-   "value": "INSTANCE"
+   "value": "{}"
   },
   {
    "kind": "intangible_projectile",
@@ -487,9 +487,110 @@
   {
    "kind": "axolotl/variant",
    "input": "\"blue\""
+  },
+  {
+   "kind": "attribute_modifiers",
+   "input": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]"
+  },
+  {
+   "kind": "profile",
+   "input": "\"Notch\""
+  },
+  {
+   "kind": "profile",
+   "input": "{\"id\":[1,2,3,4],\"name\":\"Steve\",\"properties\":[{\"name\":\"a\",\"value\":\"1\"},{\"name\":\"b\",\"value\":\"2\",\"signature\":\"s\"},{\"name\":\"c\",\"value\":\"3\"}]}"
+  },
+  {
+   "kind": "profile",
+   "input": "{\"name\":\"Alex\",\"properties\":{\"textures\":[\"v1\",\"v2\"]}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"blocks\":\"minecraft:oak_log\",\"state\":{\"axis\":\"y\"}}"
+  },
+  {
+   "kind": "can_place_on",
+   "input": "[{\"blocks\":\"minecraft:stone\"}]"
+  },
+  {
+   "kind": "potion_contents",
+   "input": "\"minecraft:swiftness\""
+  },
+  {
+   "kind": "dyed_color",
+   "input": "16711680"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"count\":{\"min\":2,\"max\":10},\"predicates\":{\"minecraft:container\":{\"items\":{\"size\":0}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:damage\":{\"durability\":{\"min\":1,\"max\":5},\"damage\":3}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"minecraft:sharpness\",\"levels\":{\"min\":2}}]}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:stored_enchantments\":[{\"enchantments\":[\"minecraft:mending\",\"minecraft:unbreaking\"]},{\"levels\":1}]}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"minecraft:swiftness\",\"effects\":{\"contains\":[{\"minecraft:speed\":{\"amplifier\":{\"min\":1},\"ambient\":false}}],\"size\":{\"max\":3}}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:custom_data\":\"{x:1b}\"}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:container\":{\"items\":{\"contains\":[{\"items\":\"minecraft:stone\",\"count\":{\"min\":1,\"max\":64},\"predicates\":{\"minecraft:damage\":{\"damage\":1}}}],\"count\":[{\"test\":{\"items\":\"minecraft:dirt\"},\"count\":2}]}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:bundle_contents\":{\"items\":{\"size\":{\"min\":1}}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:firework_explosion\":{\"shape\":\"star\",\"has_twinkle\":true}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:fireworks\":{\"flight_duration\":{\"min\":1,\"max\":3},\"explosions\":{\"contains\":[{\"shape\":\"burst\",\"has_trail\":false}]}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:writable_book_content\":{\"pages\":{\"contains\":[\"hello\"],\"size\":1}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:written_book_content\":{\"pages\":{\"contains\":[\"Page\"]},\"author\":\"Alex\",\"title\":\"T\",\"generation\":{\"max\":1},\"resolved\":true}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":{\"min\":0.5,\"max\":2.0},\"operation\":\"add_value\",\"slot\":\"armor\"}]}}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:gold\",\"pattern\":[\"minecraft:coast\",\"minecraft:dune\"]}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:pigstep\"}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:villager/variant\":[\"minecraft:plains\",\"minecraft:desert\"]}}"
   }
  ],
- "errors": [],
+ "errors": [
+  {
+   "kind": "jukebox_playable",
+   "input": "{\"sound_event\":\"minecraft:music_disc.cat\",\"description\":\"x\",\"length_in_seconds\":10.0,\"comparator_output\":5}"
+  }
+ ],
  "decodes": [],
  "decode_errors": []
 }

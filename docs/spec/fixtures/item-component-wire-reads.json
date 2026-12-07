@@ -1,0 +1,189 @@
+{
+  "decodes": [
+    {
+      "type": "minecraft:rarity",
+      "wire": "04",
+      "json": "\"common\""
+    },
+    {
+      "type": "minecraft:rarity",
+      "wire": "ffffffff0f",
+      "json": "\"common\""
+    },
+    {
+      "type": "minecraft:llama/variant",
+      "wire": "04",
+      "json": "\"gray\""
+    },
+    {
+      "type": "minecraft:llama/variant",
+      "wire": "ffffffff0f",
+      "json": "\"creamy\""
+    },
+    {
+      "type": "minecraft:horse/variant",
+      "wire": "07",
+      "json": "\"white\""
+    },
+    {
+      "type": "minecraft:horse/variant",
+      "wire": "ffffffff0f",
+      "json": "\"dark_brown\""
+    },
+    {
+      "type": "minecraft:horse/variant",
+      "wire": "08",
+      "json": "\"creamy\""
+    },
+    {
+      "type": "minecraft:parrot/variant",
+      "wire": "05",
+      "json": "\"gray\""
+    },
+    {
+      "type": "minecraft:parrot/variant",
+      "wire": "ffffffff0f",
+      "json": "\"red_blue\""
+    },
+    {
+      "type": "minecraft:salmon/size",
+      "wire": "03",
+      "json": "\"large\""
+    },
+    {
+      "type": "minecraft:salmon/size",
+      "wire": "ffffffff0f",
+      "json": "\"small\""
+    },
+    {
+      "type": "minecraft:mooshroom/variant",
+      "wire": "02",
+      "json": "\"brown\""
+    },
+    {
+      "type": "minecraft:mooshroom/variant",
+      "wire": "ffffffff0f",
+      "json": "\"red\""
+    },
+    {
+      "type": "minecraft:fox/variant",
+      "wire": "02",
+      "json": "\"red\""
+    },
+    {
+      "type": "minecraft:fox/variant",
+      "wire": "ffffffff0f",
+      "json": "\"red\""
+    },
+    {
+      "type": "minecraft:axolotl/variant",
+      "wire": "05",
+      "json": "\"lucy\""
+    },
+    {
+      "type": "minecraft:axolotl/variant",
+      "wire": "ffffffff0f",
+      "json": "\"lucy\""
+    },
+    {
+      "type": "minecraft:rabbit/variant",
+      "wire": "06",
+      "json": "\"brown\""
+    },
+    {
+      "type": "minecraft:rabbit/variant",
+      "wire": "ffffffff0f",
+      "json": "\"brown\""
+    },
+    {
+      "type": "minecraft:tropical_fish/pattern",
+      "wire": "02",
+      "json": "\"kob\""
+    },
+    {
+      "type": "minecraft:tropical_fish/pattern",
+      "wire": "ffffffff0f",
+      "json": "\"kob\""
+    },
+    {
+      "type": "minecraft:cat/collar",
+      "wire": "10",
+      "json": "\"white\""
+    },
+    {
+      "type": "minecraft:cat/collar",
+      "wire": "ffffffff0f",
+      "json": "\"white\""
+    },
+    {
+      "type": "minecraft:attack_animation",
+      "wire": "030a",
+      "json": "{\"type\":\"none\",\"duration\":10}"
+    },
+    {
+      "type": "minecraft:attack_animation",
+      "wire": "ffffffff0f0a",
+      "json": "{\"type\":\"none\",\"duration\":10}"
+    },
+    {
+      "type": "minecraft:firework_explosion",
+      "wire": "050200ff00000000ff0001000000ff0101",
+      "json": "{\"shape\":\"small_ball\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}"
+    },
+    {
+      "type": "minecraft:firework_explosion",
+      "wire": "ffffffff0f0200ff00000000ff0001000000ff0101",
+      "json": "{\"shape\":\"small_ball\",\"colors\":[16711680,65280],\"fade_colors\":[255],\"has_trail\":true,\"has_twinkle\":true}"
+    },
+    {
+      "type": "minecraft:equippable",
+      "wire": "080100096d6372733a736e6970014060000001066d6372733a610001039c016700010101000135",
+      "json": "{\"slot\":\"mainhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}"
+    },
+    {
+      "type": "minecraft:equippable",
+      "wire": "ffffffff0f0100096d6372733a736e6970014060000001066d6372733a610001039c016700010101000135",
+      "json": "{\"slot\":\"mainhand\",\"equip_sound\":{\"sound_id\":\"mcrs:snip\",\"range\":3.5},\"asset_id\":\"mcrs:a\",\"allowed_entities\":[\"minecraft:zombie\",\"minecraft:pig\"],\"dispensable\":false,\"equip_on_interact\":true,\"shearing_sound\":\"minecraft:item.armor.equip_iron\"}"
+    },
+    {
+      "type": "minecraft:attribute_modifiers",
+      "wire": "0101066d6372733a623ff0000000000000030001",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]"
+    },
+    {
+      "type": "minecraft:attribute_modifiers",
+      "wire": "0101066d6372733a623ff0000000000000ffffffff0f0001",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]"
+    },
+    {
+      "type": "minecraft:attribute_modifiers",
+      "wire": "0101066d6372733a623ff0000000000000000b01",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]"
+    },
+    {
+      "type": "minecraft:attribute_modifiers",
+      "wire": "0101066d6372733a623ff000000000000000ffffffff0f01",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\",\"display\":{\"type\":\"hidden\"}}]"
+    },
+    {
+      "type": "minecraft:attribute_modifiers",
+      "wire": "0101066d6372733a623ff0000000000000000003",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\"}]"
+    },
+    {
+      "type": "minecraft:attribute_modifiers",
+      "wire": "0101066d6372733a623ff00000000000000000ffffffff0f",
+      "json": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:b\",\"amount\":1.0,\"operation\":\"add_value\"}]"
+    },
+    {
+      "type": "minecraft:consumable",
+      "wire": "402000000c0100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05",
+      "json": "{\"consume_seconds\":2.5,\"animation\":\"none\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100,\"show_icon\":true},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"show_icon\":false,\"hidden_effect\":{\"duration\":5,\"show_icon\":true,\"hidden_effect\":{\"amplifier\":2,\"show_icon\":true}}}],\"probability\":0.5,\"type\":\"minecraft:apply_effects\"},{\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"],\"type\":\"minecraft:remove_effects\"},{\"effects\":\"minecraft:poison\",\"type\":\"minecraft:remove_effects\"},{\"type\":\"minecraft:clear_all_effects\"},{\"diameter\":8.0,\"directional_particles\":false,\"type\":\"minecraft:teleport_randomly\"},{\"sound\":\"minecraft:entity.item.break\",\"type\":\"minecraft:play_sound\"}]}"
+    },
+    {
+      "type": "minecraft:consumable",
+      "wire": "40200000ffffffff0f0100086d6372733a73697001410000000006000200016400010100010014010000010005000101010200000101003f0000000103000101021202034100000000048e05",
+      "json": "{\"consume_seconds\":2.5,\"animation\":\"none\",\"sound\":{\"sound_id\":\"mcrs:sip\",\"range\":8.0},\"has_consume_particles\":false,\"on_consume_effects\":[{\"effects\":[{\"id\":\"minecraft:speed\",\"amplifier\":1,\"duration\":100,\"show_icon\":true},{\"id\":\"minecraft:slowness\",\"duration\":20,\"ambient\":true,\"show_particles\":false,\"show_icon\":false,\"hidden_effect\":{\"duration\":5,\"show_icon\":true,\"hidden_effect\":{\"amplifier\":2,\"show_icon\":true}}}],\"probability\":0.5,\"type\":\"minecraft:apply_effects\"},{\"effects\":[\"minecraft:speed\",\"minecraft:slowness\"],\"type\":\"minecraft:remove_effects\"},{\"effects\":\"minecraft:poison\",\"type\":\"minecraft:remove_effects\"},{\"type\":\"minecraft:clear_all_effects\"},{\"diameter\":8.0,\"directional_particles\":false,\"type\":\"minecraft:teleport_randomly\"},{\"sound\":\"minecraft:entity.item.break\",\"type\":\"minecraft:play_sound\"}]}"
+    }
+  ]
+}
