@@ -6942,6 +6942,7 @@ dependencies = [
  "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_resource",
@@ -6954,6 +6955,15 @@ dependencies = [
  "mcrs_voxel",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_item_stack_fixtures"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_resource",
 ]
 
 [[package]]

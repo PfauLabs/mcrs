@@ -19,6 +19,11 @@ use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::matches_hashed;
+use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
+use mcrs_minecraft_item_stack_fixtures::GoldenSet;
+use mcrs_minecraft_item_stack_fixtures::Names;
+use mcrs_minecraft_item_stack_fixtures::golden_cases;
+use mcrs_minecraft_item_stack_fixtures::unhex;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
@@ -27,11 +32,7 @@ use mcrs_minecraft_wire::ErrorKind;
 use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
-use crate::common::COMPONENT_TYPES;
-use crate::common::GoldenSet;
-use crate::common::golden_cases;
 use crate::common::stack;
-use crate::common::unhex;
 use crate::common::var_int;
 
 const AIR: u16 = 0;
@@ -42,63 +43,6 @@ const DAMAGE_TYPE: ComponentType = ComponentType(3);
 const UNBREAKABLE_TYPE: ComponentType = ComponentType(4);
 const CUSTOM_NAME_TYPE: ComponentType = ComponentType(6);
 const REPAIR_COST_TYPE: ComponentType = ComponentType(19);
-
-struct Names;
-
-impl Names {
-    fn entries(table: NameTable) -> impl Iterator<Item = (u16, &'static str)> {
-        let listed: &'static [(u16, &'static str)] = match table {
-            NameTable::Item => &[
-                (AIR, "air"),
-                (STONE, "stone"),
-                (APPLE, "apple"),
-                (DIAMOND_SWORD, "diamond_sword"),
-            ],
-            NameTable::Enchantment => &[(33, "sharpness"), (40, "unbreaking")],
-            NameTable::Attribute => &[(1, "armor"), (3, "attack_damage"), (30, "scale")],
-            NameTable::Block => &[(1, "stone"), (9, "dirt")],
-            NameTable::SoundEvent => &[
-                (50, "item.armor.equip_generic"),
-                (52, "item.armor.equip_iron"),
-                (653, "entity.item.break"),
-                (999, "item.shears.snip"),
-            ],
-            NameTable::EntityType => &[(103, "pig"), (156, "zombie")],
-            NameTable::Instrument => &[(4, "ponder_goat_horn")],
-            NameTable::Potion => &[(13, "swiftness")],
-            NameTable::PaintingVariant => &[(0, "alban"), (1, "aztec"), (24, "kebab")],
-            _ => &[],
-        };
-        let indexed: &'static [&'static str] = match table {
-            NameTable::BlockTag => &["mineable/pickaxe"],
-            NameTable::ComponentType => &COMPONENT_TYPES,
-            NameTable::MapDecorationType => &["player", "red_x", "target_x", "banner_red"],
-            NameTable::EntityTypeTag => &["skeletons"],
-            NameTable::MobEffect => &["speed", "slowness", "haste"],
-            NameTable::Potion => &["water"],
-            NameTable::TrimMaterial => &["amethyst"],
-            NameTable::TrimPattern => &["bolt", "coast"],
-            _ => &[],
-        };
-        (listed.iter().copied()).chain((0..).zip(indexed.iter().copied()))
-    }
-}
-
-impl NameLookup for Names {
-    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
-        if name.namespace() != "minecraft" {
-            return None;
-        }
-        Self::entries(table)
-            .find(|(_, path)| *path == name.path())
-            .map(|(id, _)| id)
-    }
-
-    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
-        let (_, path) = Self::entries(table).find(|(entry, _)| *entry == id)?;
-        ResourceLocation::new("minecraft", path).ok()
-    }
-}
 
 fn hashed(stack: Option<&ItemTemplate>) -> Option<HashedStack> {
     hash_stack(stack, &Names, &mut HashScratch::default()).expect("the test stack has a hash")

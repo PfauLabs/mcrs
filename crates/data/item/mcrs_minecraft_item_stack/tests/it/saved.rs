@@ -46,6 +46,7 @@ use mcrs_minecraft_item_stack::read_saved_with_slot;
 use mcrs_minecraft_item_stack::write_saved;
 use mcrs_minecraft_item_stack::write_saved_optional;
 use mcrs_minecraft_item_stack::write_saved_with_slot;
+use mcrs_minecraft_item_stack_fixtures::unhex;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -67,7 +68,6 @@ use serde::Deserialize;
 use crate::common::same;
 use crate::common::same_map;
 use crate::common::stack;
-use crate::common::unhex;
 
 const AIR: u16 = 0;
 const STONE: u16 = 1;
