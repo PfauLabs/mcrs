@@ -5,13 +5,13 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use rustc_hash::FxHashMap;
 
-use crate::BodyView;
-use crate::EntityCollider;
-use crate::GridRow;
 use crate::TileBodies;
 use crate::tile_bodies::BUCKETS;
 use crate::tile_bodies::NO_BODIES;
 use crate::tile_bodies::bucket_xz;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_shape::Aabb;
 
 #[derive(Clone, Debug, Default, PartialEq)]

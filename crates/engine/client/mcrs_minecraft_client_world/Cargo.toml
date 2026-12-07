@@ -54,6 +54,7 @@ mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_physics.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_pose.workspace = true

@@ -1,9 +1,9 @@
 use crate::{GroundEvaluator, SearchRegion, SearchScratch};
+use mcrs_minecraft_collision_query::{NoBodies, View};
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_world::{
     CollisionSection, CollisionWorld, SectionLookup, SectionMasks, WorldBorder,
 };
-use mcrs_minecraft_physics::{NoBodies, View};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 struct RegionWorld<'a, 'w, W: CollisionWorld + 'w> {
@@ -103,7 +103,7 @@ impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
             region: self.region,
             scratch: self.scratch,
         };
-        let hit = mcrs_minecraft_physics::intersects(
+        let hit = mcrs_minecraft_collision_query::intersects(
             View::new(&world, &NoBodies, self.tables),
             &self.mob.entity,
             bounds,

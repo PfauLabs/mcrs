@@ -2,18 +2,18 @@ use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
 use crate::Body;
-use crate::BodyView;
 use crate::ClippedAxes;
 use crate::MoveFlags;
 use crate::MoveOutcome;
 use crate::Mover;
 use crate::MoverKind;
 use crate::Physics;
-use crate::Probe;
-use crate::Scratch;
-use crate::View;
-use crate::query;
-use crate::resolve;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::Probe;
+use mcrs_minecraft_collision_query::Scratch;
+use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::intersects;
+use mcrs_minecraft_collision_query::resolve;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;
@@ -83,7 +83,7 @@ pub fn move_body<W: CollisionWorld, B: BodyView>(
         step_height: mover.step_height,
         on_ground: body.flags.on_ground,
     };
-    let resolved = resolve::resolve(view, &probe, scratch);
+    let resolved = resolve(view, &probe, scratch);
     let r = resolved.displacement;
     let r_squared = r.length_squared();
     if r_squared > COLLISION || d.length_squared() - r_squared < COLLISION {
@@ -345,5 +345,5 @@ fn can_fall<W: CollisionWorld, B: BodyView>(
             bounds.max.z - COLLISION + dz,
         ),
     );
-    !query::intersects(view, edge.entity, test, &mut scratch.entities)
+    !intersects(view, edge.entity, test, &mut scratch.entities)
 }

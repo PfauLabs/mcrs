@@ -1,11 +1,11 @@
 use mcrs_minecraft_entity_key::EntityId;
 
 use crate::EntityState;
-use crate::GridFlags;
-use crate::GridRow;
 use crate::MotionRow;
-use crate::PushTargets;
-use crate::TeamSlot;
+use mcrs_minecraft_collision_query::GridFlags;
+use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::PushTargets;
+use mcrs_minecraft_collision_query::TeamSlot;
 
 #[must_use]
 pub fn grid_row(

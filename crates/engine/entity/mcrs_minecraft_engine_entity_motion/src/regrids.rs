@@ -2,7 +2,7 @@ use bevy_ecs::change_detection::Tick;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::SystemChangeTick;
 use bevy_utils::Parallel;
-use mcrs_minecraft_physics::GridRow;
+use mcrs_minecraft_collision_query::GridRow;
 
 use crate::tile_edits::TileEdits;
 

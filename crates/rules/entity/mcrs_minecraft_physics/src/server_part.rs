@@ -2,23 +2,23 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
 use crate::BlockAction;
-use crate::BodyView;
-use crate::GridRow;
 use crate::MovePath;
 use crate::Mover;
 use crate::PlayerState;
 use crate::PushOutcome;
 use crate::PushRules;
-use crate::Scratch;
 use crate::Side;
 use crate::StuckIgnore;
-use crate::View;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
 use crate::push;
 use crate::tick_entity::jump;
 use crate::tick_player::player_mover;
 use crate::tick_player::zero_small_speeds;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::Scratch;
+use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_world::CollisionWorld;
 
 const DECAY: f64 = 0.98;

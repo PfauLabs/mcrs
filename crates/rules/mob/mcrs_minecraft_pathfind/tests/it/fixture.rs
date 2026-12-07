@@ -1,6 +1,6 @@
 use crate::special::{self, Special};
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_pathfind::PathTypeTable;
-use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_physics_fixtures::{TestBlocks, TestWorld};
 use mcrs_voxel::{BlockPos, BlockStateId};
 use std::sync::LazyLock;

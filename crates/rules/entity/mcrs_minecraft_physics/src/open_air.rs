@@ -1,14 +1,14 @@
 use glam::DVec3;
 use mcrs_voxel::SectionPos;
 
-use crate::BodyView;
-use crate::EntityCollider;
 use crate::EntityState;
 use crate::MotionRow;
 use crate::MovePath;
 use crate::Rest;
-use crate::View;
-use crate::query;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::EntityCollider;
+use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::entity_colliders;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_world::CollisionSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
@@ -53,7 +53,7 @@ pub fn in_open_air<W: CollisionWorld, B: BodyView>(
         powder_snow_solid: row.powder_snow_solid,
         walks_on_powder_snow: false,
     };
-    query::entity_colliders(view.bodies, &entity_query, &zone, scratch_entities);
+    entity_colliders(view.bodies, &entity_query, &zone, scratch_entities);
     scratch_entities.is_empty()
 }
 

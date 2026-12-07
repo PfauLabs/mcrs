@@ -1,6 +1,6 @@
+use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
-use mcrs_minecraft_physics::GridRow;
 
 pub(crate) const PARTS: usize = 64;
 

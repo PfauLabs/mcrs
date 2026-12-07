@@ -1,12 +1,12 @@
 use bevy::math::DVec3;
 use bevy::prelude::*;
+use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_world::entity::physics::{Transform as PhysicsTransform, Velocity};
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_physics::{
-    BlockAction, Keys, NoBodies, Orientation, PlayerFacts, PlayerInput, Scratch, Side, View,
-    tick_player,
+    BlockAction, Keys, Orientation, PlayerFacts, PlayerInput, Side, tick_player,
 };
 
 use crate::collision_tables::ClientPhysicsTables;

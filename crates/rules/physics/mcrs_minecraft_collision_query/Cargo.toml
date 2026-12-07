@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_collision_query"
+description = "How a kernel reads the bodies of a world, and the queries and the move resolution over blocks and bodies"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_collision_shape.workspace = true
+mcrs_minecraft_collision_world.workspace = true
+mcrs_minecraft_entity_key.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_voxel.workspace = true
+bitflags = "2"

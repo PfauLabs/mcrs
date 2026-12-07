@@ -3,7 +3,7 @@ use core::fmt;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::resource::Resource;
 use bevy_utils::Parallel;
-use mcrs_minecraft_physics::GridRow;
+use mcrs_minecraft_collision_query::GridRow;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CrowdCandidate {

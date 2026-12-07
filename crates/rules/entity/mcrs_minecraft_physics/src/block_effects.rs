@@ -3,13 +3,13 @@ use mcrs_voxel::BlockPos;
 
 use crate::BlockAction;
 use crate::Body;
-use crate::BodyView;
 use crate::Living;
 use crate::MovePath;
 use crate::Mover;
 use crate::StuckIgnore;
-use crate::View;
 use crate::move_body::offset_block;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::View;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::BlockFlags;
 use mcrs_minecraft_collision_shape::CLIP;

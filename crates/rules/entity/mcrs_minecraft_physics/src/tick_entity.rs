@@ -6,7 +6,6 @@ use mcrs_minecraft_trig::Sine;
 
 use crate::BlockAction;
 use crate::Body;
-use crate::BodyView;
 use crate::Category;
 use crate::EntityState;
 use crate::Living;
@@ -16,20 +15,21 @@ use crate::Mover;
 use crate::MoverKind;
 use crate::Physics;
 use crate::Rest;
-use crate::Scratch;
 use crate::Side;
 use crate::Travel;
-use crate::View;
 use crate::block_effects;
 use crate::block_effects::EffectContext;
 use crate::move_body::friction_below;
 use crate::move_body::move_body;
 use crate::move_body::offset_block;
 use crate::open_air;
-use crate::query;
 use crate::rest::same_bits;
 use crate::travel;
 use crate::travel::TravelInput;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::Scratch;
+use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::intersects;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::CLIP;
 use mcrs_minecraft_collision_shape::COLLISION;
@@ -284,7 +284,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
     let falls = match category {
         Category::ExperienceOrb => {
             let bounds = Aabb::of_body(body.position, mover.width, mover.height);
-            !query::intersects(
+            !intersects(
                 view,
                 &mover.query_entity(body),
                 bounds,
@@ -301,7 +301,7 @@ fn tick_other<W: CollisionWorld, B: BodyView>(
     if !resting_item {
         if category == Category::Item && side.applies_corrections() {
             let bounds = Aabb::of_body(body.position, mover.width, mover.height).deflate(COLLISION);
-            if query::intersects(
+            if intersects(
                 view,
                 &mover.query_entity(body),
                 bounds,

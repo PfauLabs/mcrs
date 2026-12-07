@@ -3,6 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{DetectChangesMut, Local, Query, Res, Single, With};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::resource_exists;
+use mcrs_minecraft_collision_query::{NoBodies, Scratch, View};
 use mcrs_minecraft_collision_table::BlockWorld;
 use mcrs_minecraft_collision_world::QueryEntity;
 use mcrs_minecraft_engine_physics::PhysicsTables;
@@ -15,7 +16,7 @@ use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_physics::{NoBodies, PoseInputs, Scratch, View, select_pose};
+use mcrs_minecraft_physics::{PoseInputs, select_pose};
 use mcrs_minecraft_pose::Pose;
 
 #[derive(Clone, Copy, Debug, Default)]

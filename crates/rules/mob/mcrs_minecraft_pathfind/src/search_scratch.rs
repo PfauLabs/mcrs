@@ -1,7 +1,7 @@
 use crate::open_set::OpenSet;
 use crate::targets::Targets;
 use crate::{Node, NodeId, PathScratch};
-use mcrs_minecraft_physics::EntityCollider;
+use mcrs_minecraft_collision_query::EntityCollider;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashMap;
 

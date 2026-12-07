@@ -3,6 +3,7 @@ use bevy::prelude::*;
 #[cfg(not(target_family = "wasm"))]
 use bytes::BytesMut;
 use mcrs_minecraft_chunk::PalettedContainer;
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_world::entity::physics::Transform as PhysicsTransform;
 use mcrs_minecraft_game_mode::GameMode;
@@ -12,7 +13,7 @@ use mcrs_minecraft_network::client::{
     ClientConnection, ClientNetworkPlugin, JoinRequest, finish_configuration,
 };
 use mcrs_minecraft_network::metrics::PacketDispatcher;
-use mcrs_minecraft_physics::{PlayerState, Tables};
+use mcrs_minecraft_physics::PlayerState;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_protocol::Bounded;

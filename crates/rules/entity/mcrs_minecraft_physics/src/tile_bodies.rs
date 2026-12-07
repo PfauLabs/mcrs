@@ -2,7 +2,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::TILE_WIDTH;
 use mcrs_minecraft_entity_key::TileKey;
 
-use crate::GridRow;
+use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_collision_world::floor_block;
 
 const BUCKET: i32 = 1;

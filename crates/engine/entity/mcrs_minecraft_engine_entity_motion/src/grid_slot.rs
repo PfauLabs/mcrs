@@ -1,7 +1,7 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
-use mcrs_minecraft_physics::GridRow;
+use mcrs_minecraft_collision_query::GridRow;
 
 use crate::regrids::Regrids;
 

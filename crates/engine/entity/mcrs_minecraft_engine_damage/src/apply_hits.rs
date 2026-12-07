@@ -7,6 +7,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
 use glam::DVec3;
+use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::DamageTypeRules;
 use mcrs_minecraft_damage::Defence;
 use mcrs_minecraft_damage::HitOutcome;
@@ -20,7 +21,6 @@ use mcrs_minecraft_engine_world::birth_clock::BirthClock;
 use mcrs_minecraft_engine_world::entity::physics::Transform;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::WriterKey;
-use mcrs_minecraft_physics::GridRow;
 
 use crate::DamageRequest;
 use crate::Damaged;

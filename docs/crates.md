@@ -236,6 +236,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### collision
 
+- `mcrs_minecraft_collision_query`: How a kernel reads the bodies of a world, and the queries and the move resolution over blocks and bodies
 - `mcrs_minecraft_collision_shape`: Boxes, voxel shapes, colliders and the collision table of the block states
 - `mcrs_minecraft_collision_table`: Builds the collision table of the physics kernel from the block definitions and the block tags
 - `mcrs_minecraft_collision_world`: How a kernel reads the blocks of a world, and the queries that read only blocks

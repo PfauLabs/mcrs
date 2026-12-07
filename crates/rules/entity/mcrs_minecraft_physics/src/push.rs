@@ -1,12 +1,12 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_key::KeyedStream;
 
-use crate::BodyView;
-use crate::CollisionRule;
-use crate::GridFlags;
-use crate::GridRow;
-use crate::PushTargets;
-use crate::Scratch;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::CollisionRule;
+use mcrs_minecraft_collision_query::GridFlags;
+use mcrs_minecraft_collision_query::GridRow;
+use mcrs_minecraft_collision_query::PushTargets;
+use mcrs_minecraft_collision_query::Scratch;
 
 pub const MIN_PUSH_DISTANCE: f32 = 0.01;
 

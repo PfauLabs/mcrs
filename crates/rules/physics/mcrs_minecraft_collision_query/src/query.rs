@@ -92,7 +92,7 @@ pub fn intersects<W: CollisionWorld, B: BodyView>(
     .is_break()
 }
 
-pub(crate) fn entity_colliders<B: BodyView>(
+pub fn entity_colliders<B: BodyView>(
     bodies: &B,
     entity: &QueryEntity,
     query: &Aabb,

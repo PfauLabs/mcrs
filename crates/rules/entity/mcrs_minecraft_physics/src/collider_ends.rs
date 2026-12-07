@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use mcrs_minecraft_entity_key::TileKey;
 
-use crate::EntityCollider;
+use mcrs_minecraft_collision_query::EntityCollider;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ColliderEnds {

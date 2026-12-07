@@ -43,6 +43,7 @@ tracing.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_collision_query.workspace = true
 bevy_tasks.workspace = true
 mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_engine_physics.workspace = true

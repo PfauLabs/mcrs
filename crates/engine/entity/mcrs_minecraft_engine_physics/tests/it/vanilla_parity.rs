@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_physics::TestScene;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid};
-use mcrs_minecraft_physics::Tables;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::BlockStateId;
 use mcrs_voxel::SectionPos;

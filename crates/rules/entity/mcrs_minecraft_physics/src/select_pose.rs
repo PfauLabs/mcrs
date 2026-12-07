@@ -1,10 +1,10 @@
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_pose::Pose;
 
-use crate::BodyView;
-use crate::Scratch;
-use crate::View;
-use crate::query;
+use mcrs_minecraft_collision_query::BodyView;
+use mcrs_minecraft_collision_query::Scratch;
+use mcrs_minecraft_collision_query::View;
+use mcrs_minecraft_collision_query::intersects;
 use mcrs_minecraft_collision_shape::Aabb;
 use mcrs_minecraft_collision_shape::COLLISION;
 use mcrs_minecraft_collision_world::CollisionWorld;
@@ -77,5 +77,5 @@ pub(crate) fn pose_box_collides<W: CollisionWorld, B: BodyView>(
 ) -> bool {
     let bounds =
         Aabb::of_body(entity.position, dimensions.width, dimensions.height).deflate(COLLISION);
-    query::intersects(view, entity, bounds, &mut scratch.entities)
+    intersects(view, entity, bounds, &mut scratch.entities)
 }

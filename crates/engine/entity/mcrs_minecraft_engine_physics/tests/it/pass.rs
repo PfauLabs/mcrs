@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use glam::DVec3;
+use mcrs_minecraft_collision_query::GridFlags;
+use mcrs_minecraft_collision_query::GridRow;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity_motion::MotionHold;
 use mcrs_minecraft_engine_entity_motion::MotionId;
@@ -14,8 +16,6 @@ use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_physics::BodyGrid;
 use mcrs_minecraft_physics::EntityState;
-use mcrs_minecraft_physics::GridFlags;
-use mcrs_minecraft_physics::GridRow;
 use mcrs_minecraft_physics::Rest;
 use mcrs_minecraft_physics::TileBodies;
 use mcrs_minecraft_physics::grid_row;

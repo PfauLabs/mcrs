@@ -1,9 +1,9 @@
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_world::CollisionSection;
 use mcrs_minecraft_collision_world::CollisionWorld;
 use mcrs_minecraft_collision_world::SectionLookup;
 use mcrs_minecraft_collision_world::SectionMasks;
 use mcrs_minecraft_collision_world::WorldBorder;
-use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_volume::DenseSection;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_voxel::BlockStateId;

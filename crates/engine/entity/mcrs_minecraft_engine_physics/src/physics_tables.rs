@@ -3,9 +3,9 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_shape::CollisionTable;
 use mcrs_minecraft_collision_table::collision_table;
-use mcrs_minecraft_physics::Tables;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Resource, Debug)]

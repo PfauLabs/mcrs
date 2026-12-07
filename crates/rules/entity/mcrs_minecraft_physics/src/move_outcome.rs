@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_voxel::BlockPos;
 
-use crate::StepUp;
+use mcrs_minecraft_collision_query::StepUp;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MoveOutcome {
