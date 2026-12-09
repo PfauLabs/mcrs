@@ -1,7 +1,7 @@
 # RFD 45: Cut the queues out of the block simulation kernel
 
 - Authors: andreypfau
-- State: prediscussion
+- State: published
 - Labels: crate, rules
 
 This RFD holds step 8 of RFD 40. It closes the `wide-directory` finding of
@@ -11,8 +11,9 @@ through a pair of messages. This RFD gives the change that lets it read the queu
 crate that the change makes, and the steps. Read it before you move a file of `simulation`,
 change `BlockShard`, or change how a column saves its scheduled ticks.
 
-The state is prediscussion. No determination exists. Names in this RFD drop the prefix
-`mcrs_minecraft_`.
+The state is published. The determination: the column store owns the scheduled ticks, the
+protocol of the column store goes, and the queues move to `mcrs_minecraft_simulation_queue`.
+Section "Status" gives the rulings. Names in this RFD drop the prefix `mcrs_minecraft_`.
 
 ## Problem
 
@@ -376,3 +377,13 @@ Stop rules. The implementer stops and reports to the author when one of these oc
 lends the shard and the two queues to `step` and `random_step` in one argument. A lint limits a
 function to seven arguments, so the two queues do not travel as two more arguments. A tile task
 keeps two empty queues of its own, as its shard did before the step.
+
+2026-12-10: step 2 is done. The resource `ScheduledTicks` of `scheduled_ticks.rs` in
+`engine_columns` holds the two queues, `held` and `activated`. The landing holds the ticks of an
+owned column directly. The three save systems copy or take the ticks directly and are the members
+of `ColumnSaveSet`. `LandedTicks`, `ColumnTicksAsk`, `ColumnTicksAnswer`, `TickHandoff`,
+`ColumnTicksExchange` and `hand_over_column_ticks` are gone. `StepState` is a public type of
+`simulation`. The system that sends the hold of a cold column to the store is
+`report_cold_columns`.
+
+Open point for the author: a tile task still owns two empty queues.

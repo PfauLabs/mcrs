@@ -372,7 +372,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows
 - `mcrs_minecraft_engine_column_lifecycle`: The loading, the tickets, the simulation area, the light gate and the trace of a column
 - `mcrs_minecraft_engine_column_streams`: The column streams of a dimension world: the column packets, the light codec, held light and hot tickets
-- `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the column tick exchange and heightmap upkeep
+- `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep
 - `mcrs_minecraft_engine_damage`: The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry
 - `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app
 - `mcrs_minecraft_engine_dimensions`: The running dimensions in their vanilla order and the chunk generator of each dimension

@@ -1,6 +1,6 @@
 use std::mem;
 
-use bevy_app::{App, FixedPostUpdate, FixedUpdate, Last, Plugin, SubApp};
+use bevy_app::{App, FixedPostUpdate, FixedUpdate, Plugin, SubApp};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Has, Query, With};
@@ -13,7 +13,6 @@ use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_behaviour::BlockBehaviour;
 use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_block_update as block_update;
 use mcrs_minecraft_engine_block_update::{
@@ -37,30 +36,23 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
-use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_simulation::{
     BlockEvent, BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env, KernelConfig,
-    Message, MessageBody, PartitionKind, Phase, PhaseInput, SavedTick, SectionProperties,
-    SectionTicksRef, SimulatedSections, StepAt, StepOutput, StepState, TickQueue, TileRun,
-    TileScratch, VanillaOrder,
+    Message, MessageBody, PartitionKind, Phase, PhaseInput, SectionProperties, SimulatedSections,
+    StepAt, StepOutput, StepState, TileRun, TileScratch, VanillaOrder,
 };
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
-use rustc_hash::FxHashSet;
 
 use crate::block_mail::BlockOutbox;
 use crate::block_update::{BroadcastMarks, remove_replaced_block_entities};
 use crate::cell_volume::CellVolume;
 use crate::random_tick_speed::RandomTickSpeed;
 use crate::world_kinds::{WorldFacts, WorldKinds};
-use mcrs_minecraft_anvil::{ColumnTicks, StoredTick};
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
-use mcrs_minecraft_engine_columns::{
-    ColumnTicksAnswer, ColumnTicksAsk, ColumnTicksExchange, LandedTicks, SaveRequest, TickHandoff,
-    columns_cooling,
-};
+use mcrs_minecraft_engine_columns::{ColumnSaveSet, ScheduledTicks, StoredColumnLandSet};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -116,12 +108,10 @@ where
         app.init_resource::<BlockSimulationConfig>();
         app.init_resource::<BlockSimulation>();
         app.init_resource::<RandomTickSpeed>();
-        app.init_resource::<LandedTicks>();
+        app.init_resource::<ScheduledTicks>();
         app.init_resource::<BroadcastMarks>();
         app.add_message::<ItemDropped>();
         app.add_message::<BlockBroken>();
-        app.add_message::<ColumnTicksAsk>();
-        app.add_message::<ColumnTicksAnswer>();
         app.add_plugins(RandomTickIndexPlugin);
         app.add_systems(
             FixedUpdate,
@@ -135,19 +125,12 @@ where
                 .chain()
                 .in_set(BlockSimulationSet),
         );
-        app.configure_sets(FixedUpdate, BlockSimulationSet.in_set(TickSet::WorldWrite));
-        app.add_systems(
+        app.configure_sets(
             FixedUpdate,
-            hand_over_column_ticks
-                .run_if(columns_cooling)
-                .in_set(ColumnTicksExchange::Answer)
-                .after(BlockSimulationSet),
-        );
-        app.add_systems(
-            Last,
-            hand_over_column_ticks
-                .run_if(resource_exists::<SaveRequest>)
-                .in_set(ColumnTicksExchange::Answer),
+            BlockSimulationSet
+                .in_set(TickSet::WorldWrite)
+                .after(StoredColumnLandSet)
+                .before(ColumnSaveSet),
         );
         app.add_systems(
             FixedPostUpdate,
@@ -161,14 +144,10 @@ where
 #[derive(Resource, Default)]
 pub struct BlockSimulation {
     shard: BlockShard<WorldKinds>,
-    block_ticks: TickQueue<Id<Block>>,
-    fluid_ticks: TickQueue<Id<Fluid>>,
     tiles: TileScratch<WorldKinds>,
     out: StepOutput<WorldKinds>,
     inbound: Vec<Message<WorldKinds>>,
     ledgers: Vec<ChainLedger>,
-    held: FxHashSet<SectionPos>,
-    activated: FxHashSet<ColumnPos>,
     random_table: Option<RandomTickTable>,
     footprints: Footprints,
     random_seed: Option<StreamSeed>,
@@ -185,175 +164,6 @@ impl BlockSimulation {
         self.inbound.append(messages);
         self.ledgers.append(ledgers);
     }
-
-    fn hold(&mut self, ticks: &ColumnTicks) {
-        hold_list(&mut self.block_ticks, &mut self.held, &ticks.block);
-        hold_list(&mut self.fluid_ticks, &mut self.held, &ticks.fluid);
-    }
-
-    fn activate<V: SimulatedSections>(&mut self, volume: &V, now: GameTick) {
-        let Self {
-            block_ticks,
-            fluid_ticks,
-            held,
-            activated,
-            ..
-        } = self;
-        held.retain(|section| {
-            let runs = volume
-                .properties(*section)
-                .contains(SectionProperties::RUNS_SCHEDULED_TICKS);
-            if runs {
-                block_ticks.activate(*section, now);
-                fluid_ticks.activate(*section, now);
-                activated.insert(ColumnPos::from(*section));
-            }
-            !runs
-        });
-    }
-
-    fn copy_column(&self, ask: &ColumnTicksAsk, now: GameTick) -> ColumnTicksAnswer {
-        let column = ask.column;
-        let mut block = Taken::default();
-        let mut fluid = Taken::default();
-        for y in ask.rows.clone() {
-            let section = SectionPos::new(column.x, y, column.z);
-            if let Some(ticks) = self.block_ticks.section_ticks(section) {
-                block.add(ticks, now);
-            }
-            if let Some(ticks) = self.fluid_ticks.section_ticks(section) {
-                fluid.add(ticks, now);
-            }
-        }
-        let changed = self.activated.contains(&column) || block.has_active() || fluid.has_active();
-        ColumnTicksAnswer {
-            entity: ask.entity,
-            column,
-            ticks: ColumnTicks::new(block.into_list(), fluid.into_list()),
-            changed,
-        }
-    }
-
-    fn take_column(&mut self, ask: &ColumnTicksAsk, now: GameTick) -> ColumnTicksAnswer {
-        let column = ask.column;
-        let mut block = Taken::default();
-        let mut fluid = Taken::default();
-        for y in ask.rows.clone() {
-            let section = SectionPos::new(column.x, y, column.z);
-            self.held.remove(&section);
-            if let Some(ticks) = self.block_ticks.take_section(section) {
-                block.add(ticks.as_ref(), now);
-            }
-            if let Some(ticks) = self.fluid_ticks.take_section(section) {
-                fluid.add(ticks.as_ref(), now);
-            }
-        }
-        let activated = self.activated.remove(&column);
-        let changed = activated || block.has_active() || fluid.has_active();
-        ColumnTicksAnswer {
-            entity: ask.entity,
-            column,
-            ticks: ColumnTicks::new(block.into_list(), fluid.into_list()),
-            changed,
-        }
-    }
-}
-
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::alloc_in_tick,
-        reason = "runs only for a column that cools or is saved in this tick: the block and fluid tick lists taken from each section and the ordered tick buffer, and the ticks move into the column store"
-    )
-)]
-#[cfg_attr(mcrs_lint, mcrs::alloc_sites(7))]
-fn hand_over_column_ticks(
-    mut asks: MessageReader<ColumnTicksAsk>,
-    mut simulation: ResMut<BlockSimulation>,
-    mut answers: MessageWriter<ColumnTicksAnswer>,
-    time: Res<GameTime>,
-) {
-    let now = GameTick(time.0);
-    for ask in asks.read() {
-        let answer = match ask.handoff {
-            TickHandoff::Copy => simulation.copy_column(ask, now),
-            TickHandoff::Take => simulation.take_column(ask, now),
-        };
-        answers.write(answer);
-    }
-}
-
-fn hold_list<T: TickKind>(
-    queue: &mut TickQueue<T>,
-    held: &mut FxHashSet<SectionPos>,
-    list: &[StoredTick<T>],
-) {
-    let Ok(count) = u32::try_from(list.len()) else {
-        return;
-    };
-    for (index, tick) in (0..count).zip(list) {
-        let Some(sequence) = SubTick::restored(index, count) else {
-            continue;
-        };
-        if queue.contains(tick.pos, tick.kind) {
-            continue;
-        }
-        queue.hold_saved(SavedTick {
-            pos: tick.pos,
-            kind: tick.kind,
-            delay: tick.delay,
-            priority: tick.priority,
-            sequence,
-        });
-        held.insert(SectionPos::from(tick.pos));
-    }
-}
-
-struct Ordered<T> {
-    active: bool,
-    sequence: SubTick,
-    tick: StoredTick<T>,
-}
-
-struct Taken<T>(Vec<Ordered<T>>);
-
-impl<T> Default for Taken<T> {
-    fn default() -> Self {
-        Self(Vec::new())
-    }
-}
-
-impl<T: TickKind> Taken<T> {
-    fn add(&mut self, ticks: SectionTicksRef<'_, T>, now: GameTick) {
-        self.0.extend(ticks.held().map(|tick| Ordered {
-            active: false,
-            sequence: tick.sequence,
-            tick: StoredTick::new(tick.pos, tick.kind, tick.delay, tick.priority),
-        }));
-        self.0.extend(ticks.active().map(|tick| {
-            let delay = tick.key.due.0.saturating_sub(now.0);
-            Ordered {
-                active: true,
-                sequence: tick.key.sequence,
-                tick: StoredTick::new(
-                    tick.pos,
-                    tick.kind,
-                    delay.clamp(i32::MIN.into(), i32::MAX.into()) as i32,
-                    tick.key.priority,
-                ),
-            }
-        }));
-    }
-
-    fn has_active(&self) -> bool {
-        self.0.iter().any(|ordered| ordered.active)
-    }
-
-    fn into_list(mut self) -> Vec<StoredTick<T>> {
-        self.0
-            .sort_by_key(|ordered| (ordered.active, ordered.sequence));
-        self.0.into_iter().map(|ordered| ordered.tick).collect()
-    }
 }
 
 #[derive(SystemParam)]
@@ -365,7 +175,7 @@ struct CellLinks<'w> {
 #[derive(SystemParam)]
 struct Kernel<'w, B: BlockBehaviour<WorldKinds> + Send + 'static> {
     simulation: ResMut<'w, BlockSimulation>,
-    landed: ResMut<'w, LandedTicks>,
+    scheduled: ResMut<'w, ScheduledTicks>,
     rules: Res<'w, BlockRules<B>>,
     definitions: Option<Res<'w, Blocks>>,
     time: Res<'w, GameTime>,
@@ -552,12 +362,12 @@ fn run_block_simulation<B, D>(
         owned,
         ticking: &ticking,
     };
-    for landed in kernel.landed.0.drain(..) {
-        if column_lifecycle::owns(owned, landed.column) {
-            simulation.hold(&landed.ticks);
-        }
-    }
-    simulation.activate(&volume, now);
+    let scheduled = &mut *kernel.scheduled;
+    scheduled.activate(now, |section| {
+        volume
+            .properties(section)
+            .contains(SectionProperties::RUNS_SCHEDULED_TICKS)
+    });
 
     let rules = &kernel.rules.0;
     let table = simulation.random_table.get_or_insert_default();
@@ -609,8 +419,8 @@ fn run_block_simulation<B, D>(
             mcrs_minecraft_simulation::random_step(
                 StepState {
                     shard: &mut simulation.shard,
-                    block_ticks: &mut simulation.block_ticks,
-                    fluid_ticks: &mut simulation.fluid_ticks,
+                    block_ticks: &mut scheduled.block_ticks,
+                    fluid_ticks: &mut scheduled.fluid_ticks,
                 },
                 now,
                 &mut volume,
@@ -641,8 +451,8 @@ fn run_block_simulation<B, D>(
         if let Err(error) = mcrs_minecraft_simulation::step(
             StepState {
                 shard: &mut simulation.shard,
-                block_ticks: &mut simulation.block_ticks,
-                fluid_ticks: &mut simulation.fluid_ticks,
+                block_ticks: &mut scheduled.block_ticks,
+                fluid_ticks: &mut scheduled.fluid_ticks,
             },
             at,
             &mut volume,
@@ -867,49 +677,5 @@ fn cell_write(request: &BlockSetRequest) -> CellBlockWrite {
         new_state: request.new_state,
         flags: request.flags,
         recursion_left: request.recursion_left,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use mcrs_minecraft_block_key::block_keys::Block;
-    use mcrs_minecraft_random_tick::{SubTick, TickKey};
-    use mcrs_minecraft_scheduled_tick::TickUrgency;
-    use mcrs_minecraft_simulation::PositionedTick;
-    use mcrs_voxel::BlockPos;
-
-    #[test]
-    fn a_periodic_copy_reports_a_tick_scheduled_since_the_column_landed() {
-        let mut simulation = BlockSimulation::default();
-        let column = ColumnPos::new(2, 3);
-        let pos = BlockPos::new(35, 70, 50);
-        let key = TickKey {
-            due: GameTick(10),
-            priority: TickUrgency::Normal,
-            sequence: SubTick::runtime(GameTick(1), 1),
-        };
-        simulation.block_ticks.schedule(PositionedTick {
-            pos,
-            kind: Block::Stone.id(),
-            key,
-        });
-
-        let ask = |rows| ColumnTicksAsk {
-            column,
-            entity: Entity::PLACEHOLDER,
-            rows,
-            handoff: TickHandoff::Copy,
-        };
-        let copied = simulation.copy_column(&ask(4..5), GameTick(1));
-        assert!(
-            copied.changed,
-            "a scheduled tick is not reported as a change"
-        );
-        assert_eq!(copied.ticks.block.len(), 1);
-        assert!(
-            !simulation.copy_column(&ask(0..1), GameTick(1)).changed,
-            "a tick in another section marks the column changed"
-        );
     }
 }

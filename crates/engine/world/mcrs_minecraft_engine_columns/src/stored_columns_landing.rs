@@ -4,7 +4,9 @@ use bevy_ecs::prelude::{
     Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
-use mcrs_minecraft_anvil::{ColumnTicks, StoredColumn, StoredSection};
+use mcrs_minecraft_anvil::{StoredColumn, StoredSection};
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
@@ -18,6 +20,7 @@ use crate::column_store::{
     ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, Produced, ReadFrom,
 };
 use crate::heightmap::PendingColumnHeightmaps;
+use crate::scheduled_ticks::ScheduledTicks;
 use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
@@ -94,7 +97,8 @@ pub(crate) fn land_stored_columns(
     mut pending_facts: ResMut<PendingColumnFacts>,
     mut commands: Commands,
     mut answers: Local<Vec<StoreOutput<ColumnPos, StoredColumn>>>,
-    mut landed_ticks: Option<ResMut<LandedTicks>>,
+    mut scheduled: Option<ResMut<ScheduledTicks>>,
+    owned: Option<Res<OwnedColumns>>,
 ) {
     let (dim, section_index) = dim.into_inner();
     let section_index = section_index.into_inner();
@@ -169,7 +173,9 @@ pub(crate) fn land_stored_columns(
                     &positions,
                     commands.reborrow(),
                     &mut pending_heightmaps,
-                    landed_ticks.as_deref_mut(),
+                    scheduled
+                        .as_deref_mut()
+                        .filter(|_| column_lifecycle::owns(owned.as_deref(), column)),
                 );
             }
             kept.map(|chunk| match from {
@@ -254,7 +260,7 @@ fn land_column(
     positions: &Query<(&SectionPos, Has<EntityTicking>)>,
     mut commands: Commands<'_, '_>,
     pending_heightmaps: &mut PendingColumnHeightmaps,
-    landed_ticks: Option<&mut LandedTicks>,
+    scheduled: Option<&mut ScheduledTicks>,
 ) {
     let StoredColumn {
         min_section_y,
@@ -346,31 +352,14 @@ fn land_column(
             ),
         );
     }
-    if let Some(landed_ticks) = landed_ticks {
+    if let Some(scheduled) = scheduled {
         ticks.retain_rows(&landed_rows);
-        landed_ticks.land(landing.column, ticks);
+        scheduled.hold(&ticks);
     }
     if !landing.sections.is_empty() {
         pending_heightmaps
             .0
             .insert((landing.dim, landing.column), heightmaps);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LandedColumnTicks {
-    pub column: ColumnPos,
-    pub ticks: ColumnTicks,
-}
-
-#[derive(Resource, Debug, Default)]
-pub struct LandedTicks(pub Vec<LandedColumnTicks>);
-
-impl LandedTicks {
-    pub fn land(&mut self, column: ColumnPos, ticks: ColumnTicks) {
-        if !ticks.is_empty() {
-            self.0.push(LandedColumnTicks { column, ticks });
-        }
     }
 }
 

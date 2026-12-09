@@ -13,14 +13,13 @@ use mcrs_minecraft_engine_tick::TickSet;
 use crate::advance_production::{HeldColumns, advance_production, production_has_work};
 use crate::answer_column_asks::{answer_column_asks, column_asks_pending};
 use crate::cold_columns::{
-    ColumnTicksAnswer, ColumnTicksAsk, SaveRequest, ask_cold_column_ticks, ask_saved_column_ticks,
-    columns_cooling, mark_changed_block_entities, mark_changed_sections, mark_final_light,
-    save_all_loaded_columns, save_dirty_loaded_columns, write_cold_columns,
+    SaveRequest, columns_cooling, mark_changed_block_entities, mark_changed_sections,
+    mark_final_light, report_cold_columns, save_all_loaded_columns, save_dirty_loaded_columns,
+    write_cold_columns,
 };
 use crate::column_light::ColdStageLandSet;
 use crate::column_production::ColumnProduction;
 use crate::column_store::ColumnStoreLink;
-use crate::column_ticks_exchange::ColumnTicksExchange;
 use crate::heightmap::update_column_heightmaps;
 use crate::stored_columns_landing::{
     PendingColumnFacts, attach_column_facts, column_facts_pending, fetch_loading_columns,
@@ -45,6 +44,9 @@ impl<H> ColumnStorePlugin<H> {
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StoredColumnLandSet;
 
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ColumnSaveSet;
+
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ColumnStreamSet;
 
@@ -56,28 +58,8 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.insert_resource(ColumnStoreLink::new(self.owned));
         app.init_resource::<ColumnProduction>();
         app.init_resource::<PendingColumnFacts>();
-        app.add_message::<ColumnTicksAsk>();
-        app.add_message::<ColumnTicksAnswer>();
-        app.configure_sets(
-            FixedUpdate,
-            (
-                ColumnTicksExchange::Ask,
-                ColumnTicksExchange::Answer,
-                ColumnTicksExchange::Use,
-            )
-                .chain()
-                .in_set(ColumnCoolSet),
-        );
-        app.configure_sets(
-            Last,
-            (
-                ColumnTicksExchange::Ask,
-                ColumnTicksExchange::Answer,
-                ColumnTicksExchange::Use,
-            )
-                .chain()
-                .after(update_column_heightmaps),
-        );
+        app.configure_sets(FixedUpdate, ColumnSaveSet.in_set(ColumnCoolSet));
+        app.configure_sets(Last, ColumnSaveSet.after(update_column_heightmaps));
         app.configure_sets(
             FixedUpdate,
             ColumnStreamSet
@@ -100,12 +82,10 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
                 (
                     mark_changed_sections.run_if(on_message::<BlockPlaced>),
                     mark_changed_block_entities,
-                    ask_cold_column_ticks
-                        .run_if(columns_cooling)
-                        .in_set(ColumnTicksExchange::Ask),
+                    report_cold_columns.run_if(columns_cooling),
                     write_cold_columns
                         .run_if(columns_cooling)
-                        .in_set(ColumnTicksExchange::Use),
+                        .in_set(ColumnSaveSet),
                 )
                     .chain()
                     .in_set(ColumnCoolSet),
@@ -141,16 +121,11 @@ impl<H: HeldColumns> Plugin for ColumnStorePlugin<H> {
         app.add_systems(
             Last,
             (
-                ask_saved_column_ticks
-                    .run_if(resource_exists::<SaveRequest>)
-                    .in_set(ColumnTicksExchange::Ask),
-                (
-                    save_dirty_loaded_columns.run_if(resource_exists::<SaveRequest>),
-                    save_all_loaded_columns.run_if(resource_exists::<SaveRequest>),
-                )
-                    .chain()
-                    .in_set(ColumnTicksExchange::Use),
-            ),
+                save_dirty_loaded_columns.run_if(resource_exists::<SaveRequest>),
+                save_all_loaded_columns.run_if(resource_exists::<SaveRequest>),
+            )
+                .chain()
+                .in_set(ColumnSaveSet),
         );
     }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_columns"
-description = "The column store of a dimension world: cold and stored columns, column production, column light, the column tick exchange and heightmap upkeep"
+description = "The column store of a dimension world: cold and stored columns, column production, column light, the scheduled ticks of the loaded columns and heightmap upkeep"
 version.workspace = true
 edition.workspace = true
 
@@ -25,6 +25,9 @@ mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random_tick.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+mcrs_minecraft_simulation.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
