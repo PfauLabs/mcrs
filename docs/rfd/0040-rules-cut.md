@@ -377,7 +377,8 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    - Witness: the tree of the new behaviour crate holds `block_behaviour` and not `simulation`.
    - Conflicts: step 1; each change of `vanilla_blocks.rs`; step 7, which reads the same file.
 3. **Placement of `pathfind`.** It waits for nothing.
-   - Crates: `pathfind`. Files: the six moves of section "The remainder of `pathfind`".
+   - Crates: `pathfind`. Files: the six moves of section "The remainder of `pathfind`", and the
+     `GroundEvaluator` block of `region_world.rs` into `ground_evaluator.rs`: seven moves, and the count stays 17, because `probe.rs` calls `collides` and the six moves alone make a cycle (determination 22).
    - Entries: 23 to 17. Conflicts: step 4.
 4. **`path`.** After #1205 is merged, and after step 3.
    - Crates: `pathfind`, the new `path`, `mob_control`.

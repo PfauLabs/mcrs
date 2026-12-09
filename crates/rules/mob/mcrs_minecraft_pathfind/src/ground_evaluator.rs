@@ -1,13 +1,14 @@
 use crate::path_type_table::PathState;
+use crate::region_world::RegionWorld;
 use crate::{
     MobFlags, NodeId, PathInputs, PathQueries, PathTypeTable, SearchRegion, SearchScratch,
     StateFlags,
 };
 use glam::DVec3;
-use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_collision_query::{NoBodies, Tables, View};
 use mcrs_minecraft_collision_shape::{Aabb, PathType};
 use mcrs_minecraft_collision_world::{CollisionWorld, QueryEntity};
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, SectionPos};
 
 pub struct GroundEvaluator<'a, 'w, W: CollisionWorld + 'w> {
     pub(crate) world: &'w W,
@@ -378,5 +379,44 @@ impl MobInputs {
             step_height: 0.6,
             fall_limit: 3,
         }
+    }
+}
+impl<W: CollisionWorld> GroundEvaluator<'_, '_, W> {
+    pub(crate) fn collides(&mut self, bounds: Aabb) -> bool {
+        let key = [
+            bounds.min.x.to_bits(),
+            bounds.min.y.to_bits(),
+            bounds.min.z.to_bits(),
+            bounds.max.x.to_bits(),
+            bounds.max.y.to_bits(),
+            bounds.max.z.to_bits(),
+        ];
+        if let Some(&hit) = self.scratch.collisions.get(&key) {
+            return hit;
+        }
+        let low = BlockPos::from(bounds.min - glam::DVec3::splat(1.000_000_1));
+        let high = BlockPos::from(bounds.max + glam::DVec3::splat(1.000_000_1));
+        for x in (low.x >> 4)..=(high.x >> 4) {
+            for y in (low.y >> 4)..=(high.y >> 4) {
+                for z in (low.z >> 4)..=(high.z >> 4) {
+                    self.queries().load_section(SectionPos::new(x, y, z));
+                }
+            }
+        }
+        let mut entities = core::mem::take(&mut self.scratch.entities);
+        let world = RegionWorld {
+            world: self.world,
+            region: self.region,
+            scratch: self.scratch,
+        };
+        let hit = mcrs_minecraft_collision_query::intersects(
+            View::new(&world, &NoBodies, self.tables),
+            &self.mob.entity,
+            bounds,
+            &mut entities,
+        );
+        self.scratch.entities = entities;
+        self.scratch.collisions.insert(key, hit);
+        hit
     }
 }
