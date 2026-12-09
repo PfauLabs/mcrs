@@ -128,7 +128,7 @@ pub fn enum_module(
 
 pub fn reported_keys(
     registry: &str,
-    value: Option<&str>,
+    value: &str,
     report: &registries::Registry,
 ) -> Result<Option<String>, String> {
     by_protocol_id(registry, report)?;
@@ -162,28 +162,17 @@ pub fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> 
 
 pub fn named_constants(
     registry: &str,
-    value: Option<&str>,
+    value: &str,
     key: &str,
     names: &BTreeSet<String>,
 ) -> Result<String, String> {
-    let ty = value.map_or_else(
-        || "ResourceLocation<'static>".to_owned(),
-        |value| format!("{key}<'static, {value}>"),
-    );
-    let import = if value.is_some() {
-        key
-    } else {
-        "ResourceLocation"
-    };
-    let mut out = format!("use mcrs_minecraft_resource::{{{import}, rl}};\n\n");
+    let mut out = format!("use mcrs_minecraft_resource::{{{key}, rl}};\n\n");
     for (constant, name) in
         constant_name::constants(registry, names.iter().map(String::as_str), &[])?
     {
-        let init = match value {
-            Some(_) => format!("{key}::new(rl!(\"{name}\"))"),
-            None => format!("rl!(\"{name}\")"),
-        };
-        out.push_str(&format!("pub const {constant}: {ty} = {init};\n"));
+        out.push_str(&format!(
+            "pub const {constant}: {key}<'static, {value}> = {key}::new(rl!(\"{name}\"));\n"
+        ));
     }
     Ok(out)
 }

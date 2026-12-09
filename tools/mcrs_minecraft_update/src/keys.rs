@@ -156,19 +156,19 @@ pub fn generate(
             key_module::definition_text(&mut target.definitions, registry, &key, value, marker);
         }
 
-        let text = match (report, entries) {
-            (Some(report), _) if reported && wanted.keys() => {
+        let text = match (report, entries, value) {
+            (Some(report), _, Some(value)) if reported && wanted.keys() => {
                 key_module::reported_keys(registry, value, report)?
             }
-            (Some(_), _) if reported => None,
-            (Some(report), _) if !report.entries.is_empty() && wanted.keys() => {
+            (Some(_), _, _) if reported => None,
+            (Some(report), _, _) if !report.entries.is_empty() && wanted.keys() => {
                 if let Some((name, invocation)) = enumerated {
                     Some(key_module::enum_module(registry, invocation, name, report)?)
                 } else {
                     Some(key_module::static_names_module(registry, report)?)
                 }
             }
-            (None, Some(entries))
+            (None, Some(entries), Some(value))
                 if wanted.keys() && !NO_CONSTANTS.contains(&registry.as_str()) =>
             {
                 let named = key_module::nameable(registry, entries);
@@ -237,8 +237,8 @@ pub fn generate(
             files.insert(target.source(&entries_module, dirs)?, text);
             target.modules.push(entries_module);
         }
-        if let Some(tags) = tags.filter(|_| wanted.tags()) {
-            let tags_module = target.tags_module(&module);
+        if let (Some(tags), Some(value)) = (tags.filter(|_| wanted.tags()), value) {
+            let tags_module = format!("{module}_tag_keys");
             files.insert(
                 target.source(&tags_module, dirs)?,
                 key_module::named_constants(registry, value, "TagKey", tags)?,

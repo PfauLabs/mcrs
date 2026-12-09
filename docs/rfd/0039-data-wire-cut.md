@@ -482,7 +482,9 @@ user. Steps 4 and 7 never run together.
 
 ## Open questions
 
-1. `keys`: constant name lists in the catalog (proposed), or `Names::Reported`?
+1. `keys`: constant name lists in the catalog (proposed), or `Names::Reported`? Decided: constant
+   name lists in the catalog. A proxy reads the names without a data pack, and a load reads no
+   report file for them.
 2. `volume`: does `SparseVolume` stay? Decided: it stays (section "Determination").
 3. `nbt`: does the NBT form of a text component leave `text`? This decides whether `nbt` has a
    cut. Does #707 wait for the RFD of `nbt`?

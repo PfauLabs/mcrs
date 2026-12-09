@@ -35,14 +35,6 @@ impl Target {
         }
     }
 
-    pub fn tags_module(&self, module: &str) -> String {
-        if self.owned() {
-            format!("{module}_tag_keys")
-        } else {
-            format!("{module}_tags")
-        }
-    }
-
     pub fn source(&self, module: &str, dirs: &CrateDirs) -> Result<String, String> {
         dirs.source(&self.krate, module)
     }
