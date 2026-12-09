@@ -1,10 +1,11 @@
 use bevy_ecs::message::Messages;
-use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::SlotChanged;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::PLAIN;
@@ -25,7 +26,7 @@ fn a_request_commit_writes_slot_changed_for_each_changed_slot() {
 
     let from = SlotRef { holder, index: 0 };
     let to = SlotRef { holder, index: 2 };
-    let request = Request::new(request_id(world)).split(from, to, 2);
+    let request = Request::new(request_id(world)).with(Op::Split { from, to, count: 2 });
     world.commands().entity(holder).request(request);
     world.flush();
 

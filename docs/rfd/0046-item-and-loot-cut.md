@@ -463,3 +463,20 @@ the policy.
 - The test of the full gate table reads only G, so it stays in `engine_item` as
   `tests/it/slot_gates.rs`. The request row of each of the tables of `equipped.rs` and
   `slot_changed.rs` is a test of its own in `engine_item_commit`.
+
+2026-12-10: step 4 is done. `engine_item` goes from 46 to 40 entries, and
+`engine_item_request` holds 7. Step 3 is not merged, so `engine_item` keeps
+`inventory_transaction`, `Reason` and `Rejected` for G. `RequestSourceAppExt` comes from
+`item_app_ext.rs`. Only `request_source_app_ext.rs` names `RequestSources`, so determination 9
+of RFD 14 moves that resource into it, and `request_sources.rs` goes away.
+
+- The lint `shallow-module` found the first form of the crate: it showed 9 of its 14
+  functions, and `Request` showed 8. The limit is 7. The lead ruled that `split`, `merge`,
+  `swap`, `drop` and `set` repeat the variants of `Op`, which `ops` already gives. One method
+  `Request::with` takes an `Op` and replaces the five. The behaviour does not change.
+- `RequestId` and `RequestKind` keep their files. Crates outside `engine_item_request` name
+  them, so determination 9 does not apply.
+- The stand-alone tree of `vanilla_item_entity` holds `engine_item` and not
+  `engine_item_request`. The tree of `vanilla_swing` holds neither. The tree of
+  `engine_inventory_click` holds `engine_item_request` and not `engine_item_commit`.
+- The half of the witness that names `engine_slot_gate` waits for step 3.

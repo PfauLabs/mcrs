@@ -4,12 +4,13 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::Equipped;
-use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::PLAIN;
@@ -53,7 +54,7 @@ fn a_request_that_swaps_across_holders_equips_the_stacks_in_the_selected_slots()
         holder: b,
         index: 1,
     };
-    let request = Request::new(request_id(world)).swap(left, right);
+    let request = Request::new(request_id(world)).with(Op::Swap { left, right });
     world.commands().entity(a).request(request);
     world.flush();
     tick(&mut app);

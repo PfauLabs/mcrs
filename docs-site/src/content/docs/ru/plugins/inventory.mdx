@@ -51,7 +51,7 @@ import Example from '~/components/Example.astro';
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="fn veto_frozen(" to={"    }\n}"} title="Отказ на каждый запрос замороженного игрока" />
 
-В `Denial` есть `code`, который выбирает плагин, и `source` плагина. Источник запросов - непрозрачное значение, которое мир выдает каждому плагину, который его попросит, и получить его можно только через `app.allocate_request_source()` из `ItemAppExt`. Когда источников не осталось, вызов возвращает ошибку `RegisterError::SourcesExhausted`. Плагин кладет свой источник в каждый `Denial` и в `RequestId { source, serial }` каждого своего запроса, поэтому тот, кто читает `RequestResult`, отличает его результаты от чужих. Ванильный плагин хранит свой источник в `VanillaInventoryRequests` и выбрасывает предметы из запроса, только когда у запроса этот источник.[^pr988]
+В `Denial` есть `code`, который выбирает плагин, и `source` плагина. Источник запросов - непрозрачное значение, которое мир выдает каждому плагину, который его попросит, и получить его можно только через `app.allocate_request_source()` из `RequestSourceAppExt`. Когда источников не осталось, вызов возвращает ошибку `RegisterError::SourcesExhausted`. Плагин кладет свой источник в каждый `Denial` и в `RequestId { source, serial }` каждого своего запроса, поэтому тот, кто читает `RequestResult`, отличает его результаты от чужих. Ванильный плагин хранит свой источник в `VanillaInventoryRequests` и выбрасывает предметы из запроса, только когда у запроса этот источник.[^pr988]
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="impl Plugin for ArenaRulesPlugin" title="Источник выделяется в build, затем добавляются наблюдатели" />
 

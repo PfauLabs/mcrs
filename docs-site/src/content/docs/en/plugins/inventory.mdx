@@ -23,8 +23,8 @@ sources:
   - crates/engine/player/mcrs_minecraft_engine_item/src/slot_access.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/gate.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/item_app_ext.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/request_source.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/request_sources.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_request/src/request_source.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_request/src/request_source_app_ext.rs
   - crates/engine/player/mcrs_minecraft_engine_item_commit/src/request_result.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/player_holders_plugin.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/player_policy.rs
@@ -149,7 +149,7 @@ In Paper you cancel an `InventoryClickEvent`. Here you write an observer of `Req
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="fn veto_frozen(" to={"    }\n}"} title="Deny each request of a frozen player" />
 
-A `Denial` has a `code` that your plugin chooses and the `source` of your plugin. A request source is an opaque value that the world hands out to each plugin that asks, and `app.allocate_request_source()` of `ItemAppExt` is the only way to get one. It fails with `RegisterError::SourcesExhausted` when no source is left. Your plugin puts its source into each `Denial` and into the `RequestId { source, serial }` of each request it makes, so a reader of `RequestResult` can tell its results from the others. The vanilla plugin keeps its own source in `VanillaInventoryRequests` and launches the drops of a request only when the request carries that source.[^pr988]
+A `Denial` has a `code` that your plugin chooses and the `source` of your plugin. A request source is an opaque value that the world hands out to each plugin that asks, and `app.allocate_request_source()` of `RequestSourceAppExt` is the only way to get one. It fails with `RegisterError::SourcesExhausted` when no source is left. Your plugin puts its source into each `Denial` and into the `RequestId { source, serial }` of each request it makes, so a reader of `RequestResult` can tell its results from the others. The vanilla plugin keeps its own source in `VanillaInventoryRequests` and launches the drops of a request only when the request carries that source.[^pr988]
 
 <Example file="examples/inventory_minigame/src/arena_rules_plugin.rs" from="impl Plugin for ArenaRulesPlugin" title="Allocate the source in build, then add the observers" />
 

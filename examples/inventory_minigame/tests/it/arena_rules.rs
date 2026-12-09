@@ -5,23 +5,24 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::RunSystemOnce;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Reason;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
-use mcrs_minecraft_engine_item::RequestSource;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item_commit::Denial;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_commit::Refusal;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
 use mcrs_minecraft_engine_item_commit::RequestResult;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_item_request::RequestSource;
+use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_inventory_minigame::ArenaRules;
 use mcrs_minecraft_inventory_minigame::ArenaRulesPlugin;
 use mcrs_minecraft_inventory_minigame::EnterGame;
 use mcrs_minecraft_inventory_minigame::Frozen;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -80,7 +81,11 @@ fn move_one(world: &mut World, player: Entity, from: u16) -> Result<(), Refusal>
     world
         .commands()
         .entity(player)
-        .request(Request::new(id).split(at(from), at(20), 1));
+        .request(Request::new(id).with(Op::Split {
+            from: at(from),
+            to: at(20),
+            count: 1,
+        }));
     world.flush();
     let results: Vec<RequestResult> = world
         .resource_mut::<Messages<RequestResult>>()

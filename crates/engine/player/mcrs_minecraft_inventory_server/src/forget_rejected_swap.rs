@@ -13,8 +13,8 @@ use mcrs_minecraft_inventory_player::OFF_HAND;
 
 use crate::MenuSync;
 use crate::menu_slots::MenuSlots;
-use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
+use mcrs_minecraft_engine_item_request::RequestPurpose;
 
 pub(crate) fn forget_rejected_swap(
     result: On<RequestResult>,

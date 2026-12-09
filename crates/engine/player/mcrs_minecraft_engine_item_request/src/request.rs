@@ -1,10 +1,10 @@
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_inventory_transaction::MAX_OPS;
 use mcrs_minecraft_inventory_transaction::Op;
 
 use crate::RequestId;
 use crate::RequestKind;
-use crate::SlotRef;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Request {
@@ -35,31 +35,6 @@ impl Request {
     }
 
     #[must_use]
-    pub fn split(self, from: SlotRef, to: SlotRef, count: u8) -> Self {
-        self.with(Op::Split { from, to, count })
-    }
-
-    #[must_use]
-    pub fn merge(self, from: SlotRef, to: SlotRef) -> Self {
-        self.with(Op::Merge { from, to })
-    }
-
-    #[must_use]
-    pub fn swap(self, left: SlotRef, right: SlotRef) -> Self {
-        self.with(Op::Swap { left, right })
-    }
-
-    #[must_use]
-    pub fn drop(self, from: SlotRef, count: u8) -> Self {
-        self.with(Op::Drop { from, count })
-    }
-
-    #[must_use]
-    pub fn set(self, slot: SlotRef, stack: Option<Entity>, count: u8) -> Self {
-        self.with(Op::Set { slot, stack, count })
-    }
-
-    #[must_use]
     pub fn id(&self) -> RequestId {
         self.id
     }
@@ -74,7 +49,8 @@ impl Request {
         self.ops.iter().flatten().copied().chain(past_max)
     }
 
-    fn with(mut self, op: Op<SlotRef, Entity>) -> Self {
+    #[must_use]
+    pub fn with(mut self, op: Op<SlotRef, Entity>) -> Self {
         if let Some(free) = self.ops.get_mut(self.len) {
             *free = Some(op);
         }

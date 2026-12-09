@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::Message;
-use mcrs_minecraft_engine_item::RequestId;
+use mcrs_minecraft_engine_item_request::RequestId;
 
 use crate::Refusal;
 

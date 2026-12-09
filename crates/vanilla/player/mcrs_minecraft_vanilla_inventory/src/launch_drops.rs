@@ -17,8 +17,8 @@ use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
 use mcrs_minecraft_vanilla_item_launch::Thrower;
 
 use crate::hand_launch::hand_launch;
-use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
+use mcrs_minecraft_engine_item_request::RequestPurpose;
 
 pub(crate) fn launch_drops(
     mut drops: MessageReader<RequestDrop>,

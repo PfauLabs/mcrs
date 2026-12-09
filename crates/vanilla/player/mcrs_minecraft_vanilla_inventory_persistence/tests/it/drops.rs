@@ -1,12 +1,13 @@
 use bevy_app::FixedUpdate;
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_item::ItemAppExt;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
-use mcrs_minecraft_engine_item::RequestPurpose;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item_commit::InventoryRequests;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_engine_item_request::RequestPurpose;
+use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
+use mcrs_minecraft_inventory_transaction::Op;
 
 use crate::fixture::STONE;
 use crate::fixture::dropped;
@@ -43,7 +44,7 @@ fn only_a_drop_of_the_vanilla_source_launches_the_stack() {
                 source,
                 serial: RequestPurpose::Click.serial(),
             })
-            .drop(from, 2),
+            .with(Op::Drop { from, count: 2 }),
         );
         world.flush();
         world.run_schedule(FixedUpdate);

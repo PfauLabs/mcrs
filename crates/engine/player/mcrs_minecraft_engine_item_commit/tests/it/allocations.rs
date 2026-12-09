@@ -5,13 +5,14 @@ use bevy_ecs::schedule::SingleThreadedExecutor;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::Gate;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::SlotAccess;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_test_alloc::allocations;
@@ -55,7 +56,7 @@ fn allocations_of_hopper_moves(policy: Option<SlotPolicy>) -> usize {
     };
     let hop = |app: &mut App| {
         let world = app.world_mut();
-        let request = Request::new(request_id(world)).split(from, to, 1);
+        let request = Request::new(request_id(world)).with(Op::Split { from, to, count: 1 });
         world.commands().entity(source).request(request);
         world.flush();
         app.update();

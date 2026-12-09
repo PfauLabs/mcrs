@@ -5,8 +5,6 @@ use bevy_ecs::observer::On;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::Res;
 use bevy_ecs::system::ResMut;
-use mcrs_minecraft_engine_item::ItemAppExt;
-use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item_commit::Denial;
@@ -14,6 +12,9 @@ use mcrs_minecraft_engine_item_commit::Refusal;
 use mcrs_minecraft_engine_item_commit::RequestCheck;
 use mcrs_minecraft_engine_item_commit::RequestDrop;
 use mcrs_minecraft_engine_item_commit::RequestResult;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::PLAIN;
@@ -69,7 +70,9 @@ fn a_denied_action_changes_nothing_and_keeps_the_first_denial() {
         index: 0,
     };
     let to = SlotRef { index: 1, ..from };
-    let action = Request::new(id).split(from, to, 2).drop(from, 3);
+    let action = Request::new(id)
+        .with(Op::Split { from, to, count: 2 })
+        .with(Op::Drop { from, count: 3 });
     let before = snapshot(world);
 
     let results = request(world, actor, action.clone());
@@ -103,7 +106,14 @@ fn a_close_never_reaches_the_check() {
     };
     let to = SlotRef { index: 1, ..from };
 
-    let results = request(world, actor, Request::close(id).swap(from, to));
+    let results = request(
+        world,
+        actor,
+        Request::close(id).with(Op::Swap {
+            left: from,
+            right: to,
+        }),
+    );
 
     assert_eq!(results[0].outcome, Ok(()));
     assert_eq!(world.get::<Slots>(actor).unwrap().get(1), Some(stack));

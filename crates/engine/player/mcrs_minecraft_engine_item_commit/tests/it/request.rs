@@ -5,8 +5,6 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::InSlot;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
@@ -14,6 +12,9 @@ use mcrs_minecraft_engine_item_commit::Refusal;
 use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
 use mcrs_minecraft_engine_item_commit::RequestDrop;
 use mcrs_minecraft_engine_item_commit::RequestResult;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_inventory_transaction::Reason;
 use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_item_component::Count;
@@ -105,6 +106,35 @@ impl Layout {
             index,
         }
     }
+
+    fn split(&self, from: u16, to: u16, count: u8) -> Op<SlotRef, Entity> {
+        Op::Split {
+            from: self.slot(from),
+            to: self.slot(to),
+            count,
+        }
+    }
+
+    fn merge(&self, from: u16, to: u16) -> Op<SlotRef, Entity> {
+        Op::Merge {
+            from: self.slot(from),
+            to: self.slot(to),
+        }
+    }
+
+    fn swap(&self, left: u16, right: u16) -> Op<SlotRef, Entity> {
+        Op::Swap {
+            left: self.slot(left),
+            right: self.slot(right),
+        }
+    }
+
+    fn drop(&self, from: u16, count: u8) -> Op<SlotRef, Entity> {
+        Op::Drop {
+            from: self.slot(from),
+            count,
+        }
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -130,7 +160,7 @@ fn rejected_cases() -> [Case; 10] {
             name: "more than 128 operations",
             request: |at| {
                 (0..129).fold(Request::new(at.id), |request, _| {
-                    request.swap(at.slot(0), at.slot(3))
+                    request.with(at.swap(0, 3))
                 })
             },
             requester: Requester::Player,
@@ -139,11 +169,9 @@ fn rejected_cases() -> [Case; 10] {
         Case {
             name: "an index past the end, after a valid operation",
             request: |at| {
-                Request::new(at.id).split(at.slot(0), at.slot(3), 1).split(
-                    at.slot(0),
-                    at.slot(4),
-                    1,
-                )
+                Request::new(at.id)
+                    .with(at.split(0, 3, 1))
+                    .with(at.split(0, 4, 1))
             },
             requester: Requester::Player,
             rejected: rejected(1, Reason::NoSuchSlot),
@@ -151,38 +179,38 @@ fn rejected_cases() -> [Case; 10] {
         Case {
             name: "a holder without slots",
             request: |at| {
-                Request::new(at.id).merge(
-                    SlotRef {
+                Request::new(at.id).with(Op::Merge {
+                    from: SlotRef {
                         holder: at.bare,
                         index: 0,
                     },
-                    at.slot(3),
-                )
+                    to: at.slot(3),
+                })
             },
             requester: Requester::Bare,
             rejected: rejected(0, Reason::NoSuchSlot),
         },
         Case {
             name: "the same slot",
-            request: |at| Request::new(at.id).merge(at.slot(0), at.slot(0)),
+            request: |at| Request::new(at.id).with(at.merge(0, 0)),
             requester: Requester::Player,
             rejected: rejected(0, Reason::SameSlot),
         },
         Case {
             name: "a split of zero",
-            request: |at| Request::new(at.id).split(at.slot(0), at.slot(3), 0),
+            request: |at| Request::new(at.id).with(at.split(0, 3, 0)),
             requester: Requester::Player,
             rejected: rejected(0, Reason::BadCount),
         },
         Case {
             name: "an empty source",
-            request: |at| Request::new(at.id).merge(at.slot(3), at.slot(0)),
+            request: |at| Request::new(at.id).with(at.merge(3, 0)),
             requester: Requester::Player,
             rejected: rejected(0, Reason::EmptySource),
         },
         Case {
             name: "more items than the source holds",
-            request: |at| Request::new(at.id).split(at.slot(0), at.slot(3), 11),
+            request: |at| Request::new(at.id).with(at.split(0, 3, 11)),
             requester: Requester::Player,
             rejected: rejected(0, Reason::NotEnough),
         },
@@ -190,25 +218,21 @@ fn rejected_cases() -> [Case; 10] {
             name: "a different stack in the target, after a valid operation",
             request: |at| {
                 Request::new(at.id)
-                    .split(at.slot(0), at.slot(3), 2)
-                    .merge(at.slot(3), at.slot(2))
+                    .with(at.split(0, 3, 2))
+                    .with(at.merge(3, 2))
             },
             requester: Requester::Player,
             rejected: rejected(1, Reason::NotEqual),
         },
         Case {
             name: "a count past the maximum stack size",
-            request: |at| Request::new(at.id).split(at.slot(0), at.slot(1), 5),
+            request: |at| Request::new(at.id).with(at.split(0, 1, 5)),
             requester: Requester::Player,
             rejected: rejected(0, Reason::NoRoom),
         },
         Case {
             name: "a drop, before an invalid operation",
-            request: |at| {
-                Request::new(at.id)
-                    .drop(at.slot(0), 4)
-                    .merge(at.slot(3), at.slot(0))
-            },
+            request: |at| Request::new(at.id).with(at.drop(0, 4)).with(at.merge(3, 0)),
             requester: Requester::Player,
             rejected: rejected(1, Reason::EmptySource),
         },
@@ -281,10 +305,23 @@ fn an_applied_request_moves_merges_splits_and_swaps_and_keeps_the_entities() {
         world,
         player,
         Request::new(id)
-            .split(at(0), at(3), 4)
-            .merge(at(0), at(1))
-            .swap(at(2), cursor_slot)
-            .merge(at(4), at(0)),
+            .with(Op::Split {
+                from: at(0),
+                to: at(3),
+                count: 4,
+            })
+            .with(Op::Merge {
+                from: at(0),
+                to: at(1),
+            })
+            .with(Op::Swap {
+                left: at(2),
+                right: cursor_slot,
+            })
+            .with(Op::Merge {
+                from: at(4),
+                to: at(0),
+            }),
     );
 
     let expected = RequestResult {
@@ -337,7 +374,11 @@ fn a_request_on_a_despawned_holder_does_nothing() {
         index: 0,
     };
 
-    let results = request(world, player, Request::new(id).merge(at, at));
+    let results = request(
+        world,
+        player,
+        Request::new(id).with(Op::Merge { from: at, to: at }),
+    );
 
     assert_eq!(results, []);
 }
@@ -361,9 +402,21 @@ fn set_places_or_copies_a_stack_and_ends_the_stacks_it_replaces() {
         world,
         player,
         Request::new(id)
-            .set(at(0), Some(unplaced), 12)
-            .set(at(1), Some(held), 64)
-            .set(at(3), None, 0),
+            .with(Op::Set {
+                slot: at(0),
+                stack: Some(unplaced),
+                count: 12,
+            })
+            .with(Op::Set {
+                slot: at(1),
+                stack: Some(held),
+                count: 64,
+            })
+            .with(Op::Set {
+                slot: at(3),
+                stack: None,
+                count: 0,
+            }),
     );
 
     assert_eq!(
@@ -423,7 +476,14 @@ fn a_drop_takes_its_items_out_of_the_slot_as_one_stack_without_placement() {
             index: 0,
         };
 
-        let results = request(world, player, Request::new(id).drop(at, case.count));
+        let results = request(
+            world,
+            player,
+            Request::new(id).with(Op::Drop {
+                from: at,
+                count: case.count,
+            }),
+        );
 
         assert_eq!(results.len(), 1, "{}", case.count);
         assert_eq!(results[0].outcome, Ok(()), "{}", case.count);
@@ -467,7 +527,16 @@ fn a_set_then_a_full_drop_of_an_unplaced_stack_drops_that_stack() {
     let results = request(
         world,
         player,
-        Request::new(id).set(at, Some(unplaced), 12).drop(at, 12),
+        Request::new(id)
+            .with(Op::Set {
+                slot: at,
+                stack: Some(unplaced),
+                count: 12,
+            })
+            .with(Op::Drop {
+                from: at,
+                count: 12,
+            }),
     );
 
     assert_eq!(results.len(), 1);

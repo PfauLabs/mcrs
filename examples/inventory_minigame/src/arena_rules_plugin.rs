@@ -9,14 +9,14 @@ use bevy_ecs::system::Commands;
 use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_item::Gate;
-use mcrs_minecraft_engine_item::ItemAppExt;
-use mcrs_minecraft_engine_item::RequestSource;
 use mcrs_minecraft_engine_item::SlotAccess;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item_commit::Denial;
 use mcrs_minecraft_engine_item_commit::Refusal;
 use mcrs_minecraft_engine_item_commit::RequestCheck;
 use mcrs_minecraft_engine_item_commit::RequestResult;
+use mcrs_minecraft_engine_item_request::RequestSource;
+use mcrs_minecraft_engine_item_request::RequestSourceAppExt;
 
 use crate::EnterGame;
 use crate::Frozen;

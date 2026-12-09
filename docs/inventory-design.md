@@ -148,6 +148,7 @@ pub struct RequestId { pub source: RequestSource, pub serial: u32 }
 pub enum RequestKind { Action, Close }
 impl Request {
     pub fn close(id: RequestId) -> Self;
+    pub fn with(self, op: Op<SlotRef, Entity>) -> Self;
     pub fn kind(&self) -> RequestKind;
     pub fn id(&self) -> RequestId;
     pub fn ops(&self) -> impl Iterator<Item = Op<SlotRef, Entity>> + '_;
@@ -165,6 +166,8 @@ pub struct RequestResult { pub holder: Entity, pub id: RequestId, pub outcome: R
 pub enum RegisterError { DuplicateKey, MaskFull, UnsupportedStorage, GateTableFull, SourcesExhausted }
 pub trait ItemAppExt {
     fn register_slot_gate(&mut self, gate: GateFn) -> Result<GateId, RegisterError>;
+}
+pub trait RequestSourceAppExt {
     fn allocate_request_source(&mut self) -> Result<RequestSource, RegisterError>;
 }
 pub trait StackCommandsExt {
@@ -373,7 +376,7 @@ one `RequestSource`. One stack request is one `Request` (ITX-BED-002):
 
 ```rust
 let id = RequestId { source: bedrock.source, serial: packet_request_id };
-let request = Request::new(id).split(from, to, amount);         // `Take`, `Place` (ITX-BED-001)
+let request = Request::new(id).with(Op::Split { from, to, count: amount });         // `Take`, `Place` (ITX-BED-001)
 commands.entity(player).request(request);
 ```
 

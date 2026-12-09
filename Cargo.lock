@@ -6369,6 +6369,7 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_inventory_click",
  "mcrs_minecraft_inventory_drag",
  "mcrs_minecraft_inventory_menu",
@@ -6413,12 +6414,23 @@ dependencies = [
  "bevy_app",
  "bevy_ecs",
  "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_inventory_transaction",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_text",
  "mcrs_test_alloc",
+]
+
+[[package]]
+name = "mcrs_minecraft_engine_item_request"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_inventory_transaction",
 ]
 
 [[package]]
@@ -7732,8 +7744,10 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_item_commit",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_inventory_file",
  "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_inventory_transaction",
  "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
@@ -7762,6 +7776,7 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_item_commit",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_click",
  "mcrs_minecraft_inventory_client",
@@ -7817,6 +7832,7 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_item_commit",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_engine_tick",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_click",
@@ -8714,6 +8730,7 @@ dependencies = [
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_game_mode",
  "mcrs_minecraft_inventory_file",
@@ -10130,6 +10147,7 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_item_commit",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_player_swing",
  "mcrs_minecraft_engine_shared",
@@ -10169,6 +10187,7 @@ dependencies = [
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
  "mcrs_minecraft_engine_item_commit",
+ "mcrs_minecraft_engine_item_request",
  "mcrs_minecraft_engine_player_flow",
  "mcrs_minecraft_engine_player_state",
  "mcrs_minecraft_engine_player_swing",

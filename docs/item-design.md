@@ -144,7 +144,11 @@ Atomic request with its result. The `source` comes from `app.allocate_request_so
 ```rust
 let (from, to) = (SlotRef { holder: player, index: 0 }, SlotRef { holder: player, index: 9 });
 let id = RequestId { source, serial: 7 };
-commands.entity(player).request(Request::new(id).split(from, to, 16).swap(to, from));
+commands.entity(player).request(
+    Request::new(id)
+        .with(Op::Split { from, to, count: 16 })
+        .with(Op::Swap { left: to, right: from }),
+);
 
 fn on_result(result: On<RequestResult>) {          // app.add_observer(on_result)
     if let Err(rejected) = result.outcome {

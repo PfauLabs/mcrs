@@ -21,6 +21,7 @@ bevy_ecs.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_item_commit.workspace = true
+mcrs_minecraft_engine_item_request.workspace = true
 mcrs_minecraft_inventory_file.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_item_component.workspace = true
@@ -32,6 +33,7 @@ mcrs_minecraft_vanilla_inventory.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_inventory_transaction.workspace = true
 
 [[test]]
 name = "it"

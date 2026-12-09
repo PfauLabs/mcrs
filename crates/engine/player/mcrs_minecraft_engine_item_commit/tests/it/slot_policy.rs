@@ -6,14 +6,15 @@ use mcrs_minecraft_engine_item::Gate;
 use mcrs_minecraft_engine_item::GateId;
 use mcrs_minecraft_engine_item::GateQuery;
 use mcrs_minecraft_engine_item::ItemAppExt;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
 use mcrs_minecraft_engine_item::SlotAccess;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item_commit::Refusal;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
 use mcrs_minecraft_inventory_transaction::Filter;
+use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_inventory_transaction::Reason;
 use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -74,7 +75,11 @@ struct Case {
 }
 
 fn split(id: RequestId, holder: Entity, from: u16, to: u16, items: u8) -> Request {
-    Request::new(id).split(at(holder, from), at(holder, to), items)
+    Request::new(id).with(Op::Split {
+        from: at(holder, from),
+        to: at(holder, to),
+        count: items,
+    })
 }
 
 #[test]
@@ -95,7 +100,12 @@ fn the_policy_of_a_holder_gives_the_limits_and_the_filters_of_its_slots() {
         Case {
             name: "set changes one entry of a uniform policy",
             policy: || uniform_with(2, with_place(Gate::Refuses)),
-            request: |id, holder| Request::new(id).merge(at(holder, 0), at(holder, 2)),
+            request: |id, holder| {
+                Request::new(id).with(Op::Merge {
+                    from: at(holder, 0),
+                    to: at(holder, 2),
+                })
+            },
             outcome: Err(Reason::PlaceDenied),
         },
         Case {
@@ -119,7 +129,13 @@ fn the_policy_of_a_holder_gives_the_limits_and_the_filters_of_its_slots() {
         Case {
             name: "set passes a locked slot",
             policy: SlotPolicy::locked,
-            request: |id, holder| Request::new(id).set(at(holder, 0), None, 0),
+            request: |id, holder| {
+                Request::new(id).with(Op::Set {
+                    slot: at(holder, 0),
+                    stack: None,
+                    count: 0,
+                })
+            },
             outcome: Ok(()),
         },
     ];
@@ -202,7 +218,11 @@ fn an_ask_gate_gets_the_slot_the_actor_and_the_stack_and_its_answer_decides() {
         };
         world.insert_resource(Permitted(permitted));
 
-        let move_one = Request::new(id).split(at(source, 0), at(target, 0), 1);
+        let move_one = Request::new(id).with(Op::Split {
+            from: at(source, 0),
+            to: at(target, 0),
+            count: 1,
+        });
         let results = request(world, actor, move_one);
 
         let outcome = results[0].outcome.map_err(|refusal| match refusal {
@@ -226,7 +246,11 @@ fn a_gate_id_that_the_world_does_not_have_refuses() {
     let target = world.spawn((Slots::new(1), target_policy)).id();
     place(world, ItemStack::new(PLAIN, count(3)), source, 0);
 
-    let move_one = Request::new(id).split(at(source, 0), at(target, 0), 1);
+    let move_one = Request::new(id).with(Op::Split {
+        from: at(source, 0),
+        to: at(target, 0),
+        count: 1,
+    });
     let results = request(world, source, move_one);
 
     let rejected = Rejected {

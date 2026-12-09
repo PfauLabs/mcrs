@@ -1,10 +1,11 @@
 use bevy_ecs::entity::Entity;
-use mcrs_minecraft_engine_item::Request;
-use mcrs_minecraft_engine_item::RequestId;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_item_request::Request;
+use mcrs_minecraft_engine_item_request::RequestId;
 use mcrs_minecraft_inventory_player::OFF_HAND;
+use mcrs_minecraft_inventory_transaction::Op;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HandAction {
@@ -30,9 +31,15 @@ impl HandAction {
         match self {
             Self::DropOne => {
                 held_count?;
-                Some(Request::new(id).drop(hand, 1))
+                Some(Request::new(id).with(Op::Drop {
+                    from: hand,
+                    count: 1,
+                }))
             }
-            Self::DropStack => Some(Request::new(id).drop(hand, held_count?)),
+            Self::DropStack => Some(Request::new(id).with(Op::Drop {
+                from: hand,
+                count: held_count?,
+            })),
             Self::SwapHands => {
                 if held_count.is_none() && slots.get(usize::from(OFF_HAND)).is_none() {
                     return None;
@@ -41,7 +48,10 @@ impl HandAction {
                     holder: player,
                     index: OFF_HAND,
                 };
-                Some(Request::new(id).swap(hand, off_hand))
+                Some(Request::new(id).with(Op::Swap {
+                    left: hand,
+                    right: off_hand,
+                }))
             }
         }
     }
