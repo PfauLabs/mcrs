@@ -207,7 +207,7 @@ that need a decision of the maintainer.
 |---|---|---|---|
 | `volume` | 21 | `volume` (views), `volume_paletted`, `scheduled_tick` | 13, 4, 6 |
 | `environment` | 17 | `environment_attribute`, `environment` (timelines and clocks) | 9, 8 |
-| `game_registries` | 24 | `game_registries`, `world_preset`, `item_registries`, `variant_file`, `registry_fixtures` | 10, 7, 5, 2, 4 |
+| `game_registries` | 24 | `game_registries`, `world_preset`, `item_registries`, `variant_file`, `registry_fixtures` | 10, 7, 5, 2, 3 |
 | `keys` | 21 | `keys`, by a change of the generator | 4 |
 | `protocol_game` | 29 | `protocol_game` (packets), `protocol_field` | 4, 24 to 26: not closed |
 | `nbt` | 21 | no cut with a witness; placement only | 20: not closed |
@@ -267,7 +267,7 @@ make that crate.
 | `world_preset` | 4, `crates/data/world` | `chunk_generator`, `dimension`, `world_preset`, `world_preset_keys`, `world_preset_tag_keys`, `registry_keys`, `lib.rs` | 7 |
 | `item_registries` | 4, `crates/data/item` | `registry_names`, `item_table_inputs`, `loaded_items`, `item_definitions`, `lib.rs` | 5 |
 | `variant_file` | 4, `crates/data/variant` | `variant`, `lib.rs` | 2 |
-| `registry_fixtures` | fixtures, `crates/data/registry` | `test_registries`, `test_corpus`, `lib.rs`, and the census fixture | 4 |
+| `registry_fixtures` | fixtures, `crates/data/registry` | `test_registries`, `test_corpus`, `lib.rs` | 3 |
 
 `game_registries` depends on `world_preset` and `variant_file`. `registry_fixtures` depends on
 `game_registries` and `item_registries`. No other edge exists between the parts.
@@ -447,8 +447,10 @@ prints the stand-alone tree of each witness in the pull request.
    Update the 16 manifests. Remove the allow line.
 6. **`game_registries`, the fixtures.** Make `registry_fixtures`. Move `entity/census.rs` to
    `tests/it`. End the feature `test-support`. Rewrite the 29 dev-dependencies and the three
-   features. Entries: 24 to 20. Update the `sources` entry of `docs-site` that names
-   `registry_load.rs`.
+   features. The tests of `block`, `worldgen_builtin` and `game_registries` that read the corpus
+   move to the fixtures crate, because it is the lowest crate that sees both. In a crate that
+   holds the tests of several crates, the test tree has one directory per crate under test.
+   Entries: 24 to 20. Update the `sources` entry of `docs-site` that names `registry_load.rs`.
 7. **`game_registries`, the three parts.** Make `variant_file`, `world_preset` and
    `item_registries`. Change the owner row of the world preset and run the generator. Entries:
    20 to 10, 2, 7 and 5. Check the pairs of section "`game_registries`: five crates"; the pair

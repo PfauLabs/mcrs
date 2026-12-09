@@ -91,7 +91,7 @@ fn add_client_registries(client: &mut App) {
             ..Default::default()
         })
         .add_plugins(ClientRegistriesPlugin {
-            local_corpus: Some(mcrs_minecraft_game_registries::registry_load::test_packs()),
+            local_corpus: Some(mcrs_minecraft_registry_fixtures::test_packs()),
             defer_definitions: false,
         });
 }

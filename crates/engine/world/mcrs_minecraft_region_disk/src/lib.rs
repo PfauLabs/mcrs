@@ -912,8 +912,7 @@ mod tests {
     use mcrs_minecraft_anvil::{ChunkStatus, SECTOR_BYTES};
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
-    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
+    use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
     use mcrs_voxel::BlockPos;
     use std::path::Path;
 

@@ -30,7 +30,6 @@ use mcrs_minecraft_entity_attribute::{
     AttributeInstances, InstanceEdit, InstanceModifier, ModifierKind,
 };
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -40,6 +39,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::player::PlayerAction;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlocksPlugin, VanillaCreativeRangePlugin, VanillaEntityAttributesPlugin,
     VanillaEntityPhysicsPlugin, VanillaItemEntityPlugin,

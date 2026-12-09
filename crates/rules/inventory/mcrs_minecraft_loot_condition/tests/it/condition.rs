@@ -4,7 +4,6 @@ use glam::DVec3;
 use mcrs_minecraft_enchantment_key::registry_keys::Enchantment;
 use mcrs_minecraft_entity_data_key::registry_keys::DamageType;
 use mcrs_minecraft_environment_attribute::{AttributeType, AttributeValue};
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item_component::{
     Count, Damage, EnchantmentId, EnchantmentLevel, Enchantments, Kind,
 };
@@ -20,6 +19,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{BlockHost, DamageSource, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::BlockStateId;
@@ -27,7 +27,6 @@ use mcrs_voxel::BlockStateId;
 use crate::fixture::loot_registries;
 use crate::host::{Mob, Mobs};
 use crate::number_provider::{VANILLA, inputs};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 
 pub fn condition(json: &str) -> Condition {
     let mut baker = ConditionBaker::new(&test_corpus().0.0, loot_registries(), &VANILLA)

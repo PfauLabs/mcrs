@@ -36,9 +36,9 @@ mod tests {
     use bevy::asset::AssetPlugin;
     use bevy::prelude::*;
     use mcrs_minecraft_block::definition::Blocks;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
     use mcrs_minecraft_network::ConnectionState;
     use mcrs_minecraft_registries::CurrentRegistries;
+    use mcrs_minecraft_registry_fixtures::test_registries;
 
     use super::ClientPhysicsTables;
     use crate::registries::ClientRegistriesPlugin;

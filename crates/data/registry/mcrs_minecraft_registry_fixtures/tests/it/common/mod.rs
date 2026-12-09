@@ -1,18 +1,18 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_datapack::{DirectoryEntry, DirectoryPacks, PackSource, ReadError};
-use mcrs_minecraft_game_registries::registry_load::{
-    RegistryLoadError, load_registries, load_stacked, test_additions,
-};
-pub use mcrs_minecraft_game_registries::registry_load::{
-    assets, datapack_report, loaded_names, read_named, tag_members,
-};
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_item::Items;
 use mcrs_minecraft_registries::Diagnostics;
 use mcrs_minecraft_registries::{Registries, Resolve};
-use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions};
+pub use mcrs_minecraft_registry_fixtures::{
+    assets, datapack_report, loaded_names, read_named, tag_members,
+};
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, load_stacked, test_additions, test_corpus,
+};
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError};
 
 pub fn write_named<T: Resolve>(set: &Registries, value: &T) -> T::Named {
     value.name(set).unwrap_or_else(|e| panic!("{e}"))
@@ -20,6 +20,19 @@ pub fn write_named<T: Resolve>(set: &Registries, value: &T) -> T::Named {
 
 pub fn items() -> &'static Items {
     &test_corpus().1
+}
+
+pub fn corpus() -> &'static BlockDefinitions {
+    &test_corpus().0
+}
+
+pub fn assert_no_mismatches(what: &str, mismatches: Vec<String>) {
+    assert!(
+        mismatches.is_empty(),
+        "{} {what}:\n{}",
+        mismatches.len(),
+        mismatches.join("\n")
+    );
 }
 
 pub fn directory_packs() -> DirectoryPacks {

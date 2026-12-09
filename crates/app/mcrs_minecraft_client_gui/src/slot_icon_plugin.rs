@@ -103,7 +103,6 @@ mod tests {
     use mcrs_minecraft_engine_item::ItemCommandsExt;
     use mcrs_minecraft_engine_item::ItemPlugin;
     use mcrs_minecraft_engine_item::StackCommandsExt;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
     use mcrs_minecraft_inventory_file::PlayerItems;
     use mcrs_minecraft_inventory_menu::MenuLayout;
     use mcrs_minecraft_item_component::Count;
@@ -119,6 +118,7 @@ mod tests {
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_model_file::model_file::GuiLight;
     use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_holders};
+    use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocation;
 
     use mcrs_minecraft_gui_primitives::gui_test_assets::{self, MODELS, TABLE};

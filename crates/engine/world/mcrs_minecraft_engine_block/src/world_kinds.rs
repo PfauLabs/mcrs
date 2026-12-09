@@ -189,7 +189,7 @@ impl BlockFacts<WorldKinds> for WorldFacts<'_> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
+    use mcrs_minecraft_registry_fixtures::test_corpus;
 
     use super::*;
 

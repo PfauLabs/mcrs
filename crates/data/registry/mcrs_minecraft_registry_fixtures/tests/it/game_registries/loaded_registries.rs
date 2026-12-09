@@ -12,9 +12,6 @@ use mcrs_minecraft_environment_key::registry_keys::WorldClock;
 use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
-use mcrs_minecraft_game_registries::registry_load::{
-    RegistryLoadError, every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
-};
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
 use mcrs_minecraft_game_registries::variant::{WolfVariantFile, spawn_selectors};
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
@@ -24,7 +21,10 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::{
     Declaration, Diagnostic, IdSet, Origin, Registries, Resolve, Resolver, Stage,
 };
-use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions};
+use mcrs_minecraft_registry_fixtures::{
+    every_registry, from_pack, key_of, load_registries, sent_by, test_registries,
+};
+use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, RegistryLoadError};
 use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };

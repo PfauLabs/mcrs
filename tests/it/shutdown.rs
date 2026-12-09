@@ -1,9 +1,9 @@
 use bevy_app::{App, Update};
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_server::{BoundAddress, DimensionWorldsPlugin, ShutdownRequest};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_network::client::offline_player_uuid;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_save::{WorldGenSettings, player_dat_path, write_world_gen_settings};
 use mcrs_minecraft_server::MinecraftServerPlugins;

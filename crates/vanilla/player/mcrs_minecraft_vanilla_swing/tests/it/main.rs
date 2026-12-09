@@ -46,7 +46,7 @@ fn test_app() -> App {
     .table;
     let world = app.world_mut();
     world.insert_resource(CurrentRegistries::new(
-        mcrs_minecraft_game_registries::registry_load::test_registries().clone(),
+        mcrs_minecraft_registry_fixtures::test_registries().clone(),
     ));
     world.insert_resource(table);
     world.insert_resource(BirthClock(100));

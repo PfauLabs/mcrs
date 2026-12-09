@@ -25,7 +25,6 @@ use mcrs_minecraft_engine_shared::{
 };
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::EnchantmentId;
@@ -44,6 +43,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::item::ItemStackValue;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;

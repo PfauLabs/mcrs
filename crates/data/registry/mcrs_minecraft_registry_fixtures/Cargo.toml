@@ -1,0 +1,60 @@
+[package]
+name = "mcrs_minecraft_registry_fixtures"
+description = "The vanilla registries, the block and item corpus and the pack loaders that tests share, loaded once from the installed data pack"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_datapack.workspace = true
+mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_load.workspace = true
+mcrs_minecraft_registry_receive.workspace = true
+mcrs_minecraft_worldgen_builtin.workspace = true
+
+[dev-dependencies]
+bytes.workspace = true
+mcrs_minecraft_attribute_key = { workspace = true, features = ["serde"] }
+mcrs_minecraft_banner_pattern = { workspace = true, features = ["registry"] }
+mcrs_minecraft_biome.workspace = true
+mcrs_minecraft_biome_file.workspace = true
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_dimension_environment.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_noise.workspace = true
+mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_registry_catalog.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_snbt.workspace = true
+mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_worldgen_density_function.workspace = true
+mcrs_minecraft_worldgen_feature.workspace = true
+mcrs_minecraft_worldgen_fixtures.workspace = true
+mcrs_minecraft_worldgen_key.workspace = true
+mcrs_voxel.workspace = true

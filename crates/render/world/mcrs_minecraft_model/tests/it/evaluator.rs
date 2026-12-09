@@ -1,6 +1,5 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item::RgbInt;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::ArgbColor;
@@ -21,6 +20,7 @@ use mcrs_minecraft_model::item_model_asset::{
 };
 use mcrs_minecraft_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_model::item_model_eval::Evaluator;
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::colormap::load_colormap;
 

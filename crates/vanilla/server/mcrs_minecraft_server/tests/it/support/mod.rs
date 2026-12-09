@@ -12,16 +12,15 @@ use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake};
-use mcrs_minecraft_game_registries::registry_load::{
-    test_known_packs, test_registries, test_registries_with,
-};
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_item::{ItemHoverMap, Items};
 use mcrs_minecraft_loot_table::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_protocol_game::text::Text;
 use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registry_fixtures::{
+    test_corpus, test_known_packs, test_registries, test_registries_with,
+};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 

@@ -5,7 +5,7 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, build_block_definitions
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_support::{BlockSupport, SupportIssue};
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::{BlockPos, BlockStateId};
 use serde_json::{Value, json};
 

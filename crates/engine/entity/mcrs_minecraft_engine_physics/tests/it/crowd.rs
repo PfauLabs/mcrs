@@ -24,7 +24,6 @@ use mcrs_minecraft_entity_data_key::registry_keys::DAMAGE_TYPE;
 use mcrs_minecraft_entity_key::{EntityId, EntityUuid, WriterKey};
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_entity_tick::Rest;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::Category;
@@ -34,6 +33,7 @@ use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
 use mcrs_minecraft_pose::Dimensions;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_voxel::BlockPos;
 
 const PEN: i32 = 14;

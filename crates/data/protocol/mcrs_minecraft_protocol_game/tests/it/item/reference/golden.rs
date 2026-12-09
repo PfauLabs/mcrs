@@ -1,8 +1,6 @@
 use crate::item::harness::WireCodec;
 use mcrs_minecraft_codec::Bounded;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
@@ -22,6 +20,7 @@ use mcrs_minecraft_protocol_game::item::{
     Template, Text, Unbreakable, hash_ops,
 };
 use mcrs_minecraft_registries::Named;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 
 use crate::item::harness::{custom_data, hex, json_of, lookup, named, read_json};
 use mcrs_minecraft_item_key::item_keys::Item;

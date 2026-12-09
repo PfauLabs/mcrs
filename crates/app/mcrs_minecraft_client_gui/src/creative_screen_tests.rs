@@ -15,7 +15,6 @@ use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_engine_inventory_menu::MenuOf;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
@@ -30,6 +29,7 @@ use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 

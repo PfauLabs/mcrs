@@ -27,12 +27,12 @@ use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
     RandomListing, RandomTickIndex, SectionBundle, SectionIndex, WorldViewMut, section_states,
 };
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     Footprints, GameTick, RandomPicks, RandomTickTable, RandomTicks, ShardId, Spread, StreamSeed,
 };
 use mcrs_minecraft_region_disk::CorpusBlockStates;
+use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
     BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, TileRun, TileScratch,

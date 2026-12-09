@@ -76,8 +76,8 @@ fn compound_string<'a>(tag: &'a NbtTag, name: &str) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use mcrs_minecraft_game_registries::test_corpus::test_corpus;
     use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
+    use mcrs_minecraft_registry_fixtures::test_corpus;
 
     use super::*;
 

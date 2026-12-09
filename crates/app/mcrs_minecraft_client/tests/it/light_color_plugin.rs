@@ -1,10 +1,9 @@
 use bevy::app::{App, TaskPoolPlugin};
 use bevy::asset::AssetPlugin;
 use mcrs_minecraft_client::light_color_plugin::{HeldItemLights, LightColorPlugin};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_light_color::colors::LightColors;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 
 #[test]
 fn the_plugin_holds_the_colour_table_and_item_lights_after_the_first_update() {

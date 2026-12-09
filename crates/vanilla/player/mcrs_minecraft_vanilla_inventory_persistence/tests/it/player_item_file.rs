@@ -20,12 +20,11 @@ use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_save::read_player_dat;

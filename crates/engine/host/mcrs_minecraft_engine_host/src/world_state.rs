@@ -306,7 +306,7 @@ fn reap_world_state(mut writer: ResMut<WorldStateWriter>) {
 mod tests {
     use super::*;
     use bevy_ecs::system::RunSystemOnce;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_save::{write_game_rules, write_level_dat, write_weather};
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

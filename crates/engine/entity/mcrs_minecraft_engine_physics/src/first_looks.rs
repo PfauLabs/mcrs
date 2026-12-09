@@ -83,7 +83,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use mcrs_minecraft_entity_key::EntityUuid;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_registry_fixtures::test_registries;
 
     use super::*;
 

@@ -4,9 +4,7 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
@@ -21,6 +19,9 @@ use mcrs_minecraft_loot_table::{
 use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, test_additions, test_item_table, test_packs,
+};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_voxel::BlockStateId;

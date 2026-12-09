@@ -30,4 +30,4 @@ mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true

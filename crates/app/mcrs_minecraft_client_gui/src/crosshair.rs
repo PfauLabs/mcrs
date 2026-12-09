@@ -516,9 +516,9 @@ mod tests {
         use GameMode::*;
         use Indicator::*;
         use mcrs_minecraft_engine_item::{HolderCommandsExt, ItemPlugin};
-        use mcrs_minecraft_game_registries::test_corpus::test_item_table;
         use mcrs_minecraft_item_component::{Count, Kind};
         use mcrs_minecraft_item_stack::ItemStack;
+        use mcrs_minecraft_registry_fixtures::test_item_table;
 
         let spear = Some(SPEAR);
         let cases = [

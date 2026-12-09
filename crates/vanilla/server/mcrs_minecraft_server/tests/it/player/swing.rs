@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_player::{Effect, PlayerFileState};
 use mcrs_minecraft_engine_registries::{WorldClockPlugin, install_item_table};
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{
     AttackAnimation, Count, InteractAnimation, Kind, PiercingWeapon, SwingAnimation, SwingKind,
 };
@@ -33,6 +32,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundPunch, ServerboundSetCarriedItem, ServerboundUseItemOn,
 };
 use mcrs_minecraft_protocol_game::{Direction, Hand, SwingAnimationKind};
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,

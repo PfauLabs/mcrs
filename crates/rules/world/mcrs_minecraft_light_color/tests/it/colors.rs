@@ -1,16 +1,15 @@
 use mcrs_minecraft_block::definition::BlockEntry;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::VoxelId;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_light_color::asset::LightColorFile;
 use mcrs_minecraft_light_color::colors::{
     CORPUS_DIRECTORY, LightColorError, LightColors, LightType,
 };
+use mcrs_minecraft_registry_fixtures::{read_json_directory, test_registries};
 use mcrs_minecraft_worldgen_fixtures::{assets_dir, json_files};
 use mcrs_voxel::BlockStateId;
 
 use crate::corpus::blocks;
-use mcrs_minecraft_game_registries::test_corpus::read_json_directory;
 
 fn block(id: &str) -> &'static BlockEntry {
     blocks()

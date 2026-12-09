@@ -28,13 +28,12 @@ use mcrs_minecraft_engine_shared::{
     PersistedRegistry, PersistedSnapshot,
 };
 use mcrs_minecraft_game_registries::dimension::Dimensions;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_disk::{RegionDisk, region_dir};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{WorldGenSettings, write_world_gen_settings};
 use mcrs_minecraft_structure_piece::piece::{GridTag, MonumentBuildingTag, SavedPiece};

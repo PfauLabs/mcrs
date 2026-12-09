@@ -249,6 +249,7 @@ mcrs_minecraft_entity_model = { path = "crates/render/entity/mcrs_minecraft_enti
 mcrs_minecraft_pack_file = { path = "crates/data/registry/mcrs_minecraft_pack_file" }
 mcrs_minecraft_assets = { path = "crates/engine/core/mcrs_minecraft_assets" }
 mcrs_minecraft_game_registries = { path = "crates/data/registry/mcrs_minecraft_game_registries", default-features = false }
+mcrs_minecraft_registry_fixtures = { path = "crates/data/registry/mcrs_minecraft_registry_fixtures" }
 mcrs_minecraft_save = { path = "crates/data/storage/mcrs_minecraft_save" }
 mcrs_minecraft_engine_registries = { path = "crates/engine/core/mcrs_minecraft_engine_registries" }
 mcrs_minecraft_environment = { path = "crates/data/world/mcrs_minecraft_environment" }
@@ -454,7 +455,8 @@ mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 bevy_state.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_assets.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_cells.workspace = true

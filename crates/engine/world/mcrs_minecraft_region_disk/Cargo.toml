@@ -34,4 +34,4 @@ mcrs_minecraft_dimension_key.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_structure_piece.workspace = true
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true

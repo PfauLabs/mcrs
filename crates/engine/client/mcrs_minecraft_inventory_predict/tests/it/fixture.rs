@@ -6,7 +6,6 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_inventory_client::RemoteMenu;
@@ -25,6 +24,7 @@ use mcrs_minecraft_player_holders::restore_holders;
 use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Wire;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 

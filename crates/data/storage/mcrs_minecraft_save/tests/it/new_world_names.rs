@@ -1,5 +1,5 @@
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::world_preset_keys::NORMAL;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{NewWorld, NewWorldMode, SaveLock, create_world};
 
 #[test]

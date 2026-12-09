@@ -5,8 +5,6 @@ use std::sync::LazyLock;
 use glam::DVec3;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{
     AttributeId, AttributeModifier, AttributeModifiers, Count, Damage, SlotGroup,
 };
@@ -23,6 +21,9 @@ use mcrs_minecraft_loot_table::{
 use mcrs_minecraft_predicate::{BlockHost, DamageSource};
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, test_additions, test_item_table, test_packs,
+};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 

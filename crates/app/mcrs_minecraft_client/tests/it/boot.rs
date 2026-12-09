@@ -8,7 +8,6 @@ use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionAttributes;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_game_registries::registry_load::{sent_by, test_packs, test_registries};
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::RegistriesReceived;
@@ -19,6 +18,7 @@ use mcrs_minecraft_protocol::packets::configuration::clientbound::{
 use mcrs_minecraft_protocol::registry::Entry;
 use mcrs_minecraft_protocol::{Encode, VarInt};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
+use mcrs_minecraft_registry_fixtures::{sent_by, test_packs, test_registries};
 use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::{RegistryValue, ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;

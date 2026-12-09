@@ -4,9 +4,8 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use mcrs_minecraft_datapack::Level;
-use mcrs_minecraft_game_registries::registry_load::{
-    RegistryLoadError, load_registries, test_additions, test_packs,
-};
+use mcrs_minecraft_registry_fixtures::{load_registries, test_additions, test_packs};
+use mcrs_minecraft_registry_load::RegistryLoadError;
 
 fn main() -> ExitCode {
     let Some(pack) = std::env::args_os().nth(1) else {

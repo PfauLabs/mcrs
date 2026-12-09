@@ -254,7 +254,7 @@ mod tests {
     }
 
     fn corpus_state(name: &str) -> BlockStateId {
-        mcrs_minecraft_game_registries::test_corpus::test_corpus()
+        mcrs_minecraft_registry_fixtures::test_corpus()
             .0
             .default_state(name)
             .expect("the corpus holds the block")
@@ -265,11 +265,7 @@ mod tests {
         app.init_resource::<ColumnStore>()
             .init_resource::<Arrivals>()
             .init_resource::<BlockPredictions>()
-            .insert_resource(
-                mcrs_minecraft_game_registries::test_corpus::test_corpus()
-                    .0
-                    .clone(),
-            )
+            .insert_resource(mcrs_minecraft_registry_fixtures::test_corpus().0.clone())
             .add_message::<ColumnChange>()
             .add_systems(Update, settle_columns);
         let stone = corpus_state("minecraft:stone");
@@ -362,11 +358,7 @@ mod tests {
             .init_resource::<Arrivals>()
             .init_resource::<BlockPredictions>()
             .init_resource::<Seen<0>>()
-            .insert_resource(
-                mcrs_minecraft_game_registries::test_corpus::test_corpus()
-                    .0
-                    .clone(),
-            )
+            .insert_resource(mcrs_minecraft_registry_fixtures::test_corpus().0.clone())
             .add_message::<ColumnChange>()
             .add_systems(
                 Update,

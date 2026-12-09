@@ -33,4 +33,4 @@ time.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true

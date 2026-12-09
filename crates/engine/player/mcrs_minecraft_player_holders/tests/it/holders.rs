@@ -10,7 +10,6 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::Count;
@@ -23,6 +22,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 const STONE: Kind = Kind(1);
 const FEET: u16 = 36;

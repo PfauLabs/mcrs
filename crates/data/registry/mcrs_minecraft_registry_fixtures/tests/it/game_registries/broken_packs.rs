@@ -2,10 +2,9 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::path::PathBuf;
 
 use mcrs_minecraft_datapack::{Level, PackDiagnostic};
-use mcrs_minecraft_game_registries::registry_load::{
-    RegistryLoadError, load_registries, test_additions,
-};
 use mcrs_minecraft_registries::{Diagnostic, Missing, Referrer};
+use mcrs_minecraft_registry_fixtures::{load_registries, test_additions};
+use mcrs_minecraft_registry_load::RegistryLoadError;
 
 use crate::common::directory_packs;
 

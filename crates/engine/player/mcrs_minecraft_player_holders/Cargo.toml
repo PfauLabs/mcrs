@@ -33,5 +33,5 @@ mcrs_minecraft_enchantment_key.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_item_table.workspace = true

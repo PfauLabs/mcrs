@@ -19,13 +19,13 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use std::sync::OnceLock;
 
 fn corpus() -> &'static Blocks {
-    &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
+    &mcrs_minecraft_registry_fixtures::test_corpus().0
 }
 
 fn block_tags() -> &'static mcrs_minecraft_registries::Tags<Block> {
     static TAGS: OnceLock<mcrs_minecraft_registries::Tags<Block>> = OnceLock::new();
     TAGS.get_or_init(|| {
-        mcrs_minecraft_game_registries::registry_load::test_registries()
+        mcrs_minecraft_registry_fixtures::test_registries()
             .tags::<Block>()
             .expect("the loaded registries hold the block tags")
     })

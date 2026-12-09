@@ -98,9 +98,9 @@ mod tests {
     use super::*;
     use crate::GuiTickPlugin;
     use mcrs_minecraft_engine_item::HolderCommandsExt;
-    use mcrs_minecraft_game_registries::test_corpus::test_item_table;
     use mcrs_minecraft_item_component::Count;
     use mcrs_minecraft_item_stack::ItemStack;
+    use mcrs_minecraft_registry_fixtures::test_item_table;
 
     fn tick(app: &mut App) {
         app.world_mut().run_schedule(FixedUpdate);

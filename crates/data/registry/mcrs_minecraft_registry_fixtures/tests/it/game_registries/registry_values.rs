@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_game_registries::registry_load::{sent_by, test_registries};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
 use mcrs_minecraft_snbt::parse_tag;
 
 const UNTYPED_COPIES: [&str; 6] = [

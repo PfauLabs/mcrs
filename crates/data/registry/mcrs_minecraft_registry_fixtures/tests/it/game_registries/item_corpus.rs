@@ -17,8 +17,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 
 use crate::common::items;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
-use mcrs_minecraft_game_registries::test_corpus::test_corpus;
+use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 
 fn files() -> Vec<(String, Vec<u8>)> {
     let root = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets/").to_owned() + CORPUS_DIRECTORY;

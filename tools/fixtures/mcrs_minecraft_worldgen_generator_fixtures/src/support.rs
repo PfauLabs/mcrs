@@ -15,7 +15,7 @@ pub fn corpus_state_of(voxel: VoxelId) -> BlockStateId {
 }
 
 pub fn blocks() -> &'static Blocks {
-    &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
+    &mcrs_minecraft_registry_fixtures::test_corpus().0
 }
 
 use mcrs_minecraft_worldgen_fixtures::registry;
@@ -134,7 +134,7 @@ use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 pub type Biomes = Registry<BiomeFile>;
 
 pub fn test_registries() -> &'static Registries {
-    mcrs_minecraft_game_registries::registry_load::test_registries()
+    mcrs_minecraft_registry_fixtures::test_registries()
 }
 
 pub fn biomes_of(registries: &Registries) -> &Biomes {
@@ -225,7 +225,7 @@ pub fn registries_over(leading: &[&str]) -> Registries {
     use std::sync::Mutex;
 
     use mcrs_minecraft_game_registries::packs::Reports;
-    use mcrs_minecraft_game_registries::registry_load::{load_received, sent_by};
+    use mcrs_minecraft_registry_fixtures::{load_received, sent_by};
     use mcrs_minecraft_registry_receive::Received;
 
     const REPORTS: Reports<'static> = Reports {

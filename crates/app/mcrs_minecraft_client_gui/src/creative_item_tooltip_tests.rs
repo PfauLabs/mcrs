@@ -4,12 +4,12 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::creative_item_tooltip::request_creative_item_tooltip;
 use crate::creative_screen_draw::draw_creative_screen;

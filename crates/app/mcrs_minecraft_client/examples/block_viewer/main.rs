@@ -247,9 +247,7 @@ fn build_mesh(
     let mut indices: Vec<u32> = Vec::new();
     let mut baked_quads = Vec::new();
 
-    let definitions = &mcrs_minecraft_game_registries::test_corpus::test_corpus()
-        .0
-        .0;
+    let definitions = &mcrs_minecraft_registry_fixtures::test_corpus().0.0;
     let block = definitions
         .block(&target.block)
         .ok_or_else(|| format!("no block {}", target.block))?;

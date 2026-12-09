@@ -1,7 +1,5 @@
 use std::sync::LazyLock;
 
-use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
-use mcrs_minecraft_game_registries::test_corpus::{test_corpus, test_item_table};
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     ConditionBaker, ConditionProblem, ContextParam, FloatProvider, FloatProviderFile, IntProvider,
@@ -12,6 +10,9 @@ use mcrs_minecraft_predicate::{BlockHost, PredicateScratch};
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, test_additions, test_corpus, test_item_table, test_packs,
+};
 
 use crate::fixture::loot_registries;
 

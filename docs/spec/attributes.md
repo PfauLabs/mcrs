@@ -68,7 +68,7 @@ Each rule has an ID with the prefix `ATR`. The second part names the section.
 
 ### 0.5 Artefacts cited
 
-- `crates/data/registry/mcrs_minecraft_game_registries/src/entity/fixtures/registry_census.bin`: for each
+- `crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures/registry_census.bin`: for each
   attribute, in numeric id order, the attribute default, the range and the syncable flag. The file
   `registry_census_capture_procedure.md` beside it states the layout.
 - `crates/data/entity/mcrs_minecraft_entity/tests/fixtures/vanilla/attributes.json`: the output of experiment

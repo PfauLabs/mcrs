@@ -34,11 +34,7 @@ fn adopt(loader: &mut Loader, store: &mut ColumnStore, drawn: &mut Messages<Sect
     let mut tints = ColumnTints::new([512; 2]);
     let mut changes = Vec::new();
     store.drain_changes(&mut changes);
-    catalog.cover(
-        &mcrs_minecraft_game_registries::test_corpus::test_corpus()
-            .0
-            .0,
-    );
+    catalog.cover(&mcrs_minecraft_registry_fixtures::test_corpus().0.0);
     loader.adopt(
         &changes,
         store,
@@ -659,9 +655,7 @@ fn a_column_that_arrives_before_the_camera_is_kept_for_the_mesher() {
     ))
     .init_resource::<ColumnStore>()
     .insert_resource(Blocks(Arc::clone(
-        &mcrs_minecraft_game_registries::test_corpus::test_corpus()
-            .0
-            .0,
+        &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
     )))
     .add_message::<ColumnChange>()
     .add_message::<mcrs_minecraft_network::client::ConnectionEnded>();
@@ -732,9 +726,7 @@ fn stream_app(budget: Budget, pacing: MeshPacing) -> App {
     ))
     .init_resource::<ColumnStore>()
     .insert_resource(Blocks(Arc::clone(
-        &mcrs_minecraft_game_registries::test_corpus::test_corpus()
-            .0
-            .0,
+        &mcrs_minecraft_registry_fixtures::test_corpus().0.0,
     )))
     .insert_resource(CaveCull::new(1 << 8, true))
     .add_message::<ColumnChange>()

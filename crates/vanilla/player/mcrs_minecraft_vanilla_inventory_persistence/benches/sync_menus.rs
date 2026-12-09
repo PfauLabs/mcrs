@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
@@ -23,6 +22,7 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 

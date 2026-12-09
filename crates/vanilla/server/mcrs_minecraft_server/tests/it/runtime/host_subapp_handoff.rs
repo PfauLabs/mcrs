@@ -573,8 +573,8 @@ fn registry_resources_changed_since(world: &World, since: Tick) -> bool {
 }
 
 fn separate_load() -> mcrs_minecraft_registries::Registries {
-    use mcrs_minecraft_game_registries::registry_load::test_registries_with;
     use mcrs_minecraft_loot_table::add_loot_tables;
+    use mcrs_minecraft_registry_fixtures::test_registries_with;
 
     test_registries_with(add_loot_tables)
 }

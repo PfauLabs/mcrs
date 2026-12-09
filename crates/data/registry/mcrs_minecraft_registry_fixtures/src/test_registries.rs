@@ -20,8 +20,8 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
-use crate::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
-use crate::registries::declarations;
+use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
+use mcrs_minecraft_game_registries::registries::declarations;
 
 pub fn load_registries(
     source: &dyn PackSource,

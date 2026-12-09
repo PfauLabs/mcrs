@@ -8,18 +8,16 @@ use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_creative_report::Group;
 use mcrs_minecraft_creative_report::ListKind;
-use mcrs_minecraft_game_registries::registry_load::load_registries;
-use mcrs_minecraft_game_registries::registry_load::test_additions;
-use mcrs_minecraft_game_registries::registry_load::test_packs;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, test_additions, test_item_table, test_packs, test_registries,
+};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

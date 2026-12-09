@@ -1080,7 +1080,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     use mcrs_minecraft_biome::source::BiomeSource;
     use mcrs_minecraft_registries::{Named, Resolve, Resolver};
 
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
+    use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
 
     let registries = test_registries().clone();

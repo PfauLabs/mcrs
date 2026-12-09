@@ -92,7 +92,7 @@ pub fn corpus() -> &'static BlockDefinitions {
 
 #[cfg(test)]
 pub fn corpus_blocks() -> &'static mcrs_minecraft_block::definition::Blocks {
-    &mcrs_minecraft_game_registries::test_corpus::test_corpus().0
+    &mcrs_minecraft_registry_fixtures::test_corpus().0
 }
 
 #[cfg(test)]

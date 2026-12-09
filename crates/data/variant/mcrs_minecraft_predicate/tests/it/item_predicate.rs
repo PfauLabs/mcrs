@@ -3,7 +3,6 @@ use std::num::NonZeroU8;
 use std::sync::LazyLock;
 
 use mcrs_minecraft_attribute_key::ModifierOperation;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
 use mcrs_minecraft_item_component::AttackAnimation;
 use mcrs_minecraft_item_component::AttributeId;
@@ -32,6 +31,7 @@ use mcrs_minecraft_predicate::BakedItemPredicate;
 use mcrs_minecraft_predicate::ItemSubject;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_registries::Resolve;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 

@@ -212,8 +212,8 @@ mod tests {
     use mcrs_minecraft_client_world::column_store::ColumnStore;
     use mcrs_minecraft_client_world::extent::Extent;
     use mcrs_minecraft_client_world::section::Section;
-    use mcrs_minecraft_game_registries::registry_load::test_registries;
     use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
+    use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
     fn tints_of(biome: &str) -> BiomeTint {

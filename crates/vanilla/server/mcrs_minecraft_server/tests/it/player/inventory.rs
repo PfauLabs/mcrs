@@ -14,7 +14,6 @@ use mcrs_minecraft_engine_item::{Dropped, ItemCommandsExt, Selected, Slots};
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
 use mcrs_minecraft_entity_key::BirthSource;
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_entity::{ItemEntity, Start};
 use mcrs_minecraft_item_key::item_keys::Item;
@@ -31,6 +30,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat};
 use mcrs_minecraft_server::{

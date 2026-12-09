@@ -1,9 +1,9 @@
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake, bake_list};
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_registries::{Registries, Resolver};
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 fn key(name: &str) -> ResourceKeyBuf<Dimension> {
@@ -88,7 +88,7 @@ fn the_baked_order_ignores_input_order() {
 
 #[test]
 fn a_data_pack_dimension_replaces_the_preset_entry_of_its_key() {
-    let set = crate::loaded_registries::load_shipped_and(
+    let set = super::loaded_registries::load_shipped_and(
         "minecraft/dimension",
         &[(
             "overworld",

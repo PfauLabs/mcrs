@@ -370,12 +370,12 @@ mod tests {
     use bevy::ecs::system::RunSystemOnce;
     use bevy::prelude::*;
     use mcrs_minecraft_block::definition::Blocks;
-    use mcrs_minecraft_game_registries::registry_load::{load_received, sent_by, test_registries};
     use mcrs_minecraft_item_component::Kind;
     use mcrs_minecraft_item_stack::Prototype;
     use mcrs_minecraft_item_stack::Prototypes;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_registries::{Diagnostics, Registries};
+    use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_registries};
 
     use super::{ClientRegistriesPlugin, REPORTS, install};
     use crate::item_table_cache::ItemTableCache;

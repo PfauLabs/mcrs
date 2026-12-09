@@ -19,7 +19,6 @@ use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_component::{Count, Kind};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -32,6 +31,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
 };
 use mcrs_minecraft_protocol_game::text::TextContent;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
     VanillaBlockPlacePlugin, VanillaBlocksPlugin, VanillaEntityPhysicsPlugin,
     VanillaItemEntityPlugin,

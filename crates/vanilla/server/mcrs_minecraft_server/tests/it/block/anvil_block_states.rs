@@ -114,7 +114,7 @@ fn chunk_with_y_pos(y_pos: Option<i32>, sections: Vec<NbtTag>) -> Result<Chunk, 
         &bytes,
         &CorpusBlockStates(corpus()),
         &RegistryBiomes(
-            mcrs_minecraft_game_registries::registry_load::test_registries()
+            mcrs_minecraft_registry_fixtures::test_registries()
                 .registry::<BiomeFile>()
                 .expect("the biomes are loaded"),
         ),

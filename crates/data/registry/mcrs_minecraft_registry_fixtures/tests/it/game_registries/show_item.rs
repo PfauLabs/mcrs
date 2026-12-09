@@ -1,5 +1,5 @@
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_item::Text;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::common::read_named;
 

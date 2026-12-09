@@ -15,7 +15,6 @@ use mcrs_minecraft_engine_inventory_menu::{MenuButtons, MenuCommandsExt, MenuPar
 use mcrs_minecraft_engine_item::{Dropped, Slots};
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_component::{Count, Kind};
@@ -29,6 +28,7 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ClientCommandAction, ServerboundChatCommand, ServerboundClientCommand,
     ServerboundContainerClick,
 };
+use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_server::{
     VanillaDeathDropsPlugin, VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin,

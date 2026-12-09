@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 
-use mcrs_minecraft_game_registries::registry_load::{load_registries, test_additions, test_packs};
-use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_loot_condition::ConditionProblem;
 use mcrs_minecraft_loot_table::{LootProblem, LootScratch, LootTables, add_loot_tables};
 use mcrs_minecraft_predicate::BlockHost;
+use mcrs_minecraft_registry_fixtures::{
+    load_registries, test_additions, test_item_table, test_packs,
+};
 use mcrs_voxel::{BlockPos, BlockStateId};
 
 use crate::fixture::{Around, LOOT, block_table, blocks, context, names, state, stream, tool};

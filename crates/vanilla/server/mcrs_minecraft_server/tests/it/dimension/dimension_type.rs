@@ -13,8 +13,8 @@ use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_session::PlayerSessionCounter;
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 use mcrs_minecraft_game_registries::dimension::Dimensions;
-use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
+use mcrs_minecraft_registry_fixtures::test_registries;
 
 use crate::{host_app, support};
 
