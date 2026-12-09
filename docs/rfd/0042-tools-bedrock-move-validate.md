@@ -16,7 +16,7 @@ This RFD holds no code. Names drop the prefix `mcrs_minecraft_`, except in a com
 
 | Crate | Directory | Entries of `src/` | Lint count |
 |---|---|---|---|
-| `update` | `tools/` | 25 | 25 |
+| `update` | `tools/` | 25, and 28 after step 4 of RFD 30 | 25 |
 | `probe` | `tools/` | 22 | 22 |
 | `bedrock_protocol_game` | `crates/data/protocol/` | 23 | 23 |
 | `bedrock_wire` | `crates/wire/bedrock/` | 19 | 18 |
@@ -33,7 +33,8 @@ Each crate has a different cause.
 - `move_validate` holds three things that three users take apart. The brief of this work says
   that file moves alone did not close it. The author found no record of that attempt.
 
-`tools/` has 14 members with a Rust file. The new tool crates of this RFD make 16.
+`tools/` had 14 members with a Rust file at the first text. Section "The directory `tools/`"
+gives the count of today.
 
 ## What is known
 
@@ -149,30 +150,42 @@ one struct. The cut of this RFD stands on that witness, not on the count.
 ### The update tool
 
 The stand-alone tree of `update` holds 105 crates, with `ureq`. The tree of `resource` holds
-11 crates.
+11 crates. The tree of `resource` with `serde_json` holds 15 crates. No crate depends on
+`update`.
+
+`update` has 28 entries at commit `2f6877e57`. Step 4 of RFD 30 added three files after the
+first text.
 
 | Subcommand | Files that it needs | Dependencies of those files |
 |---|---|---|
-| `keys` | `keys`, `key_module`, `key_writer`, `catalog`, `constant_name`, `crate_dirs`, `owner`, `owners`, `target`, `rustfmt`, `game_rules`, `potions`, `registries`, a part of `names`, a part of `corpus`, 90 lines of `main` | `resource`, `serde`, `serde_json` |
+| `keys` | `keys`, `key_module`, `key_writer`, `catalog`, `constant_name`, `crate_dirs`, `owner`, `owners`, `target`, `rustfmt`, `game_rules`, `potions`, `item_shapes`, `shape_file`, `shapes_file`, `registries`, a part of `names`, a part of `corpus`, 90 lines of `main` | `resource`, `serde`, `serde_json` |
 | `<version id>`, `names`, `recapture`, `creative-tabs` | `release`, `corpus`, `blocks`, `definitions`, `names`, `registries`, `fixtures`, `gradle`, `creative_tabs` | `client_jar` with `ureq`, `core`, `block`, `creative_report`, `fixtures` |
 | `block-entities` | `block_entity_assets` | `block_entity_oracle`, `fixtures` |
 
-- `names.rs` holds the model of `names.json` with its reader and its diff, and the scan of
-  the client jar. `corpus.rs` holds three file helpers and the read of the version from the
-  jar. Each file serves two parts.
-- `key_fixture.rs` and `testing.rs` are test modules in `src/`. Unit tests of 11 files use one
-  of them. Tests of `key_writer.rs` and `keys.rs` use both.
-- The functions of `game_rules.rs` and `potions.rs` have one caller: `keys_files` in `main.rs`.
+- `names.rs` holds the model of `names.json` with its reader and its diff, the model of
+  `datapack.json`, and the scan of the client jar. Only the scan names `client_jar` and
+  `resource`.
+- `registries.rs` holds the model of `registries.json`. The key generator calls `read`,
+  `ordered`, `check_keys` and `check_definition_keys`. Only `update` calls `diff`.
+- `corpus.rs` holds `io`, `write_if_changed` and `files_below`, which `key_writer.rs` and the
+  files of `update` call. It also holds `check`, `Report` and `version_from_jar`, which only
+  the files of `update` use.
+- `main.rs` calls the key generator in two places: the subcommand `keys`, and the end of
+  `write_names`, after it writes `names.json`. The second call gives the names in memory.
+- `key_fixture.rs` and `testing.rs` are test modules in `src/`. 35 unit tests in 5 files use
+  `key_fixture`. Tests of two of these files also use `testing`.
+- `owners.rs` has one user: `keys_files` in `main.rs`. `keys::generate` takes the owner table
+  as a parameter, and the tests give tables of their own.
 - The check `keys` of `xtask` runs `cargo run --locked -p mcrs_minecraft_update -- keys`. Thus
   each commit that touches a key file builds the 105 crates.
 - `block_entity_oracle` has 15 users with a normal edge, among them `model` and `client`.
-- The files of the `keys` part, with `key_fixture.rs`, `lib.rs`, `main.rs` and the new file of
-  `keys_files`, make 19 entries. Thus a second program alone does not close the count.
-- `block_key` and `worldgen_key` are normal dependencies of `update`. Only a test module of
-  `key_module.rs` names them.
-- Files of `game_registries`, `item`, `worldgen_builtin`, `client_world` and
-  `command_argument_vanilla` name one of the three report files. The author did not read
-  whether one of these crates owns a reader of a report.
+- `block_key` and `worldgen_key` are normal dependencies of `update`, and `item_key` is a
+  development dependency. Only a test module of `key_module.rs` names the three.
+- The key generator deletes each file below the `src/` of a crate whose `lib.rs` it writes,
+  when it does not write that file.
+- A test of `xtask` says that `xtask` depends on no workspace crate. Thus `xtask` and the
+  generator share no library.
+- No open pull request touches `tools/mcrs_minecraft_update` or `xtask/src/keys.rs`.
 
 ### The probe tool
 
@@ -187,7 +200,53 @@ No file of the first part names a file of the second part. `run` names `scenario
 
 ## Determination
 
-None. Section "Open questions" lists the points that need a ruling.
+The maintainer delegated the design rulings of this RFD. The author of the second text ruled
+open question 5 on 2026-12-09.
+
+1. **The key generator and `update` are two programs that do not link each other. The crate
+   `reports` is below both.**
+   - `update` runs the key generator as a command. It does not call it as a function. The
+     reason is the public surface of the generator, not a build that is spared.
+   - `reports` holds the models of the stored reports and the three functions of a stored
+     directory.
+   - `keys_generator` is a library and a program in one package. The program is `main.rs`.
+   - Section "The placement of the functions" gives the reading of determination 22 of RFD 14
+     for a file that holds only functions.
+   - The generator formats each file one time, in the writer.
+   - Steps 5a, 5b and 5c do this. No step adds a line to the allow file.
+
+The other open questions have no ruling in this section.
+
+### Why the first plan did not fit
+
+The first text left `keys_generator` at 16 or 17 entries. Five facts explain this.
+
+1. **The count was old.** Step 4 of RFD 30 added `item_shapes.rs`, `shape_file.rs` and
+   `shapes_file.rs`. `update` has 28 entries, not 25. The key generator part has 22 files with
+   `lib.rs`, `main.rs`, `key_files.rs`, `report_file.rs` and `key_fixture.rs`, not 19.
+2. **The generator held the shared base of the two programs.** The first text made the
+   generator a library that `update` calls. Thus the generator held what `update` needs: the
+   readers and the diffs of the reports, and the directory functions. The generator does not
+   use the diffs.
+3. **The first text tested a tool with the rule of a production crate.** It refused a crate
+   for the shared base, because no build takes that crate without the generator. That is the
+   test of a production user. Determination 25 of RFD 14 says that a tool is not such a
+   witness. Leaf rule 2 of RFD 26 is the rule of a tool: a library part is valid when it does
+   not hold a cost of a program. `probe_trace` passed by that rule in step 4, and `probe` links
+   it.
+4. **The fixture had no rule.** The move of `key_fixture.rs` to `tests/` needs a library whose
+   items the program calls. The first text told the implementer to stop and report.
+5. **Determination 22 of RFD 14 was applied to two files only.** The first text moved
+   `game_rules.rs` and `potions.rs` and stated no reading for the other files.
+
+The three candidates of open question 5 did not pass.
+
+- **An existing crate that owns a reader of a report.** `game_registries` reads
+  `registries.json` and `datapack.json` with private types that borrow the text. Its
+  stand-alone tree holds 136 crates. Test modules of other crates hold private types of their
+  own. No crate owns a reader that the generator can take.
+- **The dependency of step 4 of RFD 30.** That step added no line to the manifest of `update`.
+- **The owner table as data.** It removes `owners.rs`, one entry. It makes no boundary.
 
 ## Proposal
 
@@ -242,7 +301,8 @@ reason is measurement 1 of this RFD: the steps 1 to 5 do not close two of the th
 | | `move_validate` | `crates/network/` | 8 |
 | `probe` (22) | `probe_trace` | `tools/` | 13 |
 | | `probe` | `tools/` | 10 |
-| `update` (25) | `keys_generator` | `tools/` | 19 with `key_fixture`; 16 or 17 after the changes of step 5: not closed |
+| `update` (28) | `reports` | `tools/` | 5 |
+| | `keys_generator` | `tools/` | 15 |
 | | `update` | `tools/` | 11 |
 | `bedrock_wire` (19), `bedrock_wire_macros`, `bedrock_protocol` (17), `bedrock_protocol_game` (23) | none: answer A removes them | | 0 |
 
@@ -282,85 +342,154 @@ of the observed packets.
 - `probe` keeps the runner, the program and the name. `probe` depends on `probe_trace`. The
   tests of `mcrs_minecraft_server` take the types from `probe_trace` and `run` from `probe`.
 
-**`mcrs_minecraft_keys_generator`.** The program that writes the registry key sources from the
-stored reports. It is the second program of determination 18 of RFD 14.
+**`mcrs_minecraft_reports`.** The reports that `assets/mcrs/reports` stores, as models: the
+registry report, the names report and the data pack listing. It also holds the three
+functions that write and list a stored directory.
 
-- Files: `lib`, `main`, `keys`, `key_module`, `key_writer`, `catalog`, `constant_name`,
-  `crate_dirs`, `owner`, `owners`, `target`, `rustfmt`, `game_rules`, `potions`, `key_files`,
-  `registries`, `names`, `report_file`. `report_file.rs` holds `io`, `write_if_changed` and
-  `files_below` of `corpus.rs`.
-  `key_files.rs` holds `keys_files`, `definitions_json`, `AppendedImpl` and `write_keys` of
-  `main.rs`.
-- Dependencies: `resource`, `serde`, `serde_json`.
+- Files: `lib`, `registries`, `names`, `datapack`, `stored_dir`.
+- Dependencies: `serde`, `serde_json`. The tree is the tree of `serde_json`: 11 crates.
+- Users: `update` and `keys_generator`. `update` takes the diffs and writes `names.json`. The
+  generator takes the readers.
+- Witness: leaf rule 2 of RFD 26, the one test of a tool library. The library holds no
+  `client_jar` and no `ureq`, which the program `update` holds. `keys_generator` builds with
+  `reports` and without those costs. `probe_trace` passed by the same rule.
+- Determination 24 of RFD 14 allows the small crate: two crates share it.
+- `stored_dir.rs` holds `io`, `write_if_changed` and `files_below`. Both programs call them.
+  A crate for them alone is a crate for a helper, and a copy is forbidden. They go with the
+  one crate that both programs take.
+- `creative_tabs.json` has its own reader crate, `creative_report`, with production users. It
+  does not move.
+
+**`mcrs_minecraft_keys_generator`.** The program that writes the generated sources from the
+stored reports, the registry definitions and the shape file. It is the second program of
+determination 18 of RFD 14.
+
+- Files: `lib`, `main`, `keys`, `key_module`, `key_writer`, `constant_name`, `crate_dirs`,
+  `owner`, `owners`, `target`, `game_rules`, `potions`, `item_shapes`, `shape_file`,
+  `shapes_file`. It has 15 entries.
+- `main.rs` is the program. It holds `main`, `keys_files`, `write_keys`, `definitions_json`,
+  `AppendedImpl`, `above_catalog` and the read of the shape file, and it declares `owners`. It gives the paths
+  and the owner table of this workspace to the library.
+- The library holds the generator. Each `pub` item of it has a caller in `main.rs`.
+- Dependencies: `reports`, `resource`, `serde`, `serde_json`.
 - Witness: a developer who runs the key generator, and the check `keys` of `xtask`. Each stops
   paying for `client_jar`, `ureq`, `block`, `block_entity_oracle`, `creative_report` and
-  `fixtures`. The tree is the tree of `resource` and of `serde_json`. The author did not
-  measure it with a scratch manifest. Step 5 measures it.
-- The library shows `write_keys` and the readers and the diffs of the reports. `update` calls
-  them.
-- **The crate is not closed.** It has 16 entries after step 5, and 17 when `key_fixture.rs`
-  stays in `src/`. The author found no cut of it with a witness. A crate for the report
-  readers has the same dependencies as the generator, and `update` links both, so no build
-  takes one without the other. Open question 5 holds the candidates.
+  `fixtures`. The tree goes from 105 crates to 15.
+- No cut of this crate has a witness. No part of it has a dependency that the program does
+  not hold. The crate is at the limit: it closes by the cut of `reports`, by the fixture rule
+  and by two placements, and it has no margin.
 - The command is `cargo run -p mcrs_minecraft_keys_generator`. The subcommand `keys` of
   `update` ends, because one thing has one way.
 
 **`mcrs_minecraft_update`.** The remainder: `main`, `release`, `corpus`, `blocks`,
 `definitions`, `fixtures`, `gradle`, `creative_tabs`, `names_from_jar`, `block_entity_assets`,
-`testing`. `corpus.rs` keeps the read of the version from the jar. `names_from_jar.rs` holds
-the scan of the jar from `names.rs`.
+`testing`. It has 11 entries. `names_from_jar.rs` holds the scan of the jar from `names.rs`.
+`update` does not depend on `keys_generator`. After it writes `names.json`, it runs
+`cargo run --locked -p mcrs_minecraft_keys_generator` in the workspace root and stops if that
+command fails. The check `keys` of `xtask` runs the same command.
+
+### The placement of the functions
+
+Determination 22 of RFD 14 says that a function with one caller file goes into that file.
+Determination 1 of this RFD gives the reading for a file that holds only functions.
+
+- A function that has no private type and no private function of its own is not a primary
+  item. It moves into its one caller file.
+- A function that has a private type or a private function of its own is a primary item. Its
+  file stays.
+- A function that takes a type of its own file stays with that type.
+
+The table gives each function of the key generator part that moves. The author found the
+caller files with `grep` on the 28 files.
+
+| Function | File today | Caller files | New file |
+|---|---|---|---|
+| `names`, `catalog_file`, `catalog_manifest` | `catalog.rs` | `keys.rs` | `keys.rs` |
+| `above_catalog` | `catalog.rs` | `main.rs` | `main.rs` |
+| `definition_text`, `nameable` | `key_module.rs` | `keys.rs` | `keys.rs` |
+| `read` | `item_shapes.rs` | `main.rs` | `main.rs` |
+| `rustfmt` | `rustfmt.rs` | `key_writer.rs`, after the one format pass | `key_writer.rs` |
+
+- `catalog.rs` holds no function after the move. Its constant `CATALOG_CRATE` goes to
+  `target.rs`, beside `KEYS_CRATE`. The file ends.
+- These functions stay, and the reason is in the reading. `key_writer::write`,
+  `item_shapes::add_key_files`, `shapes_file` and `keys::generate` have private functions or a
+  private type. `named_constants` has two caller files. In `target.rs`, `registry_file` and
+  `registry_keys_file` take `Target`, and `lib_file` and `key_crate_lib_file` share the
+  private function `module_lines`. `constant_name` has five caller files.
+- The reading moves two functions of `key_module.rs` and one of `item_shapes.rs` with no
+  change of a count. Thus the reading is not a tool for the count.
+
+**One format pass.** Today four files call `rustfmt`: `keys.rs`, `item_shapes.rs`, `main.rs`
+and `key_writer.rs`. The generator formats the potion file and the mob effect file two times.
+After step 5b, each
+part of the generator writes text that is not formatted, and `key_writer::format` formats each
+file one time before the write. `rustfmt` then has one caller file.
+
+**`game_rules.rs` and `potions.rs` stay.** The first text put their functions into the file
+of `keys_files`. Each of the three functions has a private model of its definition file. By
+the reading, each is a primary item, and its file stays.
 
 ### The test modules in `src/`
 
-Determination 19 of RFD 14 moves a fixture out of `src/`. `key_fixture.rs` goes with the key
-generator. `testing.rs` stays in `update`.
+Determination 19 of RFD 14 moves a fixture out of `src/`. `key_fixture.rs` goes to
+`tests/it/fixture.rs` of `keys_generator`. `testing.rs` stays in `update`, which is a program
+without a library.
 
-- The tests that use `key_fixture` move to `tests/it/` only when they read the generator
-  through `write_keys` or `keys::generate`. A wider API for a test is forbidden.
-- If a test reads a private function, the test and `key_fixture.rs` stay in `src/`. The crate
-  then has 19 entries, and 17 with the next point.
-- The tests of `key_writer.rs` and `keys.rs` also use the scratch directory of `testing.rs`.
-  They take it from the canonical fixtures crate that `docs/crates.md` names. A second copy is
-  forbidden. If no such crate has it, the implementer stops and reports.
-- The functions of `game_rules.rs` and `potions.rs` have one caller. Determination 22 of RFD 14
-  puts them into `key_files.rs`. Step 5 does this, and the count goes down by 2.
+- 35 unit tests in `catalog.rs`, `constant_name.rs`, `key_module.rs`, `key_writer.rs` and
+  `keys.rs` use `key_fixture`. The author read their `use` lines and their calls. They name
+  `keys::generate`, `keys::Files`, `key_writer::write`, the types of `owner.rs`, `CrateDirs`
+  and the models of `reports`. `main.rs` calls each of these items. Thus the move to
+  `tests/it/` widens no item for a test.
+- One item has no caller outside the tests today: the implementation of `FromIterator` for
+  `CrateDirs`. Only the fixture uses it, and `CrateDirs::read` fills the map by hand. In step
+  5c, `read` collects its pairs through that implementation. Then the type has one way to be
+  made, and the tests use the way of the program.
+- The tests name no private item. The author searched the five test modules for each
+  private constant and function of their files.
+- The implementer stops and reports if a test that uses the fixture names an item that
+  `main.rs` does not call. Such a test stays a unit test only if it does not need the fixture.
+- The two tests of `item_shapes.rs` use no fixture. They stay unit tests.
+- Tests of `key_writer.rs` and `keys.rs` call the scratch directory function of `testing.rs`
+  five times. `docs/crates.md` names no crate for a scratch directory, and 11 test modules of
+  the workspace hold a function of their own. The
+  tests of `keys_generator` get one function in `tests/it/`. `update` keeps `testing.rs`.
+- The test of `key_module.rs` that names `block_key`, `item_key` and `worldgen_key` makes
+  them development dependencies of `keys_generator`. No normal dependency of the generator is
+  a crate that it writes.
 
 ### Step 4 of RFD 30
 
-Step 4 of RFD 30 adds a generator step that writes the keys and the flags of
-`item_component_key` from `docs/spec/fixtures/item-component-shapes.json`.
+Step 4 of RFD 30 is merged. `-- keys` now writes `shapes.rs` of `item_shape`, and
+`data_component_type_flags.rs` and `component_type.rs` of `item_component_key`.
 
-- The step belongs to `keys_generator`.
-- It touches three files that this RFD moves: `owners.rs`, the function `keys_files`, and
-  `xtask/src/keys.rs`. This is the conflict.
-- The order: step 5 of this RFD merges first. The branch of step 4 of RFD 30 has no commit
-  today. If that step merges first, step 5 of this RFD moves its files with the others.
-- The margin: none. `keys_generator` is above the limit before the step of RFD 30 adds a file.
-  If that step brings a dependency of its own, for example the crate `item_shape`, that
-  dependency is a candidate for the missing boundary.
-- RFD 30 names the command `cargo run -p mcrs_minecraft_update -- keys`. Step 5 changes that
-  line.
+- It added three files to `update`: `item_shapes.rs`, `shape_file.rs` and `shapes_file.rs`.
+  It added no dependency.
+- The three files belong to `keys_generator`. The shape part changes `lib.rs` of a key crate
+  that the generator writes, so one program holds both parts.
+- RFD 30 names the command `cargo run -p mcrs_minecraft_update -- keys` in one line. Step 5c
+  changes it.
 
 ### The directory `tools/`
 
-`tools/` has 14 members with a Rust file: 12 crates, `mob-bench` and `molang-corpus`. This RFD
-adds 2 crates. Other cut RFDs add fixture crates.
-
-The five fixture crates move to the new sub-group directory `tools/fixtures/`:
-`engine_physics_fixtures`, `item_stack_fixtures`, `mob_fixtures`, `physics_fixtures` and
-`mcrs_molang_fixtures`. `tools/` then has 10 members, and 12 after this RFD. A new fixtures
-crate of another RFD goes to `tools/fixtures/`.
+`tools/` has 11 members with a Rust file: 8 crates, `mob-bench`, `molang-corpus` and the
+sub-group directory `tools/fixtures/`, which step 2 made. Steps 5a and 5c add 2 crates. Thus
+`tools/` has 13 members. A new fixtures crate of another RFD goes to `tools/fixtures/`.
 
 ### The texts that change
 
 - The root `Cargo.toml`: the members and the paths of each step.
 - `xtask/src/checks.rs`: the lists of packages without Bevy and without `std` get
   `move_report`. With answer A, the lists lose the Bedrock crates.
-- `xtask/src/keys.rs`: the constant `GENERATE`, the path prefix in `regenerates`, the two
-  messages and the test table.
-- The command `-- keys` in `AGENTS.md`, `tools/mcrs_minecraft_update/README.md`, RFD 30, and
-  the pages `concepts/one-version`, `contributing/new-snapshot` and
-  `contributing/specs-and-parity` of `docs-site` in English and in Russian.
+- `xtask/src/keys.rs`: the constant `GENERATE` becomes
+  `run --locked -p mcrs_minecraft_keys_generator`. The function `regenerates` names the
+  prefixes `tools/mcrs_minecraft_keys_generator/` and `tools/mcrs_minecraft_reports/`, not
+  `tools/mcrs_minecraft_update/`. The two messages name the new command. The fix message and
+  the test table name `tools/mcrs_minecraft_keys_generator/src/owners.rs`.
+- The command `-- keys` in `tools/mcrs_minecraft_update/README.md`, in one line of RFD 30,
+  and in the pages `concepts/one-version`, `contributing/new-snapshot` and
+  `contributing/specs-and-parity` of `docs-site` in English and in Russian. No `sources` line
+  of `docs-site` names a moved file: the two lines name `README.md` of `update`, which stays.
 - `docs/crates.md`, `docs/physics-architecture.md` and `docs/lag-compensation.md` for
   `move_report`. `docs-site`: `crates/overview` in both languages and `data/status.yml`.
 - `crates/profiles.json`: with answer A, the row of `bedrock_protocol` ends.
@@ -369,9 +498,9 @@ crate of another RFD goes to `tools/fixtures/`.
 
 ## Migration
 
-Each step is one pull request and one implementer job. Steps 1, 2 and 4 have the type
-`refactor`. Step 3 removes crates and step 5 ends a subcommand, so they have the type `build`.
-The hub goes first and alone.
+Each step is one pull request and one implementer job. Steps 1, 2, 4, 5a and 5b have the type
+`refactor`. Step 3 removes crates and step 5c ends a subcommand, so they have the type `build`.
+The hub goes first and alone. Steps 2, 3 and 4 are merged.
 
 1. **`move_report`.** Crates: `move_report` (new), `move_validate`, `move_predict`,
    `engine_edge`, `network`, the tests of `mcrs_minecraft_server`, `xtask`.
@@ -403,39 +532,99 @@ The hub goes first and alone.
    - Witness: the stand-alone tree of `probe_trace` holds no `tokio` and no
      `mcrs_minecraft_network`.
    - Conflicts: step 2 and step 5 on the root `Cargo.toml`.
-5. **`keys_generator`.** It waits for the ruling of open question 5, because it must not add a
-   line to the allow file. Crates: `keys_generator` (new), `update`, `xtask`.
-   - Divide `names.rs` and `corpus.rs` as section "The crates" says. Move the files. Move
-     `keys_files` and its three items out of `main.rs`. Put the functions of `game_rules.rs` and
-     `potions.rs` into `key_files.rs`. Apply section "The test modules in `src/`".
-   - End the subcommand `keys`. Change `xtask/src/keys.rs` and each text with the command.
-   - Entries: `update` 25 to 11; `keys_generator` 16 or 17 without the ruling.
-   - Witness: the stand-alone tree of `keys_generator` holds no `ureq`, no `client_jar` and no
-     `block`.
-   - Conflicts: step 4 of RFD 30 on `owners.rs`, `keys_files` and `xtask/src/keys.rs`; steps 2
-     and 4 on the root `Cargo.toml`.
+5. **The key generator.** Determination 1 divides this step into three jobs. They run in the
+   order 5a, 5b, 5c, because each one changes `main.rs` and `key_writer.rs` of `update`. No
+   job adds a line to the allow file. Job 5c removes the line of `update`.
+
+   5a. **`reports`.** Type `refactor`. Crates: `reports` (new), `update`.
+   - Make `tools/mcrs_minecraft_reports` with `lib.rs`. Move `registries.rs` with its tests.
+   - Divide `names.rs`. `Names`, `Row`, `read`, `diff` and their tests go to `names.rs` of
+     `reports`. `Datapack`, `Flags` and `Datapack::parse` go to `datapack.rs`, with the function
+     `datapack_report` of `main.rs` as `datapack::read`. The scan of the jar, with
+     `WorldPreset` and its tests, stays in `update` as `names_from_jar.rs`.
+   - Move `io`, `write_if_changed` and `files_below` of `corpus.rs` to `stored_dir.rs`.
+     `corpus.rs` keeps `Report`, `check` and `version_from_jar`.
+   - Change the `use` lines of `update`. `update` keeps no re-export of a moved item.
+   - Add the member and the workspace dependency to the root `Cargo.toml`. Add the crate to
+     `docs/crates.md`. Add the prefix `tools/mcrs_minecraft_reports/` to `regenerates` in
+     `xtask/src/keys.rs`, with one row of its test table.
+   - Entries: `update` 28 to 27; `reports` 5.
+   - Witness: the stand-alone tree of `reports` holds `serde` and `serde_json` and no
+     `mcrs_minecraft_client_jar`.
+   - Conflicts: 5b and 5c.
+
+   5b. **The placement inside `update`.** Type `refactor`. Crate: `update`.
+   - One format pass. Move the function of `rustfmt.rs` into `key_writer.rs`. Add
+     `key_writer::format`, which formats each `.rs` text of a file set. `write_keys` calls it
+     one time, before `key_writer::write`. Remove the three other calls. `key_fixture.rs`
+     calls it where a test reads formatted text.
+   - Move the functions of the table in section "The placement of the functions". `catalog.rs`
+     ends. Its four tests go to the test module of `keys.rs`.
+   - Entries: `update` 27 to 25.
+   - Stop and report if the key generator changes a file of the work tree after this job.
+   - Conflicts: 5a and 5c.
+
+   5c. **`keys_generator`.** Type `build`, because a subcommand ends. Crates:
+   `keys_generator` (new), `update`, `xtask`.
+   - Move the 13 files of section "The crates" to `tools/mcrs_minecraft_keys_generator/src`.
+     Add `lib.rs`. Make `main.rs` from the items of `main.rs` of `update` that section "The
+     crates" names. `keys_files` and `write_keys` lose the parameter `names`.
+   - Move `key_fixture.rs` and the unit tests that use it to `tests/it/`, with `main.rs` of
+     the test binary. Change `CrateDirs::read` to collect through `FromIterator`. Section "The test modules in `src/`" gives the rule and the stop
+     condition.
+   - In `update`: end the subcommand `keys`, remove `write_keys`, and run the command of the
+     key generator at the end of `write_names`. Change the usage text.
+   - Manifests. `keys_generator`: `reports`, `resource`, `serde`, `serde_json`; development
+     dependencies `block_key`, `item_key`, `worldgen_key`. `update` loses `block_key`,
+     `worldgen_key` and the development dependency `item_key`. It keeps `zip`.
+   - Apply section "The texts that change". Add the crate to `docs/crates.md`. Remove the
+     line of `update` from `.deslop-please.allow`.
+   - Entries: `update` 25 to 11; `keys_generator` 15.
+   - Witness: the stand-alone tree of `keys_generator` holds no `ureq`, no
+     `mcrs_minecraft_client_jar` and no `mcrs_minecraft_block`. The manifest of `update`
+     names `reports` and does not name `keys_generator`.
+   - Conflicts: 5a and 5b. A later step of RFD 30 that changes `owners.rs`, `item_shapes.rs`
+     or `xtask/src/keys.rs` rebases on this job.
 
 The checks of each step:
 
 - `cargo nextest run -p <crate>` for each crate that the step touches;
 - `deslop-please --lang rust --allow .deslop-please.allow` reports no new finding;
-- `ls <crate>/src | wc -l` gives at most 15 for each crate of the step;
+- `ls <crate>/src | wc -l` gives the count that the step states;
 - the stand-alone tree of the witness of the step;
-- in step 5, `cargo run -p mcrs_minecraft_keys_generator` changes no file of the work tree.
+- in steps 5a, 5b and 5c, the key generator changes no file of the work tree. In 5a and 5b
+  the command is `cargo run -p mcrs_minecraft_update -- keys`. In 5c it is
+  `cargo run -p mcrs_minecraft_keys_generator`. `git status --porcelain` is empty after it.
 
 ## Options not chosen
 
 - **`move_validate` by file moves alone.** Section "What is known" gives the two runs. The
   moves close the count and change no build. Open question 6 gives the choice.
-- **A crate for the readers of the stored reports.** It has no witness.
+- **No crate for the readers of the stored reports.** The first text chose this, with the
+  test of a production user. Determination 1 reverses it: leaf rule 2 of RFD 26 is the test,
+  and `reports` passes it.
 - **`move_report` in `crates/network/`.** `move_predict` is a kernel of layer 4, and a kernel
   caller refuses `tokio` and the network layer.
 - **A crate for the stream check.** A witness exists, and no count needs the cut.
 - **`block-entities` as a program in `block_entity_oracle`.** The dependencies of a program
   are dependencies of its package. The 15 users of that library then build `fixtures`.
 - **`block-entities` as a crate of one file.** The count does not need it.
-- **`update` starts the key generator as a process.** A function call is the simpler way, and
-  `update` already holds each dependency of the generator.
+- **`update` calls the key generator as a function.** The first text chose this. Determination
+  1 reverses it. With the call, `keys_files` and `write_keys` are items of the library, and
+  `generate`, `write` and the owner types are `pub` only for the tests. With the command, that
+  wiring stays in `main.rs`, and each `pub` item of the library has a caller that is not a
+  test. `update <version>` and `update names` still build the generator, so the command
+  spares no build.
+- **The key generator as a program without a library.** The fixture of its tests then stays in
+  `src/`, against determination 19 of RFD 14.
+- **A program for the item shapes.** It writes two modules of `item_component_key`. The key
+  generator writes `lib.rs` of that crate and deletes each file of it that it does not write.
+  Thus two programs write one crate. The shape part also has no dependency of its own today.
+- **The owner table as a data file.** It removes one file and makes no boundary.
+- **The reader of `game_registries` for the stored reports.** That reader is private and
+  borrows its text. The tree of `game_registries` holds 136 crates.
+- **A copy of the three directory functions in each program.** `AGENTS.md` forbids a local
+  copy of a helper.
 - **A cut of the key generator into a text part and a file part.** No dependency differs.
 - **The sub-group directories `tools/update/` and `tools/probe/`.** They move two crates that
   `xtask`, the scripts and many texts name by path.
@@ -452,9 +641,9 @@ The checks of each step:
 3. **The name `mcrs_minecraft_keys_generator` and the end of the subcommand `keys`.** The
    command is in `AGENTS.md`, so the maintainer accepts the change.
 4. **The new sentence of leaf rule 3 of RFD 26.**
-5. **The boundary that closes `keys_generator`.** The candidates are: an existing crate that
-   owns the reader of a stored report, which needs no witness; the dependency that step 4 of
-   RFD 30 brings; a new design of the owner table as data. The author measured none of them.
+5. **Settled by determination 1.** The boundary is the crate `reports` below two programs
+   that do not link each other. The three candidates of the first text did not pass; section
+   "Why the first plan did not fit" gives the measurements.
 6. **`move_validate`: the cut or the placement alone.** The placement closes the count at 10
    in one small step. The cut also frees `move_predict` from 41 crates. The author recommends
    the cut.
@@ -465,7 +654,12 @@ The checks of each step:
 - A stand-alone tree of `keys_generator` or of `probe_trace` that holds a cost of its program.
 - A second item of `move_validate` in `src/` of `move_predict`.
 - Three new files in `probe_trace`. It has 13 entries.
-- A fourth new member of `tools/` after this RFD that is not a fixtures crate. `tools/` has 12.
+- A third new member of `tools/` after this RFD that is not a fixtures crate. `tools/` has 13.
+- A file that a later change adds to `keys_generator`. It has 15 entries, so it has no margin.
+- A step that gives the key generator a normal dependency on a crate whose sources it writes.
+  Step 6 of RFD 30 plans to read the item definitions through the shape table. That read is a
+  second program with its own dependency set, and its RFD names it.
+- A normal dependency of `reports` other than `serde` and `serde_json`.
 
 ## Objections
 
@@ -490,7 +684,16 @@ The review pass of RFD 1 did not run. No objection is recorded.
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists.
 
-These facts are not measured. The stand-alone trees of `keys_generator` and `probe_trace` come from the `use` lines of their files, not from a scratch manifest. The
-author did not read each unit test that uses `key_fixture` or `testing`. The author did not run the lint on
-a scratch tree of the new tool crates. The entry counts of `update` and `keys_generator`
-after the cut come from the file lists of this RFD.
+2026-12-09: determination 1 settles open question 5, at commit `2f6877e57`. Step 5 is now the
+steps 5a, 5b and 5c. These facts are measured: the entries of `update` (28), the callers of each
+function of section "The placement of the functions", the items that the tests of the key
+generator name (calls and private names), the users of `update` (none), and the trees of `update` (105 crates),
+`game_registries` (136 crates), `resource` with `serde_json` (15 crates) and `serde_json`
+(11 crates).
+
+These facts are not measured. The trees of `reports` and `keys_generator` are the union of
+the trees of their dependencies, not the tree of a manifest. The lint did not run on the new
+layout, because it needs a workspace; the counts come from `ls` on a copy of the files. The
+author did not build step 5b, so the claim that one format pass changes no output file is a
+claim until the check of that step runs. The stand-alone tree of `probe_trace` in this RFD
+comes from the `use` lines of its files.
