@@ -4,6 +4,8 @@
     "mcrs_minecraft_client_gui*",
     "mcrs_minecraft_render*",
     "mcrs_minecraft_model*",
+    "mcrs_minecraft_item_model",
+    "mcrs_minecraft_resource_set",
     "mcrs_minecraft_mesh",
     "mcrs_minecraft_light_render",
     "mcrs_minecraft_entity_render",

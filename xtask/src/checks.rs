@@ -272,9 +272,11 @@ const NO_BEVY_PACKAGES: [&str; 204] = [
 
 const WIRE_LAYER_PACKAGES: [&str; 2] = ["mcrs_minecraft_protocol", "mcrs_minecraft_network"];
 
-const STANDALONE_BAKE_PACKAGES: [&str; 3] = [
+const STANDALONE_BAKE_PACKAGES: [&str; 5] = [
     "mcrs_minecraft_model",
     "mcrs_minecraft_model_file",
+    "mcrs_minecraft_item_model",
+    "mcrs_minecraft_resource_set",
     "mcrs_minecraft_item_icon",
 ];
 

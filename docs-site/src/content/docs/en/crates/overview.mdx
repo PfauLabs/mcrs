@@ -20,6 +20,7 @@ sources:
   - crates/rules/ui/mcrs_minecraft_creative_content/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_item_tooltip/Cargo.toml
   - crates/render/gui/mcrs_minecraft_item_icon/Cargo.toml
+  - crates/render/model/mcrs_minecraft_item_model/Cargo.toml
   - crates/data/item/mcrs_minecraft_menu_key/Cargo.toml
   - crates/rules/ui/mcrs_minecraft_creative_content/src/creative_content.rs
   - crates/rules/ui/mcrs_minecraft_creative_content/src/search_query.rs
@@ -27,7 +28,7 @@ sources:
   - crates/render/gui/mcrs_minecraft_item_icon/src/resolve.rs
   - crates/render/gui/mcrs_minecraft_item_icon/src/icon_meshes.rs
   - crates/rules/ui/mcrs_minecraft_creative_content/tests/it/creative_content.rs
-  - crates/render/world/mcrs_minecraft_model/tests/it/evaluator.rs
+  - crates/render/model/mcrs_minecraft_item_model/tests/it/evaluator.rs
   - crates/render/gui/mcrs_minecraft_item_icon/tests/it/resolve.rs
   - crates/rules/ui/mcrs_minecraft_item_tooltip/tests/it/tooltip_parts.rs
   - crates/app/mcrs_minecraft_client_gui/src/slot_icon_plugin.rs
@@ -593,9 +594,10 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_gui_scene` | The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the fade, the draw gates and the F3 chord state | - | - | - |
 | `mcrs_minecraft_gui_screen` | The screen stack of the client GUI: each open screen is an entity, with its order, the top marker, its Escape rule and the one Escape system | - | - | - |
 | `mcrs_minecraft_item_icon` | The icon of an item stack as a value, and the GUI-posed shaded meshes of the item models it draws | - | - | - |
+| `mcrs_minecraft_item_model` | The item model definitions of a Minecraft resource pack, their evaluation for an item stack and the baked item models | - | - | - |
 | `mcrs_minecraft_light_render` | Coloured block light for the lighting pass: a paged light volume propagated on the GPU | - | - | - |
 | `mcrs_minecraft_mesh` | Section meshing: greedy cube faces, fluids, block models, the packed quad layout and the buffer arena | yes | - | - |
-| `mcrs_minecraft_model` | Block and item models baked from a Minecraft resource pack: the model files, the block catalog and the item model trees | - | - | - |
+| `mcrs_minecraft_model` | Block models baked from a Minecraft resource pack: the model files and the block catalog | - | - | - |
 | `mcrs_minecraft_model_file` | Block model files, block state files and the face bake of a resource pack, with no Bevy | yes | - | - |
 | `mcrs_minecraft_pack_file` | Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields | yes | - | - |
 | `mcrs_minecraft_render` | Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages | - | - | - |

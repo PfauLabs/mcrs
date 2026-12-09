@@ -10,25 +10,25 @@ use mcrs_minecraft_item_component::FireworkExplosion;
 use mcrs_minecraft_item_component::FireworkShape;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MaxStackSize;
+use mcrs_minecraft_item_model::item_model_asset::{
+    ConditionProperty, DisplayContext, RangeProperty, TintSource,
+};
+use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
+use mcrs_minecraft_item_model::item_model_eval::Evaluator;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::item_model_asset::{
-    ConditionProperty, DisplayContext, RangeProperty, TintSource,
-};
-use mcrs_minecraft_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_model::item_model_eval::Evaluator;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_set::colormap::load_colormap;
-
-use crate::client_pack::client_pack;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 static TABLE: LazyLock<ItemTable> = LazyLock::new(test_item_table);
 
-static GRASS: LazyLock<Vec<u8>> = LazyLock::new(|| load_colormap(client_pack(), "grass").unwrap());
+static GRASS: LazyLock<Vec<u8>> =
+    LazyLock::new(|| load_colormap(ResourceSet::corpus(), "grass").unwrap());
 
 fn stack(path: &str, count: u8) -> ItemStack {
     let name = format!("minecraft:{path}");

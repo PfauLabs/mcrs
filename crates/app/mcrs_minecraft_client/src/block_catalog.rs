@@ -6,9 +6,9 @@ use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
 use mcrs_minecraft_client_gui::inflate_zip::inflate_zip;
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_item_model::item_model_bake::{ItemModels, bake_all as bake_items};
 use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_model::block_catalog::{self, Catalog};
-use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all as bake_items};
 use mcrs_minecraft_render::{
     Animation, AtlasUpdate, STILL, SpriteEntry, SpriteUpload, Upload, Uploads,
 };

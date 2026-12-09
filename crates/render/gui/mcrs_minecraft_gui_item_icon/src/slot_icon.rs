@@ -1,9 +1,9 @@
 use bevy::prelude::Component;
 use mcrs_minecraft_item_icon::{IconSources, ItemIcon, StackOverlay, resolve};
+use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
+use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::item_model_asset::DisplayContext;
-use mcrs_minecraft_model::item_model_context::ItemModelContext;
 
 const GUI: ItemModelContext = ItemModelContext::new(DisplayContext::Gui);
 

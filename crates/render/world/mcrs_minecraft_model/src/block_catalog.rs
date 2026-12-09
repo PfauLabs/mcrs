@@ -131,4 +131,18 @@ mod tests {
             );
         }
     }
+
+    mod exhaustive {
+        use super::*;
+        use mcrs_minecraft_item_model::item_model_bake::bake_all;
+
+        #[test]
+        fn every_item_bakes_after_every_block_state() {
+            let (pack, definitions) = (ResourceSet::corpus(), corpus());
+            let mut catalog = empty();
+            let states: Vec<u16> = (0..definitions.state_count() as u16).collect();
+            extend(pack, &mut catalog, definitions, &states);
+            bake_all(pack, &mut catalog.sprites).unwrap();
+        }
+    }
 }

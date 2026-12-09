@@ -10,9 +10,9 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_icon::IconSources;
+use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::item_model_bake::ItemModels;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 use mcrs_minecraft_registries::CurrentRegistries;
 
@@ -123,8 +123,8 @@ mod tests {
 
     use mcrs_minecraft_gui_primitives::gui_test_assets::{self, MODELS, TABLE};
     use mcrs_minecraft_item_icon::resolve;
-    use mcrs_minecraft_model::item_model_asset::DisplayContext;
-    use mcrs_minecraft_model::item_model_context::ItemModelContext;
+    use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
+    use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
 
     use super::*;
     use crate::container_draw::{ContainerLayer, container_draw};

@@ -1,12 +1,12 @@
 use mcrs_minecraft_item_component::ItemModel;
+use mcrs_minecraft_item_model::item_model_asset::TintSource;
+use mcrs_minecraft_item_model::item_model_bake::{BakedNode, ItemModels};
+use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
+use mcrs_minecraft_item_model::item_model_eval::{self, Evaluator};
+use mcrs_minecraft_item_model::model_id::ModelId;
+use mcrs_minecraft_item_model::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_item_stack::{StackView, StackWithTable};
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::item_model_asset::TintSource;
-use mcrs_minecraft_model::item_model_bake::{BakedNode, ItemModels};
-use mcrs_minecraft_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_model::item_model_eval::{self, Evaluator};
-use mcrs_minecraft_model::model_id::ModelId;
-use mcrs_minecraft_model::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_model_file::model_file::GuiLight;
 
 use crate::icon_layer::IconLayer;

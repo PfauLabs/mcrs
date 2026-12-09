@@ -451,6 +451,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_gui_scene`: The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the draw gates and the F3 chord state
 - `mcrs_minecraft_gui_screen`: The screen stack of the client GUI: each open screen is an entity, with its order, the top marker, its Escape rule and the one Escape system
 
+### item
+
+- `mcrs_minecraft_item_icon`: The icon of an item stack as a value, and the GUI-posed shaded meshes of the item models it draws
+- `mcrs_minecraft_item_model`: The item model definitions of a Minecraft resource pack, their evaluation for an item stack and the baked item models
+
 ### mesh
 
 - `mcrs_minecraft_mesh`: Section meshing: greedy cube faces, fluids, block models and the buffer arena
@@ -467,9 +472,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_fog`: The fog parameters of one frame of the client: the fog colour and the fog distances
 - `mcrs_minecraft_font`: The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app
-- `mcrs_minecraft_item_icon`: The icon of an item stack as a value, and the GUI-posed shaded meshes of the item models it draws
 - `mcrs_minecraft_light_render`: Coloured block light for the lighting pass: a paged light volume propagated on the GPU
-- `mcrs_minecraft_model`: Block and item models baked from a Minecraft resource pack: the model files, the block catalog and the item model trees
+- `mcrs_minecraft_model`: Block models baked from a Minecraft resource pack: the model files and the block catalog
 - `mcrs_minecraft_resource_set`: The loaded Minecraft resource pack: its files, the sprite atlas, the colormaps and the geometry of the block entities
 
 ## app

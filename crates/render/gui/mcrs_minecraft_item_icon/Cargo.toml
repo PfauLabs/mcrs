@@ -17,7 +17,7 @@ glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
-mcrs_minecraft_model.workspace = true
+mcrs_minecraft_item_model.workspace = true
 mcrs_minecraft_resource_set.workspace = true
 mcrs_minecraft_model_file.workspace = true
 mcrs_minecraft_registries.workspace = true

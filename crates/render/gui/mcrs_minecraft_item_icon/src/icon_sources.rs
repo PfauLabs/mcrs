@@ -1,4 +1,4 @@
-use mcrs_minecraft_model::item_model_bake::ItemModels;
+use mcrs_minecraft_item_model::item_model_bake::ItemModels;
 use mcrs_minecraft_registries::Registries;
 
 #[derive(Clone, Copy)]

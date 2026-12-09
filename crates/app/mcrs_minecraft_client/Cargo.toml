@@ -28,6 +28,7 @@ mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_mesh.workspace = true
 mcrs_minecraft_mesh_block.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_item_model.workspace = true
 mcrs_minecraft_model.workspace = true
 mcrs_minecraft_resource_set.workspace = true
 mcrs_minecraft_model_file.workspace = true

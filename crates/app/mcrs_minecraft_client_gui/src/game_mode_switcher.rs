@@ -424,9 +424,9 @@ mod tests {
     mod jar {
 
         use mcrs_minecraft_item_icon::{IconSources, StackOverlay, resolve};
+        use mcrs_minecraft_item_model::item_model_asset::DisplayContext;
+        use mcrs_minecraft_item_model::item_model_context::ItemModelContext;
         use mcrs_minecraft_item_stack::StackWithTable;
-        use mcrs_minecraft_model::item_model_asset::DisplayContext;
-        use mcrs_minecraft_model::item_model_context::ItemModelContext;
         use mcrs_minecraft_resource::ResourceLocation;
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
