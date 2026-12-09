@@ -3,6 +3,7 @@ use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_command_reader::FloatArgument;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::TimeArgument;
+use mcrs_minecraft_command_argument_vanilla::SuggestedArgument;
 use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
@@ -33,9 +34,9 @@ pub(crate) enum ChangeBranch {
 
 #[derive(Clone, Copy)]
 pub(crate) struct TickCommand {
-    rate: ArgumentHandle<FloatArgument>,
-    step: ArgumentHandle<TimeArgument>,
-    sprint: ArgumentHandle<TimeArgument>,
+    rate: ArgumentHandle<SuggestedArgument<FloatArgument>>,
+    step: ArgumentHandle<SuggestedArgument<TimeArgument>>,
+    sprint: ArgumentHandle<SuggestedArgument<TimeArgument>>,
 }
 
 pub(crate) fn build(
@@ -55,9 +56,12 @@ pub(crate) fn build(
         .arg(
             rate,
             "rate",
-            FloatArgument {
-                min: 1.0,
-                max: 10000.0,
+            SuggestedArgument {
+                argument: FloatArgument {
+                    min: 1.0,
+                    max: 10000.0,
+                },
+                strings: &["20"],
             },
         )
         .runs(Branch::Change(ChangeBranch::Rate))
@@ -77,9 +81,12 @@ pub(crate) fn build(
         .arg(
             step,
             "time",
-            TimeArgument {
-                min: 1,
-                max: i32::MAX,
+            SuggestedArgument {
+                argument: TimeArgument {
+                    min: 1,
+                    max: i32::MAX,
+                },
+                strings: &["1t", "1s"],
             },
         )
         .runs(Branch::Change(ChangeBranch::Step))
@@ -95,9 +102,12 @@ pub(crate) fn build(
         .arg(
             sprint,
             "time",
-            TimeArgument {
-                min: 1,
-                max: i32::MAX,
+            SuggestedArgument {
+                argument: TimeArgument {
+                    min: 1,
+                    max: i32::MAX,
+                },
+                strings: &["60s", "1d", "3d"],
             },
         )
         .runs(Branch::Change(ChangeBranch::Sprint))

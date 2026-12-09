@@ -3,6 +3,7 @@ use crate::entity::EntityArgument;
 use crate::error::{ArgumentError, CommandSyntaxError};
 use crate::nbt_compound_argument::NbtCompoundArgument;
 use crate::nbt_path_argument::NbtPathArgument;
+use crate::suggested_argument::SuggestedArgument;
 use crate::vanilla_lookup::VanillaLookup;
 use core::fmt;
 use mcrs_command::{ArgumentSet, ContextView};
@@ -24,10 +25,11 @@ use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec2Argument,
     Vec3Argument,
 };
-use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties};
+use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, SuggestionType};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
+use std::borrow::Cow;
 
 pub type VanillaGraph<H> = Graph<VanillaArgument, PermissionCheck, H>;
 
@@ -42,6 +44,8 @@ pub enum VanillaArgument {
     String(StringArgument),
     Entity(EntityArgument),
     Vec2(Vec2Argument),
+    SuggestedFloat(SuggestedArgument<FloatArgument>),
+    SuggestedTime(SuggestedArgument<TimeArgument>),
     Vec3(Vec3Argument),
     Rotation(RotationArgument),
     ResourceLocationBuf(ResourceLocationArgument),
@@ -94,6 +98,8 @@ variant_conversions! {
     String(StringArgument)
     Entity(EntityArgument)
     Vec2(Vec2Argument)
+    SuggestedFloat(SuggestedArgument<FloatArgument>)
+    SuggestedTime(SuggestedArgument<TimeArgument>)
     Vec3(Vec3Argument)
     Rotation(RotationArgument)
     ResourceLocationBuf(ResourceLocationArgument)
@@ -151,6 +157,8 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             VanillaArgument::String(argument) => check(argument, input, start, source),
             VanillaArgument::Entity(argument) => check(argument, input, start, source),
             VanillaArgument::Vec2(argument) => check(argument, input, start, source),
+            VanillaArgument::SuggestedFloat(argument) => check(argument, input, start, source),
+            VanillaArgument::SuggestedTime(argument) => check(argument, input, start, source),
             VanillaArgument::Vec3(argument) => check(argument, input, start, source),
             VanillaArgument::Rotation(argument) => check(argument, input, start, source),
             VanillaArgument::ResourceLocationBuf(argument) => check(argument, input, start, source),
@@ -202,6 +210,8 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             | VanillaArgument::Integer(_)
             | VanillaArgument::Long(_)
             | VanillaArgument::Float(_)
+            | VanillaArgument::SuggestedFloat(_)
+            | VanillaArgument::SuggestedTime(_)
             | VanillaArgument::Double(_)
             | VanillaArgument::String(_)
             | VanillaArgument::Rotation(_)
@@ -352,14 +362,17 @@ impl VanillaArgument {
 impl WireArgument for VanillaArgument {
     type WireError = UnknownParser;
 
-    fn suggestion_type(&self) -> Option<ResourceLocation<'static>> {
-        matches!(
-            self,
+    fn suggestion_type(&self) -> Option<SuggestionType<'static>> {
+        match self {
             VanillaArgument::TimeMarker(_)
-                | VanillaArgument::Timeline(_)
-                | VanillaArgument::PlayerName(_)
-        )
-        .then_some(ASK_SERVER)
+            | VanillaArgument::Timeline(_)
+            | VanillaArgument::PlayerName(_) => Some(SuggestionType::Key(ASK_SERVER)),
+            VanillaArgument::SuggestedFloat(SuggestedArgument { strings, .. })
+            | VanillaArgument::SuggestedTime(SuggestedArgument { strings, .. }) => Some(
+                SuggestionType::Literal(strings.iter().map(|&text| Cow::Borrowed(text)).collect()),
+            ),
+            _ => None,
+        }
     }
 
     fn wire(&self) -> Result<ArgumentParser<'static>, UnknownParser> {
@@ -399,6 +412,12 @@ impl WireArgument for VanillaArgument {
             ),
             VanillaArgument::Vec2(argument) => {
                 (parser::VEC2, ParserProperties::Center(argument.center))
+            }
+            VanillaArgument::SuggestedFloat(suggested) => {
+                return VanillaArgument::Float(suggested.argument).wire();
+            }
+            VanillaArgument::SuggestedTime(suggested) => {
+                return VanillaArgument::Time(suggested.argument).wire();
             }
             VanillaArgument::Vec3(argument) => {
                 (parser::VEC3, ParserProperties::Center(argument.center))
@@ -455,7 +474,10 @@ mod tests {
     fn a_player_name_is_a_word_that_the_server_suggests() {
         let argument = VanillaArgument::from(PlayerNameArgument::Banned);
 
-        assert_eq!(argument.suggestion_type(), Some(ASK_SERVER));
+        assert_eq!(
+            argument.suggestion_type(),
+            Some(SuggestionType::Key(ASK_SERVER))
+        );
         let wire = argument.wire().unwrap();
         assert_eq!(wire.id, parser_id(parser::WORD).unwrap());
         assert_eq!(wire.properties, ParserProperties::None);

@@ -3,7 +3,6 @@ use crate::source::Source;
 use mcrs_command_graph::{Graph, NodeId, NodeKind};
 use mcrs_command_syntax::SuggestionList;
 use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{VarInt, utf16_position};
 use std::borrow::Cow;
@@ -13,7 +12,7 @@ pub trait WireArgument {
 
     fn wire(&self) -> Result<ArgumentParser<'static>, Self::WireError>;
 
-    fn suggestion_type(&self) -> Option<ResourceLocation<'static>>;
+    fn suggestion_type(&self) -> Option<SuggestionType<'static>>;
 }
 
 const MAX_SUGGESTIONS: usize = 1000;
@@ -86,7 +85,7 @@ pub fn player_tree<'a, A: WireArgument, H, L>(
             NodeKind::Argument { name, argument } => CommandNodeKind::Argument {
                 name: Cow::Borrowed(name),
                 parser: argument.wire()?,
-                suggestions: argument.suggestion_type().map(SuggestionType::Key),
+                suggestions: argument.suggestion_type(),
             },
         };
         nodes.push(CommandNode {
