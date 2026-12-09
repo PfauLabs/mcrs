@@ -5,11 +5,11 @@ use mcrs_minecraft_volume_paletted::SparseVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 
 fn stone() -> BlockStateId {
-    crate::states(3)[1]
+    BlockStateId::checked(1, 3).expect("a listed state")
 }
 
 fn ore() -> BlockStateId {
-    crate::states(3)[2]
+    BlockStateId::checked(2, 3).expect("a listed state")
 }
 
 fn sorted<I>(palette: I) -> Vec<(BlockStateId, u16)>
@@ -49,7 +49,7 @@ fn a_paletted_section_fills_inclusive_boxes_and_counts_its_palette() {
     assert!(palette.any(|state| state == ore()));
     assert_eq!(palette.count(|state| state != BlockStateId::AIR), 1024 + 1);
 
-    let mut cells = [crate::states(4)[3]; SectionPos::VOLUME];
+    let mut cells = [BlockStateId::checked(3, 4).expect("a listed state"); SectionPos::VOLUME];
     section.copy_to(&mut cells);
     for at in LocalPos::all() {
         assert_eq!(cells[at.index()], section.get(at), "{at:?}");
@@ -77,7 +77,8 @@ fn a_dense_section_builds_the_palette_its_paletted_twin_keeps() {
         .into_iter()
         .enumerate()
     {
-        let state = crate::states(5)[if i % 2 == 0 { 3 } else { 4 }];
+        let state =
+            BlockStateId::checked(if i % 2 == 0 { 3 } else { 4 }, 5).expect("a listed state");
         let pos = BlockPos::from(pos);
         dense.set_block(pos, state).expect("inside");
         paletted.set_block(pos, state).expect("present");

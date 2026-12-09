@@ -12,10 +12,19 @@ pub struct PalettedSection<'a>(pub &'a Container);
 #[derive(Debug)]
 pub struct PalettedSectionMut<'a>(pub &'a mut Container);
 
-fn palette_of(container: &Container) -> Palette<'_> {
+fn palette_of<'s, S>(
+    container: &'s Container,
+    section: &'s S,
+    buffer: &'s mut PaletteBuffer,
+) -> Palette<'s>
+where
+    S: SectionBlocks,
+{
     match container {
         PalettedContainer::Homogeneous(value) => Palette::uniform(*value),
-        PalettedContainer::Heterogeneous(data) => Palette::listed(&data.palette, &data.counts),
+        PalettedContainer::Heterogeneous(data) => {
+            Palette::listed(&data.palette, &data.counts).unwrap_or_else(|| buffer.collect(section))
+        }
     }
 }
 
@@ -32,8 +41,8 @@ impl SectionBlocks for PalettedSection<'_> {
         }
     }
 
-    fn palette<'s>(&'s self, _: &'s mut PaletteBuffer) -> Palette<'s> {
-        palette_of(self.0)
+    fn palette<'s>(&'s self, buffer: &'s mut PaletteBuffer) -> Palette<'s> {
+        palette_of(self.0, self, buffer)
     }
 
     fn for_each<F>(&self, mut f: F)
@@ -64,8 +73,8 @@ impl SectionBlocks for PalettedSectionMut<'_> {
         self.shared().uniform()
     }
 
-    fn palette<'s>(&'s self, _: &'s mut PaletteBuffer) -> Palette<'s> {
-        palette_of(self.0)
+    fn palette<'s>(&'s self, buffer: &'s mut PaletteBuffer) -> Palette<'s> {
+        palette_of(self.0, self, buffer)
     }
 
     fn for_each<F>(&self, f: F)

@@ -8,7 +8,7 @@ use mcrs_minecraft_volume_paletted::SparseVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 
 fn stone() -> BlockStateId {
-    crate::states(3)[1]
+    BlockStateId::checked(1, 3).expect("a listed state")
 }
 
 fn world(held: &[(i32, i32, i32)]) -> SparseVolume {

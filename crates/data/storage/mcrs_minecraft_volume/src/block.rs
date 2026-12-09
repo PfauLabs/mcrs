@@ -106,8 +106,12 @@ impl<'a> Palette<'a> {
         Self(Entries::Uniform(state))
     }
 
-    pub const fn listed(values: &'a [BlockStateId], counts: &'a [u16]) -> Self {
-        Self(Entries::Listed { values, counts })
+    pub const fn listed(values: &'a [BlockStateId], counts: &'a [u16]) -> Option<Self> {
+        if values.len() == counts.len() {
+            Some(Self(Entries::Listed { values, counts }))
+        } else {
+            None
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -182,6 +186,9 @@ impl PaletteBuffer {
                 *count = count.saturating_add(1);
             }
         });
-        Palette::listed(&self.values, &self.counts)
+        Palette(Entries::Listed {
+            values: &self.values,
+            counts: &self.counts,
+        })
     }
 }

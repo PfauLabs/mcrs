@@ -5,11 +5,11 @@ use mcrs_minecraft_volume::{
 use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, LocalPos, SectionPos};
 
 fn stone() -> BlockStateId {
-    crate::states(3)[1]
+    BlockStateId::checked(1, 3).expect("a listed state")
 }
 
 fn ore() -> BlockStateId {
-    crate::states(3)[2]
+    BlockStateId::checked(2, 3).expect("a listed state")
 }
 
 #[test]
@@ -49,11 +49,12 @@ fn origin(at: SectionPos) -> BlockPos {
 }
 
 fn numbered(bounds: BoundingBox) -> BoxVolume {
-    let table = crate::states(10_000);
     let mut volume = BoxVolume::filled(bounds, BlockStateId::AIR).expect("small");
     let cells: Vec<BlockPos> = volume.iter().map(|(at, _)| at).collect();
     for (n, at) in cells.into_iter().enumerate() {
-        volume.set_block(at, table[n + 1]).expect("inside");
+        let number = u16::try_from(n + 1).expect("few cells");
+        let state = BlockStateId::checked(number, 10_000).expect("a listed state");
+        volume.set_block(at, state).expect("inside");
     }
     volume
 }

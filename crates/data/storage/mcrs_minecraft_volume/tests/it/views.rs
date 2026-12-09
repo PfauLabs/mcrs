@@ -7,7 +7,7 @@ use mcrs_voxel::{BlockPos, BlockStateId, BoundingBox, SectionPos};
 use crate::access::WEAKEST_FIRST;
 
 fn stone() -> BlockStateId {
-    crate::states(3)[1]
+    BlockStateId::checked(1, 3).expect("a listed state")
 }
 
 #[test]

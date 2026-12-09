@@ -436,9 +436,9 @@ The checks of each step:
    `execute if predicate`, or the item modifier command?
 3. **`loot_condition`.** No reader of the specifications gives a boundary inside it. It needs
    its own RFD after step 11 of RFD 30. The author found no design that the measurements support.
-4. **The owner of `BlockUpdateFlags`, `GameTick` and `ShardId`.** `volume` holds `Kinds` and
-   `TickUrgency`. If `volume` owns the three items, they move there and need no witness.
-   `random_tick` then has 10 entries.
+4. **The owner of `BlockUpdateFlags`, `GameTick` and `ShardId`.** `scheduled_tick` holds
+   `Kinds` and `TickUrgency`. If `scheduled_tick` owns the three items, they move there and need
+   no witness. `random_tick` then has 10 entries.
 
 Open points that the author did not measure:
 
