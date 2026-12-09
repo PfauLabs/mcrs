@@ -11,7 +11,8 @@ states the change of architecture that gives them a witness. Read this RFD befor
 of the five crates or move one of their files.
 
 The state is prediscussion. Section "Determination" holds the rulings on step 2, which the
-maintainer delegated. Section "Open questions" lists the four decisions that stay open. Names in
+maintainer delegated. Section "Open questions" lists the decisions that stay open. RFD 44 holds
+step 7, and it answers open questions 2 and 3. Names in
 this RFD drop the prefix `mcrs_minecraft_`.
 
 ## Problem
@@ -154,6 +155,10 @@ The chain is `predicate`, then `loot_condition`, then `loot_table`, then `server
 - `examples/loot_validate` takes `loot_table`. RFD 26 does not accept an example as a witness.
 
 Thus no production crate builds with one part of a crate of the chain and without another part.
+
+Note of 2026-12-10: RFD 44 found three readers that have a place in the code and do no work
+there. The search of this section read the users of the crates. A stub names no crate of the
+chain, so the search did not find it. RFD 44 lists the stubs and the rule of each.
 
 ### The profiles give no cut
 
@@ -500,7 +505,7 @@ RFD 26 is published. This RFD proposes these changes, each with its reason.
 |---|---|---|
 | The row `pathfind`: "Wire into the brain first" | The first cut is `path` below `pathfind`, with the witness `mob_control`. The classification cut stays a candidate. | #1205 gives a user that takes the path and not the search. RFD 26 had no user. |
 | Measurement 7: placement does not close `pathfind` | Placement gives 17. | The measurement counted small types. It did not count a file that holds only an implementation (determination 22 of RFD 14). |
-| Step 5: a crate with one user waits for the cut of that user | Added: when the one user is not in the baseline, the crate waits for a second reader that its specification names. | The chain ends at `server`, which has 11 entries and gets no cut. |
+| Step 5: a crate with one user waits for the cut of that user | Added: when the one user is not in the baseline, the crate waits for a second reader that its specification names. RFD 44 limits this: the crate waits only when no such reader has a place in the code. | The chain ends at `server`, which has 11 entries and gets no cut. A stub with a rule is a user that the maintainer plans, by the first case of the leaf rules of RFD 26. |
 
 ## Migration
 
@@ -565,8 +570,11 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    `loot_condition`, and `roll_error` of `loot_table`.
    - Entries: 51 to 41 and 19 to 18, at most. Conflicts: step 11 of RFD 30 through
      `condition_file.rs`.
-7. **The readers of the loot chain.** Each reader is its own issue and its own cut RFD. This
-   step has no implementer job before open questions 2 and 3.
+7. **The readers of the loot chain.** RFD 44 holds this step. It gives `predicate` a cut into
+   three crates. `vanilla_block_place` is the admitted witness of the first new crate, and
+   `item_model` is a candidate witness of the second. It gives `loot_condition` and `loot_table`
+   no design, and it states the measured reason and one candidate line. The reason for a
+   separate RFD is the size of the step: eight jobs, three of them of the type `feat`.
 8. **The kernel of `simulation`.** It gets its own RFD (RFD 26, step 6). This step has no
    implementer job before one candidate reader of section "The kernel after step 2" is measured.
    The line of `simulation` stays until then.
@@ -601,7 +609,9 @@ The checks of each step:
   Each gives 15 entries. No determination of RFD 14 asks for one of them, so each is a merge for
   the count.
 - **Cut `predicate` into its four groups now.** `loot_condition` takes each group, and each user
-  of the chain holds `loot_condition`. The cut spares no build.
+  of the chain holds `loot_condition`. The cut spares no build. RFD 44 changes this for two
+  groups: `vanilla_block_place` and `item_model` have a stub, and they do not hold
+  `loot_condition`. The entity group and the damage group stay together.
 - **Cut `loot_condition` into the file form, the bake and the evaluation.** No reader takes one
   of the three alone, and the files name one another in a cycle.
 - **A profile row "Save editor" or "Data pack validator".** The first is not complete for a
@@ -617,9 +627,14 @@ The checks of each step:
    is `block_support`, and `WorldKinds` does not move.
 2. **The loot chain.** Does the maintainer accept that the three lines stay until a second
    reader exists? Which reader is first: `lock`, `can_break` and `can_place_on`,
-   `execute if predicate`, or the item modifier command?
+   `execute if predicate`, or the item modifier command? Settled by determination 2 of RFD 44.
+   The answer is no. The first reader is the placement in adventure mode with `can_place_on`,
+   because its code has a place today and its files do not wait for RFD 30.
 3. **`loot_condition`.** No reader of the specifications gives a boundary inside it. It needs
    its own RFD after step 11 of RFD 30. The author found no design that the measurements support.
+   Determination 6 of RFD 44 answers it in part. No reader gives the crate a cut today. One
+   line is a candidate, the evaluation without the bake, and it does not close the crate. Step 8
+   of RFD 44 names the RFD that gives the kernel a new form.
 4. **The owner of `BlockUpdateFlags`, `GameTick` and `ShardId`.** `scheduled_tick` holds
    `Kinds` and `TickUrgency`. If `scheduled_tick` owns the three items, they move there and need
    no witness. `random_tick` then has 9 entries.
@@ -672,6 +687,8 @@ The review pass of RFD 1 did not run. No objection is recorded.
   `docs/rfd/0026-crate-cut-criteria.md`.
 - RFD 27: The cut of the physics crate. `docs/rfd/0027-physics-cut.md`.
 - RFD 30: The item component shapes. `docs/rfd/0030-item-component-shapes.md`.
+- RFD 44: The readers of the loot chain and the cut of the predicates.
+  `docs/rfd/0044-loot-chain-readers.md`.
 - Pull request #1205: follow a path of several nodes.
 - `docs/spec/block-simulation.md`, `docs/spec/pathfinding.md`, `docs/spec/predicates.md`,
   `docs/spec/loot.md`, `docs/spec/loot-conditions.md`, `docs/spec/loot-functions.md`.
@@ -686,3 +703,7 @@ build, and section "Why the first design of step 2 did not fit" gives the reason
 `block_behaviour` is `block_support`, and the plugin takes the behaviour and the drops as two
 values. The author built the step at `68ce534dc`. `simulation` holds 16 entries after it. No cut
 of the kernel has a witness, so its line stays and step 8 names the next RFD.
+
+2026-12-10: RFD 44 holds step 7 and answers open questions 2 and 3. Four texts of this RFD point
+to it: the section on the one reader, one option not chosen, one row of the changes to RFD 26,
+and step 7.
