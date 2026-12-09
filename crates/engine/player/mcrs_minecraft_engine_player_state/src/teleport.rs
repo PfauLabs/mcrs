@@ -7,7 +7,7 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::PositionFlags;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerPosition;
 
-use crate::transform_serde;
+use crate::saved_transform;
 use mcrs_minecraft_engine_bus::GameTime;
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
@@ -22,14 +22,14 @@ pub const RESEND_INTERVAL: i64 = 20;
 pub struct TeleportState {
     last_id: Option<i32>,
     pending: Option<PendingTeleport>,
-    #[serde(with = "transform_serde")]
+    #[serde(with = "saved_transform")]
     synced_transform: Transform,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PendingTeleport {
     pub id: i32,
-    #[serde(with = "transform_serde")]
+    #[serde(with = "saved_transform")]
     pub destination: Transform,
     pub sent_at: GameTime,
 }

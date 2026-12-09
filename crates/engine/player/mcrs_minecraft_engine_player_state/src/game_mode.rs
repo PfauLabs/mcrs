@@ -1,9 +1,9 @@
-use bevy_app::{App, Plugin};
+use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{PlayerFlying, PlayerOpLevel};
+use mcrs_minecraft_engine_shared::{AnnounceOpLevel, AnswerOpLevel, PlayerFlying, PlayerOpLevel};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::GameEventKind;
@@ -17,12 +17,20 @@ use mcrs_minecraft_protocol_game::serverbound::{
 )]
 pub struct ListedGameMode(pub GameMode);
 
+#[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct GameModeSendSet;
+
 pub struct GameModePlugin;
 
 impl Plugin for GameModePlugin {
     fn build(&self, app: &mut App) {
         app.add_observer(handle_change_game_mode)
             .add_observer(handle_player_abilities);
+        app.configure_sets(
+            Update,
+            GameModeSendSet.after(AnnounceOpLevel).after(AnswerOpLevel),
+        );
+        app.add_systems(Update, send_game_mode.in_set(GameModeSendSet));
     }
 }
 
@@ -85,7 +93,7 @@ pub fn abilities(mode: GameMode, flying: PlayerFlying) -> ClientboundPlayerAbili
     }
 }
 
-pub(crate) fn send_game_mode(
+fn send_game_mode(
     mut players: Populated<
         (
             &PlayerGameMode,
@@ -119,6 +127,7 @@ pub(crate) fn send_game_mode(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use alloc::vec;
     use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]

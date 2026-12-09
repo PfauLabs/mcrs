@@ -12,11 +12,12 @@ use rustc_hash::FxHashMap;
 
 use crate::departure::{Carriable, CarriedPlayer};
 use crate::dimension_change::DimensionChangeError;
-use crate::loaded_client::UnloadedClient;
+use crate::persistence;
 use crate::player_dimension_change;
 use mcrs_minecraft_engine_column_streams::{
     CellCrossing, HotTicket, RemoteTicket, move_remote_ticket,
 };
+use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_shared::{CaptureCause, Replicated};
 
 #[derive(Clone, Debug)]
@@ -46,11 +47,15 @@ pub fn cross_players(world: &mut World, crossings: &mut Vec<Crossing>) {
         .filter(|(_, transform)| !owned.owns(ColumnPos::from(transform.translation)))
         .map(|(player, _)| player)
         .collect();
+    let before = crossings.len();
     for player in leaving {
         match cross(world, player) {
             Ok(crossing) => crossings.push(crossing),
             Err(error) => tracing::error!(?player, "a player did not cross to its cell: {error}"),
         }
+    }
+    if crossings.len() > before {
+        persistence::flush_player_saves(world);
     }
 }
 
@@ -177,14 +182,13 @@ mod tests {
     use mcrs_minecraft_engine_entity::Player;
     use mcrs_minecraft_entity_key::EntityUuid;
     use mcrs_minecraft_game_mode::PlayerGameMode;
+    use mcrs_minecraft_player_file_fixtures::test_profile;
     use mcrs_minecraft_protocol::uuid::Uuid;
     use mcrs_minecraft_swing::{SwingModifiers, SwingTracker};
 
-    use crate::loaded_client::LoadedClientPlugin;
     use crate::persistence::PlayerPersistencePlugin;
-    use crate::persistence_fixture::test_profile;
     use crate::swing::{PlayerSwing, PlayerSwingPlugin};
-    use crate::teleport::TeleportState;
+    use mcrs_minecraft_engine_player_state::{LoadedClientPlugin, TeleportState};
     use mcrs_minecraft_engine_shared::{PlayerFlying, PlayerOpLevel};
 
     fn test_app() -> App {

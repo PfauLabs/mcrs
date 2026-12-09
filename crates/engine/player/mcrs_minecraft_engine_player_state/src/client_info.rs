@@ -1,3 +1,4 @@
+use alloc::string::{String, ToString};
 use bevy_app::{App, Plugin};
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{Commands, Component, Entity, On, Query};

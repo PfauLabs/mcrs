@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::{HolderCommandsExt, Slots};
-use mcrs_minecraft_engine_player::TeleportState;
+use mcrs_minecraft_engine_player_state::TeleportState;
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{RandomTickIndex, SectionIndex, air_section};
 use mcrs_minecraft_engine_session::PlayerSession;

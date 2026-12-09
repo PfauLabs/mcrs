@@ -2,15 +2,12 @@ use crate::MinecraftEntity;
 use crate::client_view_distance::clamp_view_distance;
 use crate::dimension_change::Arrival;
 use crate::enter_level_packets::enter_level_packets;
-use crate::game_mode::{self, ListedGameMode};
 use crate::minecraft_entity::EntityBundle;
-use crate::network_id;
 use crate::op_level::AnnouncedOpLevel;
 use crate::persistence;
 use crate::persistence::PersistedSnapshotExt;
-use crate::player_bundle::PlayerBundle;
-use crate::publish_player_tiles::AnnounceJoin;
-use crate::teleport::TeleportState;
+use bevy_ecs::bundle::Bundle;
+use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
@@ -22,7 +19,10 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
-use mcrs_minecraft_engine_entity::{Rotation, Transform};
+use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
+use mcrs_minecraft_engine_player_state::{
+    ListedGameMode, PlayerFileState, TeleportState, abilities, player_network_id,
+};
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance, SentChunkView};
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, DefaultOpLevel, GameProfile, InboundPlayerSpawn, OpLevelAnnounced, OpList,
@@ -38,6 +38,22 @@ use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundPla
 use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, info};
+
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct AnnounceJoin;
+
+#[derive(Bundle, Default)]
+struct PlayerBundle {
+    teleport_state: TeleportState,
+    view_distance: PlayerViewDistance,
+    game_mode: PlayerGameMode,
+    flying: PlayerFlying,
+    op_level: PlayerOpLevel,
+    listed_game_mode: ListedGameMode,
+    announced_op_level: AnnouncedOpLevel,
+    file_state: PlayerFileState,
+    marker: Player,
+}
 
 const VIEW_DISTANCE_FALLBACK: u8 = 2;
 
@@ -112,7 +128,7 @@ pub(crate) fn consume_inbound_player_spawn(
             persistence::apply_join_snapshot(world, new_entity, &joined);
         });
         let session = spawn.session;
-        let wire_id = network_id::player_network_id(session);
+        let wire_id = player_network_id(session);
         let spawn_pos = arrival.transform.translation;
 
         info!(
@@ -196,7 +212,7 @@ fn join_flight(
     flying: bool,
 ) -> ClientboundPlayerAbilities {
     let mode = persistence::saved_game_mode(snapshot).unwrap_or(default_mode.0);
-    let abilities = game_mode::abilities(mode, PlayerFlying(flying));
+    let abilities = abilities(mode, PlayerFlying(flying));
     if flying {
         commands
             .entity(player)

@@ -2,7 +2,7 @@ use bevy_app::FixedUpdate;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_player::UnloadedClient;
+use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;

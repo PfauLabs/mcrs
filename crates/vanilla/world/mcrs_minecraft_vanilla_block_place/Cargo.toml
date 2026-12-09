@@ -20,6 +20,7 @@ mcrs_minecraft_block_support = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_item.workspace = true

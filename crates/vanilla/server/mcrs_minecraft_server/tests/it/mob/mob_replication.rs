@@ -18,7 +18,7 @@ use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_engine_mob_attributes::AttributeEdit;
 use mcrs_minecraft_engine_mob_attributes::MobAttributes;
 use mcrs_minecraft_engine_player::HiddenPlayer;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_vitals::{DeathMessage, PlayerDeathSet};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot};

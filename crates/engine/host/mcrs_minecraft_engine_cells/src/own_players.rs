@@ -8,7 +8,7 @@ use mcrs_minecraft_game_mode::PlayerGameMode;
 
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_channel::RosterRow;
-use mcrs_minecraft_engine_player::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_shared::GameProfile;
 
 #[derive(Resource, Default)]

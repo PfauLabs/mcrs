@@ -369,6 +369,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the mob entities of a dimension world: the apply system of their edits and the motion values of their bodies
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
 - `mcrs_minecraft_engine_player`: The player flow of a dimension world: spawn and despawn, persistence, movement, teleport, dimension transfer and player tiles
+- `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state
 - `mcrs_minecraft_engine_player_vitals`: The health state of the players of a dimension world: each player gets its vitals, hit record and defence when it spawns
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
@@ -513,6 +514,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_keys_generator`: Writes the registry key sources from the stored reports, the registry definitions and the shape file
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
+- `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_minecraft_worldgen_generator_fixtures`: The block corpus, the registries, the routers, the feature programs, the fill contexts and the consumer ladder for the tests of the column generator

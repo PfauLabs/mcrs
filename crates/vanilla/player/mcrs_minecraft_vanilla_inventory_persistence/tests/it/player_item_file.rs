@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_core::VERSION;
@@ -10,19 +8,19 @@ use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_player::PlayerFileState;
 use mcrs_minecraft_engine_player::PlayerPersistencePlugin;
 use mcrs_minecraft_engine_player::UnreadablePlayerDat;
 use mcrs_minecraft_engine_player::load_player;
 use mcrs_minecraft_engine_player::write_player;
+use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_registries::RegistriesNotInstalled;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, GameProfile, PersistedRegistry, PersistedSnapshot, PlayerFlying,
+    CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
-use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceKeyBuf;
@@ -34,16 +32,6 @@ use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 const UUID: u128 = 0x1234;
 
-fn temp_world() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "mcrs-player-file-{}-{}",
-        std::process::id(),
-        Uuid::new_v4()
-    ));
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
-}
-
 fn app(dir: &std::path::Path) -> App {
     let mut app = App::new();
     app.insert_resource(CurrentRegistries::new(test_registries().clone()))
@@ -54,14 +42,6 @@ fn app(dir: &std::path::Path) -> App {
     app
 }
 
-fn profile() -> GameProfile {
-    GameProfile {
-        id: Uuid::from_u128(UUID),
-        username: "persisted".to_owned(),
-        properties: Vec::new(),
-    }
-}
-
 fn spawn_player(app: &mut App) -> Entity {
     let dimension = app
         .world_mut()
@@ -69,7 +49,7 @@ fn spawn_player(app: &mut App) -> Entity {
         .id();
     app.world_mut()
         .spawn((
-            profile(),
+            test_profile(),
             Transform::default(),
             PlayerGameMode::default(),
             PlayerFlying(false),
@@ -377,7 +357,7 @@ fn sorted(tag: &NbtTag) -> NbtTag {
 fn write_file(dir: &std::path::Path, root: NbtCompound) {
     write_player_dat(
         dir,
-        profile().id,
+        test_profile().id,
         &PlayerDat::new(VERSION.world_version, root),
     )
     .unwrap();
@@ -385,7 +365,7 @@ fn write_file(dir: &std::path::Path, root: NbtCompound) {
 
 #[test]
 fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
-    let dir = temp_world();
+    let dir = temp_world_dir().unwrap();
     let written = vanilla_player();
     write_file(&dir, written.clone());
 
@@ -400,7 +380,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
     assert_eq!(world.get::<EnderItems>(player).unwrap().0.len(), 1);
 
     write_player(app.world_mut(), player, CaptureCause::Autosave);
-    let rewritten = read_player_dat(&dir, profile().id).unwrap().unwrap();
+    let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
 
     assert_eq!(
         sorted(&NbtTag::Compound(rewritten.root)),
@@ -411,7 +391,7 @@ fn a_player_file_with_every_key_writes_back_as_the_same_compound() {
 
 #[test]
 fn a_key_that_the_layout_does_not_list_fails_the_load() {
-    let dir = temp_world();
+    let dir = temp_world_dir().unwrap();
     let mut root = vanilla_player();
     root.put_string("Surprise", "x".to_owned());
     write_file(&dir, root);
@@ -426,7 +406,7 @@ fn a_key_that_the_layout_does_not_list_fails_the_load() {
 
 #[test]
 fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
-    let dir = temp_world();
+    let dir = temp_world_dir().unwrap();
     let mut root = NbtCompound::new();
     root.put_string("Dimension", "minecraft:overworld".to_owned());
     write_file(&dir, root);
@@ -446,7 +426,7 @@ fn a_file_without_state_keys_loads_the_defaults_of_the_layout() {
 
 #[test]
 fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
-    let dir = temp_world();
+    let dir = temp_world_dir().unwrap();
     let mut root = vanilla_player();
     root.put_string("Team", "red".to_owned());
     write_file(&dir, root);
@@ -464,7 +444,7 @@ fn a_key_that_the_game_reads_and_never_writes_is_not_written_back() {
     );
     write_player(app.world_mut(), player, CaptureCause::Autosave);
 
-    let rewritten = read_player_dat(&dir, profile().id).unwrap().unwrap();
+    let rewritten = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
     assert!(rewritten.get("Team").is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -504,7 +484,7 @@ fn an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key() {
         &["Brain"],
     ];
     for path in nested {
-        let dir = temp_world();
+        let dir = temp_world_dir().unwrap();
         let mut tag = NbtTag::Compound(vanilla_player());
         assert!(put_in(&mut tag, path, "Surprise", NbtTag::Byte(1)).is_some());
         let NbtTag::Compound(root) = tag else {
@@ -514,7 +494,7 @@ fn an_unknown_key_inside_a_nested_form_fails_the_load_naming_the_key() {
 
         let mut app = app(&dir);
         let player = spawn_player(&mut app);
-        let dat = read_player_dat(&dir, profile().id).unwrap().unwrap();
+        let dat = read_player_dat(&dir, test_profile().id).unwrap().unwrap();
         let registry = app
             .world_mut()
             .remove_resource::<PersistedRegistry>()

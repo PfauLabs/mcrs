@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_player::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::GameMode;

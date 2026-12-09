@@ -22,19 +22,15 @@ use std::path::PathBuf;
 use tracing::error;
 
 use crate::carried_attributes::CarriedAttributes;
-use crate::client_info::ClientInfo;
-use crate::client_on_ground::ClientOnGround;
-use crate::game_mode::ListedGameMode;
 use crate::max_health::max_health;
 use crate::op_level::AnnouncedOpLevel;
-use crate::player_sprinting::PlayerSprinting;
-use crate::player_state::{Ints, PlayerFileState, player_state_keys};
-use crate::shift_key::ShiftKey;
-use crate::teleport::TeleportState;
-use crate::transform_serde::Pose;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_columns::SaveRequest;
+use mcrs_minecraft_engine_player_state::{
+    ClientInfo, ClientOnGround, Ints, ListedGameMode, PlayerFileState, PlayerSprinting,
+    SavedTransform, ShiftKey, TeleportState, abilities, player_state_keys,
+};
 use mcrs_minecraft_engine_shared::{
     BackgroundWriter, CaptureCause, GameProfile, OutboundPlayerReleased, PersistScope,
     PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry, PersistedSnapshot,
@@ -126,7 +122,7 @@ fn capture_pose(
     let Some(transform) = world.get::<Transform>(player) else {
         return Ok(None);
     };
-    mcrs_minecraft_nbt::tag_serializer::to_nbt_tag(&Pose::from_value(transform))
+    mcrs_minecraft_nbt::tag_serializer::to_nbt_tag(&SavedTransform::from_value(transform))
         .map(Some)
         .map_err(|source| PersistedError::Encode { key: "Pos", source })
 }
@@ -136,7 +132,7 @@ fn apply_pose(world: &mut World, player: Entity, tag: &NbtTag) -> Result<(), Per
         key: "Pos",
         source: mcrs_minecraft_nbt::Error::SerdeError(message),
     };
-    let pose: Pose = mcrs_minecraft_nbt::tag_deserializer::from_tag(tag.clone())
+    let pose: SavedTransform = mcrs_minecraft_nbt::tag_deserializer::from_tag(tag.clone())
         .map_err(|source| PersistedError::Decode { key: "Pos", source })?;
     let mut transform = world.get::<Transform>(player).cloned().unwrap_or_default();
     if let Some(pos) = pose.pos {
@@ -354,7 +350,7 @@ fn capture_abilities(
         return Ok(None);
     };
     let read = world.get::<ReadAbilities>(player).copied();
-    let derived = crate::game_mode::abilities(mode.0, *flying);
+    let derived = abilities(mode.0, *flying);
     let read_abilities = read.map_or_else(Abilities::default, |read| read.abilities);
     let mayfly = match read {
         Some(read) if read.mode == Some(mode.0) => read_abilities.mayfly || derived.may_fly,
@@ -502,23 +498,6 @@ impl PlayerSaveQueue {
         }
     }
 
-    #[cfg(any(test, feature = "test-support"))]
-    pub fn gated(
-        gate: std::sync::mpsc::Receiver<()>,
-        done: std::sync::Arc<std::sync::atomic::AtomicBool>,
-    ) -> Self {
-        let pool = bevy_tasks::IoTaskPool::get_or_init(bevy_tasks::TaskPool::new);
-        let task = pool.spawn(async move {
-            let _ = gate.recv();
-            done.store(true, std::sync::atomic::Ordering::SeqCst);
-            Vec::new()
-        });
-        Self {
-            writer: BackgroundWriter::running(task),
-            ..Default::default()
-        }
-    }
-
     pub fn is_idle(&self) -> bool {
         self.writer.is_idle() && self.released.is_empty()
     }
@@ -594,14 +573,14 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn insert_transform(&mut self, transform: Transform) {
-        put_logged(self, POSE_KEYS, &Pose::from_value(&transform));
+        put_logged(self, POSE_KEYS, &SavedTransform::from_value(&transform));
     }
 
     fn insert_rotation(&mut self, rotation: Rotation) {
         put_logged(
             self,
             POSE_KEYS,
-            &Pose {
+            &SavedTransform {
                 pos: None,
                 rotation: Some([rotation.yaw(), rotation.pitch()]),
             },
@@ -621,21 +600,21 @@ impl PersistedSnapshotExt for PersistedSnapshot {
     }
 
     fn transform(&self) -> Option<Transform> {
-        get_logged::<Pose>(self, POSE_KEYS)
+        get_logged::<SavedTransform>(self, POSE_KEYS)
             .filter(|pose| pose.pos.is_some() && pose.rotation.is_some())
             .and_then(|form| form.into_value().ok())
     }
 
     fn pos(&self) -> Result<Option<bevy_math::DVec3>, PersistedError> {
         Ok(self
-            .get_as::<Pose>(POSE_KEYS)?
+            .get_as::<SavedTransform>(POSE_KEYS)?
             .and_then(|pose| pose.pos)
             .map(bevy_math::DVec3::from_array))
     }
 
     fn rotation(&self) -> Result<Option<[f32; 2]>, PersistedError> {
         Ok(self
-            .get_as::<Pose>(POSE_KEYS)?
+            .get_as::<SavedTransform>(POSE_KEYS)?
             .and_then(|pose| pose.rotation))
     }
 }
@@ -879,7 +858,7 @@ pub fn finish_player_saves(
     }
 }
 
-pub fn flush_player_saves(world: &mut World) {
+pub(crate) fn flush_player_saves(world: &mut World) {
     if let Some(mut queue) = world.get_resource_mut::<PlayerSaveQueue>() {
         queue.flush();
     }
@@ -889,9 +868,20 @@ pub fn flush_player_saves(world: &mut World) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::persistence_fixture::{Marker, persistence_test_app, temp_world_dir, test_profile};
     use bevy_ecs::schedule::IntoScheduleConfigs;
+    use mcrs_minecraft_player_file_fixtures::{temp_world_dir, test_profile};
     use mcrs_minecraft_protocol::setting::ChatMode;
+
+    #[derive(Component, Clone, Debug, PartialEq, Serialize, Deserialize)]
+    struct Marker(u32);
+
+    fn persistence_test_app(dir: &std::path::Path) -> App {
+        let mut app = App::new();
+        app.add_plugins(PlayerPersistencePlugin);
+        app.register_persisted::<Marker>(&["TestMarker"], PersistScope::Persisted);
+        app.insert_resource(WorldSave(dir.to_owned()));
+        app
+    }
 
     fn client_info(locale: &str) -> ClientInfo {
         ClientInfo {
@@ -903,7 +893,7 @@ mod tests {
 
     #[test]
     fn a_plugin_component_survives_a_save_and_a_load() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let at = Transform::default().with_translation(bevy_math::DVec3::new(3.0, 70.0, -4.0));
         let mut saving = persistence_test_app(&dir);
         let player = saving
@@ -935,7 +925,7 @@ mod tests {
 
     #[test]
     fn the_player_file_has_the_vanilla_keys_and_no_session_state() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut app = persistence_test_app(&dir);
         let player = app
             .world_mut()
@@ -981,7 +971,7 @@ mod tests {
 
     #[test]
     fn the_player_file_holds_the_live_ground_flag() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut app = persistence_test_app(&dir);
         let player = app
             .world_mut()
@@ -1001,7 +991,7 @@ mod tests {
 
     #[test]
     fn abilities_without_a_server_rule_reload_and_mode_change_updates_rest() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
         dat.root.child_tags.clear();
         let mut abilities = mcrs_minecraft_nbt::nbt_tag::NbtCompound::new();
@@ -1062,7 +1052,7 @@ mod tests {
 
     #[test]
     fn a_load_leaves_the_live_session_state_alone() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut saving = persistence_test_app(&dir);
         let player = saving
             .world_mut()
@@ -1093,7 +1083,7 @@ mod tests {
     #[test]
     fn an_unknown_key_fails_the_load_and_is_never_written() {
         for key in ["SomeVanillaKey", "mcrs:not_registered"] {
-            let dir = temp_world_dir();
+            let dir = temp_world_dir().unwrap();
             let mut dat = PlayerDat::default();
             dat.root.put_string(key, "value".to_owned());
             write_player_dat(&dir, test_profile().id, &dat).unwrap();
@@ -1121,7 +1111,7 @@ mod tests {
         let mut dat = PlayerDat::default();
         dat.root.put_string("SomeVanillaKey", "value".to_owned());
         let path = std::path::Path::new("world/players/data/x.dat");
-        let mut app = persistence_test_app(&temp_world_dir());
+        let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let registry = app.world_mut().resource::<PersistedRegistry>();
 
         let message = PersistedSnapshot::from_dat(&dat, registry, path)
@@ -1134,7 +1124,7 @@ mod tests {
 
     #[test]
     fn a_file_without_pos_rotation_and_state_keys_loads_with_the_defaults() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
         dat.root.child_tags.clear();
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
@@ -1159,7 +1149,7 @@ mod tests {
 
     #[test]
     fn the_autosave_queue_flushes_every_snapshot_before_the_shutdown_barrier() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut app = persistence_test_app(&dir);
         app.add_plugins(bevy_app::TaskPoolPlugin::default());
         app.init_resource::<PlayerSaveQueue>();
@@ -1248,9 +1238,108 @@ mod tests {
         assert_eq!(released(&mut app), [7, 8]);
     }
 
+    fn spawn_carriable_player(world: &mut World) -> Entity {
+        world
+            .spawn((
+                Player,
+                mcrs_minecraft_engine_session::Owner(PlayerSession(1)),
+                mcrs_minecraft_entity_key::EntityUuid(test_profile().id),
+                Transform::default(),
+                PlayerGameMode::default(),
+                PlayerFlying(false),
+                PlayerOpLevel(0),
+                TeleportState::default(),
+                test_profile(),
+            ))
+            .id()
+    }
+
+    fn hold_a_running_write(world: &mut World) -> std::sync::Arc<std::sync::atomic::AtomicBool> {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicBool, Ordering};
+
+        let (open, gate) = std::sync::mpsc::channel::<()>();
+        let done = Arc::new(AtomicBool::new(false));
+        let finished = done.clone();
+        let pool = bevy_tasks::IoTaskPool::get_or_init(bevy_tasks::TaskPool::new);
+        let task = pool.spawn(async move {
+            let _ = gate.recv();
+            finished.store(true, Ordering::SeqCst);
+            Vec::new()
+        });
+        world.insert_resource(PlayerSaveQueue {
+            writer: BackgroundWriter::running(task),
+            ..Default::default()
+        });
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let _ = open.send(());
+        });
+        done
+    }
+
+    #[test]
+    fn a_departing_player_waits_for_the_running_write_of_its_file() {
+        use mcrs_minecraft_engine_entity::ChangeDimensionRequest;
+
+        let dir = temp_world_dir().unwrap();
+        let mut app = persistence_test_app(&dir);
+        app.add_message::<ChangeDimensionRequest>();
+        let world = app.world_mut();
+        let player = spawn_carriable_player(world);
+        world.write_message(ChangeDimensionRequest {
+            player,
+            to: ResourceKeyBuf::from_location(
+                mcrs_minecraft_resource::ResourceLocationBuf::new("minecraft", "the_nether")
+                    .unwrap(),
+            ),
+            transform: Transform::default(),
+        });
+        let done = hold_a_running_write(world);
+
+        let mut departures = Vec::new();
+        crate::player_dimension_change::depart_players(world, &mut departures);
+
+        assert_eq!(departures.len(), 1);
+        assert!(
+            done.load(std::sync::atomic::Ordering::SeqCst),
+            "the write finished first"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_crossing_player_waits_for_the_running_write_of_its_file() {
+        use mcrs_engine_cell::CellIndex;
+        use mcrs_minecraft_engine_column_lifecycle::{OwnedColumns, region_partition};
+        use mcrs_voxel::ColumnPos;
+
+        let dir = temp_world_dir().unwrap();
+        let mut app = persistence_test_app(&dir);
+        let world = app.world_mut();
+        spawn_carriable_player(world);
+        let partition = region_partition(std::num::NonZeroU32::new(2).unwrap());
+        let elsewhere = (0..2)
+            .map(|index| OwnedColumns::new(partition, CellIndex(index)))
+            .find(|owned| !owned.owns(ColumnPos::new(0, 0)))
+            .unwrap();
+        world.insert_resource(elsewhere);
+        let done = hold_a_running_write(world);
+
+        let mut crossings = Vec::new();
+        crate::cell_crossing::cross_players(world, &mut crossings);
+
+        assert_eq!(crossings.len(), 1);
+        assert!(
+            done.load(std::sync::atomic::Ordering::SeqCst),
+            "the write finished first"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     #[test]
     fn join_applies_the_host_parsed_snapshot_without_rereading_the_file() {
-        let dir = temp_world_dir();
+        let dir = temp_world_dir().unwrap();
         let mut dat = PlayerDat::default();
         dat.root.put("TestMarker", NbtTag::Int(7));
         write_player_dat(&dir, test_profile().id, &dat).unwrap();
@@ -1270,7 +1359,7 @@ mod tests {
 
     #[test]
     fn an_unreadable_join_snapshot_marks_the_player() {
-        let mut app = persistence_test_app(&temp_world_dir());
+        let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let player = app.world_mut().spawn(test_profile()).id();
         apply_join_snapshot(app.world_mut(), player, &PersistedSnapshot::unreadable());
         assert!(app.world().get::<UnreadablePlayerDat>(player).is_some());
@@ -1283,7 +1372,7 @@ mod tests {
         use mcrs_minecraft_entity_attribute::{InstanceEdit, InstanceModifier, ModifierKind};
         use mcrs_minecraft_resource::ResourceLocationBuf;
 
-        let mut app = persistence_test_app(&temp_world_dir());
+        let mut app = persistence_test_app(&temp_world_dir().unwrap());
         let bases = mcrs_minecraft_entity::attribute_bases(EntityType::Player).unwrap();
         let mut attributes = AttributeInstances::new(bases);
         let _ = attributes.apply(

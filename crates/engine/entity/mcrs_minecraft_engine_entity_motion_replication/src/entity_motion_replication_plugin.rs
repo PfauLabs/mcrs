@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_entity_motion_state::MotionRelease;
 use mcrs_minecraft_engine_mob::MobChanges;
 use mcrs_minecraft_engine_mob::MobPublish;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
-use mcrs_minecraft_engine_player::OwnAttributesSet;
+use mcrs_minecraft_engine_player_state::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 

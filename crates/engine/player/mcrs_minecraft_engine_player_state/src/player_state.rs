@@ -1,5 +1,10 @@
-use std::cell::Cell;
-use std::collections::BTreeMap;
+use alloc::borrow::ToOwned;
+use alloc::boxed::Box;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::cell::Cell;
 
 use bevy_ecs::component::Component;
 use mcrs_minecraft_nbt::nbt_int_array;

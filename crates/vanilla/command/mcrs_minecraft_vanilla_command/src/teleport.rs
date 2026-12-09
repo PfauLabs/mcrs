@@ -15,13 +15,11 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player::Arrival;
-use mcrs_minecraft_engine_player::player_network_id;
-use mcrs_minecraft_engine_player::{MAX_XZ, MAX_Y};
+use mcrs_minecraft_engine_player_state::player_network_id;
+use mcrs_minecraft_engine_player_state::{MAX_XZ, MAX_Y, landing};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_motion_state::Orientation;
-use mcrs_minecraft_player_motion_state::{
-    DimensionChange, PlayerState, RelativeRotation, apply_teleport, relative_move,
-};
+use mcrs_minecraft_player_motion_state::{DimensionChange, RelativeRotation, relative_move};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::PositionFlags;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
@@ -418,15 +416,9 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
         to.relative_rotation,
         dimension_change,
     );
-    let mut applied = from;
-    apply_teleport(
-        &mut PlayerState::new(current.translation),
-        &mut applied,
-        &step,
-    );
     let mut transform = Transform {
         translation: to.position,
-        rotation: Rotation::new(applied.yaw, applied.pitch),
+        rotation: landing(current, &step).rotation,
     };
     let facing = to
         .facing

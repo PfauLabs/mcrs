@@ -1,21 +1,16 @@
 use crate::cell_crossing::RemoteTickets;
-use crate::client_info::ClientInfoPlugin;
 use crate::client_view_distance::on_client_view_distance;
 use crate::consume_inbound_player_spawn::{InboundPlayerSpawnSet, consume_inbound_player_spawn};
 use crate::departure::PlayerTransfer;
 use crate::despawn_inbound_player::{InboundPlayerDespawnSet, despawn_inbound_player};
-use crate::game_mode::{self, GameModePlugin};
-use crate::loaded_client::LoadedClientPlugin;
 use crate::movement::MovementPlugin;
 use crate::op_level::{refresh_op_levels, send_op_level};
 use crate::persistence;
 use crate::player_dimension_change::receive_transfers;
 use crate::player_order::{OrderedPlayer, obey_orders};
-use crate::player_sprinting::{PlayerSprinting, handle_player_command};
 use crate::pose_systems::PoseSystems;
 use crate::publish_pose::{OwnPoseEntries, publish_pose};
-use crate::send_own_attributes::{OwnAttributesSet, send_own_attributes};
-use crate::shift_key::{ShiftKey, handle_interact, handle_player_input};
+use crate::send_own_attributes::send_own_attributes;
 use crate::swing::PlayerSwingPlugin;
 use bevy_app::{App, FixedPreUpdate, FixedUpdate, Plugin, Update};
 use bevy_ecs::message::MessageReader;
@@ -29,6 +24,10 @@ use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_column_streams::ColumnStreamPlugin;
 use mcrs_minecraft_engine_columns::SaveRequest;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player};
+use mcrs_minecraft_engine_player_state::{
+    ClientInfoPlugin, GameModePlugin, GameModeSendSet, LoadedClientPlugin, OwnAttributesSet,
+    PlayerSprintingPlugin, ShiftKeyPlugin,
+};
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     AnnounceOpLevel, AnswerOpLevel, DefaultGameMode, DimInboxDrain, InboundPlayerDespawn,
@@ -60,13 +59,7 @@ impl Plugin for DimPlayerPlugin {
             app.add_plugins(ClientInfoPlugin);
         }
         app.add_observer(on_client_view_distance);
-        if let Err(error) = app.try_register_required_components::<Player, PlayerSprinting>() {
-            tracing::error!("a player does not require its sprint state: {error}");
-        }
-        app.add_observer(handle_player_command);
-        if let Err(error) = app.try_register_required_components::<Player, ShiftKey>() {
-            tracing::error!("a player does not require its shift key state: {error}");
-        }
+        app.add_plugins((PlayerSprintingPlugin, ShiftKeyPlugin));
         if let Err(error) = app.try_register_required_components::<Player, Pose>() {
             tracing::error!("a player does not require its pose: {error}");
         }
@@ -74,8 +67,6 @@ impl Plugin for DimPlayerPlugin {
             tracing::error!("a player does not require its own pose entries: {error}");
         }
         app.add_plugins((LoadedClientPlugin, PlayerSwingPlugin));
-        app.add_observer(handle_player_input);
-        app.add_observer(handle_interact);
         app.configure_sets(
             FixedUpdate,
             (
@@ -154,22 +145,18 @@ fn add_join_and_leave(app: &mut App) {
         Update,
         (
             (
-                (
-                    consume_inbound_player_spawn
-                        .run_if(on_message::<InboundPlayerSpawn>)
-                        .in_set(InboundPlayerSpawnSet),
-                    refresh_op_levels.run_if(resource_exists_and_changed::<OpList>),
-                    send_op_level,
-                )
-                    .chain()
-                    .in_set(AnnounceOpLevel),
-                game_mode::send_game_mode.after(AnswerOpLevel),
+                consume_inbound_player_spawn
+                    .run_if(on_message::<InboundPlayerSpawn>)
+                    .in_set(InboundPlayerSpawnSet),
+                refresh_op_levels.run_if(resource_exists_and_changed::<OpList>),
+                send_op_level,
             )
-                .chain(),
+                .chain()
+                .in_set(AnnounceOpLevel),
             despawn_inbound_player
                 .run_if(on_message::<InboundPlayerDespawn>)
                 .after(consume_inbound_player_spawn)
-                .after(game_mode::send_game_mode),
+                .after(GameModeSendSet),
         ),
     );
     app.configure_sets(
@@ -187,27 +174,45 @@ fn add_join_and_leave(app: &mut App) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy_ecs::schedule::ScheduleBuildError;
+    use bevy_ecs::schedule::{InternedSystemSet, IntoSystemSet, ScheduleBuildError};
 
     #[test]
     fn a_despawn_is_handled_after_a_spawn_drained_in_the_same_tick() {
-        let mut app = App::new();
-        app.add_plugins(DimPlayerPlugin);
-        app.add_systems(
-            Update,
-            (|| {})
-                .after(despawn_inbound_player)
-                .before(consume_inbound_player_spawn),
-        );
-        let built = app.world_mut().schedule_scope(Update, |world, schedule| {
-            schedule.initialize(world).map(|_| ())
-        });
-        assert!(
-            matches!(
-                built,
-                Err(ScheduleBuildError::CrossDependency(_) | ScheduleBuildError::DependencySort(_))
-            ),
-            "{built:?}"
-        );
+        let forbidden = [
+            ForbiddenOrder {
+                after: despawn_inbound_player.into_system_set().intern(),
+                before: InboundPlayerSpawnSet.intern(),
+            },
+            ForbiddenOrder {
+                after: GameModeSendSet.intern(),
+                before: AnnounceOpLevel.intern(),
+            },
+            ForbiddenOrder {
+                after: despawn_inbound_player.into_system_set().intern(),
+                before: GameModeSendSet.intern(),
+            },
+        ];
+        for ForbiddenOrder { after, before } in forbidden {
+            let mut app = App::new();
+            app.add_plugins(DimPlayerPlugin);
+            app.add_systems(Update, (|| {}).after(after).before(before));
+            let built = app.world_mut().schedule_scope(Update, |world, schedule| {
+                schedule.initialize(world).map(|_| ())
+            });
+            assert!(
+                matches!(
+                    built,
+                    Err(ScheduleBuildError::CrossDependency(_)
+                        | ScheduleBuildError::DependencySort(_)
+                        | ScheduleBuildError::SetsHaveOrderButIntersect(_))
+                ),
+                "{after:?} before {before:?}: {built:?}"
+            );
+        }
+    }
+
+    struct ForbiddenOrder {
+        after: InternedSystemSet,
+        before: InternedSystemSet,
     }
 }

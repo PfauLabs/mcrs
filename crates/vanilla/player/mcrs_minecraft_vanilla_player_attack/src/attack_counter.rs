@@ -6,7 +6,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_attack_cooldown::AttackCounter;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_player::UnloadedClient;
+use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_network::event::Received;

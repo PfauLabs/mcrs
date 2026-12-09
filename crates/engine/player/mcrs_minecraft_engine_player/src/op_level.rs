@@ -1,9 +1,9 @@
-use crate::network_id;
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Changed, DetectChangesMut, Populated, Query, Res, With};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{DefaultOpLevel, OpLevelAnnounced, OpList, PlayerOpLevel};
 use mcrs_minecraft_entity_key::EntityUuid;
@@ -55,7 +55,7 @@ pub(crate) fn op_level_packet(
     to(
         session,
         PacketPayload::OpLevelEntityEvent(ClientboundEntityEvent {
-            entity_id: network_id::player_network_id(session),
+            entity_id: player_network_id(session),
             entity_status: op_level.entity_status(),
         }),
     )

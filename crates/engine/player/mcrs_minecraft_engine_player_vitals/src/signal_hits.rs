@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_damage::Damaged;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_player::PlayerSignal;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundHurtAnimation;

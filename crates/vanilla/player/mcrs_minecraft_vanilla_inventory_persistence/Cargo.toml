@@ -48,6 +48,7 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_player_file_fixtures.workspace = true
 mcrs_minecraft_inventory_client_view.workspace = true
 mcrs_minecraft_inventory_server.workspace = true
 mcrs_minecraft_inventory_server_decode.workspace = true
@@ -64,6 +65,7 @@ mcrs_voxel.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
 
 [[bench]]
 name = "sync_menus"

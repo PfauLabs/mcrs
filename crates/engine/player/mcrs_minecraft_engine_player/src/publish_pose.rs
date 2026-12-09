@@ -13,10 +13,8 @@ use mcrs_minecraft_protocol_game::entity::Metadata;
 use mcrs_minecraft_protocol_game::entity_data_index::{SHARED_FLAG_SHIFT, SHARED_FLAG_SPRINT};
 use mcrs_minecraft_replication::{PlayerData, PlayerEntries};
 
-use crate::network_id::player_network_id;
-use crate::player_sprinting::PlayerSprinting;
-use crate::shift_key::ShiftKey;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
+use mcrs_minecraft_engine_player_state::{PlayerSprinting, ShiftKey, player_network_id};
 use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]

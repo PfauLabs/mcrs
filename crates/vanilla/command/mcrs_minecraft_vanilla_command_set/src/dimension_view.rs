@@ -4,7 +4,7 @@ use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_command_engine::CommandFailure;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-use mcrs_minecraft_engine_player::MAX_XZ_BLOCKS;
+use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
 use mcrs_minecraft_engine_section::{
     BlockEntity, BlockEntityPos, ColumnIndex, ColumnSections, SectionBlockEntities, SectionIndex,
     SectionLookup, SectionStage,

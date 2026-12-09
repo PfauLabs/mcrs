@@ -15,10 +15,9 @@ use mcrs_minecraft_protocol_game::serverbound::{
     ServerboundMovePlayerRot, ServerboundMovePlayerStatusOnly, ServerboundMoveVehicle,
 };
 
-use crate::client_on_ground::ClientOnGround;
-use crate::loaded_client::{LoadedClientTickSet, UnloadedClient};
-use crate::teleport::{
-    AcceptOutcome, MAX_XZ, MAX_Y, TeleportState, landing, position_packet, teleport_to,
+use mcrs_minecraft_engine_player_state::{
+    AcceptOutcome, ClientOnGround, LoadedClientTickSet, MAX_XZ, MAX_Y, TeleportState,
+    UnloadedClient, landing, position_packet, teleport_to,
 };
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::{Relative, Teleport};

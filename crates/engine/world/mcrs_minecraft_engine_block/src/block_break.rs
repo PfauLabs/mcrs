@@ -22,10 +22,10 @@ use mcrs_minecraft_engine_bus::{
 };
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_player::ClientOnGround;
-use mcrs_minecraft_engine_player::PlayerBody;
-use mcrs_minecraft_engine_player::UnloadedClient;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_player_state::PlayerBody;
+use mcrs_minecraft_engine_player_state::UnloadedClient;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -528,7 +528,7 @@ mod tests {
     use mcrs_minecraft_pose::Pose;
 
     use super::*;
-    use mcrs_minecraft_engine_player::player_dimensions;
+    use mcrs_minecraft_engine_player_state::player_dimensions;
 
     const CREATIVE_LIMIT: f64 = 6.0;
 

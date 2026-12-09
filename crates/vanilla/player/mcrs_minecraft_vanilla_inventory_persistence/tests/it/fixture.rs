@@ -17,7 +17,7 @@ use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_engine_player::TeleportState;
+use mcrs_minecraft_engine_player_state::TeleportState;
 use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot, PlayerFlying,

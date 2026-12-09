@@ -13,8 +13,8 @@ use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
-use mcrs_minecraft_engine_player::PlayerSprinting;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::PlayerSprinting;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     DefaultGameMode, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot,

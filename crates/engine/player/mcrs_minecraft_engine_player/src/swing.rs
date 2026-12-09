@@ -16,8 +16,7 @@ use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 use mcrs_minecraft_replication::{PlayerData, SwingRecipients};
 use mcrs_minecraft_swing::{SwingModifiers, SwingTracker};
 
-use crate::loaded_client::LoadedClientTickSet;
-use crate::player_state::PlayerFileState;
+use mcrs_minecraft_engine_player_state::{LoadedClientTickSet, PlayerFileState};
 use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 
 const DEFAULT_DURATION: i32 = 6;
@@ -232,8 +231,8 @@ mod tests {
 
     use crate::dimension_change::DimensionChangeError;
     use crate::player_order::{self, PlayerOrder, SwingOrder};
-    use crate::player_state::Effect;
     use crate::player_tracker::PlayerTrackerPlugin;
+    use mcrs_minecraft_engine_player_state::Effect;
     use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, Visibility};
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]

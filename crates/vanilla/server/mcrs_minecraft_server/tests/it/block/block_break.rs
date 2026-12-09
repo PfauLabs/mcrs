@@ -19,8 +19,8 @@ use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimensio
 use mcrs_minecraft_engine_edge::SessionConnection;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
-use mcrs_minecraft_engine_player::ClientOnGround;
-use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_player_state::ClientOnGround;
+use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_registries::install_item_table;
 use mcrs_minecraft_engine_section::{
     BlockEntity, BlockEntityPos, InSection, RandomTickIndex, SectionIndex, air_section,

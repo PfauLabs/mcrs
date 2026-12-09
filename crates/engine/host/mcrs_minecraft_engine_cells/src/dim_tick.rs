@@ -243,9 +243,6 @@ fn take_output(world: &mut World) -> DimOutput {
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
     mcrs_minecraft_engine_player::depart_players(world, &mut output.departures);
     cell_mail::take_cell_mail(world, &mut output.cell_mail);
-    if !output.departures.is_empty() || !output.cell_mail.crossings.is_empty() {
-        mcrs_minecraft_engine_player::flush_player_saves(world);
-    }
     drain_into(world, &mut output.client.packets);
     if let Some(mut released) = world.get_resource_mut::<Messages<OutboundPlayerReleased>>() {
         output
@@ -380,54 +377,5 @@ mod tests {
 
         take_output(&mut world);
         assert!(!world.contains_resource::<SaveRequest>());
-    }
-
-    #[test]
-    fn a_departing_player_waits_for_the_running_write_of_its_file() {
-        use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
-        use mcrs_minecraft_engine_player::{persistence_test_app, temp_world_dir, test_profile};
-        use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-        use mcrs_minecraft_entity_key::EntityUuid;
-        use std::sync::Arc;
-        use std::sync::atomic::{AtomicBool, Ordering};
-
-        let dir = temp_world_dir();
-        let mut app = persistence_test_app(&dir);
-        app.add_message::<ChangeDimensionRequest>();
-        let world = app.world_mut();
-        let player = world
-            .spawn((
-                Player,
-                Owner(PlayerSession(1)),
-                EntityUuid(test_profile().id),
-                Transform::default(),
-                mcrs_minecraft_game_mode::PlayerGameMode::default(),
-                mcrs_minecraft_engine_shared::PlayerFlying(false),
-                mcrs_minecraft_engine_shared::PlayerOpLevel(0),
-                mcrs_minecraft_engine_player::TeleportState::default(),
-                test_profile(),
-            ))
-            .id();
-        world.write_message(ChangeDimensionRequest {
-            player,
-            to: mcrs_minecraft_resource::ResourceKeyBuf::from_location(
-                mcrs_minecraft_resource::ResourceLocationBuf::new("minecraft", "the_nether")
-                    .unwrap(),
-            ),
-            transform: Transform::default(),
-        });
-        let (open, gate) = std::sync::mpsc::channel();
-        let done = Arc::new(AtomicBool::new(false));
-        world.insert_resource(PlayerSaveQueue::gated(gate, done.clone()));
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            let _ = open.send(());
-        });
-
-        let output = take_output(world);
-
-        assert_eq!(output.departures.len(), 1);
-        assert!(done.load(Ordering::SeqCst), "the write finished first");
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

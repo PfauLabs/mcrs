@@ -212,7 +212,9 @@ impl Scene {
             .iter()
             .map(|&anchor| {
                 let session = server.session_of(anchor).unwrap();
-                Viewer::new(mcrs_minecraft_engine_player::player_network_id(session))
+                Viewer::new(mcrs_minecraft_engine_player_state::player_network_id(
+                    session,
+                ))
             })
             .collect();
         let mut scene = Self {

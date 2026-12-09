@@ -7,7 +7,7 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::RequestDrop;
-use mcrs_minecraft_engine_player::player_dimensions;
+use mcrs_minecraft_engine_player_state::player_dimensions;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_item_entity::Cause;

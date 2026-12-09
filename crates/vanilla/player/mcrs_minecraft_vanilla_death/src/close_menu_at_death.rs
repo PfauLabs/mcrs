@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_inventory_menu::MenuCommandsExt;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::Slots;
-use mcrs_minecraft_engine_player::PlayerBody;
+use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;

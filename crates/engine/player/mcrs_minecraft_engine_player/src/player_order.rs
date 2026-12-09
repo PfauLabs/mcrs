@@ -14,8 +14,8 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension_change::{Arrival, DimensionChangeError};
 use crate::swing::{PlayerSwing, SwingPlayer};
-use crate::teleport::TeleportState;
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
+use mcrs_minecraft_engine_player_state::TeleportState;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerOrder {

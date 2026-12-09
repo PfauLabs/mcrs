@@ -27,6 +27,7 @@ mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_region_disk.workspace = true
 mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true

@@ -7,7 +7,7 @@ use bevy_ecs::system::{Commands, Populated};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player::PlayerFileState;
+use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHealth;

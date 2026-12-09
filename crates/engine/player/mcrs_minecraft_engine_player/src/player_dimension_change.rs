@@ -13,9 +13,10 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::departure::{CarriedPlayer, Departure, PlayerTransfer};
 use crate::dimension_change::{Arrival, DimensionChangeError};
-use crate::game_mode::ListedGameMode;
 use crate::minecraft_entity::EntityBundle;
+use crate::persistence;
 use crate::player_order::{DepartureRequest, DepartureRequests};
+use mcrs_minecraft_engine_player_state::ListedGameMode;
 use mcrs_minecraft_engine_shared::{CaptureCause, OpLevelAnnounced, Replicated, TileEvents};
 
 pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
@@ -44,6 +45,7 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
             })
         })
         .collect();
+    let before = departures.len();
     for DepartureRequest {
         player,
         to,
@@ -56,6 +58,9 @@ pub fn depart_players(world: &mut World, departures: &mut Vec<Departure>) {
                 tracing::error!(?player, "a player did not change dimension: {error}");
             }
         }
+    }
+    if departures.len() > before {
+        persistence::flush_player_saves(world);
     }
 }
 
