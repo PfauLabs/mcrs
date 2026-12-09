@@ -120,16 +120,15 @@ operator, send `loot give @s loot minecraft:nope`. The reply has
      value (`registry-fields.md`, the rules for the loot table REG-FLD-799, the loot condition
      REG-FLD-700 and the item modifier REG-FLD-741).
   3. If the decode fails, fail with `argument.resource_or_id.failed_to_parse`, with one text that
-     describes the fault. The position is the cursor after the SNBT value. The text is
-     unspecified.
+     describes the fault (ARG-LOOT-009). The position is the cursor after the SNBT value.
   4. The value has no identifier. ARG-LOOT-005 checks it.
 - **Forms of the value:**
 
 | Argument | The SNBT value is |
 |----------|-------------------|
 | `minecraft:loot_table` | a compound: a loot table, with `type`, `pools` and the other fields |
-| `minecraft:loot_predicate` | a compound with the field `condition`: one loot condition |
-| `minecraft:loot_modifier` | a compound with the field `function`: one item modifier. Or a list of such compounds: their sequence |
+| `minecraft:loot_predicate` | a compound with the field `type`: one loot condition |
+| `minecraft:loot_modifier` | a compound with the field `type`: one item modifier. Or a list of such compounds: their sequence |
 
 - **Postconditions:**
   - The decode reads a tag where the data pack decode reads a JSON value. A string is a string
@@ -138,8 +137,8 @@ operator, send `loot give @s loot minecraft:nope`. The reply has
   - A Boolean place accepts each numeric tag. The value is true when the number is not 0. Thus
     `true`, `false`, `1b` and `0` fill a Boolean place.
   - A string place needs a string tag.
-  - A numeric tag fills a place for a number. The limits of an int place and of a float place for
-    a tag are unresolved (section 7). REG-FLD-007 and REG-FLD-008 state the limits for JSON only.
+  - A numeric tag fills a place for a number, as ARG-LOOT-008 states. REG-FLD-007 and
+    REG-FLD-008 state the rules for JSON only.
   - A key in the value names an entry of a registry, as REG-REF-001 states. A key that names no
     entry fails the decode. A tag form is accepted where the data pack accepts it (REG-REF-002).
   - The inline definition is not stored. It lasts for one command.
@@ -150,17 +149,110 @@ operator, send `loot give @s loot minecraft:nope`. The reply has
 |----------|------|--------|
 | `loot_table` | `{}` | the empty table: no pools |
 | `loot_table` | `[]` | `argument.resource_or_id.failed_to_parse` |
-| `loot_predicate` | `{}` | `argument.resource_or_id.failed_to_parse`: `condition` is missing |
-| `loot_predicate` | `{condition:"minecraft:random_chance",chance:1}` | the condition |
+| `loot_predicate` | `{}` | `argument.resource_or_id.failed_to_parse`: `type` is missing |
+| `loot_predicate` | `{type:"minecraft:random_chance",chance:1}` | the condition |
 | `loot_modifier` | `[]` | the empty sequence |
-| `loot_modifier` | `{function:"minecraft:set_count",count:5}` | the modifier |
+| `loot_modifier` | `{type:"minecraft:set_count",count:5}` | the modifier |
+| `loot_modifier` | `{function:"minecraft:set_count",count:5}` | `argument.resource_or_id.failed_to_parse`: `type` is missing |
 | `loot_modifier` | `"foo"` | `argument.resource_or_id.failed_to_parse` |
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
 operator, send `execute if predicate {}`. The reply has `argument.resource_or_id.failed_to_parse`,
 and its context ends after `}`. Then send
-`execute if predicate {condition:"minecraft:random_chance",chance:1}`. The reply is
+`execute if predicate {type:"minecraft:random_chance",chance:1}`. The reply is
 `commands.execute.conditional.pass`.
+
+### ARG-LOOT-008: A number tag at a number place
+
+- **Inputs:** a tag of the type byte, short, int, long, float or double, at a place of the decode
+  that takes a Boolean, an int, a long, a float or a double.
+- **Behavior:**
+  1. The place reads the value of the tag. The type of the tag does not matter. Thus `1b`, `1`,
+     `1L`, `1.0f` and `1.0d` fill an int place in the same way.
+  2. An int place and a long place cut the fraction of the value toward zero. Thus `5.7d` gives
+     5, `-5.7d` gives -5 and `-0.5d` gives 0. A fraction is not a fault.
+  3. A value that is outside the range of the place after the cut fails the decode
+     (ARG-LOOT-DEV-001).
+  4. A range that the rule of a field states applies after the cut. Thus `3.9d` fills a field
+     with the range 0 to 3, and `-0.5d` also fills it.
+  5. A float place takes the nearest float to the value. A double place takes the value. A value
+     outside the range of a float gives an infinity with its sign, as REG-FLD-008 states.
+  6. A Boolean place reads true when the value is not 0. Thus `0.5`, `0.0001d` and
+     `4294967296L` read true, and `0`, `0b` and `0.0d` read false. The literals `true` and
+     `false` are the tags `1b` and `0b`.
+  7. A string, a list and a compound do not fill a place for a number. A string is never read as
+     a number: `"1"` fails. A place that accepts a name of a registry entry reads the string as
+     that name, and fails when the registry has no such entry.
+- **Postconditions:**
+  - The rules for JSON in REG-FLD-007 (a fraction fails) and REG-FLD-008 do not apply to a tag.
+    The vanilla client decodes the same text with the cut, so it does not underline a fraction.
+    The server must not reject a fraction that is in range.
+  - A cut can give a value that a rule of the field refuses, for example a `period` of 0.5 for
+    `time_check` gives 0. REG-FLD-715 then fails the decode.
+- **Edge cases:**
+
+| Place | Text | Result |
+|-------|------|--------|
+| float, `chance` of `random_chance` | `1`, `1b`, `1L`, `1.0f`, `1.5d` | the constant 1, 1, 1, 1 and 1.5 |
+| float | `"1"`, `{}`, `[1]` | `argument.resource_or_id.failed_to_parse` |
+| int, `count` of `set_count` | `5.7d`, `5L`, `5b` | 5 |
+| int, `count` of `set_count` | `-5.7d` | -5 |
+| int, `count` of `set_count` | `4294967301L`, `1.0e30d` | `argument.resource_or_id.failed_to_parse` |
+| int with the range 0 to 3, `generation` of `set_book_cover` | `3.9d` | 3 |
+| int with the range 0 to 3 | `5` | `argument.resource_or_id.failed_to_parse` |
+| Boolean, `raining` of `weather_check` | `1`, `2b`, `0.5`, `-1` | true |
+| Boolean | `0`, `0.0d`, `false` | false |
+| Boolean | `"true"` | `argument.resource_or_id.failed_to_parse` |
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
+operator, send `execute if predicate` with `{type:"minecraft:random_chance",chance:<x>}` for each
+number of the table. A reply that is not `argument.resource_or_id.failed_to_parse` shows that the
+decode accepts the text. Run `loot spawn 0 100 0 loot` with a table whose entry has the modifier
+`{type:"minecraft:set_count",count:<x>}`. The dropped stack has the count of the table, and the
+text `-5.7d` gives an empty stack. Run `weather rain`, wait for rain to start, and send
+`execute if predicate {type:"minecraft:weather_check",raining:<x>}`. The reply is
+`Test passed` for each text of the table that reads true.
+
+### ARG-LOOT-009: The text of a decode fault
+
+- **Behavior:** the one argument of `argument.resource_or_id.failed_to_parse` is a text that
+  names the place of the fault and its cause, for example a field that is missing, a value that
+  has the wrong form, or a key that names no entry. The text is not empty.
+- **Postconditions:**
+  - The server sends the error to the player as a translatable text with that one argument. No
+    client check depends on the wording of the argument, so the wording is unspecified. The
+    text does not have to repeat the definition.
+  - The vanilla client shows the text of its own decode. It shows the text as the line of the
+    error under the input field, after the translation of the error, with the context text of
+    the parse. It does not show the text in a tooltip.
+  - The client shows this line only when the parse fails at the argument, the cursor is at the
+    end of the command line and the list of suggestions is empty. An inline definition has no
+    suggestion (ARG-LOOT-006).
+
+Provenance: `source_suggested`. Kind: unspecified for the wording; client agreement for the
+place of the text. Confidence: medium. Experiment: in the vanilla client, type
+`/execute if predicate {}` with the cursor at the end. The line under the input field starts
+with `Failed to parse structure:` and ends with the context text.
+
+### ARG-LOOT-010: The size of an inline definition
+
+- **Behavior:** the nesting of an inline definition has the limit of the SNBT read only
+  (`snbt.md`, SNBT-LIM-001). The length has the limit of the command line only
+  (`commands-packet.md`).
+- **Postconditions:**
+  - The limit of REG-FLD-010 for a data pack file does not apply. A definition with 129 or more
+    nested conditions decodes, and the condition tests as its nesting states.
+  - A definition that the SNBT read rejects for its depth fails with the error of that read.
+    The decode does not start.
+  - The decode and the evaluation of a definition within the limits must not exhaust the stack
+    of the thread that runs the command.
+- **Edge cases:** `inverted` nested 1, 20, 128, 129 and 255 times, around `random_chance` with
+  `chance:1`, gives fail, pass, pass, fail and fail.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
+operator, send `execute if predicate` with the nested definition for each count of the edge
+cases. Each reply is `Test passed` or `Test failed` as the edge cases state. SNBT-DEV-001 records
+the reference behaviour for more than 512 levels.
 
 ---
 
@@ -211,13 +303,13 @@ the end of `{}`.
     collects the values of the whole function, then checks them. A function with a validation
     problem fails to load (`command-execute.md`, CMD-EX-060).
   - The client does not run the check (ARG-LOOT-004).
-- **Edge cases:** `execute if predicate {condition:"minecraft:entity_properties",entity:"attacker",predicate:{}}`
-  fails. The key set `command_predicate` has no attacking entity.
+- **Edge cases:** `execute if predicate {type:"minecraft:entity_properties",entity:"attacker",predicate:{}}`
+  fails. The key set `command_predicate` has no attacking entity. With `entity:"this"` the
+  command reads without an error.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: as an operator,
-send `execute if predicate {condition:"minecraft:entity_properties",entity:"attacker",predicate:{}} run say x`.
-The reply is `argument.resource.validation_failed`, and nothing runs. Then send the same command
-with `entity:"this"`. The reply has no error.
+Provenance: `design`. Kind: deviation (ARG-LOOT-DEV-002). Reason: LOOT-CTX-013 refuses a part
+that reads a parameter that the key set does not allow, and this rule applies it to the command
+line.
 
 ---
 
@@ -268,24 +360,37 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: deco
 The errors of the SNBT read (`snbt.md`) apply when both forms fail (ARG-LOOT-001).
 
 Provenance: `source_suggested`. Kind: wire for the keys and their arguments. Confidence: medium.
-Experiment: as an operator, send `execute if predicate minecraft:nope`, `execute if predicate {}`
-and the command of ARG-LOOT-005. The replies have the three keys of the table, in this order.
+Experiment: as an operator, send `execute if predicate minecraft:nope` and `execute if predicate {}`.
+The replies have the first two keys of the table, in this order. The third key follows from
+ARG-LOOT-005, which is a deviation.
 
 ---
 
-## 7. Unresolved
+## 7. Intentional deviations
 
-- **The text of the decode fault.** The argument of `argument.resource_or_id.failed_to_parse` is a
-  text that describes the fault. The rule treats it as unspecified. It is not known if a vanilla
-  client shows it in the tooltip of the error. Experiment: in the vanilla client, type
-  `/execute if predicate {}`, and read the tooltip of the underlined text.
-- **Number tags at a number place.** It is not known how an inline definition converts a tag of
-  one numeric type to an int place or a float place. A fraction at an int place is the case.
-  The server can be stricter than the client, but must not reject what the client accepts.
-  Experiment: send `execute if predicate {condition:"minecraft:random_chance",chance:1}` and
-  with `chance:1b`, `chance:1.5d` and a loot table with `rolls:1.5` through `loot give`, and
-  record the replies.
-- **A long inline definition.** It is not known if the limit of the nesting depth of
-  REG-FLD-010 applies to the SNBT value of a command, and what the limit of its length is.
-  Experiment: send `execute if predicate` with 129 nested `inverted` conditions, and with one
-  of 255.
+### ARG-LOOT-DEV-001: A number outside the range of its place fails
+
+- **Rule**: ARG-LOOT-008.
+- **Reference**: a long tag at an int place keeps the lowest 32 bits, so `4294967301L` reads as 5.
+  A float tag or a double tag outside the range of an int place or a long place reads as the
+  nearest limit, so `3000000000.0d` reads as 2147483647 at an int place.
+- **Reason**: a number that does not fit is a fault of the text. A silent change of the number
+  changes the loot or the test that the command makes.
+- **Visible to the client**: yes. The vanilla client accepts such a number and does not
+  underline it. The server replies with `argument.resource_or_id.failed_to_parse`.
+- **Bug reference**: none.
+- **Test**: a differential test uses no number outside the range of its place.
+
+### ARG-LOOT-DEV-002: A part that reads a parameter of the context is checked
+
+- **Rule**: ARG-LOOT-005.
+- **Reference**: the check finds no problem for some parts that read a parameter that the key set
+  does not allow. The condition `entity_properties` with `entity:"attacker"` and the condition
+  `killed_by_player` read without an error, and the command runs with an absent parameter.
+  LOOT-DEV-100 records the same difference for tables.
+- **Reason**: a part that can never see its parameter is a fault of the text. mcrs reports it as
+  `argument.resource.validation_failed`.
+- **Visible to the client**: no. The client runs no check (ARG-LOOT-004).
+- **Bug reference**: none.
+- **Test**: a differential test uses no part that reads a parameter that the key set does not
+  allow.
