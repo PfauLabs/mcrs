@@ -184,7 +184,7 @@ with a stack". This RFD uses that list.
 
 The specification author wrote `docs/spec/fixtures/item-component-shapes.json` and
 `docs/spec/fixtures/item-component-samples.json` in commit
-`decab1344`. Each of the 122 types has a shape and one sample from the game: the input, the
+`073b7d3ba` of the branch `deslop-itemshape-spike`. Each of the 122 types has a shape and one sample from the game: the input, the
 saved form in JSON and in NBT, the hash and the wire bytes. A check read the field `wire` of
 each sample by its shape, to the last byte. No check read the other fields.
 
@@ -219,7 +219,7 @@ The spike found these forms. The first text had none of them.
   - four ints of 4 bytes that the saved form writes as one Int Array tag (`profile`).
 
 The author of this text read sections 8.1 to 8.4 of `item-stack.md` against the shape file of
-commit `decab1344`. The specification stated these reader forms, and that shape file did not
+commit `073b7d3ba`. The specification stated these reader forms, and that shape file did not
 have them:
 
 - one bare string for `potion_contents` (STK-SHP-041) and for `profile` (STK-SHP-024);
@@ -240,7 +240,7 @@ the keys for the hash, and STK-PAT-007 compares trees.
 The walk is the crate `tools/mcrs_minecraft_item_shape_spike` on the branch
 `deslop-itemshape-spike`, commit `f60e07f0b`. It is throwaway code. Its `src/` has 1890 lines,
 and its one test has 416 lines. The specification author changed the shape file first, as the
-first revision of this text asked. The last such commit is `e80ccdf22`.
+first revision of this text asked. The last such commit is `8604d8378`.
 
 The command is `cargo nextest run -p mcrs_minecraft_item_shape_spike --no-capture`. The author
 of this text ran it at `f60e07f0b`, with `CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` set to the
@@ -362,7 +362,7 @@ pub struct Field {
 ```
 
 The enum has 31 kinds: 16 leaves and 15 kinds that hold a node. The shape file of commit
-`decab1344` also had 31 names, and the two sets were different. `link` of that file is not a
+`073b7d3ba` also had 31 names, and the two sets were different. `link` of that file is not a
 kind: a node that refers to its own shape is a node index, as `use` is. `Multimap` was new.
 The shape file that the walk reads has the kinds of this enum.
 
@@ -570,7 +570,11 @@ refuse the stack.
 The walk does not show this decision. Its saved write gives an error for such a root, and no
 sample holds such a stack.
 
-**An open point for the owner: the word `Clamp`.** Deviation D16 refuses a word id out of its
+**The word `Clamp` stays.** The maintainer decided it before step 4: RFD 2 asks for an exact
+match of the protocol, and experiment E35 shows that the game clamps. `Byte` keeps the two
+words of `OutOfRange`. The text below gives the question as it was.
+
+**The question of the word `Clamp`.** Deviation D16 refuses a word id out of its
 list, because no conforming writer produces one. The same reason applies to an amplifier out
 of `0..255`: the saved reader keeps 8 bits, so no writer of this model gives 300. With a
 second deviation, `Byte` has one rule, the word `OutOfRange` ends, and the sample becomes a
@@ -933,7 +937,7 @@ holds it as bytes, as it holds 78 types today.
 
 1. **Done.** The specification author wrote the shape file for the 122 types and recorded one
    sample of each type: the input, the saved form, the hash and the wire bytes. The spike is
-   commit `decab1344`. Its check read only the wire bytes.
+   commit `073b7d3ba`. Its check read only the wire bytes.
 2. **Done: the walk, in the spike worktree.** Commit `f60e07f0b` of the branch
    `deslop-itemshape-spike`. It is throwaway code and it does not merge. Section "The walk"
    gives the matrix: each column that decides the test passes for the 122 component types and
@@ -973,6 +977,10 @@ holds it as bytes, as it holds 78 types today.
    `skip_value.rs` and `shape_skip.rs` end. A test compares the bounds of each recorded stack
    with the bounds of the typed decode. The crate reads the samples file in a test over a
    table, with the columns of the walk that its code reaches. The spike crate is not merged.
+   The step has the shape, the table, the check and the wire read and write into the value
+   form. The cursor, `View`, `ValueWriter`, `Typed`, `Holds` and `Values` come in step 7, with
+   their first readers. The read of the 1686 item definitions through their shapes (section
+   "Where the set is closed", item 2) moves to step 6, because it needs the saved read.
 5. The saved write by shape. A test compares it with `saved_form.rs` for each recorded stack and
    each item definition. `saved_form.rs` ends. The hash uses the new write.
 6. The saved read by shape. `saved.rs` ends, and the bake of `item_table` reads through the
@@ -995,7 +1003,7 @@ codec, `StackView::get` and the decoder of the predicate types.
 ### The changes to the shape file
 
 The specification author made these changes before the walk, in the commits up to
-`e80ccdf22`. The shape file that the walk reads has each of them.
+`8604d8378`. The shape file that the walk reads has each of them.
 
 - Add the section `predicates` with a shape for each of the 15 predicate types. In a
   `keyed_map` with two registries, the value of a predicate type gets that shape in place of
@@ -1228,8 +1236,8 @@ No one step proves the value as bytes. Each step gives a part, and each part is 
 When a test fires, the value becomes a tree before the next step. The last exit is before
 step 8. Step 8 deletes the typed codecs, so no step after it has a way back.
 
-Before step 4 merges: the three invented cases pass, and the maintainer decides the word
-`Clamp`. Before step 5 starts: the specification has the edits of decisions 1 and 3.
+Before step 4 merges: the three invented cases pass. The maintainer decided the word `Clamp`:
+it stays. Before step 5 starts: the specification has the edits of decisions 1 and 3.
 
 ## Why the first test did not fit
 

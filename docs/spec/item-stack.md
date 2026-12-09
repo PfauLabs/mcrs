@@ -2755,7 +2755,12 @@ is not specified (Q4) has no field `hash`. Experiment E38 gives these samples.
 
 The key `saved` with the value `none` beside the kind of a component type states that the type is
 not a saved type (STK-TYP-002). The writer of the saved form of a stack omits a patch entry of such
-a type (STK-SAV-009). The shape `{"unit": {}}` is the same shape as `"unit"`. The shape
+a type (STK-SAV-009). The key `swap_animation` with the value `ignore` beside the kind of a
+component type states that the type has the flag "ignore swap animation" of the game. Only
+`minecraft:damage` has this flag. The fixture
+`crates/data/protocol/mcrs_minecraft_protocol_game/tests/fixtures/item/kinds.json` gives the flag
+of each component type. The tool `tools/vanilla-oracle` recorded that fixture from the game. The
+shape `{"unit": {}}` is the same shape as `"unit"`. The shape
 `"byte"` is the unsigned byte of STK-SHP-034. Its reader of the wire form gives a decode error for a
 number out of `0..255`, as for `flight_duration` (STK-SHP-058). The shape
 `{"byte": {"wire": "clamp"}}` is the same unsigned byte, but its reader of the wire form changes such

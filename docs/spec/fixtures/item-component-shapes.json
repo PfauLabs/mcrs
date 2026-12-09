@@ -478,7 +478,7 @@
     "minecraft:custom_data": "nbt",
     "minecraft:max_stack_size": {"int": {"min": 1, "max": 99}},
     "minecraft:max_damage": {"int": {"min": 1}},
-    "minecraft:damage": {"int": {"min": 0}},
+    "minecraft:damage": {"int": {"min": 0}, "swap_animation": "ignore"},
     "minecraft:unbreakable": "unit",
     "minecraft:use_effects": {
       "record": [
