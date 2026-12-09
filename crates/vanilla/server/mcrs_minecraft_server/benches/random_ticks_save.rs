@@ -37,9 +37,10 @@ use mcrs_minecraft_region_file::RegionFile;
 use mcrs_minecraft_registry_fixtures::test_corpus;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, StepState, TickQueue,
-    TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun, TileScratch,
+    random_step,
 };
+use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 const SPEED: u32 = 3;

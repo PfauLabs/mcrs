@@ -1,13 +1,10 @@
 use crate::SimulationVolume;
 use crate::access::{PartitionKind, SectionProperties};
 use crate::chain::{Frame, has_direction_after, neighbour, next_direction};
-use crate::event_queue::{BlockEvent, QueuedEvent};
 use crate::message::{ChainOrigin, Message, MessageBody, UpdateRequest};
 use crate::output::{BlockWrite, Destroyed, StepOutput};
-use crate::policy::{ChainOrder, OrderingPolicy};
 use crate::region::Region;
 use crate::shard::{BlockShard, Env, KernelConfig, StepState};
-use crate::tick_queue::{PositionedTick, TickQueue};
 use mcrs_minecraft_block_behaviour::{
     BlockBehaviour, BlockFacts, StepBlocks, StepSchedule, StepUpdates, StepWrites,
 };
@@ -16,6 +13,9 @@ use mcrs_minecraft_random_tick::{
     BlockUpdateFlags, Footprints, GameTick, ShardId, SubTick, TickKey,
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
+use mcrs_minecraft_simulation_queue::{BlockEvent, QueuedEvent};
+use mcrs_minecraft_simulation_queue::{ChainOrder, OrderingPolicy};
+use mcrs_minecraft_simulation_queue::{PositionedTick, TickQueue};
 use mcrs_minecraft_volume::{Access, SectionBlocks, Unavailable};
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 

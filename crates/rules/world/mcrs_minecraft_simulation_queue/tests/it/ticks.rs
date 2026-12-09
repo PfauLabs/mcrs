@@ -1,6 +1,6 @@
 use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
-use mcrs_minecraft_simulation::{
+use mcrs_minecraft_simulation_queue::{
     CollectScratch, Collected, OrderingPolicy, PositionedTick, Queued, SavedTick, SemanticOrder,
     TickQueue, VanillaOrder,
 };

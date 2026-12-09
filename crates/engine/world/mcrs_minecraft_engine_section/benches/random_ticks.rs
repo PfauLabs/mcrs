@@ -13,9 +13,10 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{
-    BlockShard, Env, KernelConfig, PartitionKind, SectionProperties, SemanticOrder,
-    SimulatedSections, StepOutput, StepState, TickQueue, TileRun, TileScratch, random_step,
+    BlockShard, Env, KernelConfig, PartitionKind, SectionProperties, SimulatedSections, StepOutput,
+    StepState, TileRun, TileScratch, random_step,
 };
+use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, SectionBlocksMut, Unavailable, Volume,
 };

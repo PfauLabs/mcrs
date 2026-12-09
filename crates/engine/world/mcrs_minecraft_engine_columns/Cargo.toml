@@ -27,7 +27,7 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random_tick.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_scheduled_tick.workspace = true
-mcrs_minecraft_simulation.workspace = true
+mcrs_minecraft_simulation_queue.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true

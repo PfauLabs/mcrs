@@ -3,9 +3,11 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId};
 use mcrs_minecraft_scheduled_tick::TickKind;
 use mcrs_minecraft_simulation::{
-    ChainLedger, ChainLimit, ChainOrder, ChainOrigin, CollectScratch, Collected, Destroyed,
-    Message, MessageBody, OrderingPolicy, PartitionKind, Phase, SemanticOrder, StepError,
-    StepOutput, StepReport, TickQueue, UpdateRequest,
+    ChainLedger, ChainLimit, ChainOrigin, Destroyed, Message, MessageBody, PartitionKind, Phase,
+    StepError, StepOutput, StepReport, UpdateRequest,
+};
+use mcrs_minecraft_simulation_queue::{
+    ChainOrder, CollectScratch, Collected, OrderingPolicy, SemanticOrder, TickQueue,
 };
 use mcrs_minecraft_volume::Access;
 use mcrs_voxel::{BlockPos, BlockStateId};

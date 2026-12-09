@@ -37,10 +37,11 @@ use mcrs_minecraft_random_tick::{
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_simulation::{
-    BlockEvent, BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env, KernelConfig,
-    Message, MessageBody, PartitionKind, Phase, PhaseInput, SectionProperties, SimulatedSections,
-    StepAt, StepOutput, StepState, TileRun, TileScratch, VanillaOrder,
+    BlockShard, BlockWrite, ChainLedger, ChainOrigin, Destroyed, Env, KernelConfig, Message,
+    MessageBody, PartitionKind, Phase, PhaseInput, SectionProperties, SimulatedSections, StepAt,
+    StepOutput, StepState, TileRun, TileScratch,
 };
+use mcrs_minecraft_simulation_queue::{BlockEvent, VanillaOrder};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};

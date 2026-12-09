@@ -1,5 +1,7 @@
 use mcrs_minecraft_random_tick::{GameTick, SequenceClock, SubTick};
-use mcrs_minecraft_simulation::{BlockEvent, DrainEnd, Drained, EventQueue, Queued, QueuedEvent};
+use mcrs_minecraft_simulation_queue::{
+    BlockEvent, DrainEnd, Drained, EventQueue, Queued, QueuedEvent,
+};
 use mcrs_voxel::{BlockPos, SectionPos};
 
 const A: u16 = 10;

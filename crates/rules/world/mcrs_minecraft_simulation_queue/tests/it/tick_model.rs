@@ -3,7 +3,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{GameTick, SubTick, TickKey};
 use mcrs_minecraft_scheduled_tick::TickUrgency;
-use mcrs_minecraft_simulation::{Collected, PositionedTick, Queued, SavedTick, TickQueue};
+use mcrs_minecraft_simulation_queue::{Collected, PositionedTick, Queued, SavedTick, TickQueue};
 use mcrs_voxel::{BlockPos, SectionPos};
 use std::collections::HashMap;
 

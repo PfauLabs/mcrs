@@ -320,6 +320,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_player_motion_state`: The motion state of a player and the teleport rule
 - `mcrs_minecraft_player_tick`: The tick of a player, the pose selection and the observed velocity
 
+### simulation
+
+- `mcrs_minecraft_simulation`: Block simulation kernels: the step and update chain over a volume
+- `mcrs_minecraft_simulation_queue`: Queues of the block simulation: scheduled ticks, block events and their ordering policies
+
 ### worldgen
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
@@ -343,7 +348,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_move_predict`: The movement checks with a world: the prediction of each client tick of a player from the physics model
 - `mcrs_minecraft_pathfind`: Path type queries and ground node evaluation
 - `mcrs_minecraft_random_tick`: Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation
-- `mcrs_minecraft_simulation`: Block simulation kernels: the step and update chain over a volume, their queues and ordering policies
 - `mcrs_minecraft_swing`: Pure arm-swing cooldown window and status-effect duration scaling
 
 ## engine

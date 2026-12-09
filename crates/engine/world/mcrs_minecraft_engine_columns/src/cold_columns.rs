@@ -337,7 +337,7 @@ mod tests {
     use mcrs_minecraft_engine_section::ColumnSlot;
     use mcrs_minecraft_random_tick::{SubTick, TickKey};
     use mcrs_minecraft_scheduled_tick::TickUrgency;
-    use mcrs_minecraft_simulation::PositionedTick;
+    use mcrs_minecraft_simulation_queue::PositionedTick;
     use mcrs_voxel::{BlockPos, ColumnPos};
     use std::num::NonZeroU32;
 

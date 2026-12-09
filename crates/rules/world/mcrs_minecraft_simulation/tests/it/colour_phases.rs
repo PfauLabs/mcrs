@@ -10,9 +10,10 @@ use mcrs_minecraft_random_tick::{
     Serial, ShardId, Spread, StreamSeed, block_tile,
 };
 use mcrs_minecraft_simulation::{
-    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, SemanticOrder, StepOutput, StepState,
-    TickQueue, TileRun, TileScratch, random_step,
+    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, StepOutput, StepState, TileRun,
+    TileScratch, random_step,
 };
+use mcrs_minecraft_simulation_queue::{SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::BlockVolume;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 

@@ -7,7 +7,7 @@ use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_random_tick::{GameTick, SubTick};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_scheduled_tick::TickKind;
-use mcrs_minecraft_simulation::{SavedTick, SectionTicksRef, TickQueue};
+use mcrs_minecraft_simulation_queue::{SavedTick, SectionTicksRef, TickQueue};
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashSet;
 
@@ -177,7 +177,7 @@ mod tests {
     use super::*;
     use mcrs_minecraft_random_tick::TickKey;
     use mcrs_minecraft_scheduled_tick::TickUrgency;
-    use mcrs_minecraft_simulation::PositionedTick;
+    use mcrs_minecraft_simulation_queue::PositionedTick;
     use mcrs_voxel::BlockPos;
 
     #[test]

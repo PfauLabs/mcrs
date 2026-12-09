@@ -8,10 +8,11 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
 use mcrs_minecraft_simulation::{
-    BlockEvent, BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody,
-    OrderingPolicy, PartitionKind, Phase, PhaseInput, SectionProperties, SemanticOrder,
-    SimulatedSections, StepAt, StepError, StepOutput, StepState, TickQueue, step,
+    BlockShard, ChainLedger, ChainOrigin, Env, KernelConfig, Message, MessageBody, PartitionKind,
+    Phase, PhaseInput, SectionProperties, SimulatedSections, StepAt, StepError, StepOutput,
+    StepState, step,
 };
+use mcrs_minecraft_simulation_queue::{BlockEvent, OrderingPolicy, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{
     Access, BlockVolume, BlockVolumeMut, Denied, PaletteBuffer, Unavailable, Volume,
 };

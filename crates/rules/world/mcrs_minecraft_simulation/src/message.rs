@@ -1,7 +1,7 @@
-use crate::event_queue::BlockEvent;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, GameTick, ShardId, SubTick};
 use mcrs_minecraft_scheduled_tick::{Kinds, TickUrgency};
+use mcrs_minecraft_simulation_queue::BlockEvent;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

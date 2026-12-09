@@ -4,6 +4,7 @@ paths:
   - "crates/**/mcrs_minecraft_engine*/**"
   - "crates/rules/world/mcrs_minecraft_random_tick/**"
   - "crates/rules/world/mcrs_minecraft_simulation/**"
+  - "crates/rules/world/mcrs_minecraft_simulation_queue/**"
   - "crates/rules/physics/**"
   - "crates/rules/mob/mcrs_minecraft_brain/**"
   - "crates/rules/mob/mcrs_minecraft_brain_stage/**"

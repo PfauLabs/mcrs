@@ -3,7 +3,6 @@ use core::mem;
 use crate::SimulationVolume;
 use crate::cx::Cx;
 use crate::output::StepOutput;
-use crate::policy::OrderingPolicy;
 use crate::region::colour;
 use crate::shard::{Env, StepState};
 use crate::tile_task::TileTask;
@@ -12,6 +11,7 @@ use mcrs_minecraft_random_tick::{
     GameTick, RandomPicks, Spread, StreamKey, block_tile, precipitation_hits,
 };
 use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_simulation_queue::OrderingPolicy;
 
 pub struct TileScratch<K: Kinds> {
     tasks: Vec<TileTask<K>>,

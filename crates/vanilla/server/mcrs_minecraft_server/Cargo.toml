@@ -179,6 +179,7 @@ mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_simulation.workspace = true
+mcrs_minecraft_simulation_queue.workspace = true
 mcrs_minecraft_block_behaviour.workspace = true
 mcrs_minecraft_random.workspace = true
 mcrs_minecraft_nbt.workspace = true

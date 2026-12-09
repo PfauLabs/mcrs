@@ -16,7 +16,6 @@ wide-directory crates/rules/mob/mcrs_minecraft_pathfind/src/
 wide-directory crates/rules/ui/mcrs_minecraft_chat_client/src/
 wide-directory crates/rules/ui/mcrs_minecraft_client_widget/src/
 wide-directory crates/rules/ui/mcrs_minecraft_menu_geometry/src/
-wide-directory crates/rules/world/mcrs_minecraft_simulation/src/
 wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/src/
 wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/
 wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/src/

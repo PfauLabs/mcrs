@@ -1,12 +1,12 @@
 use crate::Message;
 use crate::access::PartitionKind;
 use crate::chain::{Chain, ChainLimit};
-use crate::event_queue::EventQueue;
 use crate::output::ChainLedger;
-use crate::policy::CollectScratch;
-use crate::tick_queue::{Collected, TickQueue};
 use mcrs_minecraft_random_tick::{GameTick, PrecipitationHit, SequenceClock, ShardId};
 use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_simulation_queue::CollectScratch;
+use mcrs_minecraft_simulation_queue::EventQueue;
+use mcrs_minecraft_simulation_queue::{Collected, TickQueue};
 use mcrs_minecraft_volume::PaletteBuffer;
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashSet;

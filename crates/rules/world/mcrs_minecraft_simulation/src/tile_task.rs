@@ -6,16 +6,16 @@ use crate::SimulationVolume;
 use crate::cx::{Cx, TileCx};
 use crate::output::{OutputMark, StepOutput};
 use crate::overlay::{OverlaidVolume, Overlay};
-use crate::policy::OrderingPolicy;
 use crate::region::{Region, colour};
 use crate::shard::{BlockShard, Env, StepState};
-use crate::tick_queue::TickQueue;
 use mcrs_minecraft_block_behaviour::{BlockBehaviour, BlockFacts};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{
     GameTick, RandomHit, RandomPicks, RandomTickTable, RandomTicks, block_tile,
 };
 use mcrs_minecraft_scheduled_tick::Kinds;
+use mcrs_minecraft_simulation_queue::OrderingPolicy;
+use mcrs_minecraft_simulation_queue::TickQueue;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 pub(crate) struct TileTask<K: Kinds> {

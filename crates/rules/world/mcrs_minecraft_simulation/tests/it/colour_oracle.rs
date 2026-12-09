@@ -12,9 +12,10 @@ use mcrs_minecraft_random_tick::{
 };
 use mcrs_minecraft_scheduled_tick::TickUrgency;
 use mcrs_minecraft_simulation::{
-    BlockEvent, BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, Phase, PhaseInput,
-    SemanticOrder, StepAt, StepOutput, StepState, TickQueue, TileRun, TileScratch, step,
+    BlockShard, BlockWrite, Env, KernelConfig, PartitionKind, Phase, PhaseInput, StepAt,
+    StepOutput, StepState, TileRun, TileScratch, step,
 };
+use mcrs_minecraft_simulation_queue::{BlockEvent, SemanticOrder, TickQueue};
 use mcrs_minecraft_volume::{BlockVolume, PaletteBuffer, SectionBlocks};
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 use proptest::prelude::*;
