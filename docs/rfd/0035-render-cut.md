@@ -236,10 +236,10 @@ the deferred targets, the sky, the world text and the terrain has a witness.
 | `render` (53) | `render_format` | 6 | 7, `crates/render/world` |
 | | `render_frame` | 15 | 7, `crates/render/world` |
 | | `render_layout` | 4 | 7, `crates/render/world` |
-| | `render_deferred` | 15 | 7, `crates/render/world` |
+| | `render_deferred` | 14 | 7, `crates/render/world` |
 | | `render_sprites` | 8 | 7, `crates/render/world` |
 | | `render_terrain` | 15 | 7, `crates/render/world` |
-| | `render` | 14 | 7, `crates/render/world` |
+| | `render` | 15 | 7, `crates/render/world` |
 | | `render_panorama` | 3 | 7, `crates/render/gui` |
 | | `render_fixtures` | 3 | none, `tools/fixtures`; not a part |
 
@@ -565,11 +565,11 @@ its part and splits `lib.rs`, `frame.rs` and `pass.rs` only for the items of tha
 | `render_format` | what a pass without Bevy shares with the world frame | `frame_view` (the plain struct), `shared_wgsl`, `depth_pyramid`, `world_targets` (`GBUFFER_FORMATS`, `WORLD_IMAGE_FORMAT`, `CLOUD_IMAGE_FORMAT`, `DEPTH_COMPARE`), `shaders/` (2 texts) | 6 |
 | `render_frame` | the facts of one frame that two or more crates read | `render_path`, `timestamps`, `descriptor`, `camera_origin`, `world_frame_view`, `uniform`, `world_pass`, `light_tint`, `brightness`, `world_light`, `terrain_shade`, `improved_transparency`, `render_frame_plugin`, `shaders/` (`finish.wesl`) | 15 |
 | `render_layout` | the generated records and the shader library: what crosses between a shader and the Rust code that writes its buffers | `shared_types`, `render_layout_plugin`, `shaders/` (`include/`) | 4 |
-| `render_deferred` | the targets of the deferred frame, the depth pyramid, the lightmap | `gbuffer`, `transparency_targets`, `attachment`, `color_attachment`, `hiz`, `pyramid_levels`, `lightmap`, `reconstruct`, `fit_deferred_frame`, `gbuffer_bindings`, `transparency_bindings`, `hiz_bindings`, `render_deferred_plugin`, `shaders/` (`hiz.wesl`) | 15 |
+| `render_deferred` | the targets of the deferred frame, the depth pyramid, the lightmap | `gbuffer`, `transparency_targets`, `attachment`, `color_attachment`, `hiz`, `pyramid_levels`, `lightmap`, `reconstruct`, `gbuffer_bindings`, `transparency_bindings`, `hiz_bindings`, `render_deferred_plugin`, `shaders/` (`hiz.wesl`) | 14 |
 | `render_sprites` | the sprite atlases, the tint map, the animations, the word array and the upload staging | `sprites`, `sprite_animations`, `texture`, `sprite_upload`, `words`, `staging`, `render_sprites_plugin` | 8 |
 | `render_panorama` | the panorama pass | `panorama`, `shaders/` | 3 |
 | `render_terrain` | the terrain store: the arenas, the uploads, the cull pass, the draw list | `arenas`, `binds`, `cull`, `draws`, `layer`, `terrain`, `upload`, `stats`, `budget`, `draw_mask`, `terrain_bindings`, `cull_bindings`, `terrain_store_plugin`, `shaders/` (`cull.wesl`) | 15 |
-| `render` | the passes that draw the terrain: G-buffer, lighting, forward, present, sky, world text, the depth display | `pipeline`, `pass`, `present`, `views`, `sky`, `world_text`, `name_tag`, `show`, `sky_bindings`, `world_text_bindings`, `show_bindings`, `terrain_plugin`, `shaders/` | 14 |
+| `render` | the passes that draw the terrain: G-buffer, lighting, forward, present, sky, world text, the depth display; the fit of the deferred frame | `pipeline`, `pass`, `present`, `views`, `sky`, `world_text`, `name_tag`, `show`, `fit_deferred_frame`, `sky_bindings`, `world_text_bindings`, `show_bindings`, `terrain_plugin`, `shaders/` | 15 |
 
 The entries include `lib.rs`. `render_panorama` is in `crates/render/gui`; each other crate is
 in `crates/render/world`.
@@ -594,27 +594,59 @@ The placement of the items that leave a split file:
   the constant goes to `cull.rs` and the function to `pipeline.rs`.
 - `world_image.rs` ends: the function goes to `gbuffer.rs`, its one caller. `world_fog.rs` ends:
   `WorldFog` goes to `terrain.rs`. `stats.rs` moves whole; `FrameCounts` stays in it.
+- `terrain.rs`: `init_terrain` makes only `Terrain`. `init_sprites` goes to `sprites.rs`,
+  `init_staging` to `staging.rs`, and `init_lightmap` to `lightmap.rs`. `RenderDeferredPlugin`
+  inserts `PyramidLevels` with `init_resource`. `write_animation_frames` goes to
+  `sprite_animations.rs`, because it reads `animations`, a field of `Sprites` that is not public.
+  Thus `Sprites::new`, `Staging::new` and `Lightmap::new` stay inside their crates.
+- `fit_deferred_frame.rs` stays in `render`. It reads `DeferredPipelines` of `pipeline.rs`, and
+  `pipeline.rs` stays in `render`. In `render_deferred`, the file needs an edge from
+  `render_deferred` to `render`, and the layer order forbids that edge.
 
 **The plugins.** Each crate adds its own systems, resources and shaders in its own plugin.
 `render_frame_plugin` inserts `RenderPath`, configures the order of `WorldPass`, and registers
-the extract of `CameraOrigin`, `TerrainShade` and `Brightness`. It also embeds `finish.wesl`,
-and it registers the two texts of `render_format` with `Shader::from_wesl`, under the module
-path of that crate. `render_layout_plugin` embeds the shader library. Each plugin whose shaders
-import the library adds `RenderLayoutPlugin` when it is not added: `TerrainPlugin`,
-`LightVolumeRenderPlugin` and `GuiItemsPlugin`. `TerrainPlugin` adds each
-lower plugin that is not added, with the budget and the tint size as plugin fields. Thus the
+the extract of `CameraOrigin`, `TerrainShade`, `Brightness` and `ImprovedTransparency`. It also
+embeds `finish.wesl`, and it registers the two texts of `render_format` with `Shader::from_wesl`,
+under the module path of that crate. `render_layout_plugin` embeds the shader library. Each
+plugin whose shaders import the library adds `RenderLayoutPlugin` when it is not added:
+`TerrainPlugin`, `RenderDeferredPlugin`, `LightVolumeRenderPlugin` and `GuiItemsPlugin`.
+
+`RenderDeferredPlugin` embeds `hiz.wesl` and inserts `PyramidLevels`. In `RenderStartup` it adds
+`init_lightmap` and `init_hiz`. In `Render` it adds `write_lightmap` and
+`write_lighting_uniform`. In `Core3d` it adds `fit_hiz`.
+
+`SpriteBudget { tint_size, upload }` is a type of `render_sprites`, in
+`render_sprites_plugin.rs`. `Budget` holds it as one field in place of the two fields of today.
+`RenderSpritesPlugin` has one field, a `SpriteBudget`, and inserts it into the render app as a
+resource. No system writes it. In `RenderStartup` the plugin adds `init_sprites` and
+`init_staging`. In `Render` it adds `write_animation_frames` and `recall_staging`. It also
+registers the extract of `PinnedTick`.
+
+`init_terrain` reads `Sprites` and `Lightmap` as resources. Section "The order between crates"
+gives its two edges. `TerrainPlugin` adds each lower plugin that is not added. It gives the
+`SpriteBudget` of its budget to `RenderSpritesPlugin`. Each of the two new plugins
+adds `RenderFramePlugin` when it is not added, because its systems read `RenderPath`. Thus the
 client adds `TerrainPlugin`, `SkyRenderPlugin` and `PanoramaPlugin`, as today. `PanoramaPlugin`
 adds `render_frame_plugin`, because the panorama can run without the terrain.
 
-**The order between crates.** Each order edge that crosses a crate has a named set. The set is
-in the lower crate of the edge.
+**The order between crates.** Each order edge that crosses a crate has a named set. A set goes
+to the lowest crate that orders against it. If no orderer sits below each other orderer, the set
+goes to the lowest crate that each orderer depends on directly. An edge inside one crate has no
+set.
 
 | Writer | Reader that runs after it | The set and its crate |
 |---|---|---|
 | the system of `sky.rs` that writes `WorldLight` (`render`) | `write_lightmap` (`render_deferred`), the volume write of `light_render` | a set in `world_light.rs` of `render_frame`; the writer is in it |
 | `write_frame_view` (`render_frame`) | `write_camera` (`render_terrain`), the prepare systems of `world_text` and `name_tag` (`render`) | a set in `world_frame_view.rs` of `render_frame` |
-| `fit_deferred_frame` (`render_deferred`) | `write_lighting_uniform` (`render_deferred`) | none: the edge is inside one crate after step 11 |
+| `fit_deferred_frame` (`render`), in `RenderSystems::PrepareBindGroups` | `write_lighting_uniform` (`render_deferred`) | `DeferredFrameSystems` in `gbuffer.rs` of `render_deferred`; the writer is in it |
 | the system that fits `Hiz`, the system that writes `PyramidLevels` | the cull pass, the passes of `entity_render` | `WorldPass` of `render_frame`, as today |
+| `init_sprites` (`render_sprites`), in `RenderStartup` | `init_terrain` (`render`; `render_terrain` after step 15) | `SpritesSystems` in `sprites.rs` of `render_sprites`; the writer is in it |
+| `init_lightmap` (`render_deferred`), in `RenderStartup` | `init_terrain` (`render`; `render_terrain` after step 15) | `LightmapSystems` in `lightmap.rs` of `render_deferred`; the writer is in it |
+
+The writers insert their resources with `Commands`. Bevy adds a sync point between a writer and
+each system that it orders after the writer, because `RenderStartup` and `Render` keep the
+default `auto_insert_apply_deferred`. `Staging`, `Hiz` and `PyramidLevels` have no reader in
+`RenderStartup`, so they need no set there.
 
 **The items that become public.** A cut makes an item of one crate a name of two crates. Each
 item below is `pub` after its step, and each has a reader in a production crate above.
@@ -623,8 +655,8 @@ item below is `pub` after its step, and each has a reader in a production crate 
 |---|---|---|
 | `render_layout` | the records `AnimationFrame`, `Reconstruction`, `TextFrame`; the `_pad_` fields of each record that has them, because `render` makes these records with a struct literal or `..default()`, and both need each field visible; the size constants and `SECTION_BYTES`; `DrawArgRow::byte_len` | `render` in step 10; then `render_sprites`, `render_deferred`, `render_terrain`, `render` |
 | `render_frame` | `RenderPath::shader_def`, `descriptor` | each crate that makes a pipeline |
-| `render_deferred` | `attachment`, `depth_view`, `color_attachment`, `loaded`, `nearest_sampler`; the fields, `new`, `fit` and `gbuffer_pass` of `DeferredFrame`; `TransparencyTargets`, `Hiz`, `Lightmap` | `render`, `render_terrain`, `entity_render` |
-| `render_sprites` | the fields, `new` and `update` of `Sprites`; `stage_tint_square`; the methods of `Words` that are `pub(super)` today, `HEADROOM`, `Staged`, `TexelStaging`, `Staging` | `render_terrain`, `render`, `gui_render` |
+| `render_deferred` | `color_attachment`, `loaded`, `nearest_sampler`; the fields, `new`, `fit`, `gbuffer_pass`, `gbuffer_layout` and `present_layout` of `DeferredFrame`; `TransparencyTargets` with its fields, `layout` and `gbuffer_layout`; `Hiz` with `levels`, `bind`, `bind_render` and `pyramid_layout`; `Lightmap`, `PyramidLevels`; `DeferredFrameSystems`, `LightmapSystems`, `RenderDeferredPlugin` | `render`, `render_terrain`, `entity_render` |
+| `render_sprites` | the fields and `update` of `Sprites`; `stage_tint_square`; the methods of `Words` that are `pub(super)` today, `HEADROOM`, `Staged`, `TexelStaging`, `Staging` and its fields; `SpritesSystems`, `SpriteBudget`, `RenderSpritesPlugin` | `render_terrain`, `render`, `gui_render` |
 | `render_terrain` | `MODEL_DEPTH_BIAS`; the accessors of `Terrain` | `render` |
 
 `terrain_descriptor` takes the layouts through the accessors of `Terrain`. Thus `Bindings`
@@ -647,15 +679,25 @@ that binds the group.
   `render_layout`, so it needs no dependency on a crate above it.
 - A binding file names `Words` of its own crate and the size constants of `render_layout`. Thus
   `render_layout` holds no function of a bind group and no word array.
-- After step 11, four groups have a user outside the crate of their pass. `pipeline.rs` and
-  `present.rs` of `render` name `gbuffer`, `present`, `transparency` and `transparent_gbuffer`.
-  `cull.rs` of `render_terrain` and `show.rs` of `render` name `depth_pyramid`. Each layout
-  crosses through the resource of its owner, as the layouts of `Terrain` do. `DeferredFrame`,
-  `TransparencyTargets` and `Hiz` give the layouts. Thus each binding module of
-  `render_deferred` stays `pub(crate)`.
-- The cause is the lint `shallow-module`. A crate that shows the 16 bind groups shows 32
-  functions, one pair for each group, and each group has one user crate. Section "Status" gives
-  the measurement.
+- After step 11, five layouts of `render_deferred` have a user in another crate. `pipeline.rs`
+  of `render` reads `gbuffer`, `present`, `transparency` and `transparent_gbuffer`. `cull.rs` and
+  `show.rs` read `depth_pyramid`.
+- The users read these layouts in `RenderStartup` and in `RenderSystems::Prepare`. At that time
+  no `DeferredFrame` exists, and `Hiz` exists only on the full path. Thus a method that takes
+  `self` cannot give a layout.
+- Each layout is an associated function of the type that owns its bind group:
+  `DeferredFrame::gbuffer_layout` and `DeferredFrame::present_layout`, `TransparencyTargets::layout`
+  and `TransparencyTargets::gbuffer_layout`, and `Hiz::pyramid_layout`. A layout needs no device,
+  so each function takes no argument. Each binding module of `render_deferred` stays `pub(crate)`.
+- Two tests name a binding module of `render_deferred` today. The present test of `gpu.rs` stays
+  in `render`; it reads the binding index from `DeferredFrame::present_layout()`. The `hiz` row of
+  `world_shaders.rs` becomes a unit test in `hiz.rs`, inside the crate.
+- `shallow-module` counts a function that only calls another function as that other function.
+  Thus the 5 `layout` functions count as shown, and each one is a thing of its own.
+- The lint reports a crate when three conditions are true: it shows more than 7 functions, one
+  list is longer than 7, and it hides no more functions than it shows.
+- A crate that shows the 16 bind groups shows 32 functions, one pair for each group, and each
+  group has one user crate. Section "Status" gives the measurement of step 10.
 - A shader file changes its import path when it changes its crate. The paths of the form
   `mcrs_minecraft_render::shaders::include::` are in 92 lines of `render`, 2 lines of
   `gui_render` and 2 lines of `light_render`. The two resolvers of the tests get each package.
@@ -764,11 +806,11 @@ The order is from the crate with the most crates above it. Steps 1 to 4 are hubs
 | 8 | `render`; `use` lines of `entity_render`, `gui_render`, `light_render`, `client` | stage A: the 9 changes of section "`render`" | `render` 53, 55 | none; the tests of the five crates; `Terrain` has no field `sprites` and no method that names the pyramid | 9, 10, 11, 14, 15 |
 | 9 | `render`, new `render_format`, `render_frame`, `render_fixtures` in `tools/fixtures`; `use` lines of the 6 users | the resolver and the test device of `tests/it/` go to `render_fixtures`; 7 files leave, and `frame.rs` and `frame_view.rs` split; 3 items of `lib.rs`; 4 constants to `world_targets.rs`; `finish.wesl` and the 2 texts change their import path; the generator writes the two new paths; the profile row of `render_format` | `render` 55, 48; `render_format` 6; `render_frame` 14 | the tree of `render_format` holds no crate of Bevy; the pair `render_frame` and `render` gets its witness, `light_render`, in step 10 | 8, 10, 11, 14, 15 |
 | 10 | `render`, new `render_layout`; the shader imports of `gui_render` and `light_render` | `shared_types.rs` and `shaders/include/`; the 2 generator files go to `tests/it/`; the 8 binding files and `words.rs` stay in `render`; the import paths of 96 shader lines | `render` 48, 45; `render_layout` 4 | `light_render` holds `render_layout` and not `render`; the pair with `render_frame` gets its witness, `render_panorama`, in step 11 | 8, 9, 11, 15 |
-| 11 | `render`, `render_frame`, new `render_deferred`, `render_sprites`, `render_panorama`; `use` lines of `entity_render`, `gui_render`, `client`, `client_gui` | 12, 5 and 1 files: `show.rs` stays in `render`; `gbuffer_bindings.rs`, `transparency_bindings.rs`, `hiz_bindings.rs` and `fit_deferred_frame.rs` go to `render_deferred`; `words.rs` and `staging.rs` go to `render_sprites`; `improved_transparency.rs` to `render_frame`; `world_image.rs` ends; 4 items of `lib.rs` to `sprite_upload.rs`, `PinnedTick` to `sprite_animations.rs`; the generator writes the new paths | `render` 45, 25; `render_frame` 14, 15; `render_deferred` 15; `render_sprites` 8; `render_panorama` 3 | `entity_render` holds `render_deferred` and not `render`, `render_sprites`, `render_panorama`; `gui_render` holds `render_sprites`, `render_panorama` and not `render`; `render_sprites` does not hold `render_deferred` | 8, 9, 10, 14, 15 |
+| 11 | `render`, `render_frame`, new `render_deferred`, `render_sprites`, `render_panorama`; `use` lines of `entity_render`, `gui_render`, `client`, `client_gui`; `Budget` in `client` and `client_terrain` | 11, 5 and 1 files: `gbuffer_bindings.rs`, `transparency_bindings.rs` and `hiz_bindings.rs` go to `render_deferred`; `words.rs` and `staging.rs` go to `render_sprites`; `improved_transparency.rs` goes to `render_frame`; `show.rs` and `fit_deferred_frame.rs` stay in `render`; `world_image.rs` ends; `init_terrain` gives `init_sprites`, `init_staging` and `init_lightmap` to their files; `write_animation_frames` goes to `sprite_animations.rs`; the 5 layout functions; the sets `DeferredFrameSystems`, `SpritesSystems` and `LightmapSystems`; 4 items of `lib.rs` go to `sprite_upload.rs`, `PinnedTick` to `sprite_animations.rs`; the generator writes the new paths | `render` 45, 26; `render_frame` 14, 15; `render_deferred` 14; `render_sprites` 8; `render_panorama` 3 | `entity_render` holds `render_deferred` and not `render`, `render_sprites`, `render_panorama`; `gui_render` holds `render_sprites`, `render_panorama` and not `render`; `render_sprites` does not hold `render_deferred` | 8, 9, 10, 14, 15 |
 | 12 | `entity_render`, new `entity_library` | 12 files and `build.rs`; the profile row | `entity_render` 39, 27; `entity_library` 13 | the profile check | 3, 4, 13 |
 | 13 | `entity_render`, new `entity_view` | 9 files and `EntitySlotSystems`; the new plugin in `entity_view_plugin.rs`; `EntityPasses` and `entity_passes` to that file; `use` lines of `gui_figure`, `client`; the profile row | `entity_render` 27, 18; `entity_view` 11 | `gui_figure` holds `entity_view` and not `entity_render`, `render` or `wgpu` | 4, 12, 14 |
 | 14 | `entity_render`, new `entity_gpu`; `entity_library`, `entity_view`, `gui_render` | 13 files, `shaders/`, `tests/`, `benches/`, `examples/`; the inputs of section "The GPU part"; `SlotRecords`, `RecordRange` and 2 view constants to `entity_library`; `FigureSurface`; the profile row | `entity_render` 18, 4; `entity_gpu` 15 | the tree of `entity_gpu` holds no crate of Bevy; the profile rows of `entity_gpu` and `entity_view` | 8, 9, 11, 13 |
-| 15 | `render`, new `render_terrain`; `use` lines of `render_probe`, `client` | 12 files: the 10 files of the terrain store without `staging.rs`, and `terrain_bindings.rs`, `cull_bindings.rs`; `model_depth_bias.rs` and `world_fog.rs` end; 3 systems and `draw_layer_group` of `pass.rs`; 12 items of `lib.rs`; `TerrainPlugin` to `terrain_plugin.rs`; the generator writes the new paths; the line of the baseline ends | `render` 25, 14; `render_terrain` 15 | `render_probe` holds `render_terrain` and not `render`; `gui_render` holds neither | 8, 9, 10, 11 |
+| 15 | `render`, new `render_terrain`; `use` lines of `render_probe`, `client` | 12 files: the 10 files of the terrain store without `staging.rs`, and `terrain_bindings.rs`, `cull_bindings.rs`; `model_depth_bias.rs` and `world_fog.rs` end; 3 systems and `draw_layer_group` of `pass.rs`; 12 items of `lib.rs`; `TerrainPlugin` to `terrain_plugin.rs`; the generator writes the new paths; the line of the baseline ends | `render` 26, 15; `render_terrain` 15 | `render_probe` holds `render_terrain` and not `render`; `gui_render` holds neither | 8, 9, 10, 11 |
 
 Steps 3 and 4 touch no file of steps 1 and 2 except the three shared texts. Steps 12 and 13 can
 run before step 8. A pull request that changes `render`, `mesh`, `block_model` or a crate
@@ -787,8 +829,10 @@ above it, so each step runs alone.
 - Step 10 has no witness of its own for the pair `render_frame` and `render_layout`. Each user
   of `render_frame` holds `render_layout` before step 11 makes `render_panorama`. Thus steps 10
   and 11 merge one after the other.
-- Step 11 checks `shallow-module` on `render_sprites`. `Words` shows more than 7 functions, so
-  the crate must hide more functions than it shows. A finding sends step 11 back to this RFD.
+- Step 11 checks `shallow-module` on `render_sprites` and `render_deferred`. `Words` shows more
+  than 7 functions, so `render_sprites` must hide more functions than it shows. `render_deferred`
+  shows about 10 things and about 14 of about 47 working functions. A finding sends step 11 back
+  to this RFD.
 - `render` keeps its line of the baseline until step 15. `entity_render` loses its line in
   step 14.
 - Each step that makes a crate adds the path of the crate to the header of
@@ -838,7 +882,14 @@ crate. The checks of each step:
 - **A cut of `render` without stage A.** The script found four pairs of parts that name each
   other, and no witness.
 - **The crates `render_sky` and `render_world_text`.** Only `client` names the sky and the world
-  text, so neither crate has a witness. They stay in `render`, which has 12 entries.
+  text, so neither crate has a witness. They stay in `render`, which has 15 entries.
+- **`fit_deferred_frame.rs` in `render_deferred` with a new resource of the transparency
+  support.** One system of `render` writes the resource from `DeferredPipelines`. The resource is
+  a copy of `tinted` for one reader. The chosen design costs one set and one entry of `render`.
+- **The five layouts in a resource of `render_deferred`.** The resource holds descriptors that
+  need no device, and it adds one more order edge in `RenderStartup` for each reader.
+- **`SpriteBudget` as a copy of two fields of `Budget`.** Then the tint size and the upload
+  size are two copies of one setting. `Budget` holds the one `SpriteBudget` instead.
 - **The lighting pass in `render_deferred`.** The lighting pass binds the view group and the
   draw group of the terrain. It stays with the passes that draw the terrain.
 - **The records in `render_format`.** `shared_types.rs` is a file of the generator, and the
@@ -889,13 +940,17 @@ crate. The checks of each step:
    not, the pair is one crate: the two `lib.rs`, the two `shaders/` and the two plugin files
    merge. It has 15 entries after step 10 and 16 after step 11, because step 11 moves
    `improved_transparency.rs` to `render_frame`. Then step 11 needs another file list.
-7. **The entries of the binding files.** The 8 binding files stay with their passes. By the
-   first file lists, `render_deferred` gets 16 entries and `render_terrain` gets 16. The
-   proposal moves 5 more files: `show.rs` with its bindings to `render`, `fit_deferred_frame.rs`
-   to `render_deferred`, `improved_transparency.rs` to `render_frame`, and `words.rs` with
-   `staging.rs` to `render_sprites`. Then each crate has at most 15 entries. A merge of the
-   binding files of one crate into one file also fits, but it merges files only to lower a
-   count. Does the maintainer accept the 5 moves?
+7. **The entries of the binding files. Decided on 2026-12-10.** The 8 binding files stay with
+   their passes. The first file lists gave `render_deferred` and `render_terrain` 16 entries
+   each. The lead accepted these moves: `show.rs` with its bindings stays in `render`,
+   `improved_transparency.rs` goes to `render_frame`, and `words.rs` and `staging.rs` go to
+   `render_sprites`. The implementer of step 11 found that the move of `fit_deferred_frame.rs`
+   fails. The file reads `DeferredPipelines`, which stays in `render`. Thus the file stays in
+   `render`, and the set `DeferredFrameSystems` of `render_deferred` orders its edge.
+   `render_deferred` has 14 entries, and `render` has 15 after step 15. Each crate makes its own
+   resources in `RenderStartup`. The types that own the bind groups give the 5 shared layouts.
+   The merge of the binding files of one crate stays refused, because it merges files only to
+   lower a count.
 
 ## What is not measured
 
@@ -903,12 +958,13 @@ crate. The checks of each step:
   Step 10 is measured; section "Status" gives the result.
   `mesh_format`, `render_format` and `render_frame` are vocabularies, so `shallow-module` can
   report them. Each step runs the lint; a finding sends the part back to this RFD.
-- The moves of steps 11 and 15 that the binding files cause are not measured: `show.rs` to
-  `render`, `fit_deferred_frame.rs` to `render_deferred`, `improved_transparency.rs` to
-  `render_frame`, `words.rs` and `staging.rs` to `render_sprites`. The author read the `use`
-  lines only. Open question 7 asks for the ruling. `render_frame`, `render_deferred`
-  and `render_terrain` get exactly 15 entries, so they have no margin.
-- The accessors that give the shared bind group layouts are not built.
+- The moves of steps 11 and 15 that the binding files cause. The author read the `use` lines and
+  the registrations of the systems only. `render_frame`, `render_terrain` and `render` get
+  exactly 15 entries, so they have no margin.
+- The 5 layout functions, the three new sets and `SpriteBudget` are not built. The sync points
+  of `RenderStartup` come from the source of `bevy_ecs` 0.20.1; no build ran them.
+- The counts of `shallow-module` for `render_deferred` are estimates from a reading of the files.
+  The lint did not run on the crate.
 - Step 4 is measured. `deslop-please` reports no finding for `entity_visual`,
   `entity_visual_frame` and `trig`. The lint baseline loses one line and gets none.
 - The stand-alone tree of a new crate does not exist before the cut. The costs that a witness
@@ -957,6 +1013,8 @@ crate. The checks of each step:
   modules of today for the tests of `render`; the cut steps make them `pub(crate)`.
 - A function of `render_layout` that a crate above calls, other than the methods of `DrawArgRow`.
 - A new file in `entity_gpu`. The crate has 15 entries.
+- A new file in `render` after step 15. The crate has 15 entries.
+- A new reader of `DeferredPipelines` in a crate below `render`.
 
 ## Objections
 
@@ -1018,3 +1076,17 @@ on commit `b9becda34`. `deslop-please` reports no finding for `render_layout`, a
 `cargo run -p xtask -- lint-baseline` keeps 20 lines. `render_layout` has 6 working functions,
 the methods of `DrawArgRow`. The new design moves 5 more files in steps 11 and 15; open
 question 7 asks for the ruling.
+
+2026-12-10: the lead decided open question 7. The implementer of step 11 found three gaps in
+the rule "each file goes to the crate of its readers". `fit_deferred_frame.rs` stays in
+`render`. Each crate makes its own resources in `RenderStartup`. The types that own the bind
+groups give the 5 shared layouts.
+
+2026-12-10: the lead ruled on the four questions of the amendment of step 11.
+
+- The attribution of open question 7 and the choice of `fit_deferred_frame.rs` in `render` are
+  the lead's ruling.
+- `SpriteBudget` is a type of `render_sprites`, and `Budget` holds it as one field. `Budget` is
+  the one source of the two values.
+- The two test changes of section "The generator" are in the scope of step 11.
+- `attachment`, `depth_view` and `Sprites::new` are not public.
