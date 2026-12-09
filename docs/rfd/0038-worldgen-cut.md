@@ -434,3 +434,10 @@ The review pass of RFD 1 did not run. No objection is recorded.
 exists. Stage A has five steps with a production witness or a rule of RFD 14 for each. It
 removes one of the five lines. Stage B is a direction without a file map, and it needs a second
 design pass. Five questions are open.
+
+2026-12-09, note from RFD 43: RFD 43 is the second design pass of stage B. Three points of this
+text change. The legacy generator is not a plugin: the biome source of a noise generator selects
+it, so the plugins are four. The fixtures crate of step A4 goes to `tools/fixtures/`, which
+answers question 3. Questions 1 and 2 have the determination of the coordinator in RFD 43. The
+placers and the two family sets get no cut from the plugin crates; question 2 of RFD 43 holds
+them.

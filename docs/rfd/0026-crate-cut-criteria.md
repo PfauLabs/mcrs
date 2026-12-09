@@ -273,7 +273,7 @@ that it refuses.
 |---|---|---|
 | Proxy | layers 1 to 3 | Bevy, `registries`, each crate of layer 4 and higher |
 | Bot | the client without rendering | `wgpu`, `bevy_render`, `bevy_window`, `winit` |
-| Minigame server | the engine with its own rules and the vanilla plugins that it names | each crate `vanilla_*` that it does not name, the worldgen crates |
+| Minigame server | the engine with its own rules, the flat generator, and the vanilla plugins that it names | each crate `vanilla_*` that it does not name; the noise generator, the features and the structures of world generation |
 | Online world map | world data and meshing | `network`, `tokio`, each crate of layer 5 and higher |
 | Model and structure viewer | layers 1, 2, 4 and 7 | `network`, `tokio`, each crate of layer 5 and 6 |
 | Kernel caller | one kernel as a library call | Bevy, `tokio` |
@@ -572,3 +572,10 @@ that the profile "Proxy" gives no cut of a Bedrock crate. Thus the three Bedrock
 `gui_debug` and `gui_figure` exist and are witnesses, so the cut of `client_world` does not wait
 for the cut of `client_gui`. `column.rs` uses no Bevy derive now, so the column model passes the
 layer test. `inventory_client` was not in the list of this RFD; RFD 34 gives its cut.
+
+2026-12-09, note from RFD 43: the row "Minigame server" of step 4 changes. The profile builds the
+flat generator, and it refuses the noise generator, the features and the structures. RFD 2 says
+that a developer takes a world generator whole or writes another one, and the flat generator is a
+generator that a lobby takes whole. The old row made each worldgen crate a cost, so no row was
+able to be the witness of a generator plugin. The row of `crates/profiles.json` with the root
+`vanilla_command_set` does not change. RFD 43 adds a row with the root `vanilla_worldgen_flat`.
