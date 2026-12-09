@@ -1,5 +1,6 @@
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::lifecycle::{Add, Insert};
 use bevy_ecs::prelude::{On, Query};
 use bevy_ecs::query::{Has, With, Without};
@@ -66,6 +67,8 @@ impl bevy_app::Plugin for LoginPlugin {
         app.add_observer(handle_hello_packet);
         app.add_observer(handle_custom_query_answer);
         app.add_observer(handle_login_acknowledged);
+        app.add_observer(check_access_lists);
+        app.add_observer(admit_awaiting_login);
         app.add_observer(on_login_accepted);
         app.add_observer(grant_loopback_ops);
         app.add_systems(
@@ -257,24 +260,89 @@ pub struct JoinRate {
 struct JoinBuckets(HashMap<IpAddr, TokenBucket>);
 
 #[derive(SystemParam)]
-pub struct JoinCheck<'w> {
+struct JoinCheck<'w> {
     bans: Res<'w, BanList>,
     whitelist: Res<'w, Whitelist>,
     ops: Res<'w, OpList>,
-    host: Option<Res<'w, SingleplayerProfile>>,
 }
 
 impl JoinCheck<'_> {
-    pub fn allows(&self, id: &uuid::Uuid) -> bool {
+    fn allows(&self, id: &uuid::Uuid) -> bool {
         self.whitelist.allows(id) || self.ops.get(id).is_some()
     }
 
     fn ban(&self, id: &uuid::Uuid) -> Option<&BanEntry> {
         self.bans.active(id)
     }
+}
 
-    fn host(&self) -> Option<&SingleplayerProfile> {
-        self.host.as_deref()
+#[derive(Component, Debug)]
+pub struct AwaitingAdmission(pub GameProfile);
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LoginGate {
+    #[event_target]
+    pub connection: Entity,
+}
+
+#[derive(Component, Debug)]
+pub struct LoginRefusal(pub Text);
+
+#[derive(EntityEvent, Clone, Copy, Debug, PartialEq, Eq)]
+struct AdmissionDue {
+    #[event_target]
+    connection: Entity,
+}
+
+fn check_access_lists(
+    gate: On<LoginGate>,
+    awaiting: Query<&AwaitingAdmission>,
+    join_check: JoinCheck,
+    mut commands: Commands,
+) {
+    let Ok(AwaitingAdmission(profile)) = awaiting.get(gate.connection) else {
+        return;
+    };
+    let reason = if let Some(ban) = join_check.ban(&profile.id) {
+        tracing::info!(name = %profile.username, "login refused: banned");
+        banned_reason(ban)
+    } else if !join_check.allows(&profile.id) {
+        tracing::info!(name = %profile.username, "login refused: not whitelisted");
+        not_whitelisted_reason()
+    } else {
+        return;
+    };
+    commands
+        .entity(gate.connection)
+        .insert(LoginRefusal(reason));
+}
+
+fn admit_awaiting_login(
+    due: On<AdmissionDue>,
+    mut awaiting: Query<
+        (
+            &mut ServerSideConnection,
+            &AwaitingAdmission,
+            Option<&LoginRefusal>,
+        ),
+        Without<LoginState>,
+    >,
+    mut admission: Admission,
+) {
+    let connection = due.connection;
+    let Ok((mut con, AwaitingAdmission(profile), refusal)) = awaiting.get_mut(connection) else {
+        return;
+    };
+    admission.end_awaiting(connection);
+    match refusal {
+        Some(LoginRefusal(reason)) => {
+            let reason = reason.clone();
+            admission.refuse(connection, &mut con, reason);
+        }
+        None => {
+            let profile = profile.clone();
+            admission.admit(connection, &mut con, profile);
+        }
     }
 }
 
@@ -317,7 +385,7 @@ pub struct Admission<'w, 's> {
     >,
     sessions: SessionsById<'w, 's>,
     replies: LoginReplies<'w>,
-    join_check: JoinCheck<'w>,
+    host: Option<Res<'w, SingleplayerProfile>>,
     limits: Res<'w, JoinLimits>,
     join_buckets: ResMut<'w, JoinBuckets>,
     commands: Commands<'w, 's>,
@@ -346,7 +414,21 @@ impl Admission<'_, '_> {
     }
 
     fn hello_profile(&self, username: &str) -> GameProfile {
-        hello_profile(username, self.join_check.host())
+        hello_profile(username, self.host.as_deref())
+    }
+
+    fn request_admission(&mut self, connection: Entity, profile: GameProfile) {
+        self.commands
+            .entity(connection)
+            .insert(AwaitingAdmission(profile));
+        self.commands.trigger(LoginGate { connection });
+        self.commands.trigger(AdmissionDue { connection });
+    }
+
+    fn end_awaiting(&mut self, connection: Entity) {
+        self.commands
+            .entity(connection)
+            .remove::<(AwaitingAdmission, LoginRefusal)>();
     }
 
     fn refuse_unexpected_answer(&mut self, connection: Entity) {
@@ -400,17 +482,6 @@ impl Admission<'_, '_> {
     }
 
     fn admit(&mut self, connection: Entity, con: &mut ServerSideConnection, profile: GameProfile) {
-        if let Some(ban) = self.join_check.ban(&profile.id) {
-            tracing::info!(name = %profile.username, "login refused: banned");
-            let reason = banned_reason(ban);
-            self.refuse(connection, con, reason);
-            return;
-        }
-        if !self.join_check.allows(&profile.id) {
-            tracing::info!(name = %profile.username, "login refused: not whitelisted");
-            self.refuse(connection, con, not_whitelisted_reason());
-            return;
-        }
         if let Some(reason) = self.limit_refusal(con.remote_addr().ip(), profile.id) {
             tracing::info!(name = %profile.username, "login refused: {reason:?}");
             self.refuse(connection, con, reason);
@@ -470,7 +541,7 @@ pub(crate) fn handle_hello_packet(
         return;
     }
     let profile = admission.hello_profile(&pkt.username);
-    admission.admit(event.entity, &mut con, profile);
+    admission.request_admission(event.entity, profile);
 }
 
 pub(crate) fn handle_custom_query_answer(
@@ -507,7 +578,7 @@ pub(crate) fn handle_custom_query_answer(
         username: player.name,
         properties: player.properties,
     };
-    admission.admit(connection, &mut con, profile);
+    admission.request_admission(connection, profile);
 }
 
 fn slow_login_reason() -> Text {

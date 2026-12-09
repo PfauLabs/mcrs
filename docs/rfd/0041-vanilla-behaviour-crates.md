@@ -681,7 +681,9 @@ The checks of each step: `cargo nextest run -p <crate>` for each crate that the 
    `entity_view.rs` and `select.rs` leave too, and the new owner is the production witness of
    the selector crate. The wide reading also admits `kill.rs` in `vanilla_death`, which this
    RFD rejects. Thus the author does not propose it without a decision.
-4. **Which root literals does a local server not register?** Step 1 answers it.
+4. **Which root literals does a local server not register?** Closed by step 1. Rule PERM-CMD-004
+   of `docs/spec/command-permissions.md` gives the list. A local server does not register `op`
+   and `deop`, so `op.rs` moves to `vanilla_access` in step 3.
 5. **Does the maintainer accept point 4, "the owner registers"?** It replaces the list model
    of the crate. With it, the crate does not grow with the game.
 6. **Where does `ItemSpawnRequest` live?** `summon.rs` names it, so the tree of
