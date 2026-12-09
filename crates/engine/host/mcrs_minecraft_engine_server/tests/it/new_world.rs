@@ -6,8 +6,6 @@ use mcrs_minecraft_engine_server::{
     DataPack, DimensionWorldsPlugin, GameMode, ServerCorePlugin, WorldOpenError,
 };
 use mcrs_minecraft_engine_shared::DefaultGameMode;
-use mcrs_minecraft_game_registries::dimension::Dimensions;
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_nbt::nbt_compress::write_gzip_compound_tag_to_bytes;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_protocol::uuid::Uuid;
@@ -16,6 +14,8 @@ use mcrs_minecraft_save::{
     Difficulty, DifficultySettings, LevelDat, RespawnData, SaveError, SaveLock, WorldGenSettings,
     read_level_dat, write_level_dat, write_world_gen_settings,
 };
+use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use std::path::Path;
 
 const ASSETS: &str = concat!(env!("MCRS_WORKSPACE_ROOT"), "/assets");

@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use glam::DVec3;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;

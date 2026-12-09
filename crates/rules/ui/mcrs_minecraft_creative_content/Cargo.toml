@@ -24,6 +24,6 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_item_component_key.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 serde_json.workspace = true

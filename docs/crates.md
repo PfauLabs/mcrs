@@ -126,6 +126,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_component`: Every item component value type, the builtin value enum, and the kind, count and typed patch of an item stack
 - `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
+- `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
 - `mcrs_minecraft_item_shape`: The shape of each item component type as data, and the check of a wire value by its shape
 - `mcrs_minecraft_item_stack`: The saved, wire and hashed forms of an item stack and of each item component
 - `mcrs_minecraft_item_table`: The prototype of each item kind and the effective components of an item stack
@@ -217,6 +218,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_static_registry`: The StaticEntry trait and the helpers that number the entries of a static registry by protocol id
 - `mcrs_minecraft_structure_piece`: The saved form of a structure piece: the piece tags of the chunk record, their registry of piece types and its keys
 - `mcrs_minecraft_trim`: The values of the trim material and trim pattern registries
+- `mcrs_minecraft_variant_file`: The loaded files of the mob variant registries with spawn conditions and their spawn selectors
+- `mcrs_minecraft_world_preset`: The world presets and the dimension list: dimension entries, chunk generators and the world preset keys
 
 ## rules
 

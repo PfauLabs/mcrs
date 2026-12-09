@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_registries::Registries;

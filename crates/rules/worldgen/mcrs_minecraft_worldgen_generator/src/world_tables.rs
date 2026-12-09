@@ -8,12 +8,12 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_predicate::provider::DirectBlockStateProvider;
 use mcrs_minecraft_entity_data_key::registry_keys::{CatSoundVariant, ChickenSoundVariant};
-use mcrs_minecraft_game_registries::variant::{
-    CatVariantFile, ChickenVariantFile, ZombieNautilusVariantFile, spawn_selectors,
-};
 use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_registries::{Diagnostics, Named, Namer, Registries, Registry, Resolve, Tags};
 use mcrs_minecraft_resource::{Registered, RegistryValue, ResourceLocationBuf};
+use mcrs_minecraft_variant_file::variant::{
+    CatVariantFile, ChickenVariantFile, ZombieNautilusVariantFile, spawn_selectors,
+};
 use mcrs_minecraft_worldgen_carver::config::CarverConfig;
 use mcrs_minecraft_worldgen_density_function::NoiseGeneratorSettings;
 use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;

@@ -1,5 +1,5 @@
+use alloc::collections::BTreeMap;
 use mcrs_minecraft_resource::ResourceKeyBuf;
-use std::collections::BTreeMap;
 
 use mcrs_minecraft_registries::{Refs, Resolved, registry_value};
 use serde::{Deserialize, Serialize};

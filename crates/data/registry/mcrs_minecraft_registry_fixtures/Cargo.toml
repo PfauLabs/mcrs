@@ -17,6 +17,7 @@ mcrs_minecraft_block.workspace = true
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_protocol.workspace = true
@@ -53,8 +54,10 @@ mcrs_minecraft_registry_catalog.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_snbt.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
+mcrs_minecraft_variant_file.workspace = true
 mcrs_minecraft_worldgen_density_function.workspace = true
 mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_worldgen_fixtures.workspace = true
 mcrs_minecraft_worldgen_key.workspace = true
+mcrs_minecraft_world_preset.workspace = true
 mcrs_voxel.workspace = true

@@ -1,6 +1,6 @@
 use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 

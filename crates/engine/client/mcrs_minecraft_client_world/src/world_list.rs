@@ -2,12 +2,12 @@ use std::fmt;
 use std::io;
 
 use bevy::prelude::*;
-use mcrs_minecraft_game_registries::registry_keys;
-use mcrs_minecraft_game_registries::world_preset_tag_keys::NORMAL;
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_save::{NewWorld, SaveError, WorldSummary};
+use mcrs_minecraft_world_preset::registry_keys;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
+use mcrs_minecraft_world_preset::world_preset_tag_keys::NORMAL;
 
 #[derive(Resource, Clone, Debug, Default, PartialEq, Eq)]
 pub enum WorldList {

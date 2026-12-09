@@ -27,6 +27,7 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_sound = { workspace = true, features = ["registry"] }
 mcrs_minecraft_wire.workspace = true
 mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 bevy_app.workspace = true
 bevy_asset.workspace = true
 bevy_ecs.workspace = true

@@ -9,7 +9,6 @@ use mcrs_minecraft_entity_view::{RecordedClip, RecordedClips};
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,
 };
-use mcrs_minecraft_game_registries::variant::{FrogVariantFile, PigVariantFile};
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::definition::Items;
@@ -17,6 +16,7 @@ use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_registries::{CurrentRegistries, Wire, WireId};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_variant_file::variant::{FrogVariantFile, PigVariantFile};
 use serde::Deserialize;
 
 #[derive(Resource, Debug)]

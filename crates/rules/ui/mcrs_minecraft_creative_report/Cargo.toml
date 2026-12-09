@@ -18,6 +18,6 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_item_stack.workspace = true

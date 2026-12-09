@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use mcrs_minecraft_entity::variant::PigModel;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_game_registries::variant::{FrogVariantFile, PigVariantFile};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_variant_file::variant::{FrogVariantFile, PigVariantFile};
 use mcrs_molang::string_hash;
 
 use crate::frame_queries::VariantEntry;

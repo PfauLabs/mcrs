@@ -454,7 +454,9 @@ prints the stand-alone tree of each witness in the pull request.
 7. **`game_registries`, the three parts.** Make `variant_file`, `world_preset` and
    `item_registries`. Change the owner row of the world preset and run the generator. Entries:
    20 to 10, 2, 7 and 5. Check the pairs of section "`game_registries`: five crates"; the pair
-   with `inventory_server` is predicted. Remove the allow line. Conflict: step 4 (generator
+   with `inventory_server` is predicted. `inventory_server` names no part after the cut of
+   `inventory_server_sync`, so `inventory_server_sync` and `inventory_server_decode` are the
+   witnesses of that pair. Remove the allow line. Conflict: step 4 (generator
    files `owners.rs`, `key_fixture.rs`, `catalog.rs`).
 8. **`protocol_game`.** Make `protocol_field`. Entries: 29 to 4 and about 25. Check: the
    stand-alone trees of `chat_client` and `engine_physics` hold no

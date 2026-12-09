@@ -14,15 +14,19 @@ mod game_registries {
     mod broken_packs;
     mod census;
     mod data_pack_stack;
-    mod dimension_list;
-    mod item_corpus;
-    mod loaded_registries;
+    pub(crate) mod loaded_registries;
     mod received;
     mod registry_values;
     mod show_item;
     mod sound_sets;
     mod tag_pipeline;
     mod world_registry_ids;
+}
+mod item_registries {
+    mod item_corpus;
+}
+mod world_preset {
+    mod dimension_list;
 }
 mod worldgen_builtin {
     mod static_registry_order;

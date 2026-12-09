@@ -18,7 +18,7 @@ mcrs_minecraft_engine_inventory_click.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_item_registries.workspace = true
 mcrs_minecraft_inventory_click.workspace = true
 mcrs_minecraft_inventory_client.workspace = true
 mcrs_minecraft_inventory_input.workspace = true

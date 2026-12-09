@@ -1,0 +1,25 @@
+[package]
+name = "mcrs_minecraft_item_registries"
+description = "The item table load from the registries: item definition files, the registry names an item names and the loaded item table"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_block_key.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_item.workspace = true
+mcrs_minecraft_item_component.workspace = true
+mcrs_minecraft_item_key.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_table.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

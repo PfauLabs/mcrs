@@ -11,8 +11,6 @@ use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave, WorldSeed};
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_shared::DefaultGameMode;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake, bake_list};
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
@@ -21,6 +19,8 @@ use mcrs_minecraft_save::{
     read_level_data_version, read_world_gen_settings, restore_level_dat_backup, write_level_dat,
     write_world_gen_settings,
 };
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake, bake_list};
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::WorldOpenError;
 use tracing::{error, info};
@@ -131,7 +131,7 @@ fn preset_dimensions<'r>(
         .ok_or_else(|| {
             WorldOpenError::Dimensions(format!(
                 "{}: no world preset is named {preset}",
-                mcrs_minecraft_game_registries::registry_keys::WORLD_PRESET
+                mcrs_minecraft_world_preset::registry_keys::WORLD_PRESET
             ))
         })
 }

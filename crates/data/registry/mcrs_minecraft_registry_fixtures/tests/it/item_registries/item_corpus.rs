@@ -227,7 +227,7 @@ fn a_repeated_identifier_fails_to_load() {
         "forged/stick.json".to_owned(),
         serde_json::to_vec(&stick_json).unwrap(),
     );
-    let error = mcrs_minecraft_game_registries::item::definitions::from_files(
+    let error = mcrs_minecraft_item_registries::item_definitions::from_files(
         files,
         test_registries(),
         blocks,
@@ -236,7 +236,7 @@ fn a_repeated_identifier_fails_to_load() {
     assert!(
         matches!(
             &error,
-            mcrs_minecraft_game_registries::item::definitions::ItemCorpusError::DuplicateIdentifier { item, file }
+            mcrs_minecraft_item_registries::item_definitions::ItemCorpusError::DuplicateIdentifier { item, file }
                 if item == "minecraft:stick" && file == "forged/stick.json"
         ),
         "{error}"

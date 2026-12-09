@@ -222,7 +222,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/world_preset",
-        krate: "mcrs_minecraft_game_registries",
+        krate: "mcrs_minecraft_world_preset",
         value: ValueType::Marker("WorldPreset"),
         constants: Constants::Both,
     },

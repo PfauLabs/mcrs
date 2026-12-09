@@ -1,4 +1,7 @@
-use std::collections::BTreeMap;
+use alloc::collections::BTreeMap;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
 
 use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_entity::variant::{
@@ -9,7 +12,7 @@ use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, regi
 use mcrs_minecraft_resource::{RegistryValue, ResourceLocationBuf};
 use serde::{Deserialize, Serialize};
 
-pub use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
+use mcrs_minecraft_entity::spawn_condition::SpawnSelector;
 
 macro_rules! spawning_variant {
     (
@@ -116,7 +119,7 @@ pub fn spawn_selectors<F: SpawnConditions + RegistryValue + 'static>(
 ) -> Result<BTreeMap<ResourceLocationBuf, Vec<SpawnSelector<Named>>>, String> {
     let registry = registries
         .registry::<F>()
-        .ok_or_else(|| format!("{} is not loaded", std::any::type_name::<F>()))?;
+        .ok_or_else(|| format!("{} is not loaded", core::any::type_name::<F>()))?;
     registry
         .iter()
         .map(|(_, name, file)| {

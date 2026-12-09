@@ -3,14 +3,8 @@ use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use std::collections::BTreeMap;
 
 use crate::chat_type::ChatType;
-use crate::dimension::DimensionEntry;
 use crate::sulfur_cube_archetype::SulfurCubeArchetype;
 use crate::test_types::{TestEnvironment, TestInstance};
-use crate::variant::{
-    CatVariantFile, ChickenVariantFile, CowVariantFile, FrogVariantFile, PigVariantFile,
-    WolfVariantFile, ZombieNautilusVariantFile,
-};
-use crate::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_banner_pattern::BannerPattern;
 use mcrs_minecraft_biome::parameter_list::MultiNoiseBiomeSourceParameterList;
 use mcrs_minecraft_biome_file::{BiomeFile, NetworkBiome};
@@ -35,6 +29,12 @@ use mcrs_minecraft_item::{
 };
 use mcrs_minecraft_registries::{Declaration, DeclarationSources, Stage};
 use mcrs_minecraft_sound::BlockSoundSet;
+use mcrs_minecraft_variant_file::variant::{
+    CatVariantFile, ChickenVariantFile, CowVariantFile, FrogVariantFile, PigVariantFile,
+    WolfVariantFile, ZombieNautilusVariantFile,
+};
+use mcrs_minecraft_world_preset::dimension::DimensionEntry;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use serde::Deserialize;
 
 use crate::declaration_error::DeclarationError;

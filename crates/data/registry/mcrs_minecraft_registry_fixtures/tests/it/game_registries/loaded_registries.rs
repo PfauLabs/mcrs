@@ -9,12 +9,9 @@ use mcrs_minecraft_datapack::{Level, PackDiagnostic, VANILLA_PACK};
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_environment_key::registry_keys::Timeline;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock;
-use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_game_registries::sulfur_cube_archetype::SulfurCubeArchetype;
-use mcrs_minecraft_game_registries::variant::{WolfVariantFile, spawn_selectors};
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_item::dialog::{Action, Dialog, DialogBody, Input};
 use mcrs_minecraft_item::{InstrumentValue, PaintingVariantValue};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -29,6 +26,9 @@ use mcrs_minecraft_resource::{
     Registered, RegistryValue, ResourceKeyBuf, ResourceLocationBuf, TagKeyBuf, rl,
 };
 use mcrs_minecraft_resource_id::{Id, TagId};
+use mcrs_minecraft_variant_file::variant::{WolfVariantFile, spawn_selectors};
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 use mcrs_minecraft_worldgen_fixtures::{corpus_path, packs, vanilla_dir};
 
 use crate::common::{WithFiles, assets, datapack_report, loaded_names, read_named, write_named};

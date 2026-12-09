@@ -11,10 +11,10 @@ use mcrs_minecraft_engine_shared::{
     DefaultGameMode, DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride,
 };
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_game_registries::dimension::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_region_disk::{RecordCompression, SynchronousWrites};
 use mcrs_minecraft_save::{SaveError, SaveLock};
+use mcrs_minecraft_world_preset::dimension::Dimensions;
 use tracing::error;
 
 use crate::WorldOpenError;

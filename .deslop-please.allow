@@ -5,7 +5,6 @@ wide-directory crates/data/item/mcrs_minecraft_item/src/component/
 wide-directory crates/data/item/mcrs_minecraft_item_component/src/
 wide-directory crates/data/item/mcrs_minecraft_item_stack/src/
 wide-directory crates/data/protocol/mcrs_minecraft_protocol_game/src/
-wide-directory crates/data/registry/mcrs_minecraft_game_registries/src/
 wide-directory crates/data/storage/mcrs_minecraft_anvil/src/
 wide-directory crates/data/variant/mcrs_minecraft_predicate/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/hardcoded/

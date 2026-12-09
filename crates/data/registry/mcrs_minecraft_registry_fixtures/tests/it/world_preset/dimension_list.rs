@@ -1,10 +1,10 @@
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
-use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
-use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake, bake_list};
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_registries::{Registries, Resolver};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::ResourceKeyBuf;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake, bake_list};
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 fn key(name: &str) -> ResourceKeyBuf<Dimension> {
     ResourceKeyBuf::from_location(name.parse().unwrap())
@@ -16,7 +16,7 @@ fn normal() -> Dimensions {
         .expect("the presets are loaded");
     let id = presets
         .by_name(
-            &mcrs_minecraft_game_registries::world_preset_keys::NORMAL
+            &mcrs_minecraft_world_preset::world_preset_keys::NORMAL
                 .location()
                 .to_buf(),
         )
@@ -88,7 +88,7 @@ fn the_baked_order_ignores_input_order() {
 
 #[test]
 fn a_data_pack_dimension_replaces_the_preset_entry_of_its_key() {
-    let set = super::loaded_registries::load_shipped_and(
+    let set = crate::game_registries::loaded_registries::load_shipped_and(
         "minecraft/dimension",
         &[(
             "overworld",

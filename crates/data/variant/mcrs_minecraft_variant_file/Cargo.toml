@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_variant_file"
+description = "The loaded files of the mob variant registries with spawn conditions and their spawn selectors"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_codec.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+serde.workspace = true

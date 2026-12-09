@@ -1,9 +1,9 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_game_registries::world_preset_keys::NORMAL;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{NewWorld, NewWorldMode, create_world, seed_from_text};
+use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use serde::Deserialize;
 
 #[derive(Deserialize)]

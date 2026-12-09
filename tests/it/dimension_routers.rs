@@ -6,10 +6,10 @@ use mcrs_minecraft_engine_cells::DimCells;
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
-use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_vanilla_worldgen::DimensionPlans;
+use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use std::time::Duration;
 

@@ -7,11 +7,11 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use super::*;
 use crate::player;
 use crate::player::read_player_dat;
-use mcrs_minecraft_game_registries::dimension::Dimensions;
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_world_preset::dimension::Dimensions;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 const OBSERVED_UUID_INTS: [i32; 4] = [-1495452199, -11581732, -1243709312, 65080886];
 const OBSERVED_UUID_FILE_NAME: &str = "a6dd35d9-ff4f-46dc-b5de-808003e10e36";
@@ -617,7 +617,7 @@ fn normal_dimensions() -> Dimensions {
         .expect("the presets are loaded");
     let id = presets
         .by_name(
-            &mcrs_minecraft_game_registries::world_preset_keys::NORMAL
+            &mcrs_minecraft_world_preset::world_preset_keys::NORMAL
                 .location()
                 .to_buf(),
         )

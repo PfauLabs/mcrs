@@ -12,15 +12,15 @@ use mcrs_minecraft_datapack::{
     RootPacks,
 };
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
-use mcrs_minecraft_game_registries::dimension::{Dimensions, bake};
 use mcrs_minecraft_game_registries::packs::{DATAPACK_REPORT, REGISTRY_REPORT, Reports};
 use mcrs_minecraft_game_registries::registries::declarations;
-use mcrs_minecraft_game_registries::world_preset_keys::NORMAL;
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_registries::{Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_load::{Loaded, RegistryAdditions, load_packs};
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_world_preset::dimension::{Dimensions, bake};
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
+use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_feature::template::Template;

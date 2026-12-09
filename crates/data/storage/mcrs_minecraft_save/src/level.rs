@@ -15,7 +15,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use mcrs_minecraft_game_registries::dimension::DimensionEntry;
+use mcrs_minecraft_world_preset::dimension::DimensionEntry;
 
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_environment::ClockTime;

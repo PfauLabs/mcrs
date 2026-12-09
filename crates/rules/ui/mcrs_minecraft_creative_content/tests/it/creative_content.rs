@@ -8,7 +8,7 @@ use mcrs_minecraft_creative_content::SessionInputs;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_creative_report::Group;
 use mcrs_minecraft_creative_report::ListKind;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_table::ItemTable;

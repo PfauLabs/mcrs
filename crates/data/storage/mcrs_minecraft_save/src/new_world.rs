@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::folder_id::make_free_folder;
 use crate::{

@@ -17,12 +17,12 @@ use mcrs_minecraft_engine_registries::{
 };
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::{ClockTimeMarkers, WorldClock, WorldClocks};
-use mcrs_minecraft_game_registries::item_table_inputs::ItemTableInputs;
-use mcrs_minecraft_game_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_game_registries::packs::Reports;
 use mcrs_minecraft_game_registries::registries::declarations;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_item::Items;
+use mcrs_minecraft_item_registries::item_table_inputs::ItemTableInputs;
+use mcrs_minecraft_item_registries::loaded_items::LoadedItems;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::client::{
     ClientNetworkSystems, ConnectionEnd, ConnectionEnded, RegistriesReceived,

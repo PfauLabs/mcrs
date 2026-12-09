@@ -1,3 +1,5 @@
+use alloc::string::String;
+use alloc::vec::Vec;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_item::ItemDefinitions;
 use mcrs_minecraft_item_stack::NameLookup;
@@ -6,7 +8,7 @@ use mcrs_minecraft_item_table::{BakeError, DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::item::definitions::{ItemCorpusError, from_files};
+use crate::item_definitions::{ItemCorpusError, from_files};
 use crate::registry_names::RegistryNames;
 
 pub struct LoadedItems {

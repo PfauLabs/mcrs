@@ -3,7 +3,7 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistScope, PersistedAppExt, PersistedError};
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::SlotStack;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

@@ -5,7 +5,7 @@ use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_creative_report::Group;
 use mcrs_minecraft_creative_report::ListKind;
 use mcrs_minecraft_creative_report::ReportError;
-use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_registry_fixtures::{test_item_table, test_registries};
 use mcrs_minecraft_resource::ResourceLocation;

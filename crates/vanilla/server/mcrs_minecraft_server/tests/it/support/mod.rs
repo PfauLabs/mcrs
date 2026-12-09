@@ -11,8 +11,6 @@ use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_engine_player_state::ClientInfo;
 use mcrs_minecraft_engine_registries::{KnownPacks, install_registries};
-use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake};
-use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;
 use mcrs_minecraft_item::{ItemHoverMap, Items};
 use mcrs_minecraft_loot_table::add_loot_tables;
 use mcrs_minecraft_protocol::setting::ChatMode;
@@ -23,6 +21,8 @@ use mcrs_minecraft_registry_fixtures::{
 };
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_world_preset::dimension::{DimensionEntry, Dimensions, bake};
+use mcrs_minecraft_world_preset::world_preset::WorldPreset;
 
 use crate::host_app::PlayServer;
 
@@ -79,9 +79,9 @@ pub fn baked(
 }
 
 pub fn dimension_list_with_extra() -> DimensionList {
-    use mcrs_minecraft_game_registries::chunk_generator::ChunkGenerator;
+    use mcrs_minecraft_world_preset::chunk_generator::ChunkGenerator;
 
-    let mut dimensions = preset(mcrs_minecraft_game_registries::world_preset_keys::NORMAL);
+    let mut dimensions = preset(mcrs_minecraft_world_preset::world_preset_keys::NORMAL);
     dimensions.insert(
         ResourceKeyBuf::from_location("test:extra".parse().unwrap()),
         DimensionEntry {

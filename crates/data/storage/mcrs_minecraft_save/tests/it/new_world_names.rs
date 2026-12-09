@@ -1,6 +1,6 @@
-use mcrs_minecraft_game_registries::world_preset_keys::NORMAL;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_save::{NewWorld, NewWorldMode, SaveLock, create_world};
+use mcrs_minecraft_world_preset::world_preset_keys::NORMAL;
 
 #[test]
 fn a_blank_name_takes_the_first_free_default_folder_and_holds_its_lock() {
