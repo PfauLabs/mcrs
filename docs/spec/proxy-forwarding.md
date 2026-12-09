@@ -107,7 +107,7 @@ format forge a login. Kind: semantic. Confidence: high.
 ### FWD-CFG-002: Forwarding excludes online mode
 
 - **Behavior:** when forwarding is on, the backend never uses online mode. It never sends the
-  key data of `login.md`, LOGIN-SEQ-005, and it never calls the session server.
+  key data of `login.md`, LOGIN-SEQ-005 or LOGIN-KEY-001, and it never calls the session server.
 - **Behavior:** a configuration that turns on both forwarding and online mode is a
   configuration error. The server does not start.
 - **Reason:** the proxy, not the backend, authenticates the player when it runs in online
