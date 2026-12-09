@@ -98,12 +98,12 @@ fn a_player_sees_only_the_nodes_it_can_use() {
     assert!(gamemode.restricted && !gamemode.executable);
     let mode = child(&op, gamemode, "gamemode");
     assert!(mode.executable && !mode.restricted);
-    assert_eq!(parser(mode), (VarInt(42), &ParserProperties::None));
+    assert_eq!(parser(mode), (VarInt(19), &ParserProperties::None));
     let target = child(&op, mode, "target");
     assert_eq!(
         parser(target),
         (
-            VarInt(6),
+            VarInt(12),
             &ParserProperties::Entity {
                 single: false,
                 players_only: true

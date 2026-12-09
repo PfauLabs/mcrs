@@ -43,7 +43,8 @@ minecraft:banner_pattern 41 minecraft:triangles_bottom
 minecraft:banner_pattern 42 minecraft:triangles_top
 minecraft:block_transformer 0 minecraft:axe
 minecraft:block_transformer 1 minecraft:hoe
-minecraft:block_transformer 2 minecraft:shovel
+minecraft:block_transformer 2 minecraft:honeycomb
+minecraft:block_transformer 3 minecraft:shovel
 minecraft:cat_sound_variant 0 minecraft:classic
 minecraft:cat_sound_variant 1 minecraft:royal
 minecraft:cat_variant 0 minecraft:all_black

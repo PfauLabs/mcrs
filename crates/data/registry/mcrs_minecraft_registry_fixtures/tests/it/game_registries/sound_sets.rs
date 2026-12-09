@@ -10,7 +10,7 @@ use crate::common::{read_named, write_named};
 #[test]
 fn every_shipped_sound_set_loads_and_writes_back_byte_for_byte() {
     let files = json_files(&vanilla_dir().join("block_sound_set"));
-    assert_eq!(files.len(), 137);
+    assert_eq!(files.len(), 138);
     for path in &files {
         let text = std::fs::read_to_string(path).unwrap();
         let set: BlockSoundSet = read_named(test_registries(), &text)
