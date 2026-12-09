@@ -15,7 +15,7 @@ prescribe an architecture.
 ## 0. Conventions
 
 - **Node**, **source**, **error**: as `command-parser.md` defines them.
-- **Result**, **display name**: as `command-execute.md`, section 0, defines them.
+- **Result**: as `command-execute.md`, section 0, defines it.
 - **Attribute**, **layer**, **modifier**, **argument**, **default**, **sanitize**,
   **spatially interpolated**: as `environment-attributes.md`, section 0.1, defines them.
 - **Trace**: the list of rows and the final value of ENVA-LAYER-009.
@@ -23,8 +23,9 @@ prescribe an architecture.
 - **Identifier text**: the namespace, a colon and the path. The text is always complete, also for
   the namespace `minecraft`.
 - **Fixed text** of a number `x`: the text of `x` as a decimal number with exactly 4 digits after
-  the point, rounded to nearest with ties away from zero on the exact decimal value of `x`. The
-  point is always `.`, whatever the locale. A float is first widened to a double. `-0.0` gives
+  the point. A float is first widened to a double. The text takes the shortest decimal digits
+  that read back as that double, and rounds them half away from zero. The point is always `.`,
+  whatever the locale. `-0.0` gives
   `-0.0000`. A NaN gives `NaN`. An infinity gives `Infinity` or `-Infinity`.
 - **Double text**: as `command-attribute.md`, section 0, defines it.
 - **Float text**: the text of a float that follows the rules of the double text, with the
@@ -41,7 +42,9 @@ These are fixed texts for a test:
 | float 1024 | `1024.0000` |
 | float -8 | `-8.0000` |
 | float 0.00004 | `0.0000` |
-| float 0.00005 | `0.0001` |
+| float 0.00005 | `0.0000` |
+| double 0.00005 | `0.0001` |
+| double -0.00005 | `-0.0001` |
 
 ---
 
@@ -61,7 +64,7 @@ the identifier and `minecraft:environment_attribute`. The parser and the suggest
 `<pos>` follows ARG-COORD-003 with the flag `center` set.
 
 Provenance: `source_suggested`. Kind: semantic; the node names and the permission are wire.
-Confidence: high. Experiment: CMD-ENVATTR-E1.
+Confidence: high.
 
 ### CMD-ENVATTR-002: Execution
 
@@ -77,7 +80,7 @@ Confidence: high. Experiment: CMD-ENVATTR-E1.
   weather. Two runs in one tick with the same arguments give the same lines.
 - **Edge cases:** a `Biome` row uses the biome that ENVA-LAYER-003 gives for the block of `p`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CMD-ENVATTR-E2.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ### CMD-ENVATTR-003: The lines
 
@@ -86,7 +89,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
   1. The first line is the identifier text of the attribute, then ` = `, then the value text of
      the final value of the trace.
   2. The line of a row is the concatenation of these parts, in this order:
-     - two spaces;
+     - two spaces, or two spaces, `[disabled]` and a space when the flag "disabled" of the row
+       is set;
      - the index of the row, then `. `, when the index is 0 or more, and nothing when the row is
        the base value;
      - the kind of the row;
@@ -98,11 +102,14 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
      includes each dimension entry that precedes all other layers (ENVA-LAYER-009, item 1).
   4. The kind of a row is `Constant`, `Biome`, `Timeline` or `Time-based` (ENVA-LAYER-009,
      item 3).
-- **Postconditions:** the index of a row counts the layers after the dimension
-  entries of the base value, from 0. A line has no space at its end. The text has no color and no style.
+- **Postconditions:** the index of a row counts the layers after the dimension entries of the
+  base value, from 0. A line has no space at its end. The text has no color and no style. The
+  command disables no layer, so no line of this command has the prefix `[disabled]`.
 - **Edge cases:**
-  - An attribute with no layer gives one line, the first line. Its value text is the default.
-  - A non-positional attribute has no `Biome` row (ENVA-LAYER-009, item 5, and ENVA-LAYER-003).
+  - An attribute that no layer sets gives the first line only. Its value text is the default, and
+    no row has a line (ENVA-LAYER-009, item 7).
+  - For a non-positional attribute, the line of a positional layer has no modifier text, and its
+    value is the value before the layer (ENVA-LAYER-009, item 5).
 
 Example. The trace of an attribute with a dimension entry `override(0.5)`, then a biome
 `minecraft:plains` with no entry, then a track `multiply` that has the sampled argument 0.25 gives
@@ -115,7 +122,7 @@ minecraft:visual/star_brightness = 0.1250
   1. Timeline multiply(0.2500) -> 0.1250
 ```
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CMD-ENVATTR-E2.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ### CMD-ENVATTR-004: Modifier text and value text of scalars
 
@@ -143,55 +150,60 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: 
      negative number.
   6. A list gives the value texts of its items, in order, separated by `; `. An empty list gives
      `none`.
-  7. A `tri_state` gives `TRUE`, `FALSE` or `DEFAULT`. A `moon_phase` gives the serialized name
-     in capital letters, for example `FULL_MOON`. An `activity` gives the path of its identifier,
-     with no namespace, for example `idle`.
-  8. The argument of `blend_to_gray` gives `(brightness=`, the float text of the brightness,
-     `, factor=`, the float text of the factor, and `)`.
+  7. A `tri_state` gives `true`, `false` or `default`. A `moon_phase` gives its name in the data,
+     for example `full_moon`. An `activity` gives the path of its identifier, with no namespace,
+     for example `idle`.
+  8. A `particle` gives the identifier text of its particle type.
+  9. The argument of `blend_to_gray` gives `(brightness=`, the float text of the field
+     `brightness`, `, factor=`, the float text of the field `factor`, and `)`.
 - **Postconditions:** the text of an argument of another modifier is the value text of its
   type.
-- **Notes:** the game prints the argument of `blend_to_gray` as a record text that starts with
-  the name of a type of the game code. Item 8 does not copy that name.
+- **Notes:** the game prints items 7 to 9 with the text of its own code objects. For a
+  `tri_state` and a `moon_phase` that text is the constant name in capital letters. For a
+  `particle` it is a text with an identity number of the object. For `blend_to_gray` it is a text
+  that starts with the name of a type of the game code. These texts are not copied.
 
-Provenance: `source_suggested`. Kind: semantic; item 8 is `design`, because the text has no
-observer other than a reader. Confidence: medium. Experiment: CMD-ENVATTR-E3.
+Provenance: `source_suggested`. Kind: semantic; items 7 to 9 are `design`, because only a reader of
+the chat sees these texts. Confidence: medium.
 
 ### CMD-ENVATTR-005: Value text of composite values
 
 - **Behavior:** the value text of a value of these types:
   1. **Ambient particle** (an element of the attribute `ambient_particles`): the identifier text
-     of the particle type, `, `, and the probability as a float text.
+     of the particle type, `, `, and the field `probability` as a float text.
   2. **Ambient sounds**: the parts below, in this order, separated by `; `. A part is present only
      when its value is present. When no part is present, the text is `none`.
      - `loop: ` and the identifier text of the sound event;
-     - `mood: `, the identifier text of the sound event, ` (delay: `, the tick delay, `, search: `,
-       the block search extent, `, offset: `, the sound position offset as a double text, and `)`;
+     - `mood: `, the identifier text of the sound event, ` (delay: `, the field `tick_delay`, `, search: `,
+       the field `block_search_extent`, `, offset: `, the field `offset` as a double text, and `)`;
      - for each addition, in order: `addition: `, the identifier text of the sound event,
-       ` (chance: `, the tick chance as a double text, and `)`.
+       ` (chance: `, the field `tick_chance` as a double text, and `)`.
   3. **Background music**: the parts `default`, `creative` and `underwater`, in this order,
      separated by `; `. A part is present only when its music is present. A part is the label,
-     `: `, the identifier text of the sound event, ` (delay: `, the minimum delay, `-`, the
-     maximum delay, `, replace: `, `true` or `false`, and `)`. When no part is present, the text
+     `: `, the identifier text of the sound event, ` (delay: `, the field `min_delay`, `-`, the
+     field `max_delay`, `, replace: `, the field `replace_current_music`, and `)`. When no part is present, the text
      is `none`.
-  4. **Bed rule**: `sleep: `, the serialized name of the sleep condition (`always`, `when_dark`
-     or `never`), `, set spawn: `, the serialized name of the spawn condition, `, destroy on use: `, `true` or `false`, `, destroy on leave: `, `true` or
-     `false`. When the rule has an error message, the text then has `, error: ` and the plain
-     string of that message in the language of the server.
-  5. **Mob spawn settings**: `no spawns` when no category is defined. Else, for each defined
-     category in the order of the settings, the name of the category, `: [`, the entries separated
-     by `, `, and `]`, with the categories separated by `; `. An entry is the spawner text, ` x`, its
-     weight, ` (`, its share, and `%)`. The share is `round(100 · weight / total)` in float
+  4. **Bed rule**: `sleep: `, the field `can_sleep` (`always`, `when_dark` or `never`),
+     `, set spawn: `, the field `can_set_spawn`, `, destroy on use: `, the field `destroy_on_use`,
+     `, destroy on leave: ` and the field `destroy_on_leave`. A Boolean field gives `true` or
+     `false`. When the rule has the field `error_message`, the text then has `, error: ` and
+     the plain string of that message in the language of the server.
+  5. **Mob spawn settings**: `no spawns` when no category is defined. Else, for each key of
+     `spawns_by_category`, in the order of the keys in the data, the name of the category, `: [`, the entries separated
+     by `, `, and `]`, with the categories separated by `; `. An entry is the spawner text, ` x`,
+     the field `weight`, ` (`, its share, and `%)`. The share is `round(100 · weight / total)` in float
      arithmetic with rounding half up, where `total` is the sum of the weights of the category.
-     The share is 0 when the total is 0. Then, for each spawn cost, in the order of the settings,
-     `; cost/`, the identifier text of the entity type, `: energy `, the energy budget as a double
-     text, `, charge `, and the charge as a double text.
+     The share is 0 when the total is 0. Then, for each key of `spawn_costs`, in the order of the keys
+     in the data, `; cost/`, the identifier text of the entity type, `: energy `, the field
+     `energy_budget` as a double text, `, charge `, and the field `charge` as a double text.
 - **Postconditions:** the spawner text of an entry is the identifier text of its entity
-  type, `*(`, the least value of its count, `-`, the greatest value of its count, `) (`, the
-  identifier text of the type of its count provider, and `)`. A count is an integer. Its text is
-  its decimal digits.
-- **Edge cases:** a category that is defined and has no entry gives `<name>: []`.
+  type, `*(`, the least value of its field `count`, `-`, the greatest value of its field `count`, `) (`, the
+  identifier text of the type of the provider of `count`, and `)`. A bound is an integer. Its text
+  is its decimal digits.
+- **Edge cases:** a category that is defined and has no entry gives `<name>: []`. The name of a
+  category is its key in `spawns_by_category`.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: CMD-ENVATTR-E4.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## 1. Messages
 
@@ -205,15 +217,3 @@ has the key below.
 ## 2. Unresolved
 
 None.
-
-## 3. Experiments
-
-Each experiment runs on the vanilla server of the game version of this document, with the
-default data pack and a world in the overworld.
-
-| Id | Steps | Observed result | Rules |
-|----|-------|-----------------|-------|
-| CMD-ENVATTR-E1 | Run `dumpReports` (`tools/vanilla-oracle`). Read the node `environmentattribute` in `commands.json`. Run `environmentattribute minecraft:nope get`. | The nodes, the parser, the level `gamemasters` and the center flag of `vec3` agree with the tree. The last command gives `argument.resource.not_found`. | CMD-ENVATTR-001 |
-| CMD-ENVATTR-E2 | At the origin, run `environmentattribute minecraft:visual/sky_color get`, with and without a position, in a plains biome and in a swamp biome. Run `environmentattribute minecraft:gameplay/can_start_raid get`. Run each command twice in one tick. | Each output has the shape of CMD-ENVATTR-003. The raid attribute gives one line. The two runs give the same lines. The result is 1. | CMD-ENVATTR-002, CMD-ENVATTR-003 |
-| CMD-ENVATTR-E3 | Run `get` for one attribute of each type: float, rgb, argb, boolean, integer, tri_state, moon_phase, activity. Read the lines of the dimension entry and of the track rows. | The texts agree with CMD-ENVATTR-004. | CMD-ENVATTR-004 |
-| CMD-ENVATTR-E4 | Run `get` for the ambient sounds, the background music, the bed rule, the ambient particles and the mob spawn settings, in a biome that sets each one. | The texts agree with CMD-ENVATTR-005. | CMD-ENVATTR-005 |
