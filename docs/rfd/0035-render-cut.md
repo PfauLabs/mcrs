@@ -143,6 +143,35 @@ Placement does not close the crate. `HeadTurn`, `BodyTurn`, `Walk`, `TickVelocit
 `PacketPath` each have an `impl` block, and one file holds each of them in a field only. Thus
 determinations 17 and 21 of RFD 14 keep their files.
 
+The table gives the names in the `use` lines. It does not give the path of a user through
+another crate. The stand-alone trees of the nine users give that path:
+
+| User | Its stand-alone tree also holds |
+|---|---|
+| `engine_entity_visual` | no other user |
+| `client_world` | `engine_entity_visual` |
+| `client_control`, `client_gui` | `client_world`, `engine_entity_visual` |
+| `entity_library` | no other user |
+| `entity_render` | `entity_library` |
+| `client_entity` | `client_world`, `engine_entity_visual` |
+| `gui_figure` | `client_world`, `engine_entity_visual`, `entity_library`, `entity_render` |
+| `client` | each other user except `client_control` |
+
+`client_world` takes `HostEntity` and `TickingArea` from `engine_entity_visual`. `client_gui`
+takes `CameraMode` from it. Thus `client_world`, `client_control` and `client_gui` pay for each
+item that `engine_entity_visual` names.
+
+More facts of the files, read at commit `68ce534dc`:
+
+- In production code, `tick.rs` is the only caller of `Interpolation::step`, `Walk::advance`,
+  `Walk::stop`, `BodyTurn::follow`, `HeadTurn::step`, `follow_movement`, `target_speed`,
+  `unwrap_towards` and the crate-private `target_factor`. One test of `client_entity` calls
+  `Walk::advance` and `target_speed`.
+- `body_turn.rs` is the only caller of `stay_within`. No crate outside names the module `angle`.
+- `placement.rs`, `interpolation.rs` and `render_inputs.rs` call `alerp`.
+- `synced_data.rs` names the alias `NameText` of `name_tag.rs`. Only `client` names `NameTag`
+  and `name_text`.
+
 ### `entity_render`
 
 12 files use no Bevy and no `wgpu`, and no file of this set names a file outside it. 9 more
@@ -198,8 +227,8 @@ the deferred targets, the sky, the world text and the terrain has a witness.
 | | `block_model` | 6 | 7, `crates/render/model` |
 | `entity_model` (20) | `entity_model` | 8 | 7, `crates/render/entity` |
 | | `entity_geometry` | 13 | 7, `crates/render/entity` |
-| `entity_visual` (21) | `entity_visual` | 14 | 4, `crates/rules/entity` |
-| | `entity_visual_frame` | 9 | 4, `crates/rules/entity` |
+| `entity_visual` (21) | `entity_visual` | 15 | 4, `crates/rules/entity` |
+| | `entity_visual_frame` | 6 | 4, `crates/rules/entity` |
 | `entity_render` (39) | `entity_library` | 13 | 7, `crates/render/entity` |
 | | `entity_view` | 10 | 7, `crates/render/entity` |
 | | `entity_render` | 17, then see "The GPU part" | 7, `crates/render/entity` |
@@ -294,27 +323,71 @@ the cut spares it the reader and not a dependency.
 
 ### `entity_visual`
 
-**`mcrs_minecraft_entity_visual`** keeps the identity, the synced data and the motion of an
-entity that a client sees.
+The cut is between the state that the tick advances and the values that a host reads to draw.
 
-- Files: `lib`, `angle`, `body_turn`, `client_entity`, `head_turn`, `interpolation`, `living`,
-  `motion`, `name_tag`, `path`, `placement`, `synced_data`, `walk`, and the new file
-  `dimensions`. The functions `dimensions`, `eye_height` and `box_height` leave
-  `render_inputs.rs` and go to `dimensions.rs`, because four crates call them without a frame.
-- Entries: 13 files and `lib.rs`.
-- Witness: `client_world`, `client_control` and `client_gui` build with this crate and without
-  `entity_visual_frame`.
+**`mcrs_minecraft_entity_visual`** keeps the state of an entity that a client tracks, and the
+tick of that state.
 
-**`mcrs_minecraft_entity_visual_frame`.** The state that only a ticking or drawing host holds,
-the tick of that state, and the values of one frame.
+- Files: `lib`, `body_turn`, `client_entity`, `equipment`, `head_turn`, `interpolation`,
+  `living`, `motion`, `path`, `placement`, `player_pose_ticks`, `server_ticking`, `synced_data`,
+  `tick`, `walk`.
+- Entries: 14 files and `lib.rs`. The count is at the limit.
+- Witnesses: `engine_entity_visual`, `client_world`, `client_control` and `client_gui`. The
+  stand-alone tree of each one holds this crate and does not hold `entity_visual_frame`.
+- No item becomes public. `target_factor` stays private to the crate.
 
-- Files: `tick`, `render_inputs`, `equipment`, `entity_light`, `server_ticking`,
-  `player_pose_ticks`, `sleeping_bed`, `tick_velocity`.
-- Users: `engine_entity_visual`, `client_entity`, `entity_view`, `entity_render`, `client`.
-- No item becomes public. `bed_y_rotation` and its one caller are in this crate.
+**`mcrs_minecraft_entity_visual_frame`.** The values of one frame, and the state that only a
+host that draws holds.
 
-`lib.rs` of `entity_visual` loses the glob exports of the eight modules. No file of the lower
-crate names a file of the upper crate.
+- Files: `lib`, `render_inputs`, `entity_light`, `sleeping_bed`, `tick_velocity`, `name_tag`.
+- Entries: 5 files and `lib.rs`.
+- Users: `client_entity`, `entity_library`, `entity_view`, `entity_render`, `gui_figure`,
+  `client`.
+- `bed_y_rotation` and its one caller are in this crate.
+- The dependencies `item`, `item_key`, `registries` and `resource` stay in the lower crate. The
+  cut spares the witnesses the code of the upper crate, and no dependency.
+
+Four groups of items change their place. Changes 2 and 4 follow a rule of RFD 14. Changes 1
+and 3 are rulings of the author of this design, and the maintainer accepted both. Each
+test goes with the function that it reads: one test of `angle.rs` to `trig`, one to
+`body_turn.rs`.
+
+1. `dimensions`, `eye_height` and `box_height` leave `render_inputs.rs`, because four crates
+   call them without a frame. They become methods of `ClientEntity` in `client_entity.rs`. The
+   size is a property of the entity: each function reads the type of the entity and then its
+   data. `ClientEntity` has the methods `type_data` and `update_interval` of the same kind. Six
+   call sites change.
+2. `stay_within` goes to `body_turn.rs` and `unwrap_towards` goes to `tick.rs`. One file calls
+   each of them (determination 22 of RFD 14). Both become private.
+3. `alerp` goes to `angle.rs` of `mcrs_minecraft_trig`, the crate of `wrap_degrees`. After the
+   cut two crates call it, and it reads no type of an entity. `angle.rs` of `entity_visual`
+   ends.
+4. The alias `NameText` goes to `synced_data.rs`, the one file that names it (determination 9).
+   `NameTag` and `name_text` go up with `name_tag.rs`.
+
+`lib.rs` of `entity_visual` loses the glob exports of the five modules and the line
+`pub mod angle`. No file of the lower crate names a file of the upper crate.
+
+The count depends on the two rulings. With a file `dimensions.rs` or with `angle.rs` kept, the
+lower crate has 16 entries or 17. Then step 4 does not close the finding, and the crate needs
+the cut at the living animation of section "Options not chosen".
+
+**Why the first plan did not fit.** The first text of this RFD put `tick`, `equipment`,
+`player_pose_ticks` and `server_ticking` in the upper crate. An implementer built that plan. It
+failed in three ways.
+
+1. `shallow-module` reported the lower crate: it showed 33 of its 52 functions. The tick is the
+   one caller of the step functions of the state. With the tick in another crate, each step
+   function is a part of the interface, and the crate hides less than it shows.
+2. The witnesses were false. `client_world`, `client_control` and `client_gui` hold
+   `engine_entity_visual`, and that crate named `tick_entity`, `ServerTicking`, `PlayerPoseTicks`
+   and `Equipment` of the upper crate. The first text read the `use` lines of each user. It did
+   not read the stand-alone tree, which RFD 14 asks for.
+3. `target_factor` became public for `tick.rs`. No production crate outside calls it.
+
+One cause gives the three results: the plan cut the tick from the state that it advances. The
+tick and its state are one deep part. The frame values are the part that the tick does not
+need.
 
 ### `entity_render`
 
@@ -468,7 +541,7 @@ The order is from the crate with the most crates above it. Steps 1 to 4 are hubs
 | 1 | `mesh`, new `mesh_format`; new directory `crates/render/mesh` | 8 files and 5 items of `lib.rs`; `use` lines of `render`, `render_probe`, `entity_render`, `model`, `client` | `mesh` 25, 17; `mesh_format` 9 | `render`, `render_probe` hold `mesh_format` and not `mesh` | 2, 5, 7, 9 |
 | 2 | `mesh`, new `mesh_block` | 7 files; `use` lines of `model`, `client` | `mesh` 17, 10; `mesh_block` 8 | `model` holds `mesh_block` and not `mesh` | 1, 5, 7 |
 | 3 | `entity_model`, new `entity_geometry` | 12 files; `use` lines of `model`, `entity_render` | `entity_model` 20, 8; `entity_geometry` 13 | `entity_animation` holds `entity_model` and not `entity_geometry` | 5, 12 |
-| 4 | `entity_visual`, new `entity_visual_frame` | 8 files; the new file `dimensions.rs`; `use` lines of 8 crates | `entity_visual` 21, 14; `entity_visual_frame` 9 | `client_world`, `client_control`, `client_gui` hold `entity_visual` and not the frame crate | 12, 13 |
+| 4 | `entity_visual`, new `entity_visual_frame`, `trig` | 5 files go up; `angle.rs` ends: `alerp` to `trig`, 2 functions to their caller files; 3 functions of `render_inputs.rs` become methods in `client_entity.rs`; `NameText` to `synced_data.rs`; `use` lines of 9 crates; 3 pages of `docs-site` | `entity_visual` 21, 15; `entity_visual_frame` 6; `trig` 6, 6 | `engine_entity_visual`, `client_world`, `client_control`, `client_gui` hold `entity_visual` and not the frame crate, each in its stand-alone tree | 12, 13 |
 | 5 | `model`, new `resource_set`; new directory `crates/render/model` | 11 files; the feature `test-support`; `use` lines of 9 crates | `model` 26, 15; `resource_set` 12 | `entity_render` holds `resource_set` and not `model` | 1, 2, 3, 6, 7 |
 | 6 | `model`, new `item_model` | 9 files; `use` lines of 6 crates | `model` 15, 6; `item_model` 10 | `item_icon` holds `item_model` and not `model` | 5, 7 |
 | 7 | `model` becomes `block_model` | the crate moves and gets its name; `use` lines of `client`; the profile row | 6 | the profile check | 5, 6 |
@@ -505,7 +578,21 @@ crate. The checks of each step:
 - **`render_inputs.rs` in `entity_render`.** RFD 26 refuses the move of a property of a type
   into the crate of its user. `client_entity` also reads `RenderInputs` in its tests.
 - **A cut of `entity_visual` at the interpolation model or at the living animation.** No
-  production crate takes one of them without the other files.
+  production crate takes one of them without the other files. `client_world` and
+  `client_control` name no item of the living animation, but they hold the tick through
+  `engine_entity_visual`. Such a cut needs a cut of `engine_entity_visual` first: the markers,
+  the camera mode and the ticking area below, the tick plugin above. The cut at the frame
+  values needs no change of the engine crate, so this RFD does not ask for it.
+- **The tick in the upper crate of `entity_visual`.** Section "`entity_visual`" of the proposal
+  gives the three results of that plan.
+- **`angle.rs` moved to `trig` with its three functions.** `shallow-module` then reports `trig`:
+  it shows 10 of its 15 functions and 9 things. With `alerp` only, `trig` has no finding.
+- **A new file `dimensions.rs`, or `angle.rs` kept for `alerp`.** The first is a file of three
+  free functions that read one type. The second is a file of one function that two crates
+  call. The proposal gives each function an owner. Each of the two files also puts the crate
+  above the limit.
+- **A crate for `ServerTicking`.** It is not a state of one entity, and four crates read it.
+  No production crate takes it without `entity_visual`, so the cut has no witness.
 - **The figure view as a crate above `entity_render`.** `entity_gpu.rs`, `gpu_pipelines.rs` and
   `render_world.rs` name the figure types. `client` holds `gui_render`, so no crate builds
   without the figure view.
@@ -539,8 +626,10 @@ crate. The checks of each step:
 ## What is not measured
 
 - The lints `shallow-module` and `module-cycle` did not run on a scratch tree of the new crates.
-  `mesh_format`, `entity_visual` and `render_frame` are vocabularies, so `shallow-module` can
-  report them. Each step runs the lint; a finding sends the part back to this RFD.
+  `mesh_format` and `render_frame` are vocabularies, so `shallow-module` can report them. Each
+  step runs the lint; a finding sends the part back to this RFD.
+- Step 4 is measured. `deslop-please` reports no finding for `entity_visual`,
+  `entity_visual_frame` and `trig`. The lint baseline loses one line and gets none.
 - The stand-alone tree of a new crate does not exist before the cut. The costs that a witness
   stops paying come from the `use` lines of the files.
 - `variant_source.rs` of `entity_library` names `registries` and `game_registries`. The author
@@ -551,6 +640,12 @@ crate. The checks of each step:
 ## What would reopen this
 
 - A lint finding on one of the new crates.
+- A new file in `entity_visual`. The crate has 15 entries. The next part to leave is the cut at
+  the living animation, after a cut of `engine_entity_visual`.
+- A new public function in `trig`. The crate has no finding with `alerp` and has one with two
+  more functions.
+- A new name of `entity_visual_frame` in `engine_entity_visual` or in `client_world`. Then no
+  witness of step 4 is left.
 - A dependency from `item_icon` to the block models, from `entity_animation` to the geometry
   reader, or from `client_world` to the frame crate. The pair then has no witness.
 - A path from `gui_figure` to `wgpu` that does not go through `entity_render`.
@@ -576,3 +671,15 @@ The review pass of RFD 1 did not run. No objection is recorded.
 
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists. Five questions are open.
+
+2026-12-09: step 4 has a new design. An implementer built the first plan, and the lint and the
+stand-alone trees refused it. The maintainer delegated the ruling to the author of the new
+design. The cut is now between the tick with its state and the frame values. The author built
+the new plan in a work tree over commit `68ce534dc`; it is not a commit. There `cargo check
+--workspace --all-targets` passes, and `cargo run -p xtask -- lint-baseline` removes the line
+of `entity_visual` and adds no line.
+
+2026-12-09: the maintainer accepted the two rulings of step 4.
+
+- `dimensions`, `eye_height` and `box_height` are methods of `ClientEntity`.
+- `alerp` is a function of `mcrs_minecraft_trig`.
