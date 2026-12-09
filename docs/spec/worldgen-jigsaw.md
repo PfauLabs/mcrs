@@ -51,7 +51,7 @@ section "Semantics, not accidents".
 ### JIG-FREE-001: The first outer free space
 
 - **Observer:** a player and a data pack. The first outer free space decides which pieces fit.
-- **Behavior:** the start piece has the box `B`. Let `cx` and `cz` be the integer centre of `B`:
+- **Behavior:** the start piece has the box `B`, after the start piece moved to its ground height. Let `cx` and `cz` be the integer centre of `B`:
   `(minX + maxX) / 2` and `(minZ + maxZ) / 2`, with division that rounds toward zero. Let `cy` be
   the y of the start of the structure. Let `H` and `V` be the maximum distance, and let `lo` and
   `hi` be the lowest and the highest block y of the dimension. Then the outer free space is the
@@ -83,10 +83,12 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 ### JIG-FREE-003: A candidate fits
 
 - **Observer:** a player and a data pack.
-- **Behavior:** let `C` be the box of a candidate. When the element has the expansion of the
-  assembly, `C` already has that expansion. Let `D` be the region of `C` that is smaller by 0.25 on
+- **Behavior:** let `C` be the box of a candidate. Let `D` be the region of `C` that is smaller by 0.25 on
   each of the six faces. The candidate fits when no point of `D` is outside the free space of
   JIG-FREE-002. A candidate that does not fit is rejected, and the free space does not change.
+- The box `C` is the box of the candidate at its final y. When the structure sets the field
+  `use_expansion_hack`, the assembly can make `C` larger first. That change is outside this document.
+  `C` is the box after it.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -126,7 +128,7 @@ of the two checks. A data pack that adds a corner constraint depends on JIG-FREE
 
 | Field | Type | Default | Limits |
 |-------|------|---------|--------|
-| `density_function` | reference to a density function, or an inline density function | required | |
+| `density_function` | the id of a density function of the registry | required | an inline function is an error |
 | `acceptable_density` | `{min_inclusive, max_inclusive}` of doubles | required | `min_inclusive` is at most `max_inclusive` |
 | `padding` | int | 0 | 0 to 8 |
 | `corners` | `all`, `top` or `bottom` | `all` | |
@@ -176,7 +178,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 - **Behavior:** when the pool that the jigsaw block names is not in the registry of pools, the
   server generates nothing and logs an error. The world does not change.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ---
 

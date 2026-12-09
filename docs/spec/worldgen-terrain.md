@@ -78,19 +78,19 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The rule for
   steps:
   1. Let `a` be the absolute value of `badlands_surface(x, 0, z)` × 8.25, in double precision.
      Let `b` be `badlands_pillar(0.2·x, 0, 0.2·z)` × 15.0, in 32-bit float precision, and then
-     widened to double. Let `buffer` be the smaller of `a` and `b`.
-  2. When `buffer` is 0 or less, stop.
-  3. Let `floorValue` be the absolute value of `badlands_pillar_roof(0.75·x, 0, 0.75·z)` × 1.5, in
+     widened to double. Let `depth` be the smaller of `a` and `b`.
+  2. When `depth` is 0 or less, stop.
+  3. Let `roofValue` be the absolute value of `badlands_pillar_roof(0.75·x, 0, 0.75·z)` × 1.5, in
      double precision.
-  4. Let `extensionTop` be `64.0 + min(buffer × buffer × 2.5, ceil(floorValue × 50.0) + 24.0)`.
-  5. Let `start` be the smaller of `floor(extensionTop)` and the highest y of the noise range.
+  4. Let `pillarTop` be `64.0 + min(depth × depth × 2.5, ceil(roofValue × 50.0) + 24.0)`.
+  5. Let `start` be the smaller of `floor(pillarTop)` and the highest y of the noise range.
   6. When `top + 1` is greater than `start`, stop.
   7. Look at the blocks from `start` down to the lowest y of the noise range. Stop at the first
      solid block. When a block before it is water, stop the whole extension.
   8. Else mark as solid each block from `start` down, until the first block that is not air.
      Stop also at the lowest y of the noise range.
 - A block of another fluid, for example lava, does not stop step 7, and it stops step 8.
-- A noise range that ends below `floor(extensionTop)` gets a column that stops at its highest y.
+- A noise range that ends below `floor(pillarTop)` gets a column that stops at its highest y.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 

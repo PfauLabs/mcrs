@@ -54,7 +54,7 @@ section "Semantics, not accidents".
   4. Run the leaf pass of FEA-TRE-002.
   5. Add each foliage cell that the update shape does not hold to the update shape.
   6. Run the edge pass of FEA-TRE-003.
-- A tree feature with no trunk cell and no foliage cell places nothing and reports failure.
+- A tree feature with no trunk cell and no foliage cell reports failure, and it runs none of these steps.
 - Step 5 is the rule of this section. A foliage cell that the leaf pass did not reach is part of
   the update shape, as each other foliage cell is.
 

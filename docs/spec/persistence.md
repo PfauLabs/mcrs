@@ -1158,7 +1158,7 @@ When the game reads a column, it keeps a `References` entry only when two condit
 key is a valid resource location of a structure that the registry holds, and the value is a long
 array. The game discards each other entry, and it logs a warning for a key that is not a resource
 location. The game also drops each start column of a kept entry that is more than 8 columns away
-on one axis. A kept entry with no start column left stays as an empty set.
+on one axis. A kept entry with no start column left stays as an empty set. Provenance: `source_suggested`.
 
 Each piece compound has these keys. The keys of the first table are in every piece:
 
