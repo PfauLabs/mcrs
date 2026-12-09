@@ -1,7 +1,11 @@
-use crate::{attribute, damage, data, execute, gamemode, kill, mob_hit, summon, teleport};
+use crate::forceload::ForcedColumns;
+use crate::{
+    attribute, damage, data, execute, fill, forceload, gamemode, kill, mob_hit, summon, teleport,
+};
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
 use mcrs_minecraft_command_effects::AppCommandsExt;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 
 pub struct VanillaCommandsPlugin;
 
@@ -27,6 +31,21 @@ impl Plugin for VanillaCommandsPlugin {
             app.add_command(attribute::build, attribute::run),
         );
         report("data", app.add_command(data::build, data::run));
+        report("fill", app.add_command(fill::build, fill::run));
+        report(
+            "forceload",
+            app.add_command(forceload::build, forceload::run),
+        );
+        app.add_dimension_plugin(ForcedColumnsPlugin);
+    }
+}
+
+#[derive(Clone)]
+struct ForcedColumnsPlugin;
+
+impl Plugin for ForcedColumnsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<ForcedColumns>();
     }
 }
 

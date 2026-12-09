@@ -9,8 +9,59 @@ use mcrs_minecraft_engine_player_state::MAX_XZ_BLOCKS;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_voxel::{ColumnPos, SectionPos};
+use std::collections::BTreeSet;
 
-use super::forced_columns::ForcedColumns;
+#[derive(Resource, Debug, Default)]
+pub(crate) struct ForcedColumns(BTreeSet<ForcedKey>);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct ForcedKey {
+    z: i32,
+    x: u32,
+}
+
+impl From<ColumnPos> for ForcedKey {
+    fn from(column: ColumnPos) -> Self {
+        Self {
+            z: column.z,
+            x: column.x.cast_unsigned(),
+        }
+    }
+}
+
+impl From<ForcedKey> for ColumnPos {
+    fn from(key: ForcedKey) -> Self {
+        ColumnPos::new(key.x.cast_signed(), key.z)
+    }
+}
+
+impl ForcedColumns {
+    pub(crate) fn insert(&mut self, column: ColumnPos) -> bool {
+        self.0.insert(column.into())
+    }
+
+    pub(crate) fn remove(&mut self, column: ColumnPos) -> bool {
+        self.0.remove(&column.into())
+    }
+
+    #[must_use]
+    pub(crate) fn contains(&self, column: ColumnPos) -> bool {
+        self.0.contains(&column.into())
+    }
+
+    pub(crate) fn iter(&self) -> impl Iterator<Item = ColumnPos> + '_ {
+        self.0.iter().map(|&key| key.into())
+    }
+
+    pub(crate) fn take(&mut self) -> impl Iterator<Item = ColumnPos> + use<> {
+        std::mem::take(&mut self.0).into_iter().map(ColumnPos::from)
+    }
+
+    #[must_use]
+    pub(crate) fn len(&self) -> usize {
+        self.0.len()
+    }
+}
 
 const MAX_COLUMNS: i32 = 256;
 
@@ -312,5 +363,15 @@ mod tests {
         );
         let negative = ColumnRange::new([-16, 0], [15, 0]).expect("inside the world");
         assert_eq!(negative.columns().count(), 2);
+    }
+
+    #[test]
+    fn the_columns_list_by_z_then_by_the_unsigned_x() {
+        let mut forced = ForcedColumns::default();
+        for (x, z) in [(0, 0), (-1, 0), (5, -1), (0, 1)] {
+            forced.insert(ColumnPos::new(x, z));
+        }
+        let listed: Vec<(i32, i32)> = forced.iter().map(|column| (column.x, column.z)).collect();
+        assert_eq!(listed, [(5, -1), (0, 0), (-1, 0), (0, 1)]);
     }
 }

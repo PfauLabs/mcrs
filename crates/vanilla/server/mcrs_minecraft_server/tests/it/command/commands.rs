@@ -29,9 +29,7 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
-use mcrs_minecraft_vanilla_command::{
-    Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
-};
+use mcrs_minecraft_vanilla_command::{Teleport, TeleportPlayer, VanillaCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 use mcrs_minecraft_vanilla_worldgen::LocateCommandPlugin;
@@ -312,6 +310,8 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "data",
             "echo",
             "execute",
+            "fill",
+            "forceload",
             "gamemode",
             "gamerule",
             "kill",
@@ -1784,22 +1784,20 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
     let vanilla_first = operator_tree(|app| {
         app.add_plugins((
             VanillaCommandsPlugin,
-            WorldCommandsPlugin,
             ServerStateCommandsPlugin,
             AccessCommandsPlugin,
             LocateCommandPlugin,
         ));
     });
-    let world_first = operator_tree(|app| {
+    let locate_first = operator_tree(|app| {
         app.add_plugins((
             LocateCommandPlugin,
             AccessCommandsPlugin,
             ServerStateCommandsPlugin,
-            WorldCommandsPlugin,
             VanillaCommandsPlugin,
         ));
     });
-    assert_eq!(vanilla_first, world_first);
+    assert_eq!(vanilla_first, locate_first);
     let packets = [PacketPayload::Commands(vanilla_first.into())];
     assert_eq!(
         root_literals(&packets),

@@ -27,7 +27,7 @@ use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
-use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
@@ -113,7 +113,6 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(WorldgenRegistriesPlugin)
             .add(CommandPlugin::<VanillaCommands>::new())
             .add(VanillaCommandsPlugin)
-            .add(WorldCommandsPlugin)
             .add(ServerStatePlugin)
             .add(ServerStateCommandsPlugin)
             .add(LocateCommandPlugin)

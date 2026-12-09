@@ -19,7 +19,7 @@ use mcrs_minecraft_vanilla_command_set::DimensionView;
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
-use super::forced_columns::ForcedColumns;
+use crate::forceload::ForcedColumns;
 
 const COMMAND_SET: BlockUpdateFlags =
     BlockUpdateFlags::CLIENTS.union(BlockUpdateFlags::SKIP_BLOCK_ENTITY_SIDEEFFECTS);

@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_text::{Color, TextContent};
-use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
+use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
 use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
@@ -20,7 +20,6 @@ fn start() -> PlayServer {
     let mut app = host_app::make_host_app();
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
-    app.add_plugins(WorldCommandsPlugin);
     app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     PlayServer::start(app, &[(OPERATOR, 4)], 0)
