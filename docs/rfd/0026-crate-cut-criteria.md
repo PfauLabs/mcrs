@@ -427,7 +427,7 @@ part must have at most 15 entries; the RFD of the crate shows the exact lists.
 | `menu_geometry` | After the cut of `client_gui`: the container geometry below, the creative geometry above. The witness is the container screen crate of RFD 5. | Step 5; RFD 14 | 1 |
 | `vanilla_command` | The directory `world/` becomes a crate; it has its own plugin and no edge to the parent. Then the administration commands apart from the entity commands, which hold `vanilla_item_entity`, `damage` and `engine_physics`. A shared crate holds the selector and the entity views. | Plugin rule; step 4, profile "Minigame server" | 3 |
 | `inventory_server` | Placement gives about 24. The cut of the packet side from the rules side has no witness: the profile "Second edge" is refused. The rules side uses Bevy, so step 3 and the profile "Kernel caller" give no part. Its one user, `mcrs_minecraft_server`, is not in the baseline, so step 5 gives no witness. The crate gets a new design in its own RFD. | Step 1; step 6 | 0 in this RFD |
-| `worldgen_structure_place` | No cut passes today. Placement does not help. Wait for the cut of `worldgen_generator`, which is also in the baseline (determination 5). Candidate: the template placement apart from the hand-built pieces. | Step 5 | 1, not settled |
+| `worldgen_structure_place` | No cut passes today. Placement does not help. Wait for the cut of `worldgen_generator`, which is also in the baseline (determination 5). Candidate: the template placement apart from the hand-built pieces. RFD 47 measured the first user outside world generation: it names no module of the crate. | Step 5 | 1, not settled |
 
 ### Very large crates
 

@@ -508,7 +508,8 @@ are merged. Step 5 holds the cut of job 3.
    Witness pair of the seed map: the tree of `vanilla_worldgen_structures` holds
    `worldgen_seed_map` and no `worldgen_terrain`. Stop rule: a file of the structure program
    that names a terrain item stops the step.
-8. **The placers and the families.** No job until the determination of question 2.
+8. **The placers and the families.** No job. RFD 47 answers question 2: the first user
+   outside world generation names each placer and no family, so no cut exists.
 
 The order is 1, 2, 3, 4, 5, 6, 7. Steps 1 and 2 have no shared file with each other, and step 2
 can run before step A4.
@@ -542,7 +543,7 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
 1. **Does the maintainer accept three plugin crates on the noise side?** Their only common user
    is `mcrs_minecraft_server`. Without them the terrain, the staging, the feature program and
    the structure program have no witness.
-2. **What cuts the 39 placers and the 16 and 16 files of the families?** The plugin cut gives no
+2. **What cuts the 39 placers and the 16 and 16 files of the families?** RFD 47 answers it. The plugin cut gives no
    witness. The table on the dense type id removes the closed dispatch and gives no witness
    either. A real user of one placer set is a behaviour crate that grows a tree or a plant from
    a block, without world generation. No such crate and no such specification exists. If the
@@ -626,3 +627,13 @@ on each side of the terrain and the feature program. Step 5 splits `FillContext`
 `beta_chunk_seed` goes to `mcrs_minecraft_random`. The lines of `worldgen_feature_place`,
 `worldgen_structure_place` and `worldgen_structure/src/hardcoded/` stay: question 2 holds them,
 and step 8 has no job. No production crate takes one placer or one family without the others.
+
+2026-12-10, note from RFD 47: feature growth (`docs/spec/feature-growth.md`) is the first user
+of the placers outside world generation. It names each placer through the dispatch, because a
+data pack can give a configured feature each type. It names no family and no module of
+`worldgen_structure_place`. Thus question 2 has a measured answer, and the three lines stay.
+Two changes to this RFD follow. Step 6 of RFD 47 cuts `generator`, `feature_compile`,
+`resolver`, `trees` and `beta_ores` out of `worldgen_decoration` into `worldgen_feature_run`,
+and `worldgen_decoration` keeps 8 entries. RFD 47 also proposes that in step 5 of this RFD
+`block_state.rs` does not go to `worldgen_staging`: its items go to the files of the types that
+they take, in `block_predicate` and `worldgen_feature`, and the staging has 7 entries.
