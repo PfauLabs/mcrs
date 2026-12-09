@@ -1,7 +1,8 @@
 use crate::between_ticks::{drain_dim_despawn_queue, drain_dim_spawn_queue, take_dim_outputs};
 use bevy_app::{App, AppExit};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_edge::{Answers, TickWake, deliver_answers, run_pending_flush};
+use mcrs_minecraft_engine_bridge::run_pending_flush;
+use mcrs_minecraft_engine_edge::{Answers, TickWake, deliver_answers};
 use std::num::NonZeroU32;
 use std::time::Instant;
 

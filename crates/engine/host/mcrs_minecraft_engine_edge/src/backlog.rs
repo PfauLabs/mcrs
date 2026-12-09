@@ -7,7 +7,7 @@ use rustc_hash::FxHashSet;
 use tracing::debug;
 
 use crate::muxer_link::MuxerLink;
-use crate::session::HostAnchorRef;
+use mcrs_minecraft_engine_bridge::HostAnchorRef;
 
 const BEHIND_BYTES: usize = 512 * 1024;
 

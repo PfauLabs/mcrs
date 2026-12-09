@@ -128,7 +128,10 @@ edges decide the design.
    of `muxer_link.rs`, `muxer_plugin.rs`, `tick_wake.rs` and `muxer_placement.rs`.
 5. `engine_edge`: the ten files `bridge`, `bridge_queue`, `probes`, `session`, `disconnect`,
    `dim_inputs`, `join`, `latency`, `packet_delivery` and `online_count` name no file outside
-   their set. None of them names `mcrs_engine_muxer`, `mcrs_engine_link` or `flume`.
+   their set. None of them names `mcrs_engine_muxer`, `mcrs_engine_link` or `flume`. This
+   search checked the names in each file, not the readers of each file. A check of the readers
+   finds that `departure_routing.rs`, `dim_outputs.rs` and `muxer_link.rs` are the only readers
+   of `packet_delivery.rs`. Thus `packet_delivery.rs` stays in `engine_edge`.
 
 ### The features
 
@@ -344,19 +347,29 @@ stays in its tree through `engine_registries`.
 ### `engine_edge`
 
 **`engine_bridge`** holds the session side of the edge: `bridge`, `bridge_queue`, `probes`,
-`session`, `disconnect`, `dim_inputs`, `join`, `latency`, `packet_delivery`, `online_count`.
+`session`, `disconnect`, `dim_inputs`, `join`, `latency`, `online_count`, and the new file
+`bridge_plugin`. A crate registers its own systems, so `MuxerPlugin` cannot register the
+systems of the bridge after the cut. `BridgePlugin` registers them, and `MuxerPlugin` adds
+`BridgePlugin`. Two systems of `engine_edge` order against the bridge through public system
+functions: `forward_backlog` runs after `dispatch_encode`, and `forward_latency` runs after
+`send_online_count`. The crate holds 11 entries with `lib.rs`. It also takes the feature
+`telemetry-tracy`, because only `bridge.rs` and `disconnect.rs` read it.
 
 **`engine_edge`** keeps the muxer side: `muxer_plugin`, `muxer_link`, `muxer_stage`,
 `column_views`, `entity_replication`, `dim_outputs`, `dim_lifecycle`, `departure_routing`,
-`backlog`, `forward_latency`, `batch_pacing`, `tick_wake`, `view_radius`, `game_packets`, and
-2 placements. It depends on
-`engine_bridge`. `mcrs_engine_muxer`, `mcrs_engine_link`, `flume` and `replication_codec` are
-its own dependencies.
+`backlog`, `forward_latency`, `batch_pacing`, `tick_wake`, `game_packets`, `packet_delivery`,
+and 2 placements. It depends on `engine_bridge`. `mcrs_engine_muxer`, `mcrs_engine_link`,
+`flume` and `replication_codec` are its own dependencies.
 
 The 2 placements are types with derives only and one holder, `muxer_link.rs` (determination
 21 of RFD 14): `muxer_placement.rs` (5 lines) and `tile_delta_log.rs` (13 lines, behind
-`world-access`). `view_radius.rs` and `game_packets.rs` each hold one constant with one user.
-No determination of RFD 14 moves a constant, so they stay, and the crate ends at exactly 15.
+`world-access`). `muxer_link.rs` is their one holder in the crate before the cut, so the
+placements do not rest on the cut. `view_radius.rs` holds one constant, and
+`entity_replication.rs` is its one reader. A constant that one file reads is a private detail
+of that file, by the reasoning of determinations 9 and 21 of RFD 14 for types. It has no reader
+outside the crate. Thus it goes into `entity_replication.rs` as a private constant.
+`GAME_SERVERBOUND` of `game_packets.rs` is public, and the tests of `mcrs_minecraft_server`
+read it, so the file stays. The crate ends at exactly 15.
 
 | Witness | It names | It stops paying for |
 |---|---|---|
@@ -561,7 +574,8 @@ behaviour. A step removes the line of its crate from `.deslop-please.allow`.
    20, then 12 and 9. Witness: `vanilla_command`. Conflicts: steps 6 and 8.
 8. **`engine_edge`.** After steps 4 and 7. Crates: `engine_edge`, `engine_bridge`,
    `engine_login`, `engine_server`, `console`, `vanilla_command`, `mcrs_minecraft_server`.
-   Files: 10 to the bridge; 2 placements. Entries: 27, then 15 and 11. Witnesses: `console`,
+   Files: 9 to the bridge and the new `bridge_plugin`; 2 placements; `view_radius` into
+   `entity_replication`. Entries: 27, then 15 and 11. Witnesses: `console`,
    `engine_login`, `vanilla_command`. Conflicts: none after it.
 9. **The texts.** RFD 7, the note in RFD 14, `.agents/rules/simulation.md`.
 10. **The placement pass of `replication`.** After step 4. Crate: `replication`. Files: the
@@ -623,9 +637,11 @@ time, as `AGENTS.md` says.
    Determination for `replication`: the delegate of the maintainer settled it. The cut makes no
    placement, and `replication` holds 15 entries without one. Each of the three placements is a
    correct reading of determination 21 or 22 after the cut. A step must not use such a reading
-   to reach its count. The question stays open for `engine_edge`, and for the chains of step
-   10: `SpawnLook` goes to the file of `MobSpawn`, and `MobSpawn` goes to the file of
+   to reach its count. The question stays open for the chains of step 10: `SpawnLook` goes to the file of `MobSpawn`, and `MobSpawn` goes to the file of
    `MobReport`, which goes to `replication_data.rs`.
+   Determination for `engine_edge`: the delegate of the maintainer settled it. `muxer_link.rs`
+   is the one holder of `MuxerPlacement` and `TileDeltaLog` in the crate before the cut. The
+   two placements are thus valid without the cut, and step 8 makes them.
 4. **The names.** `engine_bus`, `engine_access`, `engine_dimensions`, `engine_channel`,
    `engine_cells`, `engine_bridge`, `command_context`, `command_effects`, `replication_codec`.
 5. **The directory `crates/engine/command`.** Without it `crates/engine/core` holds exactly 15

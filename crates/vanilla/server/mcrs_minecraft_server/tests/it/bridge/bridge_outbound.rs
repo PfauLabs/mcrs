@@ -1,8 +1,8 @@
 use crate::mock_connection;
 
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, QueuedPacket, bridge_outbound};
 use mcrs_minecraft_engine_bus::PacketTarget;
-use mcrs_minecraft_engine_edge::{OutboundQueue, QueuedPacket, bridge_outbound};
 use smallvec::SmallVec;
 
 use mcrs_minecraft_engine_session::PlayerSession;

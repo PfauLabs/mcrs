@@ -13,9 +13,9 @@ use bevy_ecs::system::ScheduleSystem;
 use bevy_math::DVec3;
 use bevy_state::prelude::in_state;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, admit_placed_players};
 use mcrs_minecraft_engine_cells::place_joining_players;
 use mcrs_minecraft_engine_channel::{JoinPlaced, JoinRequested};
-use mcrs_minecraft_engine_edge::{DimInputs, HostAnchorRef, admit_placed_players};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player_state::ClientInfo;
@@ -65,7 +65,7 @@ impl Plugin for ConfigurationStatePlugin {
         app.add_message::<JoinPlaced>();
         app.add_systems(
             Update,
-            initial_player_spawn().before(mcrs_minecraft_engine_edge::bridge_inbound_to_channel),
+            initial_player_spawn().before(mcrs_minecraft_engine_bridge::bridge_inbound_to_channel),
         );
     }
 }

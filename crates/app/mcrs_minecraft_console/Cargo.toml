@@ -12,7 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_engine_edge.workspace = true
+mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true

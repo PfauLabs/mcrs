@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_edge"
-description = "The network edge of the host: the bridge between the connections and the dimension worlds, sessions, dimension inputs and outputs, entity replication and column views"
+description = "The muxer side of the network edge: the link to the muxer stage, dimension outputs and lifecycle, departures, entity replication and column views"
 version.workspace = true
 edition.workspace = true
 
@@ -25,14 +25,12 @@ mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_replication_codec.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
-mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_move_report.workspace = true
-mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_protocol.workspace = true
 bevy_app.workspace = true
 bevy_ecs.workspace = true
@@ -42,11 +40,9 @@ rustc-hash.workspace = true
 smallvec.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_player_flow.workspace = true
 
 [features]
-telemetry-tracy = []
-world-access = ["mcrs_minecraft_engine_cells/world-access"]
+world-access = []

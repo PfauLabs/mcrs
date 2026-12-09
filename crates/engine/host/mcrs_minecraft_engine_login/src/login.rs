@@ -28,7 +28,7 @@ use crate::session_state::{
     LoginState, SessionsById, client_protocol, disconnect, duplicate_login_reason,
 };
 
-use mcrs_minecraft_engine_edge::{Departing, HostAnchorRef, SessionBundle};
+use mcrs_minecraft_engine_bridge::{Departing, HostAnchorRef, SessionBundle};
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{GameProfile, OpList};
 

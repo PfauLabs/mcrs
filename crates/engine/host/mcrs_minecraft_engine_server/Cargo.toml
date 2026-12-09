@@ -20,6 +20,7 @@ mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, optional = true }
+mcrs_minecraft_engine_bridge.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_host.workspace = true
@@ -67,4 +68,4 @@ mcrs_minecraft_nbt_serde.workspace = true
 default = ["client-jar"]
 client-jar = ["dep:mcrs_minecraft_client_jar"]
 world-access = ["mcrs_minecraft_engine_cells/world-access", "mcrs_minecraft_engine_edge/world-access"]
-telemetry-tracy = ["bevy_ecs/trace", "mcrs_minecraft_network/telemetry-tracy", "mcrs_minecraft_engine_world/telemetry-tracy", "mcrs_minecraft_engine_player/telemetry-tracy", "mcrs_minecraft_engine_edge/telemetry-tracy"]
+telemetry-tracy = ["bevy_ecs/trace", "mcrs_minecraft_network/telemetry-tracy", "mcrs_minecraft_engine_world/telemetry-tracy", "mcrs_minecraft_engine_player/telemetry-tracy", "mcrs_minecraft_engine_bridge/telemetry-tracy"]

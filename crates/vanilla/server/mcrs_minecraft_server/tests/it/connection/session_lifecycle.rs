@@ -2,7 +2,7 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::{Commands, ResMut};
 use bevy_ecs::system::RunSystemOnce;
-use mcrs_minecraft_engine_edge::{
+use mcrs_minecraft_engine_bridge::{
     DimInputs, HostAnchorRef, LeavingSessions, SessionConnection, process_disconnect,
 };
 use mcrs_minecraft_engine_login::LoginState;

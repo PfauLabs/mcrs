@@ -1,9 +1,9 @@
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 
-use crate::dim_inputs::DimInputs;
 use crate::dim_outputs;
 use crate::muxer_link::MuxerLink;
+use mcrs_minecraft_engine_bridge::DimInputs;
 use mcrs_minecraft_engine_channel::{DimClosed, DimOpened};
 
 pub fn receive_dim_lifecycle(world: &mut World) {

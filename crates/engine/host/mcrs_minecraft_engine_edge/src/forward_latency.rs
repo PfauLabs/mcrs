@@ -1,7 +1,6 @@
-use crate::latency::Latency;
 use crate::muxer_link::MuxerLink;
-use crate::session::HostAnchorRef;
 use bevy_ecs::prelude::{Changed, Populated, Query, ResMut};
+use mcrs_minecraft_engine_bridge::{HostAnchorRef, Latency};
 use mcrs_minecraft_engine_session::Session;
 
 pub fn forward_latency(

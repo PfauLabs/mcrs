@@ -1,9 +1,8 @@
-use crate::bridge::OutboundFlush;
-use crate::dim_inputs::DimInputs;
 use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_bridge::{DimInputs, OutboundFlush};
 use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_channel::{Destination, RoutedDeparture, ToDim};
 use mcrs_minecraft_engine_player_flow::enter_level_packets;

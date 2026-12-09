@@ -2,8 +2,8 @@ use crate::mock_connection;
 
 use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_bridge::{OutboundQueue, bridge_outbound};
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_edge::{OutboundQueue, bridge_outbound};
 use mcrs_minecraft_engine_session::{PlayerSession, SessionPlacement};
 
 use mock_connection::{
@@ -15,7 +15,7 @@ fn epoch_round_trip() {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
-    world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+    world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
 
     let session = PlayerSession(1);
     let socket = spawn_connection(&mut world);

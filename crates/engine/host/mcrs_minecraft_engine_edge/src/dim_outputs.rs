@@ -5,10 +5,9 @@ use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 
 use crate::column_views::DimColumns;
 use crate::departure_routing;
-use crate::dim_inputs::DimInputs;
-use crate::disconnect::Departing;
 use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
+use mcrs_minecraft_engine_bridge::{Departing, DimInputs};
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_shared::OutboundPlayerAttached;

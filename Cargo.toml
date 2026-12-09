@@ -122,6 +122,7 @@ mcrs_minecraft_engine_block = { path = "crates/engine/world/mcrs_minecraft_engin
 mcrs_minecraft_engine_host = { path = "crates/engine/host/mcrs_minecraft_engine_host" }
 mcrs_minecraft_engine_channel = { path = "crates/engine/host/mcrs_minecraft_engine_channel" }
 mcrs_minecraft_engine_cells = { path = "crates/engine/host/mcrs_minecraft_engine_cells" }
+mcrs_minecraft_engine_bridge = { path = "crates/engine/host/mcrs_minecraft_engine_bridge" }
 mcrs_minecraft_engine_edge = { path = "crates/engine/host/mcrs_minecraft_engine_edge" }
 mcrs_minecraft_engine_login = { path = "crates/engine/host/mcrs_minecraft_engine_login" }
 mcrs_minecraft_engine_server = { path = "crates/engine/host/mcrs_minecraft_engine_server", default-features = false }

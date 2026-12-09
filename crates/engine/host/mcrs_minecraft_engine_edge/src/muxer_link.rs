@@ -12,18 +12,28 @@ use mcrs_minecraft_replication::{PlayerData, ReplicationData};
 use mcrs_minecraft_replication_codec::Backlog;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use mcrs_minecraft_engine_bridge::{DimInputs, HostAnchorRef, Latency, SessionConnection};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
+
 use crate::column_views::{DimColumns, DimRequests};
-use crate::dim_inputs::DimInputs;
 use crate::entity_replication::EntityReplication;
-use crate::latency::Latency;
-use crate::muxer_placement::MuxerPlacement;
 use crate::muxer_stage::{MuxerCall, MuxerOutput, MuxerStage};
 use crate::packet_delivery;
-use crate::session::{HostAnchorRef, SessionConnection};
 use crate::tick_wake::TickWake;
+
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MuxerPlacement(pub Placement);
+
 #[cfg(feature = "world-access")]
-use crate::tile_delta_log::{LoggedDeltas, TileDeltaLog};
-use mcrs_minecraft_engine_bus::{PacketPayload, to};
+#[derive(Resource, Default, Debug)]
+pub struct TileDeltaLog(pub Vec<LoggedDeltas>);
+
+#[cfg(feature = "world-access")]
+#[derive(Debug)]
+pub struct LoggedDeltas {
+    pub dimension: Entity,
+    pub deltas: TileDeltas<ReplicationData>,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answers {

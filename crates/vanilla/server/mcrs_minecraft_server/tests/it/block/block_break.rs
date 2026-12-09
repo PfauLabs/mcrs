@@ -11,12 +11,12 @@ use mcrs_minecraft_block::definition::{BlockStateData, Blocks};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_bridge::SessionConnection;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, PacketTarget,
 };
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, GameRules, InDimension};
-use mcrs_minecraft_engine_edge::SessionConnection;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_player_state::ClientOnGround;

@@ -5,10 +5,9 @@ use bytes::BytesMut;
 use mcrs_minecraft_engine_access::{
     BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
 };
+use mcrs_minecraft_engine_bridge::{DimInputs, DisconnectProtocolPlugin, HostAnchorRef};
 use mcrs_minecraft_engine_channel::ToDim;
-use mcrs_minecraft_engine_edge::{
-    DimInputs, DisconnectProtocolPlugin, HostAnchorRef, forget_departures,
-};
+use mcrs_minecraft_engine_edge::forget_departures;
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::configuration::on_configuration_ack;
 use mcrs_minecraft_engine_login::login::{LoginPlugin, ProxyForwarding, SingleplayerProfile};

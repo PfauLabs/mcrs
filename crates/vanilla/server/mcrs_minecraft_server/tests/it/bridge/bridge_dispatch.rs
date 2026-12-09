@@ -7,8 +7,8 @@ use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use bytes::{Bytes, BytesMut};
+use mcrs_minecraft_engine_bridge::{OutboundQueue, dispatch_encode};
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_edge::{OutboundQueue, dispatch_encode};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::ServerSideConnection;
@@ -26,7 +26,7 @@ fn build_dispatch_world() -> World {
     let mut world = World::new();
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<BridgeTelemetry>();
-    world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
+    world.init_resource::<mcrs_minecraft_engine_bridge::PendingConnections>();
     world
 }
 
@@ -367,7 +367,7 @@ fn wire_of(blob: &[u8]) -> Vec<Wire> {
 
 #[test]
 fn a_ping_starts_each_tick_with_packets_after_the_first_and_closes_the_last_one() {
-    use mcrs_minecraft_engine_edge::Probes;
+    use mcrs_minecraft_engine_bridge::Probes;
 
     let mut world = build_dispatch_world();
     let (socket, mut rx) = spawn_mock_connection(&mut world);
