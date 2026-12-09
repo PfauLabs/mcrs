@@ -91,7 +91,7 @@ The command is the stand-alone tree of the witness, and the same tree with
 | `vanilla_swing` | `engine_player` | 361 | `engine_columns`, `anvil`, `lz4_flex`, `mcrs_engine_store`, `game_registries` and more |
 | `vanilla_light` | `engine_columns` | 357 | the crates of the login path, and `bitfield-struct` |
 | `engine_brain` | `engine_physics` | 370 | `collision_table` |
-| `engine_mob_attributes` | `engine_entity_motion` | 366 | no crate other than `engine_entity_motion` |
+| `engine_mob_attributes` | `engine_entity_motion` | 366 | no crate other than `engine_entity_motion`, by `--prune`; the built cut of section "`engine_physics` and `engine_entity_motion`" gives three more |
 | `vanilla_death` | `vanilla_item_entity` | 378 | `engine_entity_motion_replication`, `engine_mob_attributes` |
 
 ### Other facts
@@ -244,13 +244,87 @@ crates read are the lower part, and the systems and the plugin are the upper par
 keeps the two plugins, the crowd hits, the mob spawn with its four helper files, the swing of a
 mob and the despawn. It has 12 entries. The cut needs no placement.
 
-**`engine_entity_motion`.** The new crate `engine_entity_motion_state` in `crates/engine/entity`
-holds `motion_state`, `motion_id`, `motion_kind`, `motion_hold`, `mob_intent`, `step_outcome`,
-`grid_slot`, `regrids`, `tile_edits`, `expired`, `expiry_cause`, `stirred_tiles`, `movers`,
-`crowd_candidates`. It has 15 entries. It is the motion of an entity as other crates read it and
-write it. `engine_entity_motion` keeps the pass: `motion_step`, `motion_pass_plugin`,
-`body_grid_owner`, `collect_step_effects`, `living_flags`, `crowding`, `section_cache`,
-`part_work`. It has 9 entries. The cut needs no placement.
+**`engine_entity_motion`.** The text of 2026-12-09 for this crate did not fit, and the text
+below replaces it. Step 6 stopped before a change, for four causes.
+
+- The set `MotionPass` stayed in the pass crate. `engine_mob` and `engine_damage` order systems
+  against that set, and `engine_mob_attributes` names both crates. The witness thus held the
+  pass.
+- `movers.rs` holds a system and a run condition. The pass plugin registers them. The state
+  crate had no plugin, and a system that another crate registers is not in the range of the
+  ECS lints.
+- The state crate held `regrids`, `tile_edits`, `expired`, `crowd_candidates` and
+  `stirred_tiles`. The pass writes the queues of these files. Thus the edits of the body grid
+  and each queue of a worker thread became public items of a layer 5 crate.
+- The pass writes the field of `GridSlot` and the field `stepped_at` of `StepOutcome`. The table
+  of the public items did not list them.
+
+The cause of the four is one rule of the first text: a resource that another crate reads is
+state. The rule of this text is: the state crate holds an item only when a crate other than the
+driver of the pass names it. The drivers are `engine_physics` and `client_entity`. They call
+`MotionStep::run`, and they hold the pass by design.
+
+The new crate `engine_entity_motion_state` in `crates/engine/entity` holds `motion_state`,
+`motion_id`, `motion_kind`, `motion_hold`, `mob_intent`, `step_outcome`, `grid_slot`, `movers`
+and `motion_pass`. It has 10 entries. It holds no system, no observer, no hook and no plugin. It
+is `#![no_std]` with `alloc`. Its dependencies are `bevy_ecs`, `glam`, `collision_query`,
+`entity_key`, `entity_tick` and `motion_state`.
+
+- `motion_pass.rs` holds the four sets `MotionPass`, `MotionRelease`, `MotionSteps` and
+  `MotionEffects`. A set is a name that crates order against. It lives in the lowest crate that
+  its users share. The pass plugin still configures the order of the sets.
+- `Movers` is the sorted list of the entities that moved in the tick. It has the reader
+  `entities` and the writer `replace`, as `StirredTiles` has. `replace` keeps the order
+  invariant. The queues of the worker threads are a crate-private resource of the pass. The
+  system drains each queue in place, so a queue keeps its capacity.
+- `GridSlot` loses its remove hook, because the hook writes `Regrids`. The pass plugin adds an
+  observer of the removal of `GridSlot` with the same effect. The observer lives in
+  `regrids.rs`.
+- `GridSlot` gets a public field and loses the method `row`. The field `stepped_at` of
+  `StepOutcome` becomes public. The other motion components already have public fields.
+
+`engine_entity_motion` keeps the pass: `motion_step`, `motion_pass_plugin`, `body_grid_owner`,
+`collect_movers`, `collect_step_effects`, `living_flags`, `regrids`, `tile_edits`, `expired`,
+`crowd_candidates` and `stirred_tiles`. It has 12 entries. `collect_movers.rs` is new. It holds
+the queues of the movers, the system that calls `Movers::replace`, and its run condition. Each
+item that was crate-private stays crate-private.
+
+One pass of determination 9 of RFD 14 over the pass crate, with the count of determination 17,
+gives four files. The step places each of them, because the rule applies to each crate.
+
+| File | Lines | Type | The one file that names it | Rule |
+|---|---|---|---|---|
+| `crowding.rs` | 7 | `Crowding` | `motion_step.rs`, a parameter of `MotionStep::run` | determination 9 |
+| `expiry_cause.rs` | 5 | `ExpiryCause` | `expired.rs`, a field of `Expiry` | determination 21 |
+| `part_work.rs` | 102 | `PartWork` | `body_grid_owner.rs`, a parameter of `apply` | determination 9 |
+| `section_cache.rs` | 106 | `SectionCache` | `motion_step.rs`, a parameter of `simulate` | determination 9 |
+
+The first two rows are sufficient for the count: without the last two rows the crate has 14
+entries. `motion_step.rs` gets 596 lines. Determination 20 says that a file size gives no bound
+on the move, so the file does not split again.
+
+One file names each of six more types in a parameter or a result. `TileBatch`, `Departure`,
+`Arrival`, `Expiry` and `CrowdCandidate` already live in the file that holds them in a field.
+That file is the target of determination 20 when a move makes a cycle. `TileEdits` has three
+holders, and a move into `body_grid_owner.rs` makes a cycle with `regrids.rs`. The six types
+stay. The author did not build these six moves.
+
+The author built this cut at commit `68ce534dc`. The results:
+
+- `cargo check --workspace --all-targets` with the ECS lint driver as the wrapper: no error
+  and no warning.
+- `deslop-please` with the target of `xtask`, without the line of `engine_entity_motion`: no
+  finding. This includes `shallow-module`, `module-cycle` and `wide-directory` for the two
+  crates.
+- The users of the pass crate are `engine_physics` and `client_entity` only. The state crate
+  has 14 users.
+- The test `the_body_grid_equals_a_full_rebuild_after_spawn_move_death_and_despawn` of the pass
+  crate passes with the observer. It fails when the pass plugin does not add the observer. Thus
+  the change of the hook has a test.
+- `cargo nextest run` for the pass crate and its 12 users with tests: 499 tests pass.
+- `cargo run -p xtask -- commit` passes. `lint-baseline` writes 41 findings and changes no lint
+  expectation.
+- `cargo nextest run --workspace` did not run. It is a check of the step.
 
 ### `vanilla_item_entity`: the launch below the simulation
 
@@ -369,7 +443,7 @@ the column trace.
 | `engine_player_state`, `engine_player` | `engine_brain`, `inventory_server` | the state | the remainder |
 | `engine_player_flow`, `engine_player` | `vanilla_inventory`, `vanilla_swing` | the flow | the remainder |
 | `engine_mob`, `engine_physics` | `engine_brain`, `engine_mob_attributes`, `vanilla_death` and 8 more | `engine_mob` | the remainder |
-| `engine_entity_motion_state`, `engine_entity_motion` | `engine_mob_attributes`, `vanilla_attributes`, `vanilla_command_set` | the state | the pass; true only after the cut of `engine_physics` |
+| `engine_entity_motion_state`, `engine_entity_motion` | `engine_mob_attributes`, `engine_mob`, `engine_damage`, `engine_brain`, `engine_entity_motion_replication`, `vanilla_death` and 5 more | the state | the pass; measured on the built cut. Each of the 11 trees loses `engine_entity_motion`. Each tree other than those of `engine_brain` and `vanilla_command_set` also loses `async-channel`, `event-listener` and `event-listener-strategy` |
 | `vanilla_item_launch`, `vanilla_item_entity` | `vanilla_death`, `vanilla_falling_block`, `vanilla_command`, `vanilla_inventory` | the launch | the remainder |
 | `vanilla_inventory`, `vanilla_inventory_persistence` | profile "Minigame server", root `inventory_minigame` | the gameplay | the persistence |
 
@@ -383,7 +457,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 |---|---|---|
 | `engine_player_flow` | the field of `CrossedAt`; `PendingPlayerSwings`, `has_pending_player_swings`, `publish_player_swings` of `swing.rs`; `queue_player_save` of `persistence.rs` | `engine_player` |
 | `engine_columns` | the items of `column_production`, `column_snapshot` and `column_store` that `column_streams.rs` and `advance_production.rs` use | `engine_column_streams` |
-| `engine_entity_motion_state` | the items of `regrids`, `tile_edits`, `movers`, `expired` and `crowd_candidates` that the pass writes | `engine_entity_motion` |
+| `engine_entity_motion_state` | the field of `GridSlot`; the field `stepped_at` of `StepOutcome`; `Movers::replace` | `engine_entity_motion` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |
 | `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
 
@@ -441,7 +515,7 @@ other step of this RFD is open at the same time.
 | 3 | `engine_world`, its users | Add `engine_section` (13 files), `engine_block_update` (3 files) and `engine_column_lifecycle` (9 files). Remove the four module directories. Remove the line of `engine_world`. Change the texts of `engine_world`. | 38 files to 7 entries | all 28 pairs | each step |
 | 4 | not used | Steps 3 and 4 of the first plan are one step. | | | |
 | 5 | `engine_physics` | Add `engine_mob` (8 files). Remove the line. | 20 to 12; new 9 | `engine_brain` | chain B; #1205 has no shared file |
-| 6 | `engine_entity_motion` | Add `engine_entity_motion_state` (14 files). Remove the line. | 23 to 9; new 15 | `engine_mob_attributes` | chain B; #1205: the three imports of `mob_ai.rs` |
+| 6 | `engine_entity_motion`, its 13 users | Add `engine_entity_motion_state` (7 files moved, `movers.rs` and `motion_pass.rs` new). Add `collect_movers.rs`. Change the hook of `GridSlot` into an observer of the pass plugin. Place four files. Remove the line. Add the path of the new crate to `.agents/rules/memory.md`. Add the manifest and `lib.rs` of the new crate to the `sources` of the three pages, and its row to `en/crates/overview`. Change the crate name in the sentence of `en/concepts/world-and-entities` and `ru/concepts/world-and-entities`. The skill `mcrs-update-docs` adds the row of `ru/crates/overview`. | 23 to 12; new 10 | `engine_mob_attributes`, `engine_mob`, `engine_damage`: the state without the pass | chain B; #1205: the three imports of `mob_ai.rs` change to the state crate, and the second of the two pull requests rebases them |
 | 7 | `engine_columns` | Place seven files. Add `engine_column_streams` (7 files). Remove the line. | 29 to 15; new 8 | `vanilla_light` | chain A |
 | 8 | `engine_player`, `tools` | Move `AnnounceJoin`. Add the fixtures crate. Place `player_bundle`. Add `engine_player_state` (14 files). | 40 to 24; new 15 | `engine_brain`, `inventory_server` | chain A |
 | 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (6 files). Remove the line. | 19 to 13; new 7 | `vanilla_death` | chain B |
@@ -528,11 +602,14 @@ and this RFD gets a new text for that crate.
    itself. Does the owner accept the row? Without it `vanilla_inventory` has no cut.
 6. **The result of `shallow-module`.** `engine_entity`, `engine_tick` and
    `engine_entity_motion_state` hold mostly types. The lint result of each is not measured.
+   For `engine_entity_motion_state` the result is measured on the built cut: no finding.
 
 ## What would reopen this
 
 - A new file in a crate with 15 entries: `engine_player_state`, `engine_columns`,
-  `engine_entity_motion_state`, `vanilla_inventory`, `inventory_click`.
+  `vanilla_inventory`, `inventory_click`.
+- A system, an observer or a plugin in `engine_entity_motion_state`, or an item of that crate
+  that only a driver of the pass names.
 - A dependency from `client_world` to a part of `engine_world` other than `engine_entity` and
   `engine_tick`.
 - A dependency from `vanilla_light` to `engine_column_streams`, or from `engine_brain` to
@@ -564,3 +641,9 @@ The review pass of RFD 1 did not run. No objection is recorded.
 
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists. Six questions are open. The lint `shallow-module` is not measured for the new crates.
+
+2026-12-09: new text for `engine_entity_motion`. Step 6 stopped before a change, because the
+witness held the pass through `MotionPass`. The maintainer delegated the rulings to the author
+of this text. The author built the new cut at commit `68ce534dc` and measured it. The sets and
+`Movers` are in the state crate, the queues and the edits of the grid stay crate-private in the
+pass crate, and the hook of `GridSlot` is an observer of the pass plugin.
