@@ -47,8 +47,8 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_dimensions::RunningDimensions;
-use mcrs_minecraft_engine_player::PersistedSnapshotExt;
-use mcrs_minecraft_engine_player::PlayerTransfer;
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
+use mcrs_minecraft_engine_player_flow::PlayerTransfer;
 use mcrs_minecraft_engine_shared::OpList;
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
 

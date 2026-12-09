@@ -5,7 +5,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_item::ItemAppExt;
 use mcrs_minecraft_engine_item::RequestDrop;
-use mcrs_minecraft_engine_player::{SwingPlayer, SwingSimulateSet};
+use mcrs_minecraft_engine_player_swing::{SwingPlayer, SwingSimulateSet};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
 

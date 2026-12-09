@@ -86,7 +86,7 @@ fn play_login_targets_host_anchor() {
 
     {
         use mcrs_minecraft_engine_channel::ToDim;
-        use mcrs_minecraft_engine_player::PersistedSnapshotExt;
+        use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
         use mcrs_minecraft_engine_shared::PersistedSnapshot;
         let sent = app
             .world_mut()

@@ -877,7 +877,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 |---|---|---|
 | `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `LoadedClientTickSet`; `AcceptOutcome`, `landing`, `position_packet` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
 | `engine_player_swing` | `PendingPlayerSwings` with its methods `is_empty` and `drain` | `engine_player` |
-| `engine_player_flow` | the field of `CrossedAt`; `AnnounceJoin`; `queue_player_save` of `persistence.rs`; the new item `PlayerFlowPlugin` | `engine_player` |
+| `engine_player_flow` | `CrossedAt` and its field; `AnnounceJoin`; `queue_player_save` of `persistence.rs`; `SwingOrder` with `SwingOrder::new`, because a user orders a swing through the public message `PlayerOrder::Swing`; the new items `PlayerFlowPlugin` and the moved `InboundPlayerDespawnSet` | `engine_player` |
 | `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |
 | `engine_entity_motion_state` | the field of `GridSlot`; the field `stepped_at` of `StepOutcome`; `Movers::replace` | `engine_entity_motion` |
 | `vanilla_item_launch` | `Launching` with its three fields; `LaunchSequence` | `vanilla_item_entity` |

@@ -378,8 +378,10 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_mob`: The mob of a dimension world as other crates read it: the mob components, the mob index, the mob changes, the entity writes, the spawn request and the physics tables
 - `mcrs_minecraft_engine_mob_attributes`: The attribute instances of the mob entities of a dimension world: the apply system of their edits and the motion values of their bodies
 - `mcrs_minecraft_engine_physics`: The entity pass of a dimension world in Bevy: the motion plugin, the mob spawn and the crowd damage over the entity components
-- `mcrs_minecraft_engine_player`: The player flow of a dimension world: spawn and despawn, persistence, movement, teleport, dimension transfer and player tiles
+- `mcrs_minecraft_engine_player`: The player plugin of a dimension world: movement, pose and the replication of a player
+- `mcrs_minecraft_engine_player_flow`: How a player enters, leaves and changes a dimension world, with the persistence of its file and the saved snapshot that the transfer carries
 - `mcrs_minecraft_engine_player_state`: The facts of a player that a crate reads without the player flow: the loaded client, the client facts, the input flags, the game mode, the teleport state, the body and the player file state
+- `mcrs_minecraft_engine_player_swing`: The swing of a player: the request, the cooldown and the plugin that applies it
 - `mcrs_minecraft_engine_player_vitals`: The health state of the players of a dimension world: each player gets its vitals, hit record and defence when it spawns
 - `mcrs_minecraft_engine_registries`: The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views

@@ -2,17 +2,17 @@ use bevy_app::App;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player::{PlayerPersistencePlugin, load_player, write_player};
+use mcrs_minecraft_engine_player_flow::{PlayerPersistencePlugin, load_player, write_player};
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_shared::{CaptureCause, GameProfile};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_player_file_fixtures::temp_world_dir;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_save::{PlayerDat, read_player_dat, write_player_dat};
 
 #[test]
 fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
-    let dir = std::env::temp_dir().join(format!("mcrs-player-vitals-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = temp_world_dir().unwrap();
     let id = Uuid::from_u128(0x7);
     let mut dat = PlayerDat::default();
     dat.root.child_tags.clear();
@@ -74,8 +74,7 @@ fn a_joining_player_takes_the_saved_health_and_a_save_writes_the_change() {
 
 #[test]
 fn a_saved_health_outside_the_valid_range_loads_as_the_maximum_health() {
-    let dir = std::env::temp_dir().join(format!("mcrs-player-vitals-{}", Uuid::new_v4()));
-    std::fs::create_dir_all(&dir).unwrap();
+    let dir = temp_world_dir().unwrap();
     let mut app = App::new();
     app.add_plugins((PlayerPersistencePlugin, PlayerVitalsPlugin))
         .insert_resource(WorldSave(dir.clone()));

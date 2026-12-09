@@ -1,20 +1,13 @@
-use crate::persistence;
 use crate::publish_player_tiles::publish_leave_message;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Commands, Query, Res, ResMut, With};
-use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_player_flow::queue_player_save;
 use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, OutboundPlayerReleased, Replicated, TileEvents,
 };
-
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum InboundPlayerDespawnSet {
-    Drop,
-    Close,
-}
 
 pub fn despawn_inbound_player(
     mut reader: MessageReader<InboundPlayerDespawn>,
@@ -34,7 +27,7 @@ pub fn despawn_inbound_player(
             }
             let session = msg.session;
             commands.queue(move |world: &mut World| {
-                persistence::queue_player_save(world, entity, Some(session), CaptureCause::Leave);
+                queue_player_save(world, entity, Some(session), CaptureCause::Leave);
                 world.despawn(entity);
             });
         } else {

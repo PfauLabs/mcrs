@@ -25,7 +25,7 @@ use mcrs_minecraft_engine_dimension::{
     DimensionTypeId, HasSkyLight, HasWeather, WorldSave,
 };
 use mcrs_minecraft_engine_dimensions::{RunningDimension, RunningDimensions};
-use mcrs_minecraft_engine_player::{DepartureRequests, OrderedPlayer};
+use mcrs_minecraft_engine_player_flow::{DepartureRequests, OrderedPlayer};
 use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
 
 use mcrs_minecraft_block::definition::Blocks;
@@ -331,7 +331,7 @@ fn register_cell_messages(sub_app: &mut SubApp) {
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerReleased>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::InboundPlayerPacket>();
     sub_app.add_message::<mcrs_minecraft_engine_shared::OutboundPlayerAttached>();
-    sub_app.add_message::<mcrs_minecraft_engine_player::PlayerTransfer>();
+    sub_app.add_message::<mcrs_minecraft_engine_player_flow::PlayerTransfer>();
     sub_app.add_message::<mcrs_minecraft_engine_entity::ChangeDimensionRequest>();
     sub_app.add_message::<OrderedPlayer>();
     sub_app.add_message::<CommandHandoff>();

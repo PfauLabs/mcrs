@@ -29,7 +29,6 @@ mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
-mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_move_report.workspace = true
@@ -46,7 +45,7 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
-
+mcrs_minecraft_engine_player_flow.workspace = true
 
 [features]
 telemetry-tracy = []

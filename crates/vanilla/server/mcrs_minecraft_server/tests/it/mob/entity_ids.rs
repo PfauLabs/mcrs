@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_engine_dimension::{ENTITY_ID_RANGE_LEN, GlobalEntityId};
-use mcrs_minecraft_engine_player::MinecraftEntity;
+use mcrs_minecraft_engine_player_flow::MinecraftEntity;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_replication::wire_id;
 

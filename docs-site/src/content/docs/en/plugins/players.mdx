@@ -25,8 +25,8 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/sprint_attribute_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_attributes/src/creative_range_plugin.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/send_own_attributes.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/persistence.rs
-  - crates/engine/player/mcrs_minecraft_engine_player/src/carried_attributes.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/persistence.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/carried_attributes.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/own_attributes.rs
   - issue:158
@@ -53,7 +53,7 @@ sources:
   - pr:1078
   - pr:1082
   - pr:1084
-  - crates/engine/player/mcrs_minecraft_engine_player/src/swing.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_swing/src/swing.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/lib.rs
   - crates/engine/entity/mcrs_minecraft_engine_mob/src/mob_swing.rs
   - crates/engine/entity/mcrs_minecraft_engine_physics/src/swing_mob.rs
@@ -65,7 +65,7 @@ sources:
   - pr:1106
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/player/swing.rs
   - pr:1064
-  - crates/engine/player/mcrs_minecraft_engine_player/src/consume_inbound_player_spawn.rs
+  - crates/engine/player/mcrs_minecraft_engine_player_flow/src/consume_inbound_player_spawn.rs
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/player_invulnerability.rs
   - crates/rules/entity/mcrs_minecraft_damage/src/hurt.rs
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/src/signal_hits.rs
@@ -146,7 +146,7 @@ The sprint modifier and the extra reach in creative mode (0.5 for blocks, 2.0 fo
 
 ## Send an arm swing
 
-Use `mcrs_minecraft_engine_player::SwingPlayer` in the player's world. `SwingPlayer::new(player, hand, animation, duration)` sends to current tracking observers, and `default_main(player)` chooses a six-tick main-hand whack. These constructors reject spectators and dead players. `VanillaSwingPlugin` supplies punch and piercing-weapon stab inputs, and placement and inventory plugins supply their own triggers.[^pr1064]
+Use `mcrs_minecraft_engine_player_swing::SwingPlayer` in the player's world. `SwingPlayer::new(player, hand, animation, duration)` sends to current tracking observers, and `default_main(player)` chooses a six-tick main-hand whack. These constructors reject spectators and dead players. `VanillaSwingPlugin` supplies punch and piercing-weapon stab inputs, and placement and inventory plugins supply their own triggers.[^pr1064]
 
 `SwingPlayer::command(player, hand, animation, duration)` includes the actor exactly once, even with no observers, and accepts spectators and dead players until corpse removal. Both paths share one cooldown across both hands, suppress delivery when the player disappears in the same tick and replay nothing to a later viewer. A swing request deals no damage. Mobs have a separate ECS path through `swing_mob` in `mcrs_minecraft_engine_physics`; it replicates a swing even when the mob stands still. The `/swing` command is not registered yet.[^pr1079]
 

@@ -14,7 +14,7 @@ use mcrs_minecraft_command_effects::{
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
-use mcrs_minecraft_engine_player::Arrival;
+use mcrs_minecraft_engine_player_flow::Arrival;
 use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_player_state::{MAX_XZ, MAX_Y, landing};
 use mcrs_minecraft_engine_session::PlayerSession;

@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_edge::{
 };
 use mcrs_minecraft_engine_login::LoginState;
 use mcrs_minecraft_engine_login::login::LoginPlugin;
-use mcrs_minecraft_engine_player::PersistedSnapshotExt;
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,

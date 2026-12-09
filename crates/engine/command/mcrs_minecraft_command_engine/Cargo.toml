@@ -24,7 +24,6 @@ mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_channel.workspace = true
-mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
@@ -42,3 +41,5 @@ mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true

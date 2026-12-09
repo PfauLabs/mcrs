@@ -2,8 +2,8 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_command_context::CommandTargets;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
-use mcrs_minecraft_engine_player::{Arrival, DimensionChangeError};
-use mcrs_minecraft_engine_player::{OrderedPlayer, PlayerOrder, TeleportOrder};
+use mcrs_minecraft_engine_player_flow::{Arrival, DimensionChangeError};
+use mcrs_minecraft_engine_player_flow::{OrderedPlayer, PlayerOrder, TeleportOrder};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_game_mode::GameMode;
@@ -58,7 +58,7 @@ impl<'w> Worlds<'w> {
         entry.transform = arrival.transform;
         let order = TeleportOrder { to, arrival };
         if let Some(entity) = entry.entity {
-            mcrs_minecraft_engine_player::teleport(self.world, entity, order)
+            mcrs_minecraft_engine_player_flow::teleport(self.world, entity, order)
                 .map_err(PlayerChangeError::Change)
         } else {
             send(self.world, player, PlayerOrder::Teleport(order));
@@ -78,7 +78,7 @@ impl<'w> Worlds<'w> {
             .ok_or(PlayerChangeError::NotOnline)?;
         entry.mode = mode;
         if let Some(entity) = entry.entity {
-            mcrs_minecraft_engine_player::set_game_mode(self.world, entity, mode)
+            mcrs_minecraft_engine_player_flow::set_game_mode(self.world, entity, mode)
                 .map_err(PlayerChangeError::Change)
         } else {
             send(self.world, player, PlayerOrder::SetGameMode(mode));

@@ -13,9 +13,9 @@ use mcrs_minecraft_protocol_game::{Hand, SwingAnimationKind};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dimension_change::{Arrival, DimensionChangeError};
-use crate::swing::{PlayerSwing, SwingPlayer};
 use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
 use mcrs_minecraft_engine_player_state::TeleportState;
+use mcrs_minecraft_engine_player_swing::{PlayerSwing, SwingPlayer};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerOrder {
@@ -212,5 +212,28 @@ pub(crate) fn obey_orders(world: &mut World) {
         if let Err(error) = obey(world, player, order) {
             tracing::error!(?session, "an order did not apply: {error}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_app::App;
+
+    #[test]
+    fn a_swing_order_for_a_non_player_is_rejected() {
+        let mut app = App::new();
+        app.add_message::<SwingPlayer>();
+        let world = app.world_mut();
+        let non_player = world.spawn_empty().id();
+        let order = PlayerOrder::Swing(SwingOrder::new(Hand::Main, SwingAnimationKind::Whack, 6));
+        assert_eq!(
+            obey(world, non_player, order),
+            Err(DimensionChangeError::NoPlayer)
+        );
+        assert!(
+            world.resource::<Messages<SwingPlayer>>().is_empty(),
+            "a rejected order publishes no swing"
+        );
     }
 }

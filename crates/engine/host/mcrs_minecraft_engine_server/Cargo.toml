@@ -24,7 +24,6 @@ mcrs_minecraft_engine_login.workspace = true
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_region_disk.workspace = true
-mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
@@ -47,6 +46,8 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_player.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }

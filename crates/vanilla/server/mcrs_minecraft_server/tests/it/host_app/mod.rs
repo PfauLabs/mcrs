@@ -28,7 +28,7 @@ use mcrs_minecraft_engine_edge::{
     deliver_answers,
 };
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_player::PersistedSnapshotExt;
+use mcrs_minecraft_engine_player_flow::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
 use mcrs_minecraft_engine_session::{
@@ -75,7 +75,7 @@ pub fn make_host_app() -> App {
     app.add_plugins(TimePlugin);
     app.insert_resource(Time::<Fixed>::from_hz(20.0));
     app.add_plugins(StatesPlugin);
-    app.add_plugins(mcrs_minecraft_engine_player::PlayerPersistencePlugin);
+    app.add_plugins(mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin);
     app.init_state::<AppState>();
 
     app.add_message::<OutboundPlayerPacket>();

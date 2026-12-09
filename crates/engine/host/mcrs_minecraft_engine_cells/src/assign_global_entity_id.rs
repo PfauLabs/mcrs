@@ -4,7 +4,7 @@ use bevy_ecs::prelude::{Commands, Query, ResMut, Without};
 use mcrs_minecraft_engine_dimension::{CellEntityIds, GlobalEntityId};
 use mcrs_minecraft_engine_entity::Player;
 
-use mcrs_minecraft_engine_player::MinecraftEntity;
+use mcrs_minecraft_engine_player_flow::MinecraftEntity;
 
 pub(crate) fn assign_global_entity_id(
     add: On<Add<MinecraftEntity>>,

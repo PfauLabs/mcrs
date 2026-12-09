@@ -35,7 +35,7 @@ pub(crate) struct RemoteTickets(FxHashMap<PlayerSession, Entity>);
 
 #[derive(Component, Clone, Copy, Debug)]
 #[component(storage = "SparseSet")]
-pub struct CrossedAt(pub(crate) Transform);
+pub struct CrossedAt(pub Transform);
 
 pub fn cross_players(world: &mut World, crossings: &mut Vec<Crossing>) {
     let Some(owned) = world.get_resource::<OwnedColumns>().copied() else {
@@ -187,8 +187,8 @@ mod tests {
     use mcrs_minecraft_swing::{SwingModifiers, SwingTracker};
 
     use crate::persistence::PlayerPersistencePlugin;
-    use crate::swing::{PlayerSwing, PlayerSwingPlugin};
     use mcrs_minecraft_engine_player_state::{LoadedClientPlugin, TeleportState};
+    use mcrs_minecraft_engine_player_swing::{PlayerSwing, PlayerSwingPlugin};
     use mcrs_minecraft_engine_shared::{PlayerFlying, PlayerOpLevel};
 
     fn test_app() -> App {

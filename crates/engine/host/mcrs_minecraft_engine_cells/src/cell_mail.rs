@@ -26,7 +26,7 @@ use mcrs_minecraft_engine_columns::{
     ColdStageLandSet, ColumnProduction, ColumnStoreLink, ColumnStoreMail, ForeignViews,
     StoredColumnLandSet,
 };
-use mcrs_minecraft_engine_player::Crossing;
+use mcrs_minecraft_engine_player_flow::Crossing;
 use mcrs_minecraft_engine_shared::DimInboxDrain;
 
 #[derive(Debug, Default)]
@@ -144,7 +144,7 @@ fn receive_cell_mail(world: &mut World) {
         .single(world)
         .ok();
     for update in tickets {
-        mcrs_minecraft_engine_player::update_remote(world, update.session, update.ticket);
+        mcrs_minecraft_engine_player_flow::update_remote(world, update.session, update.ticket);
     }
     if let Some(mut kernels) = world.get_resource_mut::<BlockSimulation>() {
         kernels.receive(&mut messages, &mut ledgers);
@@ -186,7 +186,7 @@ fn receive_cell_mail(world: &mut World) {
         if let Some(mut views) = world.get_resource_mut::<ForeignViews>() {
             views.forget(crossing.session);
         }
-        if let Err(error) = mcrs_minecraft_engine_player::arrive(world, crossing) {
+        if let Err(error) = mcrs_minecraft_engine_player_flow::arrive(world, crossing) {
             tracing::error!("a player did not arrive from another cell: {error}");
         }
     }
@@ -227,7 +227,7 @@ pub(crate) fn take_cell_mail(world: &mut World, mail: &mut CellMail) {
     if let Some(mut outbox) = world.get_resource_mut::<BlockOutbox>() {
         outbox.take_mail(&mut mail.blocks);
     }
-    mcrs_minecraft_engine_player::cross_players(world, &mut mail.crossings);
+    mcrs_minecraft_engine_player_flow::cross_players(world, &mut mail.crossings);
     if let Some(mut tickets) = world.get_resource_mut::<TicketMail>() {
         tickets.take_mail(&mut mail.tickets);
     }

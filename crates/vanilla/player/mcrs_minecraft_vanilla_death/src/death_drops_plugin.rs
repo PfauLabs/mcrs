@@ -7,7 +7,7 @@ use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_damage::DamageSet;
 use mcrs_minecraft_engine_damage::Died;
 use mcrs_minecraft_engine_damage::RespawnRequest;
-use mcrs_minecraft_engine_player::InboundPlayerDespawnSet;
+use mcrs_minecraft_engine_player_flow::InboundPlayerDespawnSet;
 use mcrs_minecraft_engine_shared::InboundPlayerDespawn;
 use mcrs_minecraft_player_holders::EnchantmentEffectsPlugin;
 

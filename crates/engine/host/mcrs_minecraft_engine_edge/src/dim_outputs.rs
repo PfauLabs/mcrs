@@ -10,7 +10,7 @@ use crate::disconnect::Departing;
 use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
 use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
-use mcrs_minecraft_engine_player::OrderedPlayer;
+use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_shared::OutboundPlayerAttached;
 
 pub fn receive_dim_outputs(world: &mut World) {

@@ -12,8 +12,8 @@ use crate::command_handoff::CommandHandoff;
 use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnVersion, OutboundPlayerPacket, PlayerView, ViewerPosition,
 };
-use mcrs_minecraft_engine_player::Departure;
-use mcrs_minecraft_engine_player::OrderedPlayer;
+use mcrs_minecraft_engine_player_flow::Departure;
+use mcrs_minecraft_engine_player_flow::OrderedPlayer;
 use mcrs_minecraft_engine_shared::{InboundPlayerSpawn, OutboundPlayerAttached};
 
 #[derive(Message, Clone, Copy, Debug)]

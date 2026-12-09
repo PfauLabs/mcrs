@@ -3,7 +3,7 @@ use bevy_ecs::entity::Entity;
 use bevy_time::{TimePlugin, TimeUpdateStrategy};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_item::{ItemCommandsExt, Selected, StackCommandsExt};
-use mcrs_minecraft_engine_player::{PlayerSwing, PlayerSwingPlugin};
+use mcrs_minecraft_engine_player_swing::{PlayerSwing, PlayerSwingPlugin};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};

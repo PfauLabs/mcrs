@@ -21,7 +21,7 @@ use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail, ForeignPlayers, Sou
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_dimensions::RunningDimensions;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_player::DepartureRequests;
+use mcrs_minecraft_engine_player_flow::DepartureRequests;
 use mcrs_minecraft_engine_player_state::PlayerBody;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::GameProfile;

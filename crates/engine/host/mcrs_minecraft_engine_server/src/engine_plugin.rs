@@ -6,8 +6,8 @@ pub struct EnginePlugin;
 
 impl Plugin for EnginePlugin {
     fn build(&self, app: &mut App) {
-        if !app.is_plugin_added::<mcrs_minecraft_engine_player::PlayerPersistencePlugin>() {
-            app.add_plugins(mcrs_minecraft_engine_player::PlayerPersistencePlugin);
+        if !app.is_plugin_added::<mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin>() {
+            app.add_plugins(mcrs_minecraft_engine_player_flow::PlayerPersistencePlugin);
         }
         app.add_plugins((CoordinatorPlugin, MuxerPlugin));
     }

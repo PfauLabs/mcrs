@@ -20,7 +20,6 @@ mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_host.workspace = true
-mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_engine_session.workspace = true
@@ -38,6 +37,7 @@ bevy_time.workspace = true
 rand.workspace = true
 tokio = { version = "1.48.0", default-features = false, features = ["sync"] }
 tracing.workspace = true
+mcrs_minecraft_engine_player_flow.workspace = true
 
 [dev-dependencies]
 bytes.workspace = true

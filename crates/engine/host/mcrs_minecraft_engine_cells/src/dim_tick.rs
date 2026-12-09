@@ -29,9 +29,9 @@ use mcrs_minecraft_engine_columns::{
 };
 use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange, GameRules};
 use mcrs_minecraft_engine_dimensions::RunningDimensions;
-use mcrs_minecraft_engine_player::OrderedPlayer;
-use mcrs_minecraft_engine_player::{Departure, PlayerTransfer};
-use mcrs_minecraft_engine_player::{PersistedSnapshotExt, PlayerSaveQueue};
+use mcrs_minecraft_engine_player_flow::OrderedPlayer;
+use mcrs_minecraft_engine_player_flow::{Departure, PlayerTransfer};
+use mcrs_minecraft_engine_player_flow::{PersistedSnapshotExt, PlayerSaveQueue};
 use mcrs_minecraft_engine_shared::{
     EditOps, InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OpList,
     OutboundPlayerReleased, ServerEdit, TileEvents,
@@ -241,7 +241,7 @@ fn apply_input(world: &mut World, _tick: Tick, input: DimInput) {
 fn take_output(world: &mut World) -> DimOutput {
     let mut output = DimOutput::default();
     world.remove_resource::<mcrs_minecraft_engine_columns::SaveRequest>();
-    mcrs_minecraft_engine_player::depart_players(world, &mut output.departures);
+    mcrs_minecraft_engine_player_flow::depart_players(world, &mut output.departures);
     cell_mail::take_cell_mail(world, &mut output.cell_mail);
     drain_into(world, &mut output.client.packets);
     if let Some(mut released) = world.get_resource_mut::<Messages<OutboundPlayerReleased>>() {

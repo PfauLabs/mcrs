@@ -14,13 +14,13 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_player_state.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_player_swing.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_item_stack.workspace = true
