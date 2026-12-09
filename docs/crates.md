@@ -417,6 +417,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### mesh
 
 - `mcrs_minecraft_mesh`: Section meshing: greedy cube faces, fluids, block models and the buffer arena
+- `mcrs_minecraft_mesh_block`: The tables of a block state that a model baker fills and the section mesher reads, and the light of a vertex
 - `mcrs_minecraft_mesh_format`: The packed quad layout, the draw kinds and the groups that the section mesher writes and the terrain pass reads
 
 ### render

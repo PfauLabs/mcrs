@@ -8,13 +8,13 @@ use bevy::math::Vec3;
 use mcrs_minecraft_block::definition::{BlockStateData, BlockStateFlags};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_mesh::block::{BlockInfo, FACE_AXES, FaceShapes, Fluid, SideCells};
-use mcrs_minecraft_mesh::cube_face::CubeFace;
-use mcrs_minecraft_mesh::model_quad::ModelQuad;
-use mcrs_minecraft_mesh::smooth_light::LightState;
-use mcrs_minecraft_mesh::state_variants::{Shape, StateVariants, VariantShapes};
-use mcrs_minecraft_mesh::uv_orientation::{CORNER_UV, UvOrientation};
-use mcrs_minecraft_mesh::variant_pick::PartSource;
+use mcrs_minecraft_mesh_block::block::{BlockInfo, FACE_AXES, FaceShapes, Fluid, SideCells};
+use mcrs_minecraft_mesh_block::cube_face::CubeFace;
+use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
+use mcrs_minecraft_mesh_block::smooth_light::LightState;
+use mcrs_minecraft_mesh_block::state_variants::{Shape, StateVariants, VariantShapes};
+use mcrs_minecraft_mesh_block::uv_orientation::{CORNER_UV, UvOrientation};
+use mcrs_minecraft_mesh_block::variant_pick::PartSource;
 use mcrs_minecraft_mesh_format::face_shade::FaceShade;
 use mcrs_minecraft_mesh_format::pack::MODEL_STEPS;
 use mcrs_minecraft_mesh_format::pass::Pass;
@@ -24,7 +24,7 @@ use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_voxel_shape::Aabb;
 
 fn cube_corners(dir: Direction) -> [Vec3; 4] {
-    mcrs_minecraft_mesh::smooth_light::corners(dir, Vec3::ZERO, Vec3::ONE)
+    mcrs_minecraft_mesh_block::smooth_light::corners(dir, Vec3::ZERO, Vec3::ONE)
 }
 
 fn fluid_of(
@@ -543,7 +543,7 @@ fn split_lowered(quads: &[BakedFace]) -> Option<(usize, usize, u8)> {
         if !(1.0..MODEL_STEPS).contains(&drop.round()) || (drop - drop.round()).abs() > 1e-3 {
             return None;
         }
-        let lowered = mcrs_minecraft_mesh::smooth_light::corners(
+        let lowered = mcrs_minecraft_mesh_block::smooth_light::corners(
             Direction::Up,
             Vec3::ZERO,
             Vec3::new(1.0, height, 1.0),
@@ -726,8 +726,8 @@ mod tests {
     use crate::bake::{self, BakedBlock};
     use bevy::math::Vec3;
     use mcrs_minecraft_core::Direction;
-    use mcrs_minecraft_mesh::state_variants::VariantShapes;
-    use mcrs_minecraft_mesh::uv_orientation::UvOrientation;
+    use mcrs_minecraft_mesh_block::state_variants::VariantShapes;
+    use mcrs_minecraft_mesh_block::uv_orientation::UvOrientation;
 
     fn baked(name: &str, props: &[(&str, &str)]) -> BakedBlock {
         let corpus = crate::block_catalog::corpus();
@@ -864,7 +864,7 @@ mod tests {
 
     #[test]
     fn a_face_hides_behind_a_neighbour_whose_shape_covers_it() {
-        use mcrs_minecraft_mesh::block::face_hidden;
+        use mcrs_minecraft_mesh_block::block::face_hidden;
         let snow = |layers: &str| bake_state("minecraft:snow", &[("layers", layers)]);
         let (low, same, high) = (snow("2"), snow("2"), snow("5"));
         let (north, east, up, down) = (Direction::North as usize, Direction::East as usize, 1, 0);

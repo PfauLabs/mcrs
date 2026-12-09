@@ -300,7 +300,8 @@ mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_
 mcrs_minecraft_client_widget = { path = "crates/rules/ui/mcrs_minecraft_client_widget" }
 mcrs_minecraft_gui_geometry = { path = "crates/rules/ui/mcrs_minecraft_gui_geometry" }
 mcrs_minecraft_fog = { path = "crates/render/shader/mcrs_minecraft_fog" }
-mcrs_minecraft_mesh = { path = "crates/render/world/mcrs_minecraft_mesh" }
+mcrs_minecraft_mesh = { path = "crates/render/mesh/mcrs_minecraft_mesh" }
+mcrs_minecraft_mesh_block = { path = "crates/render/mesh/mcrs_minecraft_mesh_block" }
 mcrs_minecraft_mesh_format = { path = "crates/render/mesh/mcrs_minecraft_mesh_format" }
 mcrs_minecraft_model = { path = "crates/render/world/mcrs_minecraft_model" }
 mcrs_minecraft_item_icon = { path = "crates/render/gui/mcrs_minecraft_item_icon" }

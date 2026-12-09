@@ -50,7 +50,7 @@ pub struct BlockInfo {
     pub variants: Option<Box<StateVariants>>,
 }
 
-pub(crate) static AIR: BlockInfo = BlockInfo {
+pub static AIR: BlockInfo = BlockInfo {
     cube: None,
     faces: None,
     drop: 0,
@@ -124,7 +124,7 @@ pub const fn face_axes(face: usize) -> [u8; 6] {
     }
 }
 
-pub(crate) const fn face_direction(face: usize) -> Direction {
+pub const fn face_direction(face: usize) -> Direction {
     match face {
         0 => Direction::Down,
         1 => Direction::Up,

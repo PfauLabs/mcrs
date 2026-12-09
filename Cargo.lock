@@ -4680,6 +4680,7 @@ dependencies = [
  "mcrs_minecraft_menu_geometry",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_block",
  "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_model",
  "mcrs_minecraft_model_file",
@@ -7329,10 +7330,23 @@ dependencies = [
  "glam",
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_mesh_block",
  "mcrs_minecraft_mesh_format",
- "mcrs_minecraft_random",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_mesh_block"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_mesh_format",
+ "mcrs_minecraft_random",
  "serde",
  "serde_json",
 ]
@@ -7432,7 +7446,7 @@ dependencies = [
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
- "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_block",
  "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_model_file",

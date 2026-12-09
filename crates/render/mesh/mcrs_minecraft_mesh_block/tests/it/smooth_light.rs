@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use glam::{IVec3, Vec3};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_mesh::smooth_light::{
+use mcrs_minecraft_mesh_block::smooth_light::{
     self, CellLight, LightState, Sample, VertexLight, VertexValues,
 };
 use serde::Deserialize;

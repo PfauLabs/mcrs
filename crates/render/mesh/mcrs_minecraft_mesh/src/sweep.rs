@@ -1,5 +1,5 @@
 use crate::axis_mut;
-use crate::block::{BlockInfo, face_axes};
+use mcrs_minecraft_mesh_block::block::{BlockInfo, face_axes};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
     FACE_WORDS, QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS,
@@ -195,9 +195,9 @@ fn pack_quad(
 #[cfg(test)]
 mod tests {
     use super::{pack_quad, quad_anchor};
-    use crate::block::BlockInfo;
-    use crate::cube_face::CubeFace;
     use crate::{Scratch, mesh_world, one_section_world};
+    use mcrs_minecraft_mesh_block::block::BlockInfo;
+    use mcrs_minecraft_mesh_block::cube_face::CubeFace;
     use mcrs_minecraft_mesh_format::pack::{
         FACE_SPRITE, QUAD_FACE, QUAD_FACE_BASE, QUAD_H, QUAD_W, QUAD_X, QUAD_Y, QUAD_Z,
     };
@@ -214,7 +214,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: crate::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
         );
         blocks[TEST_BLOCK as usize].occludes = true;

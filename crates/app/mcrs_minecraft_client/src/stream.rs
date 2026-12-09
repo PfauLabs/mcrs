@@ -26,7 +26,7 @@ use mcrs_minecraft_client_world::session::session_boundary;
 use mcrs_minecraft_dimension::CardinalLight;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_mesh::smooth_light::SmoothLight;
+use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render::{Budget, TerrainShade, Uploads};
 use mcrs_minecraft_resource_id::Id;
 

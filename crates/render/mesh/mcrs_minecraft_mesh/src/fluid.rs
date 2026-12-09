@@ -1,6 +1,6 @@
-use crate::block::{BlockInfo, Fluid};
 use crate::sloped::Sloped;
-use crate::smooth_light::{CellLight, VertexLight};
+use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
+use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
     FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
@@ -458,11 +458,11 @@ fn fluid_light(first: u8, second: u8, emission: u8) -> VertexLight {
 #[cfg(test)]
 mod tests {
     use super::{FLUID_FULL, SIDE_CORNERS, drop_steps, side_corner_xz};
-    use crate::block::{BlockInfo, Fluid};
-    use crate::cube_face::CubeFace;
     use crate::model::fixed;
     use crate::{Scratch, mesh_world, one_section_world};
     use mcrs_minecraft_core::Direction as Dir;
+    use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
+    use mcrs_minecraft_mesh_block::cube_face::CubeFace;
     use mcrs_minecraft_mesh_format::pack::FLUID_INSET;
     use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
     use mcrs_minecraft_mesh_format::pack::{
@@ -596,7 +596,7 @@ mod tests {
                 pass: Pass::Translucent as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: crate::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
         );
 

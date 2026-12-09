@@ -1,5 +1,5 @@
-use crate::block::{BlockInfo, face_hidden};
-use crate::smooth_light::{self, LightPath, VertexLight};
+use mcrs_minecraft_mesh_block::block::{BlockInfo, face_hidden};
+use mcrs_minecraft_mesh_block::smooth_light::{self, LightPath, VertexLight};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
     FACE_NONE, MODEL_BLOCK_LIGHT, MODEL_OVERHANG, MODEL_SHADE, MODEL_SKY_LIGHT, MODEL_SPRITE,
@@ -156,12 +156,12 @@ pub(super) fn fixed(value: f32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::fixed;
-    use crate::block::BlockInfo;
-    use crate::model_quad::ModelQuad;
-    use crate::smooth_light::{LightState, corners};
     use crate::{Scratch, mesh_world, one_section_world};
     use glam::Vec3;
     use mcrs_minecraft_core::Direction;
+    use mcrs_minecraft_mesh_block::block::BlockInfo;
+    use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
+    use mcrs_minecraft_mesh_block::smooth_light::{LightState, corners};
     use mcrs_minecraft_mesh_format::pack::{MODEL_OVERHANG, MODEL_SHADE, MODEL_STEPS};
     use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
     use mcrs_minecraft_mesh_format::pass::Pass;

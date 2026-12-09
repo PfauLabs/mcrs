@@ -1,24 +1,17 @@
 pub mod arena;
-pub mod block;
 mod connectivity;
 mod cube;
-pub mod cube_face;
 mod fluid;
 mod model;
-pub mod model_quad;
 mod pending_group;
 mod scratch;
 mod sloped;
-pub mod smooth_light;
-pub mod state_variants;
 mod sweep;
-pub mod uv_orientation;
-pub mod variant_pick;
 
-use crate::block::{BlockInfo, face_axes};
 use crate::pending_group::PendingGroup;
-use crate::smooth_light::SmoothLight;
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_mesh_block::block::{BlockInfo, face_axes};
+use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_mesh_format::pack::{
     BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, FACE_WORDS,
     Field, GROUP_QUADS, MODEL_OVERHANG, MODEL_STEPS, MODEL_X, MODEL_Y, MODEL_Z, QUAD_DROP,
@@ -357,9 +350,9 @@ pub fn mesh_world(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cube_face::CubeFace;
-    use crate::model_quad::ModelQuad;
     use glam::Vec3;
+    use mcrs_minecraft_mesh_block::cube_face::CubeFace;
+    use mcrs_minecraft_mesh_block::model_quad::ModelQuad;
 
     #[test]
     fn a_reused_scratch_meshes_a_section_exactly_as_a_fresh_one_does() {
@@ -372,7 +365,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: crate::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
         );
         catalog[STONE as usize].occludes = true;
@@ -449,7 +442,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: crate::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
         );
         catalog[STONE as usize].occludes = true;
@@ -526,7 +519,7 @@ mod tests {
 
     #[test]
     fn a_field_of_snow_is_one_lowered_top_over_hidden_ground() {
-        use crate::block::FaceShapes;
+        use mcrs_minecraft_mesh_block::block::FaceShapes;
         use mcrs_minecraft_mesh_format::pack::{QUAD_DROP, QUAD_FACE};
         const STONE: u16 = 1;
         const SNOW: u16 = 2;
@@ -535,7 +528,7 @@ mod tests {
             pass: Pass::Solid as u8,
             tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
-            uv: crate::uv_orientation::UvOrientation::IDENTITY,
+            uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
         };
         let mut catalog: Vec<BlockInfo> = (0..3).map(|_| BlockInfo::default()).collect();
         catalog[STONE as usize].cube = Some([face(1); 6]);
@@ -606,7 +599,7 @@ mod tests {
                 pass: Pass::Solid as u8,
                 tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
-                uv: crate::uv_orientation::UvOrientation::IDENTITY,
+                uv: mcrs_minecraft_mesh_block::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
         );
         catalog[STONE as usize].occludes = true;

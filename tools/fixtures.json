@@ -531,7 +531,7 @@
     "outputs": [
       {
         "file": "block_smooth_light.json",
-        "to": "crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla"
+        "to": "crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla"
       }
     ]
   },
@@ -541,7 +541,7 @@
     "outputs": [
       {
         "file": "block_occlusion_shade.json",
-        "to": "crates/render/world/mcrs_minecraft_mesh/tests/fixtures/vanilla"
+        "to": "crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla"
       }
     ]
   },

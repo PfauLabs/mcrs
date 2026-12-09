@@ -1,6 +1,6 @@
 [package]
-name = "mcrs_minecraft_mesh"
-description = "Section meshing: greedy cube faces, fluids, block models and the buffer arena"
+name = "mcrs_minecraft_mesh_block"
+description = "The tables of a block state that a model baker fills and the section mesher reads, and the light of a vertex"
 version.workspace = true
 edition.workspace = true
 
@@ -11,12 +11,10 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_voxel.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
 glam = { workspace = true, features = ["std"] }
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_random.workspace = true
-mcrs_minecraft_volume.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_fixtures.workspace = true

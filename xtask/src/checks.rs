@@ -63,7 +63,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 194] = [
+const NO_BEVY_PACKAGES: [&str; 195] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -175,6 +175,7 @@ const NO_BEVY_PACKAGES: [&str; 194] = [
     "mcrs_minecraft_menu_geometry",
     "mcrs_minecraft_menu_key",
     "mcrs_minecraft_mesh",
+    "mcrs_minecraft_mesh_block",
     "mcrs_minecraft_mesh_format",
     "mcrs_minecraft_mob_effect_key",
     "mcrs_minecraft_model_file",
