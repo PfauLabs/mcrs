@@ -69,7 +69,7 @@ pub(crate) fn launch_drops(
     }
 }
 
-pub(crate) fn eye_height_of(pose: Option<&Pose>, attributes: Option<&AttributeInstances>) -> f32 {
+pub fn eye_height_of(pose: Option<&Pose>, attributes: Option<&AttributeInstances>) -> f32 {
     player_dimensions(pose.copied().unwrap_or_default(), attributes).eye_height
 }
 

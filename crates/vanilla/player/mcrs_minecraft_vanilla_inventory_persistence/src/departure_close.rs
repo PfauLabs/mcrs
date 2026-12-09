@@ -1,3 +1,5 @@
+use alloc::vec;
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::query::With;
@@ -25,16 +27,14 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_pose::Pose;
+use mcrs_minecraft_vanilla_inventory::Place;
+use mcrs_minecraft_vanilla_inventory::apply_close_moves;
+use mcrs_minecraft_vanilla_inventory::close_inventory_menu;
+use mcrs_minecraft_vanilla_inventory::close_place;
+use mcrs_minecraft_vanilla_inventory::eye_height_of;
+use mcrs_minecraft_vanilla_inventory::from_holders;
+use mcrs_minecraft_vanilla_inventory::hand_launch;
 use mcrs_minecraft_vanilla_item_launch::ItemEntityCommandsExt;
-
-use crate::carried_codec::has_carried;
-use crate::close_inventory_menu::apply_close_moves;
-use crate::close_inventory_menu::close_inventory_menu;
-use crate::close_place::close_place;
-use crate::from_holders::from_holders;
-use crate::hand_launch::hand_launch;
-use crate::insert_stack::Place;
-use crate::launch_drops::eye_height_of;
 
 type DepartingPlayer = (
     &'static Slots,
@@ -130,7 +130,7 @@ impl DepartureClose<'_, '_> {
             |holder| self.holders.get(holder).ok(),
             |stack| self.stacks.to_value(stack),
         );
-        if has_carried(&values) {
+        if values.has_carried() {
             let world = self.world;
             let place = |from, index| {
                 player_holders.map_or(Place::OPEN, |holders| {

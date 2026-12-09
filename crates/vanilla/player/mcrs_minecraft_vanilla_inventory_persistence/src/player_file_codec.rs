@@ -1,4 +1,5 @@
-use std::fmt::Display;
+use alloc::string::ToString;
+use core::fmt::Display;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;

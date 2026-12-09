@@ -29,7 +29,7 @@ use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlug
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;
 use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin;
+use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::RespawnPlugin;

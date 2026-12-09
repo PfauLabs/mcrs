@@ -8817,6 +8817,7 @@ dependencies = [
  "mcrs_minecraft_vanilla_death",
  "mcrs_minecraft_vanilla_falling_block",
  "mcrs_minecraft_vanilla_inventory",
+ "mcrs_minecraft_vanilla_inventory_persistence",
  "mcrs_minecraft_vanilla_item_entity",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_minecraft_vanilla_light",
@@ -9298,6 +9299,36 @@ version = "0.5.8"
 dependencies = [
  "bevy_app",
  "bevy_ecs",
+ "mcrs_minecraft_engine_entity",
+ "mcrs_minecraft_engine_inventory_menu",
+ "mcrs_minecraft_engine_item",
+ "mcrs_minecraft_engine_player",
+ "mcrs_minecraft_engine_shared",
+ "mcrs_minecraft_engine_tick",
+ "mcrs_minecraft_entity_attribute",
+ "mcrs_minecraft_entity_key",
+ "mcrs_minecraft_game_mode",
+ "mcrs_minecraft_inventory_file",
+ "mcrs_minecraft_inventory_menu",
+ "mcrs_minecraft_inventory_player",
+ "mcrs_minecraft_inventory_transaction",
+ "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_entity",
+ "mcrs_minecraft_item_stack",
+ "mcrs_minecraft_item_table",
+ "mcrs_minecraft_player_holders",
+ "mcrs_minecraft_pose",
+ "mcrs_minecraft_vanilla_item_launch",
+ "serde",
+ "tracing",
+]
+
+[[package]]
+name = "mcrs_minecraft_vanilla_inventory_persistence"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
  "bevy_time",
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
@@ -9338,11 +9369,11 @@ dependencies = [
  "mcrs_minecraft_resource",
  "mcrs_minecraft_save",
  "mcrs_minecraft_text",
+ "mcrs_minecraft_vanilla_inventory",
  "mcrs_minecraft_vanilla_item_launch",
  "mcrs_minecraft_wire",
  "mcrs_test_alloc",
  "mcrs_voxel",
- "serde",
  "tracing",
 ]
 

@@ -30,5 +30,4 @@ wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_feature_place/src/
 wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/
 wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/src/
 wide-directory crates/vanilla/command/mcrs_minecraft_vanilla_command/src/
-wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/
 wide-directory crates/wire/mcrs_minecraft_nbt/src/

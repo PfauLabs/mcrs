@@ -30,8 +30,8 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::PlayerDat;
 use mcrs_minecraft_save::read_player_dat;
 use mcrs_minecraft_save::write_player_dat;
-use mcrs_minecraft_vanilla_inventory::EnderItems;
-use mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin;
+use mcrs_minecraft_vanilla_inventory_persistence::EnderItems;
+use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 const UUID: u128 = 0x1234;
 

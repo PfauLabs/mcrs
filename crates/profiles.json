@@ -35,6 +35,13 @@
       "mcrs_minecraft_vanilla_access"
       ]
     },
+  {
+    "profile": "minigame-server",
+    "crate": "mcrs_minecraft_inventory_minigame",
+    "refuses": [
+      "mcrs_minecraft_vanilla_inventory_persistence"
+    ]
+  },
     {
     "profile": "kernel-caller",
     "crate": "mcrs_minecraft_entity_library",

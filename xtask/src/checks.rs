@@ -737,7 +737,10 @@ impl Context {
             .workspace()?
             .packages
             .iter()
-            .filter(|package| package.name == "mcrs_minecraft_vanilla_inventory")
+            .filter(|package| {
+                package.name == "mcrs_minecraft_vanilla_inventory"
+                    || package.name == "mcrs_minecraft_vanilla_inventory_persistence"
+            })
             .flat_map(|package| {
                 package
                     .dependencies

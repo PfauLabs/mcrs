@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_vanilla_inventory"
-description = "The gameplay of the player inventory: the hand actions, the close, the drops and the player file"
+description = "The gameplay of the player inventory: the hand actions, the close and the drops"
 version.workspace = true
 edition.workspace = true
 
@@ -18,7 +18,6 @@ mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
-mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_entity_key.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
@@ -30,40 +29,10 @@ mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_entity.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_vanilla_item_launch.workspace = true
 serde.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
-mcrs_minecraft_engine_session.workspace = true
-
-[dev-dependencies]
-bevy_time.workspace = true
-mcrs_minecraft_container_click.workspace = true
-mcrs_minecraft_core.workspace = true
-mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_inventory_client_view.workspace = true
-mcrs_minecraft_inventory_server.workspace = true
-mcrs_minecraft_menu_key.workspace = true
-mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
-mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_save.workspace = true
-mcrs_minecraft_text.workspace = true
-mcrs_minecraft_wire.workspace = true
-mcrs_test_alloc.workspace = true
-mcrs_voxel.workspace = true
-mcrs_minecraft_dimension_key.workspace = true
-mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_bus.workspace = true
-
-[[bench]]
-name = "sync_menus"
-harness = false

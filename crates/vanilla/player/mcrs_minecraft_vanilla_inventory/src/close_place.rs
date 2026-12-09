@@ -10,7 +10,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use crate::close_inventory_menu::Carried;
 use crate::insert_stack::Place;
 
-pub(crate) fn close_place(
+pub fn close_place(
     world: &World,
     player: Entity,
     holders: PlayerHolders,

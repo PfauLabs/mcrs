@@ -37,8 +37,8 @@ use mcrs_minecraft_protocol_game::item::ItemStackValue;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::Text;
-use mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
+use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 pub const STONE: Kind = Kind(1);
 pub const DIRT: Kind = Kind(2);

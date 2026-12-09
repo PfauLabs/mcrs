@@ -1,19 +1,42 @@
+use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::With;
+use bevy_ecs::system::Commands;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::system::In;
 use bevy_ecs::system::IntoSystem;
+use bevy_ecs::system::Query;
+use bevy_ecs::system::Res;
 use bevy_ecs::world::EntityWorldMut;
+use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_item::HolderCommandsExt;
+use mcrs_minecraft_engine_item::InventoryRequests;
+use mcrs_minecraft_engine_item::ItemCommandsExt;
+use mcrs_minecraft_engine_item::RequestId;
+use mcrs_minecraft_engine_item::RequestPurpose;
+use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_shared::GameProfile;
+use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_game_mode::GameMode;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_inventory_file::PlayerItems;
+use mcrs_minecraft_inventory_player::HOTBAR;
+use mcrs_minecraft_item_component::Count;
+use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_stack::ItemStack;
+use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::HandAction;
+use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_player_holders::restore_holders;
+use mcrs_minecraft_pose::Pose;
 
-use crate::apply_creative_drop::apply_creative_drop;
 use crate::apply_creative_set::apply_creative_set;
-use crate::apply_selected_slot::apply_selected_slot;
-use crate::clear_items::clear_items;
-use crate::hand_action::apply_hand_action;
+use crate::apply_creative_set::fits;
+use crate::apply_creative_set::is_creative;
+use crate::launch_drops::eye_height_of;
+use crate::launch_drops::launch_from_player;
 
 pub trait PlayerInventoryCommandsExt {
     fn hand_action(&mut self, action: HandAction) -> &mut Self;
@@ -75,4 +98,98 @@ where
             tracing::warn!(%error, "an inventory command did not apply");
         }
     })
+}
+
+fn apply_hand_action(
+    In((player, action)): In<(Entity, HandAction)>,
+    players: Query<(&Slots, &Selected, Option<&PlayerGameMode>), With<PlayerHolders>>,
+    counts: Query<&Count>,
+    requests: Option<Res<InventoryRequests>>,
+    mut commands: Commands,
+) {
+    let Some(requests) = requests else {
+        return;
+    };
+    let Ok((slots, selected, game_mode)) = players.get(player) else {
+        return;
+    };
+    if game_mode.is_some_and(|game_mode| game_mode.0 == GameMode::Spectator) {
+        return;
+    }
+    let purpose = match action {
+        HandAction::DropOne | HandAction::DropStack => RequestPurpose::HandDrop,
+        HandAction::SwapHands => RequestPurpose::HandSwap,
+    };
+    let id = RequestId {
+        source: requests.source,
+        serial: purpose.serial(),
+    };
+    let held_count = (slots.get(usize::from(selected.0)))
+        .and_then(|stack| counts.get(stack).ok())
+        .map(|count| count.get());
+    let Some(request) = action.request(player, slots, *selected, held_count, id) else {
+        return;
+    };
+    commands.entity(player).request(request);
+}
+
+fn apply_selected_slot(
+    In((player, slot)): In<(Entity, u8)>,
+    mut players: Query<&mut Selected, With<PlayerHolders>>,
+) {
+    if !HOTBAR.contains(&u16::from(slot)) {
+        return;
+    }
+    if let Ok(mut selected) = players.get_mut(player) {
+        selected.set_if_neq(Selected(slot));
+    }
+}
+
+fn apply_creative_drop(
+    In((player, stack)): In<(Entity, ItemStack)>,
+    players: Query<
+        (
+            Option<&PlayerGameMode>,
+            Option<&Transform>,
+            Option<&Pose>,
+            Option<&AttributeInstances>,
+            Option<&GameProfile>,
+        ),
+        With<PlayerHolders>,
+    >,
+    table: Res<ItemTable>,
+    mut commands: Commands,
+) {
+    let Ok((game_mode, transform, pose, attributes, profile)) = players.get(player) else {
+        return;
+    };
+    if !is_creative(game_mode) || !fits(Some(&stack), &table) {
+        return;
+    }
+    let entity = commands.spawn_stack(stack);
+    let eye_height = eye_height_of(pose, attributes);
+    launch_from_player(entity, transform, eye_height, profile, Cause::Throw);
+}
+
+fn clear_items(
+    In(player): In<Entity>,
+    players: Query<&PlayerHolders>,
+    holder_slots: Query<&Slots>,
+    mut commands: Commands,
+) {
+    let Ok(holders) = players.get(player) else {
+        return;
+    };
+    for holder in [
+        player,
+        holders.cursor,
+        holders.craft_grid,
+        holders.craft_result,
+    ] {
+        if let Ok(slots) = holder_slots.get(holder) {
+            commands
+                .entity(holder)
+                .load_inventory(vec![None; slots.len()]);
+        }
+    }
 }

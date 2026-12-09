@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_shared::{CaptureCause, PersistedError};
@@ -47,10 +48,6 @@ pub(crate) fn apply_carried(
     world
         .run_system_cached_with(restore_carried, (player, items))
         .map_err(|error| decode_error(CURSOR_KEY, error))
-}
-
-pub(crate) fn has_carried(items: &PlayerItems) -> bool {
-    items.cursor.is_some() || items.craft_grid.iter().any(Option::is_some)
 }
 
 fn read_carried(

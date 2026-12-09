@@ -7,7 +7,7 @@ use crate::insert_stack::Place;
 use crate::insert_stack::insert_stack;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Carried {
+pub enum Carried {
     Cursor,
     CraftGrid(u16),
 }
@@ -19,13 +19,13 @@ pub(crate) enum Destination {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct CloseMove {
+pub struct CloseMove {
     pub(crate) from: Carried,
     pub(crate) to: Destination,
     pub(crate) count: u8,
 }
 
-pub(crate) fn close_inventory_menu(
+pub fn close_inventory_menu(
     stacks: &PlayerItems,
     table: &ItemTable,
     mut place: impl FnMut(Carried, u16) -> Place,
@@ -69,7 +69,7 @@ pub(crate) fn close_inventory_menu(
     moves
 }
 
-pub(crate) fn apply_close_moves(stacks: &mut PlayerItems, moves: &[CloseMove]) -> Vec<ItemStack> {
+pub fn apply_close_moves(stacks: &mut PlayerItems, moves: &[CloseMove]) -> Vec<ItemStack> {
     let mut drops = Vec::new();
     for &CloseMove { from, to, count } in moves {
         let Some(Some(source)) = carried(stacks, from) else {

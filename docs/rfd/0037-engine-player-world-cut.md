@@ -428,6 +428,12 @@ The new crate `vanilla_inventory_persistence` in `crates/vanilla/player` holds
 `ender_items`. It has 11 entries. It depends on `vanilla_inventory`. `vanilla_inventory` keeps
 the gameplay plugin and has 15 entries.
 
+A test follows its fixture. The fixture goes to the lowest crate that sees every item it reads.
+The shared fixture of `tests/it` adds `InventoryPersistencePlugin`, so it goes to
+`vanilla_inventory_persistence`. Each test file that uses the fixture and the bench
+`sync_menus` go with it. A test file that uses neither the fixture nor the persistence stays in
+`vanilla_inventory`.
+
 No production crate holds one part without the other: `server` takes both. The witness is the
 profile "Minigame server" of RFD 26. The example `inventory_minigame` names `PlayerInventories`,
 `PlayerInventoryCommandsExt` and `VanillaInventoryPlugin`, and no item of the persistence. A
@@ -537,6 +543,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 | `vanilla_item_launch` | `Launching` with its three fields; `LaunchSequence` | `vanilla_item_entity` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |
 | `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
+| `vanilla_inventory` | `from_holders`, `close_inventory_menu`, `apply_close_moves`, `close_place`, `hand_launch`, `eye_height_of`, `Place` with `Place::OPEN`, `Carried`, `CloseMove` | `vanilla_inventory_persistence` |
 
 The step of each cut lists the exact items in its pull request. No type property moves to a user
 crate.

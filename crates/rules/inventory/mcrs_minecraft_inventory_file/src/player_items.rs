@@ -27,6 +27,11 @@ impl PlayerItems {
             && exact_slots(&self.slots, &other.slots)
             && exact_slots(&self.craft_grid, &other.craft_grid)
     }
+
+    #[must_use]
+    pub fn has_carried(&self) -> bool {
+        self.cursor.is_some() || self.craft_grid.iter().any(Option::is_some)
+    }
 }
 
 fn exact_slots(left: &[Option<ItemStack>], right: &[Option<ItemStack>]) -> bool {

@@ -281,6 +281,7 @@ mcrs_minecraft_vanilla_falling_block = { path = "crates/vanilla/world/mcrs_minec
 mcrs_minecraft_vanilla_block_place = { path = "crates/vanilla/world/mcrs_minecraft_vanilla_block_place" }
 mcrs_minecraft_vanilla_attributes = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_attributes" }
 mcrs_minecraft_vanilla_inventory = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_inventory" }
+mcrs_minecraft_vanilla_inventory_persistence = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_inventory_persistence" }
 mcrs_minecraft_vanilla_swing = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_swing" }
 mcrs_minecraft_vanilla_player_attack = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_player_attack" }
 mcrs_minecraft_vanilla_respawn = { path = "crates/vanilla/player/mcrs_minecraft_vanilla_respawn" }

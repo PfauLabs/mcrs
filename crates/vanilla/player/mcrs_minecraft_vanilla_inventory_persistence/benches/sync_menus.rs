@@ -23,8 +23,8 @@ use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
 use mcrs_minecraft_registries::CurrentRegistries;
-use mcrs_minecraft_vanilla_inventory::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_inventory::VanillaInventoryPlugin;
+use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 
 const WARM_UP: usize = 20;
 const MEASURED: usize = 200;
