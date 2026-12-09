@@ -55,5 +55,6 @@
   "text_wire": "26.4",
   "tree_geometry": "26.4",
   "vanilla_chunk": "26.4",
-  "vanilla_player": "26.4"
+  "vanilla_player": "26.4",
+  "world_registry_ids": "26.4"
 }

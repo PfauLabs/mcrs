@@ -1,24 +1,15 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
 
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
+use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_field::WireLookup;
 use mcrs_minecraft_registries::{FromWire, Resolved, Resolver};
-use mcrs_minecraft_registry_fixtures::test_registries;
+use mcrs_minecraft_registry_fixtures::{declared_registries, test_registries};
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};
 use mcrs_minecraft_resource_id::Id;
 
 use crate::common::loaded_names;
-
-fn crate_path(relative: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(relative)
-}
-
-fn read(relative: &str) -> String {
-    let path = crate_path(relative);
-    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
 
 fn recorded_by_registry(text: &str) -> BTreeMap<String, Vec<String>> {
     let mut registries: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -34,33 +25,28 @@ fn recorded_by_registry(text: &str) -> BTreeMap<String, Vec<String>> {
 }
 
 #[test]
-fn the_loader_keeps_every_recorded_world_registry_id() {
+fn the_loader_orders_every_loaded_world_registry_as_the_game_does() {
     let set = test_registries();
-    let changed: BTreeSet<String> =
-        std::fs::read_to_string(crate_path("tests/fixtures/world_registry_id_changes.txt"))
-            .unwrap_or_default()
-            .lines()
-            .map(str::to_owned)
-            .collect();
+    let loaded_registries = declared_registries(false);
+    let recorded = recorded_by_registry(&fixture("world_registry_ids").text());
 
-    for (registry, recorded) in recorded_by_registry(&read("tests/fixtures/world_registry_ids.txt"))
-    {
-        let loaded = loaded_names(set, &registry);
-        if changed.contains(&registry) {
-            assert_ne!(
-                loaded, recorded,
-                "{registry} is listed as renumbered but keeps its recorded order"
-            );
-            let loaded: BTreeSet<_> = loaded.into_iter().collect();
-            let recorded: BTreeSet<_> = recorded.into_iter().collect();
-            assert_eq!(loaded, recorded, "{registry}: the set of names changed");
-        } else {
-            assert_eq!(
-                loaded, recorded,
-                "{registry}: the loader numbers the entries differently from the recorded ids"
-            );
+    let mut compared = 0;
+    for (registry, recorded) in recorded {
+        if !loaded_registries.contains(&registry) {
+            continue;
         }
+        let known: BTreeSet<&str> = recorded.iter().map(String::as_str).collect();
+        let loaded: Vec<String> = loaded_names(set, &registry)
+            .into_iter()
+            .filter(|name| known.contains(name.as_str()))
+            .collect();
+        assert_eq!(
+            loaded, recorded,
+            "{registry}: the loader numbers the entries differently from the game"
+        );
+        compared += 1;
     }
+    assert!(compared > 0, "no world registry was compared");
 }
 
 #[test]

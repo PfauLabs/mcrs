@@ -124,6 +124,16 @@
     ]
   },
   {
+    "name": "world_registry_ids",
+    "task": "dumpWorldRegistryIds",
+    "outputs": [
+      {
+        "file": "world_registry_ids.txt",
+        "to": "crates/data/registry/mcrs_minecraft_registry_fixtures/tests/fixtures"
+      }
+    ]
+  },
+  {
     "name": "structure_pieces",
     "task": "dumpStructurePieces",
     "outputs": [

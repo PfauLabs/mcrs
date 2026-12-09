@@ -143,6 +143,14 @@ tasks.register('dumpRegistryCensus', JavaExec) {
 	args = [project.findProperty('oracleOut') ?: "${projectDir}/oracle-out".toString()]
 }
 
+tasks.register('dumpWorldRegistryIds', JavaExec) {
+	group = 'oracle'
+	classpath = sourceSets.main.runtimeClasspath
+	mainClass = 'mcrs.oracle.WorldRegistryIdsOracle'
+	jvmArgs '-Xmx2G'
+	args = [project.findProperty('oracleOut') ?: "${projectDir}/oracle-out".toString()]
+}
+
 tasks.register('dumpStructurePieces', JavaExec) {
 	group = 'oracle'
 	classpath = sourceSets.main.runtimeClasspath
