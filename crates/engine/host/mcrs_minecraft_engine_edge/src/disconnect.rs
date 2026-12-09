@@ -4,7 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::Remove;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::{Commands, Query, ResMut};
-use mcrs_minecraft_engine_world::session::{
+use mcrs_minecraft_engine_session::{
     Place, PlayerSession, Session, SessionAnchors, SessionPlacement,
 };
 use mcrs_minecraft_network::ServerSideConnection;

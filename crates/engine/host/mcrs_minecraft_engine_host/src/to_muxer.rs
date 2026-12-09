@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use mcrs_engine_tile_delta::TileDeltas;
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension as DimensionKey, DimensionType};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;

@@ -8,7 +8,7 @@ use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_block_entity::{BeeOccupant, EndGatewayData, GeneratedBlockEntity};
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_engine_columns::packet_entry;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::SectionSimulation;
 use mcrs_minecraft_engine_world::world::lifecycle::ticket::TicketPlugin;

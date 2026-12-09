@@ -20,7 +20,7 @@ use crate::loaded_client::{LoadedClientTickSet, UnloadedClient};
 use crate::teleport::{
     AcceptOutcome, MAX_XZ, MAX_Y, TeleportState, landing, position_packet, teleport_to,
 };
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_player_motion_state::{Relative, Teleport};
 use mcrs_minecraft_text::Text;
 
@@ -262,8 +262,8 @@ mod tests {
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_minecraft_core::Look;
+    use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_engine_shared::PacketTarget;
-    use mcrs_minecraft_engine_world::session::PlayerSession;
     use mcrs_minecraft_protocol_game::Position;
 
     #[test]

@@ -1,5 +1,5 @@
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload};
-use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_text::{RawText, Text};
 

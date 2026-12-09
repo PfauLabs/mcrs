@@ -5,8 +5,8 @@ use bevy_ecs::prelude::*;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_edge::DimInputs;
 use mcrs_minecraft_engine_host::{CommandHandoff, SourceState, ToDim};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::RunningDimensions;
-use mcrs_minecraft_engine_world::session::PlayerSession;
 
 use mcrs_minecraft_lang::Language;
 

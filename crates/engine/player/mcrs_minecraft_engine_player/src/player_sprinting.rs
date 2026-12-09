@@ -1,6 +1,6 @@
 use crate::loaded_client::UnloadedClient;
 use bevy_ecs::prelude::{Component, DetectChangesMut, On, Query, With, Without};
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::{PlayerCommandAction, ServerboundPlayerCommand};
 use serde::{Deserialize, Serialize};

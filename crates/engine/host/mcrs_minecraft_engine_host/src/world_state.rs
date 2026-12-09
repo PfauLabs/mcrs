@@ -1,8 +1,7 @@
 use bevy_app::{App, FixedFirst, Plugin, Startup};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
-use mcrs_minecraft_engine_world::game_rules::GameRules;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
+use mcrs_minecraft_engine_dimension::{GameRules, WorldSave};
 use mcrs_minecraft_environment::{AdvanceTime, WorldClock, WorldClocks};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;

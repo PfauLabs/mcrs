@@ -4,18 +4,16 @@ use bevy_ecs::prelude::*;
 use bevy_state::prelude::NextState;
 use bytes::Bytes;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_edge::{DimInputs, SessionBundle, bridge_inbound_to_channel};
 use mcrs_minecraft_engine_host::{DimSubAppHandle, ToDim};
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
+use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerPacket, PacketTarget, PersistedSnapshot,
 };
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSession, PlayerSessionCounter, SessionPlacement,
-};
-use mcrs_minecraft_engine_world::world::sub_app::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_network::Instant;
 
 use crate::host_app;
@@ -30,7 +28,7 @@ struct InboundLog(Vec<i32>);
 fn build_app() -> App {
     let mut app = host_app::make_host_app();
     app.init_resource::<PlayerSessionCounter>();
-    app.init_resource::<mcrs_minecraft_engine_world::session::SessionAnchors>();
+    app.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     app.add_systems(Update, bridge_inbound_to_channel);
     app
 }

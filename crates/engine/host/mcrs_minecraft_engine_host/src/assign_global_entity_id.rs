@@ -1,8 +1,8 @@
 use bevy_ecs::lifecycle::Add;
 use bevy_ecs::observer::On;
 use bevy_ecs::prelude::{Commands, Query, ResMut, Without};
+use mcrs_minecraft_engine_dimension::{CellEntityIds, GlobalEntityId};
 use mcrs_minecraft_engine_entity::Player;
-use mcrs_minecraft_engine_world::entity_ids::{CellEntityIds, GlobalEntityId};
 
 use mcrs_minecraft_engine_player::MinecraftEntity;
 

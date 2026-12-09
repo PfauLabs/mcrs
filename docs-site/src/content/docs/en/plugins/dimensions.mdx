@@ -12,7 +12,7 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_world/src/world_cells.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity/src/player.rs
   - docs/command-dimensions.md
-  - crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs
+  - crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/dimension/dimension_plugins.rs
   - crates/engine/core/mcrs_engine_cell/src/sub_app_world.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
@@ -49,7 +49,7 @@ A dimension world also has no `Time` resource and does not run the stock `Main` 
 
 A plugin added with `add_plugins` goes to the main app only, where it sees no players and no blocks. To put a plugin into the dimensions, use the `AddDimensionPlugins` trait:[^280]
 
-<Example file="crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs" from="pub trait AddDimensionPlugins" title="The two methods" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs" from="pub trait AddDimensionPlugins" title="The two methods" />
 
 - `add_dimension_plugin(plugin)` builds a copy of the plugin in every dimension world.
 - `add_dimension_plugin_to(key, plugin)` builds it only in the dimension with that key, for example `OVERWORLD`.

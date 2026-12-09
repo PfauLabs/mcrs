@@ -19,9 +19,8 @@ use mcrs_minecraft_engine_host::{JoinPlaced, JoinRequested, place_joining_player
 use mcrs_minecraft_engine_player::ClientInfo;
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
 use mcrs_minecraft_engine_registries::{KnownPacks, SyncedRegistries};
+use mcrs_minecraft_engine_session::{Place, PlayerViewDistance, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{GameProfile, PersistedError, PersistedSnapshot};
-use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
-use mcrs_minecraft_engine_world::session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::identity;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
@@ -42,7 +41,7 @@ use mcrs_minecraft_protocol::{EncodedBody, WritePacket};
 use mcrs_minecraft_save::RespawnData;
 use tracing::{debug, info};
 
-use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
+use mcrs_minecraft_engine_dimension::DimensionList;
 
 #[derive(Component)]
 #[component(storage = "SparseSet")]

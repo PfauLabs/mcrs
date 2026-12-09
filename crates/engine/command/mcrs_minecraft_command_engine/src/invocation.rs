@@ -1,5 +1,5 @@
 use crate::source_state::SourceState;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 
 #[derive(Clone, Debug)]
 pub struct Invocation {

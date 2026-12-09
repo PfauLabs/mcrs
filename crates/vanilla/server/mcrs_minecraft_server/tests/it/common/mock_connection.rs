@@ -4,10 +4,8 @@ use bevy_ecs::message::Messages;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_edge::{HostAnchorRef, OutboundQueue, QueuedPacket, SessionBundle};
+use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSession, PlayerSessionCounter, SessionPlacement,
-};
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::VarInt;
@@ -20,7 +18,7 @@ pub fn build_bridge_world() -> World {
     MessageRegistry::register_message::<OutboundPlayerPacket>(&mut world);
     world.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
-    world.init_resource::<mcrs_minecraft_engine_world::session::SessionAnchors>();
+    world.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
     world
 }
 

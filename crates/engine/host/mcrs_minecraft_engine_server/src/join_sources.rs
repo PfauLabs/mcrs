@@ -2,10 +2,10 @@ use bevy_ecs::system::Res;
 use bevy_ecs::system::SystemParam;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_shared::{
     GameProfile, PersistedRegistry, PersistedSnapshot, SavedSpawn, SpawnOverride,
 };
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_save::{RespawnData, player_dat_path, read_player_dat};
 

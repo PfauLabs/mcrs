@@ -10,6 +10,9 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_collision_query::Tables;
+use mcrs_minecraft_engine_dimension::{
+    CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
+};
 use mcrs_minecraft_engine_entity_motion::MotionHold;
 use mcrs_minecraft_engine_entity_motion::MotionKind;
 use mcrs_minecraft_engine_entity_motion::MotionState;
@@ -21,12 +24,8 @@ use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::PhysicsTables;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
-use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
 use mcrs_minecraft_engine_world::palette::ChunkBlocks;
 use mcrs_minecraft_engine_world::palette::SectionStates;
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
 use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;

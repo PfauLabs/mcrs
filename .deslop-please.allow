@@ -27,7 +27,6 @@ wide-directory crates/engine/player/mcrs_minecraft_engine_item/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_player/src/
 wide-directory crates/engine/player/mcrs_minecraft_inventory_server/src/
 wide-directory crates/engine/world/mcrs_minecraft_engine_columns/src/
-wide-directory crates/engine/world/mcrs_minecraft_engine_world/src/
 wide-directory crates/render/entity/mcrs_minecraft_entity_model/src/
 wide-directory crates/render/entity/mcrs_minecraft_entity_render/src/
 wide-directory crates/render/world/mcrs_minecraft_mesh/src/

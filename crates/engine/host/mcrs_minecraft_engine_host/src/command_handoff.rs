@@ -4,7 +4,7 @@ use bevy_math::DVec3;
 use mcrs_minecraft_command::CommandLevel;
 use mcrs_minecraft_core::{Look, LookAnchor};
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityId;
 
 #[derive(Clone, Debug, PartialEq)]

@@ -118,11 +118,11 @@ pub struct BlockPlaced {
 mod tests {
     use super::*;
     use crate::palette::air_section;
-    use crate::world::dimension::DimensionTypeConfig;
     use crate::world::storage::section::SectionIndex;
     use bevy_ecs::message::MessageRegistry;
     use bevy_ecs::system::SystemState;
     use bevy_ecs::world::World;
+    use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
     use mcrs_minecraft_volume::BlockVolume;
 
     type HaloParams<'w, 's> = (WorldViewMut<'w, 's>, MessageWriter<'w, BlockPlaced>);

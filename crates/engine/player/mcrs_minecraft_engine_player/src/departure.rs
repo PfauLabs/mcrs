@@ -3,7 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::{EntityRef, EntityWorldMut, World};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol::uuid::Uuid;

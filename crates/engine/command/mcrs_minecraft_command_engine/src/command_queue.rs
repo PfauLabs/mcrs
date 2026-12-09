@@ -1,6 +1,6 @@
 use bevy_ecs::prelude::{Commands, On, Query, ResMut};
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::VarInt;

@@ -6,7 +6,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::system::{Res, ResMut};
-use mcrs_minecraft_engine_world::world::channels::TO_DIM_CAPACITY;
+use mcrs_minecraft_engine_dimension::TO_DIM_CAPACITY;
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_engine_host::ToDim;

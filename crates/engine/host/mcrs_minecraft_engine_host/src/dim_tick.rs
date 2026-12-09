@@ -27,6 +27,7 @@ use mcrs_minecraft_engine_columns::{
     ColumnProduction, ColumnRequests, ColumnStoreInput, ColumnStoreLink, ColumnStoreOutput,
     GenerationWant, RemoteTicket,
 };
+use mcrs_minecraft_engine_dimension::{CellEntityIds, EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player::OrderedPlayer;
 use mcrs_minecraft_engine_player::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player::{PersistedSnapshotExt, PlayerSaveQueue};
@@ -36,8 +37,6 @@ use mcrs_minecraft_engine_shared::{
     RunningDimensions, ServerEdit, TileEvents, Whitelist,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
-use mcrs_minecraft_engine_world::entity_ids::{CellEntityIds, EntityIdRange};
-use mcrs_minecraft_engine_world::game_rules::GameRules;
 
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TickDimensions;
@@ -387,7 +386,7 @@ mod tests {
     fn a_departing_player_waits_for_the_running_write_of_its_file() {
         use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Transform};
         use mcrs_minecraft_engine_player::{persistence_test_app, temp_world_dir, test_profile};
-        use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
+        use mcrs_minecraft_engine_session::{Owner, PlayerSession};
         use mcrs_minecraft_entity_key::EntityUuid;
         use std::sync::Arc;
         use std::sync::atomic::{AtomicBool, Ordering};

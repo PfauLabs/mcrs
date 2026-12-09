@@ -12,10 +12,10 @@ sources:
   - crates/data/entity/mcrs_minecraft_game_mode/src/player_game_mode.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/game_profile.rs
   - crates/engine/entity/mcrs_minecraft_engine_entity/src/player.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/session/sessions.rs
+  - crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/host_app/mod.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/network_id.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/entity_ids.rs
+  - crates/engine/world/mcrs_minecraft_engine_dimension/src/entity_ids.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/mob/entity_ids.rs
   - crates/engine/core/mcrs_minecraft_engine_shared/src/persisted_registry.rs
   - crates/data/entity/mcrs_minecraft_entity_attribute/src/attribute_instances.rs
@@ -106,7 +106,7 @@ The game mode is in the crate `mcrs_minecraft_game_mode`, so a server and a clie
 
 The flight state and the operator level are in the engine:
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_world::session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
+<Example file="crates/engine/core/mcrs_minecraft_engine_shared/src/ability.rs" from={"use mcrs_minecraft_engine_session::PlayerSession;\n\n#[derive("} to="pub struct PlayerFlying" title="PlayerFlying" />
 
 `PlayerOpLevel` in the same file holds the operator level, which goes from 0 for a player who is not an operator up to 4. The test harness reads a game mode like this:
 
@@ -122,7 +122,7 @@ You cannot use one of these ids in place of another.
 | `PlayerSession` | component `Owner` of the player in a dimension world; also on the host | the name of one connection. The host never hands out a value twice, and a change of dimension keeps it |
 | `Entity` | the entity of the player inside one dimension world | a Bevy id that exists in one world only. The host also has an anchor entity for the same player, and it is a different entity |
 
-<Example file="crates/engine/world/mcrs_minecraft_engine_world/src/session/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_session/src/sessions.rs" from={"#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]\npub struct PlayerSession"} title="PlayerSession" />
 
 Use the session to address a player across worlds and to send packets. Use the UUID for anything that must survive a reconnect.
 

@@ -1,5 +1,5 @@
 use bevy_ecs::message::Message;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_voxel::ColumnPos;
 
 use crate::bus::PacketPayload;

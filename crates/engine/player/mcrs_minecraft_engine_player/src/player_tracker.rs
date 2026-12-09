@@ -12,7 +12,7 @@ pub struct PlayerTrackerPlugin;
 
 impl Plugin for PlayerTrackerPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<mcrs_minecraft_engine_world::session::DimPlayerIndex>();
+        app.init_resource::<mcrs_minecraft_engine_session::DimPlayerIndex>();
         app.init_resource::<TileEvents>();
         app.init_resource::<PendingPlayerSwings>();
         app.add_message::<PlayerSignal>();

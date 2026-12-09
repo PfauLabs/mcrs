@@ -2,9 +2,9 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
-use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
-use mcrs_minecraft_engine_world::world::sub_app::{
-    DimDespawnQueue, DimSpawnEnqueue, DimSpawnQueue, DimSpawnRequest, DimensionPlugins,
+use mcrs_minecraft_engine_dimension::{
+    DimDespawnQueue, DimSpawnEnqueue, DimSpawnQueue, DimSpawnRequest, DimensionList,
+    DimensionPlugins,
 };
 use tracing::{debug, info, warn};
 

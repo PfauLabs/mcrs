@@ -3,8 +3,8 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::Changed;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_item::Selected;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, to};
-use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 

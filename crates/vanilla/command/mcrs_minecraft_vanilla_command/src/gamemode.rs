@@ -7,7 +7,7 @@ use mcrs_minecraft_command_argument_vanilla::EntityArgument;
 use mcrs_minecraft_command_engine::{
     Call, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback, Worlds,
 };
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};

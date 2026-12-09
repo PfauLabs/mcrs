@@ -6,7 +6,7 @@ use mcrs_minecraft_command_argument::{ResourceOrTag, ResourceOrTagArgument};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, Feedback,
 };
-use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
 use mcrs_minecraft_keys::POINT_OF_INTEREST_TYPE;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text};

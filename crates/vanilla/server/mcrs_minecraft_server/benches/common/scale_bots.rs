@@ -12,10 +12,10 @@ use bevy_ecs::prelude::World;
 use bevy_ecs::system::{IntoSystem, System};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_edge::{HostAnchorRef, OutboundQueue, SessionBundle, bridge_outbound};
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::session::{
+use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, Session, SessionPlacement,
 };
+use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_protocol_game::block::BlockStateNumber;
 
@@ -69,7 +69,7 @@ pub fn run_profile_ticks(
     world.init_resource::<PlayerSessionCounter>();
     world.init_resource::<BridgeTelemetry>();
     world.init_resource::<mcrs_minecraft_engine_edge::PendingConnections>();
-    world.init_resource::<mcrs_minecraft_engine_world::session::SessionAnchors>();
+    world.init_resource::<mcrs_minecraft_engine_session::SessionAnchors>();
 
     let dim_entities: Vec<Entity> = (0..dims.max(1)).map(|_| world.spawn_empty().id()).collect();
 

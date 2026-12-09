@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_edge::{OutboundQueue, QueuedPacket, bridge_outbound};
 use mcrs_minecraft_engine_shared::PacketTarget;
 use smallvec::SmallVec;
 
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mock_connection::{
     build_bridge_world, build_bridge_world_with_sessions, drain_queue, marker_seq, register_player,
     register_session, run_system, spawn_connection, write_packet, write_packet_broadcast,

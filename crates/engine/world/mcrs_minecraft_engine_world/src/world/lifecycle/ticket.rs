@@ -1,6 +1,5 @@
 use std::collections::VecDeque;
 
-use crate::world::dimension::InDimension;
 use crate::world::lifecycle::column_loading::ColumnLoading;
 use crate::world::lifecycle::pending_spawn::PendingSpawn;
 use crate::world::lifecycle::simulation::{
@@ -14,6 +13,7 @@ use crate::world::storage::section::{SectionBundle, SectionIndex};
 use crate::world::storage::section_stage::{SectionStage, SectionStageChanged, SectionStages};
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::SectionPos;

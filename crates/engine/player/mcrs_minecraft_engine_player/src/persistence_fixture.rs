@@ -1,7 +1,7 @@
 use bevy_app::App;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_engine_dimension::WorldSave;
 use mcrs_minecraft_engine_shared::{GameProfile, PersistScope, PersistedAppExt};
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use serde::{Deserialize, Serialize};
 

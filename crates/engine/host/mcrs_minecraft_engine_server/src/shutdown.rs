@@ -134,7 +134,7 @@ pub(crate) fn shutdown_system(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_engine_world::session::PlayerSession;
+    use mcrs_minecraft_engine_session::PlayerSession;
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     #[test]
@@ -152,9 +152,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let mut app = App::new();
         app.add_plugins(ShutdownPlugin);
-        app.insert_resource(mcrs_minecraft_engine_world::world::world_save::WorldSave(
-            dir.clone(),
-        ));
+        app.insert_resource(mcrs_minecraft_engine_dimension::WorldSave(dir.clone()));
         app.world_mut().write_message(ShutdownRequest);
         app.update();
         assert_eq!(app.should_exit(), Some(AppExit::Success));
@@ -202,9 +200,7 @@ mod tests {
         }
         let mut app = App::new();
         app.add_plugins(ShutdownPlugin);
-        app.insert_resource(mcrs_minecraft_engine_world::world::world_save::WorldSave(
-            dir.clone(),
-        ));
+        app.insert_resource(mcrs_minecraft_engine_dimension::WorldSave(dir.clone()));
         app.world_mut().write_message(ShutdownRequest);
         for _ in 0..200 {
             app.update();

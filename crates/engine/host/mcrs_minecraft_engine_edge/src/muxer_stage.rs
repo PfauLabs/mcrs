@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_engine_link::{Stage, Step};
 use mcrs_engine_muxer::{MuxerInput, Muxers};
 use mcrs_engine_tile_delta::ViewerBytes;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_replication::EntityCodec;
 use rustc_hash::FxHashSet;
 
@@ -127,7 +127,7 @@ mod tests {
     use mcrs_engine_tile_delta::{
         EntityEvent, SubjectEvent, TileDelta, TileDeltas, ViewerId, WorldId,
     };
-    use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
+    use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_entity_key::{EntityId, TileKey};
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_protocol::uuid::Uuid;

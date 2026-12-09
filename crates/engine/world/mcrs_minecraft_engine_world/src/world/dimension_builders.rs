@@ -5,7 +5,7 @@ use bevy_ecs::world::World;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
-use crate::world::dimension::DimensionTypeConfig;
+use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 
 pub struct DimensionBuild<'a> {
     pub dimension: &'a ResourceKeyBuf<Dimension>,

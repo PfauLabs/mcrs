@@ -1,7 +1,7 @@
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::prelude::{Changed, Local, Query};
+use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget, to_target};
-use mcrs_minecraft_engine_world::session::{PlayerSession, Session, SessionPlacement};
 use mcrs_minecraft_protocol_game::clientbound::ClientboundTabList;
 use mcrs_minecraft_text::{RawText, Text};
 use smallvec::SmallVec;

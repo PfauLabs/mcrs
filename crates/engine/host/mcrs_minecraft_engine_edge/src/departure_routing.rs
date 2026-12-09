@@ -9,11 +9,9 @@ use mcrs_minecraft_engine_player::abilities;
 use mcrs_minecraft_engine_player::enter_level_packets;
 use mcrs_minecraft_engine_player::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player::{KeptPlayerData, respawn_packet};
+use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_engine_shared::PacketPayload;
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSession, SessionAnchors, SessionPlacement,
-};
 
 fn placed_anchor(host: &World, session: PlayerSession, source: Entity) -> Option<Entity> {
     host.get_resource::<SessionAnchors>()

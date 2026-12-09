@@ -11,8 +11,8 @@ use mcrs_minecraft_engine_item::{ItemCommandsExt, ItemPlugin, Selected, Slots, S
 use mcrs_minecraft_engine_player::PlayerFileState;
 use mcrs_minecraft_engine_player::{LoadedClientPlugin, UnloadedClient};
 use mcrs_minecraft_engine_player::{PlayerSwing, PlayerSwingPlugin};
+use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_tick::BirthClock;
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_item_component::{AttackAnimation, Count, Kind, SwingAnimation, SwingKind};
 use mcrs_minecraft_item_stack::ItemStack;

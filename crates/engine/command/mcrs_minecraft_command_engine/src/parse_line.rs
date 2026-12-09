@@ -6,7 +6,7 @@ use crate::source_state::{PlayerLevels, SourceState, player_source};
 use crate::system_message::system_message;
 use bevy_ecs::prelude::{InMut, Local, ResMut};
 use mcrs_command::{Chain, ParseScratch};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 
 pub(crate) enum ParseSource {
     Player,

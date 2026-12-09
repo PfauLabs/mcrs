@@ -5,7 +5,7 @@ use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::query::With;
 use bevy_ecs::system::{Query, Res};
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
+use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dim::DimSubAppHandle;

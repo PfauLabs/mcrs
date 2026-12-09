@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 
 pub fn player_network_id(session: PlayerSession) -> i32 {
     let low = session.0 as u32;

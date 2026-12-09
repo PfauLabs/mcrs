@@ -5,10 +5,9 @@ use bevy_ecs::prelude::With;
 use bevy_ecs::world::{EntityRef, World};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
-use mcrs_minecraft_engine_world::entity::player::chunk_view::SentChunkView;
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
-use mcrs_minecraft_engine_world::world::dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_session::{Owner, PlayerSession, SentChunkView};
 use mcrs_minecraft_replication::PlayerData;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 

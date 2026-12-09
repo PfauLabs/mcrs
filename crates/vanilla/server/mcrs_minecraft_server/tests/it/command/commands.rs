@@ -12,10 +12,10 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_core::LookAnchor;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_lang::Language;
@@ -154,8 +154,8 @@ pub(crate) fn load_stone_column(server: &mut PlayServer) {
 }
 
 pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
+    use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
     use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
-    use mcrs_minecraft_engine_world::world::dimension::{Dimension, DimensionTypeConfig};
     use mcrs_minecraft_engine_world::world::storage::column::{
         ColumnIndex, ColumnPos, ColumnSections, ColumnSlot,
     };

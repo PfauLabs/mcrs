@@ -6,7 +6,7 @@ use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::system::{Local, Populated, Query, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSnapshot};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAttributes;

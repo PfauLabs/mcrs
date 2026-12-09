@@ -5,7 +5,7 @@ use bevy_ecs::query::{Changed, Or};
 use bevy_ecs::system::{Populated, ResMut};
 use mcrs_engine_tile_delta::EntityEvent;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_world::session::Owner;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetEntityData;

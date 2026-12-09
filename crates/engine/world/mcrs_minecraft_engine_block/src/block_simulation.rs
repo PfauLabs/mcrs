@@ -13,11 +13,11 @@ use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_dimension::{Dimension, GameRules, WorldSeed};
 use mcrs_minecraft_engine_tick::{GamePause, TickPace, TickSet};
 use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
 use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
 use mcrs_minecraft_engine_world::voxel_update::{self, CellBlockWrite, VoxelUpdateSet};
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
 use mcrs_minecraft_engine_world::world::storage::entity_ticking::EntityTicking;
 use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
@@ -55,9 +55,7 @@ use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_world::block_drops::{
     BlockBroken, BlockDrops, DroppingBlock, ItemDropped,
 };
-use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_engine_world::world::storage::view::WorldView;
-use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_region_disk::column_ticks::{ColumnTicks, StoredTick};
 

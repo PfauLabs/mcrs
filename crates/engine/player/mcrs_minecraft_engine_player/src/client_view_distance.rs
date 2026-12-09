@@ -1,6 +1,6 @@
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{On, Query};
-use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
+use mcrs_minecraft_engine_session::PlayerViewDistance;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundClientInformation;
 

@@ -5,8 +5,8 @@ use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
 };
+use mcrs_minecraft_engine_dimension::GameRules;
 use mcrs_minecraft_engine_shared::ServerEdit;
-use mcrs_minecraft_engine_world::game_rules::GameRules;
 use mcrs_minecraft_game_rule::{GameRuleDefinition, GameRuleValueType};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};

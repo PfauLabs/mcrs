@@ -7,6 +7,7 @@ use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::common_conditions::resource_exists;
 use mcrs_minecraft_engine_damage::Damaged;
+use mcrs_minecraft_engine_dimension::CellEntityIds;
 use mcrs_minecraft_engine_entity_motion::MotionRelease;
 use mcrs_minecraft_engine_mob_attributes::AttributeChanged;
 use mcrs_minecraft_engine_physics::MobChanges;
@@ -14,7 +15,6 @@ use mcrs_minecraft_engine_physics::MobPublish;
 use mcrs_minecraft_engine_player::OwnAttributesSet;
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
 
 use crate::assign_ids::Assigned;
 use crate::assign_ids::assign_ids;

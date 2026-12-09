@@ -3,7 +3,7 @@ use bevy_ecs::prelude::{Component, Entity, Message, MessageWriter, Query};
 use bevy_ecs::system::SystemParam;
 use mcrs_voxel::SectionPos;
 
-use crate::world::dimension::InDimension;
+use mcrs_minecraft_engine_dimension::InDimension;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SectionStage {

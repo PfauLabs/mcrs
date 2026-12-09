@@ -18,7 +18,6 @@ mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
@@ -28,6 +27,8 @@ mcrs_minecraft_text.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_nbt.workspace = true

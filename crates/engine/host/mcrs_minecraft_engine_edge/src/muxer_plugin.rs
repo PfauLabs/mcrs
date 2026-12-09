@@ -4,9 +4,7 @@ use bevy_ecs::query::{Changed, With};
 use bevy_ecs::schedule::common_conditions::{any_component_removed, any_match_filter};
 use bevy_ecs::schedule::{IntoScheduleConfigs, Schedule, SingleThreadedExecutor, SystemCondition};
 use mcrs_minecraft_engine_host::announce_tick_state;
-use mcrs_minecraft_engine_world::session::{
-    PlayerSessionCounter, SessionAnchors, SessionPlacement,
-};
+use mcrs_minecraft_engine_session::{PlayerSessionCounter, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_network::metrics::{BridgeTelemetry, PacketDispatcher};
 

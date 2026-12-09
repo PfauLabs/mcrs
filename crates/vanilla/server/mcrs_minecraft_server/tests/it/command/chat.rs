@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol_game::text::{IntoText, Text, TextContent};
 use crate::host_app::{self, PlayServer};
 use bevy_ecs::prelude::{Commands, Entity, On, Resource};
 use mcrs_minecraft_chat_server::{ChatPlugin, PlayerChatEvent};
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 
 pub fn line(message: &str) -> ServerboundChat<'_> {
     ServerboundChat {

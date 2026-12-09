@@ -3,11 +3,10 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_world::entity::player::chunk_view::SentChunkView;
+use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession, SentChunkView};
 use mcrs_minecraft_engine_world::owned_columns::OwnedColumns;
-use mcrs_minecraft_engine_world::session::{DimPlayerIndex, Owner, PlayerSession};
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::{
     HeldSimulationArea, SimulationTicket,
 };
@@ -175,8 +174,8 @@ fn release_remote(world: &mut World, session: PlayerSession) {
 mod tests {
     use super::*;
     use bevy_app::App;
+    use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_entity::Player;
-    use mcrs_minecraft_engine_world::world::dimension::Dimension;
     use mcrs_minecraft_entity_key::EntityUuid;
     use mcrs_minecraft_game_mode::PlayerGameMode;
     use mcrs_minecraft_protocol::uuid::Uuid;

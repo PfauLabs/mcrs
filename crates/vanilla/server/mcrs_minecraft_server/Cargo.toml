@@ -38,7 +38,6 @@ mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_player_vitals.workspace = true
 mcrs_minecraft_engine_server.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
@@ -89,6 +88,9 @@ smallvec.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 bevy_ecs = { workspace = true, features = ["multi_threaded"] }

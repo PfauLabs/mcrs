@@ -514,7 +514,7 @@ mod tests {
     use bevy_ecs::entity::Entity;
     use core::num::NonZeroU32;
     use mcrs_engine_cell::CellIndex;
-    use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
+    use mcrs_minecraft_engine_session::ChunkTrackingView;
     use mcrs_minecraft_engine_world::owned_columns::region_partition;
 
     use crate::column_production::ColumnProduction;

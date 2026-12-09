@@ -16,7 +16,6 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_light_engine = { workspace = true, features = ["bevy"] }
 bevy_app.workspace = true
 bevy_ecs.workspace = true
@@ -27,5 +26,7 @@ rustc-hash.workspace = true
 rayon.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 
 [dev-dependencies]

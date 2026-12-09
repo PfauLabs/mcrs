@@ -23,7 +23,6 @@ mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_entity_key.workspace = true
@@ -33,6 +32,8 @@ rustc-hash.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_motion_state.workspace = true
@@ -44,3 +45,4 @@ mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_voxel.workspace = true
+mcrs_minecraft_engine_world.workspace = true

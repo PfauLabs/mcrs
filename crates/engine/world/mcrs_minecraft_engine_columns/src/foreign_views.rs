@@ -1,8 +1,7 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession};
 
 use mcrs_minecraft_engine_shared::PlayerView;
 

@@ -3,9 +3,9 @@ use bevy_ecs::prelude::{Commands, Component, Entity, Query, Without};
 use bevy_ecs::system::Populated;
 use mcrs_voxel::{BlockPos, SectionPos};
 
-use crate::world::dimension::InDimension;
 use crate::world::storage::section::SectionIndex;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_engine_dimension::InDimension;
 
 #[derive(Component, Clone, Copy, Debug)]
 #[relationship(relationship_target = SectionBlockEntities)]
@@ -58,9 +58,9 @@ pub fn reconcile_block_entities(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::dimension::DimensionTypeConfig;
     use crate::world::storage::section::SectionIndex;
     use bevy_app::{App, FixedUpdate};
+    use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 
     fn app_with_section() -> (App, Entity, Entity) {
         let mut app = App::new();

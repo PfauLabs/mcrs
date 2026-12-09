@@ -9,13 +9,13 @@ use mcrs_minecraft_command_argument_vanilla::{ArgumentError, BlockLookup, Vanill
 use mcrs_minecraft_command_engine::{CommandContext, CommandSet, CommandTargets};
 use mcrs_minecraft_command_registry::RegistryLookup;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_dimension::DimensionTypeId;
 use mcrs_minecraft_engine_entity_motion::MotionId;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_host::SourceMob;
 use mcrs_minecraft_engine_physics::Mob;
 use mcrs_minecraft_engine_physics::MobIndex;
 use mcrs_minecraft_engine_shared::BanList;
-use mcrs_minecraft_engine_world::world::dimension::DimensionTypeId;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::TileKey;
 use mcrs_minecraft_registries::CurrentRegistries;

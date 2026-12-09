@@ -4,7 +4,7 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, ClientboundTickingStep};
 
-use mcrs_minecraft_engine_world::game_rules::GameRules;
+use mcrs_minecraft_engine_dimension::GameRules;
 
 use crate::bus::PacketPayload;
 

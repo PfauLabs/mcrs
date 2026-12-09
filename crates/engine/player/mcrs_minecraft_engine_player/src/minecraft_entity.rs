@@ -1,7 +1,7 @@
 use bevy_ecs::bundle::Bundle;
 use bevy_ecs::component::Component;
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
 use mcrs_minecraft_entity_key::EntityUuid;
 
 #[derive(Bundle)]

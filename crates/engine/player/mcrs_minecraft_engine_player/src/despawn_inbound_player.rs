@@ -5,10 +5,10 @@ use bevy_ecs::prelude::{Commands, Query, Res, ResMut, With};
 use bevy_ecs::schedule::SystemSet;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_session::DimPlayerIndex;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, OutboundPlayerReleased, Replicated, TileEvents,
 };
-use mcrs_minecraft_engine_world::session::DimPlayerIndex;
 
 #[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum InboundPlayerDespawnSet {

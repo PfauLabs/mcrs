@@ -1,7 +1,6 @@
 use bevy_ecs::message::Message;
 use bevy_math::DVec3;
-use mcrs_minecraft_engine_world::entity::player::chunk_view::ChunkTrackingView;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession};
 
 #[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlayerView {

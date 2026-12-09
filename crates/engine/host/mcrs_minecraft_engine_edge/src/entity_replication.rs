@@ -4,7 +4,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_engine_link::Link;
 use mcrs_engine_muxer::{MuxerInput, View};
 use mcrs_engine_tile_delta::{EntityEvent, SubjectEvent, TileDeltas, ViewerId, WorldId};
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_entity_key::{EntityId, TILE_WIDTH, TileKey};
 use mcrs_minecraft_replication::{Backlog, EntityCodec, PlayerData, PlayerInput, ReplicationData};
 

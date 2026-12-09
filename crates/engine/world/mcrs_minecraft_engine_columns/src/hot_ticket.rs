@@ -7,9 +7,8 @@ use bevy_ecs::prelude::{
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
+use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance};
 use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
-use mcrs_minecraft_engine_world::session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
 use mcrs_minecraft_engine_world::world::lifecycle::simulation::{
     HeldSimulationArea, SimulationArea, SimulationDistance,

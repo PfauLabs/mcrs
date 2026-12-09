@@ -1,10 +1,10 @@
 pub use mcrs_voxel::SectionPos;
 
 use crate::palette::ChunkBlocks;
-use crate::world::dimension::InDimension;
 use crate::world::storage::random_ticks::RandomTickIndex;
 use crate::world::storage::section_stage::SectionStage;
 use bevy_ecs::prelude::{Bundle, Component, Entity};
+use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_simulation::TickingSectionMut;
 use mcrs_minecraft_volume::{PalettedSection, PalettedSectionMut};
 use rustc_hash::FxHashMap;

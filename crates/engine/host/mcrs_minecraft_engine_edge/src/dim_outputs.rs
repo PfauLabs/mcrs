@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_world::session::{SessionAnchors, SessionPlacement};
+use mcrs_minecraft_engine_session::{SessionAnchors, SessionPlacement};
 
 use crate::column_views::DimColumns;
 use crate::departure_routing;

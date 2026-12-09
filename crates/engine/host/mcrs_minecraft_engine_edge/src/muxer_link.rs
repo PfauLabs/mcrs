@@ -5,9 +5,7 @@ use bevy_ecs::world::{FromWorld, Mut, World};
 use bevy_tasks::block_on;
 use mcrs_engine_link::{Link, Placement};
 use mcrs_engine_tile_delta::{EntityEvent, TileDeltas, ViewerBytes};
-use mcrs_minecraft_engine_world::session::{
-    PlayerSession, Session, SessionAnchors, SessionPlacement,
-};
+use mcrs_minecraft_engine_session::{PlayerSession, Session, SessionAnchors, SessionPlacement};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChunkBatchReceived;
 use mcrs_minecraft_replication::{Backlog, PlayerData, ReplicationData};

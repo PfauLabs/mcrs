@@ -2,7 +2,7 @@ use rustc_hash::FxHashMap;
 
 use bevy_tasks::{AsyncComputeTaskPool, Task, TaskPool};
 use mcrs_engine_link::{InFlight, Stage, Step, TaskOutcome};
-use mcrs_minecraft_engine_world::aoi::min_column_distance;
+use mcrs_minecraft_engine_session::min_column_distance;
 use mcrs_minecraft_light_engine::epoch::{LightUpdate, PublishedLight, SectionLight};
 use mcrs_minecraft_light_engine::field_area::FieldArea;
 use mcrs_minecraft_light_engine::level::SECTION_WIDTH;

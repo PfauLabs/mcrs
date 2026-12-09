@@ -41,8 +41,8 @@ mod tests {
     use crate::ServerNetworkPlugin;
     use crate::login::LoginPlugin;
     use bevy_app::App;
+    use mcrs_minecraft_engine_session::PlayerSessionCounter;
     use mcrs_minecraft_engine_shared::PlayerOpLevel;
-    use mcrs_minecraft_engine_world::session::PlayerSessionCounter;
     use mcrs_minecraft_network::RawConnection;
     use mcrs_minecraft_network::event::Received;
     use mcrs_minecraft_network::{ConnectionState, client::offline_player_uuid};

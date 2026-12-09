@@ -11,10 +11,8 @@ use bytes::BytesMut;
 use mcrs_minecraft_engine_edge::{
     DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
 };
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerPacket};
-use mcrs_minecraft_engine_world::session::{
-    Place, PlayerSessionCounter, Session, SessionPlacement,
-};
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::event::{Received, run_event_loop};
 use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};

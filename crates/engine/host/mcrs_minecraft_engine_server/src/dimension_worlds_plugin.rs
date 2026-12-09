@@ -4,6 +4,7 @@ use crate::engine_plugin::EnginePlugin;
 use bevy_app::{App, AppExit, Plugin, PreStartup};
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_columns::HeightmapPredicatesPlugin;
+use mcrs_minecraft_engine_dimension::{WorldSave, WorldSeed};
 use mcrs_minecraft_engine_host::{
     ChunkRecordCompression, RecordCompression, SynchronousChunkWrites, SynchronousWrites,
 };
@@ -11,8 +12,6 @@ use mcrs_minecraft_engine_shared::{
     DefaultGameMode, DefaultOpLevel, OpList, PlayerOpLevel, SpawnOverride,
 };
 use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
-use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_registries::dimension::Dimensions;
 use mcrs_minecraft_protocol::uuid::Uuid;

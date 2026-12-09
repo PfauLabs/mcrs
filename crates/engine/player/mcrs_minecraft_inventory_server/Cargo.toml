@@ -24,7 +24,6 @@ mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_game_registries.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_click.workspace = true
 mcrs_minecraft_inventory_client_view.workspace = true
@@ -40,3 +39,4 @@ mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_wire.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_engine_session.workspace = true

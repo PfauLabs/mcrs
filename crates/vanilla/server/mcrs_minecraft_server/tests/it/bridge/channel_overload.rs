@@ -5,14 +5,14 @@ use bevy_ecs::message::MessageRegistry;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use bytes::Bytes;
+use mcrs_minecraft_engine_dimension::{MAX_HELD_SERVERBOUND, TO_DIM_CAPACITY};
 use mcrs_minecraft_engine_edge::{
     DimInputs, HostAnchorRef, SessionBundle, bridge_inbound_to_channel, forward_pending_inbound,
 };
-use mcrs_minecraft_engine_shared::InboundPlayerPacket;
-use mcrs_minecraft_engine_world::session::{
+use mcrs_minecraft_engine_session::{
     Place, PlayerSession, PlayerSessionCounter, SessionAnchors, SessionPlacement,
 };
-use mcrs_minecraft_engine_world::world::channels::{MAX_HELD_SERVERBOUND, TO_DIM_CAPACITY};
+use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_network::{Instant, ServerSideConnection};
 
 fn build_world() -> World {

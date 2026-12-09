@@ -10,7 +10,7 @@ use crate::worlds::Worlds;
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::BuildError;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use std::marker::PhantomData;
 
 #[derive(Debug, thiserror::Error)]

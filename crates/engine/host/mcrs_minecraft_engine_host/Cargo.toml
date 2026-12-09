@@ -38,7 +38,6 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment_key.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_block.workspace = true
@@ -57,6 +56,9 @@ mcrs_minecraft_game_rule_key.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_engine_shared = { workspace = true, features = ["test-support"] }

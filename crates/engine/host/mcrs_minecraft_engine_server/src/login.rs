@@ -28,10 +28,10 @@ use crate::session_state::{
 };
 
 use mcrs_minecraft_engine_edge::{Departing, HostAnchorRef, SessionBundle};
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter};
 use mcrs_minecraft_engine_shared::{
     BanEntry, BanList, EnforceBans, EnforceWhitelist, GameProfile, OpList, Whitelist,
 };
-use mcrs_minecraft_engine_world::session::{Place, PlayerSessionCounter};
 
 #[derive(Resource, Clone, Copy, Debug)]
 pub struct ChatSessionId(pub uuid::Uuid);

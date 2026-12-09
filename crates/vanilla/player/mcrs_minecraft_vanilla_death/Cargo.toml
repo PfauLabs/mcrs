@@ -23,7 +23,6 @@ mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_engine_player_vitals.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
@@ -38,3 +37,5 @@ mcrs_minecraft_vanilla_item_entity.workspace = true
 mcrs_minecraft_enchantment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true

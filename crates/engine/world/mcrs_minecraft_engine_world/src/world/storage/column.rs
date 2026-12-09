@@ -1,4 +1,3 @@
-use crate::world::dimension::{DimensionTypeConfig, InDimension};
 use crate::world::storage::chunk_spawn_set::ChunkSpawnSet;
 use crate::world::storage::section_stage::{SectionStage, SectionStageChanged};
 use bevy_app::{App, FixedUpdate, Plugin};
@@ -7,6 +6,7 @@ use bevy_ecs::prelude::{
     Bundle, Commands, Component, Entity, IntoScheduleConfigs, MessageReader, Query, SystemSet,
 };
 use bevy_ecs::schedule::common_conditions::on_message;
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::SectionPos;
 use rustc_hash::FxHashMap;

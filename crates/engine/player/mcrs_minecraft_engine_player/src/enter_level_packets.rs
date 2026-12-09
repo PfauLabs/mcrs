@@ -1,9 +1,9 @@
 use crate::op_level::op_level_packet;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     OutboundPlayerPacket, PacketPayload, PlayerOpLevel, ticking_state, ticking_step, to,
 };
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_protocol_game::GameEventKind;
 use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundGameEvent, ClientboundPlayerAbilities, ClientboundPlayerPosition,

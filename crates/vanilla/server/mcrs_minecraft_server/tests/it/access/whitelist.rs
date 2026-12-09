@@ -3,9 +3,9 @@ use std::path::PathBuf;
 
 use bevy_ecs::entity::Entity;
 use mcrs_minecraft_command_engine::{CommandLimits, CommandPlugin};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::WhitelistHostPlugin;
 use mcrs_minecraft_engine_shared::{Whitelist, WhitelistEntry};
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;

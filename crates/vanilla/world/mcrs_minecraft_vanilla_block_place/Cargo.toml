@@ -22,7 +22,6 @@ mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_item.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_player.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
@@ -38,6 +37,9 @@ mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 
 [dev-dependencies]
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }

@@ -1,10 +1,10 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{
     OutboundPlayerPacket, PacketPayload, PlayerFlying, PlayerOpLevel, to,
 };
-use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::GameEventKind;
@@ -120,7 +120,7 @@ pub(crate) fn send_game_mode(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_engine_world::session::PlayerSession;
+    use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]
     fn pld_dev_009_the_game_mode_request_of_a_dead_operator_changes_nothing() {

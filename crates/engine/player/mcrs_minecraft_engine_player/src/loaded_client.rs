@@ -8,8 +8,8 @@ use bevy_ecs::schedule::{IntoScheduleConfigs, SystemSet};
 use bevy_ecs::system::{Commands, Query};
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::Player;
+use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::session::Owner;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerLoaded;
 
@@ -82,7 +82,7 @@ mod tests {
     use super::*;
     use bevy_time::{TimePlugin, TimeUpdateStrategy};
     use bytes::Bytes;
-    use mcrs_minecraft_engine_world::session::PlayerSession;
+    use mcrs_minecraft_engine_session::PlayerSession;
 
     #[test]
     fn loaded_client_loads_on_packet_or_60_tick_fallback_and_rejects_malformed_packet() {

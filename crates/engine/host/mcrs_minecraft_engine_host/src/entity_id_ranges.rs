@@ -4,7 +4,7 @@ use std::mem;
 use bevy_ecs::resource::Resource;
 use mcrs_engine_cell::CellId;
 
-use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
+use mcrs_minecraft_engine_dimension::EntityIdRange;
 
 #[derive(Resource, Debug)]
 pub struct EntityIdRanges {
@@ -49,7 +49,7 @@ mod tests {
     use mcrs_minecraft_entity_key::EntityId;
 
     use super::*;
-    use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
+    use mcrs_minecraft_engine_dimension::CellEntityIds;
 
     #[test]
     fn first_granted_id_is_not_zero() {

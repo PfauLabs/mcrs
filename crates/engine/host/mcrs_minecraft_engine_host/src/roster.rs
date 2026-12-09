@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::resource::Resource;
 use mcrs_engine_cell::CellId;
-use mcrs_minecraft_engine_world::session::PlayerSession;
+use mcrs_minecraft_engine_session::PlayerSession;
 
 use crate::player_roster::RosterRow;
 

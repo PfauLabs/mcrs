@@ -6,6 +6,7 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::ResMut;
 use bevy_time::TimeUpdateStrategy;
 use mcrs_minecraft_command_engine::CommandPlugin;
+use mcrs_minecraft_engine_dimension::Dimension;
 use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_host::{
     AutosaveCadence, AutosavePlugin, GamePauseHostPlugin, ServerStateHostPlugin, ToDim,
@@ -14,7 +15,6 @@ use mcrs_minecraft_engine_host::{
 use mcrs_minecraft_engine_item::Dropped;
 use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, InboundPlayerDespawn, PacketPayload};
 use mcrs_minecraft_engine_tick::{GamePause, PauseRequest, PauseWish};
-use mcrs_minecraft_engine_world::world::dimension::Dimension;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_item_table::{DefinitionFile, ItemTable, bake};
 use mcrs_minecraft_protocol::Bounded;

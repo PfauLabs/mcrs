@@ -6,17 +6,15 @@ use bevy_state::app::{AppExtStates, StatesPlugin};
 use bevy_state::prelude::NextState;
 use bevy_time::{Fixed, Time, TimePlugin};
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_engine_dimension::{DimDespawnQueue, DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_edge::SessionBundle;
 use mcrs_minecraft_engine_host::DimSubAppHandle;
 use mcrs_minecraft_engine_server::drain_dim_spawn_queue;
 use mcrs_minecraft_engine_server::take_dim_outputs;
+use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, InboundPlayerPacket, InboundPlayerSpawn, OutboundPlayerAttached,
     OutboundPlayerPacket, PacketPayload, PacketTarget,
-};
-use mcrs_minecraft_engine_world::session::{Place, PlayerSessionCounter, SessionPlacement};
-use mcrs_minecraft_engine_world::world::sub_app::{
-    DimDespawnQueue, DimSpawnQueue, DimSpawnRequest,
 };
 use mcrs_minecraft_protocol::uuid::Uuid;
 

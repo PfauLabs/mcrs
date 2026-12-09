@@ -12,11 +12,11 @@ use mcrs_minecraft_engine_server::login::{LoginPlugin, ProxyForwarding, Singlepl
 use mcrs_minecraft_engine_server::{
     ForwardingSecret, ServerProfile, ShutdownPlugin, ShutdownRequest,
 };
+use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     BanEntry, BanList, EditBans, EditWhitelist, GameProfile, InboundPlayerDespawn, OpList,
     OpListEntry, OutboundPlayerAttached, Whitelist, WhitelistEntry,
 };
-use mcrs_minecraft_engine_world::session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::event::run_event_loop;
 use mcrs_minecraft_network::metrics::PacketDispatcher;
@@ -55,7 +55,7 @@ fn server(host: Option<SingleplayerProfile>) -> App {
     app.add_plugins(WhitelistHostPlugin);
     app.add_plugins(BanListHostPlugin);
     app.init_resource::<mcrs_minecraft_network::metrics::BridgeTelemetry>();
-    app.init_resource::<mcrs_minecraft_engine_world::session::PlayerSessionCounter>();
+    app.init_resource::<mcrs_minecraft_engine_session::PlayerSessionCounter>();
     app.add_message::<InboundPlayerDespawn>();
     app.add_message::<OutboundPlayerAttached>();
     app.init_resource::<DimInputs>();

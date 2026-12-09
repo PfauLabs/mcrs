@@ -4,7 +4,7 @@ use bevy_ecs::prelude::{
     Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
-use mcrs_minecraft_engine_world::world::dimension::{Dimension, InDimension};
+use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_world::world::storage::block_entity::spawn_block_entities;
 use mcrs_minecraft_engine_world::world::storage::column::ColumnIndex;
 use mcrs_minecraft_engine_world::world::storage::entity_ticking::EntityTicking;
@@ -403,8 +403,8 @@ pub(crate) mod tests {
     fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
         use crate::column_snapshot::ColumnSnapshots;
         use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
+        use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
         use mcrs_minecraft_engine_world::palette::{BiomePalette, ChunkBlocks, SectionStates};
-        use mcrs_minecraft_engine_world::world::dimension::DimensionTypeConfig;
         use mcrs_minecraft_engine_world::world::storage::column::reconcile_columns;
         use mcrs_voxel::BlockStateId;
 

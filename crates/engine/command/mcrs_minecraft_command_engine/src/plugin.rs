@@ -15,11 +15,11 @@ use bevy_app::{App, FixedPreUpdate, Plugin, Update};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_command_graph::{GraphBuilder, NodeId};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_host::CommandHandoff;
 use mcrs_minecraft_engine_player::InboundDispatch;
 use mcrs_minecraft_engine_player::drain_inbound_player_despawn;
 use mcrs_minecraft_engine_shared::{AnswerOpLevel, DimInboxDrain, OpLevelAnnounced};
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 use std::marker::PhantomData;
 
 pub struct CommandPlugin<S>(PhantomData<fn() -> S>);

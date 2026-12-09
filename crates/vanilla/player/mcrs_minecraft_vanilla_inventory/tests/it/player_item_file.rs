@@ -5,6 +5,7 @@ use bevy_ecs::entity::Entity;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_item::ItemPlugin;
 use mcrs_minecraft_engine_item::Selected;
@@ -18,8 +19,6 @@ use mcrs_minecraft_engine_registries::RegistriesNotInstalled;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, PersistedRegistry, PersistedSnapshot, PlayerFlying,
 };
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;

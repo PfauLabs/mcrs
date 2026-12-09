@@ -2,7 +2,7 @@ use crate::latency::Latency;
 use crate::muxer_link::MuxerLink;
 use crate::session::HostAnchorRef;
 use bevy_ecs::prelude::{Changed, Populated, Query, ResMut};
-use mcrs_minecraft_engine_world::session::Session;
+use mcrs_minecraft_engine_session::Session;
 
 pub fn forward_latency(
     connections: Populated<(&Latency, &HostAnchorRef), Changed<Latency>>,

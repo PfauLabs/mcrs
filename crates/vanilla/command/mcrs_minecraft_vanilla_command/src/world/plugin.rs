@@ -1,12 +1,12 @@
 use bevy_app::{App, Plugin, Update};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_command_engine::{AppCommandsExt, RegistrationError, system_message};
+use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_edge::send_online_count;
 use mcrs_minecraft_engine_host::announce_tick_state;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::sub_app::AddDimensionPlugins;
 
 use super::forced_columns::ForcedColumns;
 use super::{fill, forceload, gamerule, server_change, tick, weather};

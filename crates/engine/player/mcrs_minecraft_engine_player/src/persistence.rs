@@ -5,9 +5,9 @@ use bevy_ecs::prelude::{Component, Res, ResMut, Resource, With};
 use bevy_ecs::world::World;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_dimension::{InDimension, WorldSave};
 use mcrs_minecraft_engine_entity::{Player, Rotation, Transform};
-use mcrs_minecraft_engine_world::entity::player::chunk_view::PlayerViewDistance;
-use mcrs_minecraft_engine_world::world::dimension::InDimension;
+use mcrs_minecraft_engine_session::{PlayerSession, PlayerViewDistance};
 use mcrs_minecraft_entity_attribute::{AttributeInstances, SavedAttributes};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -39,8 +39,6 @@ use mcrs_minecraft_engine_shared::{
     PersistedAppExt, PersistedError, PersistedForm, PersistedRegistry, PersistedSnapshot,
     PlayerFlying, PlayerOpLevel, WriteJob,
 };
-use mcrs_minecraft_engine_world::session::PlayerSession;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 
 const POSE_KEYS: &[&str] = &["Pos", "Rotation"];
 const GAME_TYPE_KEYS: &[&str] = &["playerGameType"];

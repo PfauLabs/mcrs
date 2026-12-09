@@ -20,12 +20,15 @@ use crate::entity_id_ranges::EntityIdRanges;
 use crate::player_roster::{ForeignPlayers, OwnPlayers, report_own_players};
 use crate::synchronous_chunk_writes::SynchronousChunkWrites;
 use crate::to_muxer::DimOpened;
+use mcrs_minecraft_engine_dimension::{
+    CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
+    DimensionTypeId, HasSkyLight, HasWeather, WorldSave,
+};
 use mcrs_minecraft_engine_player::{DepartureRequests, OrderedPlayer};
 use mcrs_minecraft_engine_shared::{
     DimInboxDrain, InboundPlayerSpawn, OutboundPlayerPacket, RunningDimension, RunningDimensions,
 };
 use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
-use mcrs_minecraft_engine_world::entity_ids::CellEntityIds;
 
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -41,9 +44,6 @@ use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::owned_columns::{OwnedColumns, region_partition};
 use mcrs_minecraft_engine_world::server_loop::run_schedules_on_one_thread;
-use mcrs_minecraft_engine_world::world::dimension::{
-    DimensionTypeConfig, DimensionTypeId, HasSkyLight, HasWeather,
-};
 use mcrs_minecraft_engine_world::world::dimension_builders::{
     DimensionBuild, DimensionBuilders, DimensionHostBuilder,
 };
@@ -51,10 +51,6 @@ use mcrs_minecraft_engine_world::world::dimension_bundle::DimensionBundle;
 use mcrs_minecraft_engine_world::world::dimension_plugin::DimensionPlugin;
 use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnTraceLog, ColumnTraceSink};
 use mcrs_minecraft_engine_world::world::storage::column::ColumnLifecycleSet;
-use mcrs_minecraft_engine_world::world::sub_app::{
-    DimSpawnQueue, DimSpawnRequest, DimensionPlugins,
-};
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
 use mcrs_minecraft_engine_world::world_cells::WorldCells;
 use mcrs_minecraft_engine_world::world_placement::WorldPlacement;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
@@ -192,7 +188,7 @@ fn build_cell_sub_app(
 
     register_cell_messages(&mut sub_app);
 
-    sub_app.init_resource::<mcrs_minecraft_engine_world::session::DimPlayerIndex>();
+    sub_app.init_resource::<mcrs_minecraft_engine_session::DimPlayerIndex>();
     let mut entity_ids = CellEntityIds::default();
     if let Some(range) = app
         .world_mut()
@@ -208,7 +204,7 @@ fn build_cell_sub_app(
     if traces_columns {
         sub_app.init_resource::<ColumnTraceLog>();
     }
-    sub_app.insert_resource(mcrs_minecraft_engine_world::world::sub_app::DimensionLabel(
+    sub_app.insert_resource(mcrs_minecraft_engine_dimension::DimensionLabel(
         label_entity,
     ));
 
@@ -460,7 +456,7 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .unwrap_or_default(),
     );
     sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_world::game_rules::GameRules>()
+        host.get_resource::<mcrs_minecraft_engine_dimension::GameRules>()
             .cloned()
             .unwrap_or_default(),
     );
@@ -472,7 +468,7 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .copied()
             .unwrap_or_default(),
     );
-    if let Some(seed) = host.get_resource::<mcrs_minecraft_engine_world::world_seed::WorldSeed>() {
+    if let Some(seed) = host.get_resource::<mcrs_minecraft_engine_dimension::WorldSeed>() {
         sub_app.insert_resource(*seed);
     }
 }

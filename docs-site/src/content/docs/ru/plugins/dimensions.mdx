@@ -28,7 +28,7 @@ import { Aside } from '@astrojs/starlight/components';
 
 Плагин, добавленный через `add_plugins`, попадает только в главное приложение, где он не видит ни игроков, ни блоков. Чтобы поместить плагин в измерения, используйте трейт `AddDimensionPlugins`:[^280]
 
-<Example file="crates/engine/world/mcrs_minecraft_engine_world/src/world/sub_app.rs" from="pub trait AddDimensionPlugins" title="Два метода" />
+<Example file="crates/engine/world/mcrs_minecraft_engine_dimension/src/sub_app.rs" from="pub trait AddDimensionPlugins" title="Два метода" />
 
 - `add_dimension_plugin(plugin)` собирает копию плагина в каждом мире измерения.
 - `add_dimension_plugin_to(key, plugin)` собирает его только в измерении с этим ключом, например `OVERWORLD`.

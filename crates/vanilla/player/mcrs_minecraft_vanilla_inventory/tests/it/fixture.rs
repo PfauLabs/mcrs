@@ -18,13 +18,11 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_player::TeleportState;
+use mcrs_minecraft_engine_session::{DimPlayerIndex, Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     CaptureCause, InboundPlayerDespawn, PersistedRegistry, PersistedSnapshot, PlayerFlying,
     PlayerOpLevel,
 };
-use mcrs_minecraft_engine_world::session::DimPlayerIndex;
-use mcrs_minecraft_engine_world::session::Owner;
-use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_game_registries::registry_load::test_registries;

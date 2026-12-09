@@ -7,10 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
+use mcrs_minecraft_engine_dimension::{DimensionList, WorldSave, WorldSeed};
 use mcrs_minecraft_engine_shared::{DefaultGameMode, DimensionGenerators};
-use mcrs_minecraft_engine_world::world::dimension_list::DimensionList;
-use mcrs_minecraft_engine_world::world::world_save::WorldSave;
-use mcrs_minecraft_engine_world::world_seed::WorldSeed;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_registries::dimension::{DimensionEntry, Dimensions, bake, bake_list};
 use mcrs_minecraft_game_registries::worldgen::world_preset::WorldPreset;

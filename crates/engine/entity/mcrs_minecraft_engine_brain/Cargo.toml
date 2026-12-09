@@ -29,7 +29,6 @@ mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_entity_motion.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
-mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mob_control.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
@@ -42,6 +41,9 @@ mcrs_voxel.workspace = true
 tracing.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_world.workspace = true
 
 [dev-dependencies]
 bevy_tasks = { workspace = true, features = ["multi_threaded"] }

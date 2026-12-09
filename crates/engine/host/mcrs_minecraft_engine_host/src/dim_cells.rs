@@ -21,8 +21,8 @@ use mcrs_engine_store::{
 use mcrs_engine_store::{SharedStore, StoreInput};
 use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_world::owned_columns::{HALO, column_key};
-use mcrs_minecraft_engine_world::session::PlayerSession;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
@@ -45,14 +45,13 @@ use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreMail, ColumnStoreOutput, GenerationAnswer, GenerationAsk,
     SaveRequest,
 };
+use mcrs_minecraft_engine_dimension::{EntityIdRange, GameRules};
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
 use mcrs_minecraft_engine_player::PlayerTransfer;
 use mcrs_minecraft_engine_shared::{
     BanList, ColumnRequest, GameTime, OpList, PlayerView, RunningDimensions, Whitelist,
 };
 use mcrs_minecraft_engine_tick::{BirthClock, GamePause, TickPace};
-use mcrs_minecraft_engine_world::entity_ids::EntityIdRange;
-use mcrs_minecraft_engine_world::game_rules::GameRules;
 
 pub struct DimCellsPlugin;
 
