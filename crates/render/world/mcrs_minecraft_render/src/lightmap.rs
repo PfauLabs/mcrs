@@ -2,8 +2,7 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 
-use crate::Brightness;
-use crate::world_light::WorldLight;
+use mcrs_minecraft_render_frame::{Brightness, WorldLight};
 
 const LIGHT_LEVELS: u32 = 16;
 

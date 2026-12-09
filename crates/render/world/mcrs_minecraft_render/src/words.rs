@@ -6,7 +6,7 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::shader::ShaderDefVal;
 use wgpu::util::StagingBelt;
 
-use super::render_path::RenderPath;
+use mcrs_minecraft_render_frame::RenderPath;
 
 const WORD_ROW_BITS: u32 = 11;
 const ROW: u64 = 1 << WORD_ROW_BITS;

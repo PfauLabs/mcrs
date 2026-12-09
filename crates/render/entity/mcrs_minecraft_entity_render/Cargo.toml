@@ -24,6 +24,8 @@ mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_mesh_format.workspace = true
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
 mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_model.workspace = true
 mcrs_minecraft_entity_view.workspace = true

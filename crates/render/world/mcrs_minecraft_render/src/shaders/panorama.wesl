@@ -1,5 +1,5 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
-import package::shaders::include::finish::{from_target, to_target};
+import mcrs_minecraft_render_frame::shaders::finish::{from_target, to_target};
 
 @group(0) @binding(0) var<uniform> ray_from_ndc: mat4x4<f32>;
 @group(0) @binding(1) var faces: texture_cube<f32>;

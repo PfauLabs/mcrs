@@ -101,6 +101,14 @@
     ]
   },
   {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_render_format",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
     "profile": "anti-cheat",
     "crate": "mcrs_minecraft_inventory_server",
     "refuses": [

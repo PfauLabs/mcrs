@@ -11,7 +11,8 @@ use wgpu::{
     QUERY_RESOLVE_BUFFER_ALIGNMENT, QuerySet, QuerySetDescriptor, QueryType,
 };
 
-use mcrs_minecraft_render::{PassSlot, PassTimestamps, Terrain};
+use mcrs_minecraft_render::Terrain;
+use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
 
 use crate::counts::{ArgsReadback, DrawnTriangles, copy_args};
 use crate::heat::Heat;

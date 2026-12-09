@@ -18,8 +18,8 @@ use mcrs_minecraft_entity_library::{
 };
 use mcrs_minecraft_entity_render::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
-use mcrs_minecraft_render::FrameView;
 use mcrs_minecraft_render_controller::RenderQuery;
+use mcrs_minecraft_render_format::FrameView;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
 

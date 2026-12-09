@@ -1,5 +1,5 @@
 import mcrs_minecraft_render::shaders::include::depth::depth_at;
-import mcrs_minecraft_render::shaders::include::finish::from_target;
+import mcrs_minecraft_render_frame::shaders::finish::from_target;
 import mcrs_minecraft_render::shaders::include::fog::{cloud_over, improved_fog_mix};
 import mcrs_minecraft_render::shaders::include::transparency_layout::{
     cloud_depth, cloud_image, cloud_nearest, sky_image,

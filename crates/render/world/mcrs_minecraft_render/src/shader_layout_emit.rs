@@ -2,6 +2,8 @@ use std::fmt::Write;
 use std::mem;
 use std::path::Path;
 
+use bevy::render::render_resource::binding_types::texture_2d;
+use bevy::render::render_resource::{ShaderStages, TextureSampleType};
 use mcrs_minecraft_mesh_format::DrawKind;
 use naga::front::wgsl::parse_str;
 use wesl::error::ResolveError;
@@ -9,12 +11,13 @@ use wesl::syntax::{ModulePath, PathOrigin};
 use wesl::{CompileOptions, Resolver};
 
 use crate::shader_layout::{
-    ANIMATION_FRAME_STRUCT, BindingCond, BindingDef, CAMERA_STRUCT, CULL_BINDINGS, CULL_ORDERED,
-    CULL_QUAD, DEPTH_PYRAMID_BINDINGS, DRAW_ARG_ROWS, DRAW_ARGS_WGSL_FIELDS, GBUFFER_BINDINGS,
-    HIZ_BINDINGS, HIZ_DOWN, HIZ_FROM_DEPTH, PARAMS_STRUCT, PRESENT_BINDINGS, RECONSTRUCTION_STRUCT,
-    SECTION_DESC_STRUCT, SHOW_BINDINGS, SKY_STRUCT, SKY_TEXTURES_BINDINGS, SKY_VIEW_BINDINGS,
-    SPRITE_ENTRY_STRUCT, Stages, TERRAIN_DRAW_BINDINGS, TERRAIN_VIEW_BINDINGS, TEXT_FRAME_STRUCT,
-    TRANSPARENCY_BINDINGS, WORLD_TEXT_TEXTURES_BINDINGS, WORLD_TEXT_VIEW_BINDINGS,
+    ANIMATION_FRAME_STRUCT, BindingCond, BindingDef, BindingKind, CAMERA_STRUCT, CULL_BINDINGS,
+    CULL_ORDERED, CULL_QUAD, DEPTH_PYRAMID_BINDINGS, DRAW_ARG_ROWS, DRAW_ARGS_WGSL_FIELDS,
+    GBUFFER_BINDINGS, HIZ_BINDINGS, HIZ_DOWN, HIZ_FROM_DEPTH, PARAMS_STRUCT, PRESENT_BINDINGS,
+    RECONSTRUCTION_STRUCT, SECTION_DESC_STRUCT, SHOW_BINDINGS, SKY_STRUCT, SKY_TEXTURES_BINDINGS,
+    SKY_VIEW_BINDINGS, SPRITE_ENTRY_STRUCT, Stages, TERRAIN_DRAW_BINDINGS, TERRAIN_VIEW_BINDINGS,
+    TEXT_FRAME_STRUCT, TRANSPARENCY_BINDINGS, WORLD_TEXT_TEXTURES_BINDINGS,
+    WORLD_TEXT_VIEW_BINDINGS,
 };
 use crate::shared_types::{
     AnimationFrame, CameraUniform, DrawArgs, Params, Reconstruction, SectionDesc, SkyUniform,
@@ -170,6 +173,19 @@ fn emit_subset_entries(
     out.push_str("    }\n");
 }
 
+fn emit_entries_struct(out: &mut String, subset: &[BindingDef], entries_struct: &str) {
+    let _ = writeln!(out, "    pub struct {entries_struct}<'a> {{");
+    for binding in subset {
+        let _ = writeln!(
+            out,
+            "        pub {}: {},",
+            binding.name,
+            binding.kind.entry_param_ty()
+        );
+    }
+    out.push_str("    }\n\n");
+}
+
 fn emit_group_subset(
     out: &mut String,
     label: &str,
@@ -184,16 +200,7 @@ fn emit_group_subset(
         .copied()
         .filter(|binding| variant_mask.is_none_or(|mask| binding.variants & mask != 0))
         .collect();
-    let _ = writeln!(out, "    pub struct {entries_struct}<'a> {{");
-    for binding in &subset {
-        let _ = writeln!(
-            out,
-            "        pub {}: {},",
-            binding.name,
-            binding.kind.entry_param_ty()
-        );
-    }
-    out.push_str("    }\n\n");
+    emit_entries_struct(out, &subset, entries_struct);
     emit_subset_layout(out, label, &subset, layout_fn);
     emit_subset_entries(out, &subset, entries_struct, entries_fn);
 }
@@ -437,9 +444,15 @@ const IMPORT_GROUPS: &[&[ImportSource]] = &[
     ],
     &[
         ImportSource {
-            path: "crate::render_path",
+            path: "mcrs_minecraft_render_format::depth_pyramid",
+            symbols: &["ENTRY", "PYRAMID"],
+        },
+        ImportSource {
+            path: "mcrs_minecraft_render_frame",
             symbols: &["RenderPath"],
         },
+    ],
+    &[
         ImportSource {
             path: "crate::shared_types",
             symbols: &[
@@ -607,15 +620,22 @@ fn emit_transparency_bindings(out: &mut String) {
     );
 }
 
+fn emit_depth_pyramid_bindings(out: &mut String) {
+    out.push_str("pub mod depth_pyramid {\n");
+    let mut body = String::new();
+    emit_entries_struct(&mut body, DEPTH_PYRAMID_BINDINGS, "Entries");
+    body.push_str("    pub fn layout() -> BindGroupLayoutDescriptor {\n");
+    body.push_str("        BindGroupLayoutDescriptor::new(\"depth pyramid\", &[ENTRY])\n");
+    body.push_str("    }\n\n");
+    emit_subset_entries(&mut body, DEPTH_PYRAMID_BINDINGS, "Entries", "entries");
+    emit_module_super_imports(out, &body);
+    out.push_str(&body);
+    out.push_str("}\n\n");
+}
+
 fn emit_hiz_owned_bindings(out: &mut String) {
     emit_hiz_bindings(out);
-    emit_simple_group_module(
-        out,
-        "pub",
-        "depth_pyramid",
-        "depth pyramid",
-        DEPTH_PYRAMID_BINDINGS,
-    );
+    emit_depth_pyramid_bindings(out);
 }
 
 fn emit_show_bindings(out: &mut String) {
@@ -856,6 +876,28 @@ fn the_generated_shared_types_bindings_and_wesl_match_the_layout_tables() {
     for (rel, content) in generate_wesl_files() {
         bless_or_check(&root.join(rel), &content);
     }
+}
+
+#[test]
+fn the_depth_pyramid_entry_of_the_format_matches_its_binding_row() {
+    let [
+        BindingDef {
+            slot,
+            stages: Stages::ComputeFragment,
+            kind: BindingKind::Texture2D { filterable },
+            ..
+        },
+    ] = DEPTH_PYRAMID_BINDINGS
+    else {
+        panic!("the depth pyramid row is one fragment and compute 2d texture");
+    };
+    assert_eq!(
+        mcrs_minecraft_render_format::depth_pyramid::ENTRY,
+        texture_2d(TextureSampleType::Float {
+            filterable: *filterable
+        })
+        .build(*slot, ShaderStages::COMPUTE | ShaderStages::FRAGMENT)
+    );
 }
 
 struct NagaCheck {

@@ -9,20 +9,19 @@ use mcrs_minecraft_mesh_format::face_shade;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 use super::arenas::Arenas;
+use super::binds::Frame;
 use super::binds::{Bindings, DrawInputs};
 use super::cull::Cull;
 use super::draws::DrawList;
-use super::frame::{Frame, TerrainShade};
-use super::frame_view::FrameView;
 use super::hiz::Hiz;
 use super::lightmap::Lightmap;
 use super::pyramid_levels::PyramidLevels;
-use super::render_path::RenderPath;
 use super::shared_types::CameraUniform;
 use super::sprite_animations::TICKS_PER_SECOND;
 use super::sprites::Sprites;
 use super::staging::Staging;
 use super::{Budget, Occlusion, PinnedTick, QuadCull, RenderDistance, TerrainBudget, WorldFog};
+use mcrs_minecraft_render_frame::{RenderPath, TerrainShade, WorldFrameView};
 
 #[derive(Resource)]
 pub struct Terrain {
@@ -186,7 +185,7 @@ pub(super) fn write_animation_frames(
 pub(super) fn write_camera(
     If(terrain): If<Res<Terrain>>,
     hiz: Option<Res<Hiz>>,
-    frame_view: Option<Res<FrameView>>,
+    frame_view: Option<Res<WorldFrameView>>,
     views: Query<(&ExtractedView, &ExtractedCamera), With<Camera3d>>,
     occlusion: Res<Occlusion>,
     quad_cull: Res<QuadCull>,
@@ -195,7 +194,7 @@ pub(super) fn write_camera(
     fog: Res<WorldFog>,
     queue: Res<RenderQueue>,
 ) {
-    let Some(frame_view) = frame_view else {
+    let Some(WorldFrameView(frame_view)) = frame_view.as_deref() else {
         return;
     };
     let section = frame_view.camera_section;

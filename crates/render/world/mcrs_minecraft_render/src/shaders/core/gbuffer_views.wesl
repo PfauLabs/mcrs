@@ -2,7 +2,7 @@ import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
 import mcrs_minecraft_render::shaders::include::depth::depth_at;
 import mcrs_minecraft_render::shaders::include::fields::SECTION_SIZE;
 import mcrs_minecraft_render::shaders::include::frame::camera;
-import mcrs_minecraft_render::shaders::include::gbuffer_encode::octahedral_decode;
+import mcrs_minecraft_render_format::shaders::gbuffer_encode::octahedral_decode;
 import mcrs_minecraft_render::shaders::include::gbuffer_views_layout::{
     albedo_ao, depth, light, nearest, normal_motion, reconstruction,
 };

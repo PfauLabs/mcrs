@@ -175,7 +175,7 @@ fn greedy_light(in: GreedyOut) -> vec3<f32> {
     return corners[0] + (corners[3] - corners[0]) * f.x + (corners[2] - corners[3]) * f.y;
 }
 
-fn greedy_gbuffer(in: GreedyOut, albedo: vec3<f32>) -> mcrs_minecraft_render::shaders::include::gbuffer_encode::GBuffer {
+fn greedy_gbuffer(in: GreedyOut, albedo: vec3<f32>) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     let light = greedy_light(in);
     return mcrs_minecraft_render::shaders::include::deferred::gbuffer(albedo, light.x, face_normal(in.face), light.y, light.z);
 }
@@ -197,9 +197,9 @@ fn greedy_coverage(in: GreedyOut) -> GreedyCoverage {
 }
 
 @fragment
-fn fragment_greedy_solid(in: GreedyOut) -> mcrs_minecraft_render::shaders::include::gbuffer_encode::GBuffer {
+fn fragment_greedy_solid(in: GreedyOut) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     let coverage = greedy_coverage(in);
-    let wireframe_discards = mcrs_minecraft_render::shaders::include::finish::wireframe_discards(coverage.surface.quad_uv);
+    let wireframe_discards = mcrs_minecraft_render_frame::shaders::finish::wireframe_discards(coverage.surface.quad_uv);
     let color = shade_surface(greedy_surface(coverage.surface));
     if (coverage.outside || wireframe_discards) {
         discard;
@@ -208,9 +208,9 @@ fn fragment_greedy_solid(in: GreedyOut) -> mcrs_minecraft_render::shaders::inclu
 }
 
 @fragment
-fn fragment_greedy_cutout(in: GreedyOut) -> mcrs_minecraft_render::shaders::include::gbuffer_encode::GBuffer {
+fn fragment_greedy_cutout(in: GreedyOut) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     let coverage = greedy_coverage(in);
-    let wireframe_discards = mcrs_minecraft_render::shaders::include::finish::wireframe_discards(coverage.surface.quad_uv);
+    let wireframe_discards = mcrs_minecraft_render_frame::shaders::finish::wireframe_discards(coverage.surface.quad_uv);
     let color = shade_surface(greedy_surface(coverage.surface));
     if (coverage.outside || color.a < 0.5 || wireframe_discards) {
         discard;
@@ -220,7 +220,7 @@ fn fragment_greedy_cutout(in: GreedyOut) -> mcrs_minecraft_render::shaders::incl
 
 @fragment
 fn fragment_greedy_translucent(in: GreedyOut) -> @location(0) vec4<f32> {
-    let wireframe_discards = mcrs_minecraft_render::shaders::include::finish::wireframe_discards(in.quad_uv);
+    let wireframe_discards = mcrs_minecraft_render_frame::shaders::finish::wireframe_discards(in.quad_uv);
     let color = shade_surface(greedy_surface(in));
     if (wireframe_discards) {
         discard;

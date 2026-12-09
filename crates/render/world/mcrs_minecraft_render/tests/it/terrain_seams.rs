@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::path::Path;
 use wgpu::CommandEncoderDescriptor;
 use wgpu::DepthBiasState;
 use wgpu::MultisampleState;
@@ -7,10 +6,12 @@ use wgpu::PrimitiveState;
 use wgpu::StencilState;
 use wgpu::TextureViewDescriptor;
 
+use crate::world_shaders::packages;
 use bevy::math::{DMat4, DVec3, DVec4, Mat4, Vec3, proj};
 use bevy::prelude::Transform;
 use bevy::tasks::block_on;
 use mcrs_minecraft_render::CameraUniform;
+use mcrs_minecraft_render_fixtures::ShaderSources;
 use wesl::error::ResolveError;
 use wesl::syntax::{ModulePath, PathOrigin};
 use wesl::{CompileOptions, Resolver};
@@ -115,20 +116,14 @@ fn fragment(in: Vertex) -> @location(0) vec4<f32> {
 }
 ";
 
-struct Sources;
+struct Sources<'a>(ShaderSources<'a>);
 
-impl Resolver for Sources {
+impl Resolver for Sources<'_> {
     fn resolve_source<'a>(&'a self, path: &ModulePath) -> Result<Cow<'a, str>, ResolveError> {
         if path.origin == PathOrigin::Absolute && path.components == ["terrain_seams"] {
             return Ok(Cow::Borrowed(SHADER));
         }
-        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join(path.components.join("/"))
-            .with_extension("wesl");
-        std::fs::read_to_string(file)
-            .map(Cow::Owned)
-            .map_err(|error| ResolveError::ModuleNotFound(path.clone(), error.to_string()))
+        self.0.resolve_source(path)
     }
 }
 
@@ -248,7 +243,10 @@ impl Renderer {
                 components: vec!["terrain_seams".to_owned()],
             },
             &options,
-            &Sources,
+            &Sources(ShaderSources {
+                packages: &packages(),
+                constants: String::new(),
+            }),
         )
         .unwrap()
         .to_string();

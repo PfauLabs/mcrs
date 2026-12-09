@@ -6,6 +6,8 @@ use bevy::render::render_resource::{
     TextureFormat, TextureSampleType, TextureView,
 };
 
+use mcrs_minecraft_render_format::depth_pyramid::{ENTRY, PYRAMID};
+
 pub mod hiz {
     use super::{
         BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, ShaderStages,
@@ -79,22 +81,15 @@ pub mod hiz {
 
 pub mod depth_pyramid {
     use super::{
-        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, ShaderStages,
-        TextureSampleType, TextureView, texture_2d,
+        BindGroupEntry, BindGroupLayoutDescriptor, BindingResource, ENTRY, PYRAMID, TextureView,
     };
-
-    pub const PYRAMID: u32 = 0;
 
     pub struct Entries<'a> {
         pub pyramid: &'a TextureView,
     }
 
     pub fn layout() -> BindGroupLayoutDescriptor {
-        BindGroupLayoutDescriptor::new(
-            "depth pyramid",
-            &[texture_2d(TextureSampleType::Float { filterable: false })
-                .build(PYRAMID, ShaderStages::COMPUTE | ShaderStages::FRAGMENT)],
-        )
+        BindGroupLayoutDescriptor::new("depth pyramid", &[ENTRY])
     }
 
     pub fn entries(entries: Entries<'_>) -> [BindGroupEntry<'_>; 1] {

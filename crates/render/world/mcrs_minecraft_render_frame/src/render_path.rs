@@ -41,16 +41,13 @@ impl RenderPath {
         self == Self::Full
     }
 
-    pub(crate) fn shader_def(self) -> Option<ShaderDefVal> {
+    #[must_use]
+    pub fn shader_def(self) -> Option<ShaderDefVal> {
         match self {
             Self::Full => None,
             Self::Minimal => Some("MINIMAL".into()),
         }
     }
-}
-
-pub(crate) fn full_path(path: Option<Res<RenderPath>>) -> bool {
-    path.is_some_and(|path| path.is_full())
 }
 
 #[cfg(test)]

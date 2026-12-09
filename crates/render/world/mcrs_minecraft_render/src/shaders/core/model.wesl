@@ -179,7 +179,7 @@ fn model_surface(in: ModelOut) -> Surface {
     return s;
 }
 
-fn model_gbuffer(in: ModelOut, albedo: vec3<f32>) -> mcrs_minecraft_render::shaders::include::gbuffer_encode::GBuffer {
+fn model_gbuffer(in: ModelOut, albedo: vec3<f32>) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     return mcrs_minecraft_render::shaders::include::deferred::gbuffer(albedo, in.shade, in.normal, in.block_light, in.sky_light);
 }
 
@@ -201,9 +201,9 @@ fn model_coverage(in: ModelOut) -> ModelCoverage {
 }
 
 @fragment
-fn fragment_model_solid(in: ModelOut) -> mcrs_minecraft_render::shaders::include::gbuffer_encode::GBuffer {
+fn fragment_model_solid(in: ModelOut) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     let coverage = model_coverage(in);
-    let wireframe_discards = mcrs_minecraft_render::shaders::include::finish::wireframe_discards(coverage.surface.quad_uv);
+    let wireframe_discards = mcrs_minecraft_render_frame::shaders::finish::wireframe_discards(coverage.surface.quad_uv);
     let color = shade_surface(model_surface(coverage.surface));
     if (coverage.outside || wireframe_discards) {
         discard;
@@ -212,9 +212,9 @@ fn fragment_model_solid(in: ModelOut) -> mcrs_minecraft_render::shaders::include
 }
 
 @fragment
-fn fragment_model_cutout(in: ModelOut) -> mcrs_minecraft_render::shaders::include::gbuffer_encode::GBuffer {
+fn fragment_model_cutout(in: ModelOut) -> mcrs_minecraft_render_format::shaders::gbuffer_encode::GBuffer {
     let coverage = model_coverage(in);
-    let wireframe_discards = mcrs_minecraft_render::shaders::include::finish::wireframe_discards(coverage.surface.quad_uv);
+    let wireframe_discards = mcrs_minecraft_render_frame::shaders::finish::wireframe_discards(coverage.surface.quad_uv);
     let color = shade_surface(model_surface(coverage.surface));
     if (coverage.outside || color.a < 0.5 || wireframe_discards) {
         discard;
@@ -224,7 +224,7 @@ fn fragment_model_cutout(in: ModelOut) -> mcrs_minecraft_render::shaders::includ
 
 @fragment
 fn fragment_model_translucent(in: ModelOut) -> @location(0) vec4<f32> {
-    let wireframe_discards = mcrs_minecraft_render::shaders::include::finish::wireframe_discards(in.quad_uv);
+    let wireframe_discards = mcrs_minecraft_render_frame::shaders::finish::wireframe_discards(in.quad_uv);
     let color = shade_surface(model_surface(in));
     if (wireframe_discards) {
         discard;

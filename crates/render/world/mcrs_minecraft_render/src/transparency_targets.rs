@@ -6,9 +6,7 @@ use bevy::render::view::ViewDepthStencilTexture;
 
 use crate::attachment::{attachment, depth_view};
 use crate::transparency_bindings::{transparency, transparent_gbuffer};
-use crate::world_image::WORLD_IMAGE_FORMAT;
-
-pub(crate) const CLOUD_IMAGE_FORMAT: TextureFormat = TextureFormat::Rgba16Float;
+use mcrs_minecraft_render_format::{CLOUD_IMAGE_FORMAT, WORLD_IMAGE_FORMAT};
 
 pub(crate) struct TransparencyTargets {
     pub sky: TextureView,

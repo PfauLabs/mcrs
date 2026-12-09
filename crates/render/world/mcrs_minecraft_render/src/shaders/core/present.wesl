@@ -1,5 +1,5 @@
 import bevy_core_pipeline::fullscreen_vertex_shader::FullscreenVertexOutput;
-import mcrs_minecraft_render::shaders::include::finish::to_target;
+import mcrs_minecraft_render_frame::shaders::finish::to_target;
 import mcrs_minecraft_render::shaders::include::present_layout::world;
 
 @fragment

@@ -1,77 +1,45 @@
-use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::path::Path;
 
 use bevy::shader::ShaderDefVal;
 use mcrs_minecraft_render::hiz_bindings::hiz;
+use mcrs_minecraft_render::world_shader_defs;
 use mcrs_minecraft_render::world_text_bindings::{world_text_textures, world_text_view};
-use mcrs_minecraft_render::{RenderPath, world_shader_defs};
+use mcrs_minecraft_render_fixtures::{ShaderPackage, ShaderSources};
+use mcrs_minecraft_render_frame::RenderPath;
 use naga::back::glsl;
 use naga::valid::{Capabilities, ValidationFlags, Validator};
-use wesl::error::ResolveError;
+use wesl::CompileOptions;
 use wesl::syntax::{ModulePath, PathOrigin};
-use wesl::{CompileOptions, Resolver};
 
-const FULLSCREEN_VERTEX_OUTPUT: &str = "struct FullscreenVertexOutput {
-    @builtin(position) position: vec4<f32>,
-    @location(0) uv: vec2<f32>,
-};";
-
-const BEVY_MATHS: &str = "const PI: f32 = 3.141592653589793;
-const HALF_PI: f32 = 1.57079632679;";
-const BEVY_VIEW: &str = "struct View {
-    clip_from_world: mat4x4<f32>,
-    world_from_clip: mat4x4<f32>,
-    world_from_view: mat4x4<f32>,
-    world_position: vec3<f32>,
-    view_from_clip: mat4x4<f32>,
-};";
-
-struct Sources {
-    constants: String,
-}
-
-impl Resolver for Sources {
-    fn canonical_path(&self, path: &ModulePath) -> ModulePath {
-        match &path.origin {
-            PathOrigin::Package(package) if package.contains('/') => ModulePath {
-                origin: PathOrigin::Package(
-                    package.rsplit('/').next().unwrap_or(package).to_owned(),
-                ),
-                components: path.components.clone(),
-            },
-            _ => path.clone(),
-        }
-    }
-
-    fn resolve_source<'a>(&'a self, path: &ModulePath) -> Result<Cow<'a, str>, ResolveError> {
-        let path = self.canonical_path(path);
-        if let PathOrigin::Package(package) = &path.origin {
-            match package.as_str() {
-                "constants" => return Ok(Cow::Borrowed(&self.constants)),
-                "bevy_core_pipeline" => return Ok(Cow::Borrowed(FULLSCREEN_VERTEX_OUTPUT)),
-                "bevy_render" => match path.components.as_slice() {
-                    [module] if module == "maths" => return Ok(Cow::Borrowed(BEVY_MATHS)),
-                    [module] if module == "view" => return Ok(Cow::Borrowed(BEVY_VIEW)),
-                    _ => {}
-                },
-                "mcrs_minecraft_light_render" if path.components == ["shaders", "volume"] => {
-                    return Ok(Cow::Borrowed(include_str!(concat!(
-                        env!("MCRS_WORKSPACE_ROOT"),
-                        "/crates/render/shader/mcrs_minecraft_light_render/src/shaders/volume.wesl"
-                    ))));
-                }
-                _ => {}
-            }
-        }
-        let file = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("src")
-            .join(path.components.join("/"))
-            .with_extension("wesl");
-        std::fs::read_to_string(&file)
-            .map(Cow::Owned)
-            .map_err(|error| ResolveError::ModuleNotFound(path.clone(), error.to_string()))
-    }
+pub(crate) fn packages() -> [ShaderPackage<'static>; 4] {
+    [
+        ShaderPackage {
+            name: "mcrs_minecraft_render",
+            directory: Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+        },
+        ShaderPackage {
+            name: "mcrs_minecraft_render_frame",
+            directory: Path::new(concat!(
+                env!("MCRS_WORKSPACE_ROOT"),
+                "/crates/render/world/mcrs_minecraft_render_frame/src"
+            )),
+        },
+        ShaderPackage {
+            name: "mcrs_minecraft_render_format",
+            directory: Path::new(concat!(
+                env!("MCRS_WORKSPACE_ROOT"),
+                "/crates/render/world/mcrs_minecraft_render_format/src"
+            )),
+        },
+        ShaderPackage {
+            name: "mcrs_minecraft_light_render",
+            directory: Path::new(concat!(
+                env!("MCRS_WORKSPACE_ROOT"),
+                "/crates/render/shader/mcrs_minecraft_light_render/src"
+            )),
+        },
+    ]
 }
 
 pub(crate) fn wgsl(shader: &str, defs: Vec<ShaderDefVal>) -> String {
@@ -103,7 +71,12 @@ pub(crate) fn wgsl_at(components: &[&str], defs: Vec<ShaderDefVal>) -> String {
         origin: PathOrigin::Package("mcrs_minecraft_render".to_owned()),
         components: components.iter().map(|&part| part.to_owned()).collect(),
     };
-    wesl::compile(&main, &options, &Sources { constants })
+    let packages = packages();
+    let sources = ShaderSources {
+        packages: &packages,
+        constants,
+    };
+    wesl::compile(&main, &options, &sources)
         .unwrap_or_else(|error| panic!("{shader}: {error}"))
         .to_string()
 }

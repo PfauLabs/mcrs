@@ -13,16 +13,15 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 
 use crate::color_attachment::loaded;
-use crate::descriptor::descriptor;
-use crate::frame_view::FrameView;
-use crate::frame_view::write_frame_view;
 use crate::gbuffer::DeferredFrame;
 use crate::lightmap::Lightmap;
 use crate::shared_types::{TEXT_FRAME_SIZE, TextFrame};
-use crate::world_image::WORLD_IMAGE_FORMAT;
 use crate::world_text::draw_world_text;
 use crate::world_text_bindings::{world_text_textures, world_text_view};
-use crate::{DEPTH_COMPARE, PassSlot, PassTimestamps, WorldPass};
+use mcrs_minecraft_render_format::{DEPTH_COMPARE, WORLD_IMAGE_FORMAT};
+use mcrs_minecraft_render_frame::{
+    PassSlot, PassTimestamps, WorldFrameView, WorldFrameViewSystems, WorldPass, descriptor,
+};
 
 #[repr(C)]
 #[derive(Copy, Clone, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -62,7 +61,7 @@ impl Plugin for NameTagRenderPlugin {
                 (
                     prepare
                         .in_set(RenderSystems::Prepare)
-                        .after(write_frame_view)
+                        .after(WorldFrameViewSystems)
                         .run_if(resource_exists::<NameTagPass>)
                         .run_if(resource_exists::<NameTags>),
                     prepare_bind_groups
@@ -204,14 +203,14 @@ fn queue_pipeline(
 fn prepare(
     pass: Option<ResMut<NameTagPass>>,
     tags: Option<Res<NameTags>>,
-    frame_view: Option<Res<FrameView>>,
+    frame_view: Option<Res<WorldFrameView>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
     let (Some(mut pass), Some(tags)) = (pass, tags) else {
         return;
     };
-    if let Some(frame_view) = frame_view {
+    if let Some(WorldFrameView(frame_view)) = frame_view.as_deref() {
         queue.write_buffer(
             &pass.view_buffer,
             0,

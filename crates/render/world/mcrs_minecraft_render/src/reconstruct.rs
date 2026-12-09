@@ -4,7 +4,7 @@ use bevy::render::view::ExtractedView;
 
 use crate::gbuffer::DeferredFrame;
 use crate::shared_types::Reconstruction;
-use crate::{CameraOrigin, clip_from_relative};
+use mcrs_minecraft_render_frame::{CameraOrigin, clip_from_relative};
 
 pub(crate) fn write_lighting_uniform(
     frame: Option<Res<DeferredFrame>>,

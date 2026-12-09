@@ -20,9 +20,10 @@ use bevy::render::view::{ExtractedView, ViewDepthStencilTexture, ViewTarget};
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
 use mcrs_minecraft_entity_render::{FigureDraw, FigureTargets, FigureViewSystems};
-use mcrs_minecraft_render::{
-    DEPTH_COMPARE, PassSlot, PassTimestamps, RenderPath, Sprites, Words, WorldPass,
-    pipeline_descriptor, uniform_buffer, world_shader_defs,
+use mcrs_minecraft_render::{Sprites, Words, world_shader_defs};
+use mcrs_minecraft_render_format::DEPTH_COMPARE;
+use mcrs_minecraft_render_frame::{
+    PassSlot, PassTimestamps, RenderPath, WorldPass, pipeline_descriptor, uniform_buffer,
 };
 
 use crate::glyph_uploads::{GlyphCell, GlyphUploads, glyphs_pending, queue_glyphs};

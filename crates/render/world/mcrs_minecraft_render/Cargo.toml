@@ -14,6 +14,8 @@ workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_fog.workspace = true
 mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",
     "bevy_asset",
@@ -28,4 +30,5 @@ wgpu = { version = "30", default-features = false }
 
 [dev-dependencies]
 naga = { workspace = true, features = ["wgsl-in", "glsl-out"] }
+mcrs_minecraft_render_fixtures.workspace = true
 wesl.workspace = true

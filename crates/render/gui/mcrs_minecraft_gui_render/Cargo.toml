@@ -24,6 +24,8 @@ mcrs_minecraft_item_icon = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_model.workspace = true
 mcrs_minecraft_resource_set.workspace = true
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_minecraft_render_frame.workspace = true
 wgpu = { version = "30", default-features = false }
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",

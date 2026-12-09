@@ -8,7 +8,8 @@ use bevy::render::render_resource::{
     SamplerBindingType, ShaderStages, TextureSampleType, TextureView,
 };
 
-use crate::render_path::RenderPath;
+use mcrs_minecraft_render_frame::RenderPath;
+
 use crate::shared_types::{CAMERA_SIZE, PARAMS_SIZE};
 use crate::words::Words;
 

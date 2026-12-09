@@ -9,14 +9,9 @@ use crate::attachment::{attachment, depth_view};
 use crate::gbuffer_bindings::{gbuffer, present};
 use crate::shared_types::RECONSTRUCTION_SIZE;
 use crate::transparency_targets::TransparencyTargets;
-use crate::uniform_buffer;
 use crate::world_image::world_image;
-
-pub const GBUFFER_FORMATS: [TextureFormat; 3] = [
-    TextureFormat::Rgba8Unorm,
-    TextureFormat::Rgba16Float,
-    TextureFormat::Rgba16Float,
-];
+use mcrs_minecraft_render_format::GBUFFER_FORMATS;
+use mcrs_minecraft_render_frame::uniform_buffer;
 
 #[derive(Resource)]
 pub struct DeferredFrame {

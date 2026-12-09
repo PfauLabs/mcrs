@@ -11,19 +11,18 @@ use bevy::shader::{ShaderCacheError, ShaderDefVal};
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::{DrawKind, Group, QuadFormat};
 
+use super::ImprovedTransparency;
 use super::binds::Bindings;
-use super::descriptor::{common, descriptor};
-use super::gbuffer::{DeferredFrame, GBUFFER_FORMATS};
+use super::gbuffer::DeferredFrame;
 use super::gbuffer_bindings::{gbuffer, present};
 use super::layer::blend;
 use super::model_depth_bias::model_depth_bias;
-use super::render_path::RenderPath;
 use super::terrain::Terrain;
 use super::transparency_bindings::{transparency, transparent_gbuffer};
 use super::views::Variant;
 use super::words::Words;
-use super::world_image::WORLD_IMAGE_FORMAT;
-use super::{ImprovedTransparency, LightTint};
+use mcrs_minecraft_render_format::{DEPTH_COMPARE, GBUFFER_FORMATS, WORLD_IMAGE_FORMAT};
+use mcrs_minecraft_render_frame::{LightTint, RenderPath, descriptor, pipeline_descriptor};
 
 pub const TERRAIN_PIPELINES: usize = DrawKind::COUNT * 2;
 
@@ -91,7 +90,7 @@ pub(crate) fn terrain_descriptor(
         depth_stencil: Some(DepthStencilState {
             format: CORE_3D_DEPTH_FORMAT,
             depth_write_enabled: Some(kind.writes_depth()),
-            depth_compare: Some(super::DEPTH_COMPARE),
+            depth_compare: Some(DEPTH_COMPARE),
             stencil: default(),
             bias: model_depth_bias(kind),
         }),
@@ -224,6 +223,10 @@ impl DeferredPipelines {
                 .gated()
                 .all(|id| cache.get_render_pipeline(id).is_some())
     }
+}
+
+pub(crate) fn full_path(path: Option<Res<RenderPath>>) -> bool {
+    path.is_some_and(|path| path.is_full())
 }
 
 pub(crate) fn frame_ready(
@@ -435,7 +438,7 @@ fn queue_pipelines(
     let present = asset_server.load("embedded://mcrs_minecraft_render/shaders/core/present.wesl");
     pipelines.present = Some(cache.queue_render_pipeline(RenderPipelineDescriptor {
         vertex: fullscreen.to_vertex_state(),
-        ..common(
+        ..pipeline_descriptor(
             "present".into(),
             vec![present::layout()],
             &present,

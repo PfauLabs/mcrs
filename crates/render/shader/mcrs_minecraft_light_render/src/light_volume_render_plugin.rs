@@ -4,7 +4,9 @@ use bevy::render::extract_resource::ExtractResourcePlugin;
 use bevy::render::render_resource::BindGroup;
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
-use mcrs_minecraft_render::{LightTint, RenderPath, WorldLight, WorldLightSystems, WorldPass};
+use mcrs_minecraft_render_frame::{
+    LightTint, RenderPath, WorldLight, WorldLightSystems, WorldPass,
+};
 
 use crate::colour;
 use crate::volume::{self, VolumeQueue, VolumeSettings};

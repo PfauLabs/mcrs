@@ -24,6 +24,7 @@ mcrs_minecraft_light_engine.workspace = true
 mcrs_minecraft_light_render.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render.workspace = true
+mcrs_minecraft_render_frame.workspace = true
 mcrs_voxel.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = [
     "std",

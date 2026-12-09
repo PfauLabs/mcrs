@@ -483,6 +483,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_render`: Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages
 - `mcrs_minecraft_render_controller`: Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame
+- `mcrs_minecraft_render_format`: What a pass without Bevy shares with the world frame: the frame view, the target formats, the depth pyramid entry and two shader texts
+- `mcrs_minecraft_render_frame`: The facts of one world frame that two or more render crates read: the render path, the pass order, the camera origin, the frame view, the light colours and the pass timestamps
 - `mcrs_minecraft_render_probe`: GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer
 
 ### Other
@@ -547,6 +549,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_player_file_fixtures`: The temporary world directory and the game profile that the player file tests share
+- `mcrs_minecraft_render_fixtures`: The WESL resolver over named shader packages and the GPU device that the tests of the render crates share
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_minecraft_worldgen_generator_fixtures`: The block corpus, the registries, the routers, the feature programs, the fill contexts and the consumer ladder for the tests of the column generator

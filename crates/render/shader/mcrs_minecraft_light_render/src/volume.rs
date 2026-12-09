@@ -12,7 +12,7 @@ use bevy::render::renderer::{RenderDevice, RenderQueue};
 use mcrs_minecraft_light_color::layout::{
     JOB_WORDS, Lane, REGION_CELLS, SLOT_ABOVE, SLOT_UNLOADED, job_words, lane_words, neighbours,
 };
-use mcrs_minecraft_render::{Brightness, CameraOrigin, WorldLight, uniform_buffer};
+use mcrs_minecraft_render_frame::{Brightness, CameraOrigin, WorldLight, uniform_buffer};
 use mcrs_voxel::{LocalPos, SectionPos};
 
 pub(crate) const BRICK_SIDE: u32 = 18;

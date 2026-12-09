@@ -6,12 +6,12 @@ use bevy::render::view::ViewDepthStencilTexture;
 use bevy::shader::ShaderDefVal;
 
 use crate::color_attachment::loaded;
-use crate::descriptor::descriptor;
 use crate::gbuffer::nearest_sampler;
 use crate::hiz::Hiz;
 use crate::hiz_bindings::depth_pyramid;
 use crate::show_bindings::show;
-use crate::world_image::WORLD_IMAGE_FORMAT;
+use mcrs_minecraft_render_format::WORLD_IMAGE_FORMAT;
+use mcrs_minecraft_render_frame::descriptor;
 
 #[derive(Resource)]
 pub struct DepthDisplay {

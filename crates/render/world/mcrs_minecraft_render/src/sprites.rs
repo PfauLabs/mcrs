@@ -2,7 +2,6 @@ use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
-use super::render_path::RenderPath;
 use super::shared_types::AnimationFrame;
 use super::sprite_animations::SpriteAnimations;
 use super::texture::{
@@ -11,6 +10,7 @@ use super::texture::{
 use super::words::{Staged, Words};
 use super::{SpriteEntry, SpriteUpload};
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
+use mcrs_minecraft_render_frame::RenderPath;
 
 #[derive(Resource)]
 pub struct Sprites {

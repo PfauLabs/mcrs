@@ -2,13 +2,7 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use bevy::render::RenderApp;
 use bevy::render::extract_resource::ExtractResource;
-use bevy::render::render_resource::*;
-use bevy::render::renderer::RenderDevice;
 
-use super::draws::PARAMS_STRIDE;
-use super::shared_types::CAMERA_SIZE;
-use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_mesh_format::DrawKind;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, ExtractResource)]
@@ -29,37 +23,6 @@ impl CameraOrigin {
 
     pub fn relative(&self, block: IVec3) -> Vec3 {
         (block - self.section * SECTION_SIZE as i32).as_vec3()
-    }
-}
-
-#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq, ExtractResource)]
-#[extract_app(RenderApp)]
-pub struct TerrainShade(pub CardinalLight);
-
-pub(super) struct Frame {
-    pub params: Buffer,
-    pub camera: Buffer,
-}
-
-pub fn uniform(label: &str, size: u64, device: &RenderDevice) -> Buffer {
-    device.create_buffer(&BufferDescriptor {
-        label: Some(label),
-        size,
-        usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    })
-}
-
-impl Frame {
-    pub fn new(device: &RenderDevice) -> Self {
-        Self {
-            params: uniform(
-                "terrain draw params",
-                DrawKind::COUNT as u64 * u64::from(PARAMS_STRIDE),
-                device,
-            ),
-            camera: uniform("terrain camera", CAMERA_SIZE, device),
-        }
     }
 }
 

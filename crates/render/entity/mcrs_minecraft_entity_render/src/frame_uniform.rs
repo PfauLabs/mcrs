@@ -1,7 +1,7 @@
 use bytemuck::{Pod, Zeroable};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_format::face_shade;
-use mcrs_minecraft_render::{FrameView, SIDE_PLANES};
+use mcrs_minecraft_render_format::{FrameView, SIDE_PLANES};
 
 use mcrs_minecraft_entity_view::EntityViews;
 

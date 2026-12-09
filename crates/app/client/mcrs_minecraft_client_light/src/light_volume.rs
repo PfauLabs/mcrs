@@ -18,7 +18,7 @@ use mcrs_minecraft_light_engine::level::LightBounds;
 use mcrs_minecraft_light_render::{
     LightVolumeRenderPlugin, VolumeCommand, VolumeQueue, VolumeSettings,
 };
-use mcrs_minecraft_render::CameraOrigin;
+use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;

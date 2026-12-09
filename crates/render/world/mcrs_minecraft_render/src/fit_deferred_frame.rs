@@ -3,10 +3,10 @@ use bevy::render::render_resource::PipelineCache;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::view::ViewDepthStencilTexture;
 
+use crate::ImprovedTransparency;
 use crate::gbuffer::DeferredFrame;
 use crate::pipeline::DeferredPipelines;
-use crate::render_path::RenderPath;
-use crate::{ImprovedTransparency, LightTint};
+use mcrs_minecraft_render_frame::{LightTint, RenderPath};
 
 pub(crate) fn fit_deferred_frame(
     mut commands: Commands,

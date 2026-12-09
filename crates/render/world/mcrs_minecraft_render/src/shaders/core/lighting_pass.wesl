@@ -5,7 +5,7 @@ import mcrs_minecraft_render::shaders::include::fog::{fog_mix, fog_value};
 @if(IMPROVED) import mcrs_minecraft_render::shaders::include::fog::fog_values;
 @if(IMPROVED) import mcrs_minecraft_render::shaders::include::transparency::{sky_with_clouds, transparent_fog, with_clouds};
 import mcrs_minecraft_render::shaders::include::frame::camera;
-import mcrs_minecraft_render::shaders::include::gbuffer_encode::octahedral_decode;
+import mcrs_minecraft_render_format::shaders::gbuffer_encode::octahedral_decode;
 import mcrs_minecraft_render::shaders::include::gbuffer_layout::{
     albedo_ao, depth, light, nearest, normal_motion, reconstruction,
 };

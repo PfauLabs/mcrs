@@ -4,10 +4,10 @@ use bevy::render::renderer::RenderDevice;
 use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, QUAD_WORDS};
 use mcrs_minecraft_mesh_format::{Draw, Group};
 
-use super::render_path::RenderPath;
 use super::shared_types::SECTION_BYTES;
 use super::words::Words;
 use super::{Budget, SectionDesc};
+use mcrs_minecraft_render_frame::RenderPath;
 
 pub(super) struct Grown {
     pub geometry: bool,

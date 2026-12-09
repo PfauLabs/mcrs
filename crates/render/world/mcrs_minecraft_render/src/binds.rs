@@ -1,12 +1,14 @@
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
+use mcrs_minecraft_mesh_format::DrawKind;
 use mcrs_minecraft_mesh_format::pack::MAX_SPRITE_ARRAYS;
+use mcrs_minecraft_render_frame::{RenderPath, uniform_buffer};
 
 use super::arenas::Arenas;
-use super::frame::Frame;
+use super::draws::PARAMS_STRIDE;
 use super::lightmap::Lightmap;
-use super::render_path::RenderPath;
+use super::shared_types::CAMERA_SIZE;
 use super::sprites::Sprites;
 use super::terrain_bindings::{terrain_draw, terrain_view};
 
@@ -99,4 +101,22 @@ fn draw_bind_group(
         &pipeline_cache.get_bind_group_layout(layout),
         &entries,
     )
+}
+
+pub(super) struct Frame {
+    pub params: Buffer,
+    pub camera: Buffer,
+}
+
+impl Frame {
+    pub fn new(device: &RenderDevice) -> Self {
+        Self {
+            params: uniform_buffer(
+                "terrain draw params",
+                DrawKind::COUNT as u64 * u64::from(PARAMS_STRIDE),
+                device,
+            ),
+            camera: uniform_buffer("terrain camera", CAMERA_SIZE, device),
+        }
+    }
 }

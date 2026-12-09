@@ -1,4 +1,4 @@
-import mcrs_minecraft_render::shaders::include::gbuffer_encode::{GBuffer, octahedral_encode};
+import mcrs_minecraft_render_format::shaders::gbuffer_encode::{GBuffer, octahedral_encode};
 import mcrs_minecraft_render::shaders::include::lighting::lightmap;
 
 const TERRAIN_MARK: f32 = 1.0;

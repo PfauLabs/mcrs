@@ -15,9 +15,7 @@ use bevy::render::texture::GpuImage;
 use bevy::render::view::{ExtractedView, Msaa, ViewTarget};
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 
-use crate::WorldPass;
-use crate::descriptor::descriptor;
-use crate::uniform_buffer;
+use mcrs_minecraft_render_frame::{RenderFramePlugin, WorldPass, descriptor, uniform_buffer};
 
 const FIELD_OF_VIEW_DEGREES: f32 = 85.0;
 const PITCH_DOWN_DEGREES: f32 = 10.0;
@@ -55,7 +53,9 @@ pub struct PanoramaPlugin;
 impl Plugin for PanoramaPlugin {
     fn build(&self, app: &mut App) {
         embedded_asset!(app, "shaders/panorama.wesl");
-        bevy::shader::load_shader_library!(app, "shaders/include/finish.wesl");
+        if !app.is_plugin_added::<RenderFramePlugin>() {
+            app.add_plugins(RenderFramePlugin);
+        }
         app.init_resource::<PanoramaView>()
             .add_plugins(ExtractResourcePlugin::<PanoramaView>::default())
             .add_plugins(ExtractResourcePlugin::<PanoramaImages>::default());

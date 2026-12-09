@@ -3,7 +3,7 @@ use bevy::prelude::*;
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
 use mcrs_minecraft_entity_view::{EntityPasses, entity_passes};
-use mcrs_minecraft_render::{RenderPath, WorldPass};
+use mcrs_minecraft_render_frame::{RenderPath, WorldPass};
 
 use crate::gpu_layouts::passes_fit;
 use crate::render_world::{

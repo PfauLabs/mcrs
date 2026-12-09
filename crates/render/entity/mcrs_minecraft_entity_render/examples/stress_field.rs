@@ -51,7 +51,7 @@ use mcrs_minecraft_entity_render::{
     PassQueries, RigBuffer,
 };
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
-use mcrs_minecraft_render::FrameView;
+use mcrs_minecraft_render_format::FrameView;
 
 const SIDE: i32 = 316;
 const WIDTH: u32 = 2560;

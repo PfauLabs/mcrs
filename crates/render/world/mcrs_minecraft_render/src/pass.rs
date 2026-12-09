@@ -32,7 +32,8 @@ use super::terrain::Terrain;
 use super::transparency_targets::TransparencyTargets;
 use super::upload::{UploadParams, apply_uploads};
 use super::views::{DeferredViews, Display, Lighting, SelectedView};
-use super::{DrawMask, LightTint, Occlusion, PassSlot, PassTimestamps, WorldFog};
+use super::{DrawMask, Occlusion, WorldFog};
+use mcrs_minecraft_render_frame::{LightTint, PassSlot, PassTimestamps};
 
 pub(super) fn has_unused_bins(
     opaque: Res<ViewBinnedRenderPhases<Opaque3d>>,

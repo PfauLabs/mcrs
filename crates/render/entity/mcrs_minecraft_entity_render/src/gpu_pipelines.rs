@@ -1,4 +1,4 @@
-use mcrs_minecraft_render::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
+use mcrs_minecraft_render_format::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 use wgpu::DepthBiasState;
 use wgpu::PipelineCompilationOptions;
 use wgpu::StencilState;

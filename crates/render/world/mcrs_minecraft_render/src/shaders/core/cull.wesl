@@ -19,7 +19,7 @@ import mcrs_minecraft_render::shaders::include::quad::{
 };
 import mcrs_minecraft_render::shaders::include::section::section_origin;
 import mcrs_minecraft_render::shaders::include::section_layout::SectionDesc;
-import mcrs_minecraft_render::shaders::include::visibility::{
+import mcrs_minecraft_render_format::shaders::visibility::{
     Footprint, box_outside, cover, empty_footprint, occluded,
 };
 

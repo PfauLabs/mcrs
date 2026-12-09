@@ -6,7 +6,7 @@ use bevy::render::view::ViewDepthStencilTexture;
 use wgpu::ComputePassTimestampWrites;
 
 use crate::hiz_bindings::{depth_pyramid, hiz};
-use crate::render_path::RenderPath;
+use mcrs_minecraft_render_frame::RenderPath;
 
 const THREADS: u32 = 8;
 

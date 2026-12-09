@@ -22,7 +22,7 @@ pub fn common(
     )
 }
 
-pub(crate) fn descriptor(
+pub fn descriptor(
     label: String,
     layout: Vec<BindGroupLayoutDescriptor>,
     shader: &Handle<Shader>,

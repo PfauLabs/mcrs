@@ -5,7 +5,7 @@ use bevy::render::view::ViewTarget;
 
 use crate::gbuffer::DeferredFrame;
 use crate::pipeline::DeferredPipelines;
-use crate::{PassSlot, PassTimestamps};
+use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps};
 
 pub(crate) fn present(
     view: ViewQuery<&ViewTarget>,

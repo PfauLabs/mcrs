@@ -6,11 +6,8 @@ mod binds;
 mod color_attachment;
 mod cull;
 pub mod cull_bindings;
-mod descriptor;
 mod draws;
 mod fit_deferred_frame;
-mod frame;
-mod frame_view;
 mod gbuffer;
 pub mod gbuffer_bindings;
 mod hiz;
@@ -26,13 +23,11 @@ mod pipeline;
 mod present;
 mod pyramid_levels;
 mod reconstruct;
-mod render_path;
 #[cfg(test)]
 mod shader_layout;
 #[cfg(test)]
 mod shader_layout_emit;
 mod shared_types;
-mod shared_wgsl;
 mod show;
 mod show_bindings;
 pub mod sky;
@@ -44,7 +39,6 @@ mod stats;
 mod terrain;
 pub mod terrain_bindings;
 mod texture;
-mod timestamps;
 mod transparency_bindings;
 mod transparency_targets;
 mod upload;
@@ -52,34 +46,28 @@ mod views;
 mod words;
 mod world_fog;
 mod world_image;
-mod world_light;
 pub mod world_text;
 pub mod world_text_bindings;
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use bevy::core_pipeline::core_3d::{
-    CORE_3D_DEPTH_FORMAT, main_opaque_pass_3d, main_transparent_pass_3d,
-};
-use bevy::core_pipeline::schedule::{Core3d, Core3dSystems};
-use bevy::ecs::schedule::{InternedSystemSet, ScheduleCleanupPolicy, ScheduleConfigs};
+use bevy::core_pipeline::core_3d::{CORE_3D_DEPTH_FORMAT, main_opaque_pass_3d};
+use bevy::core_pipeline::schedule::Core3d;
+use bevy::ecs::schedule::ScheduleCleanupPolicy;
 use bevy::prelude::*;
 use bevy::render::extract_resource::{ExtractResource, ExtractResourcePlugin};
-use bevy::render::render_resource::{
-    BindGroup, BindGroupLayoutDescriptor, CompareFunction, TextureFormat,
-};
+use bevy::render::render_resource::TextureFormat;
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 
-use render_path::full_path;
-
 use mcrs_minecraft_mesh_format::DrawKind;
+use mcrs_minecraft_render_frame::{
+    RenderFramePlugin, RenderPath, WorldFrameViewSystems, WorldLightSystems, WorldPass,
+};
 
 pub use arenas::Placement;
-pub use frame::{CameraOrigin, TerrainShade, clip_from_relative};
-pub use frame_view::{FrameView, SIDE_PLANES};
-pub use gbuffer::{DeferredFrame, GBUFFER_FORMATS};
+pub use gbuffer::DeferredFrame;
 pub use hiz::Hiz;
 pub use improved_transparency::ImprovedTransparency;
 pub use layer::LayerGroup;
@@ -90,26 +78,18 @@ pub use panorama::{
 pub use pass::draw_layer_group;
 pub use pipeline::{TERRAIN_PIPELINES, terrain_slot, world_shader_defs};
 pub use pyramid_levels::PyramidLevels;
-pub use render_path::RenderPath;
 pub use shared_types::{
     CameraUniform, DrawArgRow, DrawArgs, Params, SectionDesc, SkyUniform, SpriteEntry,
 };
-pub use shared_wgsl::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 pub use show::{DepthDisplay, DepthSource};
 pub use sprites::Sprites;
 pub use stats::{FrameCounts, VERTICES_PER_QUAD, args_reset};
 pub use terrain::Terrain;
-pub use timestamps::{PassSlot, PassTimestamps};
 pub use upload::{Upload, Uploads};
 pub use views::{DebugView, DebugViews, SelectedView};
 pub use words::Words;
 pub use world_fog::WorldFog;
-pub use world_light::{WorldLight, WorldLightSystems};
 
-pub use descriptor::common as pipeline_descriptor;
-pub use frame::uniform as uniform_buffer;
-
-pub const DEPTH_COMPARE: CompareFunction = CompareFunction::GreaterEqual;
 const _: () = assert!(matches!(CORE_3D_DEPTH_FORMAT, TextureFormat::Depth32Float));
 
 pub const QUAD_BYTES: usize = mcrs_minecraft_mesh_format::pack::QUAD_WORDS * 4;
@@ -203,23 +183,7 @@ impl Default for RenderDistance {
 
 #[derive(Resource, Clone, Copy, ExtractResource)]
 #[extract_app(RenderApp)]
-pub struct Brightness(pub f32);
-
-impl Default for Brightness {
-    fn default() -> Self {
-        Self(0.5)
-    }
-}
-
-#[derive(Resource, Clone, Copy, ExtractResource)]
-#[extract_app(RenderApp)]
 pub struct PinnedTick(pub i64);
-
-#[derive(Resource)]
-pub struct LightTint {
-    pub layout: BindGroupLayoutDescriptor,
-    pub bind_group: Option<BindGroup>,
-}
 
 #[derive(Resource, Deref)]
 struct TerrainBudget(Arc<Budget>);
@@ -242,10 +206,7 @@ fn embed_shaders(app: &mut App) {
     load_shader_library!(app, "shaders/include/terrain_bindings.wesl");
     load_shader_library!(app, "shaders/include/lighting.wesl");
     load_shader_library!(app, "shaders/include/surface.wesl");
-    load_shader_library!(app, "shaders/include/finish.wesl");
-    load_shader_library!(app, "shaders/include/gbuffer_encode.wesl");
     load_shader_library!(app, "shaders/include/depth.wesl");
-    load_shader_library!(app, "shaders/include/visibility.wesl");
     load_shader_library!(app, "shaders/include/cull_layout.wesl");
     load_shader_library!(app, "shaders/include/deferred.wesl");
     load_shader_library!(app, "shaders/include/reconstruct.wesl");
@@ -267,38 +228,6 @@ fn embed_shaders(app: &mut App) {
     bevy::asset::embedded_asset!(app, "shaders/core/present.wesl");
 }
 
-#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum WorldPass {
-    Upload,
-    Cull,
-    Opaque,
-    Occlusion,
-    OpaqueSecond,
-    Entities,
-    Lighting,
-    Overlay,
-    Forward,
-}
-
-impl WorldPass {
-    pub fn order() -> ScheduleConfigs<InternedSystemSet> {
-        (
-            Self::Upload,
-            Self::Cull,
-            Self::Opaque,
-            Self::Occlusion,
-            Self::OpaqueSecond,
-            Self::Entities,
-            Self::Lighting,
-            Self::Overlay,
-            Self::Forward,
-        )
-            .chain()
-            .in_set(Core3dSystems::MainPass)
-            .before(main_transparent_pass_3d)
-    }
-}
-
 pub struct TerrainPlugin {
     pub budget: Arc<Budget>,
     pub uploads: Uploads,
@@ -306,32 +235,29 @@ pub struct TerrainPlugin {
 
 impl Plugin for TerrainPlugin {
     fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<RenderFramePlugin>() {
+            app.add_plugins(RenderFramePlugin);
+        }
         embed_shaders(app);
         app.add_plugins(world_text::WorldTextPlugin);
         app.add_plugins(name_tag::NameTagRenderPlugin);
 
-        app.init_resource::<CameraOrigin>()
-            .init_resource::<Occlusion>()
+        app.init_resource::<Occlusion>()
             .init_resource::<QuadCull>()
             .init_resource::<RenderDistance>()
             .init_resource::<WorldFog>()
             .init_resource::<ImprovedTransparency>()
-            .init_resource::<Brightness>()
             .init_resource::<DrawMask>()
             .init_resource::<DebugViews>()
             .init_resource::<SelectedView>()
-            .init_resource::<TerrainShade>()
-            .add_plugins(ExtractResourcePlugin::<TerrainShade>::default())
             .add_plugins(ExtractResourcePlugin::<SelectedView>::default())
             .add_plugins(ExtractResourcePlugin::<Occlusion>::default())
             .add_plugins(ExtractResourcePlugin::<QuadCull>::default())
             .add_plugins(ExtractResourcePlugin::<RenderDistance>::default())
             .add_plugins(ExtractResourcePlugin::<WorldFog>::default())
             .add_plugins(ExtractResourcePlugin::<ImprovedTransparency>::default())
-            .add_plugins(ExtractResourcePlugin::<Brightness>::default())
             .add_plugins(ExtractResourcePlugin::<DrawMask>::default())
-            .add_plugins(ExtractResourcePlugin::<PinnedTick>::default())
-            .add_plugins(ExtractResourcePlugin::<CameraOrigin>::default());
+            .add_plugins(ExtractResourcePlugin::<PinnedTick>::default());
 
         let Some(render_app) = app.get_sub_app_mut(RenderApp) else {
             return;
@@ -340,7 +266,6 @@ impl Plugin for TerrainPlugin {
             .insert_resource(TerrainBudget(self.budget.clone()))
             .insert_resource(self.uploads.clone())
             .init_resource::<FrameCounts>()
-            .init_resource::<PassTimestamps>()
             .init_resource::<pipeline::DeferredPipelines>()
             .add_systems(
                 RenderStartup,
@@ -361,8 +286,8 @@ impl Plugin for TerrainPlugin {
                         .in_set(RenderSystems::Prepare)
                         .after(WorldLightSystems),
                     terrain::write_animation_frames.in_set(RenderSystems::Prepare),
-                    (frame_view::write_frame_view, terrain::write_camera)
-                        .chain()
+                    terrain::write_camera
+                        .after(WorldFrameViewSystems)
                         .in_set(RenderSystems::Prepare),
                     pipeline::prepare_deferred_pipelines.in_set(RenderSystems::Prepare),
                     (
@@ -374,7 +299,6 @@ impl Plugin for TerrainPlugin {
                     staging::recall_staging.in_set(RenderSystems::Cleanup),
                 ),
             )
-            .configure_sets(Core3d, WorldPass::order())
             .add_systems(
                 Core3d,
                 (
@@ -386,18 +310,18 @@ impl Plugin for TerrainPlugin {
                     pass::cull_frame
                         .in_set(WorldPass::Cull)
                         .run_if(pipeline::frame_ready)
-                        .run_if(full_path),
+                        .run_if(pipeline::full_path),
                     pass::draw_gbuffer
                         .in_set(WorldPass::Opaque)
                         .run_if(pipeline::frame_ready),
                     pass::build_occlusion
                         .in_set(WorldPass::Occlusion)
                         .run_if(pipeline::frame_ready)
-                        .run_if(full_path),
+                        .run_if(pipeline::full_path),
                     pass::draw_gbuffer_second
                         .in_set(WorldPass::OpaqueSecond)
                         .run_if(pipeline::frame_ready)
-                        .run_if(full_path),
+                        .run_if(pipeline::full_path),
                     pass::draw_lighting
                         .in_set(WorldPass::Lighting)
                         .run_if(pipeline::frame_ready),
@@ -422,58 +346,18 @@ impl Plugin for TerrainPlugin {
 
     fn finish(&self, app: &mut App) {
         let world = app.world();
-        let path = if let (Some(device), Some(adapter)) = (
+        let full = match (
             world.get_resource::<RenderDevice>(),
             world.get_resource::<RenderAdapter>(),
         ) {
-            RenderPath::of(device, adapter)
-        } else {
-            warn!("the terrain plugin finished before the renderer: drawing on the minimal path");
-            RenderPath::Minimal
+            (Some(device), Some(adapter)) => RenderPath::of(device, adapter).is_full(),
+            _ => false,
         };
-        let occlusion = world.resource::<Occlusion>().0 && path.is_full();
-        app.insert_resource(path);
+        let occlusion = world.resource::<Occlusion>().0 && full;
         let mut views = app.world_mut().resource_mut::<DebugViews>();
         let deferred = views::DeferredViews::register(&mut views, occlusion);
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-            render_app.insert_resource(path).insert_resource(deferred);
+            render_app.insert_resource(deferred);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use bevy::core_pipeline::schedule::Core3dSystems;
-
-    #[derive(Resource, Default)]
-    struct Ran(Vec<u8>);
-
-    fn record(step: u8) -> impl FnMut(ResMut<Ran>) {
-        move |mut ran: ResMut<Ran>| ran.0.push(step)
-    }
-
-    #[test]
-    fn a_system_in_a_world_pass_runs_in_its_stage() {
-        let mut schedule = Core3d::base_schedule();
-        schedule.configure_sets(WorldPass::order());
-        schedule.add_systems(record(0).in_set(Core3dSystems::Prepass));
-        schedule.add_systems((
-            record(6)
-                .after(WorldPass::Forward)
-                .in_set(Core3dSystems::MainPass),
-            record(5).in_set(WorldPass::Forward),
-            record(4).in_set(WorldPass::Lighting),
-            record(3).in_set(WorldPass::OpaqueSecond),
-            record(2).in_set(WorldPass::Opaque),
-            record(1).in_set(WorldPass::Upload),
-        ));
-        schedule.add_systems(record(7).in_set(Core3dSystems::EarlyPostProcess));
-
-        let mut world = World::new();
-        world.init_resource::<Ran>();
-        schedule.run(&mut world);
-
-        assert_eq!(world.resource::<Ran>().0, [0, 1, 2, 3, 4, 5, 6, 7]);
     }
 }

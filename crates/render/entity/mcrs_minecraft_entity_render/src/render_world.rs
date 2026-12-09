@@ -6,10 +6,9 @@ use bevy::render::MainWorld;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::view::ViewDepthStencilTexture;
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_render::{
-    DEPTH_COMPARE, DeferredFrame, FrameView, GBUFFER_FORMATS, Hiz, Lightmap, PassSlot,
-    PassTimestamps, PyramidLevels, TerrainShade,
-};
+use mcrs_minecraft_render::{DeferredFrame, Hiz, Lightmap, PyramidLevels};
+use mcrs_minecraft_render_format::{DEPTH_COMPARE, GBUFFER_FORMATS};
+use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps, TerrainShade, WorldFrameView};
 
 use crate::draw_targets::DrawTargets;
 use crate::entity_gpu::{EntityGpu, PassQueries};
@@ -204,7 +203,7 @@ pub(crate) struct EntityFrameParams<'w> {
     frame: Option<Res<'w, DeferredFrame>>,
     levels: Option<Res<'w, PyramidLevels>>,
     hiz: Option<Res<'w, Hiz>>,
-    view: Option<Res<'w, FrameView>>,
+    view: Option<Res<'w, WorldFrameView>>,
     shade: Option<Res<'w, TerrainShade>>,
     timestamps: Res<'w, PassTimestamps>,
     device: Res<'w, RenderDevice>,
@@ -217,7 +216,7 @@ pub(crate) fn draw_entities(
     params: EntityFrameParams,
     mut ctx: RenderContext,
 ) {
-    let (Some(frame), Some(levels), Some(view)) = (
+    let (Some(frame), Some(levels), Some(WorldFrameView(view))) = (
         params.frame.as_deref(),
         params.levels.as_deref(),
         params.view.as_deref(),

@@ -7,7 +7,8 @@ use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
-use mcrs_minecraft_render::{Brightness, ImprovedTransparency};
+use mcrs_minecraft_render::ImprovedTransparency;
+use mcrs_minecraft_render_frame::Brightness;
 
 use mcrs_minecraft_client_sky::Clouds;
 use mcrs_minecraft_client_terrain::stream::LightOptions;
