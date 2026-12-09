@@ -2,7 +2,7 @@ use bevy_app::{App, FixedUpdate, Plugin, PreUpdate};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::world_clocks::{AdvanceTime, WorldClock, WorldClocks};
+use mcrs_minecraft_environment::{AdvanceTime, WorldClock, WorldClocks};
 
 pub struct WorldClockPlugin;
 

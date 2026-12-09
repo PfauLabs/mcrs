@@ -35,8 +35,9 @@ use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
+use mcrs_minecraft_engine_registries::WorldClockPlugin;
 use mcrs_minecraft_engine_section::BlockEntity;
-use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
+use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
 use mcrs_minecraft_protocol_game::clientbound::{

@@ -14,25 +14,23 @@ workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_registries.workspace = true
-bevy_app = { workspace = true, optional = true }
 bevy_ecs = { workspace = true, optional = true }
 mcrs_minecraft_codec.workspace = true
 mcrs_minecraft_nbt.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_environment_attribute.workspace = true
 
 [features]
 default = []
 bevy = [
-    "dep:bevy_app",
     "dep:bevy_ecs",
     "mcrs_minecraft_resource/bevy",
     "mcrs_minecraft_registries/bevy",
 ]
 
 [dev-dependencies]
+serde_json.workspace = true
 mcrs_minecraft_fixtures.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_worldgen_fixtures.workspace = true

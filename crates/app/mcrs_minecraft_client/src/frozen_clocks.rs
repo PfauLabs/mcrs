@@ -1,6 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_engine_registries::WorldClockSystems;
 use mcrs_minecraft_entity_visual::ServerTicking;
-use mcrs_minecraft_environment::WorldClockSystems;
 
 pub struct FrozenClocksPlugin;
 

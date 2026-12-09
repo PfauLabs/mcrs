@@ -108,6 +108,7 @@ sources:
   - crates/render/entity/mcrs_minecraft_entity_render/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_entity_visual/Cargo.toml
   - crates/data/world/mcrs_minecraft_environment/Cargo.toml
+  - crates/data/world/mcrs_minecraft_environment_attribute/Cargo.toml
   - crates/rules/world/mcrs_minecraft_falling_block/Cargo.toml
   - crates/render/shader/mcrs_minecraft_fog/Cargo.toml
   - crates/data/entity/mcrs_minecraft_game_mode/Cargo.toml
@@ -408,7 +409,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_entity` | Plain identity types of the entity domain registries and the type data table of the entity types | yes | - | - |
 | `mcrs_minecraft_entity_attribute` | The attribute instances of an entity: the set of instances, their edits and changes, the saved form and the wire snapshot | yes | - | - |
 | `mcrs_minecraft_entity_key` | The keys of an entity without the physics kernel: its id, its UUID as its order key, the sources of a new UUID, its keyed random stream and the tile that holds it | yes | yes | - |
-| `mcrs_minecraft_environment` | Environment attributes, timelines and world clocks | yes | - | - |
+| `mcrs_minecraft_environment` | Environment timelines and world clocks | yes | - | - |
+| `mcrs_minecraft_environment_attribute` | Environment attributes, their values and their modifiers | yes | - | - |
 | `mcrs_minecraft_falling_block` | The rules of a falling block: which blocks fall, the start, the tick and the landing | yes | - | - |
 | `mcrs_minecraft_font` | The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app | - | - | - |
 | `mcrs_minecraft_game_registries` | The vanilla registry declarations and their loader: chat types, villager trades, world presets, test instances, enchantment providers and their keys | yes | - | - |

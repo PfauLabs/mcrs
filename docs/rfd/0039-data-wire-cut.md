@@ -206,7 +206,7 @@ that need a decision of the maintainer.
 | Crate today | Entries | Result | Entries after |
 |---|---|---|---|
 | `volume` | 21 | `volume` (views), `volume_paletted`, `scheduled_tick` | 13, 4, 6 |
-| `environment` | 17 | `environment_attribute`, `environment` (timelines and clocks) | 9, 9 |
+| `environment` | 17 | `environment_attribute`, `environment` (timelines and clocks) | 9, 8 |
 | `game_registries` | 24 | `game_registries`, `world_preset`, `item_registries`, `variant_file`, `registry_fixtures` | 10, 7, 5, 2, 4 |
 | `keys` | 21 | `keys`, by a change of the generator | 4 |
 | `protocol_game` | 29 | `protocol_game` (packets), `protocol_field` | 4, 24 to 26: not closed |
@@ -247,12 +247,13 @@ full.
 | Crate | Layer and directory | Files |
 |---|---|---|
 | `environment_attribute` | 4, `crates/data/world` | `attribute_id`, `attribute_map`, `attribute_value`, `color`, `kind`, `mob_spawns`, `operation`, `value`, `lib.rs` |
-| `environment` | 4, `crates/data/world` | `easing`, `track`, `timeline`, `time_marker`, `clock_time`, `clock_markers`, `world_clocks`, `world_clock_plugin`, `lib.rs` |
+| `environment` | 4, `crates/data/world` | `easing`, `track`, `timeline`, `time_marker`, `clock_time`, `clock_markers`, `world_clocks`, `lib.rs` |
 
 `environment` depends on `environment_attribute`. The witness is the own-user test of RFD 14,
 determination 13: `biome_file` and `loot_condition` build the attributes without the timelines
 and the clocks. The state is measured before the cut. The feature `bevy` stays in `environment`
-only. `read_float` becomes public.
+only. `read_float` becomes public. `world_clock_plugin` moves to `engine_registries`, which
+adds the plugin today. `WorldClockSystems` moves with it.
 
 A third crate for the world clocks has no witness today. `save` and `engine_shared` name only a
 clock type, but each holds the attributes through `dimension_environment`. This RFD does not
@@ -440,7 +441,8 @@ prints the stand-alone tree of each witness in the pull request.
    generated file. Entries: 21 to 4. Check: the registry order and each network id are equal to
    the values before the change. Remove the allow line. Conflict: step 6, which also changes
    the generator.
-5. **`environment`.** Make `environment_attribute`. Entries: 17 to 9 and 9. Check: the
+5. **`environment`.** Make `environment_attribute`. Move `world_clock_plugin` to
+   `engine_registries`. Entries: 17 to 9 and 8. Check: the
    stand-alone trees of `biome_file` and `loot_condition` hold no `mcrs_minecraft_environment`.
    Update the 16 manifests. Remove the allow line.
 6. **`game_registries`, the fixtures.** Make `registry_fixtures`. Move `entity/census.rs` to
@@ -492,7 +494,9 @@ user. Steps 4 and 7 never run together.
    region file.
 5. The profile rows "Save editor" and "Status ping": accepted or refused?
 6. `environment`: `world_clock_plugin.rs` adds a system below layer 5. Which engine crate takes
-   it? This RFD leaves the file in place.
+   it? Decided: `engine_registries`. This crate adds the plugin today. `WorldClockSystems` moves
+   with the plugin. A user imports them from `engine_registries`, and `environment` keeps no
+   re-export.
 7. `protocol_field` stays above the limit after step 8. Is a first cut that does not close the
    line accepted, or does the whole crate wait for its own RFD?
 
@@ -525,3 +529,6 @@ The review pass of RFD 1 did not run. No objection is recorded.
 exists.
 
 2026-12-09: the maintainer decided open question 2. `SparseVolume` stays. Step 3 is done.
+
+2026-12-09: the maintainer decided open question 6. The world clock plugin moves to
+`engine_registries`. Step 5 is done.

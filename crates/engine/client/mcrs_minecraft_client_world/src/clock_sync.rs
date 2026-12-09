@@ -1,5 +1,6 @@
 use bevy::prelude::*;
-use mcrs_minecraft_environment::{WorldClockSystems, WorldClocks};
+use mcrs_minecraft_engine_registries::WorldClockSystems;
+use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetTime;
 use mcrs_minecraft_resource_id::Id;

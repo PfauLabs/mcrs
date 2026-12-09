@@ -8,6 +8,7 @@ mod log_diagnostics;
 mod read_packet_stack;
 mod registry_load_plugin;
 mod registry_snapshot;
+mod world_clock_plugin;
 
 pub use block_definitions::{BlockLoadError, load_block_definitions};
 pub use item_definitions::{ItemLoadError, load_item_definitions, load_items};
@@ -21,3 +22,4 @@ pub use registry_snapshot::{
     RegistriesNotInstalled, RegistrySnapshot, apply_registries, extract_registries,
     install_item_table, install_registries,
 };
+pub use world_clock_plugin::{WorldClockPlugin, WorldClockSystems};
