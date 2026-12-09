@@ -388,7 +388,9 @@ The hub goes first and alone.
    check or the crate map of `xtask` reads `tools/<crate>` at a fixed depth.
    - Entries of `tools/`: 14 to 10.
    - Conflicts: each open pull request that adds or uses a fixtures crate.
-3. **The Bedrock crates, answer A.** It needs the ruling of open question 1.
+3. **The Bedrock crates, answer A.** Done. The maintainer ruled answer A. The step also removed
+   `text_bedrock` and `mcrs_raknet`, which had no user.
+   The code stays on the branch `archive/bedrock` at commit `a8f72dfd5`.
    - Remove the four crates, their workspace dependencies, the row of `crates/profiles.json`
      and their names in `xtask/src/checks.rs`. Change `docs/crates.md` and the pages of
      `docs-site`. Add the note to RFD 26.

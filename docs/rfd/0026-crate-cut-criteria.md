@@ -341,8 +341,12 @@ A leaf crate is one of three kinds. Each kind has one rule.
      refuses no cost, no profile cut exists, and steps 5 and 6 apply.
    - The library has no specification and no intended user. It is speculative code, and it is
      removed.
+   - A library that has a specification, no user and no planned user leaves the workspace; its
+     specification stays.
+     The Bedrock crates and `mcrs_raknet` left the workspace by this case; their code stays on the
+     branch `archive/bedrock`, the base for a later return to Bedrock.
 
-The Bedrock crates are in the second case (determination 6). `pathfind` is in the first case.
+The Bedrock crates are in the fourth case. `pathfind` is in the first case.
 
 For `pathfind`, the intended user is the navigation of the brain.
 

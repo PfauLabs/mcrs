@@ -4,7 +4,6 @@ wide-directory crates/data/item/mcrs_minecraft_item/src/
 wide-directory crates/data/item/mcrs_minecraft_item/src/component/
 wide-directory crates/data/item/mcrs_minecraft_item_component/src/
 wide-directory crates/data/item/mcrs_minecraft_item_stack/src/
-wide-directory crates/data/protocol/mcrs_minecraft_bedrock_protocol_game/src/
 wide-directory crates/data/protocol/mcrs_minecraft_protocol_game/src/
 wide-directory crates/data/registry/mcrs_minecraft_game_registries/src/
 wide-directory crates/data/registry/mcrs_minecraft_keys/src/
@@ -51,8 +50,6 @@ wide-directory crates/rules/worldgen/mcrs_minecraft_worldgen_structure_place/src
 wide-directory crates/vanilla/command/mcrs_minecraft_vanilla_command/src/
 wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/
 wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_item_entity/src/
-wide-directory crates/wire/bedrock/mcrs_minecraft_bedrock_protocol/src/
-wide-directory crates/wire/bedrock/mcrs_minecraft_bedrock_wire/src/
 wide-directory crates/wire/mcrs_minecraft_nbt/src/
 wide-directory tools/mcrs_minecraft_probe/src/
 wide-directory tools/mcrs_minecraft_update/src/

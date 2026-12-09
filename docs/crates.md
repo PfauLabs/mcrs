@@ -28,12 +28,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 ## wire
 
-### bedrock
-
-- `mcrs_minecraft_bedrock_protocol`: Bedrock Edition protocol crate: batch framing, compression and the handshake packets
-- `mcrs_minecraft_bedrock_wire`: Bedrock Edition wire encoding: varints, little-endian primitives, byte arrays and the packet header
-- `mcrs_minecraft_bedrock_wire_macros`: Derive macros for the codec traits of mcrs_minecraft_bedrock_wire
-
 ### nbt
 
 - `mcrs_minecraft_nbt`: NBT tags and the Nbt type, serde serializers and deserializers, the three encodings, compression and the read budget
@@ -42,7 +36,6 @@ Use the crate that owns the item. Do not write a second copy.
 ### text
 
 - `mcrs_minecraft_text`: Text components: content, style, click and hover events, JSON and NBT codecs
-- `mcrs_minecraft_text_bedrock`: A text component as a Bedrock formatted string or rawtext: dynamic parts resolved on the server, and the features Bedrock lacks counted
 - `mcrs_minecraft_text_flatten`: A text component as flat runs of styled text: translations filled from a language, styles inherited, and the plain and the formatting-code strings made from the runs
 
 ### wire
@@ -68,7 +61,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_move_validate`: The movement checks without a world: one serverbound packet, and the stream of one connection
 - `mcrs_minecraft_network`: Protocol library for Minecraft: Java Edition
-- `mcrs_raknet`: Sans-IO RakNet transport implementation with an optional tokio UDP driver
 
 ## data
 
@@ -192,7 +184,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_anvil`: Anvil region files and chunk records: RegionFile, parse_chunk, write_chunk, and the saved ticks, structure starts and retrogen data
 - `mcrs_minecraft_attribute_key`: The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers
 - `mcrs_minecraft_banner_pattern`: The banner pattern registry value, its keys and its tag keys
-- `mcrs_minecraft_bedrock_protocol_game`: Bedrock Edition game packets: StartGame, Text, MovePlayer, PlayerAuthInput, SetTime, UpdateBlock, ChunkColumn
 - `mcrs_minecraft_client_jar`: Locates, downloads and unpacks the vanilla client jar
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec

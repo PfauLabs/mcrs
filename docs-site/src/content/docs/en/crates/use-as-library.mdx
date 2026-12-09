@@ -43,7 +43,6 @@ sources:
   - crates/wire/mcrs_minecraft_text_flatten/src/projection.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/text_host.rs
   - crates/wire/mcrs_minecraft_lang/src/template.rs
-  - crates/network/mcrs_raknet/src/lib.rs
   - crates/data/world/mcrs_minecraft_game_rule/src/preset.rs
   - crates/data/world/mcrs_minecraft_game_rule/src/mcrs_game_rule.rs
   - crates/rules/mob/mcrs_minecraft_pathfind/src/lib.rs
@@ -110,7 +109,7 @@ For client column ingestion, `Column::decode` in `mcrs_minecraft_client_world` r
 
 For text, `mcrs_minecraft_text_flatten::flatten` takes `Projection::Drawn` or `Projection::Plain` and a `TextHost`; `NoHost` supplies the empty host. `mcrs_minecraft_lang::template_pieces` returns a `Result` for translation templates.
 
-Several lower-layer APIs are usable before their engine integration: `mcrs_raknet` has a sans-I/O transport and an optional `tokio` UDP driver; `GameRulePreset` and `McrsGameRule` provide game-rule values; `mcrs_minecraft_pathfind` provides path-type tables and queries. The server does not yet use these for Bedrock transport, rule presets or path search.
+Several lower-layer APIs are usable before their engine integration: `GameRulePreset` and `McrsGameRule` provide game-rule values; `mcrs_minecraft_pathfind` provides path-type tables and queries. The server does not yet use these for rule presets or path search.
 
 ## What does not work yet
 

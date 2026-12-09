@@ -1,15 +1,6 @@
 [
   {
     "profile": "proxy",
-    "crate": "mcrs_minecraft_bedrock_protocol",
-    "refuses": [
-      "bevy*",
-      "mcrs_minecraft_registries",
-      "mcrs_minecraft_bedrock_protocol_game"
-    ]
-  },
-  {
-    "profile": "proxy",
     "crate": "mcrs_minecraft_protocol_game",
     "refuses": [
       "mcrs_minecraft_inventory_click",

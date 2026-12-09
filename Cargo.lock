@@ -4353,42 +4353,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_bedrock_protocol"
-version = "0.5.8"
-dependencies = [
- "flate2",
- "mcrs_minecraft_bedrock_wire",
- "snap",
- "thiserror 2.0.18",
-]
-
-[[package]]
-name = "mcrs_minecraft_bedrock_protocol_game"
-version = "0.5.8"
-dependencies = [
- "glam",
- "mcrs_minecraft_bedrock_wire",
- "mcrs_minecraft_nbt",
-]
-
-[[package]]
-name = "mcrs_minecraft_bedrock_wire"
-version = "0.5.8"
-dependencies = [
- "glam",
- "mcrs_minecraft_bedrock_wire_macros",
-]
-
-[[package]]
-name = "mcrs_minecraft_bedrock_wire_macros"
-version = "0.5.8"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.115",
-]
-
-[[package]]
 name = "mcrs_minecraft_biome"
 version = "0.5.8"
 dependencies = [
@@ -8333,16 +8297,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcrs_minecraft_text_bedrock"
-version = "0.5.8"
-dependencies = [
- "mcrs_minecraft_lang",
- "mcrs_minecraft_text",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "mcrs_minecraft_text_flatten"
 version = "0.5.8"
 dependencies = [
@@ -9444,14 +9398,6 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "mcrs_raknet"
-version = "0.5.8"
-dependencies = [
- "bytes",
- "tokio",
 ]
 
 [[package]]
@@ -11369,12 +11315,6 @@ checksum = "dd538fb6910ac1099850255cf94a94df6551fbdd602454387d0adb2d1ca6dead"
 dependencies = [
  "serde",
 ]
-
-[[package]]
-name = "snap"
-version = "1.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "199905e6153d6405f9728fe44daace35f8f837bbf830bb6e85fbd5828709a886"
 
 [[package]]
 name = "socket2"

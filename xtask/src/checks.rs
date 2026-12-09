@@ -30,12 +30,11 @@ const WASM32_PACKAGES: [&str; 13] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 30] = [
+const NO_STD_PACKAGES: [&str; 28] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
     "mcrs_command_syntax",
-    "mcrs_minecraft_bedrock_wire",
     "mcrs_minecraft_block_break",
     "mcrs_minecraft_brain",
     "mcrs_minecraft_brain_stage",
@@ -59,11 +58,10 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_molang",
     "mcrs_molang_gpu",
     "mcrs_molang_vm",
-    "mcrs_raknet",
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 192] = [
+const NO_BEVY_PACKAGES: [&str; 186] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -76,10 +74,6 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_engine_tile_delta",
     "mcrs_minecraft_anvil",
     "mcrs_minecraft_banner_pattern",
-    "mcrs_minecraft_bedrock_protocol",
-    "mcrs_minecraft_bedrock_protocol_game",
-    "mcrs_minecraft_bedrock_wire",
-    "mcrs_minecraft_bedrock_wire_macros",
     "mcrs_minecraft_biome",
     "mcrs_minecraft_biome_file",
     "mcrs_minecraft_block",
@@ -219,7 +213,6 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_minecraft_structure_piece",
     "mcrs_minecraft_swing",
     "mcrs_minecraft_text",
-    "mcrs_minecraft_text_bedrock",
     "mcrs_minecraft_text_flatten",
     "mcrs_minecraft_trig",
     "mcrs_minecraft_trim",
@@ -253,16 +246,11 @@ const NO_BEVY_PACKAGES: [&str; 192] = [
     "mcrs_molang_fixtures",
     "mcrs_molang_gpu",
     "mcrs_molang_vm",
-    "mcrs_raknet",
     "mcrs_test_alloc",
     "mcrs_voxel",
 ];
 
-const WIRE_LAYER_PACKAGES: [&str; 3] = [
-    "mcrs_minecraft_protocol",
-    "mcrs_minecraft_network",
-    "mcrs_raknet",
-];
+const WIRE_LAYER_PACKAGES: [&str; 2] = ["mcrs_minecraft_protocol", "mcrs_minecraft_network"];
 
 const STANDALONE_BAKE_PACKAGES: [&str; 3] = [
     "mcrs_minecraft_model",
