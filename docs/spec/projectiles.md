@@ -23,7 +23,8 @@ The rules come from the reference implementation and from the data pack.
 - **Owner**: the entity that the projectile records as its shooter. A projectile that the server
   loads from a save restores its owner from the field `Owner`. The owner can be absent.
 - **Owner group**: the owner, the root vehicle of the owner and all passengers of that root
-  vehicle.
+  vehicle. A part of a multi-part entity, for example a part of an ender dragon, belongs to the
+  group when its parent entity belongs to the group.
 - **Left-owner flag**: a boolean of a projectile. It is false at the launch (PRJ-TST-004).
 - **Draw time**: the number of ticks between the start of the bow use and its release.
 - **Power**: an f32 from 0 to 1 that the draw time gives (PRJ-LCH-001).
@@ -265,8 +266,9 @@ entity when all these conditions are true:
 
 **PRJ-TST-004** (`source_suggested`, semantic, confidence: medium). The left-owner flag of a
 projectile starts false. While it is false, a projectile cannot hit an entity of the owner group
-(PRJ-TST-003). The server updates the flag when it is false, at most one time in a tick. The flag becomes true when the box of the projectile meets no aimable entity of the owner group. The box is made larger by the velocity and by 1 block on each side. The flag also becomes true when the owner is
-absent. A true flag stays true. An arrow updates the flag before its hit test of the tick. A
+(PRJ-TST-003). The server updates the flag when it is false, at most one time in a tick. The flag becomes true when the box of the projectile meets no entity of the owner group. The
+box is made larger by the velocity and by 1 block on each side. An entity of the group counts
+whether the player can aim at it or not. The flag also becomes true when the owner is absent. A true flag stays true. An arrow updates the flag before its hit test of the tick. A
 snowball updates the flag after its move in the tick. Thus the owner is safe in the first tick of
 an arrow, and in the first two ticks of a snowball. An arrow that falls on its owner later hits
 the owner.
