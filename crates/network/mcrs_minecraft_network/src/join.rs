@@ -310,7 +310,7 @@ mod tests {
                 let handshake = io.recv_packet::<ServerboundHandshake>().await.unwrap();
                 assert_eq!(
                     handshake.protocol_version.0,
-                    crate::PROTOCOL_26_4_SNAPSHOT_5
+                    mcrs_minecraft_core::VERSION.protocol_version
                 );
                 io.recv_frame().await.unwrap();
                 io.send_packet(&LoginCompression {
@@ -360,7 +360,7 @@ mod tests {
                     remote_addr: address,
                     username: "Steve".to_owned(),
                     profile_id: Uuid::nil(),
-                    protocol_version: crate::PROTOCOL_26_4_SNAPSHOT_5,
+                    protocol_version: mcrs_minecraft_core::VERSION.protocol_version,
                     view_distance: 8,
                     holds_vanilla_pack: false,
                 },

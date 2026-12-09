@@ -85,7 +85,6 @@ pub enum SwitchMode {
 }
 
 pub const PROTOCOL_26_3: i32 = 777;
-pub const PROTOCOL_26_4_SNAPSHOT_5: i32 = 1_073_742_167;
 
 impl SwitchMode {
     pub fn of_own_version() -> Self {
@@ -95,7 +94,6 @@ impl SwitchMode {
     pub fn of(protocol_version: i32) -> Option<Self> {
         match protocol_version {
             PROTOCOL_26_3 => Some(Self::Immediate),
-            PROTOCOL_26_4_SNAPSHOT_5 => Some(Self::Acknowledged),
             own if own == mcrs_minecraft_core::VERSION.protocol_version => Some(Self::Acknowledged),
             _ => None,
         }
