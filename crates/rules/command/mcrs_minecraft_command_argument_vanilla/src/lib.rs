@@ -13,7 +13,7 @@ pub use block::{
     BlockError, BlockLookup, BlockPredicate, BlockPredicateArgument, BlockStateArgument,
     BlockStateInput, BlockSubject,
 };
-pub use client::{ClientArgument, ClientGraph, SuggestionType, TreeError, client_tree};
+pub use client::{ClientArgument, ClientGraph, ClientSuggestions, TreeError, client_tree};
 pub use entity::{
     Candidate, EntityArgument, EntityBounds, EntityError, Selector, SelectorKind, Target,
 };

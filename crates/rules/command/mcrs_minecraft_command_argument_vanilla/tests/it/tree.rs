@@ -211,7 +211,7 @@ fn the_client_tree_shares_a_node_two_parents_name_and_rejects_a_child_cycle() {
 #[test]
 fn a_literal_suggestion_type_needs_no_server() {
     use mcrs_minecraft_command::NoLookup;
-    use mcrs_minecraft_command_argument_vanilla::{ClientArgument, SuggestionType};
+    use mcrs_minecraft_command_argument_vanilla::{ClientArgument, ClientSuggestions};
 
     let grammar = Some(VanillaArgument::Float(
         mcrs_command_reader::FloatArgument::ANY,
@@ -221,6 +221,6 @@ fn a_literal_suggestion_type_needs_no_server() {
         suggestions,
         message: false,
     };
-    assert!(!with(SuggestionType::Literal(vec!["20".to_owned()])).needs_server(&NoLookup));
-    assert!(with(SuggestionType::AskServer).needs_server(&NoLookup));
+    assert!(!with(ClientSuggestions::Literal(vec!["20".to_owned()])).needs_server(&NoLookup));
+    assert!(with(ClientSuggestions::AskServer).needs_server(&NoLookup));
 }
