@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.serialization.JsonOps;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,6 +11,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.SerializableArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.flag.FeatureFlags;
@@ -46,9 +47,12 @@ public final class GameRuleDefinitionDumper {
         definition.addProperty("category", rule.category().id().toString());
         definition.addProperty("type", rule.gameRuleType().getSerializedName());
         definition.add("default", rule.valueCodec().encodeStart(JsonOps.INSTANCE, rule.defaultValue()).getOrThrow());
-        if (rule.argument() instanceof IntegerArgumentType range) {
-            definition.addProperty("min", range.getMinimum());
-            definition.addProperty("max", range.getMaximum());
+        if (rule.argument() instanceof SerializableArgument.BrigadierWrapper<?> wrapper
+            && wrapper.argument() instanceof IntegerArgument range) {
+            JsonObject bounds = IntegerArgument.TYPE.codec().codec()
+                .encodeStart(JsonOps.INSTANCE, range).getOrThrow().getAsJsonObject();
+            definition.addProperty("min", bounds.has("min") ? bounds.get("min").getAsInt() : Integer.MIN_VALUE);
+            definition.addProperty("max", bounds.has("max") ? bounds.get("max").getAsInt() : Integer.MAX_VALUE);
         }
         if (!rule.requiredFeatures().isEmpty()) {
             JsonArray features = new JsonArray();
