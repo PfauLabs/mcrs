@@ -1,0 +1,179 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct NodeId(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shape {
+    Unit,
+    Bool,
+    Byte(OutOfRange),
+    Int {
+        min: i32,
+        max: i32,
+    },
+    FixedInt(IntForm),
+    Long,
+    Float(FloatRange),
+    Double,
+    String {
+        max: u32,
+        chars: Option<CharRange>,
+    },
+    Name,
+    Entry(&'static str),
+    Word(&'static [i32]),
+    Text,
+    Nbt(NbtForm),
+    Position,
+    Bounds(Number),
+    Optional(NodeId),
+    List {
+        item: NodeId,
+        min: u32,
+        max: u32,
+        single: Single,
+    },
+    Repeat {
+        item: NodeId,
+        count: u32,
+        saved: ArrayForm,
+    },
+    Record {
+        fields: &'static [Field],
+        bare: Option<u8>,
+    },
+    Set {
+        item: NodeId,
+    },
+    Map {
+        key: NodeId,
+        value: NodeId,
+    },
+    Multimap {
+        item: NodeId,
+        key: u8,
+        max: u32,
+    },
+    KeyedMap {
+        roots: Roots,
+        max: u32,
+    },
+    EntryOrInline {
+        registry: &'static str,
+        inline: Option<NodeId>,
+        saved: InlineForm,
+    },
+    EntrySet(&'static str),
+    Choice {
+        tag: Tag,
+        order: Option<&'static [u8]>,
+        cases: &'static [NodeId],
+    },
+    Stack,
+    Slots {
+        max: u32,
+    },
+    TypedNbt(&'static str),
+    SavedNbt(NodeId),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Field {
+    pub name: &'static str,
+    pub shape: NodeId,
+    pub default: FieldDefault,
+    pub write: Write,
+    pub held: Held,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldDefault {
+    Absent,
+    Constant,
+    Field(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Write {
+    Default,
+    Always,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Held {
+    Yes,
+    No,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutOfRange {
+    Error,
+    Clamp,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IntForm {
+    Plain,
+    Colour,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FloatRange {
+    Any,
+    Closed { min: f32, max: f32 },
+    AboveMin { min: f32, max: f32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CharRange {
+    pub first: u32,
+    pub last: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NbtForm {
+    Network,
+    Snbt,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Number {
+    Int,
+    Double,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Single {
+    List,
+    Bare,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArrayForm {
+    List,
+    IntArray,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Roots {
+    Component,
+    Predicate,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InlineForm {
+    Both,
+    WireOnly,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tag {
+    Bool,
+    Entry {
+        key: &'static str,
+        registry: &'static str,
+    },
+    Word {
+        key: &'static str,
+        words: &'static [&'static str],
+    },
+}

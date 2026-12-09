@@ -12,7 +12,6 @@ use mcrs_minecraft_item_component::BlockSet;
 use mcrs_minecraft_item_component::BlockTagId;
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::Container;
 use mcrs_minecraft_item_component::CustomData;
 use mcrs_minecraft_item_component::CustomName;
@@ -38,6 +37,7 @@ use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
@@ -676,9 +676,19 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         let (bare, prefixed) = chain.wire();
         let from_bare = read_all(&bare, read_wire);
         let from_prefixed = read_all(&prefixed, read_wire_with_length);
+        let from_frame = WireStack::decode(&mut bare.as_slice())
+            .map(drop)
+            .map_err(|error| frame_error(&error));
         let from_saved =
             (readers == Readers::All).then(|| read_saved(&chain.saved(), &IndexedNames));
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));
+        let frame_expect = match (expect, chain.innermost) {
+            (Expect::TooDeep, None) => Err(WireError::TooDeep),
+            _ => Ok(()),
+        };
+        if chain.innermost.is_none() || expect == Expect::Valid {
+            assert_eq!(from_frame, frame_expect, "{label}");
+        }
         if expect == Expect::TooDeep {
             assert_eq!(from_bare, Err(WireError::TooDeep), "{label}");
             assert_eq!(from_prefixed, Err(WireError::TooDeep), "{label}");
@@ -1199,6 +1209,21 @@ fn the_equippable_components_that_the_game_wrote_read_and_write_back_in_the_save
         }
     }
     assert_eq!(checked, 5);
+}
+
+#[test]
+fn the_frame_ends_each_recorded_stack_where_the_typed_read_ends_it() {
+    for golden in golden_cases(GoldenSet::All) {
+        let bytes = [with_one_component(golden.kind, &golden.wire), vec![0xff]].concat();
+        let mut framed = bytes.as_slice();
+        let frame = WireStack::decode(&mut framed).map_err(|error| frame_error(&error));
+        assert!(frame.is_ok(), "{}: {frame:?}", golden.case);
+        let mut typed = bytes.as_slice();
+        let read = read_wire(&mut typed, &IndexedNames);
+        assert!(read.is_ok(), "{}: {read:?}", golden.case);
+        assert_eq!(framed, [0xff], "{}", golden.case);
+        assert_eq!(typed, [0xff], "{}", golden.case);
+    }
 }
 
 #[test]

@@ -1,6 +1,5 @@
 extern crate alloc;
 
-mod any_names;
 mod array_serializer;
 mod check_saved_form;
 mod component_hash;
@@ -31,8 +30,6 @@ mod saved_form;
 mod saved_key;
 mod saved_sink;
 mod saved_text;
-mod shape_skip;
-mod skip_value;
 mod slot_stack;
 mod split_nbt;
 mod stack_view;

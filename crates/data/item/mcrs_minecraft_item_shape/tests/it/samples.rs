@@ -1,0 +1,81 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_stack_fixtures::unhex;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+
+const VALUE_LEVEL: u32 = 3;
+
+#[derive(Deserialize)]
+struct SampleFile {
+    samples: BTreeMap<String, Vec<Sample>>,
+    predicates: BTreeMap<String, Vec<TypedSample>>,
+}
+
+#[derive(Deserialize)]
+struct Sample {
+    wire: String,
+}
+
+#[derive(Deserialize)]
+struct TypedSample {
+    #[serde(rename = "type")]
+    kind: String,
+    wire: String,
+}
+
+#[derive(Deserialize)]
+struct WireReads {
+    decodes: Vec<TypedSample>,
+}
+
+fn fixture<T: DeserializeOwned>(name: &str) -> T {
+    let path = Path::new(env!("MCRS_WORKSPACE_ROOT"))
+        .join("docs/spec/fixtures")
+        .join(name);
+    serde_json::from_str(&fs::read_to_string(path).expect("the fixture exists"))
+        .expect("the fixture has its schema")
+}
+
+fn component(name: &str) -> ComponentType {
+    let kind = DataComponentType::ALL
+        .iter()
+        .find(|kind| kind.location().to_string().as_str() == name)
+        .unwrap_or_else(|| panic!("{name} is a component type"));
+    ComponentType(kind.id().number())
+}
+
+#[test]
+fn the_check_bounds_each_recorded_value_and_refuses_each_recorded_decode_error() {
+    let samples: SampleFile = fixture("item-component-samples.json");
+    let valid = samples
+        .samples
+        .iter()
+        .flat_map(|(kind, samples)| samples.iter().map(|sample| (kind.as_str(), &sample.wire)))
+        .chain(
+            samples
+                .predicates
+                .values()
+                .flatten()
+                .map(|sample| (sample.kind.as_str(), &sample.wire)),
+        );
+    for (kind, wire) in valid {
+        let bytes = [unhex(wire).expect("the sample is hex"), vec![0xff]].concat();
+        let mut input = bytes.as_slice();
+        let value = SHAPES.check(component(kind), &mut input, VALUE_LEVEL);
+        assert_eq!(value.map(<[u8]>::len), Ok(bytes.len() - 1), "{kind} {wire}");
+        assert_eq!(input, [0xff], "{kind} {wire}");
+    }
+
+    let reads: WireReads = fixture("item-component-wire-reads.json");
+    for read in &reads.decodes {
+        let bytes = unhex(&read.wire).expect("the case is hex");
+        let checked = SHAPES.check(component(&read.kind), &mut bytes.as_slice(), VALUE_LEVEL);
+        assert!(checked.is_err(), "{} {}", read.kind, read.wire);
+    }
+}

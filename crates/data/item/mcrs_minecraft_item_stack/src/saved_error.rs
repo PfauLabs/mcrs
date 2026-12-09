@@ -2,7 +2,7 @@ use core::error::Error;
 use core::fmt;
 
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::NameTable;
 

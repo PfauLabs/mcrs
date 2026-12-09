@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_item_component::ComponentType;
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::Damage;
 use mcrs_minecraft_item_component::ItemTemplate;
@@ -9,6 +8,7 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_component::MapDecorations;
 use mcrs_minecraft_item_component::RepairCost;
 use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_stack::HashError;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedComponent;

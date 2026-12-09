@@ -64,6 +64,19 @@ impl fmt::Display for Row {
     }
 }
 
+pub fn ordered<'r>(registries: &'r Report, registry: &str) -> Result<Vec<&'r str>, String> {
+    let report = registries
+        .get(registry)
+        .ok_or_else(|| format!("registries.json: no registry {registry}"))?;
+    let mut names: Vec<(u16, &str)> = report
+        .entries
+        .iter()
+        .map(|(name, entry)| (entry.protocol_id, name.as_str()))
+        .collect();
+    names.sort_unstable();
+    Ok(names.into_iter().map(|(_, name)| name).collect())
+}
+
 pub fn parse(text: &str) -> Result<Report, String> {
     serde_json::from_str(text).map_err(|error| error.to_string())
 }
@@ -81,17 +94,24 @@ pub fn check_definition_keys(
 ) -> Result<(), String> {
     let table: BTreeMap<String, IgnoredAny> =
         serde_json::from_str(json).map_err(|error| format!("{definitions}: {error}"))?;
+    check_keys(report, registry, definitions, table.keys())
+}
+
+pub fn check_keys<'k>(
+    report: &Report,
+    registry: &str,
+    definitions: &str,
+    keys: impl IntoIterator<Item = &'k String>,
+) -> Result<(), String> {
+    let table: BTreeSet<&String> = keys.into_iter().collect();
     let entries = &report
         .get(registry)
         .ok_or_else(|| format!("registries.json: no registry {registry}"))?
         .entries;
-    let missing: Vec<&String> = entries
-        .keys()
-        .filter(|key| !table.contains_key(*key))
-        .collect();
-    let extra: Vec<&String> = table
-        .keys()
-        .filter(|key| !entries.contains_key(*key))
+    let missing: Vec<&String> = entries.keys().filter(|key| !table.contains(key)).collect();
+    let extra: Vec<&&String> = table
+        .iter()
+        .filter(|key| !entries.contains_key(**key))
         .collect();
     if missing.is_empty() && extra.is_empty() {
         return Ok(());

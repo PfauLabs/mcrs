@@ -50,7 +50,7 @@ pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[
     (mcrs_minecraft_keys::CREATIVE_MODE_TAB, Names::Listed(mcrs_minecraft_keys::creative_mode_tab::ENTRIES)),
     (mcrs_minecraft_keys::TRIGGER_TYPE, Names::Listed(mcrs_minecraft_keys::trigger_type::ENTRIES)),
     (mcrs_minecraft_keys::NUMBER_FORMAT_TYPE, Names::Listed(mcrs_minecraft_keys::number_format_type::ENTRIES)),
-    (mcrs_minecraft_item_component::registry_keys::DATA_COMPONENT_TYPE.location(), Names::Listed(mcrs_minecraft_item_component::data_component_type_keys::DataComponentType::ENTRIES)),
+    (mcrs_minecraft_item_component_key::registry_keys::DATA_COMPONENT_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType::ENTRIES)),
     (mcrs_minecraft_game_rule_key::registry_keys::GAME_RULE.location(), Names::Listed(mcrs_minecraft_game_rule_key::game_rule_keys::GameRule::ENTRIES)),
     (mcrs_minecraft_predicate_key::registry_keys::ENTITY_SUB_PREDICATE_TYPE.location(), Names::Listed(mcrs_minecraft_predicate_key::entity_sub_predicate_type_keys::EntitySubPredicateType::ENTRIES)),
     (mcrs_minecraft_item_component_key::registry_keys::DATA_COMPONENT_PREDICATE_TYPE.location(), Names::Listed(mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType::ENTRIES)),

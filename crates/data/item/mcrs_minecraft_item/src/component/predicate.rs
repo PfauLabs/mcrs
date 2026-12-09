@@ -23,12 +23,12 @@ use crate::component::common::{
 };
 use crate::component::fireworks::FireworkShape;
 use crate::component::scalar::{named_record_codec, record_codec};
-use crate::data_component_type_keys::DataComponentType;
 use crate::map_only::map_only;
 use crate::patch::ComponentMap;
 use crate::unit_map::deserialize_unit;
 use crate::unit_map::serialize_unit;
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 use crate::Text;
 use mcrs_minecraft_registries::Wire;

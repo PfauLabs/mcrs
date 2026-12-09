@@ -31,6 +31,7 @@ mod definitions;
 mod fixtures;
 mod game_rules;
 mod gradle;
+mod item_shapes;
 #[cfg(test)]
 mod key_fixture;
 mod key_module;
@@ -43,6 +44,8 @@ mod potions;
 mod registries;
 mod release;
 mod rustfmt;
+mod shape_file;
+mod shapes_file;
 mod target;
 #[cfg(test)]
 mod testing;
@@ -362,6 +365,7 @@ fn keys_files(
         &crates,
         dirs,
     )?;
+    item_shapes::add_key_files(&mut files, &item_shapes::read(root)?, &registries, dirs)?;
     let appended = [
         AppendedImpl {
             registry: potions::POTION,

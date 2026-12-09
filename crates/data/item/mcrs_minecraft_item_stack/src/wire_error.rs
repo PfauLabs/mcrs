@@ -2,7 +2,8 @@ use core::error::Error;
 use core::fmt;
 
 use mcrs_minecraft_item_component::BuiltinKey;
-use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_wire::ErrorKind;
 
 use crate::NameTable;
@@ -37,6 +38,16 @@ pub enum WireError {
 }
 
 impl WireError {
+    pub(crate) fn of_shape(error: ShapeError) -> Self {
+        match error {
+            ShapeError::UnexpectedEnd => Self::UnexpectedEnd,
+            ShapeError::Malformed => Self::Malformed,
+            ShapeError::BadShape(component) => Self::BadShape(component),
+            ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
+            ShapeError::TooDeep => Self::TooDeep,
+        }
+    }
+
     pub(crate) fn of_frame(error: &mcrs_minecraft_wire::Error) -> Self {
         match error.kind() {
             ErrorKind::UnexpectedEnd => Self::UnexpectedEnd,

@@ -4,9 +4,9 @@ use alloc::vec::Vec;
 use core::hash::Hash;
 use core::hash::Hasher;
 
-use crate::ComponentType;
 use crate::Neutral;
 use crate::entity_form::EntityForm;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 #[derive(Clone, Debug)]
 #[cfg_attr(feature = "bevy", derive(bevy_ecs::component::Component))]

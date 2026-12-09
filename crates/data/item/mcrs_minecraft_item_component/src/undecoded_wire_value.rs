@@ -1,8 +1,8 @@
 use alloc::boxed::Box;
 
 use crate::BuiltinKey;
-use crate::ComponentType;
 use crate::patch_key::PatchKey;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct UndecodedWireValue {

@@ -2,8 +2,8 @@ use mcrs_minecraft_registries::Named;
 use serde::Deserializer;
 use serde::de::DeserializeSeed;
 
-use crate::data_component_type_keys::DataComponentType;
 use crate::kind::ItemComponentValue;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 
 pub(crate) struct ComponentValueSeed(pub(crate) DataComponentType);
 

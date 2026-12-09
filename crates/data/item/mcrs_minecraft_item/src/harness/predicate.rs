@@ -12,9 +12,9 @@ use crate::component::{
     NbtPredicate, PotionsPredicate, StatePropertiesPredicate, TrimPredicate, ValueMatcher,
     WritableBookPredicate, WrittenBookPredicate,
 };
-use crate::data_component_type_keys::DataComponentType;
 use crate::patch::ComponentMap;
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::IntoText;
 

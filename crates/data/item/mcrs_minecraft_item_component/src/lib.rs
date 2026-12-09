@@ -1,8 +1,6 @@
 #![no_std]
 
 extern crate alloc;
-#[cfg(feature = "std")]
-extern crate std;
 
 mod argb_color;
 mod attack_animation;
@@ -16,7 +14,6 @@ mod builtin;
 mod builtin_key;
 mod bundle_contents;
 mod charged_projectiles;
-mod component_type;
 mod container;
 mod container_loot;
 mod custom_component;
@@ -24,9 +21,6 @@ mod custom_data;
 mod custom_model_data;
 mod custom_name;
 mod damage;
-mod data_component_type_flags;
-#[rustfmt::skip]
-pub mod data_component_type_keys;
 mod dimension_pos;
 mod dye_color;
 mod dyed_color;
@@ -66,8 +60,6 @@ mod patch_key;
 mod piercing_weapon;
 mod potion_contents;
 mod rarity;
-#[rustfmt::skip]
-pub mod registry_keys;
 mod registry_value;
 mod repair_cost;
 mod slot_group;
@@ -101,7 +93,6 @@ pub use builtin::Builtin;
 pub use builtin_key::BuiltinKey;
 pub use bundle_contents::BundleContents;
 pub use charged_projectiles::ChargedProjectiles;
-pub use component_type::ComponentType;
 pub use container::Container;
 pub use container_loot::ContainerLoot;
 pub use custom_component::CustomComponent;

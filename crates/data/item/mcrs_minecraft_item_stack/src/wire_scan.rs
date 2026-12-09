@@ -1,9 +1,12 @@
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_nbt::NbtBudget;
 
 use crate::WireError;
 use crate::entries::Entries;
 use crate::nbt_level::STACK_LEVEL;
-use crate::skip_value::scan_patch;
+use crate::prefixed_value::prefixed_value;
+use crate::var_int::length;
 use crate::var_int::read_var_int;
 
 #[derive(Clone, Copy)]
@@ -22,7 +25,7 @@ pub(crate) fn scan_stack(input: &mut &[u8], entries: Entries) -> Result<Head, Wi
 fn scan_budgeted_stack(input: &mut &[u8], entries: Entries) -> Result<Head, WireError> {
     let head = read_head(input)?;
     if head.count > 0 {
-        scan_patch(input, entries, STACK_LEVEL)?;
+        scan_patch(input, entries)?;
     }
     Ok(head)
 }
@@ -34,4 +37,36 @@ pub(crate) fn read_head(input: &mut &[u8]) -> Result<Head, WireError> {
     }
     let item = read_var_int(input, WireError::of_frame)?;
     Ok(Head { count, item })
+}
+
+fn scan_patch(input: &mut &[u8], entries: Entries) -> Result<(), WireError> {
+    let value_level = STACK_LEVEL + 2;
+    let values = length(input)?;
+    let removals = length(input)?;
+    for _ in 0..values {
+        let component = read_type(input)?;
+        let check = |value: &mut &[u8]| {
+            SHAPES
+                .check(component, value, value_level)
+                .map(drop)
+                .map_err(WireError::of_shape)
+        };
+        match entries {
+            Entries::Bare => check(input)?,
+            Entries::LengthPrefixed => prefixed_value(input, component, check)?,
+        };
+    }
+    for _ in 0..removals {
+        read_type(input)?;
+    }
+    Ok(())
+}
+
+fn read_type(input: &mut &[u8]) -> Result<ComponentType, WireError> {
+    let raw = read_var_int(input, WireError::of_frame)?;
+    u16::try_from(raw)
+        .ok()
+        .map(ComponentType)
+        .filter(|component| SHAPES.component_root(*component).is_some())
+        .ok_or(WireError::UnknownComponentType(raw))
 }

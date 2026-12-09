@@ -63,7 +63,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 188] = [
+const NO_BEVY_PACKAGES: [&str; 189] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -160,6 +160,7 @@ const NO_BEVY_PACKAGES: [&str; 188] = [
     "mcrs_minecraft_item_component",
     "mcrs_minecraft_item_entity",
     "mcrs_minecraft_item_key",
+    "mcrs_minecraft_item_shape",
     "mcrs_minecraft_item_stack",
     "mcrs_minecraft_item_table",
     "mcrs_minecraft_item_tooltip",

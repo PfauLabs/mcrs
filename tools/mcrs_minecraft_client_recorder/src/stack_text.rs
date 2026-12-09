@@ -1,4 +1,4 @@
-use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_protocol_game::ProtoStack;

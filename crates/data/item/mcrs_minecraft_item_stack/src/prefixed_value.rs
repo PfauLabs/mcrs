@@ -1,4 +1,4 @@
-use mcrs_minecraft_item_component::ComponentType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::WireError;
 use crate::var_int::length;

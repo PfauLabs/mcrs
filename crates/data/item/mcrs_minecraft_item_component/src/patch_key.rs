@@ -1,7 +1,7 @@
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::BuiltinKey;
-use crate::ComponentType;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PatchKey<'name> {

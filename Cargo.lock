@@ -4929,6 +4929,7 @@ dependencies = [
  "mcrs_minecraft_container_click",
  "mcrs_minecraft_core",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_mob_effect_key",
@@ -6909,12 +6910,12 @@ dependencies = [
  "bevy_ecs",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_banner_pattern",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_profile",
  "mcrs_minecraft_resource",
  "mcrs_minecraft_resource_id",
  "mcrs_minecraft_sound",
- "mcrs_minecraft_static_registry",
  "mcrs_minecraft_text",
  "mcrs_minecraft_trim",
  "mcrs_voxel",
@@ -6970,6 +6971,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_item_shape"
+version = "0.5.8"
+dependencies = [
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_stack_fixtures",
+ "mcrs_minecraft_nbt",
+ "mcrs_minecraft_wire",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mcrs_minecraft_item_stack"
 version = "0.5.8"
 dependencies = [
@@ -6978,6 +6991,8 @@ dependencies = [
  "mcrs_minecraft_banner_pattern",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
+ "mcrs_minecraft_item_shape",
  "mcrs_minecraft_item_stack_fixtures",
  "mcrs_minecraft_nbt",
  "mcrs_minecraft_profile",
@@ -7024,6 +7039,7 @@ dependencies = [
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_entity_attribute",
  "mcrs_minecraft_item_component",
+ "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_profile",
@@ -7949,7 +7965,6 @@ dependencies = [
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_environment_key",
  "mcrs_minecraft_game_rule_key",
- "mcrs_minecraft_item_component",
  "mcrs_minecraft_item_component_key",
  "mcrs_minecraft_item_key",
  "mcrs_minecraft_keys",

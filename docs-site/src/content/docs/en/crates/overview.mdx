@@ -127,6 +127,7 @@ sources:
   - crates/data/item/mcrs_minecraft_item/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_item_entity/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_key/Cargo.toml
+  - crates/data/item/mcrs_minecraft_item_shape/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_stack/Cargo.toml
   - crates/data/item/mcrs_minecraft_item_table/Cargo.toml
   - crates/data/registry/mcrs_minecraft_keys/Cargo.toml
@@ -411,9 +412,10 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_inventory_player` | The slots of a player: their indices, slot limits and filters, and the insert rule | yes | yes | - |
 | `mcrs_minecraft_inventory_transaction` | The planner of an atomic inventory request: split, merge, swap and drop over slots, applied in full or rejected with a reason | yes | yes | - |
 | `mcrs_minecraft_item` | Item definitions and the item table, first-model components and ComponentPatch, ProtoStack and inventory values | yes | - | - |
-| `mcrs_minecraft_item_component` | The component vocabulary of the new stack model: modeled values, the builtin and component type enums, kind, count and typed patch | yes | - | - |
+| `mcrs_minecraft_item_component` | The component vocabulary of the new stack model: modeled values, the builtin enum, kind, count and typed patch | yes | - | - |
 | `mcrs_minecraft_item_entity` | The rules of an item entity: its counters, its start values, its pickup and its merge | yes | - | - |
 | `mcrs_minecraft_item_key` | The keys of the item registry and of its tags | yes | - | - |
+| `mcrs_minecraft_item_shape` | The shape of each item component type as data, and the check of a wire value by its shape | yes | - | - |
 | `mcrs_minecraft_item_stack` | The saved, wire and hashed forms of an item stack and of each item component | yes | - | - |
 | `mcrs_minecraft_item_table` | Item prototype tables, baking and item-name lookup | yes | - | - |
 | `mcrs_minecraft_item_tooltip` | The parts of an item tooltip as text values, from an item stack, the item table and the inputs the caller fills | yes | - | - |

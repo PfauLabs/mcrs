@@ -14,6 +14,12 @@ impl Registered for crate::data_component_predicate_type_keys::DataComponentPred
         RegistryKey::new(rl!("minecraft:data_component_predicate_type"));
 }
 
+pub const DATA_COMPONENT_TYPE: RegistryKey<crate::data_component_type_keys::DataComponentType> =
+    <crate::data_component_type_keys::DataComponentType as Registered>::REGISTRY;
+impl Registered for crate::data_component_type_keys::DataComponentType {
+    const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!("minecraft:data_component_type"));
+}
+
 pub enum Dialog {}
 
 pub const DIALOG: RegistryKey<crate::registry_keys::Dialog> =

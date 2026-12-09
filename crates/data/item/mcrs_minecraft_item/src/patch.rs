@@ -9,10 +9,10 @@ use serde::ser::SerializeMap;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component_value_seed::ComponentValueSeed;
-use crate::data_component_type_keys::DataComponentType;
 use crate::kind::decode_component_value;
 use crate::kind::{ItemComponentValue, ItemDataComponent};
 use crate::unit_map::deserialize_unit;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_wire::{Decode, Encode, Result, VarInt, ensure};
 use std::io::Write;
 
