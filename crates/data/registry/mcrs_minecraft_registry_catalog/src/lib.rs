@@ -27,7 +27,7 @@ pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[
     (mcrs_minecraft_attribute_key::registry_keys::ATTRIBUTE.location(), Names::Listed(mcrs_minecraft_attribute_key::attribute_keys::Attribute::ENTRIES)),
     (mcrs_minecraft_particle_key::registry_keys::POSITION_SOURCE_TYPE.location(), Names::Listed(mcrs_minecraft_particle_key::position_source_type_keys::PositionSourceType::ENTRIES)),
     (mcrs_minecraft_keys::COMMAND_ARGUMENT_TYPE, Names::Listed(mcrs_minecraft_keys::command_argument_type::ENTRIES)),
-    (mcrs_minecraft_keys::COMMAND_SUGGESTION_TYPE, Names::Listed(COMMAND_SUGGESTION_TYPE_ENTRIES)),
+    (mcrs_minecraft_keys::COMMAND_SUGGESTION_TYPE, Names::Listed(mcrs_minecraft_keys::command_suggestion_type::ENTRIES)),
     (mcrs_minecraft_predicate_key::registry_keys::STAT_TYPE.location(), Names::Listed(mcrs_minecraft_predicate_key::stat_type_keys::StatType::ENTRIES)),
     (mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_TYPE.location(), Names::Listed(mcrs_minecraft_entity_data_key::villager_type_keys::VillagerType::ENTRIES)),
     (mcrs_minecraft_entity_data_key::registry_keys::VILLAGER_PROFESSION.location(), Names::Listed(mcrs_minecraft_entity_data_key::villager_profession_keys::VillagerProfession::ENTRIES)),
@@ -103,14 +103,6 @@ const ATTRIBUTE_TYPE_ENTRIES: &[ResourceLocation<'static>] = &[
     rl!("minecraft:background_music"),
     rl!("minecraft:ambient_sounds"),
     rl!("minecraft:mob_spawn_settings"),
-];
-
-const COMMAND_SUGGESTION_TYPE_ENTRIES: &[ResourceLocation<'static>] = &[
-    rl!("minecraft:ask_server"),
-    rl!("minecraft:available_sounds"),
-    rl!("minecraft:summonable_entities"),
-    rl!("minecraft:post_effects"),
-    rl!("minecraft:literal"),
 ];
 
 const DEBUG_SUBSCRIPTION_ENTRIES: &[ResourceLocation<'static>] = &[

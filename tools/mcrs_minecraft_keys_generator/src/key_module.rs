@@ -9,8 +9,9 @@ const NAMED_ENTRIES: [(&str, &str); 2] = [
     ("minecraft:sound_event", "minecraft:music."),
 ];
 
-const TYPED_READERS: [&str; 2] = [
+const TYPED_READERS: [&str; 3] = [
     "minecraft:command_argument_type",
+    "minecraft:command_suggestion_type",
     "minecraft:creative_mode_tab",
 ];
 
