@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use glam::DVec3;
-use mcrs_minecraft_client_world::column::Column;
+use mcrs_minecraft_client_column::Column;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;

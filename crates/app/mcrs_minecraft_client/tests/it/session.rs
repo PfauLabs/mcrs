@@ -5,13 +5,10 @@ use bevy::prelude::*;
 use bytes::Bytes;
 use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client_camera::PlayerCamera;
+use mcrs_minecraft_client_column::{Column, Columns, Dimension};
 use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
-use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::columns::Columns;
-use mcrs_minecraft_client_world::dimension::Dimension;
-use mcrs_minecraft_client_world::extent::Extent;
 use mcrs_minecraft_client_world::joined_game::CurrentDimension;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -30,6 +27,7 @@ use mcrs_minecraft_registries::{CurrentRegistries, Ref};
 use mcrs_minecraft_registry_receive::Received;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
+use mcrs_minecraft_volume::ColumnLayout;
 
 use crate::boot::{boot, receive_registries, received_id};
 
@@ -137,11 +135,11 @@ fn receive_respawn(
     app.update();
 }
 
-fn column(extent: Extent) -> Column {
-    Column::unlit(extent.min_section_y, vec![None; extent.sections])
+fn column(extent: ColumnLayout) -> Column {
+    Column::unlit(extent.min_section_y, vec![None; extent.sections as usize])
 }
 
-const OVERWORLD_EXTENT: Extent = Extent {
+const OVERWORLD_EXTENT: ColumnLayout = ColumnLayout {
     min_section_y: -4,
     sections: 24,
 };
@@ -277,7 +275,7 @@ fn a_respawn_into_another_dimension_replaces_the_client_world() {
 
     app.world_mut().resource_mut::<ColumnStore>().insert(
         ColumnPos::new(3, 3),
-        column(Extent {
+        column(ColumnLayout {
             min_section_y: 0,
             sections: 16,
         }),

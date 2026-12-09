@@ -7,17 +7,14 @@ use mcrs_minecraft_engine_entity_visual::TickingArea;
 use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
-use crate::column::{Column, SectionSlot};
 use crate::column_change::ColumnChange;
-use crate::columns::{Columns, column_volume};
-use crate::dimension::Dimension;
 use crate::dimension_switch::DimensionSwitch;
-use crate::extent::Extent;
-use crate::light_check::LightCheck;
 use crate::neighbourhood::Neighbourhood;
-use crate::section_light::SectionLight;
-use crate::section_light_change::SectionLightChange;
-use crate::unlit_column_light::UnlitColumnLight;
+use mcrs_minecraft_client_column::{
+    Column, Columns, Dimension, LightCheck, SectionLight, SectionLightChange, SectionSlot,
+    UnlitColumnLight, column_volume,
+};
+use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Resource, Default, Clone)]
 pub struct ColumnStore {
@@ -247,7 +244,7 @@ impl ColumnStore {
 }
 
 impl Columns for ColumnStore {
-    fn extent(&self) -> Option<Extent> {
+    fn extent(&self) -> Option<ColumnLayout> {
         self.dimension.as_ref().map(|dimension| dimension.extent)
     }
 
@@ -284,13 +281,11 @@ mod tests {
     use mcrs_minecraft_protocol_clientbound::light_codec::unpack_light_data;
 
     use super::*;
-    use crate::column::OPEN_SKY;
-    use crate::column_decode_error::ColumnDecodeError;
     use crate::column_fixtures::{
         BIOME_REGISTRY_LEN, BLOCK_STATE_COUNT, EXTENT, air_section, biome, block, drained, encoded,
-        light, observed, one_lit_cell, section_of_states, state, written,
+        light, observed, one_lit_cell, open_sky, section_of_states, state, written,
     };
-    use crate::section::AIR;
+    use mcrs_minecraft_client_column::{AIR, ColumnDecodeError};
 
     #[test]
     fn a_relight_moves_a_remembered_column_to_a_new_handle() {
@@ -298,7 +293,7 @@ mod tests {
         let mut store = ColumnStore::default();
         store.insert(
             pos,
-            Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections]),
+            Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]),
         );
         store.drain_changes(&mut Vec::new());
         let remembered = Arc::downgrade(store.get(pos).expect("resident"));
@@ -308,7 +303,7 @@ mod tests {
             sky_light_arrays: Cow::Owned(vec![one_lit_cell(0, 15)]),
             ..Default::default()
         };
-        let update = unpack_light_data(light, EXTENT.sections + 2).expect("unpack");
+        let update = unpack_light_data(light, EXTENT.sections as usize + 2).expect("unpack");
         store.relight(pos, &update);
 
         assert_ne!(
@@ -377,7 +372,11 @@ mod tests {
             0x00,
             "an unlit cell of a lit section"
         );
-        assert_eq!(light(&store, x, 5 + 32, z), OPEN_SKY, "above the dimension");
+        assert_eq!(
+            light(&store, x, 5 + 32, z),
+            open_sky(),
+            "above the dimension"
+        );
         assert!(
             store.stored_section(SectionPos::new(1, -1, -2)).is_none(),
             "a section of nothing but air is not resident"
@@ -527,7 +526,7 @@ mod tests {
         let packet = ClientboundLightUpdate::decode(&mut reader).expect("decode packet");
         assert!(reader.is_empty(), "{} bytes left unread", reader.len());
         assert_eq!(ColumnPos::new(packet.x.0, packet.z.0), pos);
-        unpack_light_data(packet.light_data, EXTENT.sections + 2).expect("unpack")
+        unpack_light_data(packet.light_data, EXTENT.sections as usize + 2).expect("unpack")
     }
 
     #[test]
@@ -698,7 +697,7 @@ mod tests {
             extent: EXTENT,
             sky_light: true,
         };
-        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections]);
+        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]);
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
         let mut store = ColumnStore::default();
         store.enter(dimension("minecraft:overworld"));

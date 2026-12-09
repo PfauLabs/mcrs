@@ -1,14 +1,14 @@
-use crate::extent::Extent;
+use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Dimension {
     pub name: String,
-    pub extent: Extent,
+    pub extent: ColumnLayout,
     pub sky_light: bool,
 }
 
-impl From<Extent> for Dimension {
-    fn from(extent: Extent) -> Self {
+impl From<ColumnLayout> for Dimension {
+    fn from(extent: ColumnLayout) -> Self {
         Dimension {
             name: String::new(),
             extent,

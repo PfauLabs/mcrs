@@ -5,9 +5,9 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_client_column::Columns;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
 use mcrs_minecraft_client_world::joined_game::{CurrentDimension, JoinedGame};
 use mcrs_minecraft_client_world::player_view::{

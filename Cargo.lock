@@ -4186,6 +4186,7 @@ dependencies = [
  "mcrs_minecraft_assets",
  "mcrs_minecraft_biome_file",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_console",
@@ -4675,6 +4676,7 @@ dependencies = [
  "mcrs_minecraft_client",
  "mcrs_minecraft_client_camera",
  "mcrs_minecraft_client_capture",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_control",
  "mcrs_minecraft_client_entity",
  "mcrs_minecraft_client_entity_view",
@@ -4786,6 +4788,7 @@ dependencies = [
  "bevy",
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_engine_entity",
@@ -4811,6 +4814,20 @@ dependencies = [
  "mcrs_minecraft_client_terrain",
  "mcrs_minecraft_gui_render",
  "mcrs_minecraft_render_probe",
+]
+
+[[package]]
+name = "mcrs_minecraft_client_column"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "mcrs_minecraft_block_entity",
+ "mcrs_minecraft_block_key",
+ "mcrs_minecraft_chunk",
+ "mcrs_minecraft_protocol",
+ "mcrs_minecraft_protocol_clientbound",
+ "mcrs_minecraft_volume",
+ "mcrs_voxel",
 ]
 
 [[package]]
@@ -4851,6 +4868,7 @@ dependencies = [
  "mcrs_minecraft_attribute_key",
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_table",
@@ -4895,6 +4913,7 @@ dependencies = [
  "bevy",
  "mcrs_minecraft_block",
  "mcrs_minecraft_client_camera",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_gui",
  "mcrs_minecraft_client_terrain",
  "mcrs_minecraft_client_world",
@@ -5051,6 +5070,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_options",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_item",
@@ -5165,6 +5185,7 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_model",
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_client_world",
  "mcrs_minecraft_codec",
  "mcrs_minecraft_dimension",
@@ -5217,7 +5238,6 @@ dependencies = [
  "bevy",
  "bytes",
  "getrandom 0.4.1",
- "glam",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_attribute_key",
@@ -5227,6 +5247,7 @@ dependencies = [
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chat_client",
  "mcrs_minecraft_chunk",
+ "mcrs_minecraft_client_column",
  "mcrs_minecraft_collision_query",
  "mcrs_minecraft_collision_shape",
  "mcrs_minecraft_collision_table",

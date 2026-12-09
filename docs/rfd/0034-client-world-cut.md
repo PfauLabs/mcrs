@@ -549,11 +549,11 @@ crate.
    own `Column`: the decode makes a cycle with `protocol_clientbound`, and the signs add
    `block_entity` to each user of `chunk`. `Extent` is a duplicate of `ColumnLayout`, and step 3
    removes it. Section "The column models" gives the facts.
-7. **The storage of the client.** `Column` stores dense blocks and packed light. The server
-   stores `ChunkBlocks`, `BlockLight` and `SkyLight` of `chunk`. A change of the client store to
-   the types of `chunk` is a change of design, not a cut. It needs a measurement of the mesh
-   reads and the light reads. Does the maintainer want an RFD for it? Step 3 does not wait for
-   this answer.
+7. **The storage of the client.** Moved to a later RFD. `Column` stores dense blocks and packed
+   light. The server stores `ChunkBlocks`, `BlockLight` and `SkyLight` of `chunk`. A change of
+   the client store to the types of `chunk` is a change of design, not a cut. It needs a
+   measurement of the mesh reads and the light reads. Does the maintainer want an RFD for it?
+   Step 3 does not wait for this answer.
 
 ## What would reopen this
 
@@ -597,3 +597,13 @@ files stay in `src/` until their tests leave `client_world`. Step 2 goes from 77
 repeated the trees at `151dcb4f7`. `chunk` holds no
 column. `client_column` keeps its place, and step 3 removes `Extent` and exports the macro
 `column_volume`. Open question 7 is new.
+
+2026-12-10: step 3 is done. The lead decided three points for the maintainer. A
+`#[macro_export]` macro in a crate of layer 4 is accepted for `column_volume`. The profile name
+`online-world-map` is accepted. Open question 7 goes to a later RFD, and this RFD does not
+answer it.
+
+2026-12-10: the lead decided that `OPEN_SKY` and `Section::air` stay private to
+`client_column`. Only the tests of `client_world` read them, and no item becomes public only for a
+test. The fixture of `client_world` builds each value through the public API of `Column` and
+`Section`.

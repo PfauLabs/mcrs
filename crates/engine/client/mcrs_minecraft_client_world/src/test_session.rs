@@ -54,9 +54,7 @@ use std::time::Duration;
 use crate::client_player_plugin::ClientPlayerPlugin;
 use crate::client_world_plugin::ClientWorldPlugin;
 use crate::collision_tables::ClientPhysicsTables;
-use crate::column::Column;
 use crate::column_store::ColumnStore;
-use crate::extent::Extent;
 use crate::game_mode::GameModePlugin;
 use crate::game_packets::GAME_CLIENTBOUND;
 use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_VITALS};
@@ -66,13 +64,14 @@ use crate::local_player_plugin::LocalPlayerPlugin;
 use crate::movement_input::MovementInput;
 use crate::player_at::player_at;
 use crate::player_load::PlayerLoad;
-use crate::section::{AIR, Section};
+use mcrs_minecraft_client_column::{AIR, Column, Section};
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) const FLOOR_TOP: f64 = 16.0;
 pub(crate) const OWN_PLAYER: i32 = 7;
 
 pub(crate) fn stone_floor(blocks: &TestBlocks) -> ColumnStore {
-    let extent = Extent {
+    let extent = ColumnLayout {
         min_section_y: 0,
         sections: 2,
     };

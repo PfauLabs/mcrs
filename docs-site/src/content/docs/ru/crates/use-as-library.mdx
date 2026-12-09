@@ -57,7 +57,7 @@ cargo tree -e normal --prefix none | grep -i -E "bevy|tokio" || echo "no bevy, n
 
 Модель стеков предметов и ее кодеки описаны на странице [Инвентарь](/docs/ru/plugins/inventory/#стеки-на-пакетной-границе), а оставшаяся миграция - в [RFD 8](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0008-item-stack-model.md).
 
-Для загрузки колонок клиента `Column::decode` из `mcrs_minecraft_client_world` возвращает типизированный `ColumnDecodeError`, поэтому хост может различать ошибки секций, света и неизвестного биома.
+Для загрузки колонок клиента `Column::decode` из `mcrs_minecraft_client_column` возвращает типизированный `ColumnDecodeError`, поэтому хост может различать ошибки секций, света и неизвестного биома.
 
 Для текста `mcrs_minecraft_text_flatten::flatten` принимает `Projection::Drawn` или `Projection::Plain` и `TextHost`; пустой хост задает `NoHost`. `mcrs_minecraft_lang::template_pieces` возвращает `Result` при разборе шаблонов перевода.
 

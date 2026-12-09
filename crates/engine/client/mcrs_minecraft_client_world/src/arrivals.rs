@@ -26,17 +26,14 @@ use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
-use crate::column::Column;
-use crate::column_decode_error::ColumnDecodeError;
-use crate::dimension::Dimension;
-use crate::extent::Extent;
 use crate::joined_game::CurrentDimension;
-use crate::section::AIR;
+use mcrs_minecraft_client_column::{AIR, Column, ColumnDecodeError, Dimension};
+use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Resource)]
 pub struct Arrivals {
     queue: VecDeque<Arrival>,
-    extent: Option<Extent>,
+    extent: Option<ColumnLayout>,
     batch_started_at: Option<Instant>,
     nanos_per_column: f64,
     old_samples_weight: u32,
@@ -173,9 +170,9 @@ fn dimension_of(registries: &Registries, current: &CurrentDimension) -> Option<D
     )?)?;
     Some(Dimension {
         name: current.key.to_string(),
-        extent: Extent {
+        extent: ColumnLayout {
             min_section_y: dimension_type.min_y >> SectionPos::BITS,
-            sections: usize::try_from(dimension_type.height).ok()? / SectionPos::SIZE,
+            sections: dimension_type.height >> SectionPos::BITS,
         },
         sky_light: dimension_type.has_skylight,
     })
@@ -253,7 +250,10 @@ pub(crate) fn on_light_update(
         return;
     };
     let pos = ColumnPos::new(update.x.0, update.z.0);
-    match unpack_light_data(update.light_data, extent.sections + 2) {
+    match unpack_light_data(
+        update.light_data,
+        (extent.sections as usize).saturating_add(2),
+    ) {
         Ok(light) => arrivals.push(Arrival::Light(pos, light)),
         Err(error) => error!("light update for column {pos:?}: {error:#}"),
     }
@@ -377,11 +377,11 @@ mod tests {
     use super::*;
     use crate::column_fixtures::{EXTENT, drained, observed};
     use crate::column_store::ColumnStore;
-    use crate::columns::Columns;
+    use mcrs_minecraft_client_column::Columns;
 
     #[test]
     fn clearing_departs_every_column_and_drops_what_was_on_its_way() {
-        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections]);
+        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]);
         let (a, b) = (ColumnPos::new(0, 0), ColumnPos::new(1, 0));
         let mut store = ColumnStore::default();
         store.enter(EXTENT);
@@ -440,7 +440,7 @@ mod tests {
         assert_eq!(
             reach(&overworld),
             Some((
-                Extent {
+                ColumnLayout {
                     min_section_y: -4,
                     sections: 24,
                 },
@@ -451,7 +451,7 @@ mod tests {
         assert_eq!(
             reach(&nether),
             Some((
-                Extent {
+                ColumnLayout {
                     min_section_y: 0,
                     sections: 16,
                 },

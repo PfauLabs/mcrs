@@ -3,14 +3,13 @@ use std::collections::BinaryHeap;
 use bevy::platform::collections::HashSet;
 use bevy::prelude::*;
 use bevy::tasks::{Task, futures::check_ready};
-use mcrs_minecraft_client_world::column::Column;
+use mcrs_minecraft_client_column::{Column, Columns};
 use mcrs_minecraft_client_world::column_change::ColumnChange;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::columns::Columns;
-use mcrs_minecraft_client_world::extent::Extent;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_engine_column_lifecycle::{ColumnStage, TraceEvent};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 use crate::block_catalog::BlockCatalog;
@@ -257,7 +256,7 @@ impl Loader {
     fn enqueue_around(
         &mut self,
         pos: ColumnPos,
-        extent: Extent,
+        extent: ColumnLayout,
         store: &ColumnStore,
         focus: &StreamFocus,
     ) {

@@ -2,19 +2,18 @@ use std::sync::Arc;
 
 use mcrs_voxel::ColumnPos;
 
-use crate::column::Column;
-use crate::columns::{Columns, column_volume};
-use crate::extent::Extent;
+use mcrs_minecraft_client_column::{Column, Columns, column_volume};
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub struct Neighbourhood {
-    extent: Option<Extent>,
+    extent: Option<ColumnLayout>,
     origin: ColumnPos,
     columns: [Option<Arc<Column>>; 9],
 }
 
 impl Neighbourhood {
     pub(crate) fn new(
-        extent: Option<Extent>,
+        extent: Option<ColumnLayout>,
         origin: ColumnPos,
         columns: [Option<Arc<Column>>; 9],
     ) -> Neighbourhood {
@@ -27,7 +26,7 @@ impl Neighbourhood {
 }
 
 impl Columns for Neighbourhood {
-    fn extent(&self) -> Option<Extent> {
+    fn extent(&self) -> Option<ColumnLayout> {
         self.extent
     }
 

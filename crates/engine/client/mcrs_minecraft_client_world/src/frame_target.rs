@@ -13,7 +13,7 @@ use crate::block_target::{EntityBox, Reach, Target, target};
 use crate::column_store::ColumnStore;
 use crate::local_motion::{self, LocalMotion};
 use crate::player::{Player, look_direction};
-use crate::section::AIR;
+use mcrs_minecraft_client_column::AIR;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub struct FrameTarget(pub Option<Target>);

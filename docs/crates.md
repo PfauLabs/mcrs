@@ -84,6 +84,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_chunk`: Chunk storage: PalettedContainer, voxel palettes, section light storage and nibbles, column heights, and the chunk status keys
 - `mcrs_minecraft_chunk_key`: The keys of the chunk status registry
 
+### client
+
+- `mcrs_minecraft_client_column`: The column of a Minecraft client: the decode of a chunk packet into sections, light and signs, and the changes that later packets apply
+- `mcrs_minecraft_client_jar`: Locates, downloads and unpacks the vanilla client jar
+
 ### decorated
 
 - `mcrs_minecraft_decorated_pot_pattern`: The decorated pot pattern registry value
@@ -202,7 +207,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_anvil`: Anvil chunk records: parse_chunk, write_chunk, the stored column, and the saved ticks, structure starts and retrogen data
 - `mcrs_minecraft_attribute_key`: The attribute vocabulary of an entity: the attribute keys, their definitions, their modifier operations and the fold of a base value and its modifiers
 - `mcrs_minecraft_banner_pattern`: The banner pattern registry value, its keys and its tag keys
-- `mcrs_minecraft_client_jar`: Locates, downloads and unpacks the vanilla client jar
 - `mcrs_minecraft_command_tree`: The nodes of the command tree that the commands packet carries
 - `mcrs_minecraft_container_click`: The content of a container click as a plain value: the click kind, the button and the clicked menu entry, with its wire codec
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes

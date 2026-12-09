@@ -130,5 +130,15 @@
       "tokio",
       "wgpu"
     ]
+  },
+  {
+    "profile": "online-world-map",
+    "crate": "mcrs_minecraft_client_column",
+    "refuses": [
+      "bevy*",
+      "tokio",
+      "mcrs_minecraft_network",
+      "mcrs_minecraft_client_world"
+    ]
   }
 ]

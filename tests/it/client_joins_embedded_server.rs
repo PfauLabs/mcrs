@@ -1,7 +1,7 @@
 use bevy_app::{App, Update};
 use bevy_ecs::prelude::{Local, Res};
+use mcrs_minecraft_client_column::Columns;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::joined_game::{CurrentDimension, JoinedGame};
 use mcrs_minecraft_client_world::player_view::{
     ChunkCacheCenter, ChunkCacheRadius, PendingTeleports,

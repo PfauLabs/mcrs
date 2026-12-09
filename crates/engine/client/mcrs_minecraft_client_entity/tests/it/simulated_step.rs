@@ -1,9 +1,8 @@
 use glam::DVec3;
+use mcrs_minecraft_client_column::Column;
 use mcrs_minecraft_client_entity::NetworkEntities;
-use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_change::ColumnChange;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::extent::Extent;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity_motion_state::MotionState;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -17,6 +16,7 @@ use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_registries::{CurrentRegistries, Wire};
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::{Client, add_entity};
@@ -38,7 +38,7 @@ fn state(name: &str) -> BlockStateId {
 
 fn client_over_a_floor() -> Client {
     let mut store = ColumnStore::default();
-    store.enter(Extent {
+    store.enter(ColumnLayout {
         min_section_y: -4,
         sections: 8,
     });

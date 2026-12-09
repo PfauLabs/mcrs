@@ -34,7 +34,7 @@ use crate::local_motion::LocalMotion;
 use crate::local_player::LocalPlayerTick;
 use crate::player::Player;
 use crate::scripted_input::ScriptedInput;
-use crate::section::AIR;
+use mcrs_minecraft_client_column::AIR;
 
 const BREAK_DELAY: u8 = 5;
 const MISS_COOLDOWN: u32 = 10;

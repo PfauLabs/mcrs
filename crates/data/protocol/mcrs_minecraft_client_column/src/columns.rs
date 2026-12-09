@@ -1,11 +1,11 @@
+use mcrs_minecraft_volume::ColumnLayout;
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
 use crate::column::Column;
-use crate::extent::Extent;
 use crate::section::Section;
 
 pub trait Columns {
-    fn extent(&self) -> Option<Extent>;
+    fn extent(&self) -> Option<ColumnLayout>;
 
     fn column(&self, sx: i32, sz: i32) -> Option<&Column>;
 
@@ -15,12 +15,14 @@ pub trait Columns {
     }
 }
 
-pub(crate) fn column_bounds(extent: Option<Extent>) -> BoundingBox {
-    let (min_y, max_y) = extent.map_or((0, -1), |extent| {
-        let min_y = extent.min_section_y * SectionPos::SIZE as i32;
+pub fn column_bounds(layout: Option<ColumnLayout>) -> BoundingBox {
+    let (min_y, max_y) = layout.map_or((0, -1), |layout| {
+        let min_y = layout.min_y();
         (
             min_y,
-            min_y + (extent.sections * SectionPos::SIZE) as i32 - 1,
+            min_y
+                .saturating_add_unsigned(layout.height())
+                .saturating_sub(1),
         )
     });
     BoundingBox {
@@ -29,21 +31,20 @@ pub(crate) fn column_bounds(extent: Option<Extent>) -> BoundingBox {
     }
 }
 
+#[macro_export]
 macro_rules! column_volume {
     ($store:ty) => {
         impl ::mcrs_minecraft_volume::Volume for $store {
             fn bounds(&self) -> ::mcrs_voxel::BoundingBox {
-                $crate::columns::column_bounds($crate::columns::Columns::extent(self))
+                $crate::column_bounds($crate::Columns::extent(self))
             }
 
             fn access(&self, at: ::mcrs_voxel::SectionPos) -> ::mcrs_minecraft_volume::Access {
-                let inside = $crate::columns::Columns::extent(self).is_some_and(|extent| {
-                    (extent.min_section_y..extent.min_section_y + extent.sections as i32)
-                        .contains(&at.y)
-                });
+                let inside = $crate::Columns::extent(self)
+                    .is_some_and(|layout| layout.contains_section_y(at.y));
                 if !inside {
                     ::mcrs_minecraft_volume::Access::Outside
-                } else if $crate::columns::Columns::column(self, at.x, at.z).is_some() {
+                } else if $crate::Columns::column(self, at.x, at.z).is_some() {
                     ::mcrs_minecraft_volume::Access::Read
                 } else {
                     ::mcrs_minecraft_volume::Access::Unloaded
@@ -63,7 +64,7 @@ macro_rules! column_volume {
                 ::mcrs_minecraft_volume::Unavailable,
             > {
                 ::mcrs_minecraft_volume::Volume::access(self, at).check_read()?;
-                Ok($crate::columns::Columns::stored_section(self, at)
+                Ok($crate::Columns::stored_section(self, at)
                     .map_or(::mcrs_minecraft_volume::DenseSection::air(), |section| {
                         ::mcrs_minecraft_volume::DenseSection(&section.blocks)
                     }))
@@ -79,7 +80,7 @@ macro_rules! column_volume {
                 at: ::mcrs_voxel::BlockPos,
             ) -> Result<u8, ::mcrs_minecraft_volume::Unavailable> {
                 let section = ::mcrs_voxel::SectionPos::from(at);
-                let column = $crate::columns::Columns::column(self, section.x, section.z)
+                let column = $crate::Columns::column(self, section.x, section.z)
                     .ok_or(::mcrs_minecraft_volume::Unavailable::Unloaded)?;
                 Ok(column.light(section.y, ::mcrs_voxel::LocalPos::from(at).index()))
             }
@@ -93,11 +94,9 @@ macro_rules! column_volume {
                 let section = ::mcrs_voxel::SectionPos::from(at);
                 ::mcrs_minecraft_volume::Volume::access(self, section).check_read()?;
                 let cell = ::mcrs_voxel::LocalPos::from(at);
-                Ok($crate::columns::Columns::stored_section(self, section)
+                Ok($crate::Columns::stored_section(self, section)
                     .map_or(0, |stored| u16::from(stored.biomes.get_local(cell))))
             }
         }
     };
 }
-
-pub(crate) use column_volume;

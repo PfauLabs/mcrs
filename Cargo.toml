@@ -97,6 +97,7 @@ mcrs_minecraft_protocol = { path = "crates/wire/mcrs_minecraft_protocol" }
 mcrs_minecraft_protocol_field = { path = "crates/data/protocol/mcrs_minecraft_protocol_field" }
 mcrs_minecraft_protocol_clientbound = { path = "crates/data/protocol/mcrs_minecraft_protocol_clientbound" }
 mcrs_minecraft_protocol_serverbound = { path = "crates/data/protocol/mcrs_minecraft_protocol_serverbound" }
+mcrs_minecraft_client_column = { path = "crates/data/protocol/mcrs_minecraft_client_column" }
 mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
 mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
@@ -490,6 +491,7 @@ mcrs_minecraft_save.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 bevy_state.workspace = true
 mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_column.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_world_preset.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true

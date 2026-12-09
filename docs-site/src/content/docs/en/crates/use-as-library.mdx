@@ -46,8 +46,8 @@ sources:
   - crates/data/world/mcrs_minecraft_game_rule/src/preset.rs
   - crates/data/world/mcrs_minecraft_game_rule/src/mcrs_game_rule.rs
   - crates/rules/mob/mcrs_minecraft_pathfind/src/lib.rs
-  - crates/engine/client/mcrs_minecraft_client_world/src/column.rs
-  - crates/engine/client/mcrs_minecraft_client_world/src/column_decode_error.rs
+  - crates/data/protocol/mcrs_minecraft_client_column/src/column.rs
+  - crates/data/protocol/mcrs_minecraft_client_column/src/column_decode_error.rs
 verified:
   snapshot: 26.4-snapshot-7
   commit: 1cf84286c
@@ -105,7 +105,7 @@ For a terrain tool, call `WorldTables::build` with parsed registries, blocks and
 
 For the item stack model and its codecs, see [Inventory](/docs/en/plugins/inventory/#stacks-at-the-packet-boundary) and the remaining migration in [RFD 8](https://github.com/PfauLabs/mcrs/blob/main/docs/rfd/0008-item-stack-model.md).
 
-For client column ingestion, `Column::decode` in `mcrs_minecraft_client_world` returns a typed `ColumnDecodeError`, so a host can match section, light and unknown-biome failures.
+For client column ingestion, `Column::decode` in `mcrs_minecraft_client_column` returns a typed `ColumnDecodeError`, so a host can match section, light and unknown-biome failures.
 
 For text, `mcrs_minecraft_text_flatten::flatten` takes `Projection::Drawn` or `Projection::Plain` and a `TextHost`; `NoHost` supplies the empty host. `mcrs_minecraft_lang::template_pieces` returns a `Result` for translation templates.
 

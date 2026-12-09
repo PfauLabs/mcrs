@@ -10,8 +10,7 @@ use mcrs_voxel::BlockStateId;
 use mcrs_voxel::LocalPos;
 use mcrs_voxel::SectionPos;
 
-use crate::columns::Columns;
-use crate::extent::Extent;
+use mcrs_minecraft_client_column::Columns;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ClientBlocks<'a, C> {
@@ -42,7 +41,7 @@ impl<C: Columns> CollisionWorld for ClientBlocks<'_, C> {
         let Some(extent) = self.columns.extent() else {
             return SectionLookup::Outside;
         };
-        if !spans(extent, at.y) {
+        if !extent.contains_section_y(at.y) {
             return SectionLookup::Outside;
         }
         let Some(column) = self.columns.column(at.x, at.z) else {
@@ -77,13 +76,6 @@ impl CollisionSection for ClientSection<'_> {
     fn state(&self, at: LocalPos) -> BlockStateId {
         self.blocks.get(at)
     }
-}
-
-fn spans(extent: Extent, section_y: i32) -> bool {
-    section_y
-        .checked_sub(extent.min_section_y)
-        .and_then(|offset| usize::try_from(offset).ok())
-        .is_some_and(|offset| offset < extent.sections)
 }
 
 #[cfg(test)]

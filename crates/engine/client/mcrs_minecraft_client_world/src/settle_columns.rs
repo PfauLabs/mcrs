@@ -15,10 +15,9 @@ use crate::block_prediction::BlockPredictions;
 use crate::client_light;
 use crate::column_change::ColumnChange;
 use crate::column_store::ColumnStore;
-use crate::columns::Columns;
 use crate::dimension_switch::DimensionSwitch;
-use crate::light_check::LightCheck;
 use crate::sign::sign_block;
+use mcrs_minecraft_client_column::{Columns, LightCheck};
 
 fn drop_replaced_sign(
     store: &mut ColumnStore,
@@ -195,13 +194,11 @@ mod tests {
 
     use super::*;
     use crate::arrivals::BlockChange;
-    use crate::column::Column;
-    use crate::column_fixtures::{EXTENT, block, observed, one_lit_cell, state};
-    use crate::dimension::Dimension;
-    use crate::extent::Extent;
-    use crate::section::{AIR, Section};
-    use crate::section_light_change::SectionLightChange;
-    use crate::unlit_column_light::UnlitColumnLight;
+    use crate::column_fixtures::{EXTENT, block, empty_section, observed, one_lit_cell, state};
+    use mcrs_minecraft_client_column::{
+        AIR, Column, Dimension, SectionLightChange, UnlitColumnLight,
+    };
+    use mcrs_minecraft_volume::ColumnLayout;
 
     #[derive(Resource, Default)]
     struct Seen<const READER: usize>(Vec<(&'static str, ColumnPos, Vec<i32>)>);
@@ -227,7 +224,7 @@ mod tests {
         store.enter(EXTENT);
         store.insert(
             ColumnPos::new(0, 0),
-            Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections]),
+            Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]),
         );
         store.set_block(broken, stone);
         let old = store
@@ -268,11 +265,11 @@ mod tests {
             .add_message::<ColumnChange>()
             .add_systems(Update, settle_columns);
         let stone = corpus_state("minecraft:stone");
-        let mut ground = Section::air();
+        let mut ground = empty_section();
         ground.blocks.fill(stone);
         ground.states = vec![stone];
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
-        store.enter(Extent {
+        store.enter(ColumnLayout {
             min_section_y: 0,
             sections: 2,
         });
@@ -365,7 +362,7 @@ mod tests {
             );
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.set_unlit_light(mode);
-        store.enter(Extent {
+        store.enter(ColumnLayout {
             min_section_y: 0,
             sections: 2,
         });
@@ -375,7 +372,7 @@ mod tests {
     fn unlit_column(lamp: Option<BlockPos>) -> Column {
         let upper = lamp.map(|at| {
             let glow = corpus_state("minecraft:glowstone");
-            let mut section = Section::air();
+            let mut section = empty_section();
             section.blocks[LocalPos::from(at).index()] = glow;
             section.states.push(glow);
             section
@@ -584,7 +581,7 @@ mod tests {
             .resource_mut::<ColumnStore>()
             .enter(Dimension {
                 name: String::new(),
-                extent: Extent {
+                extent: ColumnLayout {
                     min_section_y: 0,
                     sections: 2,
                 },
@@ -704,7 +701,7 @@ mod tests {
                 ),
             );
         let pos = ColumnPos::new(4, -7);
-        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections]);
+        let column = || Column::unlit(EXTENT.min_section_y, vec![None; EXTENT.sections as usize]);
 
         app.world_mut()
             .resource_mut::<ColumnStore>()
@@ -716,7 +713,7 @@ mod tests {
             sky_light_arrays: Cow::Owned(vec![one_lit_cell(0, 15)]),
             ..Default::default()
         };
-        let update = unpack_light_data(light, EXTENT.sections + 2).expect("unpack");
+        let update = unpack_light_data(light, EXTENT.sections as usize + 2).expect("unpack");
         let mut store = app.world_mut().resource_mut::<ColumnStore>();
         store.relight(pos, &update);
         store.insert(pos, column());

@@ -20,7 +20,6 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 anyhow.workspace = true
-glam.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
@@ -72,6 +71,7 @@ mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_save.workspace = true
+mcrs_minecraft_client_column.workspace = true
 mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_voxel_shape.workspace = true
 mcrs_voxel.workspace = true

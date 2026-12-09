@@ -3,13 +3,12 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol_clientbound::chunk::{ChunkSection, LightChunk, encode_section};
 use mcrs_minecraft_protocol_clientbound::section::{biome_direct_bits, block_direct_bits};
 use mcrs_minecraft_volume::{BiomeVolume, BlockVolume, LightVolume};
-use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
-use crate::column::OPEN_SKY;
 use crate::column_change::ColumnChange;
 use crate::column_store::ColumnStore;
-use crate::extent::Extent;
-use crate::section::AIR;
+use mcrs_minecraft_client_column::{AIR, Column, Section};
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) fn state(number: u16) -> BlockStateId {
     BlockStateId::checked(number, 1 << 16).expect("every u16 names a state")
@@ -20,7 +19,19 @@ pub(crate) fn block(store: &impl BlockVolume, x: i32, y: i32, z: i32) -> BlockSt
 }
 
 pub(crate) fn light(store: &impl LightVolume, x: i32, y: i32, z: i32) -> u8 {
-    store.light(BlockPos::new(x, y, z)).unwrap_or(OPEN_SKY)
+    store.light(BlockPos::new(x, y, z)).unwrap_or(open_sky())
+}
+
+pub(crate) fn open_sky() -> u8 {
+    Column::unlit(0, Vec::new()).light(1, 0)
+}
+
+pub(crate) fn empty_section() -> Section {
+    Section {
+        blocks: Box::new([AIR; LocalPos::COUNT]),
+        biomes: PalettedContainer::Homogeneous(0),
+        states: vec![AIR],
+    }
 }
 
 pub(crate) fn biome(
@@ -35,7 +46,7 @@ pub(crate) fn biome(
     store.biome_at(at).unwrap_or(0)
 }
 
-pub(crate) const EXTENT: Extent = Extent {
+pub(crate) const EXTENT: ColumnLayout = ColumnLayout {
     min_section_y: -1,
     sections: 2,
 };

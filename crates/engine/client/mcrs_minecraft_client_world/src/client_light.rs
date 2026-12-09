@@ -10,12 +10,10 @@ use mcrs_minecraft_light_engine::world::{Edit, LightWorld};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_store::ColumnStore;
-use crate::columns::Columns;
-use crate::extent::Extent;
-use crate::light_check::LightCheck;
-use crate::section::AIR;
-use crate::section_light_change::SectionLightChange;
-use crate::unlit_column_light::UnlitColumnLight;
+use mcrs_minecraft_client_column::{
+    AIR, Columns, LightCheck, SectionLightChange, UnlitColumnLight,
+};
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) fn relight(
     store: &mut ColumnStore,
@@ -78,7 +76,7 @@ const JOB_COLUMNS: usize = 256;
 
 fn engine_world(
     registry: &Arc<LightRegistry>,
-    extent: Extent,
+    extent: ColumnLayout,
     sky: bool,
 ) -> (LightWorld, RangeInclusive<i32>) {
     let max_section_y = extent.min_section_y + extent.sections as i32 - 1;

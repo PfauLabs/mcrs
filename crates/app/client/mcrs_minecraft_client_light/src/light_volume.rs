@@ -21,12 +21,11 @@ use mcrs_minecraft_light_render::{
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
+use mcrs_minecraft_client_column::{Column, Columns};
 use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;
-use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_change::ColumnChange;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::columns::Columns;
-use mcrs_minecraft_client_world::extent::Extent;
+use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Message)]
 pub struct Unsettled;
@@ -92,7 +91,7 @@ struct BricksPerFrame(usize);
 pub struct LightVolumeFeed {
     active: bool,
     generation: u64,
-    extent: Option<Extent>,
+    extent: Option<ColumnLayout>,
     camera: ColumnPos,
     emitters: HashMap<ColumnPos, Vec<i32>>,
     built: HashMap<IVec3, Vec<Emitter>>,
@@ -106,7 +105,7 @@ pub struct LightVolumeFeed {
 struct Scope {
     camera: IVec3,
     radius: i32,
-    extent: Extent,
+    extent: ColumnLayout,
 }
 
 impl Scope {
@@ -188,7 +187,7 @@ fn rebuilt_by(at: ColumnPos) -> [ColumnPos; 3] {
     ]
 }
 
-fn dirtied_by(at: ColumnPos, extent: Extent) -> impl Iterator<Item = IVec3> {
+fn dirtied_by(at: ColumnPos, extent: ColumnLayout) -> impl Iterator<Item = IVec3> {
     let rows = extent.min_section_y - 1..=extent.min_section_y + extent.sections as i32;
     rows.flat_map(move |y| {
         (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| IVec3::new(at.x + dx, y, at.z + dz)))
@@ -550,14 +549,13 @@ fn report_unsettled(mut unsettled: MessageWriter<Unsettled>) {
 mod tests {
     use super::*;
     use mcrs_minecraft_chunk::PalettedContainer;
-    use mcrs_minecraft_client_world::dimension::Dimension;
-    use mcrs_minecraft_client_world::section::{AIR, Section};
+    use mcrs_minecraft_client_column::{AIR, Dimension, Section};
     use mcrs_minecraft_light_color::colors::LightType;
     use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_voxel::BlockStateId;
     use std::time::Duration;
 
-    const EXTENT: Extent = Extent {
+    const EXTENT: ColumnLayout = ColumnLayout {
         min_section_y: 0,
         sections: 4,
     };
@@ -812,7 +810,7 @@ mod tests {
         LightColors::new(vec![rgb], types)
     }
 
-    fn column_in(extent: Extent, lit: &[i32]) -> Column {
+    fn column_in(extent: ColumnLayout, lit: &[i32]) -> Column {
         let lamp = glowstone();
         let sections = extent.min_section_y..extent.min_section_y + extent.sections as i32;
         let sections = sections
@@ -1059,7 +1057,7 @@ mod tests {
         assert!(bricks(&same).is_empty());
         assert_eq!(dirtied(&same), rows_of(&[lit], 0..=3));
 
-        let tall = Extent {
+        let tall = ColumnLayout {
             min_section_y: -2,
             sections: 6,
         };

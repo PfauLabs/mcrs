@@ -12,9 +12,9 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 use mcrs_voxel::{BlockPos, ColumnPos, SectionPos};
 
 use crate::column_store::ColumnStore;
-use crate::columns::Columns;
 use crate::player::Player;
 use crate::player_load::{LoadProgress, PlayerLoad};
+use mcrs_minecraft_client_column::Columns;
 
 const TICK_ENDS_BEFORE_TIMEOUT: u8 = 60;
 
@@ -86,13 +86,7 @@ fn level_ready(columns: &ColumnStore, position: DVec3) -> bool {
 }
 
 fn outside_height(columns: &ColumnStore, position: DVec3) -> bool {
-    let Some(extent) = columns.extent() else {
-        return false;
-    };
-    let Ok(sections) = i64::try_from(extent.sections) else {
-        return false;
-    };
-    let section_y = i64::from(BlockPos::from(position).y >> SectionPos::BITS);
-    let min_section_y = i64::from(extent.min_section_y);
-    section_y < min_section_y || section_y >= min_section_y + sections
+    columns.extent().is_some_and(|extent| {
+        !extent.contains_section_y(BlockPos::from(position).y >> SectionPos::BITS)
+    })
 }

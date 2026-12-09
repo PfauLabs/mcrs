@@ -11,7 +11,7 @@ use crate::column_store::ColumnStore;
 use crate::registries::SessionSet;
 use crate::session::session_boundary;
 use crate::settle_columns::{columns_unsettled, settle_columns};
-use crate::unlit_column_light::UnlitColumnLight;
+use mcrs_minecraft_client_column::UnlitColumnLight;
 
 #[derive(Default)]
 pub struct ColumnCachePlugin {

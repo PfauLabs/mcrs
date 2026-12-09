@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use bevy::ecs::resource::Resource;
 
-use mcrs_minecraft_client_world::columns::Columns;
+use mcrs_minecraft_client_column::Columns;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_volume::BiomeVolume;
 use mcrs_voxel::ColumnPos;
@@ -202,13 +202,12 @@ mod tests {
     use super::*;
     use mcrs_minecraft_chunk::section::Biomes;
     use mcrs_minecraft_chunk::{PalettedContainer, SectionKind};
-    use mcrs_minecraft_client_world::column::Column;
+    use mcrs_minecraft_client_column::{Column, Section};
     use mcrs_minecraft_client_world::column_store::ColumnStore;
-    use mcrs_minecraft_client_world::extent::Extent;
-    use mcrs_minecraft_client_world::section::Section;
     use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocationBuf;
+    use mcrs_minecraft_volume::ColumnLayout;
     use std::sync::LazyLock;
 
     fn tints_of(biome: &str) -> BiomeTint {
@@ -311,9 +310,9 @@ mod tests {
 
     fn section_holding(biomes: PalettedContainer<u8, { Biomes::SIZE }>) -> Section {
         Section {
-            blocks: Box::new([mcrs_minecraft_client_world::section::AIR; SECTION_VOLUME]),
+            blocks: Box::new([mcrs_minecraft_client_column::AIR; SECTION_VOLUME]),
             biomes,
-            states: vec![mcrs_minecraft_client_world::section::AIR],
+            states: vec![mcrs_minecraft_client_column::AIR],
         }
     }
 
@@ -325,7 +324,7 @@ mod tests {
         let highest = section_holding(PalettedContainer::from_cells(&cells).unwrap());
         let lower = section_holding(PalettedContainer::Homogeneous(3));
 
-        let extent = Extent {
+        let extent = ColumnLayout {
             min_section_y: 0,
             sections: 3,
         };

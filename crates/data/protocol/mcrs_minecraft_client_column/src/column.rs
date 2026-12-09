@@ -12,16 +12,16 @@ use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, un
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_decode_error::ColumnDecodeError;
-use crate::extent::Extent;
 use crate::section::{AIR, Section};
 use crate::section_light::SectionLight;
 use crate::section_light_change::SectionLightChange;
 use crate::unlit_column_light::UnlitColumnLight;
+use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) const OPEN_SKY: u8 = 0x0f;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub(crate) enum SectionSlot {
+pub enum SectionSlot {
     Filled,
     Held,
 }
@@ -51,7 +51,7 @@ impl Column {
         }
     }
 
-    pub(crate) fn arrives_unlit(&self, mode: UnlitColumnLight) -> bool {
+    pub fn arrives_unlit(&self, mode: UnlitColumnLight) -> bool {
         match mode {
             UnlitColumnLight::Off => false,
             UnlitColumnLight::Block => !self
@@ -101,12 +101,12 @@ impl Column {
     pub fn decode(
         data: &ChunkData<'_>,
         light: LightData<'_>,
-        extent: Extent,
+        layout: ColumnLayout,
         block_state_count: usize,
         biome_count: usize,
     ) -> Result<Column, ColumnDecodeError> {
         let sections = data
-            .sections(extent.sections, block_state_count, biome_count)
+            .sections(layout.sections as usize, block_state_count, biome_count)
             .map_err(ColumnDecodeError::Sections)?
             .into_iter()
             .map(|section| {
@@ -132,14 +132,14 @@ impl Column {
             })
             .collect::<Result<_, ColumnDecodeError>>()?;
 
-        let mut column = Column::unlit(extent.min_section_y, sections);
-        let light =
-            unpack_light_data(light, extent.sections + 2).map_err(ColumnDecodeError::Light)?;
+        let mut column = Column::unlit(layout.min_section_y, sections);
+        let light = unpack_light_data(light, (layout.sections as usize).saturating_add(2))
+            .map_err(ColumnDecodeError::Light)?;
         column.relight(&light);
         Ok(column)
     }
 
-    pub(crate) fn relight(&mut self, update: &ColumnLight) -> Vec<i32> {
+    pub fn relight(&mut self, update: &ColumnLight) -> Vec<i32> {
         let min_section_y = self.min_section_y;
         let mut touched = Vec::new();
         for (index, (row, [sky, block])) in self.light.iter_mut().zip(update.rows()).enumerate() {
@@ -161,11 +161,11 @@ impl Column {
         touched
     }
 
-    pub(crate) fn light_row(&self, sy: i32) -> Option<usize> {
+    pub fn light_row(&self, sy: i32) -> Option<usize> {
         usize::try_from(sy - self.min_section_y + 1).ok()
     }
 
-    pub(crate) fn block_state(&self, sy: i32, cell: usize) -> Option<BlockStateId> {
+    pub fn block_state(&self, sy: i32, cell: usize) -> Option<BlockStateId> {
         let index = usize::try_from(sy - self.min_section_y).ok()?;
         match self.sections.get(index)? {
             Some(section) => section.blocks.get(cell).copied(),
@@ -173,7 +173,7 @@ impl Column {
         }
     }
 
-    pub(crate) fn set_block_state(
+    pub fn set_block_state(
         &mut self,
         sy: i32,
         cell: usize,
@@ -194,15 +194,15 @@ impl Column {
         Some(filled)
     }
 
-    pub(crate) fn holds_section(&self, sy: i32) -> bool {
+    pub fn holds_section(&self, sy: i32) -> bool {
         usize::try_from(sy - self.min_section_y).is_ok_and(|index| index < self.sections.len())
     }
 
-    pub(crate) fn has_sign(&self, at: BlockPos) -> bool {
+    pub fn has_sign(&self, at: BlockPos) -> bool {
         self.signs.iter().any(|sign| sign.pos == at)
     }
 
-    pub(crate) fn set_sign(&mut self, at: BlockPos, update: SignUpdate) {
+    pub fn set_sign(&mut self, at: BlockPos, update: SignUpdate) {
         match self.signs.iter_mut().find(|sign| sign.pos == at) {
             Some(sign) => sign.texts = update.applied_to(std::mem::take(&mut sign.texts)),
             None => self.signs.push(SignEntity {
@@ -212,11 +212,11 @@ impl Column {
         }
     }
 
-    pub(crate) fn remove_sign(&mut self, at: BlockPos) {
+    pub fn remove_sign(&mut self, at: BlockPos) {
         self.signs.retain(|sign| sign.pos != at);
     }
 
-    pub(crate) fn section_light(&self, sy: i32) -> Option<SectionLight> {
+    pub fn section_light(&self, sy: i32) -> Option<SectionLight> {
         let row = self.light.get(self.light_row(sy)?)?;
         let Some(cells) = row else {
             return Some(SectionLight::default());
@@ -235,7 +235,7 @@ impl Column {
         })
     }
 
-    pub(crate) fn set_section_light(&mut self, sy: i32, light: SectionLightChange) -> bool {
+    pub fn set_section_light(&mut self, sy: i32, light: SectionLightChange) -> bool {
         let Some(index) = self.light_row(sy) else {
             return false;
         };
@@ -269,7 +269,7 @@ impl Column {
     }
 
     #[inline]
-    pub(crate) fn light(&self, sy: i32, cell: usize) -> u8 {
+    pub fn light(&self, sy: i32, cell: usize) -> u8 {
         let row = sy - self.min_section_y + 1;
         if row < 0 {
             return 0;
