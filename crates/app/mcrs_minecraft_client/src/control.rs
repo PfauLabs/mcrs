@@ -5,9 +5,9 @@ use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_voxel::ColumnPos;
 
-use crate::loader::Loader;
-use crate::stream;
-use crate::stream_focus::StreamFocus;
+use mcrs_minecraft_client_terrain::loader::Loader;
+use mcrs_minecraft_client_terrain::stream;
+use mcrs_minecraft_client_terrain::stream_focus::StreamFocus;
 
 const MESHED_RADIUS: i32 = 2;
 

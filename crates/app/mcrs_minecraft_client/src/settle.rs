@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use bevy::prelude::*;
 
-use crate::streaming::Streaming;
 use mcrs_minecraft_client_light::Unsettled;
+use mcrs_minecraft_client_terrain::streaming::Streaming;
 
 #[derive(Default)]
 pub struct Settle {

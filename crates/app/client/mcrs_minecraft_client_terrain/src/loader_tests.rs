@@ -12,6 +12,12 @@ use crate::streaming::Streaming;
 use mcrs_minecraft_chunk::PalettedContainer;
 use mcrs_minecraft_mesh_format::SectionDraw;
 
+#[derive(States, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+enum PackState {
+    #[default]
+    Ready,
+}
+
 fn budget() -> Budget {
     Budget {
         quads: 1 << 12,
@@ -652,6 +658,7 @@ fn a_column_that_arrives_before_the_camera_is_kept_for_the_mesher() {
             per_frame: 1,
             in_flight: 1,
         },
+        PackState::Ready,
     ))
     .init_resource::<ColumnStore>()
     .insert_resource(Blocks(Arc::clone(
@@ -687,6 +694,7 @@ fn a_section_the_loader_lays_and_evicts_reaches_the_cave() {
             per_frame: 1,
             in_flight: 1,
         },
+        PackState::Ready,
     ))
     .insert_resource(CaveCull::new(1 << 8, true))
     .add_message::<mcrs_minecraft_network::client::ConnectionEnded>();
@@ -722,7 +730,12 @@ fn stream_app(budget: Budget, pacing: MeshPacing) -> App {
     let mut app = App::new();
     app.add_plugins((
         bevy::app::TaskPoolPlugin::default(),
-        StreamPlugin::new(Arc::new(budget), Uploads::default(), pacing),
+        StreamPlugin::new(
+            Arc::new(budget),
+            Uploads::default(),
+            pacing,
+            PackState::Ready,
+        ),
     ))
     .init_resource::<ColumnStore>()
     .insert_resource(Blocks(Arc::clone(

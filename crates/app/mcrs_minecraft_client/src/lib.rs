@@ -12,10 +12,7 @@ use bevy::prelude::*;
 
 #[cfg(target_os = "macos")]
 pub mod app_nap;
-mod block_catalog;
-pub mod cave;
 mod client_terrain_plugin;
-mod column_tints;
 pub mod config;
 #[cfg(all(feature = "control", unix))]
 pub mod control;
@@ -51,11 +48,9 @@ pub mod game_directory;
 mod glyph_page;
 pub mod hand_keys_plugin;
 pub mod input;
-mod loader;
 pub mod local_player_body;
 #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
 pub mod local_server;
-mod mesh_queue;
 pub mod name_tag;
 #[cfg(not(target_family = "wasm"))]
 pub mod offscreen;
@@ -69,23 +64,14 @@ pub mod scene_capture;
 pub mod scene_record;
 #[cfg(not(target_family = "wasm"))]
 pub mod screenshot;
-pub mod section_drawn;
-mod sections;
 #[cfg(not(target_family = "wasm"))]
 pub mod settle;
 mod show_world;
 pub mod sign_text;
 #[cfg(not(target_family = "wasm"))]
 mod skin_download;
-pub mod stream;
-pub mod stream_focus;
-mod streaming;
-pub mod terrain_debug_entry;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub mod test_support;
-pub mod tint;
-#[cfg(not(target_family = "wasm"))]
-mod title;
 pub mod vanilla;
 #[cfg(target_family = "wasm")]
 pub mod web;
@@ -94,7 +80,6 @@ pub mod window_options;
 #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
 pub mod world_list;
 
-pub use block_catalog::load_gui_atlas;
 pub use client_terrain_plugin::ClientTerrainPlugin;
 pub use show_world::show_world;
 

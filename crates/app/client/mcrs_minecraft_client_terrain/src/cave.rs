@@ -1,8 +1,10 @@
+use bevy::camera::visibility::VisibilitySystems;
+use bevy::input::common_conditions::input_just_pressed;
 use bevy::platform::collections::HashMap;
 use bevy::platform::time::Instant;
 use bevy::prelude::*;
-use bevy::render::Extract;
 use bevy::render::renderer::RenderQueue;
+use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 
 use mcrs_minecraft_mesh::{Connectivity, OPEN, SEALED, along};
@@ -500,6 +502,21 @@ impl Walker {
         self.reached[(cell >> 5) as usize] |= 1u32 << (cell & 31);
         self.queue
             .push(cell | entry << QUEUE_ENTRY_SHIFT | u32::from(merged) << QUEUE_DIRS_SHIFT);
+    }
+}
+
+pub struct CavePlugin;
+
+impl Plugin for CavePlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(Update, toggle.run_if(input_just_pressed(KeyCode::KeyC)))
+            .add_systems(PostUpdate, cave_cull.after(VisibilitySystems::UpdateFrusta));
+        if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
+            render_app.add_systems(
+                ExtractSchedule,
+                extract_cave_visibility.run_if(resource_exists::<Terrain>),
+            );
+        }
     }
 }
 

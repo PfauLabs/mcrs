@@ -18,7 +18,6 @@ use crate::loader::Loader;
 use crate::section_drawn::SectionDrawn;
 use crate::stream_focus::StreamFocus;
 use crate::tint::{self, BiomeTints};
-use crate::vanilla::VanillaAssets;
 use mcrs_minecraft_client_world::joined_game::CurrentDimension;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::registries::SessionSet;
@@ -48,23 +47,25 @@ struct UploadBacklog {
 
 const BACKLOG_FRAMES: usize = 4;
 
-pub struct StreamPlugin {
+pub struct StreamPlugin<S> {
     budget: Arc<Budget>,
     uploads: Uploads,
     pacing: MeshPacing,
+    ready: S,
 }
 
-impl StreamPlugin {
-    pub fn new(budget: Arc<Budget>, uploads: Uploads, pacing: MeshPacing) -> Self {
+impl<S> StreamPlugin<S> {
+    pub fn new(budget: Arc<Budget>, uploads: Uploads, pacing: MeshPacing, ready: S) -> Self {
         Self {
             budget,
             uploads,
             pacing,
+            ready,
         }
     }
 }
 
-impl Plugin for StreamPlugin {
+impl<S: States> Plugin for StreamPlugin<S> {
     fn build(&self, app: &mut App) {
         app.insert_resource(Loader::new(&self.budget))
             .init_resource::<StreamFocus>()
@@ -90,7 +91,7 @@ impl Plugin for StreamPlugin {
                 (
                     follow_camera,
                     remesh_on_light_options,
-                    bake_catalog.run_if(in_state(VanillaAssets::Ready)),
+                    bake_catalog.run_if(in_state(self.ready.clone())),
                     tint_columns,
                     place_meshes,
                     project_camera_section_ready,
@@ -133,7 +134,7 @@ impl Plugin for StreamPlugin {
     }
 }
 
-pub(crate) fn can_stream(
+pub fn can_stream(
     store: Option<Res<ColumnStore>>,
     blocks: Option<Res<Blocks>>,
     cameras: Query<(), With<Camera3d>>,
@@ -290,11 +291,7 @@ fn project_camera_section_ready(
     )
 )]
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(9))]
-pub(crate) fn flush_streams(
-    mut loader: ResMut<Loader>,
-    focus: Res<StreamFocus>,
-    uploads: Res<Uploads>,
-) {
+pub fn flush_streams(mut loader: ResMut<Loader>, focus: Res<StreamFocus>, uploads: Res<Uploads>) {
     let _flushing = info_span!("stream flush").entered();
     loader.flush_to(&uploads, &focus);
 }

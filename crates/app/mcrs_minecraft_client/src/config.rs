@@ -6,7 +6,6 @@ use std::time::Duration;
 #[cfg(feature = "dev")]
 use std::num::NonZeroU32;
 
-use crate::cave::CaveCull;
 #[cfg(all(feature = "dev", not(target_family = "wasm")))]
 use crate::dev_knobs::Guard;
 #[cfg(feature = "dev")]
@@ -17,6 +16,7 @@ use bevy::ecs::resource::Resource;
 use bevy::math::UVec2;
 use mcrs_minecraft_client_gui::open_start_options::StartOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE};
+use mcrs_minecraft_client_terrain::cave::CaveCull;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiScenePlugin;
 #[cfg(all(feature = "dev", feature = "singleplayer", not(target_family = "wasm")))]

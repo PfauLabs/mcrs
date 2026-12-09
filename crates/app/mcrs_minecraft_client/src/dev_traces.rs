@@ -3,7 +3,7 @@ use mcrs_minecraft_client_world::joined_game::CurrentDimension;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_network::client::ClientConnection;
 
-use crate::loader::Loader;
+use mcrs_minecraft_client_terrain::loader::Loader;
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
 pub(crate) fn traces_pending(loader: Res<Loader>) -> bool {

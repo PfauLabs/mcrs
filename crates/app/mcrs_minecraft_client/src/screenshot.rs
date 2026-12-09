@@ -158,7 +158,7 @@ struct Settling {
 fn capture_scene(
     mut commands: Commands,
     capture: Res<SceneCapture>,
-    streaming: crate::streaming::Streaming,
+    streaming: mcrs_minecraft_client_terrain::streaming::Streaming,
     time: Res<Time<Real>>,
     gpu: Res<GpuTimings>,
     cpu: Res<CpuTimings>,

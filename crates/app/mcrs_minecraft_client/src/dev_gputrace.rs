@@ -4,7 +4,7 @@ use objc2_metal::{
     MTLCaptureDescriptor, MTLCaptureDestination, MTLCaptureManager, MTLCreateSystemDefaultDevice,
 };
 
-use crate::streaming::Streaming;
+use mcrs_minecraft_client_terrain::streaming::Streaming;
 
 const FRAMES: u32 = 10;
 

@@ -12,7 +12,7 @@ use mcrs_minecraft_font::{
 };
 use mcrs_minecraft_gui_atlas::inflate_zip;
 
-use crate::block_catalog::BlockCatalog;
+use mcrs_minecraft_client_terrain::block_catalog::BlockCatalog;
 
 pub struct TextAssetsPlugin;
 

@@ -1,11 +1,11 @@
-use bevy::camera::visibility::VisibilitySystems;
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
-use bevy::render::{ExtractSchedule, RenderApp};
-use mcrs_minecraft_gui_debug::{DebugScreenSet, collecting, display_system_specs};
+use mcrs_minecraft_client_terrain::cave::CavePlugin;
+use mcrs_minecraft_client_terrain::stream;
+use mcrs_minecraft_client_terrain::terrain_debug_entry::TerrainDebugEntryPlugin;
 
-use crate::loader::Loader;
-use crate::{cave, config, entities, sign_text, stream, terrain_debug_entry};
+use crate::vanilla::VanillaAssets;
+use crate::{config, entities, sign_text};
 
 pub struct ClientTerrainPlugin(pub config::TerrainLimits);
 
@@ -33,38 +33,24 @@ impl Plugin for ClientTerrainPlugin {
                 per_frame: knobs.mesh_per_frame(),
                 in_flight: knobs.mesh_in_flight(),
             },
+            VanillaAssets::Ready,
         ))
         .insert_resource(cave)
+        .add_plugins(CavePlugin)
+        .add_plugins(TerrainDebugEntryPlugin)
         .add_systems(
             Update,
             (
-                cave::toggle.run_if(input_just_pressed(KeyCode::KeyC)),
                 toggle_culls.run_if(
                     input_just_pressed(KeyCode::KeyO).or_else(input_just_pressed(KeyCode::F8)),
                 ),
                 step_debug_view.run_if(input_just_pressed(KeyCode::F10)),
-                terrain_debug_entry::display
-                    .after(display_system_specs)
-                    .in_set(DebugScreenSet::Collect)
-                    .run_if(collecting)
-                    .run_if(resource_exists::<Loader>),
             ),
-        )
-        .add_systems(
-            PostUpdate,
-            cave::cave_cull.after(VisibilitySystems::UpdateFrusta),
         );
         #[cfg(not(target_family = "wasm"))]
-        app.add_plugins(crate::title::TitlePanoramaPlugin);
+        app.add_plugins(mcrs_minecraft_client_terrain::title::TitlePanoramaPlugin);
         if let Some(tick) = knobs.frozen_time() {
             app.insert_resource(mcrs_minecraft_render::PinnedTick(tick));
-        }
-        if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
-            render_app.add_systems(
-                ExtractSchedule,
-                cave::extract_cave_visibility
-                    .run_if(resource_exists::<mcrs_minecraft_render::Terrain>),
-            );
         }
     }
 }

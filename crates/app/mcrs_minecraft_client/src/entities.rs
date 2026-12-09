@@ -7,7 +7,7 @@ use mcrs_minecraft_entity_render::EntityRenderPlugin;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
 use mcrs_minecraft_registries::CurrentRegistries;
 
-use crate::block_catalog::BlockCatalog;
+use mcrs_minecraft_client_terrain::block_catalog::BlockCatalog;
 
 pub struct ClientEntityRenderPlugin;
 

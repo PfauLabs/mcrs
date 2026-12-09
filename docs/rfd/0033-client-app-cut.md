@@ -322,7 +322,7 @@ sub-group directory `crates/app/client`, so that `crates/app` holds 6 members.
 | `client_local_server` | `local_server`, `world_list`, `test_support` | 4 | Step 2, feature `singleplayer`. The build with the feature off does not hold `server`. |
 | `client_scene_capture` | `scene_capture`, `scene_record` | 3 | Step 2, feature `scene` |
 | `client_capture` | `screenshot`, `offscreen`, `settle` | 4 | The web build does not take it. `client_scene_capture` takes it. |
-| `client_terrain` | `block_catalog`, `cave`, `column_tints`, `loader`, `mesh_queue`, `section_drawn`, `sections`, `stream`, `stream_focus`, `streaming`, `tint`, `terrain_debug_entry`, `title`; `loader_tests` to `tests/it` | 14 | RFD 26, the row of `client`: the terrain stream. `client_dev` and `client_entity_view` take it. |
+| `client_terrain` | `block_catalog`, `cave`, `column_tints`, `loader`, `mesh_queue`, `section_drawn`, `sections`, `stream`, `stream_focus`, `streaming`, `tint`, `terrain_debug_entry`, `title`, `loader_tests` | 15 | RFD 26, the row of `client`: the terrain stream. `client_dev` and `client_entity_view` take it. |
 | `client_light` | `light_volume`, `light_color_plugin` | 3 | Own dependencies `light_engine`, `light_render`, `light_color`, `chunk` |
 | `client_sky` | `sky`, `sky_state`, `frozen_clocks` | 4 | RFD 26, the row of `client`: the sky. Own dependencies `environment`, `fog`, `dimension` |
 | `client_entity_view` | `entities`, `local_player_body`, `player_skins`, `skin_download`, `name_tag`, `glyph_page`, `sign_text`, and `sign_text` of `client_gui` as `sign_text_layout` | 9 | RFD 26, the row of `client`: the entity and name view. Own dependencies `entity_render`, `skin_textures`, `pose` |
@@ -397,7 +397,7 @@ now.
 | 7 | `chat_client` | Placement. | 22 to 17 | none | 3 |
 | 8 | `client` | The settings of each plugin as fields; `config` loses its seven namers outside the program. `camera` reads its own resource. | 67 to 67 | none | 9 to 12 |
 | 9 | `client`, `client_headless`, `xtask` | The headless group and its profile row. | 67 to 65; new 3 | the profile check | 8 |
-| 10 | `client`, `client_camera`, `client_terrain`, `client_light`, `client_sky` | In this order, one commit for each crate. `loader_tests` leaves `src/`. | 65 to 44 | the tree of `client_sky` holds `client_camera` and no `client_terrain` | 8, 11, 12 |
+| 10 | `client`, `client_camera`, `client_terrain`, `client_light`, `client_sky` | In this order, one commit for each crate. The tests read the private arena state, so `loader_tests` stays in `src/` until the arena packing becomes a kernel crate. | 65 to 44 | the tree of `client_sky` holds `client_camera` and no `client_terrain` | 8, 11, 12 |
 | 11 | `client`, `client_entity_view`, `client_capture`, `client_scene_capture` | The entity and name view; the capture tools. | 44 to 32 | the tree of `client` without the feature `scene` holds no `client_scene_capture` | 10, 22 |
 | 12 | `client`, `client_dev`, `client_local_server`, `client_options` | The two feature parts and `options_file`. | 32 to 15 | the tree of `client` with `--no-default-features` holds no `client_local_server`, no `server` and no `client_dev` | 10, 11 |
 | 13 | `client_gui`, `gui_screen` | `HudVisibility` to `gui_screen`; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 125 | none | 1217, 17, 18 |

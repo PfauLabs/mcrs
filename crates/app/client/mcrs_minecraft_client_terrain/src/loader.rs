@@ -101,17 +101,17 @@ impl Loader {
     }
 
     #[cfg(feature = "dev")]
-    pub(crate) fn drain_traces(&mut self) -> impl Iterator<Item = TraceEvent> + '_ {
+    pub fn drain_traces(&mut self) -> impl Iterator<Item = TraceEvent> + '_ {
         self.trace.drain(..)
     }
 
     #[cfg(feature = "dev")]
-    pub(crate) fn has_traces(&self) -> bool {
+    pub fn has_traces(&self) -> bool {
         !self.trace.is_empty()
     }
 
     #[cfg(feature = "dev")]
-    pub(crate) fn clear_traces(&mut self) {
+    pub fn clear_traces(&mut self) {
         self.trace.clear();
     }
 
@@ -203,13 +203,7 @@ impl Loader {
             && self.surrounded(ColumnPos::new(at[0], at[2]), store)
     }
 
-    #[cfg(any(test, all(feature = "control", unix)))]
-    pub(crate) fn meshed_around(
-        &self,
-        store: &ColumnStore,
-        center: ColumnPos,
-        radius: i32,
-    ) -> bool {
+    pub fn meshed_around(&self, store: &ColumnStore, center: ColumnPos, radius: i32) -> bool {
         let Some(extent) = store.extent() else {
             return false;
         };

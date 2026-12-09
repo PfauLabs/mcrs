@@ -2,11 +2,29 @@ use bevy::prelude::*;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 
 use crate::cave::CaveCull;
+use crate::loader::Loader;
 use crate::streaming::Streaming;
-use mcrs_minecraft_gui_debug::DebugScreenDisplayer;
+use mcrs_minecraft_gui_debug::{
+    DebugScreenDisplayer, DebugScreenSet, collecting, display_system_specs,
+};
 use mcrs_minecraft_render::{DebugViews, SelectedView};
 
 pub const GROUP: ResourceLocation<'static> = rl!("minecraft:terrain");
+
+pub struct TerrainDebugEntryPlugin;
+
+impl Plugin for TerrainDebugEntryPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Update,
+            display
+                .after(display_system_specs)
+                .in_set(DebugScreenSet::Collect)
+                .run_if(collecting)
+                .run_if(resource_exists::<Loader>),
+        );
+    }
+}
 
 pub fn display(
     mut displayer: ResMut<DebugScreenDisplayer>,
