@@ -16,9 +16,9 @@ use mcrs_minecraft_item_component::Profile;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_tooltip::AttackBases;
 use mcrs_minecraft_item_tooltip::EnchantmentClass;
 use mcrs_minecraft_item_tooltip::EnchantmentEntry;
@@ -118,7 +118,7 @@ fn component_type(path: &str) -> ComponentType {
     ComponentType(
         CORPUS
             .names
-            .id(NameTable::ComponentType, name)
+            .id(NameTable::DataComponentType, name)
             .expect("the component type is registered"),
     )
 }

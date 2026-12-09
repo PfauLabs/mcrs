@@ -2,7 +2,7 @@ use core::str::FromStr;
 
 use mcrs_minecraft_codec::unique_entries;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_stack::NameLookup;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved};
 use serde::de::Error as _;

@@ -1,7 +1,7 @@
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::HashedStack;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::matches_hashed;
 
 #[derive(Clone, Debug, Default)]

@@ -21,8 +21,10 @@ use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction, Me
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::{NameLookup, NameTable, write_wire};
+use mcrs_minecraft_item_stack::write_wire;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_network::event::Received;

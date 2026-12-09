@@ -1,8 +1,8 @@
 use alloc::vec::Vec;
 
 use mcrs_minecraft_creative_report::CreativeReport;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
 
 use crate::CreativeContent;
 use crate::SessionInputs;

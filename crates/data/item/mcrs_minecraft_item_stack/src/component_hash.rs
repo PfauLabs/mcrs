@@ -8,7 +8,6 @@ use mcrs_minecraft_text::Text;
 
 use crate::HashError;
 use crate::HashScratch;
-use crate::NameLookup;
 use crate::fault::Fault;
 use crate::field_map::FieldMap;
 use crate::node_hash::ListHash;
@@ -25,6 +24,7 @@ use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::TAG_MARKER;
 use crate::saved_sink::WireOnly;
+use mcrs_minecraft_item_shape::NameLookup;
 
 pub(crate) fn component_hash<L: NameLookup>(
     value: &Builtin,

@@ -2,9 +2,9 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::HashError;
-use crate::NameTable;
 use crate::SavedError;
 use crate::WireError;
+use mcrs_minecraft_item_shape::NameTable;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Fault {

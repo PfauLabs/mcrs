@@ -47,7 +47,13 @@ fn keys_files(root: &Path, dirs: &CrateDirs) -> Result<keys::Files, String> {
         &crates,
         dirs,
     )?;
-    mcrs_minecraft_keys_generator::add_key_files(&mut files, &read(root)?, &registries, dirs)?;
+    mcrs_minecraft_keys_generator::add_key_files(
+        &mut files,
+        &read(root)?,
+        &registries,
+        &names,
+        dirs,
+    )?;
     let appended = [
         AppendedImpl {
             registry: potions::POTION,

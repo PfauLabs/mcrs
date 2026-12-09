@@ -8,7 +8,6 @@ use mcrs_minecraft_nbt_serde::depth_of;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
-use crate::NameLookup;
 use crate::fault::Fault;
 use crate::nbt_level::STACK_LEVEL;
 use crate::saved_form::saved_patch;
@@ -18,6 +17,7 @@ use crate::saved_sink::Leaf;
 use crate::saved_sink::NamedEntry;
 use crate::saved_sink::SavedSink;
 use crate::saved_sink::WireOnly;
+use mcrs_minecraft_item_shape::NameLookup;
 
 pub(crate) fn nbt_depth<L: NameLookup>(patch: &[PatchEntry], names: &L) -> Result<u32, Fault> {
     let components = saved_patch(patch, names, &mut DepthSink, STACK_LEVEL, Fault::TooDeep)?;

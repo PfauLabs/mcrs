@@ -1,6 +1,6 @@
 use mcrs_minecraft_item::component::equippable::EquipmentSlot;
 use mcrs_minecraft_item::component::predicate::ItemPredicate;
-use mcrs_minecraft_item_stack::NameLookup;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::{Refs, Registries, Resolved, registry_value};
 use serde::Deserialize;

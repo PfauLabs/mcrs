@@ -1,9 +1,9 @@
 use mcrs_minecraft_item_component::PatchEntry;
 
-use crate::NameLookup;
 use crate::WireError;
 use crate::fault::Fault;
 use crate::nbt_depth::check_nbt_depth;
+use mcrs_minecraft_item_shape::NameLookup;
 
 pub(crate) fn check_saved_form<L: NameLookup>(
     patch: &[PatchEntry],

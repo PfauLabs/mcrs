@@ -1,5 +1,26 @@
+use crate::name_table::NameTable;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NodeId(pub u16);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Root {
+    pub node: NodeId,
+    pub wire: WireRead,
+    pub equality: Equality,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WireRead {
+    Copy,
+    Walk,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Equality {
+    Bytes,
+    Walk,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Shape {
@@ -19,7 +40,7 @@ pub enum Shape {
         chars: Option<CharRange>,
     },
     Name,
-    Entry(&'static str),
+    Entry(NameTable),
     Word(&'static [Word]),
     Text,
     Nbt(NbtForm),
@@ -58,11 +79,11 @@ pub enum Shape {
         max: u32,
     },
     EntryOrInline {
-        registry: &'static str,
+        registry: NameTable,
         inline: Option<NodeId>,
         saved: InlineForm,
     },
-    EntrySet(&'static str),
+    EntrySet(NameTable),
     Choice {
         tag: Tag,
         order: Option<&'static [u8]>,
@@ -72,7 +93,7 @@ pub enum Shape {
     Slots {
         max: u32,
     },
-    TypedNbt(&'static str),
+    TypedNbt(NameTable),
     SavedNbt(NodeId),
 }
 
@@ -212,7 +233,7 @@ pub enum Tag {
     Bool,
     Entry {
         key: &'static str,
-        registry: &'static str,
+        registry: NameTable,
     },
     Word {
         key: &'static str,

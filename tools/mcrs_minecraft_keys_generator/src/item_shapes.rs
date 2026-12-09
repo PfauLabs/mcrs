@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use mcrs_minecraft_reports::Names;
 use mcrs_minecraft_reports::registries::{self, Report, ordered};
 
 use crate::constant_name;
@@ -9,7 +10,7 @@ use crate::shape_file::{
     self, COMPONENT_TYPE, KeyedValue, Node, NodeId, PREDICATE_TYPE, SHAPES, Saved, ShapeFile,
     SwapAnimation,
 };
-use crate::shapes_file::shapes_file;
+use crate::shapes_file::{self, shapes_file};
 use crate::target;
 
 pub const KEY_CRATE: &str = "mcrs_minecraft_item_component_key";
@@ -17,6 +18,8 @@ pub const SHAPE_CRATE: &str = "mcrs_minecraft_item_shape";
 
 const FLAGS_MODULE: &str = "data_component_type_flags";
 const COMPONENT_TYPE_MODULE: &str = "component_type";
+const NAME_TABLE_MODULE: &str = "name_table";
+const FRAME_REGISTRIES: [&str; 2] = ["item", "data_component_type"];
 
 const COMPONENT_TYPE_FILE: &str = "#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
      pub struct ComponentType(pub u16);\n";
@@ -25,6 +28,7 @@ pub fn add_key_files(
     files: &mut Files,
     file: &ShapeFile,
     registries: &Report,
+    names: &Names,
     dirs: &CrateDirs,
 ) -> Result<(), String> {
     let lib = dirs.source(KEY_CRATE, "lib")?;
@@ -43,6 +47,10 @@ pub fn add_key_files(
         (
             dirs.source(SHAPE_CRATE, "shapes")?,
             shapes_file(file, registries)?,
+        ),
+        (
+            dirs.source(SHAPE_CRATE, NAME_TABLE_MODULE)?,
+            name_table_file(file, registries, names)?,
         ),
     ] {
         files.insert(path, text);
@@ -75,6 +83,42 @@ pub fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), String> {
         &format!("{SHAPES}: predicates"),
         file.predicate_names(),
     )
+}
+
+fn name_table_file(file: &ShapeFile, registries: &Report, names: &Names) -> Result<String, String> {
+    let mut keys = BTreeSet::new();
+    for registry in file.registries().chain(FRAME_REGISTRIES) {
+        let key = shapes_file::table_key(registry)?;
+        if !registries.contains_key(&key) && !names.entries.contains_key(&key) {
+            return Err(format!(
+                "{SHAPES}: the registry {key} is not in registries.json and not in names.json"
+            ));
+        }
+        keys.insert(key);
+    }
+    let mut variants = String::new();
+    let mut all = String::new();
+    let mut arms = String::new();
+    for key in &keys {
+        let table = shapes_file::name_table(key)?;
+        let variant = table.trim_start_matches("NameTable::");
+        variants.push_str(&format!("    {variant},\n"));
+        all.push_str(&format!("Self::{variant}, "));
+        arms.push_str(&format!("            Self::{variant} => rl!({key:?}),\n"));
+    }
+    Ok(format!(
+        "use mcrs_minecraft_resource::ResourceLocation;\n\
+         use mcrs_minecraft_resource::rl;\n\n\
+         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]\n\
+         #[non_exhaustive]\n\
+         pub enum NameTable {{\n{variants}}}\n\n\
+         impl NameTable {{\n    \
+         pub const ALL: [Self; {}] = [{all}];\n\n    \
+         #[must_use]\n    \
+         pub const fn registry(self) -> ResourceLocation<'static> {{\n        \
+         match self {{\n{arms}        }}\n    }}\n}}\n",
+        keys.len()
+    ))
 }
 
 struct Flag {
@@ -234,6 +278,21 @@ mod tests {
             let error = check_keys(&file, &report()).unwrap_err();
             assert!(error.ends_with(expected), "{error}");
         }
+    }
+
+    #[test]
+    fn a_registry_that_no_report_lists_stops_generation() {
+        let file = shape_file::parse(
+            r#"{"types": {}, "predicates": {}, "nodes": {"a": {"entry_set": "invented"}}}"#,
+        )
+        .unwrap();
+        let error = name_table_file(&file, &report(), &Names::default()).unwrap_err();
+        assert_eq!(
+            error,
+            format!(
+                "{SHAPES}: the registry minecraft:invented is not in registries.json and not in names.json"
+            )
+        );
     }
 
     #[test]

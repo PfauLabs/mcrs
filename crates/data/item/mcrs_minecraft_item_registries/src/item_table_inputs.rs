@@ -1,26 +1,17 @@
 use alloc::vec::Vec;
-use mcrs_minecraft_block_key::block_keys::Block;
-use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_registries::Registries;
-use mcrs_minecraft_registries::Tags;
-use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::ResourceLocationBuf;
-
-use crate::registry_names::NAMED_REGISTRIES;
-
-const ITEM_REGISTRY: &str = "minecraft:item";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ItemTableInputs {
-    items: Vec<ResourceLocationBuf>,
-    names: [Vec<ResourceLocationBuf>; NAMED_REGISTRIES.len()],
-    block_tags: Vec<TagName>,
-    entity_type_tags: Vec<TagName>,
+    names: [Vec<ResourceLocationBuf>; NameTable::ALL.len()],
+    tags: [Vec<TagName>; NameTable::ALL.len()],
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TagName {
-    index: usize,
+    id: u16,
     name: ResourceLocationBuf,
 }
 
@@ -28,30 +19,27 @@ impl ItemTableInputs {
     #[must_use]
     pub fn of(registries: &Registries) -> Self {
         Self {
-            items: names(registries, ITEM_REGISTRY),
-            names: NAMED_REGISTRIES.map(|named| names(registries, named.key)),
-            block_tags: tag_names(registries.tags::<Block>()),
-            entity_type_tags: tag_names(registries.tags::<EntityType>()),
+            names: NameTable::ALL.map(|table| names(registries, table)),
+            tags: NameTable::ALL.map(|table| tag_names(registries, table)),
         }
     }
 }
 
-fn names(registries: &Registries, key: &str) -> Vec<ResourceLocationBuf> {
-    ResourceLocation::read(key)
-        .ok()
-        .and_then(|key| registries.names_of(key))
+fn names(registries: &Registries, table: NameTable) -> Vec<ResourceLocationBuf> {
+    registries
+        .names_of(table.registry())
         .map(|names| names.iter().cloned().collect())
         .unwrap_or_default()
 }
 
-fn tag_names<R>(tags: Option<Tags<R>>) -> Vec<TagName> {
-    tags.map(|tags| {
-        tags.iter()
-            .map(|(tag, name)| TagName {
-                index: tag.index(),
-                name: name.clone(),
-            })
-            .collect()
-    })
-    .unwrap_or_default()
+fn tag_names(registries: &Registries, table: NameTable) -> Vec<TagName> {
+    let key = table.registry();
+    (0..=u16::MAX)
+        .map_while(|id| Some((id, registries.tag_name_of(key, id)?)))
+        .filter(|(id, name)| registries.tag_id_of(key, *name) == Some(*id))
+        .map(|(id, name)| TagName {
+            id,
+            name: name.clone(),
+        })
+        .collect()
 }

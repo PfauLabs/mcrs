@@ -376,13 +376,20 @@ mod tests {
     use bevy::prelude::*;
     use mcrs_minecraft_block::definition::Blocks;
     use mcrs_minecraft_item_component::Kind;
+    use mcrs_minecraft_item_registries::registry_names::RegistryNames;
     use mcrs_minecraft_item_stack::Prototype;
     use mcrs_minecraft_item_stack::Prototypes;
+    use mcrs_minecraft_item_stack_fixtures::report_names;
     use mcrs_minecraft_item_table::ItemTable;
     use mcrs_minecraft_registries::{Diagnostics, Registries};
-    use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_registries};
+    use mcrs_minecraft_registry_fixtures::{
+        load_received, sent_by, test_item_table, test_registries,
+    };
 
-    use super::{ClientRegistriesPlugin, ItemTableCache, REPORTS, install};
+    use super::{
+        ClientRegistriesPlugin, ItemTableCache, LastConfiguration, REPORTS, install,
+        load_registries,
+    };
 
     static WITHOUT_ONE_BLOCK_TAG: LazyLock<Registries> = LazyLock::new(|| {
         let mut received = sent_by(test_registries(), false);
@@ -394,6 +401,21 @@ mod tests {
         block_tags.pop().unwrap();
         load_received(REPORTS, &received, None).unwrap().0
     });
+
+    #[test]
+    fn the_client_gets_every_table_and_tag_of_the_reports_from_the_server() {
+        let configuration = LastConfiguration {
+            received: sent_by(test_registries(), false),
+            vanilla_known: false,
+        };
+        let (registries, _) = load_registries(&configuration, None).unwrap();
+        let items = test_item_table();
+        let names = RegistryNames::new(&registries, &items);
+        assert_eq!(
+            report_names().unwrap().differences(&names),
+            Vec::<String>::new()
+        );
+    }
 
     #[derive(Debug, PartialEq, Eq)]
     enum Table {

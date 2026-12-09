@@ -1,4 +1,4 @@
-use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation, ResourceLocationBuf};
+use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use std::fmt;
 use std::marker::PhantomData;
 
@@ -10,8 +10,7 @@ use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item::{ComponentPredicate, ComponentPredicateSeed, DyeColor, RgbInt};
 use mcrs_minecraft_item_component::Builtin;
 use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NoNames;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved_component;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
@@ -631,18 +630,6 @@ impl Serialize for ComponentCase {
     }
 }
 
-struct NoNames;
-
-impl NameLookup for NoNames {
-    fn id(&self, _: NameTable, _: ResourceLocation<'_>) -> Option<u16> {
-        None
-    }
-
-    fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
-        None
-    }
-}
-
 #[derive(Clone, Copy)]
 struct ComponentCaseSeed(DataComponentType);
 
@@ -655,6 +642,7 @@ impl<'de> DeserializeSeed<'de> for ComponentCaseSeed {
             Ok(value) => value,
             Err(
                 SavedError::UnknownEntry { .. }
+                | SavedError::UnknownTag { .. }
                 | SavedError::UnnamedId(_)
                 | SavedError::UnknownItem,
             ) => None,

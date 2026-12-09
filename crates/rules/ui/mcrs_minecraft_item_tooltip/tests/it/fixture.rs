@@ -7,9 +7,9 @@ use std::sync::LazyLock;
 use mcrs_minecraft_client_jar::vanilla_dir;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_table::DefinitionFile;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_table::bake;
@@ -30,6 +30,7 @@ struct Entry {
 
 pub(crate) struct Registries {
     tables: HashMap<NameTable, HashMap<String, u16>>,
+    tags: HashMap<NameTable, HashMap<String, u16>>,
 }
 
 impl Registries {
@@ -58,7 +59,7 @@ impl Registries {
             (NameTable::Attribute, static_table("minecraft:attribute")),
             (NameTable::Block, static_table("minecraft:block")),
             (
-                NameTable::ComponentType,
+                NameTable::DataComponentType,
                 static_table("minecraft:data_component_type"),
             ),
             (NameTable::SoundEvent, static_table("minecraft:sound_event")),
@@ -66,13 +67,15 @@ impl Registries {
             (NameTable::MobEffect, static_table("minecraft:mob_effect")),
             (NameTable::Potion, static_table("minecraft:potion")),
             (NameTable::Enchantment, pack("enchantment")),
-            (NameTable::BlockTag, pack("tags/block")),
             (NameTable::Instrument, pack("instrument")),
             (NameTable::TrimMaterial, pack("trim_material")),
             (NameTable::TrimPattern, pack("trim_pattern")),
-            (NameTable::EntityTypeTag, pack("tags/entity_type")),
         ]);
-        Self { tables }
+        let tags = HashMap::from([
+            (NameTable::Block, pack("tags/block")),
+            (NameTable::EntityType, pack("tags/entity_type")),
+        ]);
+        Self { tables, tags }
     }
 }
 
@@ -100,6 +103,10 @@ impl NameLookup for Registries {
 
     fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
         None
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.tags.get(&table)?.get(&name.to_string()).copied()
     }
 }
 

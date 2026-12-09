@@ -1,6 +1,7 @@
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
 use crate::shape::NodeId;
+use crate::shape::Root;
 use crate::shape::Shape;
 use crate::shape_error::ShapeError;
 use crate::wire_check::WireCheck;
@@ -8,17 +9,13 @@ use crate::wire_check::WireCheck;
 #[derive(Clone, Copy, Debug)]
 pub struct ShapeTable<'t> {
     nodes: &'t [Shape],
-    components: &'t [NodeId],
+    components: &'t [Root],
     predicates: &'t [NodeId],
 }
 
 impl<'t> ShapeTable<'t> {
     #[must_use]
-    pub const fn new(
-        nodes: &'t [Shape],
-        components: &'t [NodeId],
-        predicates: &'t [NodeId],
-    ) -> Self {
+    pub const fn new(nodes: &'t [Shape], components: &'t [Root], predicates: &'t [NodeId]) -> Self {
         Self {
             nodes,
             components,
@@ -33,7 +30,9 @@ impl<'t> ShapeTable<'t> {
 
     #[must_use]
     pub fn component_root(&self, component: ComponentType) -> Option<NodeId> {
-        self.components.get(usize::from(component.0)).copied()
+        self.components
+            .get(usize::from(component.0))
+            .map(|root| root.node)
     }
 
     #[must_use]

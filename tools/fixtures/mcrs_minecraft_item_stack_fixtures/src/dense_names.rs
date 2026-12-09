@@ -1,6 +1,9 @@
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_resource::ResourceLocation;
+
+use crate::names::tag_id_of;
+use crate::names::tag_name_of;
 
 pub struct DenseNames;
 
@@ -11,8 +14,7 @@ impl DenseNames {
             NameTable::Enchantment => &["sharpness", "unbreaking"],
             NameTable::Attribute => &["attack_damage"],
             NameTable::Block => &["stone", "dirt"],
-            NameTable::BlockTag => &["mineable/pickaxe"],
-            NameTable::ComponentType => &[
+            NameTable::DataComponentType => &[
                 "max_stack_size",
                 "damage",
                 "entity_data",
@@ -21,7 +23,6 @@ impl DenseNames {
             NameTable::MapDecorationType => &["player", "red_x", "target_x", "banner_red"],
             NameTable::SoundEvent => &["item.armor.equip_iron", "entity.item.break"],
             NameTable::EntityType => &["pig", "zombie"],
-            NameTable::EntityTypeTag => &["skeletons"],
             NameTable::MobEffect => &["speed", "slowness", "haste"],
             NameTable::Potion => &["water"],
             NameTable::TrimMaterial => &["amethyst"],
@@ -46,5 +47,13 @@ impl NameLookup for DenseNames {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         let path = Self::paths(table).get(usize::from(id))?;
         ResourceLocation::new("minecraft", path).ok()
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        tag_id_of(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        tag_name_of(table, id)
     }
 }

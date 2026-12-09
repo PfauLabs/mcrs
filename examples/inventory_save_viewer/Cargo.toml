@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 mcrs_minecraft_inventory_file.workspace = true
-mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_nbt_serde.workspace = true
 serde.workspace = true

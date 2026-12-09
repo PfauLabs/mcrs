@@ -1,5 +1,5 @@
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::COMPONENT_TYPES;
@@ -53,10 +53,8 @@ fn entries(numbering: Numbering, table: NameTable) -> impl Iterator<Item = (u16,
         _ => &[],
     };
     let indexed: &'static [&'static str] = match table {
-        NameTable::BlockTag => &["mineable/pickaxe"],
-        NameTable::ComponentType => &COMPONENT_TYPES,
+        NameTable::DataComponentType => &COMPONENT_TYPES,
         NameTable::MapDecorationType => &["player", "red_x", "target_x", "banner_red"],
-        NameTable::EntityTypeTag => &["skeletons"],
         NameTable::MobEffect => &["speed", "slowness", "haste"],
         NameTable::Potion => &["water"],
         NameTable::TrimMaterial => &["amethyst"],
@@ -67,6 +65,29 @@ fn entries(numbering: Numbering, table: NameTable) -> impl Iterator<Item = (u16,
         .iter()
         .copied()
         .chain((0..).zip(indexed.iter().copied()))
+}
+
+fn tag_paths(table: NameTable) -> &'static [&'static str] {
+    match table {
+        NameTable::Block => &["mineable/pickaxe"],
+        NameTable::EntityType => &["skeletons"],
+        _ => &[],
+    }
+}
+
+pub(crate) fn tag_id_of(table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+    if name.namespace() != "minecraft" {
+        return None;
+    }
+    let index = tag_paths(table)
+        .iter()
+        .position(|path| *path == name.path())?;
+    u16::try_from(index).ok()
+}
+
+pub(crate) fn tag_name_of(table: NameTable, id: u16) -> Option<ResourceLocation<'static>> {
+    let path = tag_paths(table).get(usize::from(id))?;
+    ResourceLocation::new("minecraft", path).ok()
 }
 
 fn id_of(numbering: Numbering, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
@@ -91,6 +112,14 @@ impl NameLookup for Names {
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         name_of(Numbering::Recorded, table, id)
     }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        tag_id_of(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        tag_name_of(table, id)
+    }
 }
 
 impl NameLookup for IndexedNames {
@@ -100,5 +129,13 @@ impl NameLookup for IndexedNames {
 
     fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
         name_of(Numbering::Indexed, table, id)
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        tag_id_of(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        tag_name_of(table, id)
     }
 }

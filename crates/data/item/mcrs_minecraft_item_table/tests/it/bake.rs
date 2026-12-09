@@ -40,8 +40,8 @@ use mcrs_minecraft_item_component::SuspiciousStewEffects;
 use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Unbreakable;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::Prototypes;
 use mcrs_minecraft_item_table::BakedItems;
@@ -65,6 +65,7 @@ struct Entry {
 
 struct Registries {
     tables: HashMap<NameTable, HashMap<String, u16>>,
+    tags: HashMap<NameTable, HashMap<String, u16>>,
 }
 
 impl Registries {
@@ -86,7 +87,7 @@ impl Registries {
             (NameTable::Attribute, static_table("minecraft:attribute")),
             (NameTable::Block, static_table("minecraft:block")),
             (
-                NameTable::ComponentType,
+                NameTable::DataComponentType,
                 static_table("minecraft:data_component_type"),
             ),
             (
@@ -95,14 +96,6 @@ impl Registries {
                     &vanilla_dir()
                         .expect("the vanilla data pack is installed")
                         .join("enchantment"),
-                ),
-            ),
-            (
-                NameTable::BlockTag,
-                pack_table(
-                    &vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .join("tags/block"),
                 ),
             ),
             (NameTable::SoundEvent, static_table("minecraft:sound_event")),
@@ -133,8 +126,18 @@ impl Registries {
                         .join("trim_pattern"),
                 ),
             ),
+        ]);
+        let tags = HashMap::from([
             (
-                NameTable::EntityTypeTag,
+                NameTable::Block,
+                pack_table(
+                    &vanilla_dir()
+                        .expect("the vanilla data pack is installed")
+                        .join("tags/block"),
+                ),
+            ),
+            (
+                NameTable::EntityType,
                 pack_table(
                     &vanilla_dir()
                         .expect("the vanilla data pack is installed")
@@ -142,7 +145,7 @@ impl Registries {
                 ),
             ),
         ]);
-        Self { tables }
+        Self { tables, tags }
     }
 }
 
@@ -170,6 +173,10 @@ impl NameLookup for Registries {
 
     fn name(&self, _: NameTable, _: u16) -> Option<ResourceLocation<'_>> {
         None
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.tags.get(&table)?.get(&name.to_string()).copied()
     }
 }
 

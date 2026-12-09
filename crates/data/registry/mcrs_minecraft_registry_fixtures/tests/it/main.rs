@@ -24,6 +24,7 @@ mod game_registries {
 }
 mod item_registries {
     mod item_corpus;
+    mod registry_names;
 }
 mod world_preset {
     mod dimension_list;

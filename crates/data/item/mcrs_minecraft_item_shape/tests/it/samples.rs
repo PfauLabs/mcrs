@@ -4,10 +4,13 @@ use std::path::Path;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::Shape;
 use mcrs_minecraft_item_shape::ShapeError;
-use mcrs_minecraft_item_stack_fixtures::unhex;
+use mcrs_minecraft_item_stack_fixtures::{report_names, unhex};
 use mcrs_minecraft_nbt::MAX_DEPTH;
+use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -21,6 +24,7 @@ struct SampleFile {
 
 #[derive(Deserialize)]
 struct Sample {
+    json: Option<String>,
     wire: String,
 }
 
@@ -93,4 +97,44 @@ fn the_check_counts_no_level_of_a_field_that_the_saved_writer_omits_as_its_defau
         let checked = SHAPES.check(kind, &mut &wire[..], MAX_DEPTH);
         assert_eq!(checked.map(<[u8]>::len), expected, "{wire:02x?}");
     }
+}
+
+fn var_int(bytes: &[u8]) -> Option<u32> {
+    let mut value = 0;
+    for (index, byte) in bytes.iter().enumerate().take(5) {
+        value |= u32::from(byte & 0x7f) << (7 * index);
+        if byte & 0x80 == 0 {
+            return (index + 1 == bytes.len()).then_some(value);
+        }
+    }
+    None
+}
+
+#[test]
+fn the_report_names_give_the_recorded_id_of_each_entry_sample() {
+    let samples: SampleFile = fixture("item-component-samples.json");
+    let mut witnessed = 0;
+    for (kind, samples) in &samples.samples {
+        let root = SHAPES
+            .component_root(component(kind))
+            .expect("each component type has a root");
+        let Some(&Shape::Entry(table)) = SHAPES.node(root) else {
+            continue;
+        };
+        for sample in samples {
+            let Some(json) = &sample.json else {
+                continue;
+            };
+            let name: String = serde_json::from_str(json).expect("the sample is a name");
+            let name = ResourceLocation::read(&name).expect("the sample is a resource location");
+            let wire = var_int(&unhex(&sample.wire).expect("the sample is hex"));
+            assert_eq!(
+                report_names().unwrap().id(table, name).map(u32::from),
+                wire,
+                "{kind} {name}"
+            );
+            witnessed += 1;
+        }
+    }
+    assert!(witnessed > 0);
 }

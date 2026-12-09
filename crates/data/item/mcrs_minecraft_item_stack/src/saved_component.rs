@@ -3,9 +3,9 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 
-use crate::NameLookup;
 use crate::SavedError;
 use crate::saved::read_value;
+use mcrs_minecraft_item_shape::NameLookup;
 
 pub fn read_saved_component<L: NameLookup>(
     component: ResourceLocation<'_>,

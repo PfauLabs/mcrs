@@ -7,13 +7,13 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
-use crate::NameLookup;
 use crate::WireError;
 use crate::entries::Entries;
 use crate::wire::read_frame;
 use crate::wire::write_frame;
 use crate::wire_frame::WireFrame;
 use crate::wire_frame::codec_error;
+use mcrs_minecraft_item_shape::NameLookup;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WireStackWithLength(WireFrame);

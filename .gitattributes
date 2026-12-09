@@ -8,6 +8,7 @@ crates/**/mcrs_minecraft_keys/src/** linguist-generated
 crates/**/mcrs_minecraft_registry_catalog/src/** linguist-generated
 crates/data/item/mcrs_minecraft_item_component_key/src/component_type.rs linguist-generated
 crates/data/item/mcrs_minecraft_item_component_key/src/data_component_type_flags.rs linguist-generated
+crates/data/item/mcrs_minecraft_item_shape/src/name_table.rs linguist-generated
 crates/data/item/mcrs_minecraft_item_shape/src/shapes.rs linguist-generated
 crates/data/registry/mcrs_minecraft_client_jar/src/release.json linguist-generated
 crates/data/registry/mcrs_minecraft_client_jar/src/font_hint.json linguist-generated

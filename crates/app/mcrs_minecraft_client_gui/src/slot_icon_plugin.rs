@@ -112,9 +112,9 @@ mod tests {
     use mcrs_minecraft_item_component::Trim;
     use mcrs_minecraft_item_component::TrimMaterialId;
     use mcrs_minecraft_item_component::TrimPatternId;
+    use mcrs_minecraft_item_shape::NameLookup;
+    use mcrs_minecraft_item_shape::NameTable;
     use mcrs_minecraft_item_stack::ItemStack;
-    use mcrs_minecraft_item_stack::NameLookup;
-    use mcrs_minecraft_item_stack::NameTable;
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
     use mcrs_minecraft_model_file::model_file::GuiLight;
     use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_holders};

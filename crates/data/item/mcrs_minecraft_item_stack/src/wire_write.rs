@@ -55,8 +55,6 @@ use mcrs_minecraft_nbt::MAX_DEPTH;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::Encode;
 
-use crate::NameLookup;
-use crate::NameTable;
 use crate::WireError;
 use crate::entries::Entries;
 use crate::fault::Fault;
@@ -73,6 +71,8 @@ use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
 use crate::wire_marker::WIRE_HOLDER_SET_TAG;
 use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::write_text;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 
 fn write_enchantments(enchantments: &Enchantments, output: &mut Vec<u8>) -> Result<(), WireError> {
     put_length(output, enchantments.entries().len())?;
@@ -144,7 +144,7 @@ fn type_id<L: NameLookup>(entry: &PatchEntry, names: &L) -> Result<i32, WireErro
         }
     };
     names
-        .id(NameTable::ComponentType, name)
+        .id(NameTable::DataComponentType, name)
         .map(i32::from)
         .ok_or(WireError::UnregisteredType)
 }
@@ -396,8 +396,8 @@ impl<L: NameLookup> Writer<'_, L> {
             BlockSet::Tag(block_tag) => {
                 let name = self
                     .names
-                    .name(NameTable::BlockTag, block_tag.0)
-                    .ok_or(WireError::UnnamedId(NameTable::BlockTag))?;
+                    .tag_name(NameTable::Block, block_tag.0)
+                    .ok_or(WireError::UnnamedId(NameTable::Block))?;
                 put_var_int(output, WIRE_HOLDER_SET_TAG);
                 self.identifier(name, output)
             }
@@ -695,8 +695,8 @@ impl<L: NameLookup> Writer<'_, L> {
             EntityTypeSet::Tag(entity_tag) => {
                 let name = self
                     .names
-                    .name(NameTable::EntityTypeTag, entity_tag.0)
-                    .ok_or(WireError::UnnamedId(NameTable::EntityTypeTag))?;
+                    .tag_name(NameTable::EntityType, entity_tag.0)
+                    .ok_or(WireError::UnnamedId(NameTable::EntityType))?;
                 put_var_int(output, WIRE_HOLDER_SET_TAG);
                 self.identifier(name, output)
             }

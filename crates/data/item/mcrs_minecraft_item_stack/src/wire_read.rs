@@ -106,8 +106,6 @@ use mcrs_minecraft_trim::TrimPattern;
 use mcrs_minecraft_wire::Decode;
 use mcrs_voxel::BlockPos;
 
-use crate::NameLookup;
-use crate::NameTable;
 use crate::WireError;
 use crate::entries::Entries;
 use crate::is_air::is_air;
@@ -125,6 +123,8 @@ use crate::wire_marker::WIRE_DISPLAY_OVERRIDE;
 use crate::wire_marker::WIRE_HOLDER_SET_TAG;
 use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::read_text;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 
 pub(crate) fn read_patch<L: NameLookup>(
     input: &mut &[u8],
@@ -177,7 +177,7 @@ fn read_type<'names, L: NameLookup>(
     let raw = read_var_int(input, WireError::of_frame)?;
     let id = u16::try_from(raw).map_err(|_| WireError::UnknownComponentType(raw))?;
     let name = names
-        .name(NameTable::ComponentType, id)
+        .name(NameTable::DataComponentType, id)
         .ok_or(WireError::UnknownComponentType(raw))?;
     Ok(TypeRef {
         id: ComponentType(id),
@@ -504,7 +504,7 @@ impl<L: NameLookup> Reader<'_, L> {
         let count = self.length(input)?;
         let mut hidden: Vec<ComponentType> = Vec::with_capacity(count.min(input.len()));
         for _ in 0..count {
-            hidden.push(ComponentType(self.id(input, NameTable::ComponentType)?));
+            hidden.push(ComponentType(self.id(input, NameTable::DataComponentType)?));
         }
         Ok(TooltipDisplay::new(hide_tooltip, hidden))
     }
@@ -542,10 +542,10 @@ impl<L: NameLookup> Reader<'_, L> {
             let name = self.identifier(input)?;
             let block_tag =
                 self.names
-                    .id(NameTable::BlockTag, name)
-                    .ok_or(WireError::UnknownEntry {
+                    .tag_id(NameTable::Block, name)
+                    .ok_or(WireError::UnknownTag {
                         component: self.component,
-                        table: NameTable::BlockTag,
+                        table: NameTable::Block,
                     })?;
             return Ok(BlockSet::Tag(BlockTagId(block_tag)));
         }
@@ -655,10 +655,10 @@ impl<L: NameLookup> Reader<'_, L> {
             let name = self.identifier(input)?;
             let entity_tag =
                 self.names
-                    .id(NameTable::EntityTypeTag, name)
-                    .ok_or(WireError::UnknownEntry {
+                    .tag_id(NameTable::EntityType, name)
+                    .ok_or(WireError::UnknownTag {
                         component: self.component,
-                        table: NameTable::EntityTypeTag,
+                        table: NameTable::EntityType,
                     })?;
             return Ok(EntityTypeSet::Tag(EntityTypeTagId(entity_tag)));
         }

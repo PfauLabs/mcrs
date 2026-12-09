@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
+use crate::constant_name;
 use crate::shape_file::{
     ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held, InlineForm,
     IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node, NodeId, Number,
@@ -64,8 +65,9 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize]) -> Strin
     let mut out = String::from(
         "use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;\n\
          use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
-         use crate::shape::{ArrayForm, CharRange, Field, FieldDefault, FloatRange, InlineForm, IntForm, \
-         NbtForm, NodeId, Number, OutOfRange, Roots, Shape, Single, Tag, Word};\n\
+         use crate::name_table::NameTable;\n\
+         use crate::shape::{ArrayForm, CharRange, Equality, Field, FieldDefault, FloatRange, InlineForm, \
+         IntForm, NbtForm, NodeId, Number, OutOfRange, Root, Roots, Shape, Single, Tag, WireRead, Word};\n\
          use crate::shape_table::ShapeTable;\n\n",
     );
     let _ = writeln!(out, "static NODES: [Shape; {}] = [", nodes.len());
@@ -73,20 +75,20 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize]) -> Strin
         let _ = writeln!(out, "    {node},");
     }
     out.push_str("];\n\n");
-    let roots = |out: &mut String, name: &str, kind: &str, ids: &[usize]| {
-        let _ = writeln!(out, "static {name}: [NodeId; {kind}::ALL.len()] = [");
-        for id in ids {
-            let _ = writeln!(out, "    NodeId({id}),");
-        }
-        out.push_str("];\n\n");
-    };
-    roots(&mut out, "COMPONENTS", "DataComponentType", components);
-    roots(
-        &mut out,
-        "PREDICATES",
-        "DataComponentPredicateType",
-        predicates,
+    out.push_str(
+        "const fn walk(node: u16) -> Root {\n    \
+         Root { node: NodeId(node), wire: WireRead::Walk, equality: Equality::Walk }\n}\n\n",
     );
+    out.push_str("static COMPONENTS: [Root; DataComponentType::ALL.len()] = [\n");
+    for id in components {
+        let _ = writeln!(out, "    walk({id}),");
+    }
+    out.push_str("];\n\n");
+    out.push_str("static PREDICATES: [NodeId; DataComponentPredicateType::ALL.len()] = [\n");
+    for id in predicates {
+        let _ = writeln!(out, "    NodeId({id}),");
+    }
+    out.push_str("];\n\n");
     out.push_str(
         "pub static SHAPES: ShapeTable<'static> = ShapeTable::new(&NODES, &COMPONENTS, &PREDICATES);\n",
     );
@@ -160,7 +162,7 @@ impl<'f> Lowering<'f> {
                 }
             ),
             Node::Name => "Shape::Name".to_owned(),
-            Node::Entry(registry) => format!("Shape::Entry({registry:?})"),
+            Node::Entry(registry) => format!("Shape::Entry({})", name_table(registry)?),
             Node::Word(words) => {
                 let words: Vec<String> = words
                     .iter()
@@ -212,8 +214,8 @@ impl<'f> Lowering<'f> {
             }
             Node::KeyedMap(map) => keyed_map(map)?,
             Node::EntryOrInline(entry) => format!(
-                "Shape::EntryOrInline {{ registry: {:?}, inline: {}, saved: InlineForm::{} }}",
-                entry.registry,
+                "Shape::EntryOrInline {{ registry: {}, inline: {}, saved: InlineForm::{} }}",
+                name_table(&entry.registry)?,
                 match &entry.inline {
                     Some(inline) => format!("Some({})", self.id(*inline)?),
                     None => "None".to_owned(),
@@ -223,11 +225,11 @@ impl<'f> Lowering<'f> {
                     InlineForm::WireOnly => "WireOnly",
                 }
             ),
-            Node::EntrySet(registry) => format!("Shape::EntrySet({registry:?})"),
+            Node::EntrySet(registry) => format!("Shape::EntrySet({})", name_table(registry)?),
             Node::Choice(choice) => self.choice(choice)?,
             Node::Stack => "Shape::Stack".to_owned(),
             Node::Slots(slots) => format!("Shape::Slots {{ max: {} }}", slots.max),
-            Node::TypedNbt(registry) => format!("Shape::TypedNbt({registry:?})"),
+            Node::TypedNbt(registry) => format!("Shape::TypedNbt({})", name_table(registry)?),
             Node::SavedNbt(item) => format!("Shape::SavedNbt({})", self.id(*item)?),
             Node::Use(name) => return Err(format!("a named node is a use of {name}")),
         })
@@ -278,8 +280,9 @@ impl<'f> Lowering<'f> {
             Tag::Bool(_) => ("Tag::Bool".to_owned(), 2),
             Tag::Entry(entry) => (
                 format!(
-                    "Tag::Entry {{ key: {:?}, registry: {:?} }}",
-                    entry.key, entry.entry
+                    "Tag::Entry {{ key: {:?}, registry: {} }}",
+                    entry.key,
+                    name_table(&entry.entry)?
                 ),
                 choice.cases.len(),
             ),
@@ -317,6 +320,18 @@ impl<'f> Lowering<'f> {
             ids.join(", ")
         ))
     }
+}
+
+pub fn table_key(registry: &str) -> Result<String, String> {
+    ResourceLocation::read(registry)
+        .map(|location| location.to_string())
+        .map_err(|error| format!("the registry {registry}: {error}"))
+}
+
+pub fn name_table(registry: &str) -> Result<String, String> {
+    let key = table_key(registry)?;
+    let constant = constant_name::constant(&key, &key)?;
+    Ok(format!("NameTable::{}", constant_name::variant(&constant)))
 }
 
 fn keyed_map(map: &KeyedMapShape) -> Result<String, String> {

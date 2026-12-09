@@ -9,6 +9,7 @@ use crate::shape::Field;
 use crate::shape::FieldDefault;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
+use crate::shape::Root;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
@@ -22,7 +23,7 @@ const BYTES_PER_CHAR: u64 = 3;
 #[derive(Clone, Copy)]
 pub(crate) struct WireCheck<'t> {
     nodes: &'t [Shape],
-    components: &'t [NodeId],
+    components: &'t [Root],
     predicate_count: usize,
     component: ComponentType,
 }
@@ -30,7 +31,7 @@ pub(crate) struct WireCheck<'t> {
 impl<'t> WireCheck<'t> {
     pub(crate) fn new(
         nodes: &'t [Shape],
-        components: &'t [NodeId],
+        components: &'t [Root],
         predicate_count: usize,
         component: ComponentType,
     ) -> Self {
@@ -47,7 +48,9 @@ impl<'t> WireCheck<'t> {
     }
 
     fn root(self, component: ComponentType) -> Option<NodeId> {
-        self.components.get(usize::from(component.0)).copied()
+        self.components
+            .get(usize::from(component.0))
+            .map(|root| root.node)
     }
 
     fn bad(self) -> ShapeError {

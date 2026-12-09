@@ -12,9 +12,9 @@ use mcrs_minecraft_item_component::EntityTypeTagId;
 use mcrs_minecraft_item_component::Equippable;
 use mcrs_minecraft_item_component::EquippableSlot;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocation;
@@ -51,7 +51,7 @@ fn entity_type_tags(names: &RegistryNames<'_>, registries: &CurrentRegistries) -
             .iter()
             .find(|(_, members)| members.contains(&player) == contains)
             .expect("the data pack has such a tag");
-        let id = names.id(NameTable::EntityTypeTag, (*name).into());
+        let id = names.tag_id(NameTable::EntityType, (*name).into());
         EntityTypeTagId(id.expect("the tag has an id"))
     };
     EntityTypeTags {

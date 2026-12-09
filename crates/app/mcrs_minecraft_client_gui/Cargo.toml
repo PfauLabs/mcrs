@@ -14,6 +14,7 @@ workspace = true
 mcrs_minecraft_attribute_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_item_shape.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }

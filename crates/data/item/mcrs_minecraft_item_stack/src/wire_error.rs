@@ -6,8 +6,8 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_wire::ErrorKind;
 
-use crate::NameTable;
 use crate::SavedError;
+use mcrs_minecraft_item_shape::NameTable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]
@@ -28,6 +28,10 @@ pub enum WireError {
     BadValue(BuiltinKey),
     OutOfRange(BuiltinKey),
     UnknownEntry {
+        component: BuiltinKey,
+        table: NameTable,
+    },
+    UnknownTag {
         component: BuiltinKey,
         table: NameTable,
     },
@@ -69,6 +73,7 @@ impl WireError {
             SavedError::UnknownEntry { component, table } => {
                 Self::UnknownEntry { component, table }
             }
+            SavedError::UnknownTag { component, table } => Self::UnknownTag { component, table },
             _ => Self::BadValue(component),
         }
     }
@@ -125,6 +130,11 @@ impl fmt::Display for WireError {
             Self::UnknownEntry { component, table } => write!(
                 formatter,
                 "the value of {} names an unknown entry of {table:?}",
+                component.path()
+            ),
+            Self::UnknownTag { component, table } => write!(
+                formatter,
+                "the value of {} names an unknown tag of {table:?}",
                 component.path()
             ),
             Self::UnnamedId(table) => write!(formatter, "a numeric id has no name in {table:?}"),

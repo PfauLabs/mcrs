@@ -4,7 +4,7 @@ use core::fmt;
 use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
-use crate::NameTable;
+use mcrs_minecraft_item_shape::NameTable;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[non_exhaustive]

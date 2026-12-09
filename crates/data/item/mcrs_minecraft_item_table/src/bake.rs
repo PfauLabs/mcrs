@@ -3,8 +3,8 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component::Builtin;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::OpaqueComponent;
 use mcrs_minecraft_item_stack::Prototype;
 use mcrs_minecraft_item_stack::SavedError;
@@ -56,7 +56,7 @@ pub fn bake<'file, L: NameLookup>(
             if let Some(builtin) = read_saved_component(location, value, &lookup).map_err(error)? {
                 components.push(builtin);
             } else {
-                let Some(type_id) = lookup.id(NameTable::ComponentType, location) else {
+                let Some(type_id) = lookup.id(NameTable::DataComponentType, location) else {
                     return Err(error(SavedError::UnknownComponentType));
                 };
                 opaque.push(OpaqueComponent {
@@ -137,5 +137,13 @@ impl<L: NameLookup> NameLookup for BakeLookup<'_, L> {
             NameTable::Item => self.items.name(id),
             _ => self.registries.name(table, id),
         }
+    }
+
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> {
+        self.registries.tag_id(table, name)
+    }
+
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> {
+        self.registries.tag_name(table, id)
     }
 }

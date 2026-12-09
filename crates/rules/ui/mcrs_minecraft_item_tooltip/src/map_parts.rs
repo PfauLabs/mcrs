@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 
 use mcrs_minecraft_item_component::CustomName;
 use mcrs_minecraft_item_component::MapId;
-use mcrs_minecraft_item_stack::NameLookup;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_text::Color;
 use mcrs_minecraft_text::IntoText;

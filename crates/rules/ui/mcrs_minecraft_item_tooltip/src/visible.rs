@@ -2,8 +2,8 @@ use mcrs_minecraft_item_component::BuiltinKey;
 use mcrs_minecraft_item_component::ItemComponent;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
@@ -25,7 +25,7 @@ impl<N: NameLookup> Visible<'_, N> {
 
     pub(crate) fn shown(&self, key: BuiltinKey) -> bool {
         key.location()
-            .and_then(|name| self.names.id(NameTable::ComponentType, name))
+            .and_then(|name| self.names.id(NameTable::DataComponentType, name))
             .is_none_or(|id| {
                 !self
                     .display

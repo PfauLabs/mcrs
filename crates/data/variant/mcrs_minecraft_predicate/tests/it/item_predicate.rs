@@ -23,9 +23,9 @@ use mcrs_minecraft_item_component::SlotGroup;
 use mcrs_minecraft_item_component::SwingAnimation;
 use mcrs_minecraft_item_component::SwingKind;
 use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_item_stack::NameLookup;
-use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_predicate::BakedItemPredicate;
 use mcrs_minecraft_predicate::ItemSubject;
@@ -48,7 +48,7 @@ impl NameLookup for RegistryLookup {
             NameTable::Enchantment => "minecraft:enchantment",
             NameTable::Attribute => "minecraft:attribute",
             NameTable::Block => "minecraft:block",
-            NameTable::ComponentType => "minecraft:data_component_type",
+            NameTable::DataComponentType => "minecraft:data_component_type",
             NameTable::SoundEvent => "minecraft:sound_event",
             _ => return None,
         };

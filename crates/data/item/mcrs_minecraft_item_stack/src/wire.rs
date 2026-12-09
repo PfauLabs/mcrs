@@ -5,8 +5,6 @@ use mcrs_minecraft_item_component::ItemTemplate;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_nbt::NbtBudget;
 
-use crate::NameLookup;
-use crate::NameTable;
 use crate::WireError;
 use crate::check_saved_form::check_saved_form;
 use crate::entries::Entries;
@@ -18,6 +16,8 @@ use crate::var_int::put_var_int;
 use crate::var_int::read_var_int;
 use crate::wire_read::read_patch;
 use crate::wire_write::write_patch;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 
 pub fn read_wire<L: NameLookup>(
     input: &mut &[u8],

@@ -64,8 +64,6 @@ use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
-use crate::NameLookup;
-use crate::NameTable;
 use crate::fault::Fault;
 use crate::is_air::is_air;
 use crate::nbt_bytes::decode;
@@ -83,6 +81,8 @@ use crate::value_range::NOT_NEGATIVE;
 use crate::value_range::OMINOUS_AMPLIFIER;
 use crate::value_range::POSITIVE;
 use crate::value_range::STACK_SIZE;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 pub(crate) const DISPLAY_DEFAULT: &str = "default";
@@ -267,6 +267,13 @@ impl<L: NameLookup> Walk<'_, L> {
         })
     }
 
+    fn tag_name(&self, table: NameTable, id: u16) -> Result<ResourceLocation<'_>, Fault> {
+        self.names.tag_name(table, id).ok_or(Fault::UnnamedId {
+            component: self.component,
+            table,
+        })
+    }
+
     fn entry<S: SavedSink>(&self, sink: &S, table: NameTable, id: u16) -> Result<S::Node, Fault> {
         Ok(sink.leaf(Leaf::Name(self.name(table, id)?)))
     }
@@ -349,7 +356,7 @@ impl<L: NameLookup> Walk<'_, L> {
             None
         } else {
             Some(sink.list(hidden, |sink, component_type| {
-                self.entry(sink, NameTable::ComponentType, component_type.0)
+                self.entry(sink, NameTable::DataComponentType, component_type.0)
             })?)
         };
         Ok(sink.fields([
@@ -427,7 +434,7 @@ impl<L: NameLookup> Walk<'_, L> {
     fn block_set<S: SavedSink>(&self, sink: &mut S, blocks: &BlockSet) -> Result<S::Node, Fault> {
         match blocks {
             BlockSet::Tag(block_tag) => {
-                let name = self.name(NameTable::BlockTag, block_tag.0)?;
+                let name = self.tag_name(NameTable::Block, block_tag.0)?;
                 Ok(sink.leaf(Leaf::TagName(name)))
             }
             BlockSet::Blocks(blocks) => {
@@ -658,7 +665,7 @@ impl<L: NameLookup> Walk<'_, L> {
     ) -> Result<S::Node, Fault> {
         match entity_types {
             EntityTypeSet::Tag(entity_tag) => {
-                let name = self.name(NameTable::EntityTypeTag, entity_tag.0)?;
+                let name = self.tag_name(NameTable::EntityType, entity_tag.0)?;
                 Ok(sink.leaf(Leaf::TagName(name)))
             }
             EntityTypeSet::EntityTypes(entity_types) => {

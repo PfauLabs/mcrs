@@ -107,8 +107,6 @@ use mcrs_minecraft_trim::TrimMaterial;
 use mcrs_minecraft_trim::TrimPattern;
 use mcrs_voxel::BlockPos;
 
-use crate::NameLookup;
-use crate::NameTable;
 use crate::SavedError;
 use crate::SlotStack;
 use crate::fault::Fault;
@@ -138,6 +136,8 @@ use crate::value_range::OMINOUS_AMPLIFIER;
 use crate::value_range::POSITIVE;
 use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_attribute_key::ModifierOperation;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 const ID: &str = "id";
@@ -282,7 +282,7 @@ fn read_entry<L: NameLookup>(
 ) -> Result<PatchEntry, SavedError> {
     let name = key.name;
     let builtin = BuiltinKey::from_location(name);
-    if builtin.is_none() && names.id(NameTable::ComponentType, name).is_none() {
+    if builtin.is_none() && names.id(NameTable::DataComponentType, name).is_none() {
         return Err(SavedError::UnknownComponentType);
     }
     match (key.kind, builtin) {
@@ -593,6 +593,15 @@ impl<L: NameLookup> Reader<'_, L> {
         })
     }
 
+    fn tag(&self, table: NameTable, name: ResourceLocation<'_>) -> Result<u16, SavedError> {
+        self.names
+            .tag_id(table, name)
+            .ok_or(SavedError::UnknownTag {
+                component: self.component,
+                table,
+            })
+    }
+
     fn enchantments(&self, tag: &NbtTag) -> Result<Enchantments, SavedError> {
         let map = self.map(tag)?;
         let mut entries: Vec<EnchantmentLevel> = Vec::with_capacity(map.child_tags.len());
@@ -651,7 +660,9 @@ impl<L: NameLookup> Reader<'_, L> {
         if let Some(list) = map.get("hidden_components") {
             for element in self.list(list)? {
                 let name = self.identifier(element)?;
-                hidden.push(ComponentType(self.entry(NameTable::ComponentType, name)?));
+                hidden.push(ComponentType(
+                    self.entry(NameTable::DataComponentType, name)?,
+                ));
             }
         }
         let hide_tooltip = match map.get("hide_tooltip") {
@@ -734,7 +745,7 @@ impl<L: NameLookup> Reader<'_, L> {
         match tag {
             NbtTag::String(text) => {
                 if let Some(block_tag) = text.strip_prefix(TAG_MARKER) {
-                    let block_tag = self.entry(NameTable::BlockTag, self.location(block_tag)?)?;
+                    let block_tag = self.tag(NameTable::Block, self.location(block_tag)?)?;
                     return Ok(BlockSet::Tag(BlockTagId(block_tag)));
                 }
                 blocks.push(self.block(text)?);
@@ -818,8 +829,7 @@ impl<L: NameLookup> Reader<'_, L> {
         match tag {
             NbtTag::String(text) => {
                 if let Some(entity_tag) = text.strip_prefix(TAG_MARKER) {
-                    let entity_tag =
-                        self.entry(NameTable::EntityTypeTag, self.location(entity_tag)?)?;
+                    let entity_tag = self.tag(NameTable::EntityType, self.location(entity_tag)?)?;
                     return Ok(EntityTypeSet::Tag(EntityTypeTagId(entity_tag)));
                 }
                 entity_types.push(self.entity_type(text)?);

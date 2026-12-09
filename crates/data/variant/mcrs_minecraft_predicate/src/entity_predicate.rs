@@ -11,7 +11,7 @@ use mcrs_minecraft_item::ComponentMap;
 use mcrs_minecraft_item::component::common::NbtPredicate;
 use mcrs_minecraft_item::component::predicate::{ComponentPredicates, MobEffectsPredicate};
 use mcrs_minecraft_item_key::item_keys::Item;
-use mcrs_minecraft_item_stack::NameLookup;
+use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_registries::{Named, Refs, Registries, Resolve, Resolved, registry_value};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_value_provider::bounds::MinMaxBounds;

@@ -16,14 +16,14 @@ use mcrs_minecraft_wire::VarInt;
 use crate::HashError;
 use crate::HashScratch;
 use crate::HashedComponent;
-use crate::NameLookup;
-use crate::NameTable;
 use crate::WireError;
 use crate::component_hash::component_hash;
 use crate::is_air::is_air;
 use crate::var_int::read_var_int;
 use crate::wire::present;
 use crate::wire_frame::codec_error;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HashedStack {
@@ -157,7 +157,7 @@ fn type_of<L: NameLookup>(
     names: &L,
 ) -> Result<ComponentType, HashError> {
     names
-        .id(NameTable::ComponentType, name)
+        .id(NameTable::DataComponentType, name)
         .map(ComponentType)
         .ok_or(HashError::UnregisteredType)
 }

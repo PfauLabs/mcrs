@@ -7,7 +7,6 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::Encode;
 
-use crate::NameLookup;
 use crate::WireError;
 use crate::entries::Entries;
 use crate::wire::read_wire;
@@ -15,6 +14,7 @@ use crate::wire::read_wire_not_empty;
 use crate::wire::write_wire;
 use crate::wire_frame::WireFrame;
 use crate::wire_frame::codec_error;
+use mcrs_minecraft_item_shape::NameLookup;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct WireStack(WireFrame);

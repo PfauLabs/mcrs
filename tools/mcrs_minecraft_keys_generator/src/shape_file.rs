@@ -61,6 +61,10 @@ impl ShapeFile {
         self.predicates.keys()
     }
 
+    pub fn registries(&self) -> impl Iterator<Item = &str> {
+        self.nodes.iter().flat_map(Node::registries)
+    }
+
     pub fn named_nodes(&self) -> impl Iterator<Item = (&str, NodeId)> {
         self.named.iter().map(|(name, node)| (name.as_str(), *node))
     }
@@ -168,6 +172,21 @@ pub enum Node {
 }
 
 impl Node {
+    fn registries(&self) -> Vec<&str> {
+        match self {
+            Self::Entry(registry) | Self::EntrySet(registry) | Self::TypedNbt(registry) => {
+                vec![registry.as_str()]
+            }
+            Self::EntryOrInline(entry) => vec![entry.registry.as_str()],
+            Self::Choice(choice) => match &choice.tag {
+                Tag::Entry(tag) => vec![tag.entry.as_str()],
+                Tag::Bool(_) | Tag::Word(_) => Vec::new(),
+            },
+            Self::KeyedMap(map) => map.keys.iter().map(String::as_str).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     pub fn children(&self) -> Vec<Child> {
         let same = |node: NodeId| Child {
             node,

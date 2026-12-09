@@ -37,7 +37,7 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
-use mcrs_minecraft_item_stack::NameTable;
+use mcrs_minecraft_item_shape::NameTable;
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_item_stack::read_saved;
 use mcrs_minecraft_item_stack::read_saved_optional;
@@ -379,6 +379,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
 
     let unknown =
         |component: BuiltinKey, table: NameTable| SavedError::UnknownEntry { component, table };
+    let unknown_tag = |component, table| SavedError::UnknownTag { component, table };
     let patches: [(&str, SavedError); 23] = [
         (r#""Bad Key":1"#, SavedError::BadKey),
         (r#""!Bad Key":{}"#, SavedError::BadKey),
@@ -450,7 +451,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r##""minecraft:tool":{rules:[{blocks:"#minecraft:no_such_tag"}]}"##,
-            unknown(BuiltinKey::Tool, NameTable::BlockTag),
+            unknown_tag(BuiltinKey::Tool, NameTable::Block),
         ),
         (
             r#""minecraft:tool":{rules:[{blocks:["stone","bedrock"]}]}"#,
@@ -458,7 +459,7 @@ fn the_reader_names_the_rule_that_a_saved_stack_breaks() {
         ),
         (
             r#""minecraft:tooltip_display":{hidden_components:["minecraft:no_such_type"]}"#,
-            unknown(BuiltinKey::TooltipDisplay, NameTable::ComponentType),
+            unknown(BuiltinKey::TooltipDisplay, NameTable::DataComponentType),
         ),
     ];
     for (components, expected) in patches {
