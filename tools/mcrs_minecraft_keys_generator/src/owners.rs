@@ -1,4 +1,4 @@
-use crate::owner::{Constants, Owner, ValueType};
+use mcrs_minecraft_keys_generator::{Constants, Owner, ValueType};
 
 pub const OWN_LISTS: &[&str] = &[
     "mcrs_minecraft_game_registries",

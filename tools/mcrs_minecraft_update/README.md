@@ -156,17 +156,17 @@ renames a tab, the full update stops at this step with an unknown tab. Run
 ## The registry key sources
 
 ```sh
-cargo run -p mcrs_minecraft_update -- keys
+cargo run -p mcrs_minecraft_keys_generator
 ```
 
 The update and the `names` command end by writing the registry key sources
 from `registries.json`, `datapack.json` and `names.json`, and from
 `game_rule.json`, `potion.json` and `mob_effect.json` of
-`assets/mcrs/registry_definition`; `keys` writes them from the stored reports
+`assets/mcrs/registry_definition`: they run the key generator, which reads the stored reports
 and definitions alone. A source file the generator no longer produces
 is deleted. Never edit a generated source by hand.
 
-`OWNERS` in `src/owners.rs` names, per registry, the crate that owns it and its
+`OWNERS` in `tools/mcrs_minecraft_keys_generator/src/owners.rs` names, per registry, the crate that owns it and its
 value type: a type the crate defines, or, for a static registry with entries, an
 enum the generator writes. An owned registry is keyed in flat modules of its
 owner: `src/registry_keys.rs` holds the `RegistryKey` and its `Registered`
@@ -187,11 +187,11 @@ modules are:
   time. The catalog lists it as `Names::Reported`, and the load reads its names
   from `registries.json` in the order of the protocol ids. Its module holds
   `ResourceKey` constants only for the name prefixes that `NAMED_ENTRIES` of
-  `src/key_module.rs` lists, because a constant with no reader is not written;
+  `tools/mcrs_minecraft_keys_generator/src/key_module.rs` lists, because a constant with no reader is not written;
 - a data registry with entries in `names.json` is a module of `ResourceKey`
   constants, except `minecraft:recipe` and `minecraft:advancement`.
 
-`KEY_CRATES` in `src/owners.rs` lists the owners that hold nothing but generated
+`KEY_CRATES` in `tools/mcrs_minecraft_keys_generator/src/owners.rs` lists the owners that hold nothing but generated
 files. The generator writes every file of the `src/` of such a crate, `lib.rs`
 included, deletes a file it no longer writes, and spells the enum macro as
 `mcrs_minecraft_static_registry::static_registry!`. A key crate depends only on
@@ -206,7 +206,7 @@ that says otherwise.
 
 `crates/data/registry/mcrs_minecraft_keys` keys only the static registries no crate owns, with
 locations in place of typed keys. It holds a module of entry constants only for a registry in
-`TYPED_READERS` of `src/key_module.rs`, because a crate reads those constants. A data registry
+`TYPED_READERS` of `tools/mcrs_minecraft_keys_generator/src/key_module.rs`, because a crate reads those constants. A data registry
 that no crate owns gets no name there, because nothing reads it. The keys crate holds no tags
 module. A registry with tags in `names.json` gets a tags module of `TagKey` constants,
 `<module>_tag_keys`, in an owner whose row states `Tags`, so `block_tag_keys::LOGS` and
@@ -222,7 +222,7 @@ well: `STATIC_REGISTRIES` lists every static registry with its `ENTRIES` as
 gets its name list as a `<KEY>_ENTRIES` constant of the catalog, in protocol id order. The
 catalog depends only on the crates that own a static registry. An owner that
 depends on the catalog cannot own a static registry. The catalog stays below
-world generation: an owner in `OWN_LISTS` of `src/owners.rs` gets the
+world generation: an owner in `OWN_LISTS` of `tools/mcrs_minecraft_keys_generator/src/owners.rs` gets the
 `STATIC_REGISTRIES` of its own static registries in `registry_keys`, and the
 catalog does not list them.
 

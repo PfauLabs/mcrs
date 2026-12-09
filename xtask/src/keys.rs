@@ -10,14 +10,7 @@ pub(crate) const MARKED: [&str; 3] = [
     "crates/**/mcrs_minecraft_registry_catalog/src/**",
 ];
 
-pub(crate) const GENERATE: [&str; 6] = [
-    "run",
-    "--locked",
-    "-p",
-    "mcrs_minecraft_update",
-    "--",
-    "keys",
-];
+pub(crate) const GENERATE: [&str; 4] = ["run", "--locked", "-p", "mcrs_minecraft_keys_generator"];
 
 fn segment_matches(glob: &str, segment: &str) -> bool {
     match glob.strip_prefix('*') {
@@ -55,7 +48,7 @@ pub(crate) fn regenerates(paths: &[String]) -> bool {
         is_marked(path)
             || path.starts_with("assets/mcrs/reports/")
             || path.starts_with("assets/mcrs/registry_definition/")
-            || path.starts_with("tools/mcrs_minecraft_update/")
+            || path.starts_with("tools/mcrs_minecraft_keys_generator/")
             || path.starts_with("tools/mcrs_minecraft_reports/")
             || path == "Cargo.lock"
             || path == "Cargo.toml"
@@ -116,7 +109,7 @@ pub(crate) fn check(
         return Err(failure(
             "these files sit under the key paths but the generator did not write them:",
             &marked.foreign,
-            "only cargo run -p mcrs_minecraft_update -- keys writes the src/*_keys.rs files of a crate and the src directories of mcrs_minecraft_keys and mcrs_minecraft_registry_catalog; rename hand-written files or move them out",
+            "only cargo run -p mcrs_minecraft_keys_generator writes the src/*_keys.rs files of a crate and the src directories of mcrs_minecraft_keys and mcrs_minecraft_registry_catalog; rename hand-written files or move them out",
         ));
     }
     let before = dirty(repo)?;
@@ -135,7 +128,7 @@ pub(crate) fn check(
         return Err(failure(
             "regenerating the key sources changed what the commit holds:",
             &after,
-            "run cargo run -p mcrs_minecraft_update -- keys and commit what it writes; never edit a generated source by hand",
+            "run cargo run -p mcrs_minecraft_keys_generator and commit what it writes; never edit a generated source by hand",
         ));
     }
     Ok(format!(
@@ -258,7 +251,7 @@ pub(crate) fn check_registry_model(
         "these files implement Registered, and the key generator did not write them:".to_owned(),
     );
     found.push(
-        "fix: give the registry a Marker row in tools/mcrs_minecraft_update/src/owners.rs, run cargo run -p mcrs_minecraft_update -- keys, and implement RegistryValue for the value type"
+        "fix: give the registry a Marker row in tools/mcrs_minecraft_keys_generator/src/owners.rs, run cargo run -p mcrs_minecraft_keys_generator, and implement RegistryValue for the value type"
             .to_owned(),
     );
     Err(found.join("\n"))
@@ -288,7 +281,7 @@ mod tests {
             ),
             ("assets/mcrs/reports/names.json", true),
             ("assets/mcrs/registry_definition/potion.json", true),
-            ("tools/mcrs_minecraft_update/src/owners.rs", true),
+            ("tools/mcrs_minecraft_keys_generator/src/owners.rs", true),
             ("tools/mcrs_minecraft_reports/src/names.rs", true),
             ("Cargo.lock", true),
             ("Cargo.toml", true),
@@ -303,7 +296,11 @@ mod tests {
             ("crates/a/src/keys/x.rs", false),
             ("crates/data/registry/mcrs_minecraft_keys/README.md", false),
             ("assets/mcrs/reports_old/x.json", false),
-            ("tools/mcrs_minecraft_update_extra/src/lib.rs", false),
+            (
+                "tools/mcrs_minecraft_keys_generator_extra/src/lib.rs",
+                false,
+            ),
+            ("tools/mcrs_minecraft_update/src/main.rs", false),
             ("docs/Cargo.toml.md", false),
             ("README.md", false),
         ];

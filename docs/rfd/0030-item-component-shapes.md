@@ -881,7 +881,7 @@ value of `can_break`, and it passes each column of the walk. No predicate type a
 1. **The declaration.** `docs/spec/fixtures/item-component-shapes.json` is the machine form of
    section 8 of `item-stack.md`. The specification author owns it. An implementer never edits
    it without a rule of the specification.
-2. **The generator.** `cargo run -p mcrs_minecraft_update -- keys` reads the declaration and
+2. **The generator.** `cargo run -p mcrs_minecraft_keys_generator` reads the declaration and
    `registries.json`. It stops when a registry entry has no shape, or a shape names no registry
    entry. It does the same for the predicate types. It reads each default component of the
    1686 item definitions through its shape and stops at the first error. Then it writes `shapes.rs`.

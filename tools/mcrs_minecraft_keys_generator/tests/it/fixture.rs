@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
+use std::fs;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use mcrs_minecraft_reports::{Datapack, Names, registries};
-use serde_json::{Map, Value, json};
 
-use crate::crate_dirs::CrateDirs;
-use crate::key_writer;
-use crate::keys::{Files, generate};
-use crate::owner::{Constants, Crates, Owner, ValueType};
+use mcrs_minecraft_keys_generator::key_writer;
+use mcrs_minecraft_keys_generator::keys::{Files, generate};
+use mcrs_minecraft_keys_generator::{Constants, CrateDirs, Crates, Owner, ValueType};
 
 pub type Statics<'a> = &'a [(&'a str, &'a [(&'a str, u16)])];
 
@@ -19,29 +20,30 @@ pub type Refusal<'a> = (Statics<'a>, Data<'a>, &'a [&'a str]);
 pub const BLOCK: &[(&str, u16)] = &[("minecraft:air", 0), ("minecraft:stone", 1)];
 
 pub fn reports(statics: Statics, data: Data) -> Reports {
-    let mut flags = Map::new();
-    let mut report = Map::new();
+    let mut flags = Vec::new();
+    let mut report = Vec::new();
     for (index, (registry, entries)) in statics.iter().enumerate() {
-        flags.insert(
-            (*registry).to_owned(),
-            json!({"elements": false, "stable": true, "tags": false}),
-        );
-        let entries: Map<String, Value> = entries
+        flags.push(format!(
+            r#""{registry}": {{"elements": false, "stable": true, "tags": false}}"#
+        ));
+        let entries: Vec<String> = entries
             .iter()
-            .map(|(name, id)| ((*name).to_owned(), json!({ "protocol_id": id })))
+            .map(|(name, id)| format!(r#""{name}": {{"protocol_id": {id}}}"#))
             .collect();
-        report.insert(
-            (*registry).to_owned(),
-            json!({"protocol_id": index, "entries": entries}),
-        );
+        report.push(format!(
+            r#""{registry}": {{"protocol_id": {index}, "entries": {{{}}}}}"#,
+            entries.join(", ")
+        ));
     }
     for (registry, _) in data {
-        flags.insert(
-            (*registry).to_owned(),
-            json!({"elements": true, "stable": true, "tags": false}),
-        );
+        flags.push(format!(
+            r#""{registry}": {{"elements": true, "stable": true, "tags": false}}"#
+        ));
     }
-    let datapack = json!({"others": {}, "registries": flags});
+    let datapack = format!(
+        r#"{{"others": {{}}, "registries": {{{}}}}}"#,
+        flags.join(", ")
+    );
     let names = Names {
         entries: data
             .iter()
@@ -55,8 +57,8 @@ pub fn reports(statics: Statics, data: Data) -> Reports {
         tags: BTreeMap::new(),
     };
     (
-        serde_json::from_value(Value::Object(report)).unwrap(),
-        serde_json::from_value(datapack).unwrap(),
+        serde_json::from_str(&format!("{{{}}}", report.join(", "))).unwrap(),
+        serde_json::from_str(&datapack).unwrap(),
         names,
     )
 }
@@ -167,4 +169,16 @@ pub fn assert_refused(result: Result<Files, String>, expected: &[&str]) {
     for name in expected {
         assert!(error.contains(name), "{error:?} should name {name}");
     }
+}
+
+pub fn scratch(name: &str) -> PathBuf {
+    static COUNTER: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "mcrs_keys_generator-{}-{}-{name}",
+        std::process::id(),
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
 }

@@ -34,24 +34,26 @@ impl CrateDirs {
         let metadata: Metadata = serde_json::from_slice(&output.stdout)
             .map_err(|error| format!("cargo metadata: {error}"))?;
         let workspace = Path::new(&metadata.workspace_root);
-        let mut dirs = BTreeMap::new();
-        for package in metadata.packages {
-            let manifest = Path::new(&package.manifest_path);
-            let dir = manifest
-                .parent()
-                .and_then(|dir| dir.strip_prefix(workspace).ok())
-                .ok_or_else(|| {
-                    format!(
-                        "{}: the manifest is outside the workspace",
-                        manifest.display()
-                    )
-                })?;
-            let dir = dir
-                .to_string_lossy()
-                .replace(std::path::MAIN_SEPARATOR, "/");
-            dirs.insert(package.name, dir);
-        }
-        Ok(CrateDirs(dirs))
+        metadata
+            .packages
+            .into_iter()
+            .map(|package| {
+                let manifest = Path::new(&package.manifest_path);
+                let dir = manifest
+                    .parent()
+                    .and_then(|dir| dir.strip_prefix(workspace).ok())
+                    .ok_or_else(|| {
+                        format!(
+                            "{}: the manifest is outside the workspace",
+                            manifest.display()
+                        )
+                    })?;
+                let dir = dir
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/");
+                Ok((package.name, dir))
+            })
+            .collect()
     }
 
     pub fn dir(&self, krate: &str) -> Result<&str, String> {

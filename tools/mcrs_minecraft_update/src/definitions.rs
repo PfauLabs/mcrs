@@ -59,9 +59,28 @@ impl Diff {
 }
 
 fn listing(dir: &Path) -> Result<BTreeSet<String>, String> {
-    let mut names = Vec::new();
-    corpus::files_below(dir, dir, &mut names)?;
-    Ok(names.into_iter().collect())
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
+        Err(error) => return Err(corpus::io(dir, error)),
+    };
+    let mut names = BTreeSet::new();
+    for entry in entries {
+        let entry = entry.map_err(|error| corpus::io(dir, error))?;
+        let path = entry.path();
+        if entry
+            .file_type()
+            .map_err(|error| corpus::io(&path, error))?
+            .is_dir()
+        {
+            return Err(format!(
+                "{}: a definition directory holds no directory",
+                path.display()
+            ));
+        }
+        names.insert(entry.file_name().to_string_lossy().into_owned());
+    }
+    Ok(names)
 }
 
 fn dumped_listing(dumped: &Path) -> Result<BTreeSet<String>, String> {

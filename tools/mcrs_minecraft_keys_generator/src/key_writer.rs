@@ -3,7 +3,6 @@ use std::fs;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use crate::corpus;
 use crate::crate_dirs::CrateDirs;
 use crate::keys::Files;
 use crate::target::{CATALOG_CRATE, KEYS_CRATE};
@@ -18,20 +17,25 @@ pub fn format(files: &mut Files) -> Result<(), String> {
 }
 
 pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String> {
-    let mut written = 0;
-    for (path, text) in files {
-        if !holds(root, path, text) {
-            written += usize::from(corpus::write_if_changed(root, path, text.as_bytes())?);
+    let changed: Vec<(&String, &String)> = files
+        .iter()
+        .filter(|(path, text)| !holds(root, path, text))
+        .collect();
+    for (path, text) in &changed {
+        let full = root.join(path);
+        if let Some(parent) = full.parent() {
+            fs::create_dir_all(parent).map_err(|error| format!("{}: {error}", parent.display()))?;
         }
+        fs::write(&full, text).map_err(|error| format!("{}: {error}", full.display()))?;
     }
 
     let stale = stale(root, files, dirs)?;
     for path in &stale {
         let full = root.join(path);
-        fs::remove_file(&full).map_err(|error| corpus::io(&full, error))?;
+        fs::remove_file(&full).map_err(|error| format!("{}: {error}", full.display()))?;
         println!("deleted {path}");
     }
-    println!("keys: {written} written, {} deleted", stale.len());
+    println!("keys: {} written, {} deleted", changed.len(), stale.len());
     let undeclared = undeclared(root, files, dirs)?;
     if undeclared.is_empty() {
         Ok(())
@@ -55,7 +59,8 @@ fn undeclared(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String
             text
         } else {
             let full = root.join(&lib);
-            let text = fs::read_to_string(&full).map_err(|error| corpus::io(&full, error))?;
+            let text = fs::read_to_string(&full)
+                .map_err(|error| format!("{}: {error}", full.display()))?;
             libs.entry(lib.clone()).or_insert(text)
         };
         let declaration = format!("pub mod {module};");
@@ -97,7 +102,7 @@ fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, St
     for lib in files.keys().filter(|path| path.ends_with("/src/lib.rs")) {
         let dir = root.join(lib.trim_end_matches("/lib.rs"));
         if dir.is_dir() {
-            corpus::files_below(root, &dir, &mut on_disk)?;
+            files_below(root, &dir, &mut on_disk)?;
         }
     }
     for sources in dirs.sources() {
@@ -106,7 +111,9 @@ fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, St
             continue;
         };
         for source in sources {
-            let path = source.map_err(|error| corpus::io(&src, error))?.path();
+            let path = source
+                .map_err(|error| format!("{}: {error}", src.display()))?
+                .path();
             let generated = path
                 .file_name()
                 .and_then(|name| name.to_str())
@@ -120,6 +127,33 @@ fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, St
     on_disk.sort();
     on_disk.dedup();
     Ok(on_disk)
+}
+
+fn files_below(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), String> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(format!("{}: {error}", dir.display())),
+    };
+    for entry in entries {
+        let entry = entry.map_err(|error| format!("{}: {error}", dir.display()))?;
+        let path = entry.path();
+        if entry
+            .file_type()
+            .map_err(|error| format!("{}: {error}", path.display()))?
+            .is_dir()
+        {
+            files_below(root, &path, out)?;
+        } else {
+            let relative = path.strip_prefix(root).unwrap_or(&path);
+            out.push(
+                relative
+                    .to_string_lossy()
+                    .replace(std::path::MAIN_SEPARATOR, "/"),
+            );
+        }
+    }
+    Ok(())
 }
 
 fn rustfmt(path: &str, text: &str) -> Result<String, String> {
@@ -152,94 +186,4 @@ fn rustfmt(path: &str, text: &str) -> Result<String, String> {
         ));
     }
     String::from_utf8(output.stdout).map_err(|error| format!("{path}: rustfmt: {error}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::key_fixture::{BLOCK, dirs, reports};
-    use crate::keys::{Files, generate};
-    use crate::owner::Crates;
-    use crate::testing::scratch;
-    use std::fs;
-
-    #[test]
-    fn an_owner_whose_lib_misses_a_key_module_is_named() {
-        let root = scratch("keys-undeclared");
-        let src = root.join("crates/data/worldgen/mcrs_minecraft_biome/src");
-        fs::create_dir_all(&src).unwrap();
-        fs::write(src.join("lib.rs"), "pub mod registry_keys;\n").unwrap();
-        let files = Files::from([
-            (
-                "crates/data/worldgen/mcrs_minecraft_biome/src/registry_keys.rs".to_owned(),
-                String::new(),
-            ),
-            (
-                "crates/data/worldgen/mcrs_minecraft_biome/src/biome_keys.rs".to_owned(),
-                String::new(),
-            ),
-        ]);
-
-        let error = write(&root, &files, &dirs()).unwrap_err();
-
-        assert!(
-            error.contains(
-                "crates/data/worldgen/mcrs_minecraft_biome/src/lib.rs: add `pub mod biome_keys;`"
-            ),
-            "{error}"
-        );
-        assert!(!error.contains("registry_keys"), "{error}");
-    }
-
-    #[test]
-    fn writing_replaces_changed_files_and_deletes_stale_sources() {
-        let root = scratch("keys-write");
-        let keys = root.join("crates/data/registry/mcrs_minecraft_keys");
-        let owner = root.join("crates/mcrs_minecraft_gone/src");
-        fs::create_dir_all(keys.join("src")).unwrap();
-        fs::create_dir_all(&owner).unwrap();
-        fs::write(keys.join("Cargo.toml"), "[package]\n").unwrap();
-        fs::write(keys.join("src/stale.rs"), "old").unwrap();
-        fs::write(keys.join("src/notes.txt"), "kept").unwrap();
-        fs::write(keys.join("src/lib.rs"), "old").unwrap();
-        fs::write(owner.join("registry_keys.rs"), "").unwrap();
-        fs::write(owner.join("gone_keys.rs"), "").unwrap();
-        let (registries, datapack, names) = reports(&[("minecraft:creative_mode_tab", BLOCK)], &[]);
-        let mut files = generate(
-            &registries,
-            &datapack,
-            &names,
-            &[],
-            &Crates::default(),
-            &dirs(),
-        )
-        .unwrap();
-        format(&mut files).unwrap();
-        let tabs = "crates/data/registry/mcrs_minecraft_keys/src/creative_mode_tab.rs";
-        let unformatted = files[tabs].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
-        let unformatted = format!("#[rustfmt::skip]\n{unformatted}");
-        fs::write(root.join(tabs), &unformatted).unwrap();
-
-        write(&root, &files, &dirs()).unwrap();
-
-        for (path, text) in files.iter().filter(|(path, _)| *path != tabs) {
-            assert_eq!(
-                &fs::read_to_string(root.join(path)).unwrap(),
-                text,
-                "{path}"
-            );
-        }
-        assert_eq!(fs::read_to_string(root.join(tabs)).unwrap(), unformatted);
-        assert!(!keys.join("src/stale.rs").exists());
-        assert!(!owner.join("registry_keys.rs").exists());
-        assert!(!owner.join("gone_keys.rs").exists());
-        assert_eq!(
-            fs::read_to_string(keys.join("src/notes.txt")).unwrap(),
-            "kept"
-        );
-        assert_eq!(
-            fs::read_to_string(keys.join("Cargo.toml")).unwrap(),
-            "[package]\n"
-        );
-    }
 }

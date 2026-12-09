@@ -10,9 +10,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_resource.workspace = true
-mcrs_minecraft_worldgen_key.workspace = true
 mcrs_minecraft_block.workspace = true
-mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_block_entity_oracle.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_core.workspace = true
@@ -23,5 +21,4 @@ serde.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_item_key.workspace = true
 zip = { version = "8.6", default-features = false, features = ["deflate-flate2"] }

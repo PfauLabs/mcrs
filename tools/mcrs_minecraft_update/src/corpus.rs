@@ -46,30 +46,3 @@ pub(crate) fn write_if_changed(dir: &Path, path: &str, bytes: &[u8]) -> Result<b
     fs::write(&full, bytes).map_err(|error| io(&full, error))?;
     Ok(true)
 }
-
-pub(crate) fn files_below(root: &Path, dir: &Path, out: &mut Vec<String>) -> Result<(), String> {
-    let entries = match fs::read_dir(dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
-        Err(error) => return Err(io(dir, error)),
-    };
-    for entry in entries {
-        let entry = entry.map_err(|error| io(dir, error))?;
-        let path = entry.path();
-        if entry
-            .file_type()
-            .map_err(|error| io(&path, error))?
-            .is_dir()
-        {
-            files_below(root, &path, out)?;
-        } else {
-            let relative = path.strip_prefix(root).unwrap_or(&path);
-            out.push(
-                relative
-                    .to_string_lossy()
-                    .replace(std::path::MAIN_SEPARATOR, "/"),
-            );
-        }
-    }
-    Ok(())
-}
