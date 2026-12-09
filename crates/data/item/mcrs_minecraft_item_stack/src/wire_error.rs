@@ -18,7 +18,6 @@ pub enum WireError {
     EmptyStack,
     UnknownItem,
     UnknownComponentType(i32),
-    UnsupportedComponentType(ComponentType),
     UnregisteredType,
     RepeatedComponentType(ComponentType),
     BadLength(ComponentType),
@@ -35,6 +34,14 @@ pub enum WireError {
         component: BuiltinKey,
         table: NameTable,
     },
+    UnknownWireEntry {
+        component: ComponentType,
+        table: NameTable,
+    },
+    UnknownWireTag {
+        component: ComponentType,
+        table: NameTable,
+    },
     UnnamedId(NameTable),
     SavedValueOnly,
     TooDeep,
@@ -49,6 +56,12 @@ impl WireError {
             ShapeError::BadShape(component) => Self::BadShape(component),
             ShapeError::UnknownComponentType(id) => Self::UnknownComponentType(id),
             ShapeError::TooDeep => Self::TooDeep,
+            ShapeError::UnknownEntry { component, table } => {
+                Self::UnknownWireEntry { component, table }
+            }
+            ShapeError::UnknownTag { component, table } => {
+                Self::UnknownWireTag { component, table }
+            }
         }
     }
 
@@ -90,11 +103,6 @@ impl fmt::Display for WireError {
             Self::UnknownComponentType(id) => {
                 write!(formatter, "the type id {id} names no component type")
             }
-            Self::UnsupportedComponentType(component_type) => write!(
-                formatter,
-                "the component type {} has no wire form in this crate",
-                component_type.0
-            ),
             Self::UnregisteredType => {
                 formatter.write_str("the type of a patch entry has no type id")
             }
@@ -136,6 +144,16 @@ impl fmt::Display for WireError {
                 formatter,
                 "the value of {} names an unknown tag of {table:?}",
                 component.path()
+            ),
+            Self::UnknownWireEntry { component, table } => write!(
+                formatter,
+                "the value of component type {} names an unknown entry of {table:?}",
+                component.0
+            ),
+            Self::UnknownWireTag { component, table } => write!(
+                formatter,
+                "the value of component type {} names an unknown tag of {table:?}",
+                component.0
             ),
             Self::UnnamedId(table) => write!(formatter, "a numeric id has no name in {table:?}"),
             Self::SavedValueOnly => formatter

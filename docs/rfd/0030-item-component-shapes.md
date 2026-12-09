@@ -456,14 +456,19 @@ is the rule of a kind or of an attribute, not of a component type.
 | `Set` | a second copy of an element can occur | each element occurs one time |
 | `Slots` | empty slots can end the list | the last slot is not empty |
 | `Multimap` | the records of one key can be apart | the records of one key are together |
-| `Position` | one long, which holds the low bits of each int | the 3 ints |
+| `Position` | one long, which holds the low bits of each int | the 3 ints `x`, `y` and `z`, in this order, each in the form of an `Int` |
 | `SavedNbt` | one network NBT | the value form of the node |
 | A field with `held: No` | the field can have a value | the field has its absent form |
 | `Byte` with `Clamp` | a var-int, also out of `0..255` | the byte |
 | An optional field with a `default` | the Boolean `00`, or `01` and a value | the value; it is the default for `00` |
 
 A saved position can hold an int that the wire long cannot (STK-SHP-039 gives `y` = 4096). The
-value holds the 3 ints, so a saved form stays the same after a read.
+value holds the 3 ints, so a saved form stays the same after a read. Each int is a var-int, by
+the rule of `Int`. The wire writer refuses a position out of the range of STK-SHP-005.
+
+The new errors have these names: `UnknownEntry` and `UnknownTag` of `ShapeError`, and
+`UnknownWireEntry` and `UnknownWireTag` of `WireError`. They name the component type and the
+name table.
 
 A saved reader reads a value one time and cannot read a map again. Thus a `Choice` reads a map
 by this rule:
@@ -867,18 +872,15 @@ states that a reader must know the wire form of each component type. No deviatio
 - The change brings the code to the specification. Step 4c is `feat`, and the specification
   needs no edit.
 
-**9. The tag rule of 11 registries is open question 1.** STK-SHP-002 decides the entry ids of each
-registry. STK-SHP-020 and STK-SHP-030 state "a tag that does not exist is an error in each
-format" only for blocks and entity types. No rule decides it for the other 11 registries of an
-`entry_set`.
+**9. An unknown tag or entry is an error for each registry.** STK-SHP-002 decides the entry ids
+of each registry. STK-SHP-077 states that a tag or an entry that does not exist is an error in
+each format, for each registry of an entry set.
 
-- Open question 1, to the specification author: does that statement hold for an entry set of
-  each registry of the shape file, in each format?
-- When the reader of the wire form keeps an unknown tag for one registry, a dense tag id cannot
-  hold it. Then the value form holds the name for that registry, and section "The value"
-  changes.
-- The answer gates step 4c, not step 4c-0. Each answer needs the tables, because STK-SHP-002
-  decides each entry id.
+- The wire read gives `UnknownTag` or `UnknownEntry` for such a name.
+- The value form never holds a name. An entry set with a tag holds the dense tag id, as section
+  "The value" states.
+- The rule gates step 4c, not step 4c-0. Each table holds its tags, because STK-SHP-002 decides
+  each entry id.
 
 **10. The move of the trait is one pull request.** It changes the imports of about 50 files in 13
 crates outside the crate group `item`. Reason: a move of a trait breaks each user at the same
@@ -1392,7 +1394,7 @@ holds it as bytes, as it holds 78 types today.
       and the wire write give the bytes of the sample. For each recorded stack, the frame of
       the check and the frame of the read have the same bounds. Each case of
       `item-component-wire-reads.json` gives its error. A tag that no table holds gives
-      `UnknownTag`. The answer to open question 1 gives the registries of these rows. A
+      `UnknownTag` for each registry of the shape file (STK-SHP-077). A
       counting allocator shows zero allocations per read into a buffer with capacity.
     - Stop: a value form of a sample that the ten rules do not give. It is a question to the
       specification author, not a rule in the code.
@@ -1495,8 +1497,7 @@ entries of today and the step that removes each line.
 | `engine_item/src/` | 59 | No step removes it. RFD 46 gives a cut into four crates, and the line stays after it |
 
 Steps 4a and 4b are merged. The shortest path is 4c-0a and 4c-0c in parallel, then 4c-0b,
-then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5 and 6 of RFD 44. Step 4c also waits for the
-answer to open question 1. It removes 2 lines for certain and the line of `item/src/component/` if step
+then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5 and 6 of RFD 44. Step 4c removes 2 lines for certain and the line of `item/src/component/` if step
 11 leaves 15 entries or fewer. With RFD 44 it removes 1 more line. The other 4
 lines need a design that no RFD has. RFD 46 plans them; no step that can run now removes one.
 
@@ -1537,7 +1538,7 @@ An implementer does not make them.
 | STK-SHP-071 and Q12 | The writer of the sign text is a case of the default rule. Remove the words "exception to STK-SHP-001" when the rule covers them, and close Q12. | step 5 |
 | STK-SHP-070 | State the two causes of decision 2 in place of the sentence about `lock`: each compound in a network NBT, and each map of the wire form. Name `container_loot`, `map_decorations` and the value of an entry of `predicates` as examples. | step 4c |
 | STK-TYP-002, section 6.1 | State decision 3: the saved writer of a stack skips a patch entry of a type that is not a saved type. Record one sample of a stack with such an entry: its wire form and its saved form. | step 5 |
-| STK-SHP-020, STK-SHP-030 | Answer open question 1: state for an entry set of each registry of the shape file whether a tag that does not exist is an error in each format. Section "The decisions of the name tables", decision 9. | step 4c |
+| STK-SHP-020, STK-SHP-030 | Done: STK-SHP-077 states that a tag that does not exist is an error in each format, for an entry set of each registry. Section "The decisions of the name tables", decision 9. | step 4c |
 | STK-SHP-034, STK-SHP-065 | Add one sample with the amplifier 300 on the wire and one with -1 to `item-component-samples.json`, with the value that the reader gives. The file `item-component-wire-reads.json` holds only cases that expect a decode error. If the maintainer takes the deviation, the two cases go to that file, and `{"byte": {"wire": "clamp"}}` leaves the shape file. | step 4c |
 | the samples | List each field with a default that no sample holds at its default value, and add a sample for each. A sample that fails gives the field `write: always`. | step 5 |
 | the shape file | No change for decisions 1 to 3. The file has each attribute that they use. | |
@@ -1817,3 +1818,10 @@ goes to the specification author, and it gates step 4c.
 2026-12-10: the lead accepts decision 10 of section "The decisions of the name tables". Step
 4c-0b changes the imports of 13 crates outside `item` in one pull request, because a re-export
 is a second path. Step 4c-0a is done: `Registries` has `tag_id_of` and `tag_name_of`.
+
+2026-12-10: decision 9 follows STK-SHP-077. An unknown tag or entry is an error for each
+registry, in the wire form and in the saved form, and the value form never holds a name.
+
+2026-12-10: step 4c is done. A position in the value form is 3 var-ints, `x`, `y` and `z`, and
+the names of the new errors are accepted. Each root keeps `WireRead::Walk` and
+`Equality::Walk`. The `Copy` roots of decision 6 in `keys_generator` are a separate later item.

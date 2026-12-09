@@ -1,12 +1,16 @@
 #![no_std]
 
+extern crate alloc;
+
 mod name_lookup;
 mod name_table;
 mod shape;
 mod shape_error;
 mod shape_table;
 mod shapes;
+mod value_reader;
 mod wire_check;
+mod wire_writer;
 
 pub use name_lookup::NameLookup;
 pub use name_lookup::NoNames;

@@ -1,4 +1,4 @@
-use alloc::boxed::Box;
+use alloc::vec::Vec;
 
 use crate::BuiltinKey;
 use crate::patch_key::PatchKey;
@@ -8,16 +8,16 @@ use mcrs_minecraft_item_component_key::component_type::ComponentType;
 pub struct UndecodedWireValue {
     component: ComponentType,
     builtin: Option<BuiltinKey>,
-    bytes: Box<[u8]>,
+    bytes: Vec<u8>,
 }
 
 impl UndecodedWireValue {
     #[must_use]
-    pub fn new(component: ComponentType, builtin: Option<BuiltinKey>, bytes: &[u8]) -> Self {
+    pub fn new(component: ComponentType, builtin: Option<BuiltinKey>, bytes: Vec<u8>) -> Self {
         Self {
             component,
             builtin,
-            bytes: bytes.into(),
+            bytes,
         }
     }
 

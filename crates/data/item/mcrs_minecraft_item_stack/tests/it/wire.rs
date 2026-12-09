@@ -57,6 +57,7 @@ use mcrs_minecraft_item_stack::write_wire_not_empty;
 use mcrs_minecraft_item_stack_fixtures::COMPONENT_TYPES;
 use mcrs_minecraft_item_stack_fixtures::GoldenSet;
 use mcrs_minecraft_item_stack_fixtures::IndexedNames;
+use mcrs_minecraft_item_stack_fixtures::report_names;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_nbt::NbtQuotaExceeded;
 use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
@@ -71,6 +72,7 @@ use mcrs_minecraft_text::IntoText;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Decode;
 use mcrs_minecraft_wire::ErrorKind;
+use mcrs_test_alloc::allocations;
 use serde::Deserialize;
 
 use crate::common::golden_cases;
@@ -471,8 +473,9 @@ enum Readers {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Levels {
-    OfTheShape,
-    OfAnNbt,
+    Shape,
+    Nbt,
+    Text,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -568,18 +571,60 @@ fn read_json(json: &str) -> Result<ItemTemplate, SavedError> {
 const TEXT_WITH_LIST: Component = Component {
     kind: "custom_name",
     wire: "0a 08 0004 74657874 0001 63 09 0005 6578747261 08 00000001 0001 64 00",
-    levels: Levels::OfAnNbt,
+    levels: Levels::Text,
     saved: r#"{"text":"c","extra":["d"]}"#,
 };
 
 const TEXT_WITH_WRAPPER: Component = Component {
     kind: "custom_name",
     wire: "0a 08 0004 74657874 0001 61 09 0005 6578747261 0a 00000002 08 0000 0001 62 00 08 0004 74657874 0001 63 01 0004 626f6c64 01 00 00",
-    levels: Levels::OfAnNbt,
+    levels: Levels::Text,
     saved: r#"{"text":"a","extra":["b",{"text":"c","bold":true}]}"#,
 };
 
-fn depth_rows() -> [Row; 13] {
+const MAX_STACK_SIZE: Component = Component {
+    kind: "max_stack_size",
+    wire: "40",
+    levels: Levels::Shape,
+    saved: "64",
+};
+
+const UNBREAKABLE: Component = Component {
+    kind: "unbreakable",
+    wire: "",
+    levels: Levels::Shape,
+    saved: "{}",
+};
+
+const LORE: Component = Component {
+    kind: "lore",
+    wire: "00",
+    levels: Levels::Shape,
+    saved: "[]",
+};
+
+const CUSTOM_DATA: Component = Component {
+    kind: "custom_data",
+    wire: "0a 0a 0001 61 00 00",
+    levels: Levels::Nbt,
+    saved: r#"{"a":{}}"#,
+};
+
+const ENTITY_DATA: Component = Component {
+    kind: "entity_data",
+    wire: "0b 0a 0a 0001 61 0a 0001 62 00 00 00",
+    levels: Levels::Nbt,
+    saved: "",
+};
+
+const MIXED_LIST: Component = Component {
+    kind: "custom_data",
+    wire: "0a 09 0001 61 0a 00000002 03 0000 000186a0 00 08 0000 0001 78 00 00",
+    levels: Levels::Nbt,
+    saved: r#"{"a":[100000,"x"]}"#,
+};
+
+fn depth_rows() -> [Row; 14] {
     let row = |nesting, levels, innermost, readers, expect| Row {
         chain: Chain {
             nesting,
@@ -589,56 +634,26 @@ fn depth_rows() -> [Row; 13] {
         readers,
         expect,
     };
-    let max_stack_size = Component {
-        kind: "max_stack_size",
-        wire: "40",
-        levels: Levels::OfTheShape,
-        saved: "64",
-    };
-    let unbreakable = Component {
-        kind: "unbreakable",
-        wire: "",
-        levels: Levels::OfTheShape,
-        saved: "{}",
-    };
-    let lore = Component {
-        kind: "lore",
-        wire: "00",
-        levels: Levels::OfTheShape,
-        saved: "[]",
-    };
-    let custom_data = Component {
-        kind: "custom_data",
-        wire: "0a 0a 0001 61 00 00",
-        levels: Levels::OfAnNbt,
-        saved: r#"{"a":{}}"#,
-    };
-    let mixed_list = Component {
-        kind: "custom_data",
-        wire: "0a 09 0001 61 0a 00000002 03 0000 000186a0 00 08 0000 0001 78 00 00",
-        levels: Levels::OfAnNbt,
-        saved: r#"{"a":[100000,"x"]}"#,
-    };
     [
         row(Nesting::Bundle, 170, None, Readers::All, Expect::Valid),
         row(
             Nesting::Bundle,
             170,
-            Some(max_stack_size),
+            Some(MAX_STACK_SIZE),
             Readers::All,
             Expect::Valid,
         ),
         row(
             Nesting::Bundle,
             170,
-            Some(lore),
+            Some(LORE),
             Readers::All,
             Expect::TooDeep,
         ),
         row(
             Nesting::Bundle,
             170,
-            Some(unbreakable),
+            Some(UNBREAKABLE),
             Readers::All,
             Expect::TooDeep,
         ),
@@ -647,7 +662,7 @@ fn depth_rows() -> [Row; 13] {
         row(
             Nesting::Container,
             127,
-            Some(custom_data),
+            Some(CUSTOM_DATA),
             Readers::All,
             Expect::Valid,
         ),
@@ -655,7 +670,14 @@ fn depth_rows() -> [Row; 13] {
         row(
             Nesting::Container,
             127,
-            Some(mixed_list),
+            Some(ENTITY_DATA),
+            Readers::WireOnly,
+            Expect::TooDeep,
+        ),
+        row(
+            Nesting::Container,
+            127,
+            Some(MIXED_LIST),
             Readers::All,
             Expect::TooDeep,
         ),
@@ -710,7 +732,7 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));
         let counted_by_the_frame = chain
             .innermost
-            .is_none_or(|component| component.levels == Levels::OfTheShape);
+            .is_none_or(|component| component.levels != Levels::Text);
         let frame_expect = if expect == Expect::TooDeep && counted_by_the_frame {
             Err(WireError::TooDeep)
         } else {
@@ -803,7 +825,7 @@ fn nested_compound(levels: usize) -> NbtCompound {
 
 type Read = fn(&mut &[u8], &IndexedNames) -> Result<Option<ItemTemplate>, WireError>;
 
-fn error_reads() -> [(&'static str, Read, WireError); 15] {
+fn error_reads() -> [(&'static str, Read, WireError); 16] {
     let bare: Read = read_wire;
     let prefixed: Read = read_wire_with_length;
     [
@@ -814,7 +836,15 @@ fn error_reads() -> [(&'static str, Read, WireError); 15] {
         (
             "01 01 01 00 3c 0a00",
             bare,
-            WireError::UnsupportedComponentType(ComponentType(60)),
+            WireError::BadShape(ComponentType(60)),
+        ),
+        (
+            "01 01 01 00 2b 05",
+            bare,
+            WireError::UnknownWireEntry {
+                component: ComponentType(43),
+                table: NameTable::BlockTransformer,
+            },
         ),
         (
             "01 01 01 00 06 63",
@@ -907,7 +937,7 @@ fn each_error_names_the_rule_that_the_input_breaks() {
         Err(WireError::UnregisteredType)
     );
 
-    let wire_only = read_all(&unhex("01 01 01 00 3c 03 0a 0a00"), read_wire_with_length)
+    let wire_only = read_all(&unhex("01 01 01 00 3c 03 0b 0a00"), read_wire_with_length)
         .expect("entity data with a length prefix")
         .expect("a stone");
     assert_eq!(
@@ -1008,6 +1038,35 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
         let header = [unhex("01 01 01 00"), vec![type_id]].concat();
         let length = var_int(component.len());
         let prefixed = [header.clone(), length.clone(), component.clone()].concat();
+        let bare = [header.clone(), component].concat();
+        if !DECODED_PLAIN.contains(&value.kind.as_str()) {
+            let names = report_names().expect("the reports load");
+            let read = WireStackWithLength::decode(&mut prefixed.as_slice())
+                .map_err(|error| frame_error(&error))
+                .and_then(|stack| stack.read(names))
+                .expect("the game wrote it");
+            let written = WireStackWithLength::write(read.as_ref(), names)
+                .expect("a stack that reads writes");
+            assert_same_component(
+                &value.kind,
+                written.bytes(),
+                &prefixed,
+                header.len() + length.len(),
+            );
+            let mut input = bare.as_slice();
+            let from_bare = read_wire(&mut input, names);
+            assert_eq!(
+                (from_bare, input.len()),
+                (Ok(read.clone()), 0),
+                "{}",
+                value.kind
+            );
+            let mut written = Vec::new();
+            write_wire(read.as_ref(), names, &mut written).expect("a stack that reads writes");
+            assert_same_component(&value.kind, &written, &bare, header.len());
+            kept += 1;
+            continue;
+        }
         let read = read_all(&prefixed, read_wire_with_length).expect("the game wrote it");
         assert_same_component(
             &value.kind,
@@ -1015,12 +1074,7 @@ fn the_wire_components_that_the_game_wrote_read_to_the_saved_value_and_write_bac
             &prefixed,
             header.len() + length.len(),
         );
-        if !DECODED_PLAIN.contains(&value.kind.as_str()) {
-            kept += 1;
-            continue;
-        }
 
-        let bare = [header.clone(), component].concat();
         let tag = NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(nbt))))
             .expect("the golden holds one NBT value");
         let mut patch = NbtCompound::new();
@@ -1417,7 +1471,7 @@ fn a_lore_has_at_most_256_lines_in_each_form() {
 
 #[test]
 fn a_writer_measures_the_depth_past_a_component_that_only_the_wire_form_holds() {
-    let wire_only = read_all(&unhex("01 01 01 00 3c 03 0a 0a00"), read_wire_with_length)
+    let wire_only = read_all(&unhex("01 01 01 00 3c 03 0b 0a00"), read_wire_with_length)
         .expect("entity data with a length prefix")
         .expect("a stone");
     let deepest = Chain {
@@ -1638,4 +1692,23 @@ fn template(stack: ItemTemplate) -> ItemTemplate {
         .iter()
         .cloned()
         .fold(empty, ItemTemplate::with_entry)
+}
+
+#[test]
+fn a_shaped_entry_allocates_only_the_bytes_that_the_patch_holds() {
+    let names = report_names().expect("the reports load");
+    let one = unhex("01 01 01 00 01 40");
+    let two = unhex("01 01 02 00 01 40 3c 0b 0a00");
+    let count = |bytes: &[u8]| {
+        let before = allocations();
+        let read = read_wire(&mut &bytes[..], names);
+        (read.is_ok(), allocations() - before)
+    };
+    count(&two);
+
+    let (one_read, one_allocated) = count(&one);
+    let (two_read, two_allocated) = count(&two);
+
+    assert_eq!((one_read, two_read), (true, true));
+    assert_eq!(two_allocated - one_allocated, 1);
 }

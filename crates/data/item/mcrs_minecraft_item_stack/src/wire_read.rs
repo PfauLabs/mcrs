@@ -125,6 +125,7 @@ use crate::wire_marker::WIRE_INLINE_VALUE;
 use crate::wire_text::read_text;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::SHAPES;
 
 pub(crate) fn read_patch<L: NameLookup>(
     input: &mut &[u8],
@@ -192,9 +193,10 @@ fn read_bare_value<L: NameLookup>(
     component: &TypeRef<'_>,
     depth: u32,
 ) -> Result<PatchEntry, WireError> {
-    let unsupported = WireError::UnsupportedComponentType(component.id);
-    let key = component.builtin.ok_or(unsupported)?;
-    read_value_at(key, input, names, depth).map(PatchEntry::Value)
+    match component.builtin {
+        Some(key) => read_value_at(key, input, names, depth).map(PatchEntry::Value),
+        None => read_shaped_value(input, names, component.id, depth),
+    }
 }
 
 fn read_prefixed_value<L: NameLookup>(
@@ -204,12 +206,23 @@ fn read_prefixed_value<L: NameLookup>(
 ) -> Result<PatchEntry, WireError> {
     prefixed_value(input, component.id, |value| match component.builtin {
         Some(key) => read_value_at(key, value, names, STACK_LEVEL).map(PatchEntry::Value),
-        None => Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
-            component.id,
-            component.builtin,
-            mem::take(value),
-        ))),
+        None => read_shaped_value(value, names, component.id, STACK_LEVEL),
     })
+}
+
+fn read_shaped_value<L: NameLookup>(
+    input: &mut &[u8],
+    names: &L,
+    component: ComponentType,
+    depth: u32,
+) -> Result<PatchEntry, WireError> {
+    let mut value = Vec::new();
+    SHAPES
+        .read_wire(component, input, depth.saturating_add(2), names, &mut value)
+        .map_err(WireError::of_shape)?;
+    Ok(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        component, None, value,
+    )))
 }
 
 fn put_new(

@@ -2,12 +2,22 @@ use core::fmt;
 
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 
+use crate::name_table::NameTable;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShapeError {
     UnexpectedEnd,
     Malformed,
     BadShape(ComponentType),
     UnknownComponentType(i32),
+    UnknownEntry {
+        component: ComponentType,
+        table: NameTable,
+    },
+    UnknownTag {
+        component: ComponentType,
+        table: NameTable,
+    },
     TooDeep,
 }
 
@@ -26,6 +36,16 @@ impl fmt::Display for ShapeError {
             Self::UnknownComponentType(id) => {
                 write!(formatter, "no component type has the id {id}")
             }
+            Self::UnknownEntry { component, table } => write!(
+                formatter,
+                "the value of type {} names an unknown entry of {table:?}",
+                component.0
+            ),
+            Self::UnknownTag { component, table } => write!(
+                formatter,
+                "the value of type {} names an unknown tag of {table:?}",
+                component.0
+            ),
             Self::TooDeep => formatter.write_str("the value is deeper than 512 levels"),
         }
     }

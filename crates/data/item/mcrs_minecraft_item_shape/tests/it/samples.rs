@@ -14,7 +14,7 @@ use mcrs_minecraft_resource::ResourceLocation;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-const VALUE_LEVEL: u32 = 3;
+pub(crate) const VALUE_LEVEL: u32 = 3;
 
 #[derive(Deserialize)]
 struct SampleFile {
@@ -40,7 +40,7 @@ struct WireReads {
     decodes: Vec<TypedSample>,
 }
 
-fn fixture<T: DeserializeOwned>(name: &str) -> T {
+pub(crate) fn fixture<T: DeserializeOwned>(name: &str) -> T {
     let path = Path::new(env!("MCRS_WORKSPACE_ROOT"))
         .join("docs/spec/fixtures")
         .join(name);
@@ -48,7 +48,7 @@ fn fixture<T: DeserializeOwned>(name: &str) -> T {
         .expect("the fixture has its schema")
 }
 
-fn component(name: &str) -> ComponentType {
+pub(crate) fn component(name: &str) -> ComponentType {
     let kind = DataComponentType::ALL
         .iter()
         .find(|kind| kind.location().to_string().as_str() == name)

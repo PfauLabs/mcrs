@@ -166,12 +166,9 @@ fn text_kinds_hash_like_vanilla_and_the_hashed_map_matches_its_wire() {
         matches_hashed(Some(&vanilla), Some(&stack), &names, &mut scratch),
         Ok(true)
     );
-    assert_eq!(
-        sword_stack(&names, true),
-        Err(WireError::UnsupportedComponentType(ComponentType(
-            DataComponentType::CreativeSlotLock as u16
-        )))
-    );
+    let delimited = sword_with_length(PATCH_DELIMITED_WIRE);
+    let delimited = WireStackWithLength::decode(&mut delimited.as_slice()).unwrap();
+    assert_eq!(sword_stack(&names, true), delimited.read(&names));
     assert_eq!(
         json_of(&Template::new(Item::DiamondSword.id(), 3, patch(false)).unwrap()),
         r#"{"id":"minecraft:diamond_sword","count":3,"components":{"minecraft:max_stack_size":16,"minecraft:custom_data":{"x":100000,"name":"mcrs"},"minecraft:lore":["line"],"minecraft:custom_name":"named","minecraft:damage":7,"minecraft:unbreakable":{},"!minecraft:repair_cost":{},"!minecraft:enchantments":{}}}"#

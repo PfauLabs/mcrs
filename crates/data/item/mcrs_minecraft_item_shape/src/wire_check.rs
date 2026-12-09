@@ -132,10 +132,11 @@ impl<'t> WireCheck<'t> {
                     Err(self.bad())
                 }
             }
-            Shape::Text | Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input),
+            Shape::Text | Shape::SavedNbt(_) => self.nbt(input, 0),
+            Shape::Nbt(_) => self.nbt(input, level.saturating_sub(1)),
             Shape::TypedNbt(_) => {
                 self.count(input)?;
-                self.nbt(input)
+                self.nbt(input, level.saturating_sub(1))
             }
             Shape::EntrySet(_) => match self.var_int(input)? {
                 0 => self.string(input, NAME_MAX),
@@ -322,7 +323,7 @@ impl<'t> WireCheck<'t> {
             if id >= registry {
                 return Err(self.bad());
             }
-            self.nbt(input)?;
+            self.nbt(input, 0)?;
         }
         Ok(())
     }
@@ -402,11 +403,13 @@ impl<'t> WireCheck<'t> {
         Ok(())
     }
 
-    fn nbt(self, input: &mut &[u8]) -> Result<(), ShapeError> {
-        mcrs_minecraft_nbt::split_wire(input)
+    fn nbt(self, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        let start = *input;
+        mcrs_minecraft_nbt::split_wire_below(input, level)
             .map(drop)
             .map_err(|error| match error.kind() {
                 ErrorKind::UnexpectedEnd => ShapeError::UnexpectedEnd,
+                _ if mcrs_minecraft_nbt::split_wire(&mut &start[..]).is_ok() => ShapeError::TooDeep,
                 _ => self.bad(),
             })
     }
