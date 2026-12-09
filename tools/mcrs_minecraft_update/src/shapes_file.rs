@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use crate::registries::{Report, ordered};
+use mcrs_minecraft_reports::registries::{Report, ordered};
+
 use crate::shape_file::{
     ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held, InlineForm,
     IntForm, KeyedMapShape, KeyedValue, NbtForm, Node, NodeId, Number, OutOfRange, PREDICATE_TYPE,

@@ -1,17 +1,17 @@
 use std::collections::BTreeMap;
 
+use mcrs_minecraft_reports::{Datapack, Names, registries};
 use serde_json::{Map, Value, json};
 
 use crate::crate_dirs::CrateDirs;
 use crate::keys::{Files, generate};
 use crate::owner::{Constants, Crates, Owner, ValueType};
-use crate::{names, registries};
 
 pub type Statics<'a> = &'a [(&'a str, &'a [(&'a str, u16)])];
 
 pub type Data<'a> = &'a [(&'a str, &'a [&'a str])];
 
-pub type Reports = (registries::Report, names::Datapack, names::Names);
+pub type Reports = (registries::Report, Datapack, Names);
 
 pub type Refusal<'a> = (Statics<'a>, Data<'a>, &'a [&'a str]);
 
@@ -41,7 +41,7 @@ pub fn reports(statics: Statics, data: Data) -> Reports {
         );
     }
     let datapack = json!({"others": {}, "registries": flags});
-    let names = names::Names {
+    let names = Names {
         entries: data
             .iter()
             .map(|(registry, names)| {
@@ -54,8 +54,8 @@ pub fn reports(statics: Statics, data: Data) -> Reports {
         tags: BTreeMap::new(),
     };
     (
-        registries::parse(&Value::Object(report).to_string()).unwrap(),
-        names::Datapack::parse(&datapack.to_string()).unwrap(),
+        serde_json::from_value(Value::Object(report)).unwrap(),
+        serde_json::from_value(datapack).unwrap(),
         names,
     )
 }

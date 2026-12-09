@@ -2,11 +2,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+use mcrs_minecraft_reports::registries::{self, Report, ordered};
+
 use crate::constant_name;
 use crate::corpus;
 use crate::crate_dirs::CrateDirs;
 use crate::keys::Files;
-use crate::registries::{self, Report, ordered};
 use crate::rustfmt;
 use crate::shape_file::{
     self, COMPONENT_TYPE, KeyedValue, Node, NodeId, PREDICATE_TYPE, SHAPES, Saved, ShapeFile,
@@ -212,7 +213,7 @@ mod tests {
     use super::*;
 
     fn report() -> Report {
-        registries::parse(
+        serde_json::from_str(
             r#"{
                 "minecraft:data_component_type": {"protocol_id": 0, "entries": {
                     "minecraft:a": {"protocol_id": 0}, "minecraft:b": {"protocol_id": 1}

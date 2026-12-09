@@ -1,12 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use mcrs_minecraft_reports::{Datapack, Names, registries};
+
 use crate::catalog::{self, CATALOG_CRATE};
 use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
 use crate::key_module;
-use crate::names;
 use crate::owner::{Constants, Crates, Owner, ValueType};
-use crate::registries;
 use crate::rustfmt;
 use crate::target::{self, KEYS_CRATE, REGISTRY_KEYS, Target};
 
@@ -31,8 +31,8 @@ const NO_STD_ENUM_MACRO: &str = "#[cfg(feature = \"std\")]\n\
 )]
 pub fn generate(
     registries: &registries::Report,
-    datapack: &names::Datapack,
-    names: &names::Names,
+    datapack: &Datapack,
+    names: &Names,
     owners: &[Owner],
     crates: &Crates,
     dirs: &CrateDirs,

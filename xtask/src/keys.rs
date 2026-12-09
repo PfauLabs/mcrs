@@ -56,6 +56,7 @@ pub(crate) fn regenerates(paths: &[String]) -> bool {
             || path.starts_with("assets/mcrs/reports/")
             || path.starts_with("assets/mcrs/registry_definition/")
             || path.starts_with("tools/mcrs_minecraft_update/")
+            || path.starts_with("tools/mcrs_minecraft_reports/")
             || path == "Cargo.lock"
             || path == "Cargo.toml"
             || path.ends_with("/Cargo.toml")
@@ -288,6 +289,7 @@ mod tests {
             ("assets/mcrs/reports/names.json", true),
             ("assets/mcrs/registry_definition/potion.json", true),
             ("tools/mcrs_minecraft_update/src/owners.rs", true),
+            ("tools/mcrs_minecraft_reports/src/names.rs", true),
             ("Cargo.lock", true),
             ("Cargo.toml", true),
             (

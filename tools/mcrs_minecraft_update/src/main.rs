@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use mcrs_minecraft_client_jar::{RELEASE, get, official_dir};
+use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 use crate::crate_dirs::CrateDirs;
 
@@ -41,7 +42,7 @@ mod names;
 mod owner;
 mod owners;
 mod potions;
-mod registries;
+mod registry_diff;
 mod release;
 mod rustfmt;
 mod shape_file;
@@ -305,8 +306,8 @@ fn write_creative_tabs(root: &Path) -> Result<(), String> {
 
 fn write_names(root: &Path, jar: &[u8], diff_out: Option<&Path>) -> Result<(), String> {
     let stored = root.join(REPORTS);
-    let new = names::from_jar(jar, &datapack_report(&stored)?)?;
-    let old = names::read(&stored.join(NAMES_FILE))?;
+    let new = names::from_jar(jar, &Datapack::read(&stored)?)?;
+    let old = Names::read(&stored.join(NAMES_FILE))?;
     let rows = names::diff(&old, &new);
     let text: String = rows.iter().map(|row| format!("{row}\n")).collect();
 
@@ -326,23 +327,13 @@ fn workspace_root() -> PathBuf {
     PathBuf::from(env!("MCRS_WORKSPACE_ROOT"))
 }
 
-fn datapack_report(stored: &Path) -> Result<names::Datapack, String> {
-    let path = stored.join("datapack.json");
-    let text = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
-    names::Datapack::parse(&text).map_err(|error| format!("{}: {error}", path.display()))
-}
-
-fn keys_files(
-    root: &Path,
-    names: Option<&names::Names>,
-    dirs: &CrateDirs,
-) -> Result<keys::Files, String> {
+fn keys_files(root: &Path, names: Option<&Names>, dirs: &CrateDirs) -> Result<keys::Files, String> {
     let stored = root.join(REPORTS);
     let read;
     let names = if let Some(names) = names {
         names
     } else {
-        read = names::read(&stored.join(NAMES_FILE))?;
+        read = Names::read(&stored.join(NAMES_FILE))?;
         &read
     };
     let registries = registries::read(&stored.join("registries.json"))?;
@@ -359,7 +350,7 @@ fn keys_files(
     };
     let mut files = keys::generate(
         &registries,
-        &datapack_report(&stored)?,
+        &Datapack::read(&stored)?,
         names,
         owners::OWNERS,
         &crates,
@@ -421,7 +412,7 @@ struct AppendedImpl {
     implementation: fn(&str) -> Result<String, String>,
 }
 
-fn write_keys(root: &Path, names: Option<&names::Names>) -> Result<(), String> {
+fn write_keys(root: &Path, names: Option<&Names>) -> Result<(), String> {
     let dirs = CrateDirs::read(root)?;
     key_writer::write(root, &keys_files(root, names, &dirs)?, &dirs)
 }
@@ -454,7 +445,7 @@ fn replace_reports(root: &Path, generated: &Path, diff_out: Option<&Path>) -> Re
     let stored = root.join(REPORTS);
     let old = registries::read(&stored.join("registries.json"))?;
     let new = registries::read(&generated.join("reports/registries.json"))?;
-    let rows = registries::diff(&old, &new);
+    let rows = registry_diff::diff(&old, &new);
     let text: String = rows.iter().map(|row| format!("{row}\n")).collect();
 
     println!("protocol_id diff: {} rows", rows.len());

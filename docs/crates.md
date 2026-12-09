@@ -492,5 +492,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list and the recorded golden cases that the item stack tests and benches share
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
+- `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

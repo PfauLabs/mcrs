@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use mcrs_minecraft_reports::registries;
+
 use crate::constant_name;
-use crate::registries;
 
 const UNNAMED_ENTRIES: [(&str, &str); 2] = [
     ("minecraft:loot_table", "minecraft:blocks/"),

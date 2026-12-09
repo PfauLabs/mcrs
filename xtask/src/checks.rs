@@ -63,7 +63,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 197] = [
+const NO_BEVY_PACKAGES: [&str; 198] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -209,6 +209,7 @@ const NO_BEVY_PACKAGES: [&str; 197] = [
     "mcrs_minecraft_registry_receive",
     "mcrs_minecraft_render_controller",
     "mcrs_minecraft_replication",
+    "mcrs_minecraft_reports",
     "mcrs_minecraft_resource",
     "mcrs_minecraft_resource_id",
     "mcrs_minecraft_resource_pack",
