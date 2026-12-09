@@ -1,3 +1,5 @@
+use core::fmt;
+
 use mcrs_minecraft_block::definition::{BlockDefinitions, LootId};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
@@ -18,7 +20,6 @@ use crate::keyed_seed::{self, KeyedSeed};
 use crate::loot_issue::{LootIssue, LootProblem};
 use crate::loot_scratch::LootScratch;
 use crate::loot_table_file::LootTableFile;
-use crate::roll_error::RollError;
 use crate::table::{Evaluation, Table};
 
 #[derive(Debug, Clone)]
@@ -130,3 +131,30 @@ fn check<E>(context: &LootContext<'_, E>) -> Result<(), RollError> {
     }
     Ok(())
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum RollError {
+    UnknownTable(Id<LootTable>),
+    MissingParam(ContextParam),
+    UnexpectedParam(ContextParam),
+}
+
+impl fmt::Display for RollError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RollError::UnknownTable(table) => write!(f, "no loot table {}", table.number()),
+            RollError::MissingParam(param) => {
+                write!(f, "the context lacks the required parameter {param}")
+            }
+            RollError::UnexpectedParam(param) => {
+                write!(
+                    f,
+                    "the context holds the parameter {param}, which its key set does not allow"
+                )
+            }
+        }
+    }
+}
+
+impl core::error::Error for RollError {}

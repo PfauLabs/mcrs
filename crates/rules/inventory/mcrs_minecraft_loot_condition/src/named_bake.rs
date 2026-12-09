@@ -11,8 +11,8 @@ use crate::condition_problem::ConditionProblem;
 use crate::context_params::ContextParams;
 use crate::entry_kind::EntryKind;
 use crate::loot_registries_missing::LootRegistriesMissing;
+use crate::member_kind::MemberKind;
 use crate::named_entries::{Named, NamedEntries, Reach};
-use crate::named_issue::NamedIssue;
 use crate::named_source::Dependency;
 use crate::node::{FloatNode, IntNode, Test};
 
@@ -294,4 +294,11 @@ fn set<T>(values: &mut [T], index: usize, value: T) {
     if let Some(place) = values.get_mut(index) {
         *place = value;
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedIssue {
+    pub entry: ResourceLocationBuf,
+    pub kind: MemberKind,
+    pub problem: ConditionProblem,
 }

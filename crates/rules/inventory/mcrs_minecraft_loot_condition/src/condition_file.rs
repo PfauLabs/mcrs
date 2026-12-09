@@ -1,7 +1,7 @@
 use core::num::NonZeroI64;
 
 use mcrs_minecraft_codec::NonEmpty;
-use mcrs_minecraft_enchantment::level_based_value::LevelBasedValue;
+use mcrs_minecraft_enchantment::level_based_value::{DispatchedLevelBasedValue, LevelBasedValue};
 use mcrs_minecraft_item::component::predicate::{BlockPredicate, ItemPredicate};
 use mcrs_minecraft_nbt_path::NbtPath;
 use mcrs_minecraft_predicate::{DamageSourcePredicate, EntityPredicate, LocationPredicate};
@@ -17,8 +17,6 @@ use crate::environment_read::{
     EnvironmentNumber, EnvironmentRead, float_environment, int_environment,
 };
 use crate::keyed_file::KeyedFile;
-use crate::level_based::checked_level_based;
-use crate::nbt_path::nbt_path;
 use crate::provider_form::{NumberValue, ProviderForm};
 use crate::range_file::RangeFile;
 use crate::score_target_file::ScoreTargetFile;
@@ -327,4 +325,40 @@ fn unit_interval<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f32, D::E
     } else {
         Err(D::Error::custom("a chance outside 0 to 1"))
     }
+}
+
+fn checked_level_based<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<LevelBasedValue, D::Error> {
+    let value = LevelBasedValue::deserialize(deserializer)?;
+    if well_formed(&value) {
+        Ok(value)
+    } else {
+        Err(D::Error::custom("a clamped value with max <= min"))
+    }
+}
+
+fn well_formed(value: &LevelBasedValue) -> bool {
+    use DispatchedLevelBasedValue as V;
+    match value {
+        LevelBasedValue::Constant(_) => true,
+        LevelBasedValue::Dispatched(dispatched) => match dispatched {
+            V::Clamped { value, min, max } => max > min && well_formed(value),
+            V::Fraction {
+                numerator: first,
+                denominator: second,
+            }
+            | V::Exponent {
+                base: first,
+                power: second,
+            } => well_formed(first) && well_formed(second),
+            V::Lookup { fallback, .. } => well_formed(fallback),
+            V::LevelsSquared { .. } | V::Linear { .. } => true,
+        },
+    }
+}
+
+fn nbt_path<'de, D: Deserializer<'de>>(deserializer: D) -> Result<NbtPath, D::Error> {
+    let text = String::deserialize(deserializer)?;
+    text.parse().map_err(D::Error::custom)
 }

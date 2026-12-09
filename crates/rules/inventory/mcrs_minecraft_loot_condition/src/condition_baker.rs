@@ -46,7 +46,6 @@ use crate::node::{
 use crate::number_range::NumberRange;
 use crate::provider_form::ProviderForm;
 use crate::range_file::RangeFile;
-use crate::reported::Reported;
 use crate::score_target::ScoreTarget;
 use crate::score_target_file::{ScoreTargetFile, TypedScoreTarget};
 use crate::set_file::SetFile;
@@ -902,4 +901,10 @@ fn score_target(target: &ScoreTargetFile) -> ScoreTarget {
             ScoreTarget::Name(name.as_str().into())
         }
     }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reported<T> {
+    pub value: T,
+    pub report: BakeReport,
 }
