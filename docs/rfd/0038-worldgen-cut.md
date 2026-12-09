@@ -196,11 +196,14 @@ a structure template in code.
 **A3. `mcrs_minecraft_worldgen_template_place`, a new rules crate.** It holds the placement of a
 structure template and the entities that a template makes.
 
-- Files: `template`, `entity`, `reorient` (the function of `room.rs`), and `placer_math` for
-  `holds`, `dist_manhattan` and `random_horizontal`. 5 entries with `lib.rs`.
-- The three functions are callees of both parts, so they go to the lower part.
-  `worldgen_feature_place` names them from there. `random_direction` and `face_bit` have callers
-  only in the upper part, and they stay.
+- Files: `template`, `entity` and `reorient` (the function of `room.rs`). 4 entries with
+  `lib.rs`. The modules are private, and the crate root re-exports their items.
+- `holds`, `dist_manhattan` and `random_horizontal` are callees of both parts. Each call site
+  holds the expression of the function, and the three functions are removed.
+- The cause: no type that owns the concept takes the functions. A method on `Direction` adds a
+  `shallow-module` finding to `mcrs_minecraft_core`. The `Random` trait has no uniform pick from
+  a slice.
+- `random_direction` and `face_bit` have callers only in the upper part, and they stay.
 - A search for `feature_place::{` in `worldgen_structure_place/src` finds nothing. Thus the list
   of the three modules is complete.
 - Witness: `worldgen_structure_place` builds with this crate and without
@@ -333,8 +336,8 @@ so two steps do not run at the same time.
    `worldgen_structure/src/` from the baseline. Conflict: step 1, by `worldgen_structure`.
 3. **A3, the template placement.** Crates: `worldgen_feature_place`,
    `worldgen_template_place` (new), `worldgen_structure_place`, `worldgen_generator`. Files
-   moved: `template.rs`, `entity.rs`; `reorient` out of `room.rs`; five functions out of
-   `lib.rs` and `tree/trunk.rs`. Entries: 41 to 39, new crate 5. Witness pair:
+   moved: `template.rs`, `entity.rs`; `reorient` out of `room.rs`. Three functions of `lib.rs`
+   and `tree/trunk.rs` go inline at their call sites. Entries: 41 to 39, new crate 4. Witness pair:
    `worldgen_structure_place` is above the new crate and not above `worldgen_feature_place`.
    Change `tools/fixtures.json` and the template fixtures path if they name the moved tests.
    Conflict: step 5, by the `use` lines of the generator.
