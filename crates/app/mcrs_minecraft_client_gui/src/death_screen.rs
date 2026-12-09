@@ -1,9 +1,10 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::{Component, Query, With};
-use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind, text_line_extent};
+use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind};
 use mcrs_minecraft_client_world::hardcore_mode::HardcoreMode;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
+use mcrs_minecraft_gui_layout::text_line_extent;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_registries::Named;
 

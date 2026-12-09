@@ -4919,6 +4919,7 @@ dependencies = [
  "mcrs_minecraft_gui_debug",
  "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_gui_item_icon",
+ "mcrs_minecraft_gui_layout",
  "mcrs_minecraft_gui_menu",
  "mcrs_minecraft_gui_menu_draw",
  "mcrs_minecraft_gui_primitives",
@@ -7356,6 +7357,14 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_registries",
+]
+
+[[package]]
+name = "mcrs_minecraft_gui_layout"
+version = "0.5.8"
+dependencies = [
+ "libm",
+ "mcrs_minecraft_gui_geometry",
 ]
 
 [[package]]

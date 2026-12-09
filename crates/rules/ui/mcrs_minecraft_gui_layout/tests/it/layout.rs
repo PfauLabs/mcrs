@@ -1,8 +1,8 @@
-use mcrs_minecraft_client_widget::{
+use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
+use mcrs_minecraft_gui_layout::{
     Child, EqualGaps, Frame, Grid, GridChild, HeaderContentFooter, LayoutCell, Padding, RowFill,
     Stack,
 };
-use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 
 fn child(width: i32, height: i32, cell: LayoutCell) -> Child {
     Child::new(GuiExtent::new(width, height), cell)
