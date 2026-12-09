@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
+use mcrs_minecraft_client_camera::FovOptions;
 use mcrs_minecraft_client_gui::menu_options_systems::MenuOptionsSystems;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
@@ -8,7 +9,6 @@ use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render::{Brightness, ImprovedTransparency};
 
-use crate::camera::FovOptions;
 use crate::sky::Clouds;
 use crate::stream::LightOptions;
 
@@ -131,6 +131,10 @@ mod tests {
 
     use bevy::window::{MonitorSelection, PresentMode, PrimaryWindow, WindowMode, WindowResized};
     use bevy::winit::{UpdateMode, WinitSettings};
+
+    use mcrs_minecraft_client_camera::{CameraPlugin, PlayerCamera};
+    use mcrs_minecraft_client_world::player_view::ChunkCacheRadius;
+    use mcrs_minecraft_render::RenderDistance;
 
     use super::*;
     use crate::window_options::{FULLSCREEN_GRACE, FullscreenWatch, WindowFullscreen, window_mode};
@@ -345,5 +349,89 @@ mod tests {
         app.update();
         assert_eq!(app.world().resource::<GuiConfig>().scale, 2);
         assert_eq!(app.world().resource::<ClientOptions>().gui_scale, 3);
+    }
+
+    fn camera_far(app: &mut App) -> f32 {
+        let mut cameras = app
+            .world_mut()
+            .query_filtered::<&Projection, With<PlayerCamera>>();
+        match cameras.single(app.world()).unwrap() {
+            Projection::Perspective(perspective) => perspective.far,
+            other => panic!("the player camera has a perspective projection, not {other:?}"),
+        }
+    }
+
+    fn render_distance_of(app: &App) -> u8 {
+        app.world().resource::<RenderDistance>().0
+    }
+
+    #[test]
+    fn render_distance_and_far_plane_follow_option_capped_by_server() {
+        enum Change {
+            Requested(u8),
+            ServerRadius(i32),
+        }
+        let mut options = ClientOptions::default();
+        options.view_distance = Some(12);
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Time<Fixed>>()
+            .add_plugins((
+                ClientOptionsPlugin {
+                    options,
+                    file: None,
+                    gui_scale: None,
+                },
+                CameraPlugin,
+            ));
+        let connection = app.world_mut().spawn(ChunkCacheRadius(10)).id();
+        app.update();
+        assert_eq!(render_distance_of(&app), 10, "o = 12 with v = 10");
+        assert_eq!(
+            camera_far(&mut app),
+            2048.0,
+            "r = 10 is inside the cloud range"
+        );
+
+        for (change, distance, far) in [
+            (Change::Requested(96), 10, 2048.0),
+            (Change::ServerRadius(0), 96, 6144.0),
+            (Change::Requested(40), 40, 2560.0),
+            (Change::ServerRadius(36), 36, 2304.0),
+            (Change::Requested(2), 2, 2048.0),
+        ] {
+            match change {
+                Change::Requested(columns) => {
+                    app.world_mut()
+                        .resource_mut::<ClientOptions>()
+                        .map_unchanged(|options| &mut options.view_distance)
+                        .set_if_neq(Some(columns));
+                }
+                Change::ServerRadius(radius) => {
+                    app.world_mut()
+                        .entity_mut(connection)
+                        .insert(ChunkCacheRadius(radius));
+                }
+            }
+            app.update();
+            assert_eq!(render_distance_of(&app), distance);
+            assert_eq!(camera_far(&mut app), far);
+        }
+    }
+
+    #[test]
+    fn without_client_options_the_render_distance_and_the_far_plane_keep_the_default() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<Time<Fixed>>()
+            .add_plugins(CameraPlugin);
+        app.world_mut().spawn(ChunkCacheRadius(4));
+        app.update();
+        assert_eq!(render_distance_of(&app), VIEW_DISTANCE_DEFAULT);
+        assert_eq!(
+            camera_far(&mut app),
+            2048.0,
+            "the default render distance is 32"
+        );
     }
 }

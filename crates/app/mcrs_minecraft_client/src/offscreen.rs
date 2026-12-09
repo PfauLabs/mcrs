@@ -7,7 +7,7 @@ use bevy::ui::IsDefaultUiCamera;
 use bevy::window::PrimaryWindow;
 use mcrs_minecraft_gui_render::GuiCamera;
 
-use crate::camera::PlayerCamera;
+use mcrs_minecraft_client_camera::PlayerCamera;
 
 pub const OFFSCREEN_FRAME: Duration = Duration::from_nanos(1_000_000_000 / 60);
 

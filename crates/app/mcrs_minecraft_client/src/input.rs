@@ -8,7 +8,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
-use crate::camera::CursorFocus;
+use mcrs_minecraft_client_camera::CursorFocus;
 use mcrs_minecraft_client_gui::item_key_codes;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::wheel_notches;

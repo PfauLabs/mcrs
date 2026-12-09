@@ -13,8 +13,6 @@ use bevy::prelude::*;
 #[cfg(target_os = "macos")]
 pub mod app_nap;
 mod block_catalog;
-pub mod camera;
-mod camera_distance;
 pub mod cave;
 mod client_terrain_plugin;
 mod column_tints;
@@ -121,7 +119,7 @@ impl PluginGroup for ClientPlugins {
                 file: self.0.options_file(),
                 gui_scale: self.0.gui_scale(),
             })
-            .add(camera::CameraPlugin)
+            .add(mcrs_minecraft_client_camera::CameraPlugin)
             .add(mcrs_minecraft_gui_debug::DebugScreenPlugin {
                 stats_interval: self.0.stats_interval(),
                 always_time_passes: self.0.always_time_passes(),
@@ -130,7 +128,7 @@ impl PluginGroup for ClientPlugins {
                 visible: self.0.chunk_map(),
             })
             .add(mcrs_minecraft_gui_debug::LightLevelsPlugin::<
-                camera::PlayerCamera,
+                mcrs_minecraft_client_camera::PlayerCamera,
             >::new(self.0.light_levels()))
             .add(sky::SkyPlugin)
             .add(frozen_clocks::FrozenClocksPlugin)

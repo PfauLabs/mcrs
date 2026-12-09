@@ -589,7 +589,7 @@ fn log_registry_counts(registries: Res<CurrentRegistries>) {
 
 fn log_spawned_transforms(
     player: Single<(&Transform, &PhysicsTransform), With<player::Player>>,
-    camera: Single<&GlobalTransform, With<mcrs_minecraft_client::camera::PlayerCamera>>,
+    camera: Single<&GlobalTransform, With<mcrs_minecraft_client_camera::PlayerCamera>>,
 ) {
     let (transform, physics) = player.into_inner();
     info!(

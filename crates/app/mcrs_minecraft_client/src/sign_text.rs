@@ -15,8 +15,8 @@ use mcrs_minecraft_render::world_text::{TextVertex, WorldText};
 use mcrs_minecraft_volume::LightVolume;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
-use crate::camera::PlayerCamera;
 use crate::glyph_page::{GlyphPage, TextAssets, ensure_loaded, lightmap_levels, linear};
+use mcrs_minecraft_client_camera::PlayerCamera;
 
 pub struct SignTextPlugin;
 

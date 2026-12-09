@@ -13,7 +13,7 @@ use bevy::render::texture::GpuImage;
 use bevy::render::view::{ExtractedView, Msaa, ViewTarget};
 use bevy::window::PrimaryWindow;
 
-use crate::camera::PlayerCamera;
+use mcrs_minecraft_client_camera::PlayerCamera;
 use mcrs_minecraft_gui_render::{GuiCamera, draw_gui};
 
 #[derive(Resource, Clone, Copy)]

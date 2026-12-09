@@ -6,11 +6,11 @@ use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 
 use crate::Unsettled;
-use crate::camera::PlayerCamera;
 use crate::offscreen;
 use crate::scene_record::{PlaceFrame, SceneRecord, place_recorded_entities};
 use crate::settle::Settle;
 use crate::streaming::Streaming;
+use mcrs_minecraft_client_camera::PlayerCamera;
 
 const REQUEST: &str = "request";
 

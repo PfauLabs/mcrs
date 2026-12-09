@@ -19,8 +19,8 @@ use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_environment_attribute::MoonPhase;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
-use crate::camera::PlayerCamera;
 use crate::vanilla::VanillaAssets;
+use mcrs_minecraft_client_camera::PlayerCamera;
 use mcrs_minecraft_client_world::registries::SessionSet;
 use mcrs_minecraft_client_world::session::session_boundary;
 use mcrs_minecraft_fog::FogInputs;
