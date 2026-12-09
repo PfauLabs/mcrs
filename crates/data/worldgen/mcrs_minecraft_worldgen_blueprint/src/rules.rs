@@ -1,11 +1,40 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
 
 use mcrs_minecraft_core::{Direction, Rotation};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf, rl};
 use mcrs_minecraft_worldgen_feature::template::PaletteState;
 
-use super::turn::direction;
-use super::{BlueprintError, Pos};
+use crate::turn::direction;
+
+pub type Pos = (i32, i32, i32);
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum BlueprintError {
+    State { text: String, reason: String },
+    Outside(Pos),
+}
+
+impl fmt::Display for BlueprintError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            BlueprintError::State { text, reason } => write!(f, "block state `{text}`: {reason}"),
+            BlueprintError::Outside(pos) => {
+                write!(f, "a block is painted outside the box at {pos:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for BlueprintError {}
+
+pub fn state(text: &str) -> Result<PaletteState, BlueprintError> {
+    text.parse::<PaletteState>()
+        .map_err(|reason| BlueprintError::State {
+            text: text.to_owned(),
+            reason: reason.to_string(),
+        })
+}
 
 pub type World = HashMap<Pos, PaletteState>;
 

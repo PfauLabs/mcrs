@@ -1,6 +1,6 @@
 use super::*;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_worldgen_structure::blueprint::{Cell, Furnace, Hinge, top_stairs};
+use mcrs_minecraft_worldgen_blueprint::{Cell, Furnace, Hinge, top_stairs};
 
 const PURPLE_BED: &str = Block::PurpleBed.as_static_str();
 

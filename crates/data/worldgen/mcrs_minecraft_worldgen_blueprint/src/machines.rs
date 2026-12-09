@@ -1,6 +1,8 @@
 use mcrs_minecraft_core::Direction;
 
-use super::{Canvas, Fields, Tag, block};
+use crate::canvas::Canvas;
+use crate::cell::block;
+use crate::data::{Fields, Tag};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
 

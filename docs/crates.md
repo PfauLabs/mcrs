@@ -167,6 +167,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### worldgen
 
+- `mcrs_minecraft_worldgen_blueprint`: The notation that writes a structure template in code
 - `mcrs_minecraft_worldgen_builtin`: The worldgen registry entries the game and the beta preset define, built by code
 - `mcrs_minecraft_worldgen_carver`: Cave and canyon carvers
 - `mcrs_minecraft_worldgen_density`: Density functions and their evaluator

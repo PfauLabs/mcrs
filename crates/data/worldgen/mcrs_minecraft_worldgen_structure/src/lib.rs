@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-pub mod blueprint;
 pub mod frozen;
 pub mod hardcoded;
 pub mod jigsaw;

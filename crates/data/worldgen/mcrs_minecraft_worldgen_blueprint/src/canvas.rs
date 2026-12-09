@@ -8,9 +8,10 @@ use mcrs_minecraft_worldgen_feature::template::{
     PaletteState, Template, TemplateBlock, TemplateEntity, transform, zero_position_with_transform,
 };
 
-use super::data::{BlockData, chest, compound, layered};
-use super::rules::{self, Settle, World};
-use super::{BlueprintError, Cell, Fields, Pos, Turn, state};
+use crate::cell::{self, Cell};
+use crate::data::{BlockData, Fields, chest, compound, layered};
+use crate::rules::{self, BlueprintError, Pos, Settle, World, state};
+use crate::turn::Turn;
 use mcrs_minecraft_block_key::block_keys::Block;
 
 pub struct Canvas {
@@ -170,7 +171,7 @@ impl Canvas {
                             continue;
                         }
                     };
-                    self.put((x, min[1] + i, z), super::stairs(stairs, facing));
+                    self.put((x, min[1] + i, z), cell::stairs(stairs, facing));
                 }
             }
         }

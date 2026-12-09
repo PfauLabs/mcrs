@@ -328,6 +328,7 @@ mcrs_minecraft_worldgen_density_jit_emit = { path = "crates/data/density/mcrs_mi
 mcrs_minecraft_worldgen_density_router = { path = "crates/data/density/mcrs_minecraft_worldgen_density_router", default-features = false }
 mcrs_minecraft_worldgen_aquifer = { path = "crates/rules/worldgen/mcrs_minecraft_worldgen_aquifer", default-features = false }
 mcrs_minecraft_worldgen_builtin = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_builtin" }
+mcrs_minecraft_worldgen_blueprint = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_blueprint" }
 mcrs_minecraft_worldgen_surface = { path = "crates/data/worldgen/mcrs_minecraft_worldgen_surface", default-features = false }
 mcrs_minecraft_block_entity = { path = "crates/data/block/mcrs_minecraft_block_entity" }
 mcrs_minecraft_worldgen_feature = { path = "crates/data/feature/mcrs_minecraft_worldgen_feature", default-features = false }

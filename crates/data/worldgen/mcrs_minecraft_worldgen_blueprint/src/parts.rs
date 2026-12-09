@@ -3,7 +3,8 @@ use std::ops::RangeInclusive;
 
 use mcrs_minecraft_core::{Axis, Direction};
 
-use super::{Canvas, Cell, Gable, block, settled, stairs};
+use crate::canvas::{Canvas, Gable};
+use crate::cell::{Cell, block, settled, stairs};
 use mcrs_minecraft_block_key::block_keys::Block;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,8 +114,8 @@ impl<T: Coords, const N: usize> Coords for [T; N] {
 }
 
 pub fn top_stairs(stairs_block: &str, facing: Direction) -> Cell {
-    match super::rules::stairs(stairs_block, facing) {
-        Ok(state) => Cell::Settled(super::rules::with(&state, "half", "top")),
+    match crate::rules::stairs(stairs_block, facing) {
+        Ok(state) => Cell::Settled(crate::rules::with(&state, "half", "top")),
         Err(error) => Cell::Invalid(error),
     }
 }

@@ -20,7 +20,6 @@ mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_value_provider.workspace = true
 mcrs_minecraft_block_predicate.workspace = true
-mcrs_minecraft_block_key.workspace = true
 fixedbitset.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_item.workspace = true

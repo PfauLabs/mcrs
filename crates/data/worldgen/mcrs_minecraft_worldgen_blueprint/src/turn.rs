@@ -1,9 +1,24 @@
 use mcrs_minecraft_core::{Direction, Mirror, Rotation};
 use mcrs_minecraft_worldgen_feature::template::PaletteState;
 
-use super::Turn;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Turn {
+    pub mirror: Mirror,
+    pub rotation: Rotation,
+}
 
-pub(super) fn direction(name: &str) -> Option<Direction> {
+impl Turn {
+    pub const NONE: Turn = Turn::new(Mirror::None, Rotation::None);
+    pub const CLOCKWISE_90: Turn = Turn::new(Mirror::None, Rotation::Clockwise90);
+    pub const HALF: Turn = Turn::new(Mirror::None, Rotation::Clockwise180);
+    pub const COUNTERCLOCKWISE_90: Turn = Turn::new(Mirror::None, Rotation::Counterclockwise90);
+
+    pub const fn new(mirror: Mirror, rotation: Rotation) -> Self {
+        Turn { mirror, rotation }
+    }
+}
+
+pub(crate) fn direction(name: &str) -> Option<Direction> {
     Direction::ALL.into_iter().find(|d| d.name() == name)
 }
 

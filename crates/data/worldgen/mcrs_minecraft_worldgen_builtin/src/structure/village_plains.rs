@@ -1,9 +1,7 @@
 use super::*;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::{Axis, Direction};
-use mcrs_minecraft_worldgen_structure::blueprint::{
-    Cell, Furnace, Hinge, Patch, Slopes, top_stairs,
-};
+use mcrs_minecraft_worldgen_blueprint::{Cell, Furnace, Hinge, Patch, Slopes, top_stairs};
 
 const OAK_STAIRS: &str = Block::OakStairs.as_static_str();
 const OAK_DOOR: &str = Block::OakDoor.as_static_str();
