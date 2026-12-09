@@ -5,7 +5,7 @@ use bevy::render::view::ViewDepthStencilTexture;
 
 use crate::gbuffer::DeferredFrame;
 use crate::pipeline::DeferredPipelines;
-use crate::terrain::Terrain;
+use crate::render_path::RenderPath;
 use crate::{ImprovedTransparency, LightTint};
 
 pub(crate) fn fit_deferred_frame(
@@ -14,7 +14,7 @@ pub(crate) fn fit_deferred_frame(
     views: Populated<&ViewDepthStencilTexture, With<Camera3d>>,
     improved: Option<Res<ImprovedTransparency>>,
     pipelines: Res<DeferredPipelines>,
-    terrain: Option<Res<Terrain>>,
+    path: Res<RenderPath>,
     tint: Option<Res<LightTint>>,
     device: Res<RenderDevice>,
     cache: Res<PipelineCache>,
@@ -23,9 +23,7 @@ pub(crate) fn fit_deferred_frame(
         return;
     };
     let improved = improved.is_some_and(|improved| improved.0)
-        && terrain.is_some_and(|terrain| {
-            pipelines.transparency_supported(terrain.path(), tint.as_deref())
-        });
+        && pipelines.transparency_supported(*path, tint.as_deref());
     match frame {
         Some(mut frame) => frame.fit(depth, improved, &device, &cache),
         None => commands.insert_resource(DeferredFrame::new(depth, &device, &cache)),

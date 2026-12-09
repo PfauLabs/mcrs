@@ -17,8 +17,8 @@ use crate::descriptor::descriptor;
 use crate::frame_view::FrameView;
 use crate::frame_view::write_frame_view;
 use crate::gbuffer::DeferredFrame;
+use crate::lightmap::Lightmap;
 use crate::shared_types::{TEXT_FRAME_SIZE, TextFrame};
-use crate::terrain::Terrain;
 use crate::world_image::WORLD_IMAGE_FORMAT;
 use crate::world_text_bindings::{world_text_textures, world_text_view};
 use crate::{DEPTH_COMPARE, PassSlot, PassTimestamps, WorldPass};
@@ -239,7 +239,7 @@ fn prepare_text_bind_groups(
     pass: Option<ResMut<TextPass>>,
     text: Option<Res<WorldText>>,
     images: Res<RenderAssets<GpuImage>>,
-    terrain: Option<Res<Terrain>>,
+    lightmap: Option<Res<Lightmap>>,
     device: Res<RenderDevice>,
     cache: Res<PipelineCache>,
 ) {
@@ -256,14 +256,13 @@ fn prepare_text_bind_groups(
         );
         pass.view = Some(bind_group);
     }
-    let (Some(texture), Some(terrain)) = (&text.texture, terrain) else {
+    let (Some(texture), Some(lightmap)) = (&text.texture, lightmap) else {
         return;
     };
-    let lightmap = &terrain.sprites.lightmap_view;
     if pass
         .texture
         .as_ref()
-        .is_some_and(|(id, view, _)| *id == texture.id() && *view == lightmap.id())
+        .is_some_and(|(id, view, _)| *id == texture.id() && *view == lightmap.view.id())
     {
         return;
     }
@@ -277,11 +276,11 @@ fn prepare_text_bind_groups(
         &world_text_textures::entries(world_text_textures::Entries {
             font_page: &gpu.texture_view,
             font_sampler: &gpu.sampler,
-            lightmap_levels: lightmap,
-            lightmap_sampler: &terrain.sprites.lightmap_sampler,
+            lightmap_levels: &lightmap.view,
+            lightmap_sampler: &lightmap.sampler,
         }),
     );
-    pass.texture = Some((texture.id(), lightmap.id(), bind_group));
+    pass.texture = Some((texture.id(), lightmap.view.id(), bind_group));
 }
 
 pub(crate) fn draw_world_text(

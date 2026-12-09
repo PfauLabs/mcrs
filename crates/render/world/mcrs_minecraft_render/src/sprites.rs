@@ -4,53 +4,39 @@ use bevy::render::renderer::RenderDevice;
 
 use super::render_path::RenderPath;
 use super::shared_types::AnimationFrame;
+use super::sprite_animations::SpriteAnimations;
 use super::texture::{
-    AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_lightmap,
-    create_tints,
+    AtlasSlot, AtlasWriter, array_view, atlas_sampler, atlas_staging, blank_atlas, create_tints,
 };
 use super::words::{Staged, Words};
-use super::{Budget, SpriteEntry, SpriteUpload};
+use super::{SpriteEntry, SpriteUpload};
 use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 
+#[derive(Resource)]
 pub struct Sprites {
     pub atlases: [AtlasSlot; MAX_SPRITE_ARRAYS],
     pub atlas_sampler: Sampler,
     pub(crate) tints: Texture,
     pub(crate) tints_view: TextureView,
     pub(crate) tint_sampler: Sampler,
-    pub(crate) lightmap: Texture,
-    pub(crate) lightmap_view: TextureView,
-    pub(crate) lightmap_sampler: Sampler,
     pub frames: Words,
     pub table: Words,
+    pub(crate) animations: SpriteAnimations,
 }
 
 impl Sprites {
-    #[must_use]
-    pub fn lightmap_view(&self) -> &TextureView {
-        &self.lightmap_view
-    }
-
-    #[must_use]
-    pub fn lightmap_sampler(&self) -> &Sampler {
-        &self.lightmap_sampler
-    }
-
-    pub(crate) fn new(path: RenderPath, budget: &Budget, device: &RenderDevice) -> Self {
+    pub(crate) fn new(path: RenderPath, tint_size: [u32; 2], device: &RenderDevice) -> Self {
         let table = |label, row: usize| Words::new(path, label, (MAX_SPRITES * row) as u64, device);
-        let (tints, tint_sampler) = create_tints(budget, device);
-        let (lightmap, lightmap_sampler) = create_lightmap(device);
+        let (tints, tint_sampler) = create_tints(tint_size, device);
         Self {
             atlases: std::array::from_fn(|index| blank_atlas(index, device)),
             atlas_sampler: atlas_sampler(device),
             tints_view: array_view(&tints),
             tints,
             tint_sampler,
-            lightmap_view: lightmap.create_view(&TextureViewDescriptor::default()),
-            lightmap,
-            lightmap_sampler,
             frames: table("terrain animation frames", size_of::<AnimationFrame>()),
             table: table("terrain sprite table", size_of::<SpriteEntry>()),
+            animations: SpriteAnimations::default(),
         }
     }
 

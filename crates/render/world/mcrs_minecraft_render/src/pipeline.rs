@@ -18,7 +18,6 @@ use super::gbuffer_bindings::{gbuffer, present};
 use super::layer::blend;
 use super::model_depth_bias::model_depth_bias;
 use super::render_path::RenderPath;
-use super::shaders::Shaders;
 use super::terrain::Terrain;
 use super::transparency_bindings::{transparency, transparent_gbuffer};
 use super::views::Variant;
@@ -38,6 +37,35 @@ pub fn world_shader_defs(path: RenderPath) -> Vec<ShaderDefVal> {
         .into_iter()
         .chain(Words::shader_def(path))
         .collect()
+}
+
+#[derive(Resource)]
+pub(crate) struct Shaders {
+    greedy: Handle<Shader>,
+    model: Handle<Shader>,
+}
+
+impl Shaders {
+    fn format(&self, format: QuadFormat) -> &Handle<Shader> {
+        match format {
+            QuadFormat::Greedy => &self.greedy,
+            QuadFormat::Model => &self.model,
+        }
+    }
+}
+
+pub(crate) fn init_shaders(mut commands: Commands, asset_server: Res<AssetServer>) {
+    commands.insert_resource(Shaders {
+        greedy: asset_server.load("embedded://mcrs_minecraft_render/shaders/core/greedy.wesl"),
+        model: asset_server.load("embedded://mcrs_minecraft_render/shaders/core/model.wesl"),
+    });
+}
+
+#[derive(Clone, Copy)]
+struct TerrainInputs<'a> {
+    terrain: &'a Terrain,
+    shaders: &'a Shaders,
+    path: RenderPath,
 }
 
 const GROUP_INSTANCE: [VertexAttribute; 1] = [VertexAttribute {
@@ -232,6 +260,8 @@ pub(crate) fn frame_ready(
 pub(crate) fn prepare_deferred_pipelines(
     mut pipelines: ResMut<DeferredPipelines>,
     terrain: Option<Res<Terrain>>,
+    shaders: Option<Res<Shaders>>,
+    path: Res<RenderPath>,
     views: Query<&ExtractedView, With<Camera3d>>,
     fullscreen: Res<FullscreenShader>,
     asset_server: Res<AssetServer>,
@@ -243,12 +273,19 @@ pub(crate) fn prepare_deferred_pipelines(
     mut waited: Local<Option<(Instant, u32)>>,
     mut announced: Local<bool>,
 ) {
-    if let (Some(terrain), Some(view)) = (terrain.as_deref(), views.iter().next()) {
+    if let (Some(terrain), Some(shaders), Some(view)) =
+        (terrain.as_deref(), shaders.as_deref(), views.iter().next())
+    {
+        let inputs = TerrainInputs {
+            terrain,
+            shaders,
+            path: *path,
+        };
         if pipelines.lighting.is_none() {
             queue_pipelines(
                 &mut pipelines,
                 tint.as_deref().map(|tint| &tint.layout),
-                terrain,
+                inputs,
                 view,
                 &fullscreen,
                 &asset_server,
@@ -260,12 +297,12 @@ pub(crate) fn prepare_deferred_pipelines(
             .map(|tint| &tint.layout)
             .filter(|_| pipelines.tinted);
         if pipelines.transparency.is_none()
-            && pipelines.transparency_supported(terrain.path(), tint.as_deref())
+            && pipelines.transparency_supported(*path, tint.as_deref())
             && improved.is_some_and(|improved| improved.0)
         {
             pipelines.transparency = Some(queue_transparency(
                 tint_layout,
-                terrain,
+                inputs,
                 &fullscreen,
                 &asset_server,
                 &cache,
@@ -301,7 +338,7 @@ pub(crate) fn prepare_deferred_pipelines(
 fn queue_lighting_and_views(
     pipelines: &mut DeferredPipelines,
     tint_layout: Option<&BindGroupLayoutDescriptor>,
-    terrain: &Terrain,
+    TerrainInputs { terrain, path, .. }: TerrainInputs,
     fullscreen: &FullscreenShader,
     asset_server: &AssetServer,
     cache: &PipelineCache,
@@ -339,7 +376,7 @@ fn queue_lighting_and_views(
             )
         };
         if let Some(fragment) = descriptor.fragment.as_mut() {
-            fragment.shader_defs = world_shader_defs(terrain.path());
+            fragment.shader_defs = world_shader_defs(path);
             if !def.is_empty() {
                 fragment.shader_defs.push(def.into());
             }
@@ -389,7 +426,7 @@ fn queue_lighting_and_views(
 fn queue_pipelines(
     pipelines: &mut DeferredPipelines,
     tint_layout: Option<&BindGroupLayoutDescriptor>,
-    terrain: &Terrain,
+    inputs: TerrainInputs,
     view: &ExtractedView,
     fullscreen: &FullscreenShader,
     asset_server: &AssetServer,
@@ -411,16 +448,16 @@ fn queue_pipelines(
     queue_lighting_and_views(
         pipelines,
         tint_layout,
-        terrain,
+        inputs,
         fullscreen,
         asset_server,
         cache,
     );
     for (kind, wireframe) in gbuffer_slots().chain(forward_slots()) {
         let descriptor = terrain_descriptor(
-            &terrain.binds,
-            &terrain.shaders,
-            terrain.path(),
+            &inputs.terrain.binds,
+            inputs.shaders,
+            inputs.path,
             kind,
             wireframe,
         );
@@ -433,7 +470,11 @@ fn queue_pipelines(
 
 fn queue_transparency(
     tint_layout: Option<&BindGroupLayoutDescriptor>,
-    terrain: &Terrain,
+    TerrainInputs {
+        terrain,
+        shaders,
+        path,
+    }: TerrainInputs,
     fullscreen: &FullscreenShader,
     asset_server: &AssetServer,
     cache: &PipelineCache,
@@ -459,7 +500,7 @@ fn queue_transparency(
         )
     };
     if let Some(fragment) = lighting.fragment.as_mut() {
-        fragment.shader_defs = world_shader_defs(terrain.path());
+        fragment.shader_defs = world_shader_defs(path);
         fragment.shader_defs.push("IMPROVED".into());
         if tint_layout.is_some() {
             fragment.shader_defs.push("LIGHT_TINT".into());
@@ -467,13 +508,7 @@ fn queue_transparency(
     }
     let translucent = QuadFormat::ALL.map(|format| {
         let kind = DrawKind::new(Pass::Translucent, format);
-        let mut descriptor = terrain_descriptor(
-            &terrain.binds,
-            &terrain.shaders,
-            terrain.path(),
-            kind,
-            false,
-        );
+        let mut descriptor = terrain_descriptor(&terrain.binds, shaders, path, kind, false);
         descriptor.label = Some(format!("terrain translucent {} improved", format.label()).into());
         descriptor.layout.push(transparency::layout());
         if let Some(fragment) = descriptor.fragment.as_mut() {

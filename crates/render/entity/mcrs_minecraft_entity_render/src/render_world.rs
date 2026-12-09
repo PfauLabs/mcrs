@@ -3,13 +3,12 @@ use std::collections::HashMap;
 use bevy::core_pipeline::core_3d::CORE_3D_DEPTH_FORMAT;
 use bevy::prelude::*;
 use bevy::render::MainWorld;
-use bevy::render::render_resource::PipelineCache;
 use bevy::render::renderer::{RenderContext, RenderDevice, RenderQueue, ViewQuery};
 use bevy::render::view::ViewDepthStencilTexture;
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_render::{
-    DEPTH_COMPARE, DeferredFrame, FrameView, GBUFFER_FORMATS, Occlusion, PassSlot, PassTimestamps,
-    Terrain, TerrainShade,
+    DEPTH_COMPARE, DeferredFrame, FrameView, GBUFFER_FORMATS, Hiz, Lightmap, PassSlot,
+    PassTimestamps, PyramidLevels, TerrainShade,
 };
 
 use crate::draw_targets::DrawTargets;
@@ -135,12 +134,12 @@ fn merge(pending: &mut SlotUpload, next: SlotUpload) {
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(86))]
 pub(crate) fn prepare_entities(
     mut state: ResMut<EntityRenderState>,
-    terrain: Option<Res<Terrain>>,
+    lightmap: Option<Res<Lightmap>>,
     figure_targets: Option<Res<FigureTargets>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
-    let Some(terrain) = terrain else {
+    let Some(lightmap) = lightmap else {
         return;
     };
     if let Some(library) = state.library.take() {
@@ -191,12 +190,11 @@ pub(crate) fn prepare_entities(
         }
     }
     if let (Some(targets), Some(gpu)) = (figure_targets, state.gpu.as_mut()) {
-        let sprites = &terrain.sprites;
         gpu.prepare_figure(
             device.wgpu_device(),
             *targets,
-            sprites.lightmap_view(),
-            sprites.lightmap_sampler(),
+            &lightmap.view,
+            &lightmap.sampler,
         );
     }
 }
@@ -204,11 +202,10 @@ pub(crate) fn prepare_entities(
 #[derive(bevy::ecs::system::SystemParam)]
 pub(crate) struct EntityFrameParams<'w> {
     frame: Option<Res<'w, DeferredFrame>>,
-    terrain: Option<Res<'w, Terrain>>,
+    levels: Option<Res<'w, PyramidLevels>>,
+    hiz: Option<Res<'w, Hiz>>,
     view: Option<Res<'w, FrameView>>,
     shade: Option<Res<'w, TerrainShade>>,
-    occlusion: Res<'w, Occlusion>,
-    cache: Res<'w, PipelineCache>,
     timestamps: Res<'w, PassTimestamps>,
     device: Res<'w, RenderDevice>,
     queue: Res<'w, RenderQueue>,
@@ -220,9 +217,9 @@ pub(crate) fn draw_entities(
     params: EntityFrameParams,
     mut ctx: RenderContext,
 ) {
-    let (Some(frame), Some(terrain), Some(view)) = (
+    let (Some(frame), Some(levels), Some(view)) = (
         params.frame.as_deref(),
-        params.terrain.as_deref(),
+        params.levels.as_deref(),
         params.view.as_deref(),
     ) else {
         return;
@@ -251,7 +248,7 @@ pub(crate) fn draw_entities(
         .shade
         .map_or_else(CardinalLight::default, |shade| shade.0);
     let mut uniform = FrameUniform::new(view, clock.tick, clock.partial_tick, light);
-    uniform.hiz_levels = terrain.depth_pyramid_levels(&params.occlusion, &params.cache);
+    uniform.hiz_levels = levels.0;
     uniform.height_threshold = threshold.pixels();
     gpu.write_frame(&params.queue, &uniform, pending.slot_count);
     let queries = params
@@ -262,7 +259,7 @@ pub(crate) fn draw_entities(
             set,
             first: first + 2 * PassSlot::EntityScatter as u32,
         });
-    gpu.encode_compute(encoder, queries, Some(terrain));
+    gpu.encode_compute(encoder, queries, params.hiz.as_deref());
     let color_attachments = frame.targets.each_ref().map(|target| {
         Some(wgpu::RenderPassColorAttachment {
             view: target,

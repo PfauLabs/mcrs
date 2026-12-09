@@ -9,6 +9,8 @@ use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 
 use super::arenas::{Pending, Placement};
+use super::lightmap::Lightmap;
+use super::sprites::Sprites;
 use super::staging::Staging;
 use super::stats::FrameCounts;
 use super::terrain::Terrain;
@@ -85,7 +87,9 @@ impl Uploads {
 
 #[derive(SystemParam)]
 pub(super) struct UploadParams<'w> {
-    pub terrain: Option<ResMut<'w, Terrain>>,
+    terrain: Option<ResMut<'w, Terrain>>,
+    sprites: Option<ResMut<'w, Sprites>>,
+    lightmap: Option<Res<'w, Lightmap>>,
     staging: Option<ResMut<'w, Staging>>,
     uploads: Res<'w, Uploads>,
     device: Res<'w, RenderDevice>,
@@ -102,6 +106,8 @@ pub(super) struct UploadParams<'w> {
 pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEncoder) {
     let UploadParams {
         terrain,
+        sprites,
+        lightmap,
         staging,
         uploads,
         device,
@@ -110,10 +116,16 @@ pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
         counts,
         budget,
     } = params;
-    let (Some(terrain), Some(staging)) = (terrain.as_mut(), staging) else {
+    let (Some(terrain), Some(sprites), Some(lightmap), Some(staging)) = (
+        terrain.as_mut(),
+        sprites.as_mut(),
+        lightmap.as_deref(),
+        staging,
+    ) else {
         return;
     };
     let terrain = terrain.as_mut();
+    let sprites = sprites.as_mut();
     let Staging { belt, texels } = staging.as_mut();
     texels.reset();
     let mut staged = Staged {
@@ -134,16 +146,16 @@ pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
                 None => break,
                 Some(Upload::Tints { origin, size, data }) => {
                     let _writing = info_span!("upload tints").entered();
-                    stage_tint_square(&terrain.sprites.tints, origin, size, &data, &mut staged);
+                    stage_tint_square(&sprites.tints, origin, size, &data, &mut staged);
                     budget = budget.saturating_sub(data.len());
                     continue;
                 }
                 Some(Upload::Sprites(upload)) => {
                     let _adding = info_span!("upload sprites").entered();
-                    let (spent, rebound) = terrain.sprites.update(&upload, device, &mut staged);
-                    terrain.animations.replace(&upload.animations);
+                    let (spent, rebound) = sprites.update(&upload, device, &mut staged);
+                    sprites.animations.replace(&upload.animations);
                     if rebound {
-                        terrain.rebuild_draw(device, pipeline_cache);
+                        terrain.rebuild_draw(sprites, lightmap, device, pipeline_cache);
                     }
                     budget = budget.saturating_sub(spent);
                     continue;
@@ -151,7 +163,7 @@ pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
                 Some(Upload::Geometry(placement)) => {
                     let grown = terrain.arenas.fit(&placement, device, staged.encoder);
                     if grown.geometry {
-                        terrain.rebuild_draw(device, pipeline_cache);
+                        terrain.rebuild_draw(sprites, lightmap, device, pipeline_cache);
                     }
                     if let Some(cull) = &mut terrain.cull {
                         if grown.groups {
@@ -216,7 +228,7 @@ pub(super) fn apply_uploads(params: &mut UploadParams, encoder: &mut CommandEnco
             );
         }
         let _rebuilding = info_span!("upload rebuild params").entered();
-        terrain.rebuild_params(device, pipeline_cache);
+        terrain.rebuild_params(sprites, lightmap, device, pipeline_cache);
     }
 
     {

@@ -18,8 +18,10 @@ use mcrs_minecraft_mesh_format::pack::GROUP_QUADS;
 use wgpu::RenderPassTimestampWrites;
 
 use super::color_attachment::{color_attachment, loaded};
+use super::cull::CullInputs;
 use super::draws::PARAMS_STRIDE;
 use super::gbuffer::DeferredFrame;
+use super::hiz::Hiz;
 use super::layer::LayerGroup;
 use super::pipeline::{DeferredPipelines, TransparencyPipelines, terrain_slot};
 use super::shared_types::DrawArgRow;
@@ -50,7 +52,6 @@ pub(super) fn drop_unused_bins(
 #[derive(SystemParam)]
 pub(super) struct FrameParams<'w> {
     pipeline_cache: Res<'w, PipelineCache>,
-    device: Res<'w, RenderDevice>,
     mask: Res<'w, DrawMask>,
     occlusion: Res<'w, Occlusion>,
     counts: Res<'w, FrameCounts>,
@@ -65,36 +66,34 @@ type WorldView = (
 );
 
 pub(super) fn upload_frame(
-    view: ViewQuery<WorldView>,
+    _view: ViewQuery<WorldView>,
     mut uploads: UploadParams,
     frame: FrameParams,
     mut ctx: RenderContext,
 ) {
-    let (_, depth, _, _) = view.into_inner();
     apply_uploads(&mut uploads, ctx.command_encoder());
-    if let Some(terrain) = uploads.terrain.as_deref_mut()
-        && let Some(cull) = &mut terrain.cull
-    {
-        cull.fit_pyramid(depth, &frame.device, &frame.pipeline_cache);
-    }
     frame.counts.terrain_draws.store(0, Ordering::Relaxed);
 }
 
 pub(super) fn cull_frame(
     _view: ViewQuery<WorldView>,
     terrain: Option<Res<Terrain>>,
+    hiz: Option<Res<Hiz>>,
     frame: FrameParams,
     mut ctx: RenderContext,
 ) {
-    let Some(terrain) = terrain.as_deref() else {
+    let (Some(terrain), Some(hiz)) = (terrain.as_deref(), hiz.as_deref()) else {
         return;
     };
     let Some(cull) = &terrain.cull else {
         return;
     };
     cull.cull(
-        &terrain.binds,
-        &terrain.list,
+        CullInputs {
+            binds: &terrain.binds,
+            list: &terrain.list,
+            hiz,
+        },
         terrain.budget.sections,
         &frame.pipeline_cache,
         &frame.timestamps,
@@ -106,10 +105,11 @@ pub(super) fn cull_frame(
 pub(super) fn build_occlusion(
     _view: ViewQuery<WorldView>,
     terrain: Option<Res<Terrain>>,
+    hiz: Option<Res<Hiz>>,
     frame: FrameParams,
     mut ctx: RenderContext,
 ) {
-    let Some(terrain) = terrain.as_deref() else {
+    let (Some(terrain), Some(hiz)) = (terrain.as_deref(), hiz.as_deref()) else {
         return;
     };
     let Some(cull) = terrain
@@ -120,8 +120,11 @@ pub(super) fn build_occlusion(
         return;
     };
     cull.cull_second(
-        &terrain.binds,
-        &terrain.list,
+        CullInputs {
+            binds: &terrain.binds,
+            list: &terrain.list,
+            hiz,
+        },
         &frame.pipeline_cache,
         &frame.timestamps,
         &frame.mask,
@@ -177,6 +180,7 @@ pub fn draw_layer_group<'pass>(
 #[derive(SystemParam)]
 pub(crate) struct DeferredParams<'w> {
     terrain: Option<Res<'w, Terrain>>,
+    hiz: Option<Res<'w, Hiz>>,
     frame: Option<Res<'w, DeferredFrame>>,
     pipelines: Res<'w, DeferredPipelines>,
     cache: Res<'w, PipelineCache>,
@@ -328,8 +332,8 @@ impl DeferredParams<'_> {
         );
         self.draw_opaque(&mut pass, terrain, DrawArgRow::SecondPassDraws);
         drop(pass);
-        if let Some(cull) = &terrain.cull {
-            cull.build_pyramid(&self.cache, None, ctx.command_encoder());
+        if let Some(hiz) = self.hiz.as_deref() {
+            hiz.build(&self.cache, None, ctx.command_encoder());
         }
     }
 
@@ -361,7 +365,10 @@ impl DeferredParams<'_> {
                 return display.draw(&mut ctx, target, source, &self.cache, &device);
             }
             Lighting::Pyramid => {
-                let source = DepthSource::Pyramid(terrain);
+                let Some(hiz) = self.hiz.as_deref() else {
+                    return;
+                };
+                let source = DepthSource::Pyramid(hiz);
                 return display.draw(&mut ctx, target, source, &self.cache, &device);
             }
             Lighting::Variant(variant) => self.pipelines.variant(variant, &self.cache),
@@ -463,48 +470,6 @@ impl DeferredParams<'_> {
             .terrain_draws
             .fetch_add(draws, Ordering::Relaxed);
         span.end(&mut pass);
-    }
-}
-
-impl DeferredFrame {
-    fn gbuffer_pass<'a>(
-        &self,
-        ctx: &'a mut RenderContext,
-        label: &'static str,
-        depth: &ViewDepthStencilTexture,
-        clear: bool,
-        timestamp_writes: Option<RenderPassTimestampWrites<'_>>,
-    ) -> TrackedRenderPass<'a> {
-        let color_attachments = self.targets.each_ref().map(|view| {
-            Some(RenderPassColorAttachment {
-                view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: Operations {
-                    load: if clear {
-                        LoadOp::Clear(default())
-                    } else {
-                        LoadOp::Load
-                    },
-                    store: StoreOp::Store,
-                },
-            })
-        });
-        ctx.begin_tracked_render_pass(RenderPassDescriptor {
-            label: Some(label),
-            color_attachments: &color_attachments,
-            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
-                view: depth.attachment.depth_stencil_views().attachment_view(),
-                depth_ops: Some(Operations {
-                    load: LoadOp::Load,
-                    store: StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            timestamp_writes,
-            occlusion_query_set: None,
-            multiview_mask: None,
-        })
     }
 }
 

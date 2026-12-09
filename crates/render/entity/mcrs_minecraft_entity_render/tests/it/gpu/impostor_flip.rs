@@ -18,7 +18,7 @@ use mcrs_minecraft_entity_library::{
 };
 use mcrs_minecraft_entity_render::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
-use mcrs_minecraft_render::{CameraOrigin, FrameView};
+use mcrs_minecraft_render::FrameView;
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
@@ -278,10 +278,8 @@ fn camera(height: f32, distance: f32, elevation: f32, phase: [f32; 2]) -> FrameV
     FrameView::new(
         projection,
         view,
-        CameraOrigin {
-            section,
-            offset: eye - origin,
-        },
+        section,
+        eye - origin,
         Vec2::splat(SIZE as f32),
     )
 }

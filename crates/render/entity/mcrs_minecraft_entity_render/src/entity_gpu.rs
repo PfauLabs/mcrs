@@ -17,7 +17,7 @@ use mcrs_minecraft_entity_library::{
     Capacities, CullRecord, EntityLibrary, InputRecord, StateRecord, VariantRecord,
 };
 use mcrs_minecraft_entity_view::{FigureFrame, SlotUpload};
-use mcrs_minecraft_render::Terrain;
+use mcrs_minecraft_render::Hiz;
 
 #[derive(Clone, Copy, Debug)]
 pub struct PassQueries<'a> {
@@ -268,7 +268,7 @@ impl EntityGpu {
         &mut self,
         encoder: &mut CommandEncoder,
         queries: Option<PassQueries<'_>>,
-        terrain: Option<&Terrain>,
+        hiz: Option<&Hiz>,
     ) {
         let writes = |pass: ComputePass| {
             queries.map(|queries| {
@@ -290,7 +290,7 @@ impl EntityGpu {
             encoder,
             &self.pipelines,
             &self.pyramid_stand_in,
-            terrain,
+            hiz,
             writes,
         );
         self.world.encode_impostor_prepare(encoder, &self.pipelines);

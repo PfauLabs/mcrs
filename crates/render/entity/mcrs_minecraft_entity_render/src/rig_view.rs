@@ -1,4 +1,4 @@
-use mcrs_minecraft_render::Terrain;
+use mcrs_minecraft_render::Hiz;
 use wgpu::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindingResource, Buffer, BufferDescriptor,
     BufferUsages, CommandEncoder, ComputePassDescriptor, ComputePassTimestampWrites, Device, Queue,
@@ -220,7 +220,7 @@ impl RigView {
         encoder: &mut CommandEncoder,
         pipelines: &Pipelines,
         pyramid_stand_in: &BindGroup,
-        terrain: Option<&Terrain>,
+        hiz: Option<&Hiz>,
         writes: impl Fn(ComputePass) -> Option<ComputePassTimestampWrites<'a>>,
     ) {
         self.frame.reset_counters(encoder);
@@ -232,8 +232,8 @@ impl RigView {
             pass.set_pipeline(&pipelines.cull);
             pass.set_bind_group(0, &self.binds.cull, &[]);
             pass.set_bind_group(PYRAMID_GROUP, pyramid_stand_in, &[]);
-            if let Some(terrain) = terrain {
-                terrain.bind_depth_pyramid(&mut pass, PYRAMID_GROUP);
+            if let Some(hiz) = hiz {
+                hiz.bind(&mut pass, PYRAMID_GROUP);
             }
             pass.dispatch_workgroups(self.cull_workgroups, 1, 1);
             pass.set_pipeline(&pipelines.dispatch_args);

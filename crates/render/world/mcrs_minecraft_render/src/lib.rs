@@ -17,19 +17,20 @@ mod hiz;
 pub mod hiz_bindings;
 mod improved_transparency;
 mod layer;
+mod lightmap;
 mod model_depth_bias;
 pub mod name_tag;
 mod panorama;
 mod pass;
 mod pipeline;
 mod present;
+mod pyramid_levels;
 mod reconstruct;
 mod render_path;
 #[cfg(test)]
 mod shader_layout;
 #[cfg(test)]
 mod shader_layout_emit;
-mod shaders;
 mod shared_types;
 mod shared_wgsl;
 mod show;
@@ -51,6 +52,7 @@ mod views;
 mod words;
 mod world_fog;
 mod world_image;
+mod world_light;
 pub mod world_text;
 pub mod world_text_bindings;
 
@@ -78,19 +80,23 @@ pub use arenas::Placement;
 pub use frame::{CameraOrigin, TerrainShade, clip_from_relative};
 pub use frame_view::{FrameView, SIDE_PLANES};
 pub use gbuffer::{DeferredFrame, GBUFFER_FORMATS};
+pub use hiz::Hiz;
 pub use improved_transparency::ImprovedTransparency;
 pub use layer::LayerGroup;
+pub use lightmap::Lightmap;
 pub use panorama::{
     CUBE_FACES, PanoramaDraw, PanoramaImages, PanoramaPass, PanoramaPlugin, PanoramaView,
 };
 pub use pass::draw_layer_group;
 pub use pipeline::{TERRAIN_PIPELINES, terrain_slot, world_shader_defs};
+pub use pyramid_levels::PyramidLevels;
 pub use render_path::RenderPath;
 pub use shared_types::{
     CameraUniform, DrawArgRow, DrawArgs, Params, SectionDesc, SkyUniform, SpriteEntry,
 };
 pub use shared_wgsl::{GBUFFER_ENCODE_WGSL, VISIBILITY_WGSL};
 pub use show::{DepthDisplay, DepthSource};
+pub use sprites::Sprites;
 pub use stats::{FrameCounts, VERTICES_PER_QUAD, args_reset};
 pub use terrain::Terrain;
 pub use timestamps::{PassSlot, PassTimestamps};
@@ -98,6 +104,7 @@ pub use upload::{Upload, Uploads};
 pub use views::{DebugView, DebugViews, SelectedView};
 pub use words::Words;
 pub use world_fog::WorldFog;
+pub use world_light::{WorldLight, WorldLightSystems};
 
 pub use descriptor::common as pipeline_descriptor;
 pub use frame::uniform as uniform_buffer;
@@ -337,7 +344,12 @@ impl Plugin for TerrainPlugin {
             .init_resource::<pipeline::DeferredPipelines>()
             .add_systems(
                 RenderStartup,
-                (terrain::init_terrain, show::init_depth_display),
+                (
+                    terrain::init_terrain,
+                    hiz::init_hiz,
+                    pipeline::init_shaders,
+                    show::init_depth_display,
+                ),
             )
             .add_systems(
                 Render,
@@ -345,7 +357,9 @@ impl Plugin for TerrainPlugin {
                     pass::drop_unused_bins
                         .run_if(pass::has_unused_bins)
                         .in_set(RenderSystems::Prepare),
-                    terrain::write_lightmap.in_set(RenderSystems::Prepare),
+                    lightmap::write_lightmap
+                        .in_set(RenderSystems::Prepare)
+                        .after(WorldLightSystems),
                     terrain::write_animation_frames.in_set(RenderSystems::Prepare),
                     (frame_view::write_frame_view, terrain::write_camera)
                         .chain()
@@ -365,6 +379,10 @@ impl Plugin for TerrainPlugin {
                 Core3d,
                 (
                     pass::upload_frame.in_set(WorldPass::Upload),
+                    hiz::fit_hiz.in_set(WorldPass::Upload),
+                    terrain::write_pyramid_levels
+                        .after(WorldPass::Upload)
+                        .before(WorldPass::Cull),
                     pass::cull_frame
                         .in_set(WorldPass::Cull)
                         .run_if(pipeline::frame_ready)

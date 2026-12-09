@@ -5,11 +5,20 @@ use mcrs_minecraft_mesh_format::pack::MAX_SPRITE_ARRAYS;
 
 use super::arenas::Arenas;
 use super::frame::Frame;
+use super::lightmap::Lightmap;
 use super::render_path::RenderPath;
 use super::sprites::Sprites;
 use super::terrain_bindings::{terrain_draw, terrain_view};
 
 const _: () = assert!(MAX_SPRITE_ARRAYS == 4);
+
+#[derive(Clone, Copy)]
+pub(super) struct DrawInputs<'a> {
+    pub arenas: &'a Arenas,
+    pub visible: Option<&'a Buffer>,
+    pub sprites: &'a Sprites,
+    pub lightmap: &'a Lightmap,
+}
 
 pub(super) struct Bindings {
     pub view_layout: BindGroupLayoutDescriptor,
@@ -22,9 +31,7 @@ impl Bindings {
     pub fn new(
         path: RenderPath,
         frame: &Frame,
-        arenas: &Arenas,
-        visible: Option<&Buffer>,
-        sprites: &Sprites,
+        inputs: DrawInputs,
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
     ) -> Self {
@@ -38,14 +45,7 @@ impl Bindings {
                 camera: &frame.camera,
             }),
         );
-        let draw = draw_bind_group(
-            &draw_layout,
-            arenas,
-            visible,
-            sprites,
-            device,
-            pipeline_cache,
-        );
+        let draw = draw_bind_group(&draw_layout, inputs, device, pipeline_cache);
         Self {
             view_layout,
             draw_layout,
@@ -56,28 +56,22 @@ impl Bindings {
 
     pub fn rebuild_draw(
         &mut self,
-        arenas: &Arenas,
-        visible: Option<&Buffer>,
-        sprites: &Sprites,
+        inputs: DrawInputs,
         device: &RenderDevice,
         pipeline_cache: &PipelineCache,
     ) {
-        self.draw = draw_bind_group(
-            &self.draw_layout,
-            arenas,
-            visible,
-            sprites,
-            device,
-            pipeline_cache,
-        );
+        self.draw = draw_bind_group(&self.draw_layout, inputs, device, pipeline_cache);
     }
 }
 
 fn draw_bind_group(
     layout: &BindGroupLayoutDescriptor,
-    arenas: &Arenas,
-    visible: Option<&Buffer>,
-    sprites: &Sprites,
+    DrawInputs {
+        arenas,
+        visible,
+        sprites,
+        lightmap,
+    }: DrawInputs,
     device: &RenderDevice,
     pipeline_cache: &PipelineCache,
 ) -> BindGroup {
@@ -97,8 +91,8 @@ fn draw_bind_group(
         sprites: &sprites.table,
         faces: &arenas.faces,
         sections: &arenas.sections,
-        lightmap_levels: &sprites.lightmap_view,
-        lightmap_sampler: &sprites.lightmap_sampler,
+        lightmap_levels: &lightmap.view,
+        lightmap_sampler: &lightmap.sampler,
     });
     device.create_bind_group(
         "terrain draw",

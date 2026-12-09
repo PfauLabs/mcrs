@@ -21,7 +21,7 @@ use bevy::render::{ExtractSchedule, Render, RenderApp, RenderStartup, RenderSyst
 use bevy::shader::Shader;
 use mcrs_minecraft_entity_render::{FigureDraw, FigureTargets, FigureViewSystems};
 use mcrs_minecraft_render::{
-    DEPTH_COMPARE, PassSlot, PassTimestamps, RenderPath, Terrain, Words, WorldPass,
+    DEPTH_COMPARE, PassSlot, PassTimestamps, RenderPath, Sprites, Words, WorldPass,
     pipeline_descriptor, uniform_buffer, world_shader_defs,
 };
 
@@ -125,14 +125,10 @@ struct GuiPassKey {
 }
 
 impl GuiPassKey {
-    fn of(view: &ExtractedView, terrain: &Terrain, atlas: &GpuImage, glint: &GpuImage) -> Self {
+    fn of(view: &ExtractedView, sprites: &Sprites, atlas: &GpuImage, glint: &GpuImage) -> Self {
         Self {
             format: view.target_format,
-            terrain: terrain
-                .sprites
-                .atlases
-                .each_ref()
-                .map(|slot| slot.texture.id()),
+            terrain: sprites.atlases.each_ref().map(|slot| slot.texture.id()),
             atlas: atlas.texture_view.id(),
             glint: glint.texture_view.id(),
         }
@@ -209,12 +205,12 @@ pub(super) fn init_gui_pass(
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
 fn gui_pass_stale(
     pass: Option<Res<GuiPass>>,
-    terrain: Option<Res<Terrain>>,
+    sprites: Option<Res<Sprites>>,
     images: Option<Res<GuiImages>>,
     gpu: Res<RenderAssets<GpuImage>>,
     views: GuiViews,
 ) -> bool {
-    let (Some(pass), Some(terrain), Some(images)) = (pass, terrain, images) else {
+    let (Some(pass), Some(sprites), Some(images)) = (pass, sprites, images) else {
         return false;
     };
     let (Some(view), Some(atlas), Some(glint)) = (
@@ -224,7 +220,7 @@ fn gui_pass_stale(
     ) else {
         return false;
     };
-    pass.key != Some(GuiPassKey::of(view, &terrain, atlas, glint))
+    pass.key != Some(GuiPassKey::of(view, &sprites, atlas, glint))
 }
 
 #[expect(
@@ -236,12 +232,13 @@ pub(super) fn prepare_gui_pass(
     pass: Option<ResMut<GuiPass>>,
     images: Option<Res<GuiImages>>,
     gpu: Res<RenderAssets<GpuImage>>,
-    terrain: Option<Res<Terrain>>,
+    sprites: Option<Res<Sprites>>,
+    path: Res<RenderPath>,
     views: GuiViews,
     device: Res<RenderDevice>,
     pipeline_cache: Res<PipelineCache>,
 ) {
-    let (Some(mut pass), Some(terrain), Some(images)) = (pass, terrain, images) else {
+    let (Some(mut pass), Some(sprites), Some(images)) = (pass, sprites, images) else {
         return;
     };
     let (Some(view), Some(atlas), Some(glint)) = (
@@ -289,9 +286,9 @@ pub(super) fn prepare_gui_pass(
                 view,
                 blend,
             );
-            descriptor.vertex.shader_defs = world_shader_defs(terrain.path());
+            descriptor.vertex.shader_defs = world_shader_defs(*path);
             if let Some(fragment) = descriptor.fragment.as_mut() {
-                fragment.shader_defs = world_shader_defs(terrain.path());
+                fragment.shader_defs = world_shader_defs(*path);
                 for target in fragment.targets.iter_mut().flatten() {
                     target.write_mask = write_mask;
                 }
@@ -339,7 +336,6 @@ pub(super) fn prepare_gui_pass(
             full_blue: queue_pipeline(GuiDrawKind::FullBlue),
         });
     }
-    let sprites = &terrain.sprites;
     pass.bind_group = Some(device.create_bind_group(
         "gui items",
         &pipeline_cache.get_bind_group_layout(&pass.layout),
@@ -357,7 +353,7 @@ pub(super) fn prepare_gui_pass(
             &glint.sampler,
         )),
     ));
-    pass.key = Some(GuiPassKey::of(view, &terrain, atlas, glint));
+    pass.key = Some(GuiPassKey::of(view, &sprites, atlas, glint));
 }
 
 pub(super) fn upload_glyphs(

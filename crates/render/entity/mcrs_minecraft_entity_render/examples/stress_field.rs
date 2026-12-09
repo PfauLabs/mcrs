@@ -51,7 +51,7 @@ use mcrs_minecraft_entity_render::{
     PassQueries, RigBuffer,
 };
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
-use mcrs_minecraft_render::{CameraOrigin, FrameView};
+use mcrs_minecraft_render::FrameView;
 
 const SIDE: i32 = 316;
 const WIDTH: u32 = 2560;
@@ -232,7 +232,8 @@ fn camera() -> FrameView {
     FrameView::new(
         projection,
         view,
-        CameraOrigin { section, offset },
+        section,
+        offset,
         Vec2::new(WIDTH as f32, HEIGHT as f32),
     )
 }

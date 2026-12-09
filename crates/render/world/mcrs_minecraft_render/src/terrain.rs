@@ -2,53 +2,39 @@ use std::sync::Arc;
 
 use bevy::prelude::*;
 use bevy::render::camera::ExtractedCamera;
-use bevy::render::render_phase::TrackedRenderPass;
-use bevy::render::render_resource::{
-    BindGroup, BindGroupLayoutDescriptor, Buffer, ComputePass, PipelineCache,
-};
+use bevy::render::render_resource::{BindGroup, BindGroupLayoutDescriptor, Buffer, PipelineCache};
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::view::ExtractedView;
 use mcrs_minecraft_mesh_format::face_shade;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
-use crate::sky::ExtractedSky;
-
 use super::arenas::Arenas;
-use super::binds::Bindings;
+use super::binds::{Bindings, DrawInputs};
 use super::cull::Cull;
 use super::draws::DrawList;
 use super::frame::{Frame, TerrainShade};
 use super::frame_view::FrameView;
+use super::hiz::Hiz;
+use super::lightmap::Lightmap;
+use super::pyramid_levels::PyramidLevels;
 use super::render_path::RenderPath;
-use super::shaders::Shaders;
 use super::shared_types::CameraUniform;
-use super::sprite_animations::{SpriteAnimations, TICKS_PER_SECOND};
+use super::sprite_animations::TICKS_PER_SECOND;
 use super::sprites::Sprites;
 use super::staging::Staging;
-use super::texture;
-use super::{
-    Brightness, Budget, Occlusion, PinnedTick, QuadCull, RenderDistance, TerrainBudget, WorldFog,
-};
+use super::{Budget, Occlusion, PinnedTick, QuadCull, RenderDistance, TerrainBudget, WorldFog};
 
 #[derive(Resource)]
 pub struct Terrain {
-    pub(super) path: RenderPath,
     pub(super) budget: Arc<Budget>,
     pub(super) arenas: Arenas,
     pub(super) frame: Frame,
-    pub sprites: Sprites,
-    pub(super) animations: SpriteAnimations,
     pub(super) binds: Bindings,
-    pub(super) shaders: Shaders,
     pub(super) list: DrawList,
     pub(super) cull: Option<Cull>,
 }
 
 impl Terrain {
-    pub fn path(&self) -> RenderPath {
-        self.path
-    }
-
     pub fn view_layout(&self) -> &BindGroupLayoutDescriptor {
         &self.binds.view_layout
     }
@@ -63,42 +49,6 @@ impl Terrain {
 
     pub fn draw_bind_group(&self) -> &BindGroup {
         &self.binds.draw
-    }
-
-    pub fn bind_depth_pyramid(&self, pass: &mut ComputePass<'_>, index: u32) {
-        if let Some(cull) = &self.cull {
-            cull.bind_pyramid(pass, index);
-        }
-    }
-
-    pub fn depth_pyramid_levels(
-        &self,
-        occlusion: &Occlusion,
-        pipeline_cache: &PipelineCache,
-    ) -> u32 {
-        match &self.cull {
-            Some(cull) if self.second_pass(occlusion, pipeline_cache) => cull.pyramid_levels(),
-            _ => 0,
-        }
-    }
-
-    pub(super) fn hiz_levels(&self, occlusion: &Occlusion) -> u32 {
-        match &self.cull {
-            Some(cull) if occlusion.0 => cull.pyramid_levels(),
-            _ => 0,
-        }
-    }
-
-    pub(crate) fn bind_depth_pyramid_render<'a>(
-        &'a self,
-        pass: &mut TrackedRenderPass<'a>,
-        index: usize,
-    ) -> bool {
-        let Some(cull) = &self.cull else {
-            return false;
-        };
-        cull.bind_pyramid_render(pass, index);
-        true
     }
 
     pub fn draw_args(&self) -> Option<&Buffer> {
@@ -119,17 +69,32 @@ impl Terrain {
         }
     }
 
-    pub(super) fn rebuild_draw(&mut self, device: &RenderDevice, pipeline_cache: &PipelineCache) {
+    pub(super) fn rebuild_draw(
+        &mut self,
+        sprites: &Sprites,
+        lightmap: &Lightmap,
+        device: &RenderDevice,
+        pipeline_cache: &PipelineCache,
+    ) {
         self.binds.rebuild_draw(
-            &self.arenas,
-            self.cull.as_ref().map(Cull::visible),
-            &self.sprites,
+            DrawInputs {
+                arenas: &self.arenas,
+                visible: self.cull.as_ref().map(Cull::visible),
+                sprites,
+                lightmap,
+            },
             device,
             pipeline_cache,
         );
     }
 
-    pub(crate) fn rebuild_params(&mut self, device: &RenderDevice, pipeline_cache: &PipelineCache) {
+    pub(crate) fn rebuild_params(
+        &mut self,
+        sprites: &Sprites,
+        lightmap: &Lightmap,
+        device: &RenderDevice,
+        pipeline_cache: &PipelineCache,
+    ) {
         if let Err(kind) = self.list.rebuild() {
             error!(
                 ?kind,
@@ -147,7 +112,7 @@ impl Terrain {
         };
         cull.grow_visible(entries, device);
         cull.rebind(&self.arenas, device, pipeline_cache);
-        self.rebuild_draw(device, pipeline_cache);
+        self.rebuild_draw(sprites, lightmap, device, pipeline_cache);
     }
 }
 
@@ -163,7 +128,8 @@ pub(super) fn init_terrain(
     info!(?path, "terrain is drawn on this path");
     let arenas = Arenas::new(path, &budget, &device);
     let frame = Frame::new(&device);
-    let sprites = Sprites::new(path, &budget, &device);
+    let sprites = Sprites::new(path, budget.tint_size, &device);
+    let lightmap = Lightmap::new(&device);
     let cull = path.is_full().then(|| {
         Cull::new(
             &budget,
@@ -177,54 +143,32 @@ pub(super) fn init_terrain(
     let binds = Bindings::new(
         path,
         &frame,
-        &arenas,
-        cull.as_ref().map(Cull::visible),
-        &sprites,
+        DrawInputs {
+            arenas: &arenas,
+            visible: cull.as_ref().map(Cull::visible),
+            sprites: &sprites,
+            lightmap: &lightmap,
+        },
         &device,
         &pipeline_cache,
     );
 
     commands.insert_resource(Staging::new(&device, budget.upload));
     commands.insert_resource(Terrain {
-        path,
         list: DrawList::new(),
-        shaders: Shaders::load(&asset_server),
         budget,
         arenas,
         frame,
-        sprites,
-        animations: SpriteAnimations::default(),
         binds,
         cull,
     });
-}
-
-pub(super) fn write_lightmap(
-    If(terrain): If<Res<Terrain>>,
-    If(sky): If<Res<ExtractedSky>>,
-    brightness: Res<Brightness>,
-    queue: Res<RenderQueue>,
-    mut last: Local<Option<([[f32; 4]; 3], f32)>>,
-) {
-    let lights = [
-        sky.uniform.ambient,
-        sky.uniform.sky_light,
-        sky.uniform.block_light,
-    ];
-    if *last == Some((lights, brightness.0)) {
-        return;
-    }
-    *last = Some((lights, brightness.0));
-    texture::write_lightmap(
-        &terrain.sprites.lightmap,
-        &queue,
-        &sky.uniform,
-        brightness.0,
-    );
+    commands.insert_resource(sprites);
+    commands.insert_resource(lightmap);
+    commands.insert_resource(PyramidLevels::default());
 }
 
 pub(super) fn write_animation_frames(
-    If(mut terrain): If<ResMut<Terrain>>,
+    If(mut sprites): If<ResMut<Sprites>>,
     time: Res<Time>,
     pinned: Option<Res<PinnedTick>>,
     queue: Res<RenderQueue>,
@@ -233,16 +177,15 @@ pub(super) fn write_animation_frames(
         Some(pinned) => pinned.0 as f64,
         None => time.elapsed_secs_f64() * TICKS_PER_SECOND,
     };
-    let Terrain {
-        sprites,
-        animations,
-        ..
-    } = &mut *terrain;
-    animations.advance(ticks, &sprites.frames, &queue);
+    let Sprites {
+        frames, animations, ..
+    } = &mut *sprites;
+    animations.advance(ticks, frames, &queue);
 }
 
 pub(super) fn write_camera(
     If(terrain): If<Res<Terrain>>,
+    hiz: Option<Res<Hiz>>,
     frame_view: Option<Res<FrameView>>,
     views: Query<(&ExtractedView, &ExtractedCamera), With<Camera3d>>,
     occlusion: Res<Occlusion>,
@@ -273,7 +216,7 @@ pub(super) fn write_camera(
                 1.0 / terrain.budget.tint_size[0] as f32,
                 1.0 / terrain.budget.tint_size[1] as f32,
             ],
-            hiz_levels: terrain.hiz_levels(&occlusion),
+            hiz_levels: hiz.filter(|_| occlusion.0).map_or(0, |hiz| hiz.levels()),
             viewport: frame_view.viewport.to_array(),
             raster_viewport: views
                 .iter()
@@ -291,4 +234,17 @@ pub(super) fn write_camera(
             ..default()
         }),
     );
+}
+
+pub(super) fn write_pyramid_levels(
+    If(terrain): If<Res<Terrain>>,
+    hiz: Option<Res<Hiz>>,
+    occlusion: Res<Occlusion>,
+    pipeline_cache: Res<PipelineCache>,
+    If(mut levels): If<ResMut<PyramidLevels>>,
+) {
+    let next = hiz
+        .filter(|_| terrain.second_pass(&occlusion, &pipeline_cache))
+        .map_or(0, |hiz| hiz.levels());
+    levels.set_if_neq(PyramidLevels(next));
 }

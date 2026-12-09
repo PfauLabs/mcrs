@@ -1,7 +1,9 @@
 use bevy::prelude::*;
+use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::RenderDevice;
+use bevy::render::renderer::{RenderContext, RenderDevice};
 use bevy::render::view::ViewDepthStencilTexture;
+use wgpu::RenderPassTimestampWrites;
 
 use crate::attachment::{attachment, depth_view};
 use crate::gbuffer_bindings::{gbuffer, present};
@@ -96,6 +98,46 @@ impl DeferredFrame {
                 cache,
             ));
         }
+    }
+
+    pub(crate) fn gbuffer_pass<'a>(
+        &self,
+        ctx: &'a mut RenderContext,
+        label: &'static str,
+        depth: &ViewDepthStencilTexture,
+        clear: bool,
+        timestamp_writes: Option<RenderPassTimestampWrites<'_>>,
+    ) -> TrackedRenderPass<'a> {
+        let color_attachments = self.targets.each_ref().map(|view| {
+            Some(RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: Operations {
+                    load: if clear {
+                        LoadOp::Clear(default())
+                    } else {
+                        LoadOp::Load
+                    },
+                    store: StoreOp::Store,
+                },
+            })
+        });
+        ctx.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some(label),
+            color_attachments: &color_attachments,
+            depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                view: depth.attachment.depth_stencil_views().attachment_view(),
+                depth_ops: Some(Operations {
+                    load: LoadOp::Load,
+                    store: StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
     }
 }
 

@@ -1,15 +1,17 @@
 use bevy::prelude::*;
 use bevy::render::render_phase::TrackedRenderPass;
 use bevy::render::render_resource::*;
-use bevy::render::renderer::RenderDevice;
+use bevy::render::renderer::{RenderDevice, ViewQuery};
 use bevy::render::view::ViewDepthStencilTexture;
 use wgpu::ComputePassTimestampWrites;
 
 use crate::hiz_bindings::{depth_pyramid, hiz};
+use crate::render_path::RenderPath;
 
 const THREADS: u32 = 8;
 
-pub(super) struct Hiz {
+#[derive(Resource)]
+pub struct Hiz {
     texture: Texture,
     levels: Vec<TextureView>,
     binds: Vec<BindGroup>,
@@ -23,7 +25,7 @@ pub(super) struct Hiz {
 }
 
 impl Hiz {
-    pub fn new(
+    fn new(
         device: &RenderDevice,
         asset_server: &AssetServer,
         pipeline_cache: &PipelineCache,
@@ -59,11 +61,11 @@ impl Hiz {
         }
     }
 
-    pub fn levels(&self) -> u32 {
+    pub(crate) fn levels(&self) -> u32 {
         self.levels.len() as u32
     }
 
-    pub fn fit(
+    fn fit(
         &mut self,
         depth: &ViewDepthStencilTexture,
         device: &RenderDevice,
@@ -114,11 +116,11 @@ impl Hiz {
         pass.set_bind_group(index, &self.group, &[]);
     }
 
-    pub fn bind_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {
+    pub(crate) fn bind_render<'a>(&'a self, pass: &mut TrackedRenderPass<'a>, index: usize) {
         pass.set_bind_group(index, &self.group, &[]);
     }
 
-    pub fn build(
+    pub(crate) fn build(
         &self,
         pipeline_cache: &PipelineCache,
         timestamps: Option<ComputePassTimestampWrites<'_>>,
@@ -142,6 +144,27 @@ impl Hiz {
             size = (size / 2).max(UVec2::ONE);
         }
     }
+}
+
+pub(crate) fn init_hiz(
+    mut commands: Commands,
+    path: Res<RenderPath>,
+    device: Res<RenderDevice>,
+    asset_server: Res<AssetServer>,
+    pipeline_cache: Res<PipelineCache>,
+) {
+    if path.is_full() {
+        commands.insert_resource(Hiz::new(&device, &asset_server, &pipeline_cache));
+    }
+}
+
+pub(crate) fn fit_hiz(
+    view: ViewQuery<&ViewDepthStencilTexture>,
+    If(mut hiz): If<ResMut<Hiz>>,
+    device: Res<RenderDevice>,
+    pipeline_cache: Res<PipelineCache>,
+) {
+    hiz.fit(view.into_inner(), &device, &pipeline_cache);
 }
 
 fn pyramid_group(
