@@ -104,6 +104,7 @@ tracing-subscriber.workspace = true
 mcrs_minecraft_container_click.workspace = true
 mcrs_minecraft_entity_attribute.workspace = true
 mcrs_minecraft_probe.workspace = true
+mcrs_minecraft_probe_trace.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_move_validate.workspace = true
 mcrs_minecraft_text_flatten.workspace = true

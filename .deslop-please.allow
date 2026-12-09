@@ -48,5 +48,4 @@ wide-directory crates/vanilla/command/mcrs_minecraft_vanilla_command/src/
 wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/
 wide-directory crates/vanilla/player/mcrs_minecraft_vanilla_item_entity/src/
 wide-directory crates/wire/mcrs_minecraft_nbt/src/
-wide-directory tools/mcrs_minecraft_probe/src/
 wide-directory tools/mcrs_minecraft_update/src/

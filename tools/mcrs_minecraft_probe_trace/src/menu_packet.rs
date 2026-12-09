@@ -74,7 +74,7 @@ pub struct PatchNames {
 }
 
 impl MenuPacket {
-    pub(crate) fn read(id: i32, body: &[u8]) -> anyhow::Result<Option<Self>> {
+    pub fn read(id: i32, body: &[u8]) -> anyhow::Result<Option<Self>> {
         let packet = if id == ClientboundOpenScreen::ID {
             let packet: ClientboundOpenScreen = decode(body)?;
             MenuPacket::OpenScreen {

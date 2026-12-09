@@ -43,7 +43,7 @@ pub enum TreeNodeKind {
 }
 
 impl CommandTree {
-    pub(crate) fn read(client: &str, mut body: &[u8], names: &[String]) -> anyhow::Result<Self> {
+    pub fn read(client: &str, mut body: &[u8], names: &[String]) -> anyhow::Result<Self> {
         let packet = ClientboundCommands::decode(&mut body)?;
         anyhow::ensure!(body.is_empty(), "the commands packet has trailing bytes");
         let root = node(&packet.nodes, packet.root.0)?;

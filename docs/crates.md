@@ -464,6 +464,11 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_molang_corpus`: Extracts the Molang expressions of Bedrock packs and reports aggregate statistics
 - `mcrs_molang_fixtures`: The query sets, the program generator and the environment switches that the tests of the Molang crates share
 
+### probe
+
+- `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
+- `mcrs_minecraft_probe_trace`: The scenario and the trace of a probe run, with the readers of the packets that a probe client observes
+
 ### Other
 
 - `mcrs_minecraft_block_entity_oracle`: The oracle artefacts and the shape table of the static block entities, for the parity test and the asset generator
@@ -471,6 +476,5 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_item_stack_fixtures`: The name tables, the component type list and the recorded golden cases that the item stack tests and benches share
 - `mcrs_minecraft_mcp`: An MCP server and command line that builds, starts, waits on and stops the mcrs server and client for agents
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
-- `mcrs_minecraft_probe`: Runs one scenario file with scripted clients over TCP against a server and records what each client observes
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

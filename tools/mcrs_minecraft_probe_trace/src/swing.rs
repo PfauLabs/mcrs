@@ -1,3 +1,4 @@
+use crate::EntityEvent;
 use crate::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
@@ -49,11 +50,11 @@ pub struct SwingObserved {
 }
 
 #[derive(Clone)]
-pub(crate) struct CapturedSwing {
-    pub(crate) observed: SwingObserved,
-    pub(crate) entity_id: i32,
-    pub(crate) canonical: bool,
-    pub(crate) raw_body: Vec<u8>,
+pub struct CapturedSwing {
+    pub observed: SwingObserved,
+    pub entity_id: i32,
+    pub canonical: bool,
+    pub raw_body: Vec<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,7 +65,7 @@ pub struct AnimateObserved {
 }
 
 #[derive(Default)]
-pub(crate) struct EntityNames {
+pub struct EntityNames {
     known_players: BTreeMap<Uuid, String>,
     self_entity: Option<(String, i32)>,
     id_to_name: BTreeMap<i32, String>,
@@ -73,7 +74,7 @@ pub(crate) struct EntityNames {
 }
 
 impl EntityNames {
-    pub(crate) fn with_players(players: &[String]) -> Self {
+    pub fn with_players(players: &[String]) -> Self {
         let mut known_players = BTreeMap::new();
         for player in players {
             known_players.insert(
@@ -90,12 +91,12 @@ impl EntityNames {
         }
     }
 
-    pub(crate) fn record_login(&mut self, client: &str, player_id: i32) {
+    fn record_login(&mut self, client: &str, player_id: i32) {
         self.self_entity = Some((client.to_owned(), player_id));
         self.insert_named(player_id, client.to_owned());
     }
 
-    pub(crate) fn record_add_entity(&mut self, packet: &ClientboundAddEntity) {
+    fn record_add_entity(&mut self, packet: &ClientboundAddEntity) {
         let id = packet.id.0;
         let label = self
             .known_players
@@ -106,19 +107,13 @@ impl EntityNames {
         self.positions.insert(id, Position::from(packet.pos));
     }
 
-    pub(crate) fn remove_entities(&mut self, packet: &ClientboundRemoveEntities) -> Vec<String> {
-        packet
-            .entity_ids
-            .iter()
-            .map(|entity_id| {
-                let name = self.resolve_subject(entity_id.0);
-                self.detach_id(entity_id.0);
-                name
-            })
-            .collect()
+    fn remove_entities(&mut self, packet: &ClientboundRemoveEntities) {
+        for entity_id in &packet.entity_ids {
+            self.detach_id(entity_id.0);
+        }
     }
 
-    pub(crate) fn clear_world_entities(&mut self) {
+    fn clear_world_entities(&mut self) {
         self.id_to_name.clear();
         self.name_to_ids.clear();
         self.positions.clear();
@@ -127,7 +122,7 @@ impl EntityNames {
         }
     }
 
-    pub(crate) fn record_teleport(&mut self, packet: &ClientboundTeleportEntity) {
+    fn record_teleport(&mut self, packet: &ClientboundTeleportEntity) {
         let id = packet.entity_id.0;
         let prev = self.positions.get(&id).copied().unwrap_or_default();
         let flags = packet.relatives;
@@ -151,7 +146,7 @@ impl EntityNames {
         self.positions.insert(id, next);
     }
 
-    pub(crate) fn record_position_sync(&mut self, packet: &ClientboundEntityPositionSync) {
+    fn record_position_sync(&mut self, packet: &ClientboundEntityPositionSync) {
         let end_pos = match &packet.position {
             PositionPath::Linear(pos) => Some(Position::from(*pos)),
             PositionPath::Stepped { steps, .. } => {
@@ -163,7 +158,7 @@ impl EntityNames {
         }
     }
 
-    pub(crate) fn record_move_delta(&mut self, entity_id: i32, delta: &VecDelta) {
+    fn record_move_delta(&mut self, entity_id: i32, delta: &VecDelta) {
         let Some(pos) = self.positions.get_mut(&entity_id) else {
             return;
         };
@@ -177,18 +172,26 @@ impl EntityNames {
         }
     }
 
-    pub(crate) fn resolve_subject(&self, entity_id: i32) -> String {
+    pub fn apply(&mut self, event: EntityEvent<'_>) {
+        match event {
+            EntityEvent::Login { client, player_id } => self.record_login(client, player_id),
+            EntityEvent::AddEntity { packet } => self.record_add_entity(packet),
+            EntityEvent::RemoveEntities { packet } => self.remove_entities(packet),
+            EntityEvent::Teleport { packet } => self.record_teleport(packet),
+            EntityEvent::PositionSync { packet } => self.record_position_sync(packet),
+            EntityEvent::MoveDelta { entity_id, delta } => self.record_move_delta(entity_id, delta),
+            EntityEvent::ClearWorld => self.clear_world_entities(),
+        }
+    }
+
+    pub fn resolve_subject(&self, entity_id: i32) -> String {
         self.id_to_name
             .get(&entity_id)
             .cloned()
             .unwrap_or_else(|| format!("entity:{entity_id}"))
     }
 
-    pub(crate) fn target_id(
-        &self,
-        target: &str,
-        self_pos: Option<Position>,
-    ) -> anyhow::Result<VarInt> {
+    pub fn target_id(&self, target: &str, self_pos: Option<Position>) -> anyhow::Result<VarInt> {
         if let Some(ids) = self.name_to_ids.get(target).filter(|ids| !ids.is_empty()) {
             if let [single] = ids.as_slice() {
                 return Ok(VarInt(*single));
@@ -253,15 +256,11 @@ fn compare_target_distance(
 }
 
 impl SwingObserved {
-    pub(crate) fn is_packet(id: i32) -> bool {
+    pub fn is_packet(id: i32) -> bool {
         id == ClientboundSwingAnimation::ID
     }
 
-    pub(crate) fn read(
-        client: &str,
-        names: &EntityNames,
-        body: &[u8],
-    ) -> anyhow::Result<CapturedSwing> {
+    pub fn read(client: &str, names: &EntityNames, body: &[u8]) -> anyhow::Result<CapturedSwing> {
         let reader = &mut &*body;
         let packet = ClientboundSwingAnimation::decode(reader)?;
         anyhow::ensure!(
@@ -286,11 +285,11 @@ impl SwingObserved {
 }
 
 impl AnimateObserved {
-    pub(crate) fn is_packet(id: i32) -> bool {
+    pub fn is_packet(id: i32) -> bool {
         id == ClientboundAnimate::ID
     }
 
-    pub(crate) fn read(client: &str, names: &EntityNames, mut body: &[u8]) -> anyhow::Result<Self> {
+    pub fn read(client: &str, names: &EntityNames, mut body: &[u8]) -> anyhow::Result<Self> {
         let reader = &mut body;
         let packet = ClientboundAnimate::decode(reader)?;
         anyhow::ensure!(reader.is_empty(), "the animate packet has trailing bytes");
@@ -309,7 +308,10 @@ mod tests {
     #[test]
     fn tracked_numeric_name_takes_precedence_and_multi_target_requires_pos() {
         let mut names = EntityNames::with_players(&["123".to_owned()]);
-        names.record_login("123", 42);
+        names.apply(EntityEvent::Login {
+            client: "123",
+            player_id: 42,
+        });
         assert_eq!(names.target_id("123", None).unwrap().0, 42);
         assert_eq!(names.target_id("999", None).unwrap().0, 999);
         assert!(names.target_id("nobody", None).is_err());

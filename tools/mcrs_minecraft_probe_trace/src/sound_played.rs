@@ -25,11 +25,11 @@ pub struct SoundPlayed {
 }
 
 impl SoundPlayed {
-    pub(crate) fn is_packet(id: i32) -> bool {
+    pub fn is_packet(id: i32) -> bool {
         id == ROW
     }
 
-    pub(crate) fn read(client: &str, mut body: &[u8]) -> anyhow::Result<Self> {
+    pub fn read(client: &str, mut body: &[u8]) -> anyhow::Result<Self> {
         let reader = &mut body;
         let event = VarInt::decode(reader)?.0;
         let id = event

@@ -63,7 +63,7 @@ pub struct PredictedStack {
 }
 
 impl PredictedStack {
-    pub(crate) fn hashed(self) -> HashedStack {
+    pub fn hashed(self) -> HashedStack {
         HashedStack {
             kind: Kind(self.item.id().number()),
             count: self.count,
@@ -72,7 +72,7 @@ impl PredictedStack {
         }
     }
 
-    pub(crate) fn with_length(
+    pub fn with_length(
         stack: Option<Self>,
     ) -> mcrs_minecraft_protocol::Result<WireStackWithLength> {
         let Some(stack) = stack.filter(|stack| stack.count > 0 && stack.item != Item::Air) else {

@@ -1,12 +1,12 @@
 use crate::client::{self, Event, LoadSignal, Login, Order, QueuedOrder, Signal};
-use crate::swing::CapturedSwing;
-use crate::{
-    Action, AnimateObserved, ChatMessage, Checkpoint, CommandTree, ConnectionState, Direction,
-    Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PacketKind, PacketObserved,
-    Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion,
-};
 use anyhow::Context;
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_probe_trace::{
+    Action, AnimateObserved, CapturedSwing, ChatMessage, Checkpoint, CommandTree, ConnectionState,
+    Direction, Disconnect, ExpectedPacket, Host, MenuEvent, Observe, Observed, PacketKind,
+    PacketObserved, Scenario, Step, StepTrace, SwingObserved, SwingWireCheck, Trace, TraceVersion,
+    needs_pose,
+};
 use std::collections::BTreeMap;
 use std::mem;
 use std::net::SocketAddr;
@@ -57,7 +57,7 @@ struct SettleSink {
     quiet: Duration,
     observe: Observe,
     menu: Vec<MenuEvent>,
-    sounds: Vec<crate::SoundPlayed>,
+    sounds: Vec<mcrs_minecraft_probe_trace::SoundPlayed>,
     trees: Vec<CommandTree>,
     swings: Vec<CapturedSwing>,
     animates: Vec<AnimateObserved>,
@@ -129,8 +129,7 @@ pub async fn run<H: Host>(
     quiet: Duration,
     host: &mut H,
 ) -> anyhow::Result<Trace> {
-    let tracks_pose =
-        scenario.observe.needs_world_acks() || crate::scenario::needs_pose(&scenario.steps);
+    let tracks_pose = scenario.observe.needs_world_acks() || needs_pose(&scenario.steps);
     let mut clients = Clients::new(
         tracks_pose,
         collect_players(scenario),
@@ -1011,7 +1010,7 @@ fn collect_sent(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ProbeHand, SwingAnimationKind};
+    use mcrs_minecraft_probe_trace::{ProbeHand, SwingAnimationKind};
     use mcrs_minecraft_protocol_game::Position;
     use mcrs_minecraft_text::Text;
 

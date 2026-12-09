@@ -199,7 +199,7 @@ impl Observe {
         *self == Self::default()
     }
 
-    pub(crate) fn needs_world_acks(&self) -> bool {
+    pub fn needs_world_acks(&self) -> bool {
         self.inventory || self.swing || self.animate || self.packet_order
     }
 }
@@ -390,7 +390,7 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 
-pub(crate) fn needs_pose(steps: &[Step]) -> bool {
+pub fn needs_pose(steps: &[Step]) -> bool {
     steps.iter().any(|step| action_uses_pose(&step.action))
 }
 
