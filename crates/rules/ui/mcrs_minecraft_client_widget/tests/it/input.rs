@@ -1,7 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    ButtonSprite, GuiInput, GuiKey, GuiPoint, GuiRect, InputDevice, KeyModifiers, PointerButton,
-    PointerShape, WidgetEvent, WidgetId, WidgetKind, WidgetSprite,
+    ButtonSprite, GuiInput, GuiKey, InputDevice, KeyModifiers, PointerButton, PointerShape,
+    WidgetEvent, WidgetId, WidgetKind, WidgetSprite,
 };
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 
 use crate::screen::{button, focus_of, key, press, screen_of, screen_with_input, widget};
 

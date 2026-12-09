@@ -6,11 +6,11 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_client_jar::Directory;
-use mcrs_minecraft_client_widget::GuiExtent;
 use mcrs_minecraft_font::{Font, FontOptions, InflatedFile};
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_atlas::{GuiAtlasParts, build_gui_atlas};
+use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_model::atlas::SpriteRegistry;
 use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all};

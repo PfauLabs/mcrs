@@ -1,10 +1,9 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::{
-    GuiExtent, GuiRect, Overflow, Widget, WidgetId, WidgetKind, text_line_extent,
-};
+use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind, text_line_extent};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_font::Font;
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiRect};
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;

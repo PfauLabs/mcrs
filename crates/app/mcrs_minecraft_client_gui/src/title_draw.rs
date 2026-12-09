@@ -3,7 +3,7 @@ use std::hash::{BuildHasher, RandomState};
 use bevy::math::{IRect, Rect, Vec2};
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiExtent;
 
 use crate::menu::Menu;
 use crate::title_screen::{TitleScreen, TitleText, notice_lines, version_text};

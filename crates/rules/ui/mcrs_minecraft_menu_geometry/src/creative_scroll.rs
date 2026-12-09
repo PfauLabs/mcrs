@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::GuiRect;
+use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource::rl;
 

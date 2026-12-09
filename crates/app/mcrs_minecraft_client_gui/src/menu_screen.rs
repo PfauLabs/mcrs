@@ -1,8 +1,8 @@
 use bevy::math::{IRect, IVec2, Rect};
 use bevy::prelude::Entity;
-use mcrs_minecraft_client_widget::{GuiPoint, GuiRect};
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_container_gesture::DragPreview;
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 use mcrs_minecraft_inventory_drag::EntryPreview;
 use mcrs_minecraft_item::slots;
 use mcrs_minecraft_item_icon::{Overlays, StackOverlay};
@@ -177,7 +177,7 @@ pub(crate) fn draw_carried(
 
 fn recipe_book(out: &mut impl QuadSink, corner: GuiPoint, pointer: GuiPoint) {
     let button = recipe_book_button(corner);
-    let button_area = IRect::from_corners(button.min(), button.max());
+    let button_area = IRect::new(button.x, button.y, button.right(), button.bottom());
     out.push(sprite(
         button_area.min,
         button_area.size(),

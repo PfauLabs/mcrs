@@ -1,6 +1,6 @@
 use crate::arithmetic;
-use crate::axis::Axis;
 use crate::child::Child;
+use mcrs_minecraft_gui_geometry::Axis;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GridChild {

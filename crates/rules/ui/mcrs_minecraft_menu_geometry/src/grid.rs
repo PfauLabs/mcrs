@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 pub(crate) const SLOT_PITCH: i32 = 18;
 

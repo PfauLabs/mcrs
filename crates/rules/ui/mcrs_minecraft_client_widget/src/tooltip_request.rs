@@ -1,8 +1,8 @@
-use crate::gui_extent::GuiExtent;
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::saturate;
 use crate::widget_id::WidgetId;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TooltipRequest {

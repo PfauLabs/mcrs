@@ -1,7 +1,5 @@
-use mcrs_minecraft_client_widget::{
-    BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT, Overflow, Widget, WidgetId, WidgetKind,
-    text_lines_extent,
-};
+use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind, text_lines_extent};
+use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect, LINE_HEIGHT};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_scene::WHITE;

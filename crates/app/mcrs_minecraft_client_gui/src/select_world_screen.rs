@@ -1,9 +1,9 @@
 use mcrs_minecraft_client_widget::{
-    Alignment, Child, EditBox, Grid, GridChild, GuiExtent, GuiRect, HeaderContentFooter,
-    LayoutCell, Overflow, Padding, SelectionList, Stack, Widget, WidgetId, WidgetKind, WidgetValue,
-    Widgets, text_line_extent,
+    Child, EditBox, Grid, GridChild, HeaderContentFooter, LayoutCell, Overflow, Padding,
+    SelectionList, Stack, Widget, WidgetId, WidgetKind, WidgetValue, Widgets, text_line_extent,
 };
 use mcrs_minecraft_client_world::world_list::WorldList;
+use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_save::WorldSummary;
 
 use crate::menu::WidgetHint;
@@ -183,7 +183,8 @@ pub(crate) fn world_at<'a>(
 #[cfg(test)]
 mod tests {
     mod jar {
-        use mcrs_minecraft_client_widget::{GuiInput, GuiPoint};
+        use mcrs_minecraft_client_widget::GuiInput;
+        use mcrs_minecraft_gui_geometry::GuiPoint;
         use time::UtcOffset;
 
         use super::super::*;

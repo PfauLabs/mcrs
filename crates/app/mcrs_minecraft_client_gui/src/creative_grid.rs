@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTabKind};
 

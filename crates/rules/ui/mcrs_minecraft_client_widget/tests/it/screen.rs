@@ -1,7 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    GuiExtent, GuiInput, GuiKey, GuiPoint, GuiRect, KeyModifiers, PointerButton, PointerPress,
-    Widget, WidgetEvent, WidgetId, WidgetKind, Widgets,
+    GuiInput, GuiKey, KeyModifiers, PointerButton, PointerPress, Widget, WidgetEvent, WidgetId,
+    WidgetKind, Widgets,
 };
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
 pub const SCREEN: GuiExtent = GuiExtent::new(427, 240);
 pub const AWAY: GuiPoint = GuiPoint::new(-100, -100);

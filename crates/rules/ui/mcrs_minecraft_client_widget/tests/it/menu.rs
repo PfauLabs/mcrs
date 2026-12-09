@@ -1,6 +1,9 @@
 use mcrs_minecraft_client_widget::{
-    Alignment, BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, Child, DONE_BUTTON_WIDTH, Grid, GuiExtent,
-    GuiRect, HeaderContentFooter, LINE_HEIGHT, LayoutCell, Padding, RowFill, Stack,
+    Child, Grid, HeaderContentFooter, LayoutCell, Padding, RowFill, Stack,
+};
+use mcrs_minecraft_gui_geometry::{
+    Alignment, BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, DONE_BUTTON_WIDTH, GuiExtent, GuiRect,
+    LINE_HEIGHT,
 };
 
 const SCREEN: GuiExtent = GuiExtent::new(427, 240);

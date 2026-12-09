@@ -1,17 +1,17 @@
 use alloc::string::String;
 
 use crate::caption_layout::{self, CaptionLayout, INACTIVE_CAPTION, WHITE};
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::icon_form::IconForm;
 use crate::list_frame::ListFrame;
 use crate::overflow::Overflow;
 use crate::saturate;
 use crate::scrollbar::Scrollbar;
-use crate::standard_sizes::{BUTTON_LABEL_MARGIN, LINE_HEIGHT};
 use crate::widget_id::WidgetId;
 use crate::widget_kind::WidgetKind;
 use crate::widget_value::WidgetValue;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::{BUTTON_LABEL_MARGIN, LINE_HEIGHT};
 
 const SECTION_LABEL_TEXT_TOP: i32 = 4;
 

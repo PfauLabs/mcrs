@@ -1,7 +1,5 @@
 use crate::cycle_button::CycleButton;
 use crate::edit_box::EditBox;
-use crate::gui_extent::GuiExtent;
-use crate::gui_rect::GuiRect;
 use crate::icon_form::IconForm;
 use crate::overflow::Overflow;
 use crate::scroll_area::ScrollArea;
@@ -10,6 +8,8 @@ use crate::selection_list::SelectionList;
 use crate::slider::Slider;
 use crate::tab_bar::TabBar;
 use crate::widget_list::WidgetList;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[non_exhaustive]
 #[derive(Clone, Debug)]

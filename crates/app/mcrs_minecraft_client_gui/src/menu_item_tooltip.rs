@@ -1,8 +1,6 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{
-    GuiExtent, GuiPoint, GuiRect, TOOLTIP_WRAP_WIDTH, TooltipAnchor, TooltipRequest, WidgetId,
-};
+use mcrs_minecraft_client_widget::{TooltipAnchor, TooltipRequest, WidgetId};
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::{SlotRef, Slots, Stacks};
@@ -10,6 +8,7 @@ use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect, TOOLTIP_WRAP_WIDTH};
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_item_stack::ItemStack;

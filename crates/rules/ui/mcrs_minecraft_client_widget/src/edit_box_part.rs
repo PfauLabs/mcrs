@@ -1,6 +1,6 @@
 use crate::edit_box_hint::EditBoxHint;
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]

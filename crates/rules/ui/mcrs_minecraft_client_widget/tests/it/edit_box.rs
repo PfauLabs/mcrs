@@ -1,8 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, GuiKey, GuiPoint, GuiRect,
-    KeyModifiers, LengthUnit, PointerButton, PointerPress, Step, WidgetEvent, WidgetId, WidgetKind,
-    Widgets,
+    Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, GuiKey, KeyModifiers,
+    LengthUnit, PointerButton, PointerPress, Step, WidgetEvent, WidgetId, WidgetKind, Widgets,
 };
+use mcrs_minecraft_gui_geometry::{GuiPoint, GuiRect};
 
 use crate::screen::{button, key, mono, press, screen_of, widget};
 

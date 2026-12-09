@@ -1,4 +1,4 @@
-use mcrs_minecraft_client_widget::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_keys::creative_mode_tab;
 use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeHit;

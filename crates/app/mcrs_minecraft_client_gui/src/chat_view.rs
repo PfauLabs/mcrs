@@ -1,7 +1,7 @@
 use bevy::math::IVec2;
 
 use mcrs_minecraft_chat_client::Tag;
-use mcrs_minecraft_client_widget::GuiRect;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 use mcrs_minecraft_font::{Font, Span, span_at};
 use mcrs_minecraft_gui_scene::GuiSize;

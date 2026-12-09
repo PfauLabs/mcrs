@@ -1,7 +1,7 @@
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::saturate;
 use crate::scroll_area::ScrollArea;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 const BACKGROUND_TILE: i64 = 32;
 const SEPARATOR_HEIGHT: i32 = 2;

@@ -29,7 +29,7 @@ pub(crate) fn draw_tab_bar(
     };
     let screen_width = menu.widgets.screen().width;
     let rect = widget.rect();
-    let rect = IRect::from_corners(rect.min(), rect.max());
+    let rect = IRect::new(rect.x, rect.y, rect.right(), rect.bottom());
     let header = IRect::new(0, rect.min.y, screen_width, rect.max.y);
     let tile = IVec2::splat(HEADER_TILE);
     tile_texture(
@@ -41,7 +41,12 @@ pub(crate) fn draw_tab_bar(
         out,
     );
     for separator in TabBar::separators(widget.rect(), screen_width) {
-        let separator = IRect::from_corners(separator.min(), separator.max());
+        let separator = IRect::new(
+            separator.x,
+            separator.y,
+            separator.right(),
+            separator.bottom(),
+        );
         let tile = IVec2::new(BACKGROUND_TILE, separator.height());
         tile_texture(
             atlas,
@@ -60,7 +65,7 @@ pub(crate) fn draw_tab_bar(
         if let Some(sprite) = menu.widgets.tab_sprite(widget, index) {
             draw_sprite(
                 &atlas.sprite(tab_sprite_id(sprite)),
-                IRect::from_corners(bounds.min(), bounds.max()),
+                IRect::new(bounds.x, bounds.y, bounds.right(), bounds.bottom()),
                 out,
             );
         }
@@ -68,7 +73,12 @@ pub(crate) fn draw_tab_bar(
         let color = tab.label_color();
         if index == bar.current() {
             if let Some(background) = bar.current_background(widget.rect()) {
-                let background = IRect::from_corners(background.min(), background.max());
+                let background = IRect::new(
+                    background.x,
+                    background.y,
+                    background.right(),
+                    background.bottom(),
+                );
                 let tile = IVec2::splat(BACKGROUND_TILE);
                 tile_texture(
                     atlas,
@@ -81,7 +91,7 @@ pub(crate) fn draw_tab_bar(
             }
             if let Some(line) = bar.current_line(widget.rect(), label_width) {
                 out.push(GuiQuad::Fill {
-                    rect: IRect::from_corners(line.min(), line.max()),
+                    rect: IRect::new(line.x, line.y, line.right(), line.bottom()),
                     color,
                 });
             }
@@ -92,7 +102,7 @@ pub(crate) fn draw_tab_bar(
         scrolls |= layout.scrolls;
         if let Some(clip) = layout.clip {
             out.push(GuiQuad::Clip {
-                rect: IRect::from_corners(clip.min(), clip.max()),
+                rect: IRect::new(clip.x, clip.y, clip.right(), clip.bottom()),
             });
         }
         draw_str(
@@ -126,7 +136,8 @@ mod tests {
 
     mod jar {
 
-        use mcrs_minecraft_client_widget::{GuiExtent, GuiInput, GuiPoint, Tab, WidgetId, Widgets};
+        use mcrs_minecraft_client_widget::{GuiInput, Tab, WidgetId, Widgets};
+        use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint};
 
         use super::*;
         use crate::menu_draw::draw_menu;

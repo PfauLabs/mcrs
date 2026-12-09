@@ -4,7 +4,8 @@ use mcrs_minecraft_chat_client::{
     ChatScreen, ClickMode, Closed, History, HistoryChange, InputStyle, Key, Outcome, Outgoing,
     RequestIds, Signing, StyleClick, UnsentDraft, keeps_draft,
 };
-use mcrs_minecraft_client_widget::{Anchor, EditBoxFrame, EditBoxPart, GuiRect, Step};
+use mcrs_minecraft_client_widget::{Anchor, EditBoxFrame, EditBoxPart, Step};
+use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_protocol_game::text::ClickEvent;
 
 #[test]

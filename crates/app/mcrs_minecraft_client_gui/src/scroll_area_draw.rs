@@ -30,7 +30,7 @@ pub(crate) fn draw_scroll_area(
     out: &mut impl QuadSink,
 ) -> bool {
     let rect = widget.rect();
-    let rect = IRect::from_corners(rect.min(), rect.max());
+    let rect = IRect::new(rect.x, rect.y, rect.right(), rect.bottom());
     let frame = widget.list_frame();
     let mut scrolls = false;
     let (background, header, footer) = match world {
@@ -70,7 +70,12 @@ pub(crate) fn draw_scroll_area(
             (header, frame.header_separator),
             (footer, frame.footer_separator),
         ] {
-            let separator = IRect::from_corners(separator.min(), separator.max());
+            let separator = IRect::new(
+                separator.x,
+                separator.y,
+                separator.right(),
+                separator.bottom(),
+            );
             let tile = IVec2::new(BACKGROUND_TILE, separator.height());
             tile_texture(atlas, texture, separator, separator.min, tile, out);
         }
@@ -79,12 +84,22 @@ pub(crate) fn draw_scroll_area(
         let track = atlas.sprite(GuiSpriteId::ScrollerBackground);
         draw_sprite(
             &track,
-            IRect::from_corners(scrollbar.track.min(), scrollbar.track.max()),
+            IRect::new(
+                scrollbar.track.x,
+                scrollbar.track.y,
+                scrollbar.track.right(),
+                scrollbar.track.bottom(),
+            ),
             out,
         );
         draw_sprite(
             &atlas.sprite(GuiSpriteId::Scroller),
-            IRect::from_corners(scrollbar.thumb.min(), scrollbar.thumb.max()),
+            IRect::new(
+                scrollbar.thumb.x,
+                scrollbar.thumb.y,
+                scrollbar.thumb.right(),
+                scrollbar.thumb.bottom(),
+            ),
             out,
         );
     }
@@ -100,13 +115,13 @@ fn draw_rows(
     out: &mut impl QuadSink,
 ) {
     let area = widget.rect();
-    let area = IRect::from_corners(area.min(), area.max());
+    let area = IRect::new(area.x, area.y, area.right(), area.bottom());
     let shift = widget
         .scroll_offset()
         .map_or(0, |offset| offset.floor() as i32);
     let shown = |row: usize| {
         let row_rect = list.row_rect(widget.rect(), row)?;
-        let bounds = IRect::from_corners(row_rect.min(), row_rect.max());
+        let bounds = IRect::new(row_rect.x, row_rect.y, row_rect.right(), row_rect.bottom());
         let bounds = IRect::from_corners(
             bounds.min.saturating_sub(IVec2::new(0, shift)),
             bounds.max.saturating_sub(IVec2::new(0, shift)),
@@ -192,9 +207,10 @@ mod tests {
     mod jar {
 
         use mcrs_minecraft_client_widget::{
-            AreaSlot, GuiExtent, GuiInput, GuiPoint, GuiRect, KeyModifiers, PointerButton,
-            PointerPress, WidgetId, WidgetList, Widgets,
+            AreaSlot, GuiInput, KeyModifiers, PointerButton, PointerPress, WidgetId, WidgetList,
+            Widgets,
         };
+        use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
         use super::*;
         use crate::menu_draw::draw_menu;
@@ -274,7 +290,7 @@ mod tests {
                 let clip = run_at(
                     &quads,
                     &[GuiQuad::Clip {
-                        rect: IRect::from_corners(area.min(), area.max()),
+                        rect: IRect::new(area.x, area.y, area.right(), area.bottom()),
                     }],
                 )
                 .unwrap();

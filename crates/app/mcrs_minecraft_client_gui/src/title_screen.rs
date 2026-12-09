@@ -1,8 +1,7 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::{
-    BUTTON_HEIGHT, GuiExtent, GuiRect, IconForm, TooltipDelay, Widget, WidgetId, WidgetKind,
-};
+use mcrs_minecraft_client_widget::{IconForm, TooltipDelay, Widget, WidgetId, WidgetKind};
 use mcrs_minecraft_core::VERSION;
+use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, GuiExtent, GuiRect};
 
 use crate::menu::{WidgetIcon, WidgetTooltip};
 use crate::menu_draw::MenuLayer;
@@ -198,7 +197,7 @@ pub(crate) fn notice_lines(screen: GuiExtent, font: &Font) -> Vec<TitleText> {
 #[cfg(test)]
 mod tests {
     mod jar {
-        use mcrs_minecraft_client_widget::GuiPoint;
+        use mcrs_minecraft_gui_geometry::GuiPoint;
 
         use super::super::*;
         use crate::corpus_language::corpus_language;

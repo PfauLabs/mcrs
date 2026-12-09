@@ -12,7 +12,7 @@ impl GuiExtent {
         Self { width, height }
     }
 
-    pub(crate) fn along(self, axis: Axis) -> i32 {
+    pub fn along(self, axis: Axis) -> i32 {
         match axis {
             Axis::Horizontal => self.width,
             Axis::Vertical => self.height,

@@ -1,7 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    Alignment, BUTTON_HEIGHT, BUTTON_WIDTH, Child, GuiExtent, GuiRect, LayoutCell, Overflow,
-    Padding, Stack, Widget, WidgetId, WidgetKind, text_line_extent, text_lines_extent,
+    Child, LayoutCell, Overflow, Padding, Stack, Widget, WidgetId, WidgetKind, text_line_extent,
+    text_lines_extent,
 };
+use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, BUTTON_WIDTH, GuiExtent, GuiRect};
 
 use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, wrap};
 use mcrs_minecraft_gui_scene::WHITE;

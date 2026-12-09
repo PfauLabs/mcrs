@@ -2,11 +2,11 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::caption_layout::{self, CaptionLayout, INACTIVE_CAPTION, WHITE};
-use crate::gui_extent::GuiExtent;
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::navigation::TabDirection;
 use crate::saturate;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 const BAR_HEIGHT: i32 = 24;
 const MAX_BAR_WIDTH: i32 = 400;

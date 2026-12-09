@@ -1,8 +1,8 @@
 use bevy::math::{IRect, IVec2, Vec2};
 use mcrs_minecraft_client_widget::{
-    ButtonSprite, CHECKBOX_SIZE, GuiRect, LINE_HEIGHT, Overflow, Widget, WidgetKind, WidgetSprite,
-    checkbox_label_origin,
+    ButtonSprite, Overflow, Widget, WidgetKind, WidgetSprite, checkbox_label_origin,
 };
+use mcrs_minecraft_gui_geometry::{CHECKBOX_SIZE, GuiRect, LINE_HEIGHT};
 
 use crate::edit_box_draw::draw_edit_box;
 use crate::menu::Menu;
@@ -61,7 +61,7 @@ fn draw_sprites(
             };
             draw_sprite(
                 &atlas.sprite(id),
-                IRect::from_corners(rect.min(), rect.max()),
+                IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
                 out,
             );
         }
@@ -78,7 +78,7 @@ fn draw_sprites(
             let square = GuiRect::new(rect.x, rect.y, CHECKBOX_SIZE, CHECKBOX_SIZE);
             draw_sprite(
                 &atlas.sprite(id),
-                IRect::from_corners(square.min(), square.max()),
+                IRect::new(square.x, square.y, square.right(), square.bottom()),
                 out,
             );
         }
@@ -99,12 +99,17 @@ fn draw_sprites(
             };
             draw_sprite(
                 &atlas.sprite(bar),
-                IRect::from_corners(rect.min(), rect.max()),
+                IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
                 out,
             );
             draw_sprite(
                 &atlas.sprite(handle),
-                IRect::from_corners(handle_rect.min(), handle_rect.max()),
+                IRect::new(
+                    handle_rect.x,
+                    handle_rect.y,
+                    handle_rect.right(),
+                    handle_rect.bottom(),
+                ),
                 out,
             );
         }
@@ -123,7 +128,7 @@ fn draw_sprites(
             };
             draw_sprite(
                 &atlas.sprite(id),
-                IRect::from_corners(rect.min(), rect.max()),
+                IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
                 out,
             );
         }
@@ -136,7 +141,7 @@ fn draw_sprites(
         let bounds = GuiRect::new(origin.x, origin.y, icon.width, icon.height);
         draw_sprite(
             &atlas.sprite(entry.sprite),
-            IRect::from_corners(bounds.min(), bounds.max()),
+            IRect::new(bounds.x, bounds.y, bounds.right(), bounds.bottom()),
             out,
         );
     }
@@ -178,7 +183,7 @@ fn draw_caption(widget: &Widget, now_ms: u64, font: &Font, out: &mut impl QuadSi
             };
             if let Some(clip) = layout.clip {
                 out.push(GuiQuad::Clip {
-                    rect: IRect::from_corners(clip.min(), clip.max()),
+                    rect: IRect::new(clip.x, clip.y, clip.right(), clip.bottom()),
                 });
             }
             let origin = layout.origin.ivec2();
@@ -252,5 +257,9 @@ pub(crate) fn draw_section_label_box(menu: &Menu, widget: &Widget, out: &mut imp
         return;
     }
     let rect = widget.rect();
-    draw_outlined_box(IRect::from_corners(rect.min(), rect.max()), WHITE, out);
+    draw_outlined_box(
+        IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
+        WHITE,
+        out,
+    );
 }

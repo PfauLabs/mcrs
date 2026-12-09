@@ -3,10 +3,11 @@ use std::time::Duration;
 
 use bevy::prelude::Resource;
 use mcrs_minecraft_client_widget::{
-    Alignment, Child, CycleButton, EditBox, EditBoxHint, Grid, GridChild, GuiExtent, GuiInput,
-    GuiRect, LayoutCell, LengthUnit, Overflow, Padding, Stack, Tab, TabBar, TooltipDelay, Widget,
-    WidgetEvent, WidgetId, WidgetKind, WidgetValue, Widgets, text_line_extent,
+    Child, CycleButton, EditBox, EditBoxHint, Grid, GridChild, GuiInput, LayoutCell, LengthUnit,
+    Overflow, Padding, Stack, Tab, TabBar, TooltipDelay, Widget, WidgetEvent, WidgetId, WidgetKind,
+    WidgetValue, Widgets, text_line_extent,
 };
+use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_save::{NewWorld, NewWorldMode};
 

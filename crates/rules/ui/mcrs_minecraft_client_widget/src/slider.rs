@@ -1,10 +1,10 @@
 use libm::floor;
 
-use crate::gui_rect::GuiRect;
 use crate::saturate;
-use crate::standard_sizes::SLIDER_HANDLE_WIDTH;
 use crate::widget_event::WidgetEvent;
 use crate::widget_id::WidgetId;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::SLIDER_HANDLE_WIDTH;
 
 const DEFERRED_APPLY_MS: u64 = 600;
 const LAST_POSITION: f64 = 0.999_99_f32 as f64;

@@ -1,8 +1,9 @@
-use crate::alignment::Alignment;
 use crate::arithmetic;
-use crate::gui_extent::GuiExtent;
-use crate::gui_rect::GuiRect;
 use crate::padding::Padding;
+use mcrs_minecraft_gui_geometry::Alignment;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::lerp;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct LayoutCell {
@@ -34,8 +35,8 @@ impl LayoutCell {
             .saturating_sub(padding.bottom);
         GuiRect::new(
             area.x
-                .saturating_add(arithmetic::lerp(self.alignment.x, padding.left, right) as i32),
-            area.y.saturating_add(arithmetic::round(arithmetic::lerp(
+                .saturating_add(lerp(self.alignment.x, padding.left, right) as i32),
+            area.y.saturating_add(arithmetic::round(lerp(
                 self.alignment.y,
                 padding.top,
                 bottom,

@@ -5,9 +5,10 @@ use mcrs_minecraft_client_options::{
     VIEW_DISTANCE_RANGE,
 };
 use mcrs_minecraft_client_widget::{
-    BUTTON_HEIGHT, CycleButton, DONE_BUTTON_WIDTH, GuiExtent, GuiInput, GuiRect, KeyModifiers,
-    Slider, TooltipDelay, Widget, WidgetId, WidgetKind, WidgetValue,
+    CycleButton, GuiInput, KeyModifiers, Slider, TooltipDelay, Widget, WidgetId, WidgetKind,
+    WidgetValue,
 };
+use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;

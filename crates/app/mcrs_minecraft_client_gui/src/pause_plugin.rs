@@ -66,10 +66,10 @@ mod tests {
         use bevy::input::ButtonState;
         use bevy::input::keyboard::{Key, KeyboardInput};
         use bevy::window::CursorGrabMode;
-        use mcrs_minecraft_client_widget::GuiRect;
         use mcrs_minecraft_client_world::session::{
             LocalServer, LocalServerPhase, LocalWorldOrigin,
         };
+        use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_gui_scene::GuiLayer;
         use mcrs_minecraft_gui_screen::ScreenStack;
 

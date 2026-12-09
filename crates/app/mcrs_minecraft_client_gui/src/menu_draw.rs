@@ -1,7 +1,8 @@
 use bevy::math::{IRect, IVec2};
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{TOOLTIP_WRAP_WIDTH, Widget, WidgetPlacement};
+use mcrs_minecraft_client_widget::{Widget, WidgetPlacement};
+use mcrs_minecraft_gui_geometry::TOOLTIP_WRAP_WIDTH;
 
 use crate::leaf_draw::draw_leaf;
 use crate::menu::Menu;
@@ -161,11 +162,12 @@ mod tests {
     use super::*;
     use crate::menu::WidgetTooltip;
     use mcrs_minecraft_client_widget::{
-        EditBox, EditBoxLook, GuiExtent, GuiInput, GuiKey, GuiPoint, GuiRect, KeyModifiers,
-        Overflow, Slider, TooltipDelay as Delay, WidgetId, WidgetKind, Widgets,
+        EditBox, EditBoxLook, GuiInput, GuiKey, KeyModifiers, Overflow, Slider,
+        TooltipDelay as Delay, WidgetId, WidgetKind, Widgets,
     };
     use mcrs_minecraft_font::Span;
     use mcrs_minecraft_gui_atlas::GuiSpriteId;
+    use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
     use mcrs_minecraft_gui_primitives::draw_sprite;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_primitives::shadow_color;
@@ -286,7 +288,7 @@ mod tests {
                 for (id, at) in sprites {
                     draw_sprite(
                         &ATLAS.layout.sprite(id),
-                        IRect::from_corners(at.min(), at.max()),
+                        IRect::new(at.x, at.y, at.right(), at.bottom()),
                         &mut expected,
                     );
                 }
@@ -407,7 +409,7 @@ mod tests {
                 if let Some(id) = frame {
                     draw_sprite(
                         &ATLAS.layout.sprite(id),
-                        IRect::from_corners(rect.min(), rect.max()),
+                        IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
                         &mut expected,
                     );
                 }

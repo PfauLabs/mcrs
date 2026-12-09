@@ -1,6 +1,7 @@
 use bevy::input::keyboard::KeyboardInput;
 use mcrs_minecraft_chat_client::Key;
-use mcrs_minecraft_client_widget::{EditBox, GuiRect, KeyModifiers};
+use mcrs_minecraft_client_widget::{EditBox, KeyModifiers};
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 use crate::edit_input;
 use crate::search_input::SearchInput;

@@ -1,5 +1,5 @@
-use crate::gui_rect::GuiRect;
 use crate::scroll_area::{SCROLLBAR_WIDTH, ScrollArea};
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 const WHEEL_STEP: i32 = 10;
 

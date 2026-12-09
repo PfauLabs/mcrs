@@ -1,9 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{ClientOptions, FOV_RANGE};
 use mcrs_minecraft_client_widget::{
-    Alignment, BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, Child, DONE_BUTTON_WIDTH, Grid, GuiExtent,
-    GuiInput, HeaderContentFooter, LayoutCell, Overflow, Padding, RowFill, Slider, Stack, Widget,
-    WidgetId, WidgetKind, WidgetValue, text_line_extent,
+    Child, Grid, GuiInput, HeaderContentFooter, LayoutCell, Overflow, Padding, RowFill, Slider,
+    Stack, Widget, WidgetId, WidgetKind, WidgetValue, text_line_extent,
+};
+use mcrs_minecraft_gui_geometry::{
+    Alignment, BUTTON_GAP, BUTTON_HEIGHT, BUTTON_WIDTH, DONE_BUTTON_WIDTH, GuiExtent,
 };
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;

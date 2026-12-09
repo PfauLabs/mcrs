@@ -1,7 +1,8 @@
 use bevy::ecs::system::{SystemParam, SystemParamItem};
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::{GuiExtent, Widget};
+use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_geometry::GuiExtent;
 
 pub(crate) trait WidgetScreen: Component {
     type Source: SystemParam;

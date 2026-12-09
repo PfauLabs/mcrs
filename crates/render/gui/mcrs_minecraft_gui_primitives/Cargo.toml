@@ -23,6 +23,7 @@ test-support = [
 [dependencies]
 mcrs_minecraft_client_jar = { workspace = true, optional = true }
 mcrs_minecraft_client_widget.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_registries = { workspace = true, optional = true }
 mcrs_minecraft_gui_atlas.workspace = true

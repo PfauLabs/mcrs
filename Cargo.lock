@@ -4559,6 +4559,7 @@ dependencies = [
  "mcrs_minecraft_command_argument",
  "mcrs_minecraft_command_argument_vanilla",
  "mcrs_minecraft_command_tree",
+ "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_item",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_protocol",
@@ -4832,6 +4833,7 @@ dependencies = [
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_gui_atlas",
  "mcrs_minecraft_gui_debug",
+ "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_gui_item_icon",
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_render",
@@ -4949,8 +4951,8 @@ dependencies = [
 name = "mcrs_minecraft_client_widget"
 version = "0.5.8"
 dependencies = [
- "glam",
  "libm",
+ "mcrs_minecraft_gui_geometry",
 ]
 
 [[package]]
@@ -6561,6 +6563,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_gui_geometry"
+version = "0.5.8"
+dependencies = [
+ "glam",
+]
+
+[[package]]
 name = "mcrs_minecraft_gui_item_icon"
 version = "0.5.8"
 dependencies = [
@@ -6585,6 +6594,7 @@ dependencies = [
  "mcrs_minecraft_font",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_gui_atlas",
+ "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_gui_primitives",
  "mcrs_minecraft_gui_scene",
  "mcrs_minecraft_item_table",
@@ -6618,9 +6628,9 @@ name = "mcrs_minecraft_gui_scene"
 version = "0.5.8"
 dependencies = [
  "bevy",
- "mcrs_minecraft_client_widget",
  "mcrs_minecraft_font",
  "mcrs_minecraft_gui_atlas",
+ "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_item_icon",
 ]
 
@@ -7222,8 +7232,8 @@ dependencies = [
 name = "mcrs_minecraft_menu_geometry"
 version = "0.5.8"
 dependencies = [
- "mcrs_minecraft_client_widget",
  "mcrs_minecraft_container_click",
+ "mcrs_minecraft_gui_geometry",
  "mcrs_minecraft_inventory_menu",
  "mcrs_minecraft_keys",
  "mcrs_minecraft_menu_key",

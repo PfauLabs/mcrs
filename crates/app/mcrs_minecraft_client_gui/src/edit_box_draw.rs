@@ -1,7 +1,6 @@
 use bevy::math::IRect;
-use mcrs_minecraft_client_widget::{
-    EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, GuiPoint, Widget,
-};
+use mcrs_minecraft_client_widget::{EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, Widget};
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 use crate::menu::Menu;
 use mcrs_minecraft_font::{Font, Span};
@@ -69,7 +68,7 @@ pub(crate) fn draw_edit_box_part(
             };
             draw_sprite(
                 &atlas.sprite(id),
-                IRect::from_corners(rect.min(), rect.max()),
+                IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
                 out,
             );
         }
@@ -81,11 +80,11 @@ pub(crate) fn draw_edit_box_part(
         }
         EditBoxPart::Hint { at, hint } => draw_text(font, at.ivec2(), hint, Shadow::Drawn, out),
         EditBoxPart::Selection { rect, invert } => out.push(GuiQuad::Highlight {
-            rect: IRect::from_corners(rect.min(), rect.max()),
+            rect: IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
             invert,
         }),
         EditBoxPart::CaretBar { rect, color } => out.push(GuiQuad::Fill {
-            rect: IRect::from_corners(rect.min(), rect.max()),
+            rect: IRect::new(rect.x, rect.y, rect.right(), rect.bottom()),
             color,
         }),
         EditBoxPart::CaretUnderscore { at, color } => draw_run(font, at, UNDERSCORE, color, out),

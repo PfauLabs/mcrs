@@ -7,8 +7,9 @@ use bevy::math::DVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_widget::{
-    GuiKey, GuiPoint, KeyModifiers, PointerButton, PointerPress, WidgetEvent, Widgets,
+    GuiKey, KeyModifiers, PointerButton, PointerPress, WidgetEvent, Widgets,
 };
+use mcrs_minecraft_gui_geometry::GuiPoint;
 
 use crate::edit_input::clipboard_text;
 use crate::menu::Menu;
@@ -304,8 +305,9 @@ pub(crate) fn gui_key(code: KeyCode) -> Option<GuiKey> {
 #[cfg(test)]
 mod tests {
     use mcrs_minecraft_client_widget::{
-        EditBox, GuiExtent, GuiInput, GuiPoint, GuiRect, Widget, WidgetId, WidgetKind, WidgetValue,
+        EditBox, GuiInput, Widget, WidgetId, WidgetKind, WidgetValue,
     };
+    use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
     use super::*;
 

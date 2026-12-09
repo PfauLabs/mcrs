@@ -1,8 +1,8 @@
-use crate::axis::Axis;
 use crate::child::Child;
 use crate::equal_gaps::{self, EqualGaps};
-use crate::gui_extent::GuiExtent;
-use crate::gui_rect::GuiRect;
+use mcrs_minecraft_gui_geometry::Axis;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stack<'a> {

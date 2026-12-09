@@ -1,5 +1,5 @@
-use mcrs_minecraft_client_widget::GuiPoint;
 use mcrs_minecraft_container_click::Clicked;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::BackgroundPart;
 use mcrs_minecraft_menu_geometry::MenuGeometry;

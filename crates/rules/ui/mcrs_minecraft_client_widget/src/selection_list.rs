@@ -1,7 +1,7 @@
-use crate::gui_rect::GuiRect;
 use crate::list_frame;
 use crate::saturate;
 use crate::scroll_area::ScrollArea;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 const DEFAULT_ROW_WIDTH: i32 = 220;
 

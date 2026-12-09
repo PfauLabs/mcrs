@@ -1,6 +1,6 @@
-use crate::gui_rect::GuiRect;
 use crate::saturate;
 use crate::scrollbar::Scrollbar;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 pub(crate) const SCROLLBAR_WIDTH: i32 = 6;
 const MIN_THUMB_HEIGHT: i64 = 32;

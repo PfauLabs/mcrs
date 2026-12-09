@@ -1,7 +1,8 @@
 use mcrs_minecraft_client_widget::{
-    GuiKey, GuiRect, KeyModifiers, Overflow, Widget, WidgetEvent, WidgetId, WidgetKind,
-    WidgetPushError, Widgets,
+    GuiKey, KeyModifiers, Overflow, Widget, WidgetEvent, WidgetId, WidgetKind, WidgetPushError,
+    Widgets,
 };
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 use crate::screen::{button, key, screen_of, widget};
 

@@ -1,9 +1,9 @@
 use core::f64::consts::{FRAC_PI_2, TAU};
 
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::saturate;
-use crate::standard_sizes::LINE_HEIGHT;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::LINE_HEIGHT;
 
 pub(crate) const WHITE: u32 = 0xFFFF_FFFF;
 pub(crate) const INACTIVE_CAPTION: u32 = 0xFFA0_A0A0;

@@ -1,9 +1,7 @@
-use glam::IVec2;
-
 use crate::alignment::Alignment;
-use crate::arithmetic;
 use crate::gui_extent::GuiExtent;
 use crate::gui_point::GuiPoint;
+use crate::lerp::lerp;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct GuiRect {
@@ -30,31 +28,21 @@ impl GuiRect {
         let free_height = self.height.saturating_sub(size.height);
         Self::new(
             self.x
-                .saturating_add(arithmetic::lerp(alignment.x, 0, free_width) as i32),
+                .saturating_add(lerp(alignment.x, 0, free_width) as i32),
             self.y
-                .saturating_add(arithmetic::lerp(alignment.y, 0, free_height) as i32),
+                .saturating_add(lerp(alignment.y, 0, free_height) as i32),
             size.width,
             size.height,
         )
     }
 
-    pub(crate) fn contains_f64(self, x: f64, y: f64) -> bool {
+    pub fn contains_f64(self, x: f64, y: f64) -> bool {
         let left = f64::from(self.x);
         let top = f64::from(self.y);
         left <= x
             && x < left + f64::from(self.width)
             && top <= y
             && y < top + f64::from(self.height)
-    }
-
-    #[must_use]
-    pub const fn min(self) -> IVec2 {
-        IVec2::new(self.x, self.y)
-    }
-
-    #[must_use]
-    pub fn max(self) -> IVec2 {
-        IVec2::new(self.right(), self.bottom())
     }
 
     pub fn contains_point(self, point: GuiPoint) -> bool {
@@ -66,18 +54,18 @@ impl GuiRect {
             && y < top + i64::from(self.height)
     }
 
-    pub(crate) fn shifted_up(self, shift: i32) -> Self {
+    pub fn shifted_up(self, shift: i32) -> Self {
         Self {
             y: self.y.saturating_sub(shift),
             ..self
         }
     }
 
-    pub(crate) fn bottom(self) -> i32 {
+    pub fn bottom(self) -> i32 {
         self.y.saturating_add(self.height)
     }
 
-    pub(crate) fn right(self) -> i32 {
+    pub fn right(self) -> i32 {
         self.x.saturating_add(self.width)
     }
 }

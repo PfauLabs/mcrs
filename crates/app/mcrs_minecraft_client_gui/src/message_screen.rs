@@ -1,8 +1,8 @@
 use bevy::math::Vec2;
 use bevy::prelude::*;
-use mcrs_minecraft_client_widget::{GuiExtent, GuiPoint, GuiRect};
 use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
 use mcrs_minecraft_client_world::world_list::WorldTypes;
+use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_primitives::Shadow;
@@ -70,7 +70,12 @@ pub(crate) fn draw(
     let extent = GuiExtent::new(size.width, size.height);
     let placed = message_box(extent, font.str_width(text));
     draw_outlined_box(
-        IRect::from_corners(placed.rect.min(), placed.rect.max()),
+        IRect::new(
+            placed.rect.x,
+            placed.rect.y,
+            placed.rect.right(),
+            placed.rect.bottom(),
+        ),
         OUTLINE,
         &mut out,
     );

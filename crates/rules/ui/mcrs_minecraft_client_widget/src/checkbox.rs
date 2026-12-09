@@ -1,6 +1,6 @@
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
-use crate::standard_sizes::{CHECKBOX_LABEL_GAP, CHECKBOX_SIZE, LINE_HEIGHT};
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::{CHECKBOX_LABEL_GAP, CHECKBOX_SIZE, LINE_HEIGHT};
 
 const LABEL_ROWS: i32 = 2;
 

@@ -1,8 +1,9 @@
 use bevy::prelude::Component;
 use mcrs_minecraft_client_widget::{
-    Alignment, BUTTON_HEIGHT, Child, GuiExtent, GuiRect, LayoutCell, Overflow, Padding, Stack,
-    Widget, WidgetId, WidgetKind, text_line_extent, text_lines_extent,
+    Child, LayoutCell, Overflow, Padding, Stack, Widget, WidgetId, WidgetKind, text_line_extent,
+    text_lines_extent,
 };
+use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
 
 use mcrs_minecraft_font::{ClientLanguage, Wrap, wrap};
 use mcrs_minecraft_font::{Font, Span};

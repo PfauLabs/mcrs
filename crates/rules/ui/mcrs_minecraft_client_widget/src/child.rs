@@ -1,5 +1,5 @@
-use crate::gui_extent::GuiExtent;
 use crate::layout_cell::LayoutCell;
+use mcrs_minecraft_gui_geometry::GuiExtent;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Child {

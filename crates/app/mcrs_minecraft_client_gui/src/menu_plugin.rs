@@ -43,10 +43,10 @@ mod tests {
     use bevy::time::Real;
     use bevy::window::PrimaryWindow;
     use mcrs_minecraft_client_widget::{
-        AreaSlot, CycleButton, EditBox, GuiExtent, GuiInput, GuiPoint, GuiRect, KeyModifiers,
-        Slider, Tab, TabBar, Widget, WidgetEvent, WidgetId, WidgetKind, WidgetList, WidgetValue,
-        Widgets,
+        AreaSlot, CycleButton, EditBox, GuiInput, KeyModifiers, Slider, Tab, TabBar, Widget,
+        WidgetEvent, WidgetId, WidgetKind, WidgetList, WidgetValue, Widgets,
     };
+    use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
     use super::*;
     use crate::menu_event_kind::MenuEventKind;

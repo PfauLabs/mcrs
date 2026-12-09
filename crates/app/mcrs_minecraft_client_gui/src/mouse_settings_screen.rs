@@ -1,9 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{
-    BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiInput, GuiRect, Slider, Widget, WidgetId,
-    WidgetKind, WidgetValue,
-};
+use mcrs_minecraft_client_widget::{GuiInput, Slider, Widget, WidgetId, WidgetKind, WidgetValue};
+use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
 

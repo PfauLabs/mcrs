@@ -1,11 +1,12 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::{EditBoxFrame, GuiRect};
+use mcrs_minecraft_client_widget::EditBoxFrame;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_container_gesture::DragPreview;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_icon::Overlays;
 use mcrs_minecraft_menu_geometry::{

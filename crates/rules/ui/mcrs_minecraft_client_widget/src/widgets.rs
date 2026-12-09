@@ -7,11 +7,8 @@ use core::fmt;
 use crate::anchor::Anchor;
 use crate::button_sprite::ButtonSprite;
 use crate::edit_box::EditBox;
-use crate::gui_extent::GuiExtent;
 use crate::gui_input::GuiInput;
 use crate::gui_key::GuiKey;
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::input_device::InputDevice;
 use crate::key_modifiers::KeyModifiers;
 use crate::navigation::{self, ArrowDirection, TabDirection, TabKey};
@@ -27,6 +24,9 @@ use crate::widget_kind::WidgetKind;
 use crate::widget_placement::WidgetPlacement;
 use crate::widget_sprite::WidgetSprite;
 use crate::widget_value::WidgetValue;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Drag {

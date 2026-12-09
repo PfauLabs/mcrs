@@ -1,6 +1,6 @@
 use crate::child::Child;
-use crate::gui_extent::GuiExtent;
-use crate::gui_rect::GuiRect;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Frame<'a> {

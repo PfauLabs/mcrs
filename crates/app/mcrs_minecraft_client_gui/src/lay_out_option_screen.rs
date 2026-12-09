@@ -2,7 +2,8 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_widget::{GuiExtent, GuiInput, WidgetEvent};
+use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent};
+use mcrs_minecraft_gui_geometry::GuiExtent;
 
 use crate::max_gui_scale::max_gui_scale;
 use crate::menu::Menu;

@@ -176,10 +176,11 @@ mod tests {
         use bevy::input::{ButtonState, InputPlugin};
         use bevy::time::Real;
         use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-        use mcrs_minecraft_client_widget::{GuiRect, Widget, WidgetValue};
+        use mcrs_minecraft_client_widget::{Widget, WidgetValue};
         use mcrs_minecraft_client_world::session::{
             LocalServer, LocalServerPhase, LocalWorldOrigin,
         };
+        use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_model::resource_set::ResourceSet;
         use time::UtcOffset;
 

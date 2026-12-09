@@ -1,8 +1,8 @@
 use crate::child::Child;
 use crate::frame::Frame;
-use crate::gui_extent::GuiExtent;
-use crate::gui_rect::GuiRect;
-use crate::standard_sizes::{CONTENT_TOP_MARGIN, FOOTER_HEIGHT, HEADER_HEIGHT};
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_geometry::{CONTENT_TOP_MARGIN, FOOTER_HEIGHT, HEADER_HEIGHT};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeaderContentFooter<'a> {

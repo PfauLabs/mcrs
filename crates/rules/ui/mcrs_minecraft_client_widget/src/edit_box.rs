@@ -8,11 +8,11 @@ use crate::edit_box_look::EditBoxLook;
 use crate::edit_box_part::EditBoxPart;
 use crate::edit_box_run::EditBoxRun;
 use crate::gui_key::GuiKey;
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::key_modifiers::KeyModifiers;
 use crate::length_unit::LengthUnit;
 use crate::step::Step;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 const DEFAULT_MAX_LENGTH: usize = 32;
 const BORDER_INSET: i32 = 4;

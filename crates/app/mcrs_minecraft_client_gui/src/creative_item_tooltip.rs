@@ -1,6 +1,5 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_widget::GuiRect;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
@@ -8,6 +7,7 @@ use mcrs_minecraft_engine_item::{SlotRef, Slots, Stacks};
 use mcrs_minecraft_entity::attribute_bases;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;

@@ -1,7 +1,9 @@
 use mcrs_minecraft_client_widget::{
-    AreaSlot, BUTTON_HEIGHT, BUTTON_WIDTH, Child, FOOTER_HEIGHT, GuiExtent, GuiRect, HEADER_HEIGHT,
-    HeaderContentFooter, LayoutCell, Overflow, Widget, WidgetId, WidgetKind, WidgetList,
-    text_line_extent,
+    AreaSlot, Child, HeaderContentFooter, LayoutCell, Overflow, Widget, WidgetId, WidgetKind,
+    WidgetList, text_line_extent,
+};
+use mcrs_minecraft_gui_geometry::{
+    BUTTON_HEIGHT, BUTTON_WIDTH, FOOTER_HEIGHT, GuiExtent, GuiRect, HEADER_HEIGHT,
 };
 
 use mcrs_minecraft_font::ClientLanguage;

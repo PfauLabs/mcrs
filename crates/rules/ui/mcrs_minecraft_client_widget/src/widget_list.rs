@@ -1,11 +1,11 @@
 use alloc::vec::Vec;
 
-use crate::gui_extent::GuiExtent;
-use crate::gui_point::GuiPoint;
-use crate::gui_rect::GuiRect;
 use crate::list_frame;
 use crate::saturate;
 use crate::scroll_area::ScrollArea;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_geometry::GuiRect;
 
 const OPTION_ROW_WIDTH: i32 = 310;
 const OPTION_ROW_HEIGHT: i32 = 25;

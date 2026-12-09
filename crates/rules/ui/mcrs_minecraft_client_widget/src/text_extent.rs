@@ -1,5 +1,5 @@
-use crate::gui_extent::GuiExtent;
-use crate::standard_sizes::LINE_HEIGHT;
+use mcrs_minecraft_gui_geometry::GuiExtent;
+use mcrs_minecraft_gui_geometry::LINE_HEIGHT;
 
 #[must_use]
 pub fn text_line_extent(text_width: i32, max_width: Option<i32>) -> GuiExtent {

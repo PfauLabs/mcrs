@@ -1,6 +1,7 @@
 use bevy::ecs::component::Component;
 use bevy::math::{IRect, IVec2};
-use mcrs_minecraft_client_widget::{GuiExtent, TooltipRequest, WidgetId};
+use mcrs_minecraft_client_widget::{TooltipRequest, WidgetId};
+use mcrs_minecraft_gui_geometry::GuiExtent;
 
 use crate::sprite_draw::draw_sprite;
 use mcrs_minecraft_font::{Font, Span};
@@ -213,7 +214,8 @@ mod tests {
 
     #[test]
     fn only_the_request_of_the_focused_widget_replaces_the_first_request() {
-        use mcrs_minecraft_client_widget::{GuiRect, TooltipAnchor};
+        use mcrs_minecraft_client_widget::TooltipAnchor;
+        use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_gui_scene::WHITE;
         fn line(text: &'static str) -> impl FnOnce(&mut Vec<Vec<Span>>) {
             move |rows| rows.push(vec![Span::new(text, WHITE)])

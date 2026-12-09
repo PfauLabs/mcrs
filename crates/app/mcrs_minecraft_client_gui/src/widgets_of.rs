@@ -1,4 +1,5 @@
-use mcrs_minecraft_client_widget::{GuiExtent, GuiInput, Widget, Widgets};
+use mcrs_minecraft_client_widget::{GuiInput, Widget, Widgets};
+use mcrs_minecraft_gui_geometry::GuiExtent;
 
 pub(crate) fn widgets_of(
     extent: GuiExtent,

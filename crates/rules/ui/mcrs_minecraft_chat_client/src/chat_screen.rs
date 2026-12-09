@@ -14,9 +14,10 @@ use crate::signing::Signing;
 use crate::style_click::StyleClick;
 use mcrs_command_syntax::Span;
 use mcrs_minecraft_client_widget::{
-    Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, GuiRect, LengthUnit,
+    Anchor, EditBox, EditBoxFrame, EditBoxLook, EditBoxPart, EditBoxRun, LengthUnit,
 };
 use mcrs_minecraft_command_argument_vanilla::VanillaLookup;
+use mcrs_minecraft_gui_geometry::GuiRect;
 use mcrs_minecraft_protocol_game::CommandSuggestion;
 use mcrs_minecraft_protocol_game::text::{ClickEvent, TextTypes};
 use mcrs_minecraft_wire::utf16_len;

@@ -1,0 +1,15 @@
+[package]
+name = "mcrs_minecraft_gui_geometry"
+description = "The integer geometry of the client GUI: points, rectangles, extents, alignment and the standard sizes"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+test = false
+doctest = false
+
+[dependencies]
+glam = { workspace = true, features = ["libm"] }
+
+[lints]
+workspace = true

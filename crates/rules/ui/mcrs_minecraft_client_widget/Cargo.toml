@@ -9,8 +9,8 @@ test = false
 doctest = false
 
 [dependencies]
-glam = { workspace = true, features = ["libm"] }
 libm.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
 
 [lints]
 workspace = true

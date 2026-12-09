@@ -12,8 +12,9 @@ use mcrs_minecraft_chat_client::{
     ChatScreen, ClickMode, Closed, Context, History, HistoryChange, InputStyle, Key, Outcome,
     RequestIds, StyleClick, Tag, UnsentDraft,
 };
-use mcrs_minecraft_client_widget::{Anchor, DOUBLE_CLICK_MS, GuiPoint, KeyModifiers};
+use mcrs_minecraft_client_widget::{Anchor, DOUBLE_CLICK_MS, KeyModifiers};
 use mcrs_minecraft_command::Source;
+use mcrs_minecraft_gui_geometry::GuiPoint;
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::CHAT_KEY;
 use mcrs_minecraft_gui_screen::EscapeRule;

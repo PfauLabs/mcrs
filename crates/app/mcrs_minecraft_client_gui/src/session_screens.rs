@@ -4,7 +4,7 @@ use bevy::ecs::system::{SystemParam, SystemParamItem};
 use bevy::prelude::*;
 use bevy::time::Real;
 use bevy::window::{CursorOptions, PrimaryWindow};
-use mcrs_minecraft_client_widget::{GuiExtent, Widget};
+use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_client_world::camera_section_ready::CameraSectionReady;
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
 use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
@@ -13,6 +13,7 @@ use mcrs_minecraft_client_world::session::{
     LocalWorldOrigin,
 };
 use mcrs_minecraft_client_world::world_list::{WorldStoreError, WorldStoreFailed};
+use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_network::client::{ConnectionEnd, ConnectionEnded};
 
 use crate::cursor_grab::grab;
@@ -311,8 +312,9 @@ impl WidgetScreen for DisconnectedScreen {
 mod tests {
     mod jar {
         use bevy::window::CursorGrabMode;
-        use mcrs_minecraft_client_widget::{GuiRect, WidgetId};
+        use mcrs_minecraft_client_widget::WidgetId;
         use mcrs_minecraft_client_world::player::Player;
+        use mcrs_minecraft_gui_geometry::GuiRect;
 
         use super::super::*;
         use crate::corpus_language::corpus_language;
