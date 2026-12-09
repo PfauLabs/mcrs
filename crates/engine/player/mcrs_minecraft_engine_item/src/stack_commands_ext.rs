@@ -80,7 +80,7 @@ impl StackCommandsExt for EntityCommands<'_> {
     fn drop_at(&mut self, pos: DVec3) -> &mut Self {
         self.queue_silenced(move |entity: EntityWorldMut| {
             let stack = entity.id();
-            Placement::World(Dropped { pos }).apply(entity.into_world_mut(), stack);
+            Placement::World(Dropped { pos }).apply_raw(entity.into_world_mut(), stack);
         })
     }
 

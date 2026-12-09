@@ -17,6 +17,7 @@ bevy_ecs.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_engine_item_commit.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_item_registries.workspace = true

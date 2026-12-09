@@ -12,7 +12,7 @@ use crate::row::Row;
 use crate::row_mask::RowMask;
 use crate::undecoded::Undecoded;
 
-pub(crate) fn spawn_stack(mut entity: EntityWorldMut, value: ItemStack) {
+pub fn spawn_stack(mut entity: EntityWorldMut, value: ItemStack) {
     let prototype = (entity.world().get_resource::<ItemTable>())
         .and_then(|table| table.prototypes().prototype(value.kind()));
     let Some(prototype) = prototype else {

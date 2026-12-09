@@ -9,7 +9,7 @@ pub struct SlotChanged {
     pub slot: SlotRef,
 }
 
-pub(crate) fn write_slot_changed(messages: Option<Mut<Messages<SlotChanged>>>, slot: SlotRef) {
+pub fn write_slot_changed(messages: Option<Mut<Messages<SlotChanged>>>, slot: SlotRef) {
     if let Some(mut messages) = messages {
         messages.write(SlotChanged { slot });
     }

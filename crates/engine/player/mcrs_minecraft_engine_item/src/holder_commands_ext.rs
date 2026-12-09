@@ -10,11 +10,9 @@ use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::Gift;
 use crate::InSlot;
-use crate::Request;
 use crate::SlotChanged;
 use crate::SlotRef;
 use crate::Slots;
-use crate::commit::commit;
 use crate::give::Overflow;
 use crate::give::give;
 use crate::placement::Placement;
@@ -25,8 +23,6 @@ pub trait HolderCommandsExt {
     fn give(&mut self, gift: impl Into<Gift>) -> &mut Self;
 
     fn give_or_drop(&mut self, gift: impl Into<Gift>, pos: DVec3) -> &mut Self;
-
-    fn request(&mut self, request: Request) -> &mut Self;
 
     fn load_inventory(&mut self, values: Vec<Option<ItemStack>>) -> &mut Self;
 }
@@ -45,13 +41,6 @@ impl HolderCommandsExt for EntityCommands<'_> {
         self.queue_silenced(move |entity: EntityWorldMut| {
             let holder = entity.id();
             give(entity.into_world_mut(), holder, gift, Overflow::Drop(pos));
-        })
-    }
-
-    fn request(&mut self, request: Request) -> &mut Self {
-        self.queue_silenced(move |entity: EntityWorldMut| {
-            let holder = entity.id();
-            commit(entity.into_world_mut(), holder, request);
         })
     }
 
@@ -90,6 +79,6 @@ fn load_inventory(world: &mut World, holder: Entity, values: Vec<Option<ItemStac
         let entity = world.spawn_empty();
         let stack = entity.id();
         spawn_stack(entity, value);
-        Placement::Slot(InSlot::new(holder, index)).apply(world, stack);
+        Placement::Slot(InSlot::new_raw(holder, index)).apply_raw(world, stack);
     }
 }

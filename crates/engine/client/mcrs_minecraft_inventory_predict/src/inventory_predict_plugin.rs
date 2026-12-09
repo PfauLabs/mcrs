@@ -6,6 +6,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_item::ItemAppExt;
+use mcrs_minecraft_engine_item_commit::CommitPlugin;
 use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_inventory_input::MenuInput;
@@ -32,6 +33,9 @@ impl Plugin for InventoryPredictPlugin {
     fn build(&self, app: &mut App) {
         if !app.is_plugin_added::<MenuClickPlugin>() {
             app.add_plugins(MenuClickPlugin);
+        }
+        if !app.is_plugin_added::<CommitPlugin>() {
+            app.add_plugins(CommitPlugin);
         }
         match app.allocate_request_source() {
             Ok(source) => {

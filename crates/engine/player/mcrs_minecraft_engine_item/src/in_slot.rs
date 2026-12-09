@@ -19,7 +19,8 @@ pub struct InSlot {
 }
 
 impl InSlot {
-    pub(crate) fn new(holder: Entity, index: u16) -> Self {
+    #[must_use]
+    pub fn new_raw(holder: Entity, index: u16) -> Self {
         Self { holder, index }
     }
 
@@ -117,7 +118,10 @@ mod tests {
         let mut world = World::new();
         let holder = world.spawn(Slots::new(2)).id();
         let without_slots = world.spawn_empty().id();
-        for slot in [InSlot::new(without_slots, 0), InSlot::new(holder, 2)] {
+        for slot in [
+            InSlot::new_raw(without_slots, 0),
+            InSlot::new_raw(holder, 2),
+        ] {
             let stack = world.spawn(slot).id();
             world.flush();
             assert!(!world.entity(stack).contains::<InSlot>(), "{slot:?}");

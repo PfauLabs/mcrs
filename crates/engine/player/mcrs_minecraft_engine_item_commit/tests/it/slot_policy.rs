@@ -6,17 +6,16 @@ use mcrs_minecraft_engine_item::Gate;
 use mcrs_minecraft_engine_item::GateId;
 use mcrs_minecraft_engine_item::GateQuery;
 use mcrs_minecraft_engine_item::ItemAppExt;
-use mcrs_minecraft_engine_item::Reason;
-use mcrs_minecraft_engine_item::Refusal;
-use mcrs_minecraft_engine_item::RegisterError;
-use mcrs_minecraft_engine_item::Rejected;
 use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::RequestId;
 use mcrs_minecraft_engine_item::SlotAccess;
 use mcrs_minecraft_engine_item::SlotPolicy;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_item_commit::Refusal;
 use mcrs_minecraft_inventory_transaction::Filter;
+use mcrs_minecraft_inventory_transaction::Reason;
+use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::fixture::PLAIN;
@@ -235,19 +234,4 @@ fn a_gate_id_that_the_world_does_not_have_refuses() {
         reason: Reason::PlaceDenied,
     };
     assert_eq!(results[0].outcome, Err(Refusal::Rejected(rejected)));
-}
-
-#[test]
-#[cfg_attr(miri, ignore = "65,535 registrations run past the timeout under Miri")]
-fn the_gate_table_holds_65535_gates() {
-    let mut app = App::new();
-    let permits = |_: &World, _: &GateQuery| Filter::Permits;
-    for _ in 0..u16::MAX {
-        app.register_slot_gate(permits).unwrap();
-    }
-
-    assert_eq!(
-        app.register_slot_gate(permits),
-        Err(RegisterError::GateTableFull)
-    );
 }

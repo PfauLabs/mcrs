@@ -5,7 +5,8 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
-use mcrs_minecraft_engine_item::InventorySet;
+use mcrs_minecraft_engine_item_commit::CommitPlugin;
+use mcrs_minecraft_engine_item_commit::InventorySet;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
 
@@ -25,6 +26,9 @@ impl Plugin for InventoryServerPlugin {
         }
         if !app.is_plugin_added::<MenuClickPlugin>() {
             app.add_plugins(MenuClickPlugin);
+        }
+        if !app.is_plugin_added::<CommitPlugin>() {
+            app.add_plugins(CommitPlugin);
         }
         app.add_message::<InventoryInput>()
             .add_message::<PlayerInventoryAction>()

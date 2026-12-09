@@ -17,16 +17,15 @@ sources:
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/vanilla_inventory_plugin.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/close_menu_moves.rs
   - crates/vanilla/player/mcrs_minecraft_vanilla_inventory/src/launch_drops.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/commit.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_commit/src/commit.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/give.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/slot_policy.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/slot_access.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/gate.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/item_app_ext.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/request_check.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/request_source.rs
   - crates/engine/player/mcrs_minecraft_engine_item/src/request_sources.rs
-  - crates/engine/player/mcrs_minecraft_engine_item/src/request_result.rs
+  - crates/engine/player/mcrs_minecraft_engine_item_commit/src/request_result.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/player_holders_plugin.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/player_policy.rs
   - crates/engine/player/mcrs_minecraft_player_holders/src/restore_holders.rs
@@ -170,7 +169,7 @@ The holder of the shop has `SlotPolicy::locked()`. A click on a button entry mov
 
 ## The example runs in one world, a server in many
 
-`examples/inventory_minigame` is one headless app. Its `main.rs` adds `ItemPlugin`, `VanillaInventoryPlugin`, `KitPlugin`, `ArenaRulesPlugin` and `ShopPlugin` to one `App` with `add_plugins`. The crate links no packet edge, so there is no client and no packet. The integration test stands in for them. It spawns a `Player`, triggers `EnterGame` and `OpenShop`, sends requests with `HolderCommandsExt::request` and writes `EntryPressed` by hand.
+`examples/inventory_minigame` is one headless app. Its `main.rs` adds `ItemPlugin`, `VanillaInventoryPlugin`, `KitPlugin`, `ArenaRulesPlugin` and `ShopPlugin` to one `App` with `add_plugins`. The crate links no packet edge, so there is no client and no packet. The integration test stands in for them. It spawns a `Player`, triggers `EnterGame` and `OpenShop`, sends requests with `RequestCommandsExt::request` and writes `EntryPressed` by hand.
 
 A take from the locked slot fails with `Reason::TakeDenied`, and a take from slot 10 commits. A frozen player gets `Refusal::Denied` with the source of the arena plugin, which differs from the vanilla source. Pressing the offer gives the stack, and the shop holder goes away with the shop menu. The [README of the example](https://github.com/PfauLabs/mcrs/blob/main/examples/inventory_minigame/README.md) lists the commands that run the app and the test.
 

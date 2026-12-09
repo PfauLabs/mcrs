@@ -1,8 +1,9 @@
 use core::error::Error;
 use core::fmt;
 
+use mcrs_minecraft_inventory_transaction::Rejected;
+
 use crate::Denial;
-use crate::Rejected;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {

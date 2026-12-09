@@ -3,9 +3,9 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::Res;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::RequestResult;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_item_commit::RequestResult;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
@@ -13,8 +13,8 @@ use mcrs_minecraft_inventory_player::OFF_HAND;
 
 use crate::MenuSync;
 use crate::menu_slots::MenuSlots;
-use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::RequestPurpose;
+use mcrs_minecraft_engine_item_commit::InventoryRequests;
 
 pub(crate) fn forget_rejected_swap(
     result: On<RequestResult>,

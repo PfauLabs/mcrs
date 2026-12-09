@@ -7,14 +7,15 @@ use crate::InSlot;
 use crate::Slots;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Placement {
+pub enum Placement {
     Slot(InSlot),
     World(Dropped),
     Nowhere,
 }
 
 impl Placement {
-    pub(crate) fn of(world: &World, stack: Entity) -> Option<Self> {
+    #[must_use]
+    pub fn of(world: &World, stack: Entity) -> Option<Self> {
         let entity = world.get_entity(stack).ok()?;
         entity.get::<Kind>()?;
         let placement = match (entity.get::<InSlot>(), entity.get::<Dropped>()) {
@@ -25,7 +26,7 @@ impl Placement {
         Some(placement)
     }
 
-    pub(crate) fn apply(self, world: &mut World, stack: Entity) {
+    pub fn apply_raw(self, world: &mut World, stack: Entity) {
         let Ok(mut entity) = world.get_entity_mut(stack) else {
             return;
         };
@@ -59,13 +60,13 @@ pub(crate) fn swap(world: &mut World, stack: Entity, other: Entity) {
     else {
         return;
     };
-    theirs.apply(world, stack);
-    mine.apply(world, other);
+    theirs.apply_raw(world, stack);
+    mine.apply_raw(world, other);
 }
 
 pub(crate) fn put_at(world: &mut World, stack: Entity, holder: Entity, index: u16) {
     let exists = (world.get::<Slots>(holder)).is_some_and(|slots| usize::from(index) < slots.len());
     if exists {
-        Placement::Slot(InSlot::new(holder, index)).apply(world, stack);
+        Placement::Slot(InSlot::new_raw(holder, index)).apply_raw(world, stack);
     }
 }

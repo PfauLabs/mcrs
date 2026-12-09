@@ -101,8 +101,8 @@ field of `RequestSource` is `pub(crate)`.
 - G names only `SlotRef`, `SLOT_LIMIT` of `capacity` and `RegisterError` of S. Q names only
   `SlotRef` and `RegisterError` of S. C names S, G and Q.
 - C calls five items of S that are `pub(crate)` today: `capacity`, `Placement` with `of` and
-  `apply`, `write_slot_changed`, `spawn_stack` and `InSlot::new`. Each writes a slot or a stack
-  outside the request path. G reads `SLOT_LIMIT`, which is `pub(crate)` today.
+  `apply`, `write_slot_changed`, `spawn_stack` and `InSlot::new`. `apply`, `spawn_stack` and
+  `InSlot::new` write a slot or a stack outside the request path. G reads `SLOT_LIMIT`, which is `pub(crate)` today.
 - `inventory_transaction` is a dependency of G (`gate.rs`, `gate_fn.rs`), Q (`request.rs`) and
   C (`commit.rs`). No file of S names it.
 
@@ -192,8 +192,8 @@ The design changes, each in the step of the crate that it serves:
   it. The step decides by the rule and states the count.
 - `HolderCommandsExt` keeps `give` and `load_inventory`. `RequestCommandsExt` holds `request`.
 - `ItemPlugin` stops to register the request resources. `CommitPlugin` registers
-  `RequestScratch`, `RequestDrop`, `RequestResult` and the systems of the commit. A user that
-  calls `.request(..)` adds both plugins.
+  `RequestScratch`, `RequestDrop` and `RequestResult`. The commit has no system. A plugin that
+  calls `.request(..)` adds `CommitPlugin` when the app does not hold it.
 - `inventory_transaction` leaves the manifest of `engine_item`.
 
 `engine_item_request` is small. Determination 24 of RFD 14 allows it: it is the shared
@@ -208,8 +208,8 @@ places only the five files of S, and `slot_policy.rs` and `request_check.rs` wai
 `request_check.rs` moves into `commit.rs` in step 2, because both are in C.
 
 **The cost in visibility.** C writes slots through five items of S that are `pub(crate)` today
-(section "`engine_item` is four groups"). The cut makes them `pub`. Each is then a way to write
-a slot that does not pass the gates and the policy. `AGENTS.md` makes each `pub` item of layer 5
+(section "`engine_item` is four groups"). The cut makes them `pub`. Three of them are then a way
+to write a slot or a stack that does not pass the gates and the policy. `AGENTS.md` makes each `pub` item of layer 5
 a commitment to users. RFD 44 refused its loot candidate for a cost of this type. Open question
 6 gives the decision of the lead: the cost is accepted. G makes `SLOT_LIMIT` public. It is the
 count limit of STK-CNT-001, a value of the specification, and it adds no write path.
@@ -300,17 +300,18 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
 2. **`engine_item_commit`.** Type `refactor`. After step 1.
    - Crates: `engine_item`, the new `engine_item_commit`, and each crate that calls
      `.request(..)` or adds `ItemPlugin` and commits: `client_gui`, `inventory_predict`,
-     `inventory_server`, `vanilla_inventory`, `server`, and the tests or benches of
+     `inventory_server`, `inventory_server_sync`, `vanilla_inventory`, `server`, and the tests
+     or benches of
      `vanilla_inventory_persistence`, `engine_inventory_click`, `player_holders` and
      `examples/inventory_minigame`.
    - Files: the 8 files of C; `request_check.rs` moves into `commit.rs`. `CommitPlugin` and
      `RequestCommandsExt` come from `item_plugin.rs` and `holder_commands_ext.rs`. The five
-     items of S that C calls become `pub`.
+     items of S that C calls become `pub`, and so does `SlotAccess::OPEN` of G.
    - Entries: `engine_item` 54 to 46, at most; `engine_item_commit` 10.
    - Witness: the tree of `engine_inventory_click` holds `engine_item` and not
      `engine_item_commit`. The tree of `player_holders` shows the same.
-   - Tests: `request.rs`, `request_check.rs`, `allocations.rs`, `equipped.rs` and
-     `slot_changed.rs` of `tests/it/` name a request. Each test that commits a request moves
+   - Tests: `request.rs`, `request_check.rs`, `slot_policy.rs`, `allocations.rs`, `equipped.rs`
+     and `slot_changed.rs` of `tests/it/` name a request. Each test that commits a request moves
      to `engine_item_commit`. No test is removed or made weaker.
    - Stop: an item of S other than the five that C needs as `pub`.
 3. **`engine_slot_gate`.** Type `refactor`. After step 2.
@@ -385,10 +386,12 @@ The checks of each step:
 5. **The crate names of `engine_item`.** Closed. The lead accepted `engine_slot_gate`,
    `engine_item_request` and `engine_item_commit`.
 6. **The slot writes of S as public items.** Closed. The lead decided it for the maintainer:
-   the public slot writes for the commit crate are accepted. The cut of C makes `capacity`,
-   `Placement` with `of` and `apply`, `write_slot_changed`, `spawn_stack` and `InSlot::new`
-   public. The commit crate is the raw write layer below the gates, as a plugin point that a
-   user can replace. Its public items say so in their names or docs.
+   the public slot writes for the commit crate are accepted. The five items stay in
+   `engine_item`, the crate that owns the slots, and become `pub` there. They are the raw write
+   layer of the slots, and a user can replace that layer. `engine_slot_gate` and
+   `engine_item_request` are above it. `engine_item_commit` is above all three and calls the
+   five items. The project allows no doc comment, so a name that writes a slot says "raw".
+   Section "Status" gives each name.
 
 Open points that the author did not measure:
 
@@ -437,3 +440,26 @@ maintainer exists.
 Steps 2 to 4 can run. Step 1 is done: `engine_item` goes from 59 to 54 entries. Open questions
 1, 2 and 3 stay open. The hover event item type, the owner of `SwingAnimationKind` and the
 owners of the other types of `item` wait for the maintainer.
+
+2026-12-10: step 2 is done. `engine_item` goes from 54 to 46 entries, and
+`engine_item_commit` holds 10. `request_check.rs` moved into `commit.rs`. The lead decided the
+place of the raw slot writes, and open question 6 now states it. The crate order does not
+change: S is lowest, G and Q are above S, and C is above all three. The names of the five items
+follow one test: a name says "raw" when the item places a stack in a slot without the gates and
+the policy.
+
+- `Placement::apply` becomes `Placement::apply_raw`, and `InSlot::new` becomes
+  `InSlot::new_raw`. Each places a stack without the gates.
+- `capacity` and `Placement::of` keep their names. Each is a read.
+- `write_slot_changed` keeps its name. It writes a message and changes no slot.
+- `spawn_stack` keeps its name. It puts the stack in no slot, and `ItemCommandsExt::spawn_stack`
+  is public already.
+- C also reads `SlotAccess::OPEN` of G. It becomes `pub`. It is a value and adds no write path,
+  as `SLOT_LIMIT` does in step 3. The lead has not decided this item yet.
+- `inventory_server_sync` names `InventorySet`, so it is in the crate list of step 2.
+- `InventoryPredictPlugin`, `InventoryServerPlugin` and `VanillaInventoryPlugin` call
+  `.request(..)`. Each adds `CommitPlugin` when the app does not hold it. The lead has not
+  confirmed this choice yet.
+- The test of the full gate table reads only G, so it stays in `engine_item` as
+  `tests/it/slot_gates.rs`. The request row of each of the tables of `equipped.rs` and
+  `slot_changed.rs` is a test of its own in `engine_item_commit`.

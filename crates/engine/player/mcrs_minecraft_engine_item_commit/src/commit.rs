@@ -4,6 +4,7 @@ use core::mem;
 
 use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::entity::Entity;
+use bevy_ecs::event::EntityEvent;
 use bevy_ecs::message::Messages;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::In;
@@ -12,37 +13,70 @@ use bevy_ecs::system::InRef;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_item::Gate;
+use mcrs_minecraft_engine_item::GateQuery;
+use mcrs_minecraft_engine_item::InSlot;
+use mcrs_minecraft_engine_item::Placement;
+use mcrs_minecraft_engine_item::Request;
+use mcrs_minecraft_engine_item::RequestId;
+use mcrs_minecraft_engine_item::RequestKind;
+use mcrs_minecraft_engine_item::SlotAccess;
+use mcrs_minecraft_engine_item::SlotChanged;
+use mcrs_minecraft_engine_item::SlotPolicy;
+use mcrs_minecraft_engine_item::SlotRef;
+use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_engine_item::StackRows;
+use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_item::capacity;
+use mcrs_minecraft_engine_item::spawn_stack;
+use mcrs_minecraft_engine_item::write_slot_changed;
 use mcrs_minecraft_inventory_transaction::Filter;
 use mcrs_minecraft_inventory_transaction::Loaded;
 use mcrs_minecraft_inventory_transaction::Op;
 use mcrs_minecraft_inventory_transaction::Plan;
 use mcrs_minecraft_inventory_transaction::Planned;
+use mcrs_minecraft_inventory_transaction::Rejected;
 use mcrs_minecraft_inventory_transaction::plan;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_stack::ItemStack;
 
-use crate::Gate;
-use crate::GateQuery;
-use crate::InSlot;
+use crate::Denial;
 use crate::Refusal;
-use crate::Rejected;
-use crate::Request;
-use crate::RequestCheck;
 use crate::RequestDrop;
-use crate::RequestId;
-use crate::RequestKind;
 use crate::RequestResult;
-use crate::SlotAccess;
-use crate::SlotChanged;
-use crate::SlotPolicy;
-use crate::SlotRef;
-use crate::Slots;
-use crate::StackRows;
-use crate::Stacks;
-use crate::capacity::capacity;
-use crate::placement::Placement;
-use crate::slot_changed::write_slot_changed;
-use crate::spawn_stack::spawn_stack;
+
+#[derive(EntityEvent, Clone, Debug, PartialEq)]
+pub struct RequestCheck {
+    #[event_target]
+    pub actor: Entity,
+    request: Request,
+    denial: Option<Denial>,
+}
+
+impl RequestCheck {
+    pub(crate) fn new(actor: Entity, request: Request) -> Self {
+        Self {
+            actor,
+            request,
+            denial: None,
+        }
+    }
+
+    #[must_use]
+    pub fn request(&self) -> &Request {
+        &self.request
+    }
+
+    pub fn deny(&mut self, denial: Denial) {
+        if self.denial.is_none() {
+            self.denial = Some(denial);
+        }
+    }
+
+    pub(crate) fn denial(&self) -> Option<Denial> {
+        self.denial
+    }
+}
 
 #[derive(Resource, Default)]
 pub(crate) struct RequestScratch {
@@ -333,15 +367,15 @@ fn apply(world: &mut World, holder: Entity, id: RequestId, settlement: &mut Sett
             continue;
         };
         set_count(world, stack, dropped.count);
-        Placement::Nowhere.apply(world, stack);
+        Placement::Nowhere.apply_raw(world, stack);
     }
     for placed in &settlement.placed {
         let Source::Same(stack) = placed.source else {
             continue;
         };
         set_count(world, stack, placed.count);
-        let slot = InSlot::new(placed.slot.holder, placed.slot.index);
-        Placement::Slot(slot).apply(world, stack);
+        let slot = InSlot::new_raw(placed.slot.holder, placed.slot.index);
+        Placement::Slot(slot).apply_raw(world, stack);
     }
     for &slot in &settlement.changed {
         write_slot_changed(world.get_resource_mut::<Messages<SlotChanged>>(), slot);

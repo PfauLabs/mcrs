@@ -22,12 +22,9 @@ use crate::Equipped;
 use crate::Given;
 use crate::InSlot;
 use crate::ItemSet;
-use crate::RequestDrop;
-use crate::RequestResult;
 use crate::Selected;
 use crate::SlotChanged;
 use crate::Slots;
-use crate::commit::RequestScratch;
 use crate::item_components::ItemComponents;
 
 pub struct ItemPlugin {
@@ -63,10 +60,7 @@ impl Plugin for ItemPlugin {
     fn build(&self, app: &mut App) {
         let changed = common_conditions::any_match_filter::<HolderChanged>;
         app.init_resource::<ItemComponents>()
-            .init_resource::<RequestScratch>()
             .add_message::<Given>()
-            .add_message::<RequestDrop>()
-            .add_message::<RequestResult>()
             .add_message::<SlotChanged>()
             .add_systems(
                 self.schedule,

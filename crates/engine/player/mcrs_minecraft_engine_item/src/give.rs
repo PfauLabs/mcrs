@@ -87,7 +87,7 @@ pub(crate) fn put_in(
     let free = world.get::<Slots>(holder).and_then(Slots::first_free);
     let placement = match (in_holder, free, overflow) {
         (true, _, _) => None,
-        (false, Some(index), _) => Some(Placement::Slot(InSlot::new(holder, index))),
+        (false, Some(index), _) => Some(Placement::Slot(InSlot::new_raw(holder, index))),
         (false, None, Overflow::Keep) => {
             given.remainder = Some(stack);
             None
@@ -101,7 +101,7 @@ pub(crate) fn put_in(
         given.stack.get_or_insert(stack);
     }
     if let Some(placement) = placement {
-        placement.apply(world, stack);
+        placement.apply_raw(world, stack);
     }
     Some(given)
 }

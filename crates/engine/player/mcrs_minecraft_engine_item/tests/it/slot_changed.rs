@@ -2,9 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::SlotChanged;
-use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_item_component::Rarity;
@@ -13,7 +11,6 @@ use mcrs_minecraft_item_stack::ItemStack;
 use crate::fixture::PLAIN;
 use crate::fixture::app;
 use crate::fixture::count;
-use crate::fixture::request_id;
 use crate::fixture::spawn;
 
 struct Case {
@@ -22,11 +19,7 @@ struct Case {
     changed: &'static [u16],
 }
 
-fn at(holder: Entity, index: u16) -> SlotRef {
-    SlotRef { holder, index }
-}
-
-const CASES: [Case; 6] = [
+const CASES: [Case; 5] = [
     Case {
         name: "put_at",
         command: |world, holder, _| {
@@ -58,14 +51,6 @@ const CASES: [Case; 6] = [
                 .give(ItemStack::new(PLAIN, count(3)));
         },
         changed: &[0],
-    },
-    Case {
-        name: "a request commit",
-        command: |world, holder, _| {
-            let request = Request::new(request_id(world)).split(at(holder, 0), at(holder, 2), 2);
-            world.commands().entity(holder).request(request);
-        },
-        changed: &[0, 2],
     },
     Case {
         name: "load_inventory",

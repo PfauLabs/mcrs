@@ -7,8 +7,6 @@ use bevy_ecs::system::Res;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_inventory_menu::MenuClosed;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_item::HolderCommandsExt;
-use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::RequestId;
 use mcrs_minecraft_engine_item::RequestPurpose;
@@ -16,6 +14,8 @@ use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_item_commit::InventoryRequests;
+use mcrs_minecraft_engine_item_commit::RequestCommandsExt;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 

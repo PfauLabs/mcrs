@@ -11,11 +11,8 @@ use bevy_ecs::system::ResMut;
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_engine_item::Equipped;
-use mcrs_minecraft_engine_item::HolderCommandsExt;
 use mcrs_minecraft_engine_item::ItemPlugin;
-use mcrs_minecraft_engine_item::Request;
 use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::StackCommandsExt;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -24,7 +21,6 @@ use crate::fixture::PLAIN;
 use crate::fixture::TABLE;
 use crate::fixture::app;
 use crate::fixture::count;
-use crate::fixture::request_id;
 use crate::fixture::spawn;
 
 struct Inventories {
@@ -66,7 +62,7 @@ struct Case {
     equipped: fn(&Inventories) -> Vec<Entity>,
 }
 
-const CASES: [Case; 12] = [
+const CASES: [Case; 11] = [
     Case {
         name: "initial placement",
         act: |_, _| {},
@@ -110,22 +106,6 @@ const CASES: [Case; 12] = [
                 .swap_with(at.stacks[1]);
         },
         equipped: |at| vec![at.stacks[1], at.stacks[2]],
-    },
-    Case {
-        name: "request that swaps across holders",
-        act: |world, at| {
-            let left = SlotRef {
-                holder: at.a,
-                index: 1,
-            };
-            let right = SlotRef {
-                holder: at.b,
-                index: 1,
-            };
-            let request = Request::new(request_id(world)).swap(left, right);
-            world.commands().entity(at.a).request(request);
-        },
-        equipped: |at| vec![at.stacks[0], at.stacks[1]],
     },
     Case {
         name: "drop_at",

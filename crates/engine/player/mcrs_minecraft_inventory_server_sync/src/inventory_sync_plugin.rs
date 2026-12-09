@@ -4,7 +4,7 @@ use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
-use mcrs_minecraft_engine_item::InventorySet;
+use mcrs_minecraft_engine_item_commit::InventorySet;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_inventory_server::MenuQueue;
 use mcrs_minecraft_inventory_server::MenuSync;

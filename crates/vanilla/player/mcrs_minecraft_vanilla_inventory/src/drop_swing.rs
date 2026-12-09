@@ -1,10 +1,10 @@
 use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::system::Res;
-use mcrs_minecraft_engine_item::RequestDrop;
+use mcrs_minecraft_engine_item_commit::RequestDrop;
 use mcrs_minecraft_engine_player_swing::SwingPlayer;
 
-use mcrs_minecraft_engine_item::InventoryRequests;
 use mcrs_minecraft_engine_item::RequestPurpose;
+use mcrs_minecraft_engine_item_commit::InventoryRequests;
 
 pub(crate) fn swing_on_hand_drop(
     mut drops: MessageReader<RequestDrop>,

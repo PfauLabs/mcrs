@@ -9,7 +9,7 @@ pub struct SlotAccess {
 }
 
 impl SlotAccess {
-    pub(crate) const OPEN: Self = Self {
+    pub const OPEN: Self = Self {
         limit: SLOT_LIMIT,
         take: Gate::Permits,
         place: Gate::Permits,
