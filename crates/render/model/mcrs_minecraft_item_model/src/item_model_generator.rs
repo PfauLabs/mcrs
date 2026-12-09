@@ -9,6 +9,8 @@ use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 const MIN_Z: f32 = 7.5;
 const MAX_Z: f32 = 8.5;
+const FACE_INSET: f32 = 0.01;
+const LAYER_STEP: f32 = 0.001;
 const UV_SHRINK: f32 = 0.1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -51,7 +53,7 @@ pub fn extrude(
     let mut quads = vec![
         quad(
             [0.0, 0.0, MIN_Z],
-            [16.0, 16.0, MAX_Z],
+            [16.0, 16.0, MAX_Z - FACE_INSET],
             [0.0, 0.0, 16.0, 16.0],
             Direction::South,
             sprite,
@@ -59,7 +61,7 @@ pub fn extrude(
             layer,
         )?,
         quad(
-            [0.0, 0.0, MIN_Z],
+            [0.0, 0.0, MIN_Z + FACE_INSET],
             [16.0, 16.0, MAX_Z],
             [16.0, 0.0, 0.0, 16.0],
             Direction::North,
@@ -69,6 +71,8 @@ pub fn extrude(
         )?,
     ];
     let scale = 16.0 / side as f32;
+    let spread = LAYER_STEP * layer as f32;
+    let (near, far) = (MIN_Z - spread, MAX_Z + spread);
     for (facing, x, y) in side_faces(side, frames) {
         let (x, y) = (x as f32, y as f32);
         let u0 = x + UV_SHRINK;
@@ -86,10 +90,16 @@ pub fn extrude(
         let (start_x, end_x) = (start_x * scale, end_x * scale);
         let (start_y, end_y) = (16.0 - start_y * scale, 16.0 - end_y * scale);
         let (from, to) = match facing {
-            Side::Up => ([start_x, start_y, MIN_Z], [end_x, start_y, MAX_Z]),
-            Side::Down => ([start_x, end_y, MIN_Z], [end_x, end_y, MAX_Z]),
-            Side::Left => ([start_x, start_y, MIN_Z], [start_x, end_y, MAX_Z]),
-            Side::Right => ([end_x, start_y, MIN_Z], [end_x, end_y, MAX_Z]),
+            Side::Up => (
+                [start_x, start_y + spread, near],
+                [end_x, start_y + spread, far],
+            ),
+            Side::Down => ([start_x, end_y - spread, near], [end_x, end_y - spread, far]),
+            Side::Left => (
+                [start_x - spread, start_y, near],
+                [start_x - spread, end_y, far],
+            ),
+            Side::Right => ([end_x + spread, start_y, near], [end_x + spread, end_y, far]),
         };
         let uv = [u0 * scale, v0 * scale, u1 * scale, v1 * scale];
         quads.push(quad(
@@ -211,8 +221,12 @@ mod tests {
             (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)),
             |(min, max), p| (min.min(*p), max.max(*p)),
         );
-        assert_eq!(min, Vec3::new(2.0 / 16.0, 11.0 / 16.0, 7.5 / 16.0));
-        assert_eq!(max, Vec3::new(3.0 / 16.0, 11.0 / 16.0, 8.5 / 16.0));
+        let close = |a: Vec3, b: Vec3| a.abs_diff_eq(b, 1e-6);
+        assert!(close(min, Vec3::new(2.0, 11.001, 7.499) / 16.0), "{min}");
+        assert!(close(max, Vec3::new(3.0, 11.001, 8.501) / 16.0), "{max}");
+        let flat_z = |quad: &ItemQuad| quad.positions[0].z * 16.0;
+        assert!((flat_z(&quads[0]) - 8.49).abs() < 1e-4);
+        assert!((flat_z(&quads[1]) - 7.51).abs() < 1e-4);
         for uv in up.uvs {
             assert!(
                 uv[0] >= 2.1 / 16.0 - 1e-6 && uv[0] <= 2.9 / 16.0 + 1e-6,
