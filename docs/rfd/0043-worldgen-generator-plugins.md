@@ -525,3 +525,13 @@ The review pass of RFD 1 did not run. No objection is recorded.
 gave determinations 1 to 3 of section "Problem". The design gives the plugin point, four plugin
 crates, five kernel crates and seven steps. It removes the line of `worldgen_generator/src/`.
 Three lines stay, and question 2 holds them. Six questions are open.
+
+2026-12-09, note from step A5 of RFD 38: step A5 has a new text. It sorts by item, and the
+generator has 38 entries after it, not 32. Six files that this RFD counts in `worldgen_seed_map`
+stay in the generator: `biome_window`, `biome_grid`, `end_biome_grid`, `preset_biome_tables`,
+`ids` and `template_names`. The freeze of the structure tables stays in `structures/mod.rs`.
+Thus step 4 gives 38 to 35. In step 5 the first five files are terrain files, and
+`worldgen_terrain` then has about 20 entries by estimate, so step 5 stops by its own rule. The
+crate map needs a place for the column biomes and a witness for it before step 5. The author
+of the note did not measure one. `template_names` and the freeze need a place in steps 6 and 7.
+

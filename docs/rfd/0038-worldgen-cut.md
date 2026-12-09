@@ -336,35 +336,197 @@ data files go to `tests/fixtures`. The longest file is `lib.rs` with about 1600 
 lint gives no `long-file` finding at 1630 lines.
 
 *The count.* `src/` goes from 41 to 40. This step has no cut, and no cut with a witness exists
-inside the tests. `src/` reaches 15 through step A5 (32), step 4 of RFD 43 (29) and step 5 of
-RFD 43 (about 14, an estimate of RFD 43). The unit cases move with their files in those steps.
+inside the tests. `src/` goes down through step A5 (38), step 4 of RFD 43 (35) and step 5 of
+RFD 43. Step 5 gives about 15 only when the five files of the column biomes leave with the
+terrain. RFD 43 holds that point. The unit cases move with their files in those steps.
 
 **A5. `mcrs_minecraft_worldgen_seed_map`, a new rules crate.** It holds what a seed decides
-before a block exists: the biome at a position, the base height, and the structure starts.
+before a block exists: the biome at a position, the base height, and the structure starts. The
+first text of this step did not fit the rules. The section "Why the first plan of A5 did not
+fit" gives the cause. This text replaces it.
 
-- Files from the generator: `biome_window`, `biome_grid`, `end_biome_grid`, `multi_noise_biomes`,
-  `ids`, `probe_lattice`, `height_probe`, `template_names`, and the three files of `structures/`
-  as `freeze`, `index` and `nearest_biome`.
-- New file: `base_height` for `base_height`, `base_column`, `heightmap_kind`, `first_free_kind`,
-  `extent` and `climate_target_at`. 13 entries with `lib.rs`.
-- `BiomeClimate`, `RAIN_TEMPERATURE` and `temperature` go down to the module `climate` of the
-  crate `biome`, which owns the concept. `worldgen_feature_place` and the new crate name them
-  there. Thus `worldgen_feature_place` gets no dependency on the new crate.
-- The change of architecture: the structure index and the biome source become a resource of
-  their own. `worldgen_seed_map` defines the type, with the derive behind its feature `bevy`.
-  `locate.rs` reads that resource and names no item of the generator. `vanilla_worldgen` inserts
-  the resource.
-- `FillContext` holds the index in an `Arc` today. This step adds no new shared owner: the
-  resource holds the same `Arc` value. Its removal belongs to the direction of #566 and to
-  stage B.
-- The author did not close `climate_target_at` at the level of items. It reads the noise router
-  and a workspace of the density crate.
-- Witness: `vanilla_command` with the feature `locate` builds with this crate and without
-  `worldgen_generator`, `worldgen_feature_place` and `worldgen_structure_place`. The check is the
-  stand-alone tree of `vanilla_command` with `--features locate`.
-- `structures/place.rs` stays in the generator as `structure_stage.rs`.
-- Counts: `worldgen_generator` 40 to 32. `crates/rules/worldgen` 6 to 7. `terrain_skin.rs` stays
-  in `worldgen_feature_place`.
+*The rule of the sort.* An item goes to the lowest crate that holds a reader of it. The unit is
+the item, not the file: a file with readers in two crates is split. An item that only the
+generator reads stays in the generator. RFD 37 gives the cause: a lower crate holds no item
+that no crate reads without the upper crate.
+
+*The items that move.* The new crate has 9 entries with `lib.rs`. The modules are private, and
+the crate root re-exports their items.
+
+| File of the new crate | Items | From | The reader below the generator |
+|---|---|---|---|
+| `structure_index` | `StructureIndex`, `BiomeLookup`, `StartTile`, `MAX_STRUCTURE_DISTANCE`, `first_free_kind`, the private items of the file; new: `IndexInputs`, `OriginNeedsSpawn`, `origin_needs_spawn` | `structures/index.rs` | `locate.rs` |
+| `nearest_biome` | `nearest_biome` and its 2 cases | `structures/nearest_biome.rs` | `locate.rs` |
+| `multi_noise_biomes` | `MultiNoiseBiomeTable`, `BiomeNames` and its implementation, `BiomeTableError`, `UnknownEntry`, `narrow_biome`, `climate_target_at` | `multi_noise_biomes.rs`, `modern_carvers.rs` | `structure_index` |
+| `end_biomes` | `EndBiomes`, its methods, `is_central_end_chunk` | `end_biome_grid.rs` | `structure_index` |
+| `base_height` | `base_height`, `base_column`, `volume_barrier`, `column_block`, `heightmap_kind`, `extent`; new: `ColumnStates` | `lib.rs`, `routers.rs` | `structure_index` |
+| `height_probe` | `HeightProbe` | `height_probe.rs` | `base_height`, `structure_index` |
+| `probe_lattice` | `ProbeLattice` | `probe_lattice.rs` | `height_probe`, `structure_index` |
+| `seed_map` | `SeedMap`, new | | `locate.rs` |
+
+Dependencies: `biome`, `biome_file`, `block_predicate`, `chunk`, `heightmap`, `noise`, `random`,
+`registries`, `resource`, `resource_id`, `value_provider`, `voxel`, `worldgen`,
+`worldgen_aquifer`, `worldgen_density`, `worldgen_density_function`,
+`worldgen_density_router`, `worldgen_feature`, `worldgen_key`, `worldgen_structure`, `glam`,
+`rayon`, `thiserror`, and `bevy_ecs` behind the feature `bevy`. The manifest names `worldgen`
+with `fast`, as the generator does; `fast` is its default. The crate has no feature `jit`.
+
+`volume_barrier` and `column_block` are in the list by a ruling of the maintainer. `base_column`
+calls them, and `fill_blocks` of the generator calls them, so the lowest reader is in the new
+crate.
+
+*The items that stay in the generator.* The first text moved them. Each has readers only in the
+generator, or in a crate that takes the generator.
+
+| Item | File | Its readers |
+|---|---|---|
+| `BiomeWindow` | `biome_window.rs` | `biome_grid`, `biome_upscale`, `climate_box`, `lib.rs` |
+| `BiomeGrid` | `biome_grid.rs` | `biome_upscale`, `stored_biomes`, `end_biome_grid`, `lib.rs` |
+| the function `end_biome_grid` | `end_biome_grid.rs` | `lib.rs` |
+| `PresetBiomeTables` | `preset_biome_tables.rs`, the remainder of `multi_noise_biomes.rs` | `dimension_plan`, `stages`, `world_tables` |
+| `FillIds`, `require_registry`, `require_tags`, `require_id` | `ids.rs` | `dimension_plan`, `stages`, `world_tables`, `surface`, `preset_biome_tables` |
+| `freeze`, `live_sets`, `StructureInputs`, `VariantInputs` | `structures/mod.rs` | `world_tables`, `dimension_plan`, `generation_planner` |
+| `named_templates`, `pool_templates`, `check_block_entity_ids` | `template_names.rs` | `vanilla_worldgen`, `feature_compile`, `freeze` |
+
+The directory `structures/` keeps `mod.rs` and `place.rs`. This step gives no new name to a
+file that keeps its primary item.
+
+*The items that change their visibility.* Each item of the first list has a production caller
+in the generator after the move. No item becomes public for a test.
+
+| Item | New visibility | The production caller |
+|---|---|---|
+| `EndBiomes::pick`, `is_central_end_chunk` | `pub` | the function `end_biome_grid` |
+| `EndBiomes::try_map` | `pub` | `ColumnBiomes::new` |
+| `MultiNoiseBiomeTable::from_entries` | `pub` | `PresetBiomeTables::table_of` |
+| `StructureIndex::frozen` | `pub` | `structures/place.rs` |
+| `volume_barrier`, `column_block` | `pub` | `fill_blocks` |
+| `first_free_kind` | private in `structure_index` | It has one reader. |
+
+`EndBiomes::at`, `ProbeLattice::pin` and the fields of `HeightProbe` stay private to the crate.
+
+*The climate items.* This is a ruling of the maintainer. `temperature` calls the private
+`frozen_temperature`. That function reads two private noise statics and `biome_info_noise` of
+`worldgen_feature`, and `worldgen_feature` depends on `biome`. Thus the full chain goes down.
+
+- The new file `biome_climate.rs` of `biome` holds `BiomeClimate`, `RAIN_TEMPERATURE`,
+  `temperature`, `frozen_temperature`, `biome_info_noise` and the three statics. The file
+  `climate.rs` of `biome` holds the climate parameters of a biome source, which is a different
+  concept. `biome` goes from 8 to 9 entries.
+- `biome_info_noise` is the noise of the biome, and `worldgen_feature` is one reader of it.
+  `placer/modifier.rs` and `terrain_skin.rs` name it in `biome`. The case
+  `the_count_noise_is_the_fixed_field` of `placer/mod.rs` moves with it.
+- `biome` gets the dependencies `noise` and `random`. The stand-alone tree of `noise` does not
+  hold `biome`, so no cycle exists. The stand-alone tree of `biome` goes from 59 to 65 crates:
+  `noise`, `numeric`, `random`, `md-5`, `rand_core`, `rand_xoshiro`. `biome` has 8 direct
+  users, and the stand-alone tree of each holds `noise` and `random` today. Thus no user gets a
+  new crate. No row of `crates/profiles.json` refuses one of the six.
+- `worldgen_feature` is in `OWN_LISTS` of the key generator. `placer/modifier.rs` is not a
+  generated file, so the move stays.
+- The case `height_cools_a_column_above_the_snow_line` reads the private `warm_enough_to_rain`
+  and stays in `terrain_skin.rs`.
+- `client/src/tint.rs` holds a second copy of the static of `biome_info_noise`. This step does
+  not touch the client. A later change of `tint.rs` deletes the copy.
+
+*The resource.* This is a ruling of the maintainer. `seed_map.rs` holds the newtype `SeedMap`
+around `Arc<StructureIndex>`, with the derive of `Resource` behind the feature `bevy`.
+
+- `insert_fill_context` of `vanilla_worldgen/src/dimension_world.rs` inserts `SeedMap` next to
+  `FillContext`, when the fill context holds an index.
+- `insert_fill_context` is the only place that inserts a `FillContext` as a resource.
+- `locate.rs` reads `Option<Res<SeedMap>>` and names no item of the generator.
+- The index does not change after the plan, and the two resources hold one value. No system
+  copies it. `FillContext` holds the index in an `Arc` today, so this step adds no new shared
+  owner. Its removal belongs to the direction of #566 and to RFD 43.
+- The new crate cannot be `no_std`: the index uses `rayon` and the `HashMap` of `std`. The
+  commit message says so.
+
+*The code that cannot panic.* This is a ruling of the maintainer. `lib.rs` of the generator has
+an expectation for `expect_used`, `indexing_slicing` and `panic`. The new crate gets no
+expectation, so each item that moves gets a form that cannot panic. The author removed the
+attribute in a work tree and ran `cargo clippy` for the library. It gives 156 findings, and 41
+of them are in the items that move. The table gives each one.
+
+| Place | Findings | Operation today | New form |
+|---|---|---|---|
+| `structure_index`, 7 reads of `frozen.sets[..]` | 7 | An index by a set id. | `get`. An absent set gives the result that the function has for "no": `false` in `gate`, `None` in `selected_site`, and no entry in `new`, `gated_chunks`, `locate` and `ring_sets`. |
+| `structure_index`, 4 reads of `frozen.structures[..]` | 4 | An index by a structure id. | `FrozenStructures::structure`. `context` returns `Option`, and `site_in`, `start_of` and `start_in` pass `None` on. `places_in` gives `false`. `beard_from` gives no piece. The sort key of `step_key` holds an `Option` of the step. |
+| `plane_admits`, `column_admits`, `all_biomes_within` | 18 | Six reads `values[k * cells + at]` in each loop. | One private function gives the target points of a climate buffer. It takes the six rows with `chunks_exact` and joins them with `zip`. It gives no point when the count of cells is 0. |
+| `gate` | 1 | `expect` on the spread placement. | `is_some_and`. |
+| `ring_sets` | 1 | `expect` on the preferred biomes. | `?` in the `filter_map`. A ring set without the mask has no positions. |
+| `free_height`, `opaque` | 2 | `expect` on the optional predicates. | The field is `HeightmapPredicates`, not an `Option`. Each of the 5 callers gives the predicates today. |
+| `cold_enough_to_snow` | 1 | `expect` on the climate of the biome. | A biome without a climate entry is not cold: `false`. |
+| `StructureIndex::new` | 1 | `panic!` for a set at the origin of the dimension when the noise settings have a spawn target. | The public function `origin_needs_spawn` makes the test and returns `Result<(), OriginNeedsSpawn>`. `new` calls it and returns `Result<StructureIndex, OriginNeedsSpawn>`. The error holds the name of the set, and its text is the text of the panic. |
+| `MultiNoiseBiomeTable::of_preset` | 1 | `expect` on the cause of a refused table. | A `match` on the table and the cause. The arm without a cause gives `BiomeTableError::NoTable`. |
+| `volume_barrier` | 3 | `expect` on the barrier root, `expect` on the cell, an index into the buffer. | The buffer is filled only when the root exists. `index_of_block`, then `get`. A read with no root or outside the box gives `0.0`. The buffer is still filled at the first read, not before. |
+| `base_column` | 2 | `column[y]` and `density[..]` in a loop that goes down. | One loop over the two slices with `zip`, `enumerate` and `rev`. A grid of one column holds its values in the order of `y`. The order from the top down stays, because the fluid field keeps a state between two blocks. |
+
+- The results do not change for an input that does not stop the process today. Each input
+  that stops the process today gives the value of its row.
+- This is a ruling of the author, not of the maintainer: the set at the origin is refused two
+  times. The plan of the dimension calls `origin_needs_spawn` next to
+  `refuse_misplaced_beardifier` and returns the new `PlanError::OriginNeedsSpawn`, a data pack
+  error with the dimension and the set. Thus the server still gets a loud error with the name.
+  `FillContext::build` is the one production caller of `StructureIndex::new`. After a plan
+  without an error it cannot get the error. For the error it logs with `error!` and holds no
+  index, as it does for a biome source without a table.
+- `climate_target_at` reads a fixed array with constant indexes, which the lint accepts. The
+  implementer can write it as one pattern.
+- `fill_blocks` and the 115 other findings stay in the generator under its expectation.
+
+*The parameter shapes.* The lint `mcrs::too_many_arguments` allows seven parameters. Two items
+that move have an expectation for it, and the new crate gets none.
+
+- `StructureIndex::new` has nine parameters. It takes one value `IndexInputs` with nine public
+  fields, as `freeze` takes `StructureInputs`. The index holds that value and the ring sets.
+  `IndexInputs` lives in `structure_index.rs`, its one user.
+- `base_height` has eight parameters. The predicates and the kind become one parameter
+  `opaque: impl Fn(VoxelId) -> bool`, which gives seven. `free_height` passes the test of
+  `first_free_kind`. The function then names no item of `heightmap`.
+- `base_column` returns the pair `(i32, Vec<VoxelId>)` today. It becomes a public item of a
+  new crate, so it returns the struct `ColumnStates` with the fields `min_y` and `states`. The
+  type `BaseColumn` of `worldgen_structure` has the name that is taken.
+- `OriginNeedsSpawn` implements `Display` and `Error`. `IndexInputs` is not `non_exhaustive`,
+  because its callers build it.
+- Two expectations of `mcrs::too_many_arguments` leave. `.lint-expectations` holds 55 today,
+  and the debt check of `xtask` gives the new count.
+
+*The tests.* A case sits in the crate of the top item that it reads, and an input from a
+fixtures crate counts as an item. The new crate has no dev-dependency on the generator or on
+its fixtures crate, and it has no `tests/` directory.
+
+| Cases | Reads | Place |
+|---|---|---|
+| 2 of `nearest_biome.rs` | only the function | They move with the file. |
+| 2 of `multi_noise_biomes.rs`: the explicit list, and the id beyond the narrow width | `from_entries`, `biome_at`, the error | The test module of `multi_noise_biomes.rs` of the new crate. The first case makes its two ids with `Id::checked`, as the second case does today. It needs no registry and no fixture. |
+| 1 of `multi_noise_biomes.rs`: the climate tie | `ClimateBox`, `BiomeGrid`, `from_entries` | `tests/it/biome/multi_noise_biomes.rs` of the generator. Each item that it reads is public after this step. |
+| 1 of `end_biome_grid.rs` | the private function `end_biome_grid`, `try_map`, `EndBiomes::at`, `dimension_y_sections`, the router of the fixtures crate | It stays a unit case of the generator, next to the function. It reads the pick of the structures through the public `StructureIndex::noise_biomes`, not through `at`. It builds the index with `BiomeLookup::TheEnd`, empty tables, and the terrain and the predicates of the fixtures crate. Those types are below the generator. |
+| 12 files of `tests/it` and 3 benches of the generator | an item of the new crate, and an item of the generator or an input of its fixtures crate | They stay. Only the paths of the imports change. |
+| 1 of `placer/mod.rs` of `worldgen_feature` | `biome_info_noise` | The test module of `biome_climate.rs`. |
+
+The 12 files are `beta_cave_capture`, `biome_parity`, `end_columns`, `multi_noise_biomes`,
+`carving_pins`, `carving_regions`, `structure_geometry`, `structure_index`, `structure_pieces`,
+`structure_sites`, `surface` and `base_height`. The cases of the structure index stay because
+their tables come from `freeze` and `live_sets`. The cases of the biome table stay because
+their registries come from the fixtures crate. The generator has 44 `#[test]` attributes in
+`src/` and 116 in `tests/` today. After the step it has 39 and 117, and the new crate has 4.
+The sum and the count of asserts do not change.
+
+*The witness.* `vanilla_command` with the feature `locate` builds with this crate and without
+`worldgen_generator`, `worldgen_feature_place`, `worldgen_structure_place`,
+`worldgen_template_place` and `worldgen_carver`. The check is the stand-alone tree of
+`vanilla_command` with `--features locate`. It has 432 crates today, and 415 without the
+feature. The crate does not exist yet, so the author made the tree after the step from the
+stand-alone trees of 10 dependencies of the new crate. Those trees hold each other dependency
+of it. The result is 428 crates: the five leave, and the new crate enters. None of the 10 trees
+holds one of the five crates. The 10 are `biome`, `biome_file`, `block_predicate`, `heightmap`,
+`value_provider`, `worldgen`, `worldgen_aquifer`, `worldgen_density_router`, `worldgen_feature`
+and `worldgen_structure`.
+
+*Counts.* `worldgen_generator` 40 to 38: `height_probe.rs` and `probe_lattice.rs` leave.
+`multi_noise_biomes.rs` becomes `preset_biome_tables.rs`, and `end_biome_grid.rs` and
+`structures/` stay. New crate 9. `biome` 8 to 9. `crates/rules/worldgen` 6 to 7.
+`vanilla_worldgen` stays at 14. The first text gave 32 and 13.
 
 **The result of stage A.**
 
@@ -374,7 +536,7 @@ before a block exists: the biome at a position, the base height, and the structu
 | `worldgen_structure/src/hardcoded/` | 16 | 16 | stays |
 | `worldgen_feature_place/src/` | 41 | 39 | stays |
 | `worldgen_structure_place/src/` | 16 | 16 | stays |
-| `worldgen_generator/src/` | 41 | 32 | stays |
+| `worldgen_generator/src/` | 41 | 38 | stays |
 
 Stage A removes one of the five lines. The items of each `lib.rs` are not counted here. They
 become files in stage B, when a change touches them.
@@ -403,6 +565,29 @@ The implementer of the first text stopped. The causes are five.
 The count of the first text was correct: the step takes one entry. It gave no way to 15, and
 this text names the steps that give it.
 
+### Why the first plan of A5 did not fit
+
+The implementer of the first text stopped. The causes are six.
+
+1. **The text sorted files, not items.** Five files of its list hold an item that only the
+   generator reads: `biome_window`, `biome_grid`, `ids`, `template_names` and the freeze of
+   `structures/`. Two more files hold items of both sides: `end_biome_grid` and
+   `multi_noise_biomes`. A lower crate with such an item has an item without a reader below
+   the generator, and the generator needs it public.
+2. **`temperature` is not alone.** It calls a private function that reads two private statics
+   and a function of `worldgen_feature`. The text moved three items and did not close the
+   chain.
+3. **Two unit cases read a private item and a generator item.** In the new crate they need the
+   generator or its fixtures crate as a dev-dependency. That is a cycle: the lower crate builds
+   two times, and its types differ.
+4. **`volume_barrier` and `column_block` were not in the list.** `base_column` calls them.
+5. **The resource had no type and no file.** The text said that a resource exists.
+6. **The text did not count the panics.** The new crate cannot take the expectation of the
+   generator. 41 operations of the items that move can panic, and two items have an expectation
+   for the count of parameters.
+
+The count of the first text was wrong for cause 1: the step takes 2 entries of `src/`, not 8.
+
 ### Stage B: the parts that have no witness
 
 Four sets stay above 15, and no production crate takes a part of one of them.
@@ -412,7 +597,7 @@ Four sets stay above 15, and no production crate takes a part of one of them.
 | The feature placers | 39, and 8 files of `tree/` | `feature_compile.rs` of the generator |
 | The layout of the families | 16 | `plan.rs` of `worldgen_structure` |
 | The placement of the families | 16 | `structures/place.rs` of the generator |
-| The fill of the generator | 32 | `stages.rs`, for `vanilla_worldgen` |
+| The fill of the generator | 38 | `stages.rs`, for `vanilla_worldgen` |
 
 **The cause.** Each set is a closed dispatch with one caller. The top of the chain is one plugin
 crate, `vanilla_worldgen`, and one enum, `ColumnGenerator`, that holds three generators: the
@@ -451,8 +636,10 @@ more than one part. A second RFD gives the map, after the determination of the p
 
 ### What a user gets from stage A
 
-- A tool that draws a seed map, or the command `locate`, takes `worldgen_seed_map` and builds no
-  placer and no block fill.
+- A tool that reads the structure starts or the biome at a position, or the command `locate`,
+  takes `worldgen_seed_map` and builds no placer, no carver and no structure painter. The tool
+  gets the index from a crate that makes it: the freeze of the structure tables stays in the
+  generator.
 - A crate that places a structure template takes `worldgen_template_place` and builds no feature
   placer.
 - A crate that reads the structure files takes `worldgen_structure` without the notation of the
@@ -503,14 +690,47 @@ so two steps do not run at the same time.
    procedure files that name `src/tests/fixtures`. Checks: `cargo nextest run` for the
    generator, the fixtures crate, `vanilla_worldgen` and `mcrs_minecraft_server`; the lint gives no new finding.
    Conflict: step 5, by `lib.rs` of the generator.
-5. **A5, the seed map.** Crates: `worldgen_generator`, `worldgen_seed_map` (new),
-   `worldgen_feature_place` and `biome` (three items of `terrain_skin.rs` go down to `biome`),
-   `vanilla_worldgen`, `vanilla_command`. Files moved: 11, and one new file. Entries: generator
-   40 to 32, new crate 13. Witness pair: the stand-alone tree of `vanilla_command` with `--features locate`
-   holds `worldgen_seed_map` and does not hold `worldgen_generator`. Add a row to
-   `crates/profiles.json` only if the determination asks for it. Change the `sources` lines of
-   the four pages of `docs-site`. Conflict: steps 3 and 4; RFD 29, by `locate.rs` and the
-   manifest of `vanilla_command`.
+5. **A5, the seed map.** Three jobs, in this order. Each job is one pull request.
+   1. **The climate items go down to `biome`.** Type `refactor`. `biome` is a hub, so this job
+      runs alone. Crates: `biome`, `worldgen_feature`, `worldgen_feature_place`,
+      `worldgen_generator`, `worldgen_generator_fixtures`. Files: the new `biome_climate.rs`;
+      `placer/modifier.rs` and `placer/mod.rs` of `worldgen_feature`; `terrain_skin.rs`; the
+      imports of 7 files of the generator, of `tests/it/structure/structure_geometry.rs` and of
+      2 files of the fixtures crate. Entries: `biome` 8 to 9. Check: `cargo tree -p
+      mcrs_minecraft_noise -e normal` holds no `biome`; `cargo nextest run` for the five
+      crates. Remove a dependency that no file names after the move.
+   2. **The items that move get a form that cannot panic.** Type `fix`, because an input that
+      stops the process today gives a value or a plan error. Crate: `worldgen_generator`, in place. Files:
+      `structures/index.rs`, `lib.rs`, `multi_noise_biomes.rs`, `stages.rs`, `dimension_plan.rs`,
+      `plan_error.rs`; the 4 test and
+      fixture callers of `StructureIndex::new` and the callers of `base_height`;
+      `.lint-expectations`. The table of step A5 gives each of the 41 operations and the two
+      parameter shapes. Check: remove the expectation of `lib.rs` in the work tree, run `cargo
+      clippy -p mcrs_minecraft_worldgen_generator --lib`, and find no line of
+      `structures/index.rs`, `of_preset`, `volume_barrier` and `base_column`. Do not commit
+      that removal. The parity tests of the generator pass with no change of an expected value.
+      Stop rule: an operation that the table does not hold, or a parity value that changes,
+      stops the job.
+   3. **The cut.** Type `refactor`. Crates: `worldgen_seed_map` (new), `worldgen_generator`,
+      `worldgen_generator_fixtures`, `vanilla_worldgen`, `vanilla_command`. Files moved:
+      `structures/index.rs`, `structures/nearest_biome.rs`, `height_probe.rs`,
+      `probe_lattice.rs`; the items of the first table out of `multi_noise_biomes.rs`,
+      `end_biome_grid.rs`, `modern_carvers.rs`, `routers.rs` and `lib.rs`. New file:
+      `seed_map.rs`. Entries: generator 40 to 38, new crate 9. Change the feature `locate` of
+      `vanilla_command`, the manifests of `vanilla_worldgen` and of the fixtures crate, the
+      root `Cargo.toml` with a `profile.dev.package` entry as the generator has, each list of
+      `xtask/src/checks.rs` that names the generator, `docs/crates.md`,
+      and `crates/overview.mdx` of `docs-site` in two languages. No other `sources` line names a
+      file that moves. Witness pair: the stand-alone tree of `vanilla_command` with `--features
+      locate` holds `worldgen_seed_map` and none of the five crates of step A5. Add a row to
+      `crates/profiles.json` only if the determination asks for it. Checks: `ls` of the two
+      `src/` directories; `cargo nextest run` for the five crates and for
+      `mcrs_minecraft_server`; the lint gives no finding for the new crate. Stop rule: a case
+      that needs a private item of the new crate and an item or a fixture of the generator
+      stops the job. A case of the End that cannot build the index from the values of the
+      fixtures crate stops the job. The implementer makes no item public for a case.
+   Conflict: steps 3 and 4; RFD 29, by `locate.rs` and the manifest of `vanilla_command`; each
+   open change of `biome` for job 1.
 6. **The RFD of stage B.** It waits for the determination.
 
 The order is 1, 2, 3, 4, 5. Steps 2 and 3 touch different crates and can follow each other
@@ -538,6 +758,17 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up.
 - **The blueprint files in `worldgen_builtin`.** That crate then has 21 entries.
 - **The seed map as two crates, the biome field below the structure index.** No production
   crate takes the biome field without the index.
+- **The column biomes, the fill ids, the freeze and the template names in the seed map.** Only
+  the generator reads them. In the lower crate they are public items for one upper crate, and
+  no crate takes them without the generator.
+- **A fixtures crate for the seed map.** The cases that need a registry or frozen tables read
+  the generator or its fixtures crate too. A second crate then holds helpers only for the
+  cases of the biome table that read no generator item. The author did not count those cases.
+- **`EndBiomes::at` as a public method for the case of the End.** It is an interface for a
+  test. `StructureIndex::noise_biomes` is public and gives the same pick.
+- **The expectation of the generator in the new crate.** A new crate starts without a panic.
+- **Only a plan refusal, with no error of `StructureIndex::new`.** A second user of the index
+  then gets the wrong chunk with no error. The step has both.
 - **The layout crate in stage A.** It has 21 entries, so it adds a line to the baseline.
 - **The generator tests in `worldgen_fixtures`.** That crate is below the generator.
 - **A test file in `src/` of the generator for the helpers of the unit cases.** It is a fixture
@@ -581,14 +812,22 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up.
    `corpus_generators` have no place that the rules allow, and step A4 needs a new design for
    them.
 
+7. **Does the maintainer accept the sort by item of step A5?** The ruling on the resource said
+   14 entries, which is the old list and one file. The sort by item gives 9, leaves the
+   generator at 38, and makes step 5 of RFD 43 stop at about 20 entries for `worldgen_terrain`.
+   It needs no move that the rules refuse. The old list keeps RFD 43 as it is, but seven sets
+   of items are then below the generator with readers only in the generator.
+
 ## What would reopen this
 
 - A production crate that takes one group of placers or one structure family. Then RFD 14 gives
   a cut without stage B.
 - A dependency from `worldgen_structure_place` to a placer. The pair of A3 then has no witness.
 - A use of `FillContext` or of a fill item in `locate.rs`. The pair of A5 then has no witness.
-- An item of `base_height` or of `index.rs` that needs the chunk lattice. The crate of A5 then
-  passes 15 entries.
+- An item of `base_height` or of `structure_index` that needs the chunk lattice or a placer.
+  The tree of A5 then holds a crate that the witness refuses.
+- A production crate below the generator that reads the column biomes or the freeze. Those
+  items then go down, by the rule of the sort of A5.
 - A static registry that the catalog cannot read from `worldgen_key`. A1 then needs a key crate
   of its own.
 
@@ -627,3 +866,13 @@ public item. Six items lose their gate, and open question 6 holds them. The feat
 cases has one class and one place, and each helper has one copy. The step still takes one entry
 of `src/`; steps A5 and 4 and 5 of RFD 43 take the others. The author measured the private reads
 with the compiler in the work tree of the implementer, at commit `5d4515045`.
+
+2026-12-09, step A5 written again: the implementer of the first text stopped, and the maintainer
+gave five rulings: the climate chain goes down to `biome`, the two fill helpers go to
+`base_height`, the resource is the newtype `SeedMap`, the code that moves cannot panic, and no
+case gets a public item. The author added the rule of the sort by item. By that rule seven sets
+of items stay in the generator, and the step takes 2 entries of `src/`, not 8: 40 to 38. The new
+crate has 9 entries. The step is three jobs. The author measured at commit `6e8f8d08c`: 41
+operations that can panic in the items that move, and a tree of `vanilla_command` with `locate`
+that goes from 432 to 428 crates. RFD 43 counts the generator at 32 after this step, and its
+crate map gives no place to five files of the column biomes; a note in RFD 43 holds that point.
