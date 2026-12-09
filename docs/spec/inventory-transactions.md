@@ -667,7 +667,7 @@ before the answer of the server comes. This table lists them for each packet tha
 |----------------------|-------------------------------------------|
 | `container_click` | each slot that the packet lists as changed, and the cursor (ITX-JAV-004) |
 | `player_action`, status 4 | `P[n]`, the selected slot: it removes the items of the drop (INV-SEL-004) |
-| `player_action`, status 5 or 7 | as ITX-JAV-025 states |
+| `player_action`, status 5 or 8 | as ITX-JAV-025 states |
 | `set_creative_mode_slot` | the slot of the packet (INV-CRE-004) |
 
 `P[n]` and `M[i]` are as `inventory.md`, section 0.5, states. The moves of a close are not in the
@@ -677,9 +677,9 @@ table, because a plugin cannot deny them (ITX-ATM-012).
 the server, the vanilla client does this for a `player_action` packet:
 
 - status 5: it removes one item from `P[n]`, the selected slot (INV-SEL-004);
-- status 7: it changes neither `P[n]` nor `P[40]`.
+- status 8: it changes neither `P[n]` nor `P[40]`.
 
-Recordings: `inventory_e17_drop` (status 5), `inventory_e17_swap` (status 7).
+Recordings: `inventory_e17_drop` (status 5), `inventory_e17_swap` (status 8).
 
 **ITX-JAV-022** (`design`, client agreement). When a plugin denies a request of the Java edge, the
 server does what this table states. The comparison is that of INV-SYN-003.
@@ -688,7 +688,7 @@ server does what this table states. The comparison is that of INV-SYN-003.
 |-------|------------------|
 | a click (ITX-JAV-002) | The server does ITX-JAV-004, as after a rejection (ITX-JAV-005). The client gets each slot and the cursor that it changed. ITX-JAV-024 states the drag. |
 | a drop, status 4 or 5 (INV-SEL-004) | The client view of `P[n]` becomes not known. The comparison sends `P[n]`. |
-| the hand swap, status 7 (INV-SEL-005) | The server does INV-SEL-006, as after a rejection. The comparison sends `P[n]` and `P[40]`. The client changed neither slot (ITX-JAV-025), so the two packets carry the stacks that it holds. The use of an item does not stop. |
+| the hand swap, status 8 (INV-SEL-005) | The server does INV-SEL-006, as after a rejection. The comparison sends `P[n]` and `P[40]`. The client changed neither slot (ITX-JAV-025), so the two packets carry the stacks that it holds. The use of an item does not stop. |
 | a creative set (INV-CRE-004) | The client view of `M[i]` is the stack of the packet, as INV-CRE-006 states for a failed check. The comparison sends `M[i]` when the two stacks differ. |
 
 A denied request gives no dropped stack, so no item entity appears. The edge sends no other
@@ -827,7 +827,7 @@ reason.
   the client removes the dropped item from `P[0]` before the answer (ITX-JAV-025). The server
   holds 10 stone, so it sends the cursor stack (ITX-JAV-004).
 
-  Results of part 2: the client sends status 7, and the click carries the shield from `M[45]`.
+  Results of part 2: the client sends status 8, and the click carries the shield from `M[45]`.
   Thus the client does not exchange the two slots. The server sends no correction.
 
   At the close of each part, the cursor stack goes back as INV-CLS-001 states. In part 2, the

@@ -79,6 +79,7 @@ Each rule has an ID with the prefix `DMG`. The second part names the section.
 | `DMG-ATT` | health and the attributes of damage |
 | `DMG-SRC` | the damage source |
 | `DMG-HIT` | the hit procedure and the cooldown |
+| `DMG-SHD` | the shield step |
 | `DMG-RED` | the reductions of the damage |
 | `DMG-FALL` | fall damage |
 | `DMG-HOT` | the damage of a magma block |
@@ -123,7 +124,7 @@ The corpus gives these values. The list holds only the tags that a rule of this 
 | `cramming` | `bypasses_armor`, `no_knockback` |
 | `player_attack` | `is_player_attack` |
 
-The tag `bypasses_cooldown` is empty in the corpus. The tag `no_impact` contains only `drown`.
+The tag `bypasses_cooldown` contains only `generic_kill`. The tag `no_impact` contains only `drown`.
 
 ## 1. Health and attributes
 
@@ -213,8 +214,8 @@ tests of DMG-HIT-001, the hit does these steps before the cooldown:
 2. If the amount is less than 0, set it to 0.
 3. If the amount is NaN or infinite, set it to the largest finite f32 value.
 
-The reference also changes the amount here for items and for freeze damage. Section 12 lists these
-steps.
+The block step of DMG-SHD-001 follows step 2. Then the amount changes for freeze damage and for
+helmets. Section 12 lists these steps. Step 3 follows them.
 
 **DMG-HIT-003** (`black_box_confirmed`, semantic, confidence: high). The cooldown selects one of
 three outcomes. Let `a` be the amount, `L` the last amount and `c` the damage cooldown.
@@ -244,10 +245,11 @@ is not rejected does these steps:
    no causing entity records nothing. `player-attack.md` and `mob-goals.md`
    state these records. The damage record that the panic reads is GOAL-PNC-001.
 2. For a full hit:
-   - send the damage event (DMG-NET-001);
+   - send the damage event (DMG-NET-001), unless the entity is blocked (DMG-SHD-002);
    - if the damage type does not have the tag `no_impact`, mark the velocity of the entity for
-     the next update (DMG-NET-004);
-   - if the damage type does not have the tag `no_knockback`, apply the knockback of DMG-KB-001.
+     the next update (DMG-NET-004, DMG-SHD-002);
+   - if the damage type does not have the tag `no_knockback`, apply the knockback of DMG-KB-001,
+     unless the hit is fully blocked (DMG-SHD-002).
      The three types of this document have `no_knockback`.
 3. If the health is 0, start the death (DMG-DTH-001). For a full hit, play the death sound
    (DMG-NET-007).
@@ -303,6 +305,105 @@ explosion is in `explosions.md`, EXP-KNB-001. The damage types of explosions hav
 `no_knockback`. The experiments ATK-E1, ATK-E3 and ATK-E9 of `player-attack.md` confirm step 3 for
 both values of the on-ground flag. No experiment confirms the direction of a projectile or the
 random direction of step 2.
+
+### 3.1 The shield step
+
+An entity that uses an item with the component `blocks_attacks` can block a hit. This section
+states the result of the block and the steps that depend on it. REG-FLD-545 (`registry-fields.md`)
+gives the shape of the component.
+
+**DMG-SHD-001** (`source_suggested`, semantic, confidence: medium). The block step runs in the hit
+procedure after DMG-HIT-002 step 2 and before the freeze and helmet steps of section 12. It has the
+amount `a`. It gives a block result. The result is `none`, or an amount `b` with `0 ≤ b ≤ a`. The
+result is `none` in each of these cases:
+
+1. The entity does not block. An entity blocks when it uses an item that has `blocks_attacks`, and
+   the use time of the item is at least `round(block_delay_seconds × 20)` ticks.
+2. The damage type is in the set `bypassed_by` of the component.
+3. The direct entity is an arrow with a pierce level above 0.
+
+Else the step computes the angle `α` in radians. When the damage source has a source position, `α`
+is the angle between two horizontal unit vectors. The first vector is the view direction of the
+head yaw of the entity. The second vector points from the entity to the source position. When
+the second vector has the length 0, `α` is π/2. When the damage source has no source position,
+`α` is π. Then:
+
+- If `a ≤ 0`, the result is the amount 0 when two conditions are true. The weapon item of the
+  damage source has the item tag `knocks_back_players_even_with_zero_damage`. The reductions below
+  give a result for the probe amount 1.0 at the angle `α`. Else the result is `none`.
+- Else the reductions give the result for `a`.
+
+Each entry of `damage_reductions` gives an amount `r`. The entry gives 0 when `α` is more than
+`horizontal_blocking_angle` degrees, in f32 radians. The entry gives 0 when it has a `type` set
+that does not contain the damage type. Else `r = clamp(base + factor × a, 0, a)`. The sum of the
+amounts is `s`. The result is `none` when `s ≤ 0`. Else it is `min(s, a)`.
+
+Observer: the health after a hit on a blocking entity, and the packets of DMG-SHD-002.
+
+**DMG-SHD-002** (`source_suggested`, semantic, confidence: medium). Let the entity be blocked when
+the result `b` of DMG-SHD-001 is not `none`. The amount `a - b` goes through the freeze and helmet
+steps of section 12. Let `d` be the amount after these steps. DMG-HIT-003 and DMG-HIT-004 use `d`.
+For a full hit, these steps differ:
+
+1. A blocked entity gets no `damage_event` (DMG-NET-001). It plays the `block_sound` of the item
+   when the item has one. The sound has the volume 1.0 and the pitch `0.8 + u × 0.4`, with a uniform
+   `u` in [0, 1).
+2. The velocity mark of DMG-NET-004 is set when the damage type has no tag `no_impact`, and the
+   entity is not blocked or `d > 0`.
+3. The default knockback of DMG-KB-001 is skipped when the entity is blocked and `d ≤ 0`. This is a
+   fully blocked hit. For a blocked entity that gets the knockback, the player gets no
+   `hurt_animation` (DMG-NET-006).
+
+The result of the hit for the caller is "accepted" when the entity is not blocked or `d > 0`. Only
+an accepted hit records the last damage source (DMG-HIT-005 step 5). It also runs the hit hook of
+each active effect of the entity. A fully blocked hit returns "not accepted", for example to the
+attack of a player. The hurt sound and the death steps do not depend on this result.
+
+Observer: the packets, the velocity and the health after a hit on a blocking player.
+
+**DMG-SHD-003** (`source_suggested`, semantic, confidence: medium). When `a > 0` and the entity
+blocks (the cases 1 to 3 of DMG-SHD-001 do not apply), two effects follow. The block step runs
+before the cooldown, so a hit that the cooldown rejects also has them. A hit with `a ≤ 0` has
+neither.
+
+1. Wear. When the entity is a player, the server adds 1 to the statistic "used" of the item. Let
+   `b'` be `b`, or 0 for `none`. The wear is `0` when `b' < threshold`. Else it is
+   `floor(base + factor × b')`, with the fields of `item_damage`. The item takes the wear as
+   damage when the wear is above 0.
+2. Reaction. This step runs when `b` is not `none`, the damage type has no tag `is_projectile`, and
+   the direct entity is a living entity. It does not run for a fully blocked amount (`b ≥ a`). The
+   blocking entity gets the knockback procedure of DMG-KB-001 with the power 0.5. The horizontal
+   direction is the vector from the direct entity to the blocking entity.
+
+Observer: the damage of the item in the hand of a player after a hit, and the velocity of the
+blocking entity. Some entity types change step 2 (U5).
+
+**DMG-SHD-004** (`source_suggested`, semantic, confidence: medium). The hit has two amounts that
+the advancement triggers `entity_hurt_player` and `player_hurt_entity` read (`predicates.md`,
+PRED-DMG-004, PRED-DMG-005):
+
+- `dealt` is the amount `a` after DMG-HIT-002 step 2. The block step has not changed it.
+- `taken` is the amount `d` of DMG-SHD-002: after the block step, the freeze factor 5 and the helmet
+  factor 0.75. The armor, the effect `resistance` and the absorption do not change it.
+- The trigger also has the flag "blocked" of DMG-SHD-002.
+
+A trigger runs only for a hit that the cooldown accepts (DMG-HIT-003). When the target is a
+server player and `b` is not `none`, the server adds `round(b × 10)` to the statistic "damage
+blocked by shield" of that player. The server does not add it when `b` is 3.4e37 or more.
+
+**DMG-SHD-005** (`source_suggested`, wire, confidence: medium). The server handles these actions of
+the packet `player_action` that touch the use of an item. BRK-REQ-001 (`block-breaking.md`) gives
+the layout and the other actions.
+
+| Action | Name | Effect on the use of an item |
+|--------|------|------------------------------|
+| 6 | `release_use_item` | The server runs the release of the item, for example the shot of a bow. Then the use stops. |
+| 7 | `cancel_use_item` | The use stops. The release of the item does not run. |
+| 8 | `swap_item_with_offhand` | The server swaps the two hand stacks, and the use stops. A spectator does nothing. |
+
+The server ignores each action until the client has loaded the level. Each action sets the idle
+time of the player to 0. The client sends the action 7 with the position `(0, 0, 0)`, the face 0 and
+the sequence 0. A player that gets the action 7 does not block at the next hit.
 
 ## 4. Reductions
 
@@ -549,7 +650,7 @@ state for the flag `pushable`.
 ## 9. Packets that a client sees
 
 **DMG-NET-001** (`black_box_confirmed`, wire, confidence: high). A full hit sends the packet
-`damage_event` (play clientbound 25) to the tracking players, and to the entity when it is a player.
+`damage_event` (play clientbound 26) to the tracking players, and to the entity when it is a player.
 The fields are:
 
 | Field | Type | Value |
@@ -561,17 +662,18 @@ The fields are:
 | source position | Boolean, then 3 × f64 when true | the source position, when the source has one |
 
 With the vanilla data pack, the network ids are 2 for `cactus`, 4 for `cramming`, 10 for `fall`
-and 20 for `hot_floor`. A partial hit and a rejected hit send no `damage_event`. The client uses
+and 20 for `hot_floor`. A partial hit, a rejected hit and a hit that a blocking entity blocks send no
+`damage_event`. The client uses
 the packet to play the hurt animation and the hurt sound of the type.
 
 **DMG-NET-002** (`black_box_confirmed`, wire, confidence: high). The health is the entity data
 value with the index 9 and the serializer 3 (f32). The pose is the value with the index 6 and the
 serializer 20; the pose `dying` is 7. When the health or the pose changes, the next update of the
-entity sends the changed values in `set_entity_data` (play clientbound 101). The death sends the
+entity sends the changed values in `set_entity_data` (play clientbound 102). The death sends the
 pose and the health in one packet, for example `06 14 07 09 03 00 00 00 00 ff` after the entity id.
 
 **DMG-NET-003** (`black_box_confirmed`, wire, confidence: high). The packet `entity_event` (play
-clientbound 34) has the entity id as a 32-bit integer and the event as a byte. Damage uses these
+clientbound 35) has the entity id as a 32-bit integer and the event as a byte. Damage uses these
 events:
 
 | Event | When | Client effect |
@@ -580,7 +682,7 @@ events:
 | 60 | the removal after 20 ticks (DMG-DTH-003) | the smoke particles of the death |
 | 54 | each fall action on `honey_block` (DMG-FALL-004) | the particles of the honey |
 
-The server sends `remove_entities` (play clientbound 78) in the update of the tick of the
+The server sends `remove_entities` (play clientbound 79) in the update of the tick of the
 removal, after the entity event 60.
 
 The events `damage_event` and `entity_event` go to the tracker as a subject event of the muxer,
@@ -601,14 +703,14 @@ stated, not a channel.
 
 **DMG-NET-004** (`black_box_confirmed`, semantic, confidence: high). A full hit of a damage type
 without the tag `no_impact` marks the velocity. At the end of the next tracker tick, after the
-update packets, the tracker sends `set_entity_motion` (play clientbound 103). The viewers and the
+update packets, the tracker sends `set_entity_motion` (play clientbound 104). The viewers and the
 entity itself get it. Then the tracker clears the mark (TRK-UPD-007). The mark does not make the tracker tick an
 update. D9 shows the packet after `set_entity_data`. The packet carries the velocity that the
 entity has at the tracker tick. For a hit before the pass, this is the velocity after the tick of
 the entity (`player-attack.md`, ATK-KB-005).
 
 **DMG-NET-005** (`black_box_confirmed`, wire, confidence: high). The server part of a player sends
-`set_health` (play clientbound 106) to that player when one of these values changed since the last
+`set_health` (play clientbound 107) to that player when one of these values changed since the last
 `set_health`:
 
 - the health;
@@ -619,7 +721,7 @@ The fields are the health (f32), the food level (VarInt) and the saturation (f32
 sends the health of the player in its entity data (DMG-NET-002).
 
 **DMG-NET-006** Let the target be a player. A full hit of a damage type without the tag
-`no_knockback` sends the packet `hurt_animation` (play clientbound 43) to that player only
+`no_knockback` that the target does not block sends the packet `hurt_animation` (play clientbound 44) to that player only
 (DMG-HIT-005 step 2). The packet also goes when the attribute `knockback_resistance` stops the
 knockback (DMG-KB-001 step 1). A hit of a type with the tag `no_knockback` sends no
 `hurt_animation`. `player-attack.md`, ATK-NET-004, states the fields.
@@ -627,7 +729,7 @@ knockback (DMG-KB-001 step 1). A hit of a type with the tag `no_knockback` sends
 Provenance: `source_suggested_black_box_confirmed`. Kind: wire. Confidence: high.
 
 **DMG-NET-007** (`source_suggested_black_box_confirmed`, semantic, confidence: medium). The server
-sends these sounds as `sound` packets (play clientbound 119) at the position of the entity:
+sends these sounds as `sound` packets (play clientbound 120) at the position of the entity:
 
 - the hurt sound, at each full hit that does not kill (DMG-HIT-005 step 4);
 - the death sound, at a death by a full hit (DMG-HIT-005 step 3);
@@ -645,7 +747,7 @@ position. D13 decoded the packets. The source is 5 (`hostile`) for a zombified p
 zombie. The volume is 1.0 for a hurt, a death and a fall sound of the entity. The fall sound of
 a block has the volume and the pitch of DMG-FALL-005.
 
-The fall particles go in `level_particles` (play clientbound 48) to each player within 32 blocks.
+The fall particles go in `level_particles` (play clientbound 49) to each player within 32 blocks.
 The count is an integer: `c = trunc(150.0 × min(f64(0.2F) + p / 15.0, 2.5))`, in f64, with `p`
 the fall power of DMG-FALL-005.
 
@@ -773,8 +875,8 @@ are not linear, so with them the total can differ by a small amount.
 
 A hit with a damage type of the tag `bypasses_cooldown` is always a full hit (DMG-HIT-003), so the
 order then changes the health. Example: the health is 20, a hit of 2 has that tag, and a hit of 5
-does not. The order "2, then 5" gives 15. The order "5, then 2" gives 13. The tag is empty in the
-corpus, so only a data pack makes this case.
+does not. The order "2, then 5" gives 15. The order "5, then 2" gives 13. In the corpus the tag has
+only the type `generic_kill` of the command `kill`.
 
 **DMG-ORD-004** A hit of a command, for example of `damage` or `kill`, applies when the command
 runs (`command-damage.md`, CMD-DMG-003; `command-kill.md`, CMD-KILL-006). A later command sees the
@@ -815,7 +917,8 @@ Confidence: medium.
 
 | Subject | Where it is stated, or the reason | Hook |
 |---------|-----------------------------------|------|
-| items: shields, helmets with `damages_helmet` (the amount × 0.75), the wear of armor, the protection of enchantments, the immunity of enchantments, the totem of undying | Out of scope. | DMG-HIT-002, DMG-RED-003, DMG-DTH-001 |
+| the shield step | DMG-SHD-001 to DMG-SHD-005. The disable of a shield by an attack is out of scope. | DMG-HIT-002 |
+| items: helmets with `damages_helmet` (the amount × 0.75), the wear of armor, the protection of enchantments, the immunity of enchantments, the totem of undying | Out of scope. | DMG-HIT-002, DMG-RED-003, DMG-DTH-001 |
 | the attack of a player, the knockback of an attack, the kill credit, the sweep | `player-attack.md` (ATK-DMG-001 to ATK-DMG-005, ATK-KB-001 to ATK-KB-005, ATK-SWP-001, ATK-SWP-002, ATK-CRD-001 to ATK-CRD-004) | DMG-SRC-002, DMG-HIT-005 |
 | the experience of a death | `experience.md` (XP-DRP-001 to XP-DRP-003) | DMG-DTH-001 step 4 |
 | loot and the drop of equipment | item entities are out of scope; `player-death.md` states the drop of a player (PLD-DRP-001 to PLD-DRP-006) | DMG-DTH-001 step 4 |
@@ -930,6 +1033,10 @@ Confidence: medium.
 - **U2.** No artefact gives the fire-immune property. The corpus gives `fall_damage_immune` as a tag.
 - **U3.** Some types have an own hit procedure (section 12). D8 shows `armor_stand`, `squid`,
   `glow_squid` and `ender_dragon` as immune to each type, because their procedures differ.
+- **U4.** The damage tag `cannot_hurt_perching_ender_dragon` has the types `arrow`, `thrown`,
+  `trident` and `wind_charge`. The own hit procedure of the ender dragon reads it. No rule states it.
+- **U5.** The hoglin, the zoglin, the ravager and the player change the reaction of DMG-SHD-003
+  step 2. No rule states these changes. The disable of a shield by an attack is also not stated.
 
 ## 15. Experiments
 

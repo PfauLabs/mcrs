@@ -30,7 +30,7 @@ Out of scope:
 - **Hand**: a swing slot on the wire, either `main` (`0`) or `off` (`1`).
 - **Animation type**: an arm motion kind on the wire, either `none` (`0`), `whack` (`1`), or
   `stab` (`2`).
-- **Swing packet**: the clientbound `minecraft:swing_animation` (`123`) packet.
+- **Swing packet**: the clientbound `minecraft:swing_animation` (`124`) packet.
 - **Self-included swing**: a swing that goes to every **viewer** of **actor** and also to **actor**.
 - **Observer-only swing**: a swing that goes only to each **viewer** of **actor**.
 - **Trigger**: a packet action or server command that tries to start an arm swing.
@@ -76,9 +76,9 @@ starts a swing, its recipients see the swing packet before the associated block 
 
 ## 1. Wire packets
 
-### SWG-PKT-001: clientbound `minecraft:swing_animation` (`123`)
+### SWG-PKT-001: clientbound `minecraft:swing_animation` (`124`)
 
-The **swing packet** (`play`, clientbound ID `123`) sends four `VarInt` fields in order:
+The **swing packet** (`play`, clientbound ID `124`) sends four `VarInt` fields in order:
 
 | Field | Wire type | Values |
 |-------|-----------|--------|
@@ -106,9 +106,9 @@ Provenance: `black_box_confirmed`. Kind: `wire`. Confidence: `high`.
 Experiment: `SWG-E1`; `tools/mcrs_minecraft_probe/traces/arm_swing.json`
 (`punch_empty_shared_observers`, `punch_extra_byte_disconnects`).
 
-### SWG-PKT-003: clientbound `minecraft:animate` (`2`) is separate
+### SWG-PKT-003: clientbound `minecraft:animate` (`3`) is separate
 
-`minecraft:animate` (`play`, clientbound ID `2`) encodes `(entity_id: VarInt, action: Unsigned Byte)`. For
+`minecraft:animate` (`play`, clientbound ID `3`) encodes `(entity_id: VarInt, action: Unsigned Byte)`. For
 example, an enchanted weapon hit sends `animate` with action `2` (magic crit) and no
 `swing_animation`. The server must not send `animate` for arm swings.
 
@@ -134,7 +134,7 @@ Experiment: `SWG-E1`; `tools/mcrs_minecraft_probe/traces/arm_swing.json`
 
 Each client action reads only its own component and target **hand**:
 
-1. For `punch` (`46`) and `player_action` `stab` (`8`), the server must read
+1. For `punch` (`46`) and `player_action` `stab` (`9`), the server must read
    `minecraft:attack_animation` on `main`. It must ignore `minecraft:interact_animation` and `off`.
 2. For `use_item` (`67`), `use_item_on` (`66`), and `interact` (`26`), the server must read
    `minecraft:interact_animation` from the **hand** in the packet. It must ignore
@@ -266,12 +266,12 @@ Subject to the **cooldown window** (`SWG-STA-005`) and same-tick (`SWG-STA-004`)
 1. `drop_item` (`5`) and `drop_all_items` (`4`): non-spectator players whose `main` hand is not
    empty start an **observer-only swing** with `(main, whack, 6)`. An empty `main` hand and
    `spectator` mode emit no `swing_animation`.
-2. `stab` (`8`): outside `spectator` mode, when `main` holds an item with
+2. `stab` (`9`): outside `spectator` mode, when `main` holds an item with
    `minecraft:piercing_weapon`, `stab` starts an **observer-only swing** with
    `(main, attack_animation)`. That swing starts even on the tick when **actor** equips that item.
    Items without that component and `spectator` mode emit no `swing_animation`.
 3. `start_destroy_block`, `abort_destroy_block`, `stop_destroy_block`, `change_destroy_direction`,
-   `release_use_item`, and `swap_item_with_offhand` must emit no `swing_animation`.
+   `release_use_item`, `cancel_use_item`, and `swap_item_with_offhand` must emit no `swing_animation`.
 
 Provenance: `black_box_confirmed`. Kind: `semantic`. Confidence: `high`.
 Experiment: `SWG-E7`; `tools/mcrs_minecraft_probe/traces/arm_swing.json` (`drop_item_nonempty`,

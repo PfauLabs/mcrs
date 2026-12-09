@@ -331,11 +331,12 @@ The encoder sets a NaN component to 0 and clamps each component to ±1.717986918
 largest absolute component `m` is less than 3.051944088384301E-5, it writes only `b0 = 0`. Otherwise
 `s` is the ceiling of `m`, and each `c` is `round((component / s × 0.5 + 0.5) × 32766)`.
 
-**MVC-PKT-023** (`source_suggested`, wire, confidence: high). `explode` has these fields first: the
-center (three 64-bit floats), the radius (32-bit float), the block count (32-bit integer), and an
-optional player impulse. The optional impulse is a boolean and, when it is true, three 64-bit
-floats. Other fields follow, and this document does not use them. The client adds the impulse to its
-velocity (PHY-SRV-007).
+**MVC-PKT-023** (`source_suggested`, wire, confidence: high). `explode` has these fields: the
+center (three 64-bit floats), the radius (32-bit float), the block count (32-bit integer), and other
+fields that this document does not use (`explosions.md`, EXP-KNB-002). It has no impulse. The
+packet `add_entity_motion` carries the impulse of an explosion: the entity id (VarInt), then a
+vector in the format of MVC-PKT-022. The client adds that vector to the velocity of the entity
+with that id (PHY-SRV-007).
 
 **MVC-PKT-024** (`source_suggested`, wire, confidence: high). The clientbound `player_abilities` has
 one byte of flags and two 32-bit floats. The flags are 0x01 invulnerable, 0x02 flies, 0x04 fly
@@ -375,7 +376,7 @@ this order: yaw (32-bit float), yaw is relative (boolean), pitch (32-bit float),
 **MVC-PKT-030** (`design`, semantic, confidence: medium). These packets are predicted-state changes
 when they apply to the player or to its world view:
 
-- `set_entity_motion`, `explode` with an impulse;
+- `set_entity_motion`, `add_entity_motion`;
 - `player_abilities`, `update_mob_effect`, `remove_mob_effect`, `update_attributes`;
 - `block_update`, `section_blocks_update`, `block_changed_ack`;
 - `level_chunk_with_light`, `forget_level_chunk`;
@@ -1110,7 +1111,7 @@ this disconnect as D9.
 
 **MVC-LAT-013** (`design`, semantic, confidence: medium). The server uses no grace time after an
 external impulse (PHY-SRV-007). The window of MVC-LAT-004 covers each `set_entity_motion` and each
-`explode` with an impulse. Thus the prediction knows the ticks in which the client can apply the
+`add_entity_motion`. Thus the prediction knows the ticks in which the client can apply the
 impulse.
 
 ## 7. The checks of the model
@@ -1285,7 +1286,7 @@ the distance from `p` to `q` is more than `k × (L + V)`:
   `l1_speed_limit` is 10 blocks.
 - After a `player_command` with action 6, `L` is `l1_elytra_limit` until the next move packet with
   the on-ground bit. The default is 17.4 blocks.
-- `V` is the largest length of a velocity of `set_entity_motion` or of an impulse of `explode`. The
+- `V` is the largest length of a velocity of `set_entity_motion` or of an impulse of `add_entity_motion`. The
   bound uses each such velocity that is in its window or that the client applied in the last 20
   client ticks.
 
@@ -1954,7 +1955,7 @@ The proxy parses these packets:
 | play | `update_mob_effect`, `remove_mob_effect` | for the entity id of the player, the effect and the amplifier |
 | play | `player_abilities` | the flags and the flight speed |
 | play | `set_entity_motion` | the velocity, for the entity id of the player |
-| play | `explode` | the optional impulse; the frame length gives the end of the packet |
+| play | `add_entity_motion` | the impulse, for the entity id of the player |
 | play | `player_position`, `ping`, `ticking_state`, `ticking_step` | each field |
 | play | `set_passengers`, `set_camera` | the ride state and the camera of the player |
 | play | `start_configuration` | the end of the play state |

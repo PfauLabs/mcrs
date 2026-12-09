@@ -148,7 +148,7 @@ test above, read from the crash summary of a vanilla dedicated server.
 ### REG-SET-001: Static registries and their numeric ids
 
 - **Inputs:** none. This data is fixed by the game.
-- **Relevant state:** `assets/mcrs/reports/registries.json`, which lists 95 registries. For each one it gives the registry's own `protocol_id`, an `entries` map from key to `protocol_id`, and, where present, a `default` key.
+- **Relevant state:** `assets/mcrs/reports/registries.json`, which lists the static registries. For each one it gives the registry's own `protocol_id`, an `entries` map from key to `protocol_id`, and, where present, a `default` key.
 - **Behavior:**
   - The static registries are exactly the registries in `registries.json`. They are also exactly the registries with `"elements": false` in `datapack.json`.
   - The numeric id of an entry of a static registry is the `protocol_id` given by the report. For each registry these ids form the gapless range `0..n-1`.
@@ -165,17 +165,17 @@ test above, read from the crash summary of a vanilla dedicated server.
   - **Further check:** for every registry, the sorted ids equal `0..n-1`.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/reports/registries.json`;
-`assets/mcrs/reports/datapack.json`, where the 95 registries with
+`assets/mcrs/reports/datapack.json`, where the registries with
 `elements: false` are the same set). Confidence: high.
 
 ### REG-SET-002: Data-pack registries and their reloadability
 
 - **Inputs:** `assets/mcrs/reports/datapack.json`.
 - **Behavior:**
-  - The data-pack registries are exactly the registries with `"elements": true`. At this version there are 60.
+  - The data-pack registries are exactly the registries with `"elements": true`. The report lists them.
   - Every registry, static or data-pack, accepts tag files (`"tags": true`).
-  - A data-pack registry with `"stable": true` is reloadable: `/reload` re-reads its entries (REG-RELOAD-001). There are 8: `advancement`, `context_float_provider`, `context_int_provider`, `item_modifier`, `loot_table`, `predicate`, `recipe`, `slot_source`.
-  - The other 52 are read only when the server starts.
+  - A data-pack registry with `"stable": true` is reloadable: `/reload` re-reads its entries (REG-RELOAD-001). They are 8: `advancement`, `context_float_provider`, `context_int_provider`, `item_modifier`, `loot_table`, `predicate`, `recipe`, `slot_source`.
+  - The other data-pack registries are read only when the server starts.
 - **Local rule: registries that the world generation plugin declares.** This implementation declares the static registries of world generation in the world generation plugin. The plugin also declares the values of the data-pack registries that only world generation reads. Without the plugin, these static registries are not declared, and these data-pack registries hold the names of their entries only. A declaration of a plugin replaces the declaration of the same key that the implementation makes. The game declares every registry.
 - **Edge cases:**
   - `minecraft:dimension` is a data-pack registry. The game ships no files for it, and its default entries come from world presets (see `names.json`). A data pack may still add files under `data/<ns>/dimension/`.
@@ -183,7 +183,7 @@ Provenance: `black_box_confirmed` (`assets/mcrs/reports/registries.json`;
 - **Invariants:** a new registry in a future version shows up in the report. Classify registries from the report, not from a hand-written list.
 - **Conformance tests:**
   - **Input:** count the `elements: true` registries in `datapack.json`.
-  - **Expected:** 60, of which 8 have `stable: true`.
+  - **Expected:** the registries that the report lists, of which 8 have `stable: true`.
 
 Provenance: `black_box_confirmed` (`assets/mcrs/reports/datapack.json`).
 Confidence: high.
@@ -850,7 +850,7 @@ test above, plus one world pack for each row, reading the server log.
   - Fields other than `values` and `replace` are ignored. Inside a member object, fields other than `id` and `required` are ignored too: `{"id": "minecraft:stone", "zzz": 1}` is a required element member.
   - A repeated key follows REG-ENTRY-008.
 - **Edge cases:**
-  - `"values": []` is valid. Fixture: `data/minecraft/tags/damage_type/bypasses_cooldown.json`.
+  - `"values": []` is valid. Fixture: `data/minecraft/tags/damage_type/no_hurt_sound.json`.
   - A missing `values`, or a member that is not a valid identifier, makes the whole file invalid (REG-TAG-004).
 - **Conformance tests (shipped data):**
   - Element and tag members: `data/minecraft/tags/block/logs.json` (three `#` members).
@@ -978,7 +978,7 @@ The local rule is a choice of this specification, not a fact about the game.
 
 A tag whose resolved member list is empty exists. A lookup finds it, it matches
 nothing, and the update tags packet sends it with zero members. Fixture:
-`data/minecraft/tags/damage_type/bypasses_cooldown.json`.
+`data/minecraft/tags/damage_type/no_hurt_sound.json`.
 
 Provenance: `source_suggested_black_box_confirmed`. Confidence: medium.
 
@@ -1100,6 +1100,7 @@ every entry must then carry data.
     31. `minecraft:block_transformer`
     32. `minecraft:worldgen/block_state_provider`
     33. `minecraft:block_sound_set`
+    34. `minecraft:dispense_behavior`
 
   - A packet is sent for each of these registries even when it has zero entries.
   - Static registries are never sent as entries, because both sides already know them (REG-SET-001).
@@ -1149,7 +1150,7 @@ that registry's own specification.
 - **Behavior:** the network id of an entry of a synced registry is its zero-based index in the registry data packet for that registry. That index equals the server-side numeric id (REG-ENTRY-004).
 - **Invariants:** wherever a play or configuration packet refers to a synced entry by number, the number is that index. This includes the dimension type in the login and respawn packets, biome ids in chunk data, entity variant ids in entity data, the members of the update tags packet, and id-encoded values in item components.
 - **Edge cases:** a client applies the ids in the order received. So a server that sends any order is self-consistent, but it matches vanilla only with the order of REG-ENTRY-004.
-- **Conformance tests:** on join, the dimension type id in the play `login` packet (`packets.json`: play clientbound 50) is the index of `minecraft:overworld` (0 on a vanilla-only server) in the `minecraft:dimension_type` registry data packet.
+- **Conformance tests:** on join, the dimension type id in the play `login` packet (`packets.json`: play clientbound 51) is the index of `minecraft:overworld` (0 on a vanilla-only server) in the `minecraft:dimension_type` registry data packet.
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: as in the
 conformance test, by packet capture.
@@ -1197,7 +1198,7 @@ conformance tests, by packet capture.
 
 Registry data is never sent in the play state. After every successful reload
 (REG-RELOAD-001), the server sends a new full update tags packet (play
-clientbound 137 in `packets.json`) to every connected player, with the same
+clientbound 138 in `packets.json`) to every connected player, with the same
 content rules as REG-NET-008. The entries of synced registries cannot change
 without a restart, so their ids stay valid.
 

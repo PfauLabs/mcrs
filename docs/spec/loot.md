@@ -90,7 +90,7 @@ version above. Each rule states its kind, as `docs/spec/README.md` defines it.
 
 - The data pack of the client jar: `data/minecraft/loot_table/` (1474 tables).
   `crates/data/registry/mcrs_minecraft_client_jar` installs it.
-- `assets/mcrs/reports/registries.json`: the 31 entries of `minecraft:context_key_set` and the 9
+- `assets/mcrs/reports/registries.json`: the entries of `minecraft:context_key_set` and the 9
   entries of `minecraft:loot_pool_entry_type`.
 - `assets/mcrs/reports/datapack.json`: the registry `minecraft:loot_table` accepts tags.
 

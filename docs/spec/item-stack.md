@@ -6,7 +6,7 @@ This document states the item stack as data: its parts, its component patch, its
 format that carries it. It states the meaning of four component types, and it lists each component
 type of this game version.
 
-Sections 8.1 to 8.9 state the shape of 48 component types. For
+Sections 8.1 to 8.9 state the shape of 49 component types. For
 each other component type that section 7 does not state, this document gives only the row of
 section 8. The shape file of STK-SHP-065 states the shape of each component type as data. It also
 states the shape of eight values that are not components (standalone roots).
@@ -189,8 +189,8 @@ component for each of these component types: `minecraft:max_stack_size`, `minecr
 `minecraft:enchantments`, `minecraft:repair_cost`, `minecraft:use_effects`,
 `minecraft:attribute_modifiers`, `minecraft:rarity`, `minecraft:break_sound`,
 `minecraft:tooltip_display`, `minecraft:attack_animation`, `minecraft:interact_animation`,
-`minecraft:item_name` and `minecraft:item_model`. An implementation must not assume this for an
-item that a later game version adds. It must read the file.
+`minecraft:item_name`, `minecraft:item_model` and `minecraft:dispense_behavior`. An implementation
+must not assume this for an item that a later game version adds. It must read the file.
 
 **STK-PRO-005** (`black_box_confirmed`, semantic). No prototype has a component of a component
 type that is not a saved type. Thus the JSON of STK-PRO-002 can state each prototype in full.
@@ -1239,8 +1239,8 @@ Strict validation does not apply to the reader of a saved stack (STK-SAV-007) or
 
 ## 8. The component types
 
-**STK-TYP-001** (`black_box_confirmed`, wire). This game version has 122 component types, with the
-type ids `0..121`. The registry `minecraft:data_component_type` in
+**STK-TYP-001** (`black_box_confirmed`, wire). This game version has 123 component types, with the
+type ids `0..122`. The registry `minecraft:data_component_type` in
 `assets/mcrs/reports/registries.json` is the source of the type ids. An implementation must read
 the type ids from that file.
 
@@ -1311,83 +1311,84 @@ Each identifier in the table has the namespace `minecraft`.
 | 42 | `additional_trade_cost` | no | own | no | The added price of a trade result. |
 | 43 | `block_transformer` | yes | own | no | The set of block changes that a use of the item on a block applies. |
 | 44 | `villager_food` | yes | own | no | The food value of the item for a villager. |
-| 45 | `stored_enchantments` | yes | own | no | The enchantments that an enchanted book holds. |
-| 46 | `dye` | yes | own | no | The dye colour that the item supplies. |
-| 47 | `dyed_color` | yes | own | no | The colour of a dyed item. |
-| 48 | `map_id` | yes | own | no | The number of the map. |
-| 49 | `map_decorations` | yes | NBT | no | The added icons of a map. |
-| 50 | `map_post_processing` | no | own | no | A lock or a scale operation that waits for a map. |
-| 51 | `charged_projectiles` | yes | own | yes | The projectiles in a crossbow. |
-| 52 | `bundle_contents` | yes | own | yes | The stacks in a bundle. |
-| 53 | `potion_contents` | yes | own | no | The potion, its colour and its custom effects. |
-| 54 | `potion_duration_scale` | yes | own | no | The factor on the duration of the potion effects. |
-| 55 | `suspicious_stew_effects` | yes | own | no | The effects of a suspicious stew. |
-| 56 | `writable_book_content` | yes | own | no | The pages of a book and quill. |
-| 57 | `written_book_content` | yes | own | no | The title, author, generation and pages of a written book. |
-| 58 | `trim` | yes | own | no | The material and pattern of an armour trim. |
-| 59 | `debug_stick_state` | yes | NBT | no | The property that the debug stick selected for each block. |
-| 60 | `entity_data` | yes | own | no | The type and NBT of the entity that the item makes. |
-| 61 | `bucket_entity_data` | yes | NBT | no | The NBT of the entity in a bucket. |
-| 62 | `block_entity_data` | yes | own | no | The type and NBT of the block entity that the item places. |
-| 63 | `instrument` | yes | own | no | The instrument of a goat horn. |
-| 64 | `provides_trim_material` | yes | own | no | The trim material that the item supplies. |
-| 65 | `ominous_bottle_amplifier` | yes | own | no | The amplifier of an ominous bottle. |
-| 66 | `jukebox_playable` | yes | own | no | The song that a jukebox plays for the item. |
-| 67 | `provides_banner_patterns` | yes | own | no | The banner patterns that the item supplies in a loom. |
-| 68 | `recipes` | yes | NBT | no | The recipes that a knowledge book gives. |
-| 69 | `lodestone_tracker` | yes | own | no | The target of a lodestone compass. |
-| 70 | `firework_explosion` | yes | own | no | The explosion of a firework star. |
-| 71 | `fireworks` | yes | own | no | The flight duration and the explosions of a rocket. |
-| 72 | `profile` | yes | own | no | The player profile of a head. |
-| 73 | `note_block_sound` | yes | own | no | The sound of a note block below this head. |
-| 74 | `banner_patterns` | yes | own | no | The layers of a banner or a shield. |
-| 75 | `base_color` | yes | own | no | The base colour of a shield. |
-| 76 | `pot_decorations` | yes | own | yes | The four sides of a decorated pot. |
-| 77 | `container` | yes | own | yes | The stacks in the slots of a container item. |
-| 78 | `block_state` | yes | own | no | The block state properties that the placed block gets. |
-| 79 | `bees` | yes | own | no | The bees in a nest or a hive. |
-| 80 | `sulfur_cube_content` | yes | own | yes | The stack that a sulfur cube holds. |
-| 81 | `lock` | yes | NBT | no | The predicate of the key that opens the placed container. |
-| 82 | `container_loot` | yes | NBT | no | The loot table and seed of a container that is not yet open. |
-| 83 | `break_sound` | yes | own | no | The sound when the stack breaks. |
-| 84 | `compostable` | yes | own | no | The chance that the item adds a layer in a composter. |
-| 85 | `cooking_fuel` | yes | own | no | The burn time and speed of the item as fuel. |
-| 86 | `brewing_fuel` | yes | own | no | The uses and speed of the item as fuel of a brewing stand. |
-| 87 | `mob_visibility` | yes | own | no | Changes how well some mobs see the wearer. |
-| 88 | `villager/variant` | yes | own | no | The variant of a villager. |
-| 89 | `wolf/variant` | yes | own | no | The variant of a wolf. |
-| 90 | `wolf/sound_variant` | yes | own | no | The sound variant of a wolf. |
-| 91 | `wolf/collar` | yes | own | no | The collar colour of a wolf. |
-| 92 | `fox/variant` | yes | own | no | The variant of a fox. |
-| 93 | `salmon/size` | yes | own | no | The size of a salmon. |
-| 94 | `parrot/variant` | yes | own | no | The variant of a parrot. |
-| 95 | `tropical_fish/pattern` | yes | own | no | The pattern of a tropical fish. |
-| 96 | `tropical_fish/base_color` | yes | own | no | The base colour of a tropical fish. |
-| 97 | `tropical_fish/pattern_color` | yes | own | no | The pattern colour of a tropical fish. |
-| 98 | `mooshroom/variant` | yes | own | no | The variant of a mooshroom. |
-| 99 | `rabbit/variant` | yes | own | no | The variant of a rabbit. |
-| 100 | `pig/variant` | yes | own | no | The variant of a pig. |
-| 101 | `pig/sound_variant` | yes | own | no | The sound variant of a pig. |
-| 102 | `cow/variant` | yes | own | no | The variant of a cow. |
-| 103 | `cow/sound_variant` | yes | own | no | The sound variant of a cow. |
-| 104 | `chicken/variant` | yes | own | no | The variant of a chicken. |
-| 105 | `chicken/sound_variant` | yes | own | no | The sound variant of a chicken. |
-| 106 | `zombie_nautilus/variant` | yes | own | no | The variant of a zombie nautilus. |
-| 107 | `frog/variant` | yes | own | no | The variant of a frog. |
-| 108 | `horse/variant` | yes | own | no | The variant of a horse. |
-| 109 | `painting/variant` | yes | own | no | The variant of a painting. |
-| 110 | `llama/variant` | yes | own | no | The variant of a llama. |
-| 111 | `axolotl/variant` | yes | own | no | The variant of an axolotl. |
-| 112 | `cat/variant` | yes | own | no | The variant of a cat. |
-| 113 | `cat/sound_variant` | yes | own | no | The sound variant of a cat. |
-| 114 | `cat/collar` | yes | own | no | The collar colour of a cat. |
-| 115 | `sheep/color` | yes | own | no | The colour of a sheep. |
-| 116 | `shulker/color` | yes | own | no | The colour of a shulker. |
-| 117 | `provides_pottery_pattern` | yes | own | no | The pot pattern that the item supplies. |
-| 118 | `sign_text_front` | yes | own | no | The front text of the sign that the item places. |
-| 119 | `sign_text_back` | yes | own | no | The back text of the sign that the item places. |
-| 120 | `waxed` | yes | own | no | The sign that the item places is waxed. |
-| 121 | `cushion/color` | yes | own | no | The colour of a cushion. |
+| 45 | `dispense_behavior` | yes | NBT | no | The behaviour list of a dispenser that holds the item (STK-SHP-074). |
+| 46 | `stored_enchantments` | yes | own | no | The enchantments that an enchanted book holds. |
+| 47 | `dye` | yes | own | no | The dye colour that the item supplies. |
+| 48 | `dyed_color` | yes | own | no | The colour of a dyed item. |
+| 49 | `map_id` | yes | own | no | The number of the map. |
+| 50 | `map_decorations` | yes | NBT | no | The added icons of a map. |
+| 51 | `map_post_processing` | no | own | no | A lock or a scale operation that waits for a map. |
+| 52 | `charged_projectiles` | yes | own | yes | The projectiles in a crossbow. |
+| 53 | `bundle_contents` | yes | own | yes | The stacks in a bundle. |
+| 54 | `potion_contents` | yes | own | no | The potion, its colour and its custom effects. |
+| 55 | `potion_duration_scale` | yes | own | no | The factor on the duration of the potion effects. |
+| 56 | `suspicious_stew_effects` | yes | own | no | The effects of a suspicious stew. |
+| 57 | `writable_book_content` | yes | own | no | The pages of a book and quill. |
+| 58 | `written_book_content` | yes | own | no | The title, author, generation and pages of a written book. |
+| 59 | `trim` | yes | own | no | The material and pattern of an armour trim. |
+| 60 | `debug_stick_state` | yes | NBT | no | The property that the debug stick selected for each block. |
+| 61 | `entity_data` | yes | own | no | The type and NBT of the entity that the item makes. |
+| 62 | `bucket_entity_data` | yes | NBT | no | The NBT of the entity in a bucket. |
+| 63 | `block_entity_data` | yes | own | no | The type and NBT of the block entity that the item places. |
+| 64 | `instrument` | yes | own | no | The instrument of a goat horn. |
+| 65 | `provides_trim_material` | yes | own | no | The trim material that the item supplies. |
+| 66 | `ominous_bottle_amplifier` | yes | own | no | The amplifier of an ominous bottle. |
+| 67 | `jukebox_playable` | yes | own | no | The song that a jukebox plays for the item. |
+| 68 | `provides_banner_patterns` | yes | own | no | The banner patterns that the item supplies in a loom. |
+| 69 | `recipes` | yes | NBT | no | The recipes that a knowledge book gives. |
+| 70 | `lodestone_tracker` | yes | own | no | The target of a lodestone compass. |
+| 71 | `firework_explosion` | yes | own | no | The explosion of a firework star. |
+| 72 | `fireworks` | yes | own | no | The flight duration and the explosions of a rocket. |
+| 73 | `profile` | yes | own | no | The player profile of a head. |
+| 74 | `note_block_sound` | yes | own | no | The sound of a note block below this head. |
+| 75 | `banner_patterns` | yes | own | no | The layers of a banner or a shield. |
+| 76 | `base_color` | yes | own | no | The base colour of a shield. |
+| 77 | `pot_decorations` | yes | own | yes | The four sides of a decorated pot. |
+| 78 | `container` | yes | own | yes | The stacks in the slots of a container item. |
+| 79 | `block_state` | yes | own | no | The block state properties that the placed block gets. |
+| 80 | `bees` | yes | own | no | The bees in a nest or a hive. |
+| 81 | `sulfur_cube_content` | yes | own | yes | The stack that a sulfur cube holds. |
+| 82 | `lock` | yes | NBT | no | The predicate of the key that opens the placed container. |
+| 83 | `container_loot` | yes | NBT | no | The loot table and seed of a container that is not yet open. |
+| 84 | `break_sound` | yes | own | no | The sound when the stack breaks. |
+| 85 | `compostable` | yes | own | no | The chance that the item adds a layer in a composter. |
+| 86 | `cooking_fuel` | yes | own | no | The burn time and speed of the item as fuel. |
+| 87 | `brewing_fuel` | yes | own | no | The uses and speed of the item as fuel of a brewing stand. |
+| 88 | `mob_visibility` | yes | own | no | Changes how well some mobs see the wearer. |
+| 89 | `villager/variant` | yes | own | no | The variant of a villager. |
+| 90 | `wolf/variant` | yes | own | no | The variant of a wolf. |
+| 91 | `wolf/sound_variant` | yes | own | no | The sound variant of a wolf. |
+| 92 | `wolf/collar` | yes | own | no | The collar colour of a wolf. |
+| 93 | `fox/variant` | yes | own | no | The variant of a fox. |
+| 94 | `salmon/size` | yes | own | no | The size of a salmon. |
+| 95 | `parrot/variant` | yes | own | no | The variant of a parrot. |
+| 96 | `tropical_fish/pattern` | yes | own | no | The pattern of a tropical fish. |
+| 97 | `tropical_fish/base_color` | yes | own | no | The base colour of a tropical fish. |
+| 98 | `tropical_fish/pattern_color` | yes | own | no | The pattern colour of a tropical fish. |
+| 99 | `mooshroom/variant` | yes | own | no | The variant of a mooshroom. |
+| 100 | `rabbit/variant` | yes | own | no | The variant of a rabbit. |
+| 101 | `pig/variant` | yes | own | no | The variant of a pig. |
+| 102 | `pig/sound_variant` | yes | own | no | The sound variant of a pig. |
+| 103 | `cow/variant` | yes | own | no | The variant of a cow. |
+| 104 | `cow/sound_variant` | yes | own | no | The sound variant of a cow. |
+| 105 | `chicken/variant` | yes | own | no | The variant of a chicken. |
+| 106 | `chicken/sound_variant` | yes | own | no | The sound variant of a chicken. |
+| 107 | `zombie_nautilus/variant` | yes | own | no | The variant of a zombie nautilus. |
+| 108 | `frog/variant` | yes | own | no | The variant of a frog. |
+| 109 | `horse/variant` | yes | own | no | The variant of a horse. |
+| 110 | `painting/variant` | yes | own | no | The variant of a painting. |
+| 111 | `llama/variant` | yes | own | no | The variant of a llama. |
+| 112 | `axolotl/variant` | yes | own | no | The variant of an axolotl. |
+| 113 | `cat/variant` | yes | own | no | The variant of a cat. |
+| 114 | `cat/sound_variant` | yes | own | no | The sound variant of a cat. |
+| 115 | `cat/collar` | yes | own | no | The collar colour of a cat. |
+| 116 | `sheep/color` | yes | own | no | The colour of a sheep. |
+| 117 | `shulker/color` | yes | own | no | The colour of a shulker. |
+| 118 | `provides_pottery_pattern` | yes | own | no | The pot pattern that the item supplies. |
+| 119 | `sign_text_front` | yes | own | no | The front text of the sign that the item places. |
+| 120 | `sign_text_back` | yes | own | no | The back text of the sign that the item places. |
+| 121 | `waxed` | yes | own | no | The sign that the item places is waxed. |
+| 122 | `cushion/color` | yes | own | no | The colour of a cushion. |
 
 A component type from `villager/variant` to `cushion/color`, except `provides_pottery_pattern`,
 holds data of an entity or a block entity. The item copies the data to the entity or the block
@@ -1661,19 +1662,25 @@ states. Prototypes: each prototype has this component. The value is the empty li
 prototypes. The other 93 prototypes have 1 to 3 entries. No prototype has `slot` `any` or a
 display of the type `override`.
 
-**STK-SHP-017** (`source_suggested_black_box_confirmed`, wire). `minecraft:tooltip_display`:
+**STK-SHP-017** (`source_suggested`, wire). `minecraft:tooltip_display`:
 
 | Field | Saved form | Range | Absent | Wire form |
 |-------|------------|-------|--------|-----------|
+| `split_lines` | boolean | `false`, `true` | `true` | one byte |
 | `hide_tooltip` | boolean | `false`, `true` | `false` | one byte |
 | `hidden_components` | a list of entries of the registry `minecraft:data_component_type` | each component type, also one that is not a saved type | the empty list | the number of elements, then each type id as a VarInt |
+
+The wire form has the fields in the order `split_lines`, `hide_tooltip`, `hidden_components`. The
+saved form is a map with the same names. When `split_lines` is `false`, the client does not wrap
+a line of the tooltip of the stack to a width of 170 pixels. Each line of the tooltip stays on one
+row. When it is `true`, the client wraps each line to that width.
 
 `hidden_components` is a set that keeps the order of its elements. A reader of each format drops
 an element that occurred before in the list. The writers write the elements in the order of the
 set. The hash uses that order (STK-HSH-005). Limits: none on the number of elements. Equality:
-the two values of `hide_tooltip` are equal, and the two sets have the same elements. The order of
+the two values of `split_lines` are equal, the two values of `hide_tooltip` are equal, and the two sets have the same elements. The order of
 the elements has no effect on equality. This is an exception to STK-PAT-007. Prototypes: each
-prototype has this component with the empty map `{}`.
+prototype has this component with the empty map `{}`. A prototype has no `split_lines`.
 
 **STK-SHP-018** (`source_suggested_black_box_confirmed`, wire). `minecraft:repair_cost`:
 
@@ -2821,7 +2828,7 @@ one sample of `minecraft:stored_enchantments`.
 **STK-SHP-060** (`source_suggested_black_box_confirmed`, wire). `minecraft:stored_enchantments` has
 the shape of `minecraft:enchantments` (STK-SHP-015). The saved form, the ranges, the wire form, the
 hash node and the equality are the same. Deviation D5 also applies to this component type. Only the
-type id is different: 13 for `minecraft:enchantments` and 45 for `minecraft:stored_enchantments`.
+type id is different: 13 for `minecraft:enchantments` and 46 for `minecraft:stored_enchantments`.
 
 The component holds the enchantments that an enchanted book stores. They do not act on the holder of
 the stack. Another document states how an anvil applies them to another stack.
@@ -2906,7 +2913,7 @@ of this section. Experiment E32 gives the samples of this section.
 
 **STK-SHP-065** (`source_suggested_black_box_confirmed`, wire). The fixture
 `docs/spec/fixtures/item-component-shapes.json` is the shape file. It states as data the shape of
-each of the 122 component types, each of the 15 predicate types and each of the 8 standalone roots.
+each of the 123 component types, each of the 15 predicate types and each of the 8 standalone roots.
 The rules of section 8 and of `predicates.md`, section 3.3, state the same shapes in text. When the
 file and a rule differ, the rule applies, and the difference is a defect of the file.
 
@@ -3521,6 +3528,19 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
 `base` as `0.0f`. The saved form in JSON keeps `-0.0`, and the wire form keeps `80000000`
 (STK-HSH-009). Experiment E45 confirms this rule.
 
+**STK-SHP-084** (`source_suggested`, wire). `minecraft:dispense_behavior`:
+
+| Field | Saved form | Range | Absent | Wire form |
+|-------|------------|-------|--------|-----------|
+| `(value)` | a key of the registry `minecraft:dispense_behavior`, or a list of dispense behaviours | a registered key, or a list that REG-FLD-334 allows | necessary | the saved form as one network NBT (STK-TYP-003) |
+
+The list form is the inline form of one entry of that registry. REG-FLD-134 and REG-FLD-647
+(`registry-fields.md`) state the element form and the order of the behaviours. A dispenser that
+holds the item tries the behaviours in list order. The component has no field `type` of its own.
+Limits: none. Equality: two keys are equal when they are the same key, and two lists are equal when
+they have equal elements in the same order. U8 states the case of a key and a list. Prototypes: each
+prototype has this component. Most of them have the key `minecraft:default`.
+
 ## 9. Intentional deviations
 
 **D1.**
@@ -3875,10 +3895,10 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
 - **Q4**: STK-HSH-008. A stack with `minecraft:map_post_processing` can be in a result slot when
   the client clicks. Which hash does the client send, or does the client fail?
 - **Q7**: STK-TYP-003. The wire form of each `own` component type needs a specification. Which
-  document owns each group of types? Sections 8.1 to 8.9 state 48 types, with `map_id`,
+  document owns each group of types? Sections 8.1 to 8.9 state 49 types, with `map_id`,
   `map_decorations`, `profile`, `equippable`, the 11 types of section 8.4, the 8 types of
   section 8.5, the 2 types of section 8.6, the 1 type of section 8.7, the 3 types of section 8.8
-  and the 4 types of section 8.9.
+  and the 5 types of section 8.9.
 - **Q10**: STK-SHP-062 and STK-SHP-069. The two component types have an inline case on the wire and
   no inline case in the saved form. The reader of `minecraft:painting/variant` gives a decode error
   for the VarInt 0 (deviation D14). The reader of `minecraft:jukebox_playable` reads the inline song,

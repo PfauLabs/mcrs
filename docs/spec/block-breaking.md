@@ -76,10 +76,13 @@ a block.
 | 2 | An acknowledgement to the breaker. An observer near the block gets `block_destruction` with progress 255 (BRK-REQ-006). |
 | 3 | An acknowledgement only. |
 
-Actions 4 to 8 do not act on a block. This document does not state them.
+Actions 4 to 9 do not act on a block. The actions are 0 start_destroy_block, 1 change_destroy_direction,
+2 abort_destroy_block, 3 stop_destroy_block, 4 drop_all_items, 5 drop_item, 6 release_use_item,
+7 cancel_use_item, 8 swap_item_with_offhand and 9 stab. DMG-SHD-005 (`entity-damage.md`) states the
+actions 6 to 8. This document does not state the actions 4 to 9 otherwise.
 
-**BRK-REQ-003** (`black_box_confirmed`, wire). An action of 9 closes the connection, because the
-packet does not decode. The block does not change. This rule rests on one observation.
+**BRK-REQ-003** (`source_suggested`, wire). An action of 10 closes the connection, because the
+packet does not decode. The block does not change.
 
 **BRK-REQ-004** (`black_box_confirmed`, semantic). The face has no effect on a break. The values 0, 1,
 2, 5 and 9 all break the block.

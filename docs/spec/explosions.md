@@ -260,28 +260,60 @@ Each entity in reach gets the velocity change `v = n * k`, with `k = (1 - d / 2P
 Here `n` is the unit vector from the centre to the entity. The value `e` is the attribute
 `explosion_knockback_resistance` of the entity. It is from 0.0 to 1.0, with the default 0.0. It is
 0.0 for an entity that is not a living entity. The point of the entity is the foot position for a primed TNT and the eye position for each
-other entity. The entity adds `v` to its velocity. The change has no cap and no split into a
-horizontal and a vertical part. An entity that is in reach and has `s = 0` gets `v = 0`.
+other entity. The change has no cap and no split into a horizontal and a vertical part. An entity
+that is in reach and has `s = 0` gets `v = 0`.
+
+An entity gets `v` only when explosions can push it. These entities are not pushed:
+
+- an entity that rides a vehicle;
+- a spectator player;
+- a creative player that flies.
 
 A rejected hit does not stop the push. An invulnerable entity is pushed.
 
-Provenance: `source_suggested`. Kind: semantic. Confidence: high.
+The velocity of the entity changes by `v`, in one of two ways:
+
+1. The entity is a server player, or its controlling passenger is a server player. The server sends
+   the packet `add_entity_motion` (TRK-WIRE-007, `entity-tracking.md`) with the entity id and `v`
+   to that player. The client adds `v` to the velocity of the entity (TRK-CLI-005).
+2. Else the server adds `v` to the velocity of the entity.
+
+In way 1 the server adds `v` to the entity itself only when the entity moves on the server. A
+server player moves on the server. So do the types that move on both sides: a primed TNT, an item,
+a falling block, a projectile, an experience orb and a dying ender dragon. A vehicle that a player
+controls moves on the client of that player only. The server does not add `v` to it.
+
+Observer: the velocity of an entity after an explosion, on the server and on the client of the
+controlling player. The packet `explode` has no velocity field.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ### EXP-KNB-002: The packet of an explosion
 
 The server sends the packet `explode` to each player whose squared distance to the centre is less
-than 4096. The packet carries the centre, the power, the count of destroyed positions and the velocity change
-of that player. It also carries the explosion particle, the sound `entity.generic.explode` and the block
-particles. The velocity change is present only when the player was in reach, is not a spectator,
-and is not a flying creative player. The client adds it to its own velocity. The source entity does not play the sound when it is silent.
-The explosion particle is the small one when `P < 2` or the mode is `keep`. Else it is the large
-one.
+than 4096. The packet has these fields, in this order:
+
+| # | Field | Type |
+|---|-------|------|
+| 1 | centre | three f64 values: x, y, z |
+| 2 | power | f32 |
+| 3 | count of destroyed positions | i32, four bytes, not a VarInt |
+| 4 | explosion particle | optional particle options |
+| 5 | explosion sound | optional sound event holder |
+| 6 | block particles | list of weighted entries |
+
+A list is a VarInt count and then the entries. Each entry of the block particles has a particle
+options, an f32 `scaling`, an f32 `speed` and then a VarInt weight. The forms of a particle options
+and of a sound event holder are in question U5.
+
+The packet has no velocity field. EXP-KNB-001 gives the velocity change. The explosion sound is
+`entity.generic.explode`. The field is absent when the source entity is silent. The explosion
+particle is the small one when `P < 2` or the mode is `keep`. Else it is the large one.
 
 A projectile of the kind that explosions deflect, for example a `fireball`, gets the causing entity
 of the explosion as its owner.
 
-Provenance: `source_suggested`. Kind: wire. Confidence: medium. The layout of the fields is in the
-packet report.
+Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: not run.
 
 ## 5. Cause chain
 
@@ -329,3 +361,6 @@ None.
   steps rounds. No artefact decides it.
 - **U4.** The effect of the blast protection enchantment (damage and the attribute) is out of scope
   here. `entity-damage.md` section 12 holds the hook.
+- **U5.** The wire forms of a particle options (the type id and the fields of each type) and of a
+  sound event holder (the registry id, or an inline sound with an optional fixed range) are not
+  owned by a rule. The packet `explode` and `entity-tracking.md` need them.

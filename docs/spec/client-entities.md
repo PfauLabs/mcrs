@@ -301,7 +301,8 @@ a carrot on a stick. Capture the packets. Each move packet starts a new interpol
 
 ### CENTS-MOVE-003: Position sync
 
-- **Inputs:** `minecraft:entity_position_sync` with a path, a rotation and an on-ground flag.
+- **Inputs:** `minecraft:entity_position_sync` with a path, a rotation (yaw and pitch), a head yaw and
+  an on-ground flag.
 - **Behavior:**
   1. The delta base becomes the end position of the path.
   2. Let `D²` be the squared Euclidean distance in three axes from the current position to the
@@ -315,6 +316,7 @@ a carrot on a stick. Capture the packets. Each move packet starts a new interpol
      simulated entity, CENTS-SIM-003 or CENTS-SIM-004 replaces this item.
   5. The on-ground flag becomes the flag of the packet.
   6. The packet does not change the velocity.
+  7. The head yaw follows TRK-CLI-006 (`entity-tracking.md`).
 - **Postconditions:** a position sync corrects the drift of the delta base. Item 3 applies to
   each non-local entity, living or simulated.
 

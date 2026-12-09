@@ -690,7 +690,8 @@ predicate (REG-FLD-620) is one damage event. The caller supplies these values:
 
 - the player of the event;
 - the damage source;
-- the amount before the reductions, and the amount after the reductions;
+- the amount `dealt` before the shield step, and the amount `taken` after the shield, freeze and
+  helmet steps (`entity-damage.md`, DMG-SHD-004);
 - the blocked flag. It is true when a shield blocked the damage.
 
 **PRED-DMG-005** (`source_suggested`, semantic, confidence medium). The fields of a damage predicate
@@ -698,8 +699,8 @@ add these tests.
 
 | Field | The test passes when |
 |-------|----------------------|
-| `dealt` | `in(dealt, d)`, where `d` is the amount before the reductions |
-| `taken` | `in(taken, t)`, where `t` is the amount after the reductions |
+| `dealt` | `in(dealt, d)`, where `d` is the amount before the shield step |
+| `taken` | `in(taken, t)`, where `t` is the amount after the shield, freeze and helmet steps |
 | `source_entity` | the entity predicate passes for the causing entity of the source |
 | `blocked` | the boolean equals the blocked flag |
 | `type` | the damage source predicate passes for the source |
