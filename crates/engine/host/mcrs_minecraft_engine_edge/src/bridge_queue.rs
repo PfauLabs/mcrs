@@ -2,7 +2,7 @@ use std::collections::VecDeque;
 
 use bevy_ecs::component::Component;
 use bytes::Bytes;
-use mcrs_minecraft_network::metrics::PacketKind;
+use mcrs_minecraft_protocol::PacketKind;
 
 use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload};
 
