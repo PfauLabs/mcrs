@@ -167,7 +167,7 @@ Thus each witness of this RFD is a production crate, by the tests of RFD 14.
 | | `engine_dimensions` (new) | 3 | `crates/engine/core` | 5 |
 | | `engine_shared` | 14 | `crates/engine/core` | 5 |
 | `replication` (27) | `replication` | 15 | `crates/engine/entity` | 5 |
-| | `replication_codec` (new) | 10 | `crates/engine/entity` | 5 |
+| | `replication_codec` (new) | 14 | `crates/engine/entity` | 5 |
 | `engine_host` (29) | `engine_channel` (new) | 8 | `crates/engine/host` | 5 |
 | | `engine_cells` (new) | 13 | `crates/engine/host` | 5 |
 | | `engine_host` | 10 | `crates/engine/host` | 5 |
@@ -224,26 +224,67 @@ stay in the tree of `engine_shared` through `network` and `engine_world`.
 
 ### `replication`
 
-`replication` keeps the values that a dimension crate writes: `replication_data`, `mob_report`,
-`mob_signal`, `mob_state`, `spawn_look`, `player_data`, `player_entries`, `player_spawn`,
-`attribute_state`, `encode`, `delta_base`, `move_choice`, `mob_bundle`, `subject_attributes`.
-That is 14 files and `lib.rs`. Three placements give this count.
+The cut line is the reader of a value. A file stays in `replication` when a dimension crate
+names one of its items. A file moves to the codec when only the edge reads it.
 
-- `swing_recipients.rs` (6 lines, one enum with derives) moves into `player_data.rs`, its one
-  holder today.
-- `wire_id.rs` (7 lines) moves into `mob_signal.rs`, and `mob_spawn.rs` (13 lines) moves into
-  `mob_report.rs`. Each has two namers today, and the second namer is `mob_trackers.rs`, which
-  leaves the crate. After the cut each has one namer in its crate.
+**`replication`** keeps the values that a dimension crate writes for the edge. It keeps 13 files
+as they are: `attribute_state`, `encode`, `mob_report`, `mob_signal`, `mob_spawn`, `mob_state`,
+`player_data`, `player_entries`, `player_spawn`, `replication_data`, `spawn_look`,
+`swing_recipients`, `wire_id`. It gets one new file, `pose.rs`. With `lib.rs` that is 15 entries.
 
-**`replication_codec`** holds the state of the edge: `entity_codec`, `mob_tracker`,
-`mob_trackers`, `player_list`, `list_packets`, `hold_set`, `delivery`, `motion`,
-`player_input`. It depends on `replication`. Its one user is `engine_edge`.
+**`replication_codec`** holds the state of the edge and each type that only the edge reads:
+`entity_codec`, `mob_tracker`, `mob_trackers`, `player_list`, `list_packets`, `hold_set`,
+`delivery`, `motion`, `player_input`, `delta_base`, `move_choice`, `mob_bundle`,
+`subject_attributes`. With `lib.rs` that is 14 entries. It depends on `replication`. Its one
+user is `engine_edge`. `mcrs_minecraft_server` names it only in its tests.
+
+Three edges cross the line. Each has one change.
+
+- `Pose` is in `delta_base.rs` today. `player_data.rs` and `player_spawn.rs` hold it in a field,
+  and `engine_player` writes it. The struct moves to `pose.rs` of `replication`. Two files name
+  it, so determination 9 of RFD 14 gives it a file of its own. `DeltaBase` and the other items
+  of `delta_base.rs` go to the codec.
+- `PlayerEntries::changed_from` calls `health_entry` of `mob_bundle.rs`. The function builds one
+  metadata entry. The method builds its two other entries in place, and it builds the health
+  entry in place too. `health_entry` stays private in the codec, with `mob_bundle.rs`.
+- `MobSignal::encode` is `pub(crate)` today. Its two callers, `entity_codec.rs` and
+  `mob_trackers.rs`, move to the codec. The method becomes `pub`. It is a property of
+  `MobSignal`, so it stays in the file of its type. No other item gets a wider visibility.
+
+`SpawnLook` is `#[non_exhaustive]`, and `mob_trackers.rs` matches on it from the codec. The
+match gets a wildcard arm that writes a warning and makes no tracker. This is the rule of the
+skill `rust-style` for a match on such an enum from another crate. `entity_codec.rs` already
+ends its match on the events with a wildcard arm. The attribute stays, because the dimension
+crates build the enum and a new look must not break them.
+
+The cut makes no placement. A cut step moves files across the line and changes only the edges
+that cross it. Thus no count rests on a placement. `swing_recipients.rs`, `wire_id.rs` and
+`mob_spawn.rs` stay as files, and the count is 15 with them.
+
+After the cut, eight files of `replication` have one namer in the crate. Step 10 of the
+migration is the placement pass for them. It can only lower the count.
+
+| Item | File today | The one namer | Determination of RFD 14 |
+|---|---|---|---|
+| `PlayerData`, `MobReport` | `player_data.rs`, `mob_report.rs` | `replication_data.rs` | 9 |
+| `SwingRecipients`, `PlayerSpawn` | `swing_recipients.rs`, `player_spawn.rs` | `player_data.rs` | 21 |
+| `MobSpawn` | `mob_spawn.rs` | `mob_report.rs` | 21 |
+| `SpawnLook` | `spawn_look.rs` | `mob_spawn.rs` | 21 |
+| `wire_id`, `record` | `wire_id.rs`, `encode.rs` | `mob_signal.rs` | 22 |
 
 The witness is each crate that takes `replication` without the codec (determination 13 of RFD
-14): `engine_shared`, `engine_player`, `engine_player_vitals`,
+14): `engine_shared`, `engine_host`, `engine_player`, `engine_player_vitals`,
 `engine_entity_motion_replication`, `vanilla_item_entity`, `vanilla_falling_block`, and each
-crate above them that is not above `engine_edge`. They stop paying for the 3,936 lines of the nine codec files.
-No external dependency leaves a tree.
+crate above them that is not above `engine_edge`. `replication` holds 334 lines after the cut.
+The witnesses stop paying for the 4,765 lines of the 13 codec files. No external dependency
+leaves a tree: the stand-alone tree of `replication` holds the same crate names before and
+after the cut. `replication` drops its direct edges to `entity_type_key` and `rustc-hash`, and
+the feature `wire` of `entity_attribute`.
+
+The checks of the layout ran on the base `68ce534dc`. `cargo check --workspace --all-targets`
+passes. The 28 tests of the two crates pass. The lint baseline loses the line `wide-directory`
+of `replication` and gets no line: 42 findings, then 41. No test names an item that is not
+`pub` for a production user.
 
 Both crates hold no Bevy. They stay in `crates/engine/entity`, because `replication` depends on
 `mcrs_engine_tile_delta`, a crate of `crates/engine/core`.
@@ -401,9 +442,11 @@ behaviour. A step removes the line of its crate from `.deslop-please.allow`.
    `engine_dimensions`; `dimension_order.rs` ends. Entries: 26, then 14, 8, 4 and 3. Witness
    pairs: the table of "`engine_shared`". Conflicts: each other step.
 4. **`replication`.** Crates: `replication`, `replication_codec`, `engine_edge` (5 files that
-   name the codec, and the manifest). Files: 9 to the codec; 3 placements. Entries: 27, then
-   15 and 10. Check: the witness list, and the two profile rows. Conflicts: step 8 (the files
-   of `engine_edge`). It can run beside step 5; the shared files are the root `Cargo.toml` and
+   name the codec, and the manifest), and the dev-dependencies of `mcrs_minecraft_server`.
+   Files: 13 to the codec; `Pose` from `delta_base.rs` to the new `pose.rs`; no placement.
+   Entries: 27, then 15 and 14. Check: the witness list, the two profile rows, and the lint
+   baseline with one line less and no new line. Conflicts: step 8 (the files of
+   `engine_edge`). It can run beside step 5; the shared files are the root `Cargo.toml` and
    `engine_edge/Cargo.toml`.
 5. **`engine_host`.** Crates: `engine_host`, `engine_channel`, `engine_cells`, and its 9 direct
    users. Files: 7 to the channel; 12 to the cells. Entries: 29, then 10, 8 and 13. Witness
@@ -423,6 +466,11 @@ behaviour. A step removes the line of its crate from `.deslop-please.allow`.
    Files: 10 to the bridge; 2 placements. Entries: 27, then 15 and 11. Witnesses: `console`,
    `engine_login`, `vanilla_command`. Conflicts: none after it.
 9. **The texts.** RFD 7, the note in RFD 14, `.agents/rules/simulation.md`.
+10. **The placement pass of `replication`.** After step 4. Crate: `replication`. Files: the
+    table of "`replication`". Entries: 15, then fewer. Four rows are chains: the namer of one
+    row is the item of another row. Determination 17 of RFD 14 says that the rule runs one
+    pass, so the step needs a ruling on the chains first (see "Open questions"). Conflicts:
+    none.
 
 Steps 1, 2 and 3 are one migration after the other. Then at most three steps are open at one
 time, as `AGENTS.md` says.
@@ -443,6 +491,16 @@ time, as `AGENTS.md` says.
   The items stay, and their users are the witnesses.
 - **`engine_cells` above the state plugins.** `coordinator_plugin.rs` adds each plugin, so it is
   the top. `vanilla_worldgen` is a witness only when the cells are the lower part.
+- **The cut of `replication` at the nine files that hold the state of the edge.** This was the
+  first text of this RFD. It left `delta_base`, `move_choice`, `mob_bundle` and
+  `subject_attributes` in `replication`, because `Pose` and `health_entry` are in two of them.
+  Only the codec calls the methods of their types. Thus 30 items had to become `pub` for one
+  user, and `replication` got a `shallow-module` finding: it showed 20 of its 32 functions.
+  That cut also reached 15 entries only with three placements, so the placements carried the
+  count.
+- **A cut of `replication` with `SpawnLook` exhaustive.** The codec then needs no wildcard arm,
+  and a new look is a build error in the codec. It is also a build error in each crate outside
+  the workspace that matches on the enum. The attribute stays.
 - **The two parts of `replication` in layer 4.** `replication` depends on
   `mcrs_engine_tile_delta`, which is in a directory of layer 5. That crate moves first, and
   the move is not in this scope.
@@ -464,6 +522,12 @@ time, as `AGENTS.md` says.
    placements are valid only after the cut, when `mob_trackers.rs` is in the other crate.
    Determination 17 of RFD 14 says that the rule runs one pass. Does a pass in a new crate
    count?
+   Determination for `replication`: the delegate of the maintainer settled it. The cut makes no
+   placement, and `replication` holds 15 entries without one. Each of the three placements is a
+   correct reading of determination 21 or 22 after the cut. A step must not use such a reading
+   to reach its count. The question stays open for `engine_edge`, and for the chains of step
+   10: `SpawnLook` goes to the file of `MobSpawn`, and `MobSpawn` goes to the file of
+   `MobReport`, which goes to `replication_data.rs`.
 4. **The names.** `engine_bus`, `engine_access`, `engine_dimensions`, `engine_channel`,
    `engine_cells`, `engine_bridge`, `command_context`, `command_effects`, `replication_codec`.
 5. **The directory `crates/engine/command`.** Without it `crates/engine/core` holds exactly 15
@@ -511,3 +575,11 @@ exists.
 `vanilla_access` now holds the plugins and the commands of the ban list and the whitelist. It
 uses the list types and does not own them. `engine_host` also names the list types, and it
 cannot depend on a vanilla crate. Thus `engine_access` keeps the three files of the proposal.
+
+2026-12-09: the delegate of the maintainer changed the cut of `replication`. An implementer
+built the first cut. It put `DeltaBase`, `MoveChoice`, `Entries`, `LivingEntries` and
+`SubjectAttributes` in one crate and each caller of their methods in the other. The lint
+baseline got a `shallow-module` line for `replication`, and 30 items became `pub`. The new line
+follows the reader of a value: the four files that only the edge reads go to the codec, and
+`Pose` gets a file in `replication`. Step 4, the table of the crates and open question 3 have
+the new text, and step 10 is new. The delegate proved the layout on the base `68ce534dc`.
