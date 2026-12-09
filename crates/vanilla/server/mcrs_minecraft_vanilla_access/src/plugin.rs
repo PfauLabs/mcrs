@@ -27,6 +27,8 @@ pub struct AccessCommandsPlugin;
 
 impl Plugin for AccessCommandsPlugin {
     fn build(&self, app: &mut App) {
+        app.init_resource::<Whitelist>();
+        app.init_resource::<BanList>();
         app.add_command_effect(whitelist::apply)
             .add_command_effect(ban::apply)
             .add_command_effect(op::apply);

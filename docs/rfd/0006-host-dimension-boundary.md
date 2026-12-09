@@ -486,3 +486,18 @@ discussion.
 - `docs/spec/argument-entity.md`: ARG-ENT-019.
 - `docs/spec/persistence.md`: the saved form of a player.
 - Issues #154, #566, #1110, #1112 and #1162.
+
+## Status
+
+2026-12-09, after step 3 of RFD 41. RFD 41 changes step 3 of this RFD. The client reads the
+operator list, and it does not read the ban list or the whitelist. Thus the ban list, the
+whitelist and the login gate go to the crate `mcrs_minecraft_vanilla_access`. The operator list,
+the default game mode and the default operator level stay for `vanilla_player`. The value types
+`BanList`, `Whitelist` and `OpList` stay in `engine_shared`.
+
+The plugin point for the login gate is in `engine_server`, in `login.rs`. The engine triggers
+the event `LoginGate` on the connection when the profile is known. A gate observer puts
+`LoginRefusal` on the connection to refuse it. This answers open question 6 for the ban list and
+the whitelist. When step 3 of this RFD moves the value types up, `set.rs` of
+`vanilla_command_set` reads the banned names through a lookup of the engine. Then the set does
+not depend on `vanilla_access`. See RFD 41, section "The changes to other RFDs".
