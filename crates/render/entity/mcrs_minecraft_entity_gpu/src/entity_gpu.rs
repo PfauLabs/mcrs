@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use wgpu::{
     BindGroup, Buffer, CommandEncoder, ComputePassTimestampWrites, Device, Queue, RenderPass,
 };
@@ -212,8 +213,8 @@ impl EntityGpu {
             return;
         };
         let side = texture.width();
-        let width = (record.uv_scale[0] * side as f32).round() as u32;
-        let height = (record.uv_scale[1] * side as f32).round() as u32;
+        let width = libm::roundf(record.uv_scale[0] * side as f32) as u32;
+        let height = libm::roundf(record.uv_scale[1] * side as f32) as u32;
         if rgba.len() != (width * height * 4) as usize {
             return;
         }

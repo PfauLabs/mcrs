@@ -968,7 +968,6 @@ answer, and question 6 is new. One pair of the 28 has only a part of the cut as 
 direct dependency of `gui_render` on `entity_gpu`. `Hiz::pyramid` is a new accessor of `render`
 for the kernel. `FULL_RIG_CAP` moved to `entity_gpu`, because its example reads it.
 
-`entity_gpu` is not `#![no_std]` yet. No dependency forbids it: `wgpu` 30 has a `std` feature and
-is `no_std` without it. Only own code blocks it: `HashSet` in `impostor_atlas`, the `std::`
-paths of `gpu_layouts` and `counts_readback`, and the float `round` and `sqrt` calls. This is
-an open point. The conversion is not part of this step.
+`entity_gpu` is `#![no_std]` with `alloc`. No dependency forbids it: `wgpu` 30 is `no_std` without
+its `std` feature. `hashbrown` replaces `HashSet`, `libm` replaces the float `round` and `sqrt`,
+and the `std::` paths are `core::` and `alloc::` paths. This open point is resolved.

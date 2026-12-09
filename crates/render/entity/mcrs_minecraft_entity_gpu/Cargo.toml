@@ -13,7 +13,9 @@ workspace = true
 
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
-glam = { workspace = true, features = ["std"] }
+glam = { workspace = true, features = ["nostd-libm"] }
+hashbrown.workspace = true
+libm.workspace = true
 mcrs_minecraft_core.workspace = true
 mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_model.workspace = true
