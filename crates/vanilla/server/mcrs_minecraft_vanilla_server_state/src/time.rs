@@ -71,7 +71,14 @@ fn subtree(
     let runs = |action| Branch::Clock(which, action);
     let set = registrar.literal(parent, "set").id()?;
     let set_time = registrar
-        .arg(set, "time", TimeArgument { min: 0 })
+        .arg(
+            set,
+            "time",
+            TimeArgument {
+                min: 0,
+                max: i32::MAX,
+            },
+        )
         .runs(runs(Action::Set))
         .id()?;
     let marker = registrar
@@ -80,7 +87,14 @@ fn subtree(
         .id()?;
     let add = registrar.literal(parent, "add").id()?;
     let add = registrar
-        .arg(add, "time", TimeArgument { min: i32::MIN })
+        .arg(
+            add,
+            "time",
+            TimeArgument {
+                min: i32::MIN,
+                max: i32::MAX,
+            },
+        )
         .runs(runs(Action::Add))
         .id()?;
     let _ = registrar

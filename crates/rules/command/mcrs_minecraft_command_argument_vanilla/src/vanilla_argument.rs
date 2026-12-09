@@ -301,7 +301,9 @@ impl VanillaArgument {
             (key, ParserProperties::None) if key == parser::GREEDY_STRING => {
                 StringArgument::Greedy.into()
             }
-            (key, ParserProperties::Center(_)) if key == parser::VEC3 => Vec3Argument.into(),
+            (key, ParserProperties::Center(center)) if key == parser::VEC3 => {
+                Vec3Argument { center: *center }.into()
+            }
             (
                 key,
                 &ParserProperties::Entity {
@@ -316,7 +318,6 @@ impl VanillaArgument {
             (key, ParserProperties::Registry(name)) if key == parser::RESOURCE_OR_TAG => {
                 ResourceOrTagArgument {
                     registry: registry(*name)?,
-                    must_exist: true,
                 }
                 .into()
             }
@@ -328,6 +329,7 @@ impl VanillaArgument {
             }
             (key, ParserProperties::Time(range)) if key == parser::TIME => TimeArgument {
                 min: range.min.unwrap_or(i32::MIN),
+                max: range.max.unwrap_or(i32::MAX),
             }
             .into(),
             (_, ParserProperties::None) => UNIT_ARGUMENTS
@@ -387,7 +389,9 @@ impl WireArgument for VanillaArgument {
                     players_only: argument.players_only,
                 },
             ),
-            VanillaArgument::Vec3(_) => (parser::VEC3, ParserProperties::Center(true)),
+            VanillaArgument::Vec3(argument) => {
+                (parser::VEC3, ParserProperties::Center(argument.center))
+            }
             VanillaArgument::Rotation(_) => (parser::ROTATION, ParserProperties::None),
             VanillaArgument::ResourceLocationBuf(_) => {
                 (parser::RESOURCE_LOCATION, ParserProperties::None)
@@ -408,7 +412,7 @@ impl WireArgument for VanillaArgument {
                 parser::TIME,
                 ParserProperties::Time(NumberRange {
                     min: (argument.min != i32::MIN).then_some(argument.min),
-                    max: None,
+                    max: (argument.max != i32::MAX).then_some(argument.max),
                 }),
             ),
             VanillaArgument::Resource(argument) => (parser::RESOURCE, registry(argument.registry)),
@@ -532,20 +536,31 @@ mod tests {
                 "minecraft:entity",
             ),
             (
-                ResourceOrTagArgument {
-                    registry: ITEM,
-                    must_exist: true,
-                }
-                .into(),
+                ResourceOrTagArgument { registry: ITEM }.into(),
                 "minecraft:resource_or_tag",
             ),
             (
                 ResourceArgument { registry: ITEM }.into(),
                 "minecraft:resource",
             ),
-            (TimeArgument { min: 1 }.into(), "minecraft:time"),
-            (TimeArgument { min: i32::MIN }.into(), "minecraft:time"),
-            (Vec3Argument.into(), "minecraft:vec3"),
+            (
+                TimeArgument {
+                    min: 1,
+                    max: i32::MAX,
+                }
+                .into(),
+                "minecraft:time",
+            ),
+            (
+                TimeArgument {
+                    min: i32::MIN,
+                    max: i32::MAX,
+                }
+                .into(),
+                "minecraft:time",
+            ),
+            (Vec3Argument::CENTERED.into(), "minecraft:vec3"),
+            (Vec3Argument::EXACT.into(), "minecraft:vec3"),
         ];
         let unit_names = [
             "minecraft:rotation",

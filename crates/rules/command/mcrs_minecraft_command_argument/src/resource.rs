@@ -66,7 +66,6 @@ impl fmt::Display for ResourceOrTag<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResourceOrTagArgument {
     pub registry: ResourceLocation<'static>,
-    pub must_exist: bool,
 }
 
 impl ResourceOrTagArgument {
@@ -97,7 +96,7 @@ impl<L: Lookup> Argument<Source<'_, L>> for ResourceOrTagArgument {
         } else {
             ResourceOrTag::Entry(identifier)
         };
-        if !self.must_exist {
+        if !source.lookup.has_registry(self.registry) {
             return Ok(value);
         }
         let registry = self.registry;

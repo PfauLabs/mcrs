@@ -314,7 +314,7 @@ fn positioned(
 ) -> Result<PositionedArgs, BuildError> {
     let positioned = registrar.literal(execute, "positioned").id()?;
     let position = registrar
-        .arg(positioned, "pos", Vec3Argument)
+        .arg(positioned, "pos", Vec3Argument::CENTERED)
         .modify(execute, Branch::Positioned)
         .in_any_world()
         .id()?;
@@ -373,7 +373,7 @@ fn facing(
         .in_any_world()
         .id()?;
     let position = registrar
-        .arg(facing, "pos", Vec3Argument)
+        .arg(facing, "pos", Vec3Argument::CENTERED)
         .modify(execute, Branch::Facing)
         .in_any_world()
         .id()?;

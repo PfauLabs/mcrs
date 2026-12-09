@@ -74,13 +74,23 @@ fn vec3_and_block_pos_read_world_and_local_coordinates() {
         ),
     ];
     for (input, vec3, block_pos) in cases {
-        assert_eq!(read(&Vec3Argument, input).0, vec3, "vec3 {input}");
+        assert_eq!(read(&Vec3Argument::CENTERED, input).0, vec3, "vec3 {input}");
         assert_eq!(
             read(&BlockPosArgument, input).0,
             block_pos,
             "block_pos {input}"
         );
     }
+}
+
+#[test]
+fn vec3_without_center_keeps_whole_numbers_exact() {
+    let exact = Ok(Coordinates::World([
+        absolute(1.0),
+        absolute(2.0),
+        absolute(3.0),
+    ]));
+    assert_eq!(read(&Vec3Argument::EXACT, "1 2 3").0, exact);
 }
 
 #[test]
@@ -94,7 +104,7 @@ fn vec3_completes_the_fields_that_the_input_lacks() {
     ];
     for (input, expected) in cases {
         let mut out = Vec::<mcrs_command_syntax::Suggestion<'_, ()>>::new();
-        Vec3Argument.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
+        Vec3Argument::CENTERED.suggest(&mut SuggestionBuilder::new(input, 0, &mut out));
         let texts: Vec<String> = SuggestionList::build(input, &mut out)
             .iter()
             .map(|(text, _)| text.chars().collect())

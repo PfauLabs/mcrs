@@ -74,7 +74,14 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let step = registrar
-        .arg(step, "time", TimeArgument { min: 1 })
+        .arg(
+            step,
+            "time",
+            TimeArgument {
+                min: 1,
+                max: i32::MAX,
+            },
+        )
         .runs(Branch::Change(ChangeBranch::Step))
         .in_any_world()
         .id()?;
@@ -85,7 +92,14 @@ pub(crate) fn build(
         .in_any_world()
         .id()?;
     let sprint = registrar
-        .arg(sprint, "time", TimeArgument { min: 1 })
+        .arg(
+            sprint,
+            "time",
+            TimeArgument {
+                min: 1,
+                max: i32::MAX,
+            },
+        )
         .runs(Branch::Change(ChangeBranch::Sprint))
         .in_any_world()
         .id()?;
