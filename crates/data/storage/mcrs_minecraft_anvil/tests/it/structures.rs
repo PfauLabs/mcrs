@@ -120,7 +120,7 @@ fn structure_cases() -> [StructureCase; 4] {
                 ("minecraft:jungle_pyramid", NbtTag::LongArray(Vec::new())),
             ],
             kept_starts: &["minecraft:desert_pyramid", "mymod:tower"],
-            kept_references: &[],
+            kept_references: &[("minecraft:jungle_pyramid", &[])],
             dropped: vec![
                 DroppedStructure::StartId("Not An Id".into()),
                 DroppedStructure::ReferenceId("Not An Id".into()),
@@ -206,7 +206,11 @@ fn structure_starts_load_keyed_by_structure_and_write_back_unchanged() {
             );
         }
         let read = parse_chunk(&written, &blocks, &biomes).unwrap();
-        assert_eq!(read.structures, chunk.structures, "{what}");
+        let mut written_structures = chunk.structures.clone();
+        written_structures
+            .references
+            .retain(|_, chunks| !chunks.is_empty());
+        assert_eq!(read.structures, written_structures, "{what}");
         assert!(read.decode_report.is_clean(), "{what}");
     }
 }

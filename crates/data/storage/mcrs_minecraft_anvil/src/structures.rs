@@ -58,7 +58,6 @@ impl Structures<'_> {
                 near
             });
         }
-        kept.references.retain(|_, chunks| !chunks.is_empty());
         (kept, dropped)
     }
 }
