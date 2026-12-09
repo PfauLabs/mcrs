@@ -5,7 +5,8 @@ use bevy::tasks::futures::check_ready;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_network::client::{ClientConnection, ConnectionEnd, close_connection_later};
-use mcrs_minecraft_protocol::WritePacket;
+use mcrs_minecraft_protocol::{Packet, WritePacket};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
@@ -165,7 +166,10 @@ pub(crate) fn settle_columns(
                         close_connection_later(
                             commands.reborrow(),
                             *entity,
-                            ConnectionEnd::Lost(format!("Internal Exception: {error}")),
+                            ConnectionEnd::PacketError {
+                                packet: ClientboundLevelChunkWithLight::NAME,
+                                cause: error.to_string(),
+                            },
                         );
                     }
                     arrivals.drop_pending();

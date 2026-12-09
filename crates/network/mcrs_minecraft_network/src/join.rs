@@ -4,15 +4,14 @@ use crate::{RawConnection, SwitchMode};
 use anyhow::bail;
 use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
-use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_protocol::handshake::Intent;
 use mcrs_minecraft_protocol::packets::common::Brand;
 use mcrs_minecraft_protocol::packets::common::serverbound::{
     ClientInformation, KeepAlive, ModList, Payload, PropertyMap,
 };
 use mcrs_minecraft_protocol::packets::configuration::clientbound::{
-    ClientboundDisconnect, ClientboundFinishConfiguration, ClientboundKeepAlive,
-    ClientboundRegistryData, ClientboundSelectKnownPacks, ClientboundUpdateTags,
+    ClientboundFinishConfiguration, ClientboundKeepAlive, ClientboundRegistryData,
+    ClientboundSelectKnownPacks, ClientboundUpdateTags,
 };
 use mcrs_minecraft_protocol::packets::configuration::serverbound::{
     ServerboundClientInformation, ServerboundCustomPayload, ServerboundFinishConfiguration,
@@ -221,12 +220,6 @@ impl Configuration {
             out.write_packet_fallible(&ServerboundKeepAlive(KeepAlive {
                 payload: keep_alive.0.payload,
             }))?;
-        } else if id == ClientboundDisconnect::ID {
-            let disconnect = decode_body::<ClientboundDisconnect>(body)?;
-            bail!(
-                "the server disconnected you: {}",
-                mcrs_minecraft_text_flatten::plain_text(&Language::default(), &disconnect.reason)
-            );
         } else if id == ClientboundFinishConfiguration::ID {
             decode_body::<ClientboundFinishConfiguration>(body)?;
             return Ok(Some(std::mem::take(self)));

@@ -56,6 +56,9 @@ impl Reason {
             Self::Connection(ConnectionEnd::JoinFailed(cause) | ConnectionEnd::Lost(cause)) => {
                 cause.clone()
             }
+            Self::Connection(ConnectionEnd::PacketError { .. }) => {
+                language.get("disconnect.packetError").to_owned()
+            }
             Self::Connection(end) => end.to_string(),
             Self::LocalServer(LocalServerError::Held) | Self::WorldStore(WorldStoreError::Held) => {
                 language.get("selectWorld.locked").to_owned()
@@ -477,6 +480,27 @@ mod tests {
             assert_eq!(
                 caption(&app, disconnected_screen::REASON),
                 "Connection closed"
+            );
+        }
+
+        #[test]
+        fn a_packet_error_shows_the_protocol_error_reason() {
+            let mut app = session_app();
+            let session = join(&mut app);
+            app.update();
+            end(
+                &mut app,
+                session,
+                ConnectionEnd::PacketError {
+                    packet: "level_chunk_with_light",
+                    cause: "bad column".to_owned(),
+                },
+            );
+            assert_eq!(stacked(&app), [Stacked::Disconnected]);
+            assert_eq!(caption(&app, disconnected_screen::TITLE), "Connection Lost");
+            assert_eq!(
+                caption(&app, disconnected_screen::REASON),
+                "Network Protocol Error"
             );
         }
 

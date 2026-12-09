@@ -30,6 +30,10 @@ use mcrs_minecraft_network::client::{
 };
 use mcrs_minecraft_network::event;
 use mcrs_minecraft_player_holders::PlayerHoldersPlugin;
+use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_protocol::packets::configuration::clientbound::{
+    ClientboundFinishConfiguration, ClientboundRegistryData,
+};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundUpdateTags;
 use mcrs_minecraft_registries::{CurrentRegistries, Diagnostics, Registries, RegistriesBuilder};
 use mcrs_minecraft_registry_receive::{Received, receive};
@@ -257,7 +261,10 @@ fn load_server_registries(
             close_connection_later(
                 commands.reborrow(),
                 event.entity,
-                ConnectionEnd::Lost(format!("the server's registries cannot be read: {error:#}")),
+                ConnectionEnd::PacketError {
+                    packet: ClientboundRegistryData::NAME,
+                    cause: format!("{error:#}"),
+                },
             );
             return;
         }
@@ -276,7 +283,10 @@ fn load_server_registries(
         Err(error) => close_connection_later(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::Lost(format!("the server's registries cannot be used:\n{error}")),
+            ConnectionEnd::PacketError {
+                packet: ClientboundFinishConfiguration::NAME,
+                cause: error.to_string(),
+            },
         ),
     }
 }
@@ -297,7 +307,10 @@ fn replace_server_tags(
         close_connection_later(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::Lost("the server sent tags before its registries".to_owned()),
+            ConnectionEnd::PacketError {
+                packet: ClientboundUpdateTags::NAME,
+                cause: "the server sent tags before its registries".to_owned(),
+            },
         );
         return;
     };
@@ -312,7 +325,10 @@ fn replace_server_tags(
         Err(error) => close_connection_later(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::Lost(format!("the server's tags cannot be used:\n{error}")),
+            ConnectionEnd::PacketError {
+                packet: ClientboundUpdateTags::NAME,
+                cause: error.to_string(),
+            },
         ),
     }
 }

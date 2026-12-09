@@ -19,6 +19,7 @@ use bytes::Bytes;
 use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_protocol::packets::common::serverbound::KeepAlive;
+use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundDisconnect as ConfigurationDisconnect;
 use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundFinishConfiguration;
 use mcrs_minecraft_protocol::packets::game::clientbound::{
     ClientboundBundleDelimiter, ClientboundDisconnect, ClientboundKeepAlive as GameKeepAlive,
@@ -165,6 +166,7 @@ pub enum ConnectionEnd {
     Kicked(Text),
     JoinFailed(String),
     Lost(String),
+    PacketError { packet: &'static str, cause: String },
 }
 
 impl fmt::Display for ConnectionEnd {
@@ -178,6 +180,12 @@ impl fmt::Display for ConnectionEnd {
             ),
             ConnectionEnd::JoinFailed(cause) => write!(f, "the connection failed: {cause}"),
             ConnectionEnd::Lost(cause) => f.write_str(cause),
+            ConnectionEnd::PacketError { packet, cause } => {
+                write!(
+                    f,
+                    "the server sent a {packet} the client cannot handle: {cause}"
+                )
+            }
         }
     }
 }
@@ -561,7 +569,7 @@ pub(crate) fn add_packet_observers(app: &mut App) {
     app.add_observer(on_configuration_packet::<configuration::ClientboundRegistryData<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundUpdateTags<'static>>);
     app.add_observer(on_configuration_packet::<configuration::ClientboundKeepAlive>);
-    app.add_observer(on_configuration_packet::<configuration::ClientboundDisconnect>);
+    app.add_observer(on_configuration_disconnect);
     app.add_observer(on_configuration_packet::<configuration::ClientboundFinishConfiguration>);
     app.add_observer(on_disconnect);
     app.add_observer(on_start_configuration);
@@ -591,9 +599,26 @@ fn on_configuration_packet<R: Row>(
         Err(error) => close_connection_later(
             commands.reborrow(),
             event.entity,
-            ConnectionEnd::Lost(format!("{error:#}")),
+            ConnectionEnd::PacketError {
+                packet: <R::Packet<'static> as Packet>::NAME,
+                cause: format!("{error:#}"),
+            },
         ),
     }
+}
+
+fn on_configuration_disconnect(
+    event: On<Received<ConfigurationDisconnect>>,
+    mut commands: Commands,
+) {
+    let Some(disconnect) = event.packet() else {
+        return;
+    };
+    close_connection_later(
+        commands.reborrow(),
+        event.entity,
+        ConnectionEnd::Kicked(disconnect.reason),
+    );
 }
 
 fn on_disconnect(event: On<Received<ClientboundDisconnect>>, mut commands: Commands) {
@@ -745,6 +770,23 @@ mod tests {
         app.update();
         assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
         assert!(app.world().get_entity(entity).is_err());
+    }
+
+    #[test]
+    fn a_configuration_disconnect_packet_kicks_the_client() {
+        let runtime = runtime();
+        let (mut app, inbound, _) = client_app(&runtime);
+        let mut state = app.world_mut().query::<&mut ConnectionState>();
+        *state.single_mut(app.world_mut()).unwrap() = ConnectionState::Configuration;
+        deliver(
+            &runtime,
+            &inbound,
+            &ConfigurationDisconnect {
+                reason: Text::text("the server is restarting"),
+            },
+        );
+        app.update();
+        assert!(matches!(ended(&mut app)[..], [ConnectionEnd::Kicked(_)]));
     }
 
     fn body<P: Encode>(packet: &P) -> Bytes {
