@@ -598,6 +598,7 @@
     },
     "minecraft:tooltip_display": {
       "record": [
+        {"name": "split_lines", "shape": "bool", "default": true},
         {"name": "hide_tooltip", "shape": "bool", "default": false},
         {
           "name": "hidden_components",
