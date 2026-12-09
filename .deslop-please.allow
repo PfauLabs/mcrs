@@ -11,7 +11,6 @@ wide-directory crates/data/storage/mcrs_minecraft_anvil/src/
 wide-directory crates/data/storage/mcrs_minecraft_volume/src/
 wide-directory crates/data/variant/mcrs_minecraft_predicate/src/
 wide-directory crates/data/world/mcrs_minecraft_environment/src/
-wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/
 wide-directory crates/data/worldgen/mcrs_minecraft_worldgen_structure/src/hardcoded/
 wide-directory crates/engine/client/mcrs_minecraft_client_entity/src/
 wide-directory crates/engine/client/mcrs_minecraft_client_world/src/
