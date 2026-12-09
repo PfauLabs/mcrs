@@ -59,23 +59,45 @@ const _: () = {
         assert!(there[0] == -back[0] && there[1] == -back[1] && there[2] == -back[2]);
         face += 1;
     }
-    let mut axis = 0;
-    while axis < 3 {
-        assert!(WALK[axis] / 2 + WALK_STEP as usize <= WALK[axis]);
-        axis += 1;
-    }
+    let [x, y, z] = WALK;
+    assert!(slides_inside(x) && slides_inside(y) && slides_inside(z));
 };
 
+const fn slides_inside(size: usize) -> bool {
+    size / 2 + WALK_STEP as usize <= size
+}
+
+const WALK_SIZE: IVec3 = IVec3::new(WALK[0] as i32, WALK[1] as i32, WALK[2] as i32);
+
 fn clear_run(bits: &mut [u32], from: usize, to: usize) {
-    let (first, last) = (from >> 5, to >> 5);
     let (head, tail) = (u32::MAX << (from & 31), u32::MAX >> (31 - (to & 31)));
-    if first == last {
-        bits[first] &= !(head & tail);
-        return;
+    match bits.get_mut(from >> 5..=to >> 5) {
+        Some([only]) => *only &= !(head & tail),
+        Some([first, middle @ .., last]) => {
+            *first &= !head;
+            middle.fill(0);
+            *last &= !tail;
+        }
+        Some([]) | None => {}
     }
-    bits[first] &= !head;
-    bits[first + 1..last].fill(0);
-    bits[last] &= !tail;
+}
+
+fn bit_is_set(words: &[u32], index: usize) -> bool {
+    words
+        .get(index >> 5)
+        .is_some_and(|word| word >> (index & 31) & 1 != 0)
+}
+
+fn set_bit(words: &mut [u32], index: usize) {
+    if let Some(word) = words.get_mut(index >> 5) {
+        *word |= 1 << (index & 31);
+    }
+}
+
+fn clear_bit(words: &mut [u32], index: usize) {
+    if let Some(word) = words.get_mut(index >> 5) {
+        *word &= !(1 << (index & 31));
+    }
 }
 
 fn cell_of(local: [usize; 3]) -> usize {
@@ -92,22 +114,15 @@ fn section_of(camera: Vec3) -> [i32; 3] {
 }
 
 fn corner_for(camera: Vec3) -> [i32; 3] {
-    let section = section_of(camera);
-    std::array::from_fn(|axis| {
-        section[axis].div_euclid(WALK_STEP) * WALK_STEP - WALK[axis] as i32 / 2
-    })
+    let section = IVec3::from_array(section_of(camera));
+    let step = IVec3::splat(WALK_STEP);
+    (section.div_euclid(step) * step - WALK_SIZE / 2).to_array()
 }
 
 fn local_in(corner: [i32; 3], section: [i32; 3]) -> Option<[usize; 3]> {
-    let mut local = [0usize; 3];
-    for axis in 0..3 {
-        let at = section[axis] - corner[axis];
-        if at < 0 || at as usize >= WALK[axis] {
-            return None;
-        }
-        local[axis] = at as usize;
-    }
-    Some(local)
+    let at = IVec3::from_array(section) - IVec3::from_array(corner);
+    let inside = at.cmpge(IVec3::ZERO).all() && at.cmplt(WALK_SIZE).all();
+    inside.then(|| at.to_array().map(|at| at as usize))
 }
 
 #[derive(Clone, Copy)]
@@ -177,14 +192,11 @@ impl CaveCull {
     const TIMED: usize = 256;
 
     pub fn took_ms(&self) -> Option<f32> {
-        let held = self.walks.min(Self::TIMED);
-        if held == 0 {
-            return None;
-        }
-        let mut sorted = [0u32; Self::TIMED];
-        sorted[..held].copy_from_slice(&self.took[..held]);
-        sorted[..held].sort_unstable();
-        Some(sorted[held / 2] as f32 / 1000.0)
+        let mut sorted = *self.took;
+        let held = sorted.get_mut(..self.walks.min(Self::TIMED))?;
+        held.sort_unstable();
+        let median = held.get(held.len() / 2)?;
+        Some(*median as f32 / 1000.0)
     }
 
     #[must_use]
@@ -252,7 +264,9 @@ impl CaveCull {
     }
 
     fn show(&mut self, slot: u32) {
-        let word = &mut self.bits[(slot >> 5) as usize];
+        let Some(word) = self.bits.get_mut((slot >> 5) as usize) else {
+            return;
+        };
         let bit = 1 << (slot & 31);
         if *word & bit == 0 {
             *word |= bit;
@@ -261,8 +275,9 @@ impl CaveCull {
     }
 
     fn adopt(&mut self, walker: Walker) {
-        let slot = self.walks % Self::TIMED;
-        self.took[slot] = walker.took_us;
+        if let Some(took) = self.took.get_mut(self.walks % Self::TIMED) {
+            *took = walker.took_us;
+        }
         self.walks += 1;
         self.reached = walker.reached();
         if walker.write_visibility(&mut self.bits) {
@@ -278,18 +293,18 @@ impl CaveCull {
         self.idle.is_some() && (self.changed || self.walked_from != Some(section_of(camera)))
     }
 
-    fn take_walker(&mut self, camera: Vec3) -> Walker {
-        let mut walker = self.idle.take().expect("an idle walker");
+    fn take_walker(&mut self, camera: Vec3) -> Option<Walker> {
+        let mut walker = self.idle.take()?;
         walker.apply(self.edits.drain(..));
         self.laid_meanwhile.clear();
         self.changed = false;
         self.walked_from = Some(section_of(camera));
-        walker
+        Some(walker)
     }
 
     #[cfg(test)]
     fn walk_now(&mut self, camera: Vec3) {
-        let mut walker = self.take_walker(camera);
+        let mut walker = self.take_walker(camera).expect("an idle walker");
         walker.run(camera);
         self.adopt(walker);
     }
@@ -324,8 +339,9 @@ impl CaveCull {
             self.walking = None;
             self.adopt(walker);
         }
-        if self.walk_due(camera) {
-            let mut walker = self.take_walker(camera);
+        if self.walk_due(camera)
+            && let Some(mut walker) = self.take_walker(camera)
+        {
             self.walking = Some(AsyncComputeTaskPool::get().spawn(async move {
                 walker.run(camera);
                 walker
@@ -357,8 +373,7 @@ impl Walker {
                 Edit::Lay(section, slot, mask) => self.lay(section, slot, mask),
                 Edit::Forget(section) => {
                     if let Some(cell) = self.cell(section) {
-                        self.conn[cell] = OPEN;
-                        self.slot[cell] = NO_SLOT;
+                        self.place(cell, OPEN, NO_SLOT);
                     }
                 }
             }
@@ -379,13 +394,20 @@ impl Walker {
         let Some(local) = self.local(section) else {
             return;
         };
-        let cell = cell_of(local);
-        self.conn[cell] = mask;
-        self.slot[cell] = slot;
+        self.place(cell_of(local), mask, slot);
         let [lo, hi] = self.laid.get_or_insert([local, local]);
-        for axis in 0..3 {
-            lo[axis] = lo[axis].min(local[axis]);
-            hi[axis] = hi[axis].max(local[axis]);
+        for ((lo, hi), at) in lo.iter_mut().zip(hi.iter_mut()).zip(local) {
+            *lo = (*lo).min(at);
+            *hi = (*hi).max(at);
+        }
+    }
+
+    fn place(&mut self, cell: usize, mask: Connectivity, slot: u32) {
+        if let Some(conn) = self.conn.get_mut(cell) {
+            *conn = mask;
+        }
+        if let Some(held) = self.slot.get_mut(cell) {
+            *held = slot;
         }
     }
 
@@ -394,10 +416,12 @@ impl Walker {
     }
 
     fn write_visibility(&self, bits: &mut [u32]) -> bool {
-        if bits[..] == self.bits[..] {
+        if *bits == *self.bits {
             return false;
         }
-        bits.copy_from_slice(&self.bits);
+        for (to, from) in bits.iter_mut().zip(&self.bits) {
+            *to = *from;
+        }
         true
     }
 
@@ -426,39 +450,41 @@ impl Walker {
             return;
         };
         let start = cell_of(eye);
-        if self.conn[start] == SEALED {
+        if self.conn.get(start).is_none_or(|conn| *conn == SEALED) {
             self.took_us = started.elapsed().as_micros() as u32;
             return;
         }
-        let lo: [i32; 3] = std::array::from_fn(|axis| laid_lo[axis].min(eye[axis]) as i32);
-        let hi: [i32; 3] = std::array::from_fn(|axis| laid_hi[axis].max(eye[axis]) as i32);
-        self.walked = Some([lo, hi]);
+        let eye = IVec3::from_array(eye.map(|at| at as i32));
+        let lo = IVec3::from_array(laid_lo.map(|at| at as i32)).min(eye);
+        let hi = IVec3::from_array(laid_hi.map(|at| at as i32)).max(eye);
+        self.walked = Some([lo.to_array(), hi.to_array()]);
         self.queue.clear();
         self.push(start as u32, ENTRY_ANY, 0);
 
         let mut head = 0;
-        while head < self.queue.len() {
-            let node = self.queue[head];
+        while let Some(&node) = self.queue.get(head) {
             head += 1;
             let cell = node & ((1 << QUEUE_CELL_BITS) - 1);
             let entry = (node >> QUEUE_ENTRY_SHIFT) & 7;
             let dirs = (node >> QUEUE_DIRS_SHIFT) & 0x3f;
-            let here = local_of(cell as usize).map(|at| at as i32);
+            let here = IVec3::from_array(local_of(cell as usize).map(|at| at as i32));
             let open = match entry {
                 ENTRY_ANY => ALL_EXITS,
-                entry => (along(&self.conn[cell as usize], dirs) >> (entry * 6)) as u32 & ALL_EXITS,
+                entry => self.conn.get(cell as usize).map_or(0, |conn| {
+                    (along(conn, dirs) >> (entry * 6)) as u32 & ALL_EXITS
+                }),
             };
-            let mut exits = open & !turning_back(dirs);
+            let exits = open & !turning_back(dirs);
 
-            while exits != 0 {
-                let exit = exits.trailing_zeros();
-                exits &= exits - 1;
-                let step = NEIGHBOUR[exit as usize];
-                let next = [here[0] + step[0], here[1] + step[1], here[2] + step[2]];
-                if (0..3).any(|axis| next[axis] < lo[axis] || next[axis] > hi[axis]) {
+            for (exit, step) in (0u32..).zip(NEIGHBOUR) {
+                if exits >> exit & 1 == 0 {
                     continue;
                 }
-                let neighbour = cell_of(next.map(|at| at as usize));
+                let next = here + IVec3::from_array(step);
+                if next.cmplt(lo).any() || next.cmpgt(hi).any() {
+                    continue;
+                }
+                let neighbour = cell_of(next.to_array().map(|at| at as usize));
                 self.push(neighbour as u32, exit ^ 1, dirs | 1 << exit);
             }
         }
@@ -471,7 +497,9 @@ impl Walker {
             for z in lo[2]..=hi[2] {
                 let row = (y as usize * WALK[2] + z as usize) * WALK[0];
                 let (from, to) = (row + lo[0] as usize, row + hi[0] as usize);
-                self.spent[from * ENTRIES..(to + 1) * ENTRIES].fill(NEVER);
+                if let Some(run) = self.spent.get_mut(from * ENTRIES..(to + 1) * ENTRIES) {
+                    run.fill(NEVER);
+                }
                 clear_run(&mut self.reached, from, to);
             }
         }
@@ -481,25 +509,29 @@ impl Walker {
         for y in lo[1]..=hi[1] {
             for z in lo[2]..=hi[2] {
                 let row = (y * WALK[2] + z) * WALK[0];
-                for cell in row + lo[0]..=row + hi[0] {
-                    let slot = self.slot[cell];
-                    if slot == NO_SLOT || self.reached[cell >> 5] >> (cell & 31) & 1 != 0 {
+                let Some(slots) = self.slot.get(row + lo[0]..=row + hi[0]) else {
+                    continue;
+                };
+                for (cell, &slot) in (row + lo[0]..).zip(slots) {
+                    if slot == NO_SLOT || bit_is_set(&self.reached, cell) {
                         continue;
                     }
-                    self.bits[(slot >> 5) as usize] &= !(1 << (slot & 31));
+                    clear_bit(&mut self.bits, slot as usize);
                 }
             }
         }
     }
 
     fn push(&mut self, cell: u32, entry: u32, dirs: u32) {
-        let seen = &mut self.spent[cell as usize * ENTRIES + entry as usize];
+        let Some(seen) = self.spent.get_mut(cell as usize * ENTRIES + entry as usize) else {
+            return;
+        };
         let merged = *seen & dirs as u8;
         if merged == *seen {
             return;
         }
         *seen = merged;
-        self.reached[(cell >> 5) as usize] |= 1u32 << (cell & 31);
+        set_bit(&mut self.reached, cell as usize);
         self.queue
             .push(cell | entry << QUEUE_ENTRY_SHIFT | u32::from(merged) << QUEUE_DIRS_SHIFT);
     }

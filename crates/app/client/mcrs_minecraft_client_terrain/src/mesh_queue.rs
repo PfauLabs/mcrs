@@ -25,8 +25,10 @@ impl MeshQueue {
             self.buckets = (0..QUEUE_BUCKETS).map(|_| Vec::new()).collect();
             self.reference = camera;
         }
-        self.buckets[Self::bucket(at, self.reference)].push(at);
-        self.entries += 1;
+        if let Some(bucket) = self.buckets.get_mut(Self::bucket(at, self.reference)) {
+            bucket.push(at);
+            self.entries += 1;
+        }
     }
 
     pub(crate) fn pop_nearest(
@@ -57,9 +59,12 @@ impl MeshQueue {
                 .extend(bucket.drain(..).filter(|at| is_queued(*at)));
         }
         self.reference = camera;
-        self.entries = self.scratch.len();
+        self.entries = 0;
         for at in self.scratch.drain(..) {
-            self.buckets[Self::bucket(at, camera)].push(at);
+            if let Some(bucket) = self.buckets.get_mut(Self::bucket(at, camera)) {
+                bucket.push(at);
+                self.entries += 1;
+            }
         }
     }
 }

@@ -568,34 +568,38 @@ impl Loader {
         };
 
         let mut placed = mesh.groups;
-        let mut first = 0usize;
+        let mut rest = placed.as_mut_slice();
         let mut ranges = [(0u32, 0u32); DrawKind::COUNT];
-        for (((index, bucket), kind), end) in self
+        let draws = mesh.draws.iter().zip(&mut ranges);
+        for (((bucket, kind), end), (draw, range)) in self
             .buckets
             .iter_mut()
-            .enumerate()
             .zip(DrawKind::ALL)
             .zip(ends)
+            .zip(draws)
         {
-            let run = mesh.draws[index].group_count as usize;
+            let Some((run, tail)) = rest.split_at_mut_checked(draw.group_count as usize) else {
+                break;
+            };
+            rest = tail;
             let base = match kind.format {
                 QuadFormat::Greedy => quads.offset,
                 QuadFormat::Model => models.offset,
             } as u32;
             bucket.quads_end = end;
-            for group in &mut placed[first..first + run] {
+            for group in run.iter_mut() {
                 group.quad_base += base;
             }
-            if run != 0 {
+            if !run.is_empty() {
                 let at = bucket.groups.len() as u32;
-                bucket.groups.extend_from_slice(&placed[first..first + run]);
-                ranges[index] = (at, run as u32);
-                bucket.touched.push((at, at + run as u32));
+                let count = run.len() as u32;
+                bucket.groups.extend_from_slice(run);
+                *range = (at, count);
+                bucket.touched.push((at, at + count));
                 if kind.translucent() || bucket.groups.len() > bucket.block.capacity() {
                     bucket.rebuild = true;
                 }
             }
-            first += run;
         }
 
         let section = mesh.section;
@@ -604,7 +608,9 @@ impl Loader {
             NO_SLOT
         } else {
             self.dirty = true;
-            self.owners[slot as usize] = section;
+            if let Some(owner) = self.owners.get_mut(slot as usize) {
+                *owner = section;
+            }
             self.geometry.push(Placement {
                 quads: ((quads.offset * QUAD_WORDS * 4) as u64, mesh.greedy),
                 vertices: ((models.offset * 4 * 3 * 4) as u64, mesh.models),
@@ -771,7 +777,9 @@ impl Loader {
 
     fn rebuild_blocks(&mut self, focus: &StreamFocus) {
         for index in 0..DrawKind::COUNT {
-            let bucket = &mut self.buckets[index];
+            let Some(bucket) = self.buckets.get_mut(index) else {
+                continue;
+            };
             if !bucket.rebuild {
                 continue;
             }
@@ -793,8 +801,10 @@ impl Loader {
             self.retired_blocks
                 .push(std::mem::replace(&mut bucket.block, block));
             for held in &mut self.replaced {
-                let (first, count) = std::mem::take(&mut held.groups[index]);
-                kill(bucket, first, count);
+                if let Some(range) = held.groups.get_mut(index) {
+                    let (first, count) = std::mem::take(range);
+                    kill(bucket, first, count);
+                }
             }
             self.pack_bucket(index, focus);
         }
@@ -808,7 +818,9 @@ impl Loader {
             sections,
             ..
         } = self;
-        let bucket = &mut buckets[index];
+        let Some(bucket) = buckets.get_mut(index) else {
+            return;
+        };
         let live = bucket.live();
         let mut packed: Vec<Group> = std::mem::take(&mut bucket.groups)
             .into_iter()
@@ -816,7 +828,9 @@ impl Loader {
             .collect();
         if blended(index) {
             packed.sort_by_key(|group| {
-                let at = IVec3::from_array(owners[group.section as usize]);
+                let at = owners
+                    .get(group.section as usize)
+                    .map_or(camera, |owner| IVec3::from_array(*owner));
                 let distance = (at - camera).as_i64vec3().length_squared();
                 (std::cmp::Reverse(distance), at.to_array())
             });
@@ -824,11 +838,15 @@ impl Loader {
         let mut quads = 0u32;
         let mut last_slot = NO_SLOT;
         for (at, group) in packed.iter_mut().enumerate() {
-            if let Some(resident) = sections.resident_mut(owners[group.section as usize]) {
+            if let Some(range) = owners
+                .get(group.section as usize)
+                .and_then(|owner| sections.resident_mut(*owner))
+                .and_then(|resident| resident.groups.get_mut(index))
+            {
                 if group.section != last_slot {
-                    resident.groups[index] = (at as u32, 0);
+                    *range = (at as u32, 0);
                 }
-                resident.groups[index].1 += 1;
+                range.1 += 1;
             }
             last_slot = group.section;
             quads = quads.saturating_add(group.quad_count);

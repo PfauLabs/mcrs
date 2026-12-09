@@ -33,24 +33,36 @@ enum PackLoad {
     Pending,
     Loading(Task<Result<LoadedResourceSet, PackLoadError>>),
     Ready(Arc<ResourceSet>),
+    Failed,
 }
 
 struct Baked {
     catalog: Catalog,
     blocks: Vec<BlockInfo>,
     sprites: Option<Upload>,
-    items: Option<ItemModels>,
+    items: ItemBake,
+}
+
+enum ItemBake {
+    Skipped,
+    Baked(Box<ItemModels>),
+    Failed(String),
 }
 
 pub fn load_gui_atlas(
     catalog: Res<BlockCatalog>,
     requests: Res<StitchRequests>,
+    mut failed: Local<bool>,
     mut commands: Commands,
 ) {
+    if *failed {
+        return;
+    }
     if let Some(pack) = catalog.pack()
         && let Err(reason) = load_gui(pack, &requests, commands.reborrow())
     {
-        panic!("cannot load the GUI: {reason}");
+        *failed = true;
+        error!("cannot load the GUI, so it stays off: {reason}");
     }
 }
 
@@ -162,8 +174,14 @@ impl BlockCatalog {
                 None
             }
             PackLoad::Loading(task) => {
-                let loaded = check_ready(task)?
-                    .unwrap_or_else(|reason| panic!("cannot read the resource pack: {reason}"));
+                let loaded = match check_ready(task)? {
+                    Ok(loaded) => loaded,
+                    Err(reason) => {
+                        error!("cannot read the resource pack, so no terrain is drawn: {reason}");
+                        self.pack = PackLoad::Failed;
+                        return None;
+                    }
+                };
                 let pack = loaded.set;
                 info!(files = pack.len(), "read the resource pack");
                 for error in &loaded.block_entity_errors {
@@ -174,6 +192,7 @@ impl BlockCatalog {
                 Some(pack)
             }
             PackLoad::Ready(pack) => Some(pack.clone()),
+            PackLoad::Failed => None,
         }
     }
 
@@ -194,13 +213,18 @@ impl BlockCatalog {
         self.items_baked = true;
         self.baking = Some(pool.spawn(async move {
             block_catalog::extend(&pack, &mut catalog, &definitions, &states);
-            let items = bake_items_too.then(|| {
+            let items = if bake_items_too {
                 let started = bevy::platform::time::Instant::now();
-                let items = bake_items(&pack, &mut catalog.sprites)
-                    .unwrap_or_else(|reason| panic!("cannot bake the item models: {reason}"));
-                info!(items = items.by_id.len(), elapsed = ?started.elapsed(), "baked the item models");
-                items
-            });
+                match bake_items(&pack, &mut catalog.sprites) {
+                    Ok(items) => {
+                        info!(items = items.by_id.len(), elapsed = ?started.elapsed(), "baked the item models");
+                        ItemBake::Baked(Box::new(items))
+                    }
+                    Err(reason) => ItemBake::Failed(reason),
+                }
+            } else {
+                ItemBake::Skipped
+            };
             let blocks = catalog.blocks.clone();
             let sprites = catalog
                 .sprites
@@ -253,13 +277,20 @@ impl BlockCatalog {
             self.sprite_mark = baked.catalog.sprites.mark();
             uploads.push(sprites);
         }
-        for failure in &baked.catalog.failures[self.failures..] {
+        for failure in baked.catalog.failures.iter().skip(self.failures) {
             warn!("no model for {failure}");
         }
         self.failures = baked.catalog.failures.len();
         self.catalog = Some(baked.catalog);
         self.blocks = Arc::new(baked.blocks);
-        baked.items
+        match baked.items {
+            ItemBake::Skipped => None,
+            ItemBake::Baked(items) => Some(*items),
+            ItemBake::Failed(reason) => {
+                error!("cannot bake the item models, so items are not drawn: {reason}");
+                None
+            }
+        }
     }
 }
 

@@ -355,7 +355,7 @@ fn admit_meshing(
     let wanted = loader.take_wanted(room.min(pacing.per_frame), &store, &focus);
     for (taken, &at) in wanted.iter().enumerate() {
         let Some(slot) = loader.take_slot() else {
-            for &back in &wanted[taken..] {
+            for &back in wanted.iter().skip(taken) {
                 loader.enqueue(back, &focus);
             }
             break;

@@ -156,12 +156,14 @@ pub fn tint_column(
                 });
             for (layer, color) in layers.into_iter().enumerate() {
                 let offset = (layer * SIZE * SIZE + z * SIZE + x) * 4;
-                out[offset..offset + 4].copy_from_slice(&[
-                    (color >> 16) as u8,
-                    (color >> 8) as u8,
-                    color as u8,
-                    255,
-                ]);
+                if let Some(pixel) = out.get_mut(offset..offset + 4) {
+                    pixel.copy_from_slice(&[
+                        (color >> 16) as u8,
+                        (color >> 8) as u8,
+                        color as u8,
+                        255,
+                    ]);
+                }
             }
         }
     }
