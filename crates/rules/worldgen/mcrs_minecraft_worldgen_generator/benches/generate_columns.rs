@@ -6,15 +6,14 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_worldgen_generator::ColumnCaches;
-mod common;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
+use mcrs_minecraft_worldgen_generator::ColumnCaches;
 use mcrs_minecraft_worldgen_generator::generate_column;
 use mcrs_voxel::BlockPos;
 use mcrs_voxel::LocalPos;
 use std::hint::black_box;
 
-use common::support::build_settings_router;
+use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
 
 fn y_sections() -> Vec<i32> {
     (-4..20).collect()

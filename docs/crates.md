@@ -513,4 +513,5 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_physics_fixtures`: The test world, the test blocks, the kernel fixture, the listed bodies and the state of a recorded player tick for the physics tests and benches
 - `mcrs_minecraft_reports`: The models of the stored reports: the registry report, the names report and the data pack listing
 - `mcrs_minecraft_update`: Regenerates the data pack corpus and the client jar descriptor from a Minecraft version
+- `mcrs_minecraft_worldgen_generator_fixtures`: The block corpus, the registries, the routers, the feature programs, the fill contexts and the consumer ladder for the tests of the column generator
 - `mcrs_test_alloc`: A global allocator that counts the allocations of the calling thread, for tests

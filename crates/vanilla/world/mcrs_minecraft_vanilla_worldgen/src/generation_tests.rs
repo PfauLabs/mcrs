@@ -14,17 +14,16 @@ use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnBlocks;
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generate_area;
-use mcrs_minecraft_worldgen_generator::stages::{
-    fill_pooled, plan_alone, run_region, starts_alone,
-};
+use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, run_region};
 use mcrs_minecraft_worldgen_generator::staging::{
     FilledSnapshot, RegionSnapshots, Stage, region_column,
 };
-use mcrs_minecraft_worldgen_generator::tests::corpus;
-use mcrs_minecraft_worldgen_generator::tests::ladder::{
+use mcrs_minecraft_worldgen_generator_fixtures::column_plans::{plan_alone, starts_alone};
+use mcrs_minecraft_worldgen_generator_fixtures::ladder::{
     Column, Consumer, Dimension, Region, decode, fill_context, region_columns,
 };
-use mcrs_minecraft_worldgen_generator::tests::surface::{
+use mcrs_minecraft_worldgen_generator_fixtures::support::corpus;
+use mcrs_minecraft_worldgen_generator_fixtures::surface::{
     fill_context as surface_fill_context, overworld_biome_registry, overworld_material_router,
 };
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
@@ -635,8 +634,9 @@ fn the_ladder_generates_the_column_the_fill_produced() {
 }
 
 fn the_ladder_generates_the_filled_column(placement: Placement) {
-    use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, plan_alone};
-    use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
+    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
     let col = ColumnPos::new(1, -2);
     let ctx = bare_fill_context(Arc::new(build_beta_router()));
@@ -693,7 +693,8 @@ fn the_ladder_generates_the_filled_column(placement: Placement) {
 
 #[test]
 fn a_fill_on_a_busy_pool_takes_the_owed_columns_of_its_square() {
-    use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router()));
     let square: Vec<ColumnPos> = (4..8)
@@ -766,7 +767,8 @@ fn a_column_that_left_every_view_is_abandoned() {
 
 #[test]
 fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
-    use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router()));
     let mut stage = GenerationStage::new(
@@ -802,7 +804,8 @@ fn a_column_wanted_outside_every_view_after_the_views_arrived_is_generated() {
 
 #[test]
 fn a_fill_that_finishes_outside_every_view_is_not_staged() {
-    use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
     let ctx = bare_fill_context(Arc::new(build_beta_router()));
     let mut stage = GenerationStage::new(
@@ -914,7 +917,8 @@ fn a_column_pinned_by_a_ticket_is_generated_while_a_view_crosses_the_abandon_lin
 
 #[test]
 fn a_column_whose_generation_keeps_failing_is_answered_and_asked_again() {
-    use mcrs_minecraft_worldgen_generator::tests::{bare_fill_context, build_beta_router};
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::bare_fill_context;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::build_beta_router;
 
     let alone = bare_fill_context(Arc::new(build_beta_router()));
     let laddered = fill_context(Consumer::ModernOre).ctx;
@@ -1025,7 +1029,7 @@ fn a_column_that_fails_after_a_neighbour_released_its_base_gets_an_answer() {
 fn a_filled_column_lays_its_bedrock_floor() {
     use mcrs_minecraft_biome::source::BiomeSource;
 
-    use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, plan_alone};
+    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
 
     let (registry, ids) = overworld_biome_registry();
     let (terrain, material) = overworld_material_router(2, &ids);
@@ -1034,7 +1038,9 @@ fn a_filled_column_lays_its_bedrock_floor() {
         material,
         registry,
         BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
-            mcrs_minecraft_worldgen_generator::tests::parameter_list_id("minecraft:overworld"),
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_list_id(
+                "minecraft:overworld",
+            ),
         )),
     );
 
@@ -1075,7 +1081,7 @@ fn a_fixed_source_stores_the_ids_the_loader_numbered_its_biomes_with() {
     use mcrs_minecraft_registries::{Named, Resolve, Resolver};
 
     use mcrs_minecraft_game_registries::registry_load::test_registries;
-    use mcrs_minecraft_worldgen_generator::stages::{fill_pooled, plan_alone};
+    use mcrs_minecraft_worldgen_generator::stages::fill_pooled;
 
     let registries = test_registries().clone();
     let biomes = registries

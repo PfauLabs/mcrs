@@ -629,3 +629,105 @@ fn noise_2d(
             noise.get(f64::from(block_x) * scale, 0.0, f64::from(block_z) * scale)
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_worldgen_aquifer::aquifer::WAY_BELOW_MIN_Y;
+
+    const AIR: VoxelId = VoxelId(0);
+    const STONE: VoxelId = VoxelId(1);
+    const WATER: VoxelId = VoxelId(2);
+
+    fn walk(column: &mut ColumnBlocks, height: i32, min_y: i32) -> Vec<(i32, i32, i32, i32)> {
+        let mut seen = Vec::new();
+        descend_strip(
+            column,
+            0,
+            0,
+            height,
+            min_y,
+            [WATER, VoxelId(3)],
+            |_, step| {
+                if let Visit::Block {
+                    y,
+                    depth_above,
+                    depth_below,
+                    water_level,
+                } = step
+                {
+                    seen.push((y, depth_above, depth_below, water_level));
+                }
+                Descent::Step
+            },
+        );
+        seen
+    }
+
+    #[test]
+    fn the_descent_reports_depths_water_and_the_floor_below_a_run() {
+        let mut column = ColumnBlocks::new(&[0, 1]);
+        column.fill_strip(0, 0, 3, 9, STONE);
+        column.fill_strip(0, 0, 10, 12, WATER);
+
+        let seen = walk(&mut column, 13, 0);
+
+        let expected: Vec<_> = (3..=9)
+            .rev()
+            .enumerate()
+            .map(|(step, y)| (y, step as i32 + 1, y - 2, 13))
+            .collect();
+        assert_eq!(seen, expected);
+    }
+
+    #[test]
+    fn a_run_down_to_the_bottom_of_the_dimension_has_no_floor_under_it() {
+        let mut column = ColumnBlocks::new(&[0, 1]);
+        column.fill_strip(0, 0, 0, 31, STONE);
+
+        let seen = walk(&mut column, 32, 0);
+
+        let below = |y: i32| y - WAY_BELOW_MIN_Y + 1;
+        assert_eq!(seen.first().copied(), Some((31, 1, below(31), NO_WATER)));
+        assert_eq!(seen.last().copied(), Some((0, 32, below(0), NO_WATER)));
+    }
+
+    #[test]
+    fn a_section_this_dispatch_does_not_carry_is_skipped_rather_than_the_bottom() {
+        let mut column = ColumnBlocks::new(&[0, 2]);
+        column.fill_strip(0, 0, 0, 15, STONE);
+        column.fill_strip(0, 0, 32, 47, STONE);
+
+        let seen = walk(&mut column, 48, 0);
+
+        let below = |y: i32| y - WAY_BELOW_MIN_Y + 1;
+        assert_eq!(seen.first().copied(), Some((47, 1, below(47), NO_WATER)));
+        assert!(
+            seen.iter().any(|(y, _, _, _)| *y == 15),
+            "the descent stopped at the gap instead of skipping it"
+        );
+        assert_eq!(seen.last().copied(), Some((0, 32, below(0), NO_WATER)));
+    }
+
+    #[test]
+    fn writing_air_at_the_top_lowers_the_height_and_writing_a_block_raises_it() {
+        let mut column = ColumnBlocks::new(&[0, 1]);
+        column.fill_strip(0, 0, 0, 9, STONE);
+        column.fill_strip(0, 0, 12, 12, STONE);
+        let mut tops = [NO_TOP; 256];
+        tops[0] = 12;
+
+        set_block(&mut column, &mut tops, 0, 0, 12, 0, AIR);
+        assert_eq!(tops[0], 9);
+        set_block(&mut column, &mut tops, 0, 0, 5, 0, AIR);
+        assert_eq!(tops[0], 9, "carving below the top leaves the height alone");
+        set_block(&mut column, &mut tops, 0, 0, 20, 0, STONE);
+        assert_eq!(tops[0], 20);
+
+        for y in (0..=9).rev() {
+            set_block(&mut column, &mut tops, 0, 0, y, 0, AIR);
+        }
+        set_block(&mut column, &mut tops, 0, 0, 20, 0, AIR);
+        assert_eq!(tops[0], NO_TOP);
+    }
+}

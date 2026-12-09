@@ -6,7 +6,6 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-mod common;
 use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
@@ -27,7 +26,7 @@ use mcrs_minecraft_worldgen_generator::{
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use common::support::{
+use mcrs_minecraft_worldgen_generator_fixtures::support::{
     biome_id, biomes_of, corpus, corpus_biomes, material_router, test_registries,
 };
 

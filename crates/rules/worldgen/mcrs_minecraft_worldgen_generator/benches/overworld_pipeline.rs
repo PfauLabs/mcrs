@@ -6,7 +6,6 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-mod common;
 use mcrs_minecraft_biome::zoom::FiddleCache;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
@@ -37,7 +36,9 @@ use mcrs_minecraft_worldgen_generator::{
 use mcrs_minecraft_worldgen_surface::MaterialScratch;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
 
-use common::support::{biome_id, biomes_of, carvers_of, corpus, material_router, registries_over};
+use mcrs_minecraft_worldgen_generator_fixtures::support::{
+    biome_id, biomes_of, carvers_of, corpus, material_router, registries_over,
+};
 
 static CHECK: AtomicU64 = AtomicU64::new(0);
 static BIOME_CHECK: AtomicU64 = AtomicU64::new(0);

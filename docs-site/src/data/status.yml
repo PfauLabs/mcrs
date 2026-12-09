@@ -11,7 +11,7 @@
     ru: "Совпадение проверено на эталонных сидах и чанках, а не на любом сиде. Сущности из сгенерированных структур не сделаны."
   state: works
   issues: [170, 523, 173, 1009, 299]
-  evidence: "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/biome_parity.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs; examples/worldgen_preview/tests/it/main.rs; crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs; tools/fixtures.json"
+  evidence: "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/it/biome/biome_parity.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/world_tables.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/dimension_plan.rs; crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/generate_area.rs; examples/worldgen_preview/tests/it/main.rs; crates/vanilla/server/mcrs_minecraft_server/benches/worldgen_throughput.rs; tools/fixtures.json"
   verified: 2026-11-30
 
 - id: lighting

@@ -318,10 +318,7 @@ fn block_layout(entry: &BlockEntry) -> BlockLayout {
     }
 }
 
-pub(crate) fn world_states(
-    blocks: &BlockDefinitions,
-    registries: &Registries,
-) -> Compiled<WorldStates> {
+pub fn world_states(blocks: &BlockDefinitions, registries: &Registries) -> Compiled<WorldStates> {
     let providers = BTreeMap::new();
     let resolver = Resolver::without_tables(blocks, registries, 0, &[], &providers)?;
     Ok(resolver.world_states())
@@ -827,4 +824,55 @@ pub(crate) fn face_support(blocks: &BlockDefinitions) -> FaceSupport {
 
 pub(crate) fn empty_mask(blocks: &BlockDefinitions) -> FixedBitSet {
     FixedBitSet::with_capacity(blocks.state_count())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
+    #[test]
+    fn a_spring_places_its_fluid_state_as_the_fluid_blocks_level() {
+        use mcrs_minecraft_block_predicate::fluid_state::FluidState;
+
+        let registries = biome_registry(&["minecraft:plains"]);
+        let providers = std::collections::BTreeMap::new();
+        let resolver = Resolver::new(&blocks().0, &registries, 0, &[], &providers)
+            .expect("the corpus resolves");
+        let resolver = &resolver;
+        for (json, block, level) in [
+            (
+                r#"{"id":"minecraft:water","properties":{"level":"8","source":"true"}}"#,
+                "water",
+                "0",
+            ),
+            (
+                r#"{"id":"minecraft:water","properties":{"level":"3","source":"true"}}"#,
+                "water",
+                "0",
+            ),
+            (
+                r#"{"id":"minecraft:lava","properties":{"level":"3","source":"false"}}"#,
+                "lava",
+                "5",
+            ),
+            (
+                r#"{"id":"minecraft:water","properties":{"level":"8","source":"false"}}"#,
+                "water",
+                "8",
+            ),
+        ] {
+            let state: FluidState = serde_json::from_str(json).expect("a fluid state");
+            assert_eq!(
+                resolver.spring_state(&state),
+                Some(
+                    resolver
+                        .resolve(&block_state_of(block, &[("level", level)]))
+                        .expect("a corpus block state")
+                ),
+                "{json}"
+            );
+        }
+    }
 }

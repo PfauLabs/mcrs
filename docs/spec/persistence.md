@@ -1286,7 +1286,7 @@ holds in the list form is written in the compound form. The game reads both form
 
 Provenance: `source_suggested_black_box_confirmed` for the compound form of an empty inline list,
 which the pieces of `minecraft:abandoned_camp_forest` in
-`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures/structure_pieces.bin` show.
+`crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures/structure_pieces.bin` show.
 `source_suggested` for the read of the list form, for a list with entries and for the write of a
 piece that the server read. Kind: file format. Confidence: high.
 

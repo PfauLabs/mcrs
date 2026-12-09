@@ -15,14 +15,7 @@ use mcrs_voxel::LocalPos;
 use std::collections::BTreeMap;
 use std::io::Write;
 
-#[path = "../src/tests/support.rs"]
-#[expect(
-    dead_code,
-    reason = "the example compiles the shared test helpers whole and calls only the few it needs"
-)]
-mod support;
-
-use support::{build_settings_router, corpus};
+use mcrs_minecraft_worldgen_generator_fixtures::support::{build_settings_router, corpus};
 
 fn dump_section(blocks: &BlockPalette, ids: &mut Vec<u8>, legend: &mut BTreeMap<u32, String>) {
     for y in 0..16 {

@@ -6,7 +6,6 @@
     reason = "a benchmark has no caller to return an error to"
 )]
 
-mod common;
 use mcrs_minecraft_worldgen_aquifer::aquifer_cells::AquiferCells;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;
 use mcrs_minecraft_worldgen_generator::ColumnCaches;
@@ -30,7 +29,7 @@ use mcrs_minecraft_worldgen_generator::{
 };
 use mcrs_voxel::ColumnPos;
 
-use common::support::{build_settings_router, corpus};
+use mcrs_minecraft_worldgen_generator_fixtures::support::{build_settings_router, corpus};
 
 fn build_beta_biome_source() -> BiomeSource {
     let mut names: Vec<String> = (0..11)

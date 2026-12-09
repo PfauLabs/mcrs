@@ -621,3 +621,243 @@ fn fluid_state_is(property: &str, value: &str) -> StatePropertiesPredicate {
         ValueMatcher::Exact(value.to_owned()),
     )])
 }
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_resource::ResourceLocationBuf;
+    use mcrs_minecraft_worldgen_feature::proto::Feature;
+    use mcrs_minecraft_worldgen_fixtures::registry;
+    use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::block_state_of;
+    use mcrs_minecraft_worldgen_generator_fixtures::feature_programs::corpus_features;
+    use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::biome_registry;
+    use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
+    use std::collections::{BTreeMap, BTreeSet};
+    #[test]
+    fn a_survival_rule_reads_the_water_condition_its_block_names() {
+        use mcrs_minecraft_block_key::block_keys::Block;
+        use mcrs_voxel::BlockPos;
+
+        let registries = biome_registry(&["minecraft:plains"]);
+        let providers = std::collections::BTreeMap::new();
+        let resolver = crate::resolver::Resolver::new(&blocks().0, &registries, 0, &[], &providers)
+            .expect("the corpus resolves");
+        let resolver = &resolver;
+        let rules = crate::trees::survive_rules(
+            resolver,
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        )
+        .expect("the survival rules compile");
+        let water = |level: &str| {
+            resolver
+                .resolve(&block_state_of("water", &[("level", level)]))
+                .expect("a corpus block state")
+        };
+        let air = resolver
+            .resolve(&block_state_of("air", &[]))
+            .expect("a corpus block state");
+        let stone = resolver
+            .resolve(&block_state_of("stone", &[]))
+            .expect("a corpus block state");
+        let dirt = resolver
+            .resolve(&block_state_of("dirt", &[]))
+            .expect("a corpus block state");
+        let sand = resolver
+            .resolve(&block_state_of("sand", &[]))
+            .expect("a corpus block state");
+        for (block, below, at, above, survives) in [
+            (Block::LilyPad, water("0"), air, air, true),
+            (Block::LilyPad, water("1"), air, air, false),
+            (Block::SporeBlossom, air, air, stone, true),
+            (Block::SporeBlossom, air, water("1"), stone, false),
+            (Block::SmallDripleaf, dirt, water("0"), air, true),
+            (Block::SmallDripleaf, dirt, water("1"), air, false),
+            (Block::TallSeagrass, sand, water("8"), water("0"), true),
+            (Block::TallSeagrass, sand, water("5"), water("0"), false),
+        ] {
+            let rule = rules
+                .get(&block.id())
+                .expect("the block has a survival rule");
+            let origin = BlockPos::new(0, 64, 0);
+            let survived = rule.test(air, origin, |pos| match pos.y - origin.y {
+                -1 if pos.x == 0 && pos.z == 0 => below,
+                0 if pos.x == 0 && pos.z == 0 => at,
+                1 if pos.x == 0 && pos.z == 0 => above,
+                _ => air,
+            });
+            assert_eq!(
+                survived, survives,
+                "{block:?} over {below:?} in {at:?} under {above:?}"
+            );
+        }
+    }
+
+    fn id(name: &str) -> ResourceLocationBuf {
+        ResourceLocationBuf::read(name).unwrap()
+    }
+
+    #[test]
+    fn the_noise_state_providers_resolve_to_a_sampler() {
+        use mcrs_minecraft_block_predicate::provider::{
+            DirectBlockStateProvider, TypedBlockStateProvider,
+        };
+        use mcrs_minecraft_registries::Ref;
+        use mcrs_minecraft_worldgen_feature_place::tree::provider::StateProvider;
+
+        let features: BTreeMap<ResourceLocationBuf, Feature> = registry("feature");
+        let resolve = |name: &str| {
+            let Some(Feature::SimpleBlock { to_place, .. }) = features.get(&id(name)) else {
+                panic!("{name} is a simple_block");
+            };
+            to_place.clone()
+        };
+        for (name, matches) in [
+            ("minecraft:flower_flower_forest", 0),
+            ("minecraft:flower_plain", 1),
+            ("minecraft:flower_meadow", 2),
+        ] {
+            let proto = resolve(name);
+            let Ref::Id(provider) = &proto else {
+                panic!("{name} carries {proto:?}");
+            };
+            let shape = match corpus_features()
+                .block_state_providers
+                .get(provider.location())
+            {
+                Some(DirectBlockStateProvider::Typed(TypedBlockStateProvider::Noise {
+                    ..
+                })) => 0,
+                Some(DirectBlockStateProvider::Typed(
+                    TypedBlockStateProvider::NoiseThreshold { .. },
+                )) => 1,
+                Some(DirectBlockStateProvider::Typed(TypedBlockStateProvider::DualNoise {
+                    ..
+                })) => 2,
+                other => panic!("{name} names {}, which is {other:?}", provider.location()),
+            };
+            assert_eq!(shape, matches, "{name}");
+
+            let registries = biome_registry(&["minecraft:badlands"]);
+            let compiled = crate::trees::compile_provider(
+                &proto,
+                &crate::resolver::Resolver::new(
+                    &blocks().0,
+                    &registries,
+                    0,
+                    &[],
+                    &corpus_features().block_state_providers,
+                )
+                .expect("the corpus resolves"),
+                mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+            )
+            .unwrap_or_else(|error| panic!("{name}'s provider does not resolve: {error}"));
+            assert!(
+                matches!(
+                    compiled,
+                    StateProvider::Noise { .. }
+                        | StateProvider::NoiseThreshold { .. }
+                        | StateProvider::DualNoise { .. }
+                ),
+                "{name} compiled to {compiled:?}"
+            );
+        }
+    }
+
+    fn nested_simple_blocks(value: &serde_json::Value) -> Vec<&serde_json::Value> {
+        let mut out = Vec::new();
+        match value {
+            serde_json::Value::Object(map) => {
+                if map.get("type").and_then(|kind| kind.as_str()) == Some("minecraft:simple_block")
+                {
+                    out.push(value);
+                }
+                out.extend(map.values().flat_map(nested_simple_blocks));
+            }
+            serde_json::Value::Array(items) => {
+                out.extend(items.iter().flat_map(nested_simple_blocks))
+            }
+            _ => {}
+        }
+        out
+    }
+
+    fn simple_block_states(to_place: &serde_json::Value, out: &mut BTreeSet<String>) {
+        match to_place {
+            serde_json::Value::String(name) => {
+                if blocks().0.block(name).is_some() {
+                    out.insert(name.clone());
+                } else if let Ok(provider) = ResourceLocationBuf::read(name)
+                    && let Some(provider) =
+                        registry::<serde_json::Value>("block_state_provider").get(&provider)
+                {
+                    simple_block_states(provider, out);
+                }
+            }
+            serde_json::Value::Object(map) => match map.get("Name").or_else(|| map.get("id")) {
+                Some(serde_json::Value::String(name)) => {
+                    out.insert(name.clone());
+                }
+                _ => {
+                    for value in map.values() {
+                        simple_block_states(value, out);
+                    }
+                }
+            },
+            serde_json::Value::Array(items) => {
+                for item in items {
+                    simple_block_states(item, out);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    #[test]
+    fn every_simple_block_state_is_decided() {
+        use mcrs_minecraft_worldgen_feature_place::tree::survive::family_of;
+
+        let mut by_default = BTreeSet::new();
+        for (_, value) in registry::<serde_json::Value>("feature") {
+            let mut states = BTreeSet::new();
+            for simple_block in nested_simple_blocks(&value) {
+                simple_block_states(&simple_block["to_place"], &mut states);
+            }
+            for state in states {
+                let entry = blocks().0.block(&state);
+                let by_definition = entry.is_some_and(|block| {
+                    crate::trees::short_form(&blocks().0, block.default_state_id).is_some()
+                });
+                let every_state = entry.is_some_and(|block| {
+                    (0..block.state_count)
+                        .filter_map(|offset| block.state_at(offset))
+                        .all(|id| crate::trees::short_form(&blocks().0, id).is_some())
+                });
+                match (by_definition, family_of(&state)) {
+                    (true, Some(_)) if every_state => panic!("{state} is decided twice"),
+                    (false, None) => {
+                        by_default.insert(state);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        let overrides_nothing = [
+            "minecraft:basalt",
+            "minecraft:brain_coral_block",
+            "minecraft:bubble_coral_block",
+            "minecraft:fire_coral_block",
+            "minecraft:horn_coral_block",
+            "minecraft:melon",
+            "minecraft:potent_sulfur",
+            "minecraft:pumpkin",
+            "minecraft:sculk_catalyst",
+            "minecraft:sculk_shrieker",
+            "minecraft:tube_coral_block",
+            "minecraft:tuff",
+        ];
+        assert_eq!(
+            by_default,
+            overrides_nothing.map(str::to_owned).into(),
+            "a block outside every family survives anywhere, which only the blocks that override nothing do"
+        );
+    }
+}

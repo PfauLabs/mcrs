@@ -217,7 +217,6 @@ impl<W: WorldGenVolume, C: Fn(u16) -> bool> TreeSink<W> for TreeRun<'_, '_, '_, 
 }
 
 impl Nested {
-    #[cfg(any(test, feature = "test-support"))]
     fn places_something(&self) -> bool {
         self.generator
             .as_ref()
@@ -251,7 +250,6 @@ impl Nested {
 }
 
 impl Generator {
-    #[cfg(any(test, feature = "test-support"))]
     pub fn places_something(&self) -> bool {
         let any = |nested: &[Nested]| nested.iter().any(Nested::places_something);
         match self {
@@ -544,7 +542,7 @@ fn place_fossil<W: WorldGenVolume>(
     true
 }
 
-pub(crate) fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
+pub fn decoration_seed(world_seed: i64, origin_x: i32, origin_z: i32) -> i64 {
     let mut rng = WorldgenRandom::new(world_seed as u64);
     let a = rng.next_java_long() | 1;
     let b = rng.next_java_long() | 1;

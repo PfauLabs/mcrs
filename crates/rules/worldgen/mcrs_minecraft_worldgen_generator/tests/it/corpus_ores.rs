@@ -1,0 +1,200 @@
+use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_program;
+use mcrs_minecraft_worldgen_generator_fixtures::corpus_ores::ore_tables;
+use mcrs_voxel::BlockPos;
+
+use std::collections::BTreeMap;
+
+use std::sync::Arc;
+
+use mcrs_minecraft_chunk::VoxelId;
+
+use mcrs_minecraft_worldgen_feature::placer::{PlacerScratch, decorate};
+
+use mcrs_minecraft_worldgen_feature_place::ore_modern::{OreScratch, place_modern_ore};
+
+use mcrs_voxel::ColumnPos;
+
+use mcrs_minecraft_worldgen_generator::ColumnBlocks;
+
+use mcrs_minecraft_worldgen_generator::feature_program::FeatureProgram;
+
+use mcrs_minecraft_worldgen_generator::generator::{Generator, decoration_seed};
+
+use mcrs_minecraft_worldgen_generator::stages::{ColumnRegion, FillContext, dimension_y_sections};
+
+use mcrs_minecraft_worldgen_generator::staging::{FilledSnapshot, RegionSnapshots, region_column};
+
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::fill_context_with;
+use mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::flat_snapshot;
+use mcrs_minecraft_worldgen_generator_fixtures::support::blocks;
+use mcrs_minecraft_worldgen_generator_fixtures::support::build_settings_router;
+
+#[derive(Clone, Copy, Debug)]
+enum Terrain {
+    Overworld,
+    Nether,
+}
+
+impl Terrain {
+    fn settings(self) -> &'static str {
+        match self {
+            Terrain::Overworld => "overworld",
+            Terrain::Nether => "nether",
+        }
+    }
+
+    fn section(self, section_y: i32) -> Option<&'static str> {
+        match self {
+            Terrain::Overworld if section_y < 0 => Some("minecraft:deepslate"),
+            Terrain::Overworld if section_y < 12 => Some("minecraft:stone"),
+            Terrain::Nether if (0..8).contains(&section_y) => Some("minecraft:netherrack"),
+            _ => None,
+        }
+    }
+
+    fn top(self) -> i32 {
+        match self {
+            Terrain::Overworld => 192,
+            Terrain::Nether => 128,
+        }
+    }
+}
+
+fn state(name: &str) -> VoxelId {
+    VoxelId::from(blocks().0.default_state(name).unwrap().number())
+}
+
+fn snapshot(col: ColumnPos, y_sections: &Arc<[i32]>, terrain: Terrain) -> FilledSnapshot {
+    flat_snapshot(
+        col,
+        y_sections,
+        |section_y| terrain.section(section_y).map(state),
+        Some(terrain.top()),
+    )
+}
+
+fn veins_of(
+    program: &FeatureProgram,
+    named: &[String],
+    ctx: &FillContext,
+    y_sections: &Arc<[i32]>,
+    col: ColumnPos,
+    terrain: Terrain,
+) -> (BTreeMap<String, usize>, usize) {
+    let snapshots: RegionSnapshots = std::array::from_fn(|slot| {
+        Arc::new(snapshot(region_column(col, slot), y_sections, terrain))
+    });
+    let mut column = ColumnBlocks::from_sections(&snapshots[4].sections, y_sections);
+    let mut cubes = mcrs_minecraft_worldgen_generator::RingCubes::default();
+    let mut region = ColumnRegion::new(&snapshots, &mut column, ctx, &mut cubes);
+
+    let origin = BlockPos::new(
+        col.x * 16,
+        ctx.terrain
+            .as_deref()
+            .expect("a noise context")
+            .router
+            .noise
+            .min_y,
+        col.z * 16,
+    );
+    let seed = decoration_seed(
+        ctx.terrain
+            .as_deref()
+            .expect("a noise context")
+            .router
+            .world_seed as i64,
+        origin.x,
+        origin.z,
+    );
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut scratch = PlacerScratch::default();
+    let mut ore_scratch = OreScratch::default();
+    decorate(
+        &program.present(&[0]),
+        0..1,
+        |step, index| program.chain(step, index),
+        |biome, step, index| program.carries(biome, step, index),
+        &mut region,
+        &mut scratch,
+        origin,
+        seed,
+        |(_, index), region, rng, at| {
+            let Some(Generator::Ore(ore)) = program.generator_at(0, index) else {
+                return false;
+            };
+            let placed = place_modern_ore(ore, region, rng, at, &mut ore_scratch);
+            if placed {
+                *counts.entry(named[index].clone()).or_default() += 1;
+            }
+            placed
+        },
+    );
+
+    let written = region
+        .finish()
+        .iter()
+        .map(|(_, delta)| delta.writes.len())
+        .sum();
+    (counts, written)
+}
+
+const UNITS: [ColumnPos; 9] = [
+    ColumnPos::new(0, 0),
+    ColumnPos::new(1, 0),
+    ColumnPos::new(0, 1),
+    ColumnPos::new(-7, 13),
+    ColumnPos::new(13, -7),
+    ColumnPos::new(100, 100),
+    ColumnPos::new(-250, 371),
+    ColumnPos::new(1024, -1024),
+    ColumnPos::new(-3, -3),
+];
+
+#[test]
+fn the_corpus_ore_counts_stay_in_the_band_the_first_run_set() {
+    let (tables, named) = ore_tables();
+    let program = Arc::new(ore_program(&tables));
+    assert_eq!(
+        tables.features.steps[0].len(),
+        43,
+        "the corpus's placed ore features"
+    );
+
+    let mut report: Vec<String> = Vec::new();
+    for terrain in [Terrain::Overworld, Terrain::Nether] {
+        let noise = Arc::new(build_settings_router(terrain.settings(), 12345));
+        let y_sections = dimension_y_sections(&noise.router, -64, 24);
+        let ctx = fill_context_with(noise, Some(Arc::clone(&program)));
+
+        let mut bands: BTreeMap<String, (usize, usize)> = BTreeMap::new();
+        let mut blocks_band = (usize::MAX, 0usize);
+        for col in UNITS {
+            let (counts, written) = veins_of(&program, &named, &ctx, &y_sections, col, terrain);
+            for feature in &named {
+                let veins = counts.get(feature).copied().unwrap_or(0);
+                let band = bands.entry(feature.clone()).or_insert((usize::MAX, 0));
+                band.0 = band.0.min(veins);
+                band.1 = band.1.max(veins);
+            }
+            blocks_band.0 = blocks_band.0.min(written);
+            blocks_band.1 = blocks_band.1.max(written);
+        }
+        for (feature, (low, high)) in &bands {
+            report.push(format!("{terrain:?} {feature} {low}..={high}"));
+        }
+        report.push(format!(
+            "{terrain:?} blocks per column {}..={}",
+            blocks_band.0, blocks_band.1
+        ));
+    }
+
+    let recorded: Vec<&str> = RECORDED.trim().lines().map(str::trim).collect();
+    assert_eq!(
+        report, recorded,
+        "the ore counts left the band the first run set — a regression guard, \
+         not a parity claim: re-record only with the reason for the move"
+    );
+}
+
+const RECORDED: &str = include_str!("../fixtures/corpus_ore_bands.txt");

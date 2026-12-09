@@ -97,8 +97,8 @@ mod tests {
     fn order(source: &BiomeSource) -> Vec<String> {
         possible_biomes(
             source,
-            crate::tests::test_registries(),
-            crate::tests::parameter_lists(),
+            mcrs_minecraft_worldgen_generator_fixtures::support::test_registries(),
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_lists(),
         )
         .iter()
         .map(|id| id.as_str().to_owned())
@@ -107,7 +107,7 @@ mod tests {
 
     fn preset(name: &str) -> BiomeSource {
         BiomeSource::MultiNoise(MultiNoiseBiomeSource::Preset(
-            crate::tests::parameter_list_id(name),
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::parameter_list_id(name),
         ))
     }
 

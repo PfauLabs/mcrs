@@ -1,0 +1,46 @@
+mod beta {
+    mod beta_biome_grid;
+    mod beta_cave_capture;
+    mod beta_ore_distribution;
+    mod beta_surface;
+    mod beta_surface_capture;
+    mod counting_rng;
+}
+mod biome {
+    mod biome_parity;
+    mod end_columns;
+    mod ids;
+    mod multi_noise_biomes;
+}
+mod carving {
+    mod carving_pins;
+    mod carving_regions;
+    mod cell_fill;
+}
+mod feature {
+    mod footprint;
+    mod modern_features;
+    mod rungs;
+    mod trees;
+}
+mod structure {
+    mod structure_geometry;
+    mod structure_index;
+    mod structure_layouts;
+    mod structure_pieces;
+    mod structure_sites;
+    mod structures;
+    mod template_parity;
+    mod template_pins;
+}
+mod terrain {
+    mod base_height;
+    mod flat;
+    mod surface_parity;
+    mod surface_pins;
+}
+mod corpus_generators;
+mod corpus_ores;
+mod stages;
+mod support;
+mod surface;

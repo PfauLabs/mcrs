@@ -15,7 +15,7 @@
     "outputs": [
       {
         "pattern": "surface_s*_c*.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -25,7 +25,7 @@
     "outputs": [
       {
         "file": "biome_containers.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -65,7 +65,7 @@
     "outputs": [
       {
         "file": "templates.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -79,7 +79,7 @@
       },
       {
         "file": "structure_sites.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -89,7 +89,7 @@
     "outputs": [
       {
         "file": "structure_layouts.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -99,7 +99,7 @@
     "outputs": [
       {
         "file": "template_placement.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -129,7 +129,7 @@
     "outputs": [
       {
         "file": "structure_pieces.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },
@@ -139,7 +139,7 @@
     "outputs": [
       {
         "file": "structure_geometry.bin",
-        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/src/tests/fixtures"
+        "to": "crates/rules/worldgen/mcrs_minecraft_worldgen_generator/tests/fixtures"
       }
     ]
   },

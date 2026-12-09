@@ -110,7 +110,6 @@ fn footprint(column: ColumnPos) -> BoundingBox {
     }
 }
 
-#[cfg(any(test, feature = "test-support"))]
 struct GatedChunk {
     chunk: ColumnPos,
     order: usize,
@@ -300,7 +299,6 @@ impl StructureIndex {
         Start::new(&self.tables.frozen, structure, pieces)
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     fn gated_chunks(&self, min: ColumnPos, max: ColumnPos) -> Vec<GatedChunk> {
         let frozen = &self.tables.frozen;
         let mut gated = Vec::new();
@@ -424,7 +422,6 @@ impl StructureIndex {
         starts
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn starts_reaching(&self, column: ColumnPos) -> Vec<(ColumnPos, Start)> {
         self.starts_reaching_each(&[column])
             .into_iter()
@@ -432,7 +429,6 @@ impl StructureIndex {
             .unwrap_or_default()
     }
 
-    #[cfg(any(test, feature = "test-support"))]
     pub fn starts_reaching_each(&self, columns: &[ColumnPos]) -> Vec<Vec<(ColumnPos, Start)>> {
         let radius = MAX_STRUCTURE_DISTANCE;
         let corner = |pick: fn(i32, i32) -> i32| {
