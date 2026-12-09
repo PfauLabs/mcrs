@@ -231,12 +231,23 @@ the deferred targets, the sky, the world text and the terrain has a witness.
 | | `entity_visual_frame` | 6 | 4, `crates/rules/entity` |
 | `entity_render` (39) | `entity_library` | 13 | 7, `crates/render/entity` |
 | | `entity_view` | 11 | 7, `crates/render/entity` |
-| | `entity_render` | 17, then see "The GPU part" | 7, `crates/render/entity` |
-| `render` (53) | seven crates and the panorama, see "`render`" | not measured | 7, `crates/render/world` |
+| | `entity_gpu` | 15 | 7, `crates/render/entity` |
+| | `entity_render` | 4 | 7, `crates/render/entity` |
+| `render` (53) | `render_format` | 6 | 7, `crates/render/world` |
+| | `render_frame` | 14 | 7, `crates/render/world` |
+| | `render_layout` | 13 | 7, `crates/render/world` |
+| | `render_deferred` | 12 | 7, `crates/render/world` |
+| | `render_sprites` | 6 | 7, `crates/render/world` |
+| | `render_terrain` | 14 | 7, `crates/render/world` |
+| | `render` | 12 | 7, `crates/render/world` |
+| | `render_panorama` | 3 | 7, `crates/render/gui` |
+| | `render_fixtures` | 3 | none, `tools/fixtures`; not a part |
 
 The entries include `lib.rs`. `crates/render` goes from 4 to 6 directories.
 `crates/render/world` keeps `render`, `render_controller`, `render_probe` and gets six crates:
-9 crates. `crates/render/entity` ends with 6 or 7 crates. `crates/rules/entity` ends with 8.
+9 crates. `crates/render/entity` ends with 7 crates, and `crates/render/gui` with 9.
+`crates/rules/entity` ends with 8. `render_fixtures` holds the WESL resolver and the test device
+of the render tests; section "`render`" gives it.
 
 ### `mesh`
 
@@ -429,83 +440,266 @@ slots, the skins, the views, and the systems that write the input records.
 
 ### The GPU part of `entity_render`
 
-After the two cuts, `entity_render` holds 16 files, `lib.rs` and `shaders/`. Placement moves
-`HeightThreshold` into `render_world.rs`, its one user. The crate then has 17 entries. No
-production crate takes one half of these files without the other half.
+After the two cuts, `entity_render` holds 16 files, `lib.rs` and `shaders/`: 18 entries. No
+production crate takes one half of these files without the other half. The cut is step 3 of
+RFD 26, the layer test.
 
-The cause is in the data. The GPU kernel (`entity_gpu.rs` and five more files) uses plain
-`wgpu`, but it stores the figure targets, the figure view and the counts readback, which are
-Bevy types. It also takes six constants and two WGSL texts from `render`.
+**The criterion is correct.** The author read the files at commit `8b37db707`. No file of the
+render crates changed up to commit `3c895b1f8`, where the author made the trees.
 
-The design: step 3 of RFD 26 after two changes.
+- 12 files name no item of Bevy except one derive, one `log` macro and the glam types of
+  `bevy::prelude`: `entity_gpu`, `gpu_buffers`, `gpu_layouts`, `gpu_pipelines`, `impostor_atlas`,
+  `rig_view`, `draw_tables`, `draw_targets`, `frame_uniform`, `figure_gpu`, `figure_targets`,
+  `counts_readback`. `height_threshold` names no dependency.
+- No file of `tests/`, `benches/` and `examples/` names `bevy`. The tests, the bench and the
+  example `stress_field` make an `EntityGpu` from a `wgpu::Device`. Thus hosts without Bevy
+  exist in the repository today.
+- The first plan of step 14 took 9 files. It failed, because `entity_gpu.rs` names `figure_gpu`,
+  `figure_targets` and `counts_readback`, and because the trees of `render` and `entity_view`
+  hold `bevy_ecs`.
 
-1. The cut of `render` puts the constants and the WGSL texts in a crate without Bevy (see
-   `render_layout` below).
-2. `entity_gpu.rs` takes the figure targets and the readback buffer as plain `wgpu` values that
-   its caller passes. The Bevy components stay in the files of the plugin.
+**What the kernel takes.** The kernel names no item of `render`, `entity_view` and
+`entity_render`. Each input is a plain value or a type of a crate without Bevy.
 
-Then the crates are:
+| Input of today | The kernel takes | Its owner |
+|---|---|---|
+| `Terrain` in `encode_compute` and `encode_rigs` | `pyramid: Option<&wgpu::BindGroup>` | the caller passes the bind group of `Hiz` (see "`render`") |
+| `hiz_bindings::depth_pyramid` in `gpu_layouts.rs` | `depth_pyramid::PYRAMID` and `depth_pyramid::ENTRY`, a `wgpu::BindGroupLayoutEntry` | `render_format` |
+| `GBUFFER_ENCODE_WGSL`, `VISIBILITY_WGSL` | the same two constants | `render_format` |
+| `FrameView`, `SIDE_PLANES` | the same two items; `FrameView` is a plain struct with no derive of Bevy | `render_format` |
+| `SlotUpload`, a resource | `SlotRecords<'_>`, a struct of borrowed slices, and `RecordRange<T>` | `entity_library` |
+| `FigureFrame` | two values: `clip_from_figure: Mat4` and `lights: [Vec3; 2]` | `FigureFrame` stays in `entity_view` |
+| `EntityViews::WORLD`, `EntityViews::FIGURE` | the constants `VIEW_WORLD` and `VIEW_FIGURE` | `entity_library`, beside `CULL_VIEWS_SHIFT` |
+| `FigureTargets`, a resource | `FigureTargets`, the same struct without the derive | the kernel |
+| `bevy::log::warn` in the map callback | a failed stage; `take_counts` returns `Result<Option<EntityFrameCounts>, CountsReadFailed>` | the kernel |
+| `Mat4`, `Vec3` of `bevy::prelude` | the same types of `glam` | `glam` |
 
-- **`mcrs_minecraft_entity_gpu`**: `entity_gpu`, `gpu_buffers`, `gpu_layouts`, `gpu_pipelines`,
-  `impostor_atlas`, `rig_view`, `draw_tables`, `draw_targets`, `frame_uniform`, and `shaders/`.
-  11 entries. Its stand-alone tree holds `wgpu` and no `bevy_ecs`.
-- **`mcrs_minecraft_entity_render`**: `counts_readback`, `figure_draw`, `figure_gpu`,
-  `figure_targets`, `render_world`, `plugin`. 7 entries.
+The Bevy side fills each input.
 
-The witness is the layer rule of step 3: a host that draws with `wgpu` and without Bevy takes the
-kernel. This part is a design and not a measurement. Open question 2 asks for the ruling.
+- `SlotUpload` stays a resource of `entity_view`. It gets the method `records`, which lends a
+  `SlotRecords`. `entity_view` builds each constant of `EntityViews` from `VIEW_WORLD` and
+  `VIEW_FIGURE`.
+- `render_world.rs` reads the resources `Hiz`, `PyramidLevels`, `Lightmap` and `WorldFrameView`.
+  It passes the bind group, the level count, the lightmap view and the frame view to the kernel.
+- `entity_render` gets the resource `FigureSurface(pub FigureTargets)` in `render_world.rs`.
+  `gui_render` inserts it. Thus `gui_render` gets a direct dependency on `entity_gpu`.
+- `render_world.rs` writes the log line for `CountsReadFailed`.
+
+**The crates.**
+
+- **`mcrs_minecraft_entity_gpu`**: the 12 files above, `height_threshold`, `lib.rs` and
+  `shaders/`. 15 entries. The example `stress_field` and `render_world.rs` call
+  `HeightThreshold`, so it does not move into one of them. The directories `tests/`, `benches/`
+  and `examples/` move with the kernel, because each file there reads the kernel.
+- **`mcrs_minecraft_entity_render`**: `figure_draw`, `plugin`, `render_world`, `lib.rs`. 4
+  entries.
+
+The dependencies of the kernel are `wgpu`, `bytemuck`, `glam`, `core`, `mesh_format`,
+`entity_library`, `entity_model`, `molang_gpu` and `render_format`. The stand-alone tree of each
+of the five workspace crates of today holds no crate of Bevy and no `wgpu`. A scratch crate with
+these dependencies has a stand-alone tree of 153 crates, with `wgpu` and with no crate of Bevy.
+The tree of `entity_library` has 124 crates there, with no crate of Bevy and no `wgpu`.
+
+The witness is the layer rule of step 3, and the profile row "Kernel caller" keeps it true. The
+dev-dependencies of the kernel hold `entity_view`, for `SlotArena` in the tests, and
+`entity_visual`, for one constant. A dev-dependency does not count (determination 8 of RFD 14),
+and it makes no cycle, because `entity_view` does not depend on the kernel.
 
 ### `render`
 
-No cut of `render` has a witness today. The cause is the resource `Terrain`: it is the one door
-to the render path, the view bind group, the sprites and the depth pyramid. Each other pass and
-each other crate reads one of these four values through it. Thus each user pays for the arenas,
-the cull pass and the draw list of the terrain.
+No cut of `render` has a witness today. The author read three causes in the files at commit
+`8b37db707`.
 
-The design has two stages. Stage A is a `refactor` change inside the crate. Stage B is the cut.
+1. **`Terrain` is one door to five values.** Each other pass and each other crate reads the
+   render path, the sprites, the lightmap, the depth pyramid or the draw arguments through it.
+   Thus each user pays for the arenas, the cull pass and the draw list of the terrain.
+2. **`ExtractedSky` is one door to three light colours.** The lightmap and `light_render` read
+   only `ambient`, `sky_light` and `block_light` of its record. Thus both pay for the sky pass.
+3. **One generator writes 24 files.** `shader_layout_emit.rs` is a test. It writes
+   `shared_types.rs`, the 8 files `*_bindings.rs` and 15 files of `shaders/include/`. A move of
+   one of these files to another crate is undone by the generator. The 8 files of bindings name
+   `Words`, `RenderPath` and types of `bevy::render`, so they cannot go to a crate without Bevy.
 
-**Stage A: one resource for one truth.**
+The script of section "The commands" gave each file to a part and each split item to a part.
+It found 9 edges that go up: `terrain` to `ExtractedSky` and to `Shaders`, `show` to `Terrain`,
+`sprites` to `create_lightmap`, `sprites` and `texture` to `Budget`, the struct `Frame` to
+`PARAMS_STRIDE` and to `CAMERA_SIZE`, and `frame_view` to `CameraOrigin`. Stage A removes the
+first six and the last. The struct `Frame` goes to `binds.rs`, the one file that takes it.
 
-1. `Terrain` keeps the arenas, the draw list, the cull state and the terrain bind groups.
-2. A new resource holds the render path, the camera uniform and the view bind group with its
-   layout. `frame.rs` and `frame_view.rs` own it.
-3. A new resource holds the depth pyramid. `hiz.rs` owns it.
-4. `Sprites` becomes a resource of its own.
-5. `pipeline.rs` and `pass.rs` split by pass. The pipelines and the draw systems of the lighting,
-   the transparency, the depth display and the present pass go to files of those passes.
-6. The items of `lib.rs` go to files: the settings, `WorldPass`, `Budget`, `LightTint`, and the
-   plugin. The list of embedded shaders splits by the pass that owns each shader.
-7. Each of the four users reads the new resources. `Terrain` loses the six methods that only
-   pass these values on.
+**Stage A: one resource for one truth.** Stage A is step 8, a `refactor` change inside the
+crate.
 
-Stage A adds files to a crate that has a finding. It is an order of work: stage B follows it in
-the same migration, and the line of the baseline does not change between them.
+1. `Sprites` becomes a resource. It holds the atlases, the tint map, the sprite table and the
+   animations. `Sprites::new` and `create_tints` take the tint size, not `Budget`.
+2. `Lightmap` is a new resource in `lightmap.rs`. It holds the texture, the view and the
+   sampler. The file gets the lightmap functions of `texture.rs` and the system `write_lightmap`.
+3. `WorldLight` is a new resource in `world_light.rs`: the three light colours. One system of
+   `sky.rs` writes it from `ExtractedSky` with `set_if_neq`. The lightmap and `light_render`
+   read it. It is a materialized projection with one writer; the reason is the crate boundary.
+4. `Hiz` becomes a resource and leaves `Cull`. One system of `hiz.rs` makes it on the full
+   path, and one system fits it to the view depth in `WorldPass::Upload`. The cull pass and the
+   depth display read it. `DepthSource::Pyramid` takes `&Hiz`.
+5. `PyramidLevels(u32)` is a new resource in `pyramid_levels.rs`: the count of levels that a
+   pass can test against in this frame, or 0. One system of `terrain.rs` writes it from
+   `Terrain::second_pass`. `entity_render` reads it in place of `depth_pyramid_levels`. The
+   system runs in the pass schedule, after `WorldPass::Upload` and before `WorldPass::Cull`.
+   There `Terrain` has the state that each reader of today sees.
+6. The handles of `shaders.rs` leave `Terrain` and go to `pipeline.rs`, the one file that reads
+   them. `shaders.rs` ends.
+7. `FrameView::new` takes the camera section and the camera offset as two values. It makes the
+   five side planes with `glam`, in the order and with the normal length of today.
+8. `DeferredFrame::gbuffer_pass` goes from `pass.rs` to `gbuffer.rs`.
+9. `Terrain` loses `path`, the field `sprites`, `bind_depth_pyramid`,
+   `bind_depth_pyramid_render` and `depth_pyramid_levels`. Each user reads `Res<RenderPath>` and
+   the new resources. `Terrain` keeps the four accessors of its layouts and bind groups, which
+   the lighting pass reads, and `draw_args`, which `render_probe` reads.
 
-**Stage B: the parts.** The file lists are the lists that the script ran with today. Stage A
-changes them, so the pull request of each part measures its own list.
+Stage A adds 3 files and ends 1: 53 entries, then 55. It is an order of work: the cuts follow
+it in the same migration, and the line of the baseline does not change before the last cut.
 
-| Crate | Holds | Files of today | Expected witness |
+**Stage B: the parts.** Each part is a crate with its own plugin. A cut step moves the files of
+its part and splits `lib.rs`, `frame.rs` and `pass.rs` only for the items of that part.
+
+| Crate | Holds | Files | Entries |
 |---|---|---|---|
-| `render_layout` | the GPU record types, their WGSL texts, the layout model | `shared_types`, `shared_wgsl`, `shader_layout`, `shader_layout_emit` | step 3: no Bevy in the tree; `entity_gpu` takes it |
-| `render_frame` | the render path, the frame resource, the pass order, the settings, the attachments, the timestamps | `render_path`, `words`, `timestamps`, `descriptor`, `attachment`, `color_attachment`, `world_image`, `frame`, `frame_view`, `improved_transparency`, `stats`, `world_fog` | `light_render` builds with it and without each crate below except `render_sky` |
-| `render_sprites` | the sprite atlas, its animation and its upload | `sprites`, `sprite_animations`, `texture`, `staging` | `gui_render` builds with it and without `render` |
-| `render_deferred` | the G-buffer, the transparency targets, the depth pyramid, the lighting and present passes | `gbuffer`, `gbuffer_bindings`, `transparency_targets`, `transparency_bindings`, `present`, `reconstruct`, `fit_deferred_frame`, `hiz`, `hiz_bindings`, `show`, `show_bindings`, `views` | `entity_render` builds with it and without `render` |
-| `render_sky` | the sky pass | `sky`, `sky_bindings` | `light_render` builds with it and without `render_deferred`, if stage A removes the edge to `CLOUD_IMAGE_FORMAT` |
-| `render_world_text` | the world text and the name tags | `world_text`, `world_text_bindings`, `name_tag` | `entity_render` builds without it |
-| `render` | the terrain pass | `arenas`, `binds`, `cull`, `cull_bindings`, `draws`, `layer`, `model_depth_bias`, `pass`, `pipeline`, `shaders`, `terrain`, `terrain_bindings`, `upload`, and `shaders/` | `render_probe` is its user |
-| the panorama | the panorama pass | `panorama` | open question 3 |
+| `render_format` | what a pass without Bevy shares with the world frame | `frame_view` (the plain struct), `shared_wgsl`, `depth_pyramid`, `world_targets` (`GBUFFER_FORMATS`, `WORLD_IMAGE_FORMAT`, `CLOUD_IMAGE_FORMAT`, `DEPTH_COMPARE`), `shaders/` (2 texts) | 6 |
+| `render_frame` | the facts of one frame that two or more crates read | `render_path`, `timestamps`, `descriptor`, `camera_origin`, `world_frame_view`, `uniform`, `world_pass`, `light_tint`, `brightness`, `world_light`, `terrain_shade`, `render_frame_plugin`, `shaders/` (`finish.wesl`) | 14 |
+| `render_layout` | the generated records and bindings, the word array, the shader library | `shared_types`, the 8 files `*_bindings`, `words`, `render_layout_plugin`, `shaders/` (`include/`) | 13 |
+| `render_deferred` | the targets of the deferred frame, the depth pyramid, the lightmap | `gbuffer`, `transparency_targets`, `attachment`, `color_attachment`, `hiz`, `pyramid_levels`, `show`, `lightmap`, `reconstruct`, `render_deferred_plugin`, `shaders/` (`hiz.wesl`, `show.wesl`) | 12 |
+| `render_sprites` | the sprite atlases, the tint map, the animations | `sprites`, `sprite_animations`, `texture`, `sprite_upload`, `render_sprites_plugin` | 6 |
+| `render_panorama` | the panorama pass | `panorama`, `shaders/` | 3 |
+| `render_terrain` | the terrain store: the arenas, the uploads, the cull pass, the draw list | `arenas`, `binds`, `cull`, `draws`, `layer`, `terrain`, `upload`, `stats`, `budget`, `draw_mask`, `staging`, `terrain_store_plugin`, `shaders/` (`cull.wesl`) | 14 |
+| `render` | the passes that draw the terrain: G-buffer, lighting, forward, present, sky, world text | `pipeline`, `pass`, `present`, `fit_deferred_frame`, `views`, `sky`, `world_text`, `name_tag`, `improved_transparency`, `terrain_plugin`, `shaders/` | 12 |
 
-Three facts need a check in stage B.
+The entries include `lib.rs`. `render_panorama` is in `crates/render/gui`; each other crate is
+in `crates/render/world`.
 
-- `shader_layout.rs` and `shader_layout_emit.rs` are test modules today. In `render_layout`,
-  the layout model is the source of the layout texts, so `shader_layout.rs` is production code
-  there. `shader_layout_emit.rs` names `RenderPath` and `Words`. If these two types cannot move
-  to a crate without Bevy, the emit file stays a test module of `render_frame`.
-- `render_frame` has 12 files of today, `lib.rs`, and the files that stage A adds. It can pass
-  15. Then the attachments and the timestamps are a candidate part, with `light_render` as the
-  witness to check.
-- A pair with no witness after stage A merges into one crate, if the count allows it. If the
-  count does not allow it, the pair goes back to this RFD.
+The placement of the items that leave a split file:
+
+- `lib.rs`: `WorldPass`, `LightTint` and `Brightness` go to files of `render_frame`.
+  `DEPTH_COMPARE` goes to `world_targets.rs`. `SpriteUpload`, `AtlasUpdate`, `Animation` and
+  `STILL` go to `sprite_upload.rs`. `Budget`, the four `*_BYTES` constants and `TerrainBudget`
+  go to `budget.rs`. `DrawMask` goes to `draw_mask.rs`. `Occlusion`, `QuadCull` and
+  `RenderDistance` go to `terrain.rs`, the one file that takes them. `PinnedTick` goes to
+  `sprite_animations.rs`. `TerrainPlugin` and the test of `WorldPass` go to their files.
+- `frame.rs` ends: `CameraOrigin` and `clip_from_relative` go to `camera_origin.rs`,
+  `TerrainShade` to `terrain_shade.rs`, `uniform` to `uniform.rs`, `Frame` to `binds.rs`.
+- `frame_view.rs`: the resource of `render_frame` is `WorldFrameView(pub FrameView)`. Its file
+  holds the system `write_frame_view` and the set that `world_text` and `name_tag` order after.
+- `pass.rs`: `upload_frame` goes to `upload.rs`; `cull_frame` and `build_occlusion` go to
+  `cull.rs`; `draw_layer_group` goes to `terrain.rs`, because it reads four private fields of
+  `Terrain`. The draw systems of the passes stay in `pass.rs`.
+- `pipeline.rs`: `world_shader_defs` goes to `words.rs`. The file is not split more.
+- `layer.rs`: `blend` goes to `pipeline.rs`, its one caller. `model_depth_bias.rs` ends:
+  the constant goes to `cull.rs` and the function to `pipeline.rs`.
+- `world_image.rs` ends: the function goes to `gbuffer.rs`, its one caller. `world_fog.rs` ends:
+  `WorldFog` goes to `terrain.rs`. `stats.rs` moves whole; `FrameCounts` stays in it.
+
+**The plugins.** Each crate adds its own systems, resources and shaders in its own plugin.
+`render_frame_plugin` inserts `RenderPath`, configures the order of `WorldPass`, and registers
+the extract of `CameraOrigin`, `TerrainShade` and `Brightness`. It also embeds `finish.wesl`,
+and it registers the two texts of `render_format` with `Shader::from_wesl`, under the module
+path of that crate. `render_layout_plugin` embeds the shader library. `TerrainPlugin` adds each
+lower plugin that is not added, with the budget and the tint size as plugin fields. Thus the
+client adds `TerrainPlugin`, `SkyRenderPlugin` and `PanoramaPlugin`, as today. `PanoramaPlugin`
+adds `render_frame_plugin`, because the panorama can run without the terrain.
+
+**The order between crates.** Each order edge that crosses a crate has a named set. The set is
+in the lower crate of the edge.
+
+| Writer | Reader that runs after it | The set and its crate |
+|---|---|---|
+| the system of `sky.rs` that writes `WorldLight` (`render`) | `write_lightmap` (`render_deferred`), the volume write of `light_render` | a set in `world_light.rs` of `render_frame`; the writer is in it |
+| `write_frame_view` (`render_frame`) | `write_camera` (`render_terrain`), the prepare systems of `world_text` and `name_tag` (`render`) | a set in `world_frame_view.rs` of `render_frame` |
+| `fit_deferred_frame` (`render`) | `write_lighting_uniform` (`render_deferred`) | a set in `reconstruct.rs` of `render_deferred`; the reader is in it |
+| the system that fits `Hiz`, the system that writes `PyramidLevels` | the cull pass, the passes of `entity_render` | `WorldPass` of `render_frame`, as today |
+
+**The items that become public.** A cut makes an item of one crate a name of two crates. Each
+item below is `pub` after its step, and each has a reader in a production crate above.
+
+| Crate | Items | Reader |
+|---|---|---|
+| `render_layout` | the methods of `Words` that are `pub(super)` today, `HEADROOM`, `Staged`, `TexelStaging`; the records `AnimationFrame`, `Reconstruction`, `TextFrame` and their size constants; `DrawArgRow::byte_len` | `render_sprites`, `render_deferred`, `render_terrain`, `render` |
+| `render_frame` | `RenderPath::shader_def`, `descriptor` | each crate that makes a pipeline |
+| `render_deferred` | `attachment`, `depth_view`, `color_attachment`, `loaded`, `nearest_sampler`; the fields, `new`, `fit` and `gbuffer_pass` of `DeferredFrame`; `TransparencyTargets`, `Hiz`, `Lightmap` | `render`, `render_terrain`, `entity_render` |
+| `render_sprites` | the fields, `new` and `update` of `Sprites`; `stage_tint_square` | `render_terrain`, `render`, `gui_render` |
+| `render_terrain` | `MODEL_DEPTH_BIAS`; the accessors of `Terrain` | `render` |
+
+`terrain_descriptor` takes the layouts through the accessors of `Terrain`. Thus `Bindings`
+stays private. No item becomes public only for a test.
+
+**The generator.** The generator and each file that it writes stay in one crate.
+
+- `shader_layout.rs` and `shader_layout_emit.rs` are test modules. They leave `src/` and go to
+  `tests/it/` of `render_layout` (step 1 of RFD 26). The records `AnimationFrame`,
+  `Reconstruction` and `TextFrame` become public, because `render_sprites`, `render_deferred`
+  and `render` read them.
+- The generator writes the path of `RenderPath` in `render_frame`, and the layout of the depth
+  pyramid from `depth_pyramid::ENTRY` of `render_format`. One test compares that entry with the
+  row of the layout table that makes the WGSL text.
+- The 8 files of bindings do not go to the crates of their passes. Such a move needs a second
+  generator in each crate, and no production crate takes one file of bindings without
+  `render_layout`.
+- A shader file changes its import path when it changes its crate. The paths of the form
+  `mcrs_minecraft_render::shaders::include::` are in 92 lines of `render`, 2 lines of
+  `gui_render` and 2 lines of `light_render`. The two resolvers of the tests get each package.
+
+**The tests.** Each test goes to the crate of the items that it reads. No test of a lower crate
+compiles an entry shader of an upper crate.
+
+| Test of today | Goes to |
+|---|---|
+| `gpu.rs`: the fog value, the improved transparency, the cloud image | `render_layout`; the three kernels take only the text of `include/fog.wesl` |
+| `gpu.rs`: the section cull | `render_terrain` |
+| `gpu.rs`: the blended draw and the present pass | `render` |
+| `gpu.rs`: the panorama | `render_panorama` |
+| `terrain_pipeline.rs`, `terrain_seams.rs` | `render` |
+| `world_shaders.rs`, by row of each table | the panorama rows to `render_panorama`, the cull rows to `render_terrain`, the pyramid rows to `render_deferred`, each other row stays in `render` |
+| the unit tests of `texture.rs` for the lightmap | `lightmap.rs` of `render_deferred` |
+| the unit tests of `frame.rs` | `camera_origin.rs` of `render_frame` |
+| the layout tests of `shader_layout.rs` and the bless test | `tests/it/` of `render_layout` |
+
+Five crates then need the WESL resolver and the test device of `world_shaders.rs` and `gpu.rs`.
+Step 9 moves the two to the new crate `mcrs_minecraft_render_fixtures` in `tools/fixtures/`
+(determination 19 of RFD 14). The crate depends on no render crate: a test gives it the name
+and the directory of each shader package. Thus no dev-dependency makes a cycle.
+
+**The witnesses.** The author made the 8 crates as scratch crates with these dependency lists
+and gave each user its new list. `cargo tree` then gave the stand-alone tree of each crate. The
+trees prove the paths for the declared edges; the script and a reading of the split files gave
+the edges.
+
+| Witness | Its tree holds | Its tree does not hold |
+|---|---|---|
+| the layer rule; `entity_gpu` after step 14 | `render_format` (48 crates, `wgpu`, no crate of Bevy) | each other part (7 pairs) |
+| `light_render` | `render_format`, `render_frame`, `render_layout` | `render_deferred`, `render_sprites`, `render_panorama`, `render_terrain`, `render` (10 pairs: 5 for `render_frame`, 5 for `render_layout`) |
+| `entity_render` | the three above, `render_deferred` | `render_sprites`, `render_panorama`, `render_terrain`, `render` (4 pairs of `render_deferred`) |
+| `render_probe` | the four above, `render_sprites`, `render_terrain` | `render_panorama`, `render` (4 pairs) |
+| `gui_render` | the crates of `entity_render`, `render_sprites`, `render_panorama` | `render_terrain`, `render` (2 pairs that no row above has: `render_sprites` and `render_terrain`, `render_panorama` and `render`) |
+| `render_panorama` | `render_format`, `render_frame` | `render_layout` (1 pair) |
+
+`light_render` holds `render_layout`, because `volume.wesl` imports two files of the shader
+library, and the library is embedded by the plugin of `render_layout`.
+
+The table covers the 28 pairs: 7, 10, 4, 4, 2 and 1. 27 pairs have a witness outside the cut.
+The pair `render_frame` and `render_layout` has only `render_panorama`, a part of this cut.
+`panorama.rs` names `WorldPass`, `descriptor` and `uniform_buffer` of `render_frame`, and no
+record, no binding and no word of `render_layout`. Its shader imports only `finish.wesl`. Open
+question 6 asks for the ruling.
+
+**The differences from RFD 26.** The row of `render` in RFD 26 is a plan without a measurement.
+This cut differs in four points.
+
+- No sky part and no world text part. Only `client` names them, so neither has a witness.
+- The shader layout is not a part of step 3. Its two files are test modules, and the files that
+  they write name Bevy types. They are the tests of `render_layout`.
+- The panorama is a crate, not a file of `gui_render`. `gui_render` has 16 entries.
+- The terrain store leaves `render`. `render_probe` and `gui_render` are the witnesses.
+
+**The parts that have no cut.** `sky.rs`, `world_text.rs` and `name_tag.rs` stay in `render`.
+Only `client` names them, and `pass.rs` draws the sky inside the G-buffer system. No production
+crate takes one of them without the passes. A cut waits for a crate of the client that takes
+the sky or the world text alone; the count does not need it.
 
 ### The profile rows
 
@@ -515,11 +709,13 @@ Each row goes to `crates/profiles.json` in the pull request that makes its root 
 |---|---|---|---|
 | Kernel caller | `entity_library` | `bevy*`, `wgpu`, `tokio` | the witness of step 3 |
 | Bot | `entity_view` | `wgpu`, `bevy_render`, `bevy_window`, `winit` | keeps the witness `gui_figure` true |
+| Kernel caller | `render_format` | `bevy*`, `tokio` | the witness of step 3 for step 9 |
+| Kernel caller | `entity_gpu` | `bevy*`, `tokio` | the witness of step 3 for step 14 |
 | Kernel caller | `mesh` | `bevy*`, `wgpu`, `tokio` | keeps the fact of today true |
 | Model and structure viewer | `block_model` | `mcrs_minecraft_network`, `tokio`, `wgpu` | keeps the fact of today true; `wgpu` needs open question 1 |
 
-No cut of this RFD passes only by a profile, except `entity_library`. The rows of `mesh` and
-`block_model` are guards.
+No cut of this RFD passes only by a profile, except `entity_library`, `render_format` and
+`entity_gpu`. The rows of `mesh` and `block_model` are guards.
 
 ### The texts that change
 
@@ -527,7 +723,8 @@ No cut of this RFD passes only by a profile, except `entity_library`. The rows o
 - `.deslop-please.allow`: one line ends in each step that closes a crate.
 - `docs/crates.md`: the new crates replace the six lines.
 - `.agents/rules/rendering.md`: the `paths` header. `AGENTS.md`: the table of rules.
-- `docs/player-render.md` and `docs/entity-render.md`: the crate map of the entity renderer.
+- `docs/player-render.md`, `docs/entity-render.md` and `docs/entity-render-budget.md`: the crate
+  map of the entity renderer.
 - The eight pages of `docs-site` of section "Other facts".
 
 ## Migration
@@ -548,18 +745,36 @@ The order is from the crate with the most crates above it. Steps 1 to 4 are hubs
 | 5 | `model`, new `resource_set`; new directory `crates/render/model` | 11 files; the feature `test-support`; `use` lines of 9 crates | `model` 26, 15; `resource_set` 12 | `entity_render` holds `resource_set` and not `model` | 1, 2, 3, 6, 7 |
 | 6 | `model`, new `item_model` | 9 files; `use` lines of 6 crates | `model` 15, 6; `item_model` 10 | `item_icon` holds `item_model` and not `model` | 5, 7 |
 | 7 | `model` becomes `block_model` | the crate moves and gets its name; `use` lines of `client`; the profile row | 6 | the profile check | 5, 6 |
-| 8 | `render` | stage A | 53, more | none; the tests of `render`, `entity_render`, `gui_render`, `light_render`, `render_probe` | 1, 9, 10, 11 |
-| 9 | `render`, new `render_layout`, `render_frame` | the files of the table, measured again | measured in the step | `light_render` holds `render_frame` and not `render` | 8, 10, 11 |
-| 10 | `render`, new `render_sprites`, `render_deferred` | the same | the same | `gui_render`, `entity_render` do not hold `render` | 8, 9, 11, 14 |
-| 11 | `render`, new `render_sky`, `render_world_text`, the panorama | the same; `render` ends at 15 or less | the same | `entity_render` holds neither | 8, 9, 10 |
+| 8 | `render`; `use` lines of `entity_render`, `gui_render`, `light_render`, `client` | stage A: the 9 changes of section "`render`" | `render` 53, 55 | none; the tests of the five crates; `Terrain` has no field `sprites` and no method that names the pyramid | 9, 10, 11, 14, 15 |
+| 9 | `render`, new `render_format`, `render_frame`, `render_fixtures` in `tools/fixtures`; `use` lines of the 6 users | the resolver and the test device of `tests/it/` go to `render_fixtures`; 7 files leave, and `frame.rs` and `frame_view.rs` split; 3 items of `lib.rs`; 4 constants to `world_targets.rs`; `finish.wesl` and the 2 texts change their import path; the generator writes the two new paths; the profile row of `render_format` | `render` 55, 48; `render_format` 6; `render_frame` 14 | the tree of `render_format` holds no crate of Bevy; the pair `render_frame` and `render` gets its witness, `light_render`, in step 10 | 8, 10, 11, 14, 15 |
+| 10 | `render`, new `render_layout`; the shader imports of `gui_render` and `light_render` | 10 files of `src/` and `shaders/include/`; the 2 generator files go to `tests/it/`; `world_shader_defs` to `words.rs`; the import paths of 96 shader lines | `render` 48, 36; `render_layout` 13 | `light_render` holds `render_layout` and not `render`; the pair with `render_frame` gets its witness, `render_panorama`, in step 11 | 8, 9, 11, 15 |
+| 11 | `render`, new `render_deferred`, `render_sprites`, `render_panorama`; `use` lines of `entity_render`, `gui_render`, `client`, `client_gui` | 10, 3 and 1 files; `world_image.rs` ends; 4 items of `lib.rs` to `sprite_upload.rs`, `PinnedTick` to `sprite_animations.rs` | `render` 36, 22; `render_deferred` 12; `render_sprites` 6; `render_panorama` 3 | `entity_render` holds `render_deferred` and not `render`, `render_sprites`, `render_panorama`; `gui_render` holds `render_sprites`, `render_panorama` and not `render`; `render_sprites` does not hold `render_deferred` | 8, 9, 10, 14, 15 |
 | 12 | `entity_render`, new `entity_library` | 12 files and `build.rs`; the profile row | `entity_render` 39, 27; `entity_library` 13 | the profile check | 3, 4, 13 |
 | 13 | `entity_render`, new `entity_view` | 9 files and `EntitySlotSystems`; the new plugin in `entity_view_plugin.rs`; `EntityPasses` and `entity_passes` to that file; `use` lines of `gui_figure`, `client`; the profile row | `entity_render` 27, 18; `entity_view` 11 | `gui_figure` holds `entity_view` and not `entity_render`, `render` or `wgpu` | 4, 12, 14 |
-| 14 | `entity_render`, new `entity_gpu` | placement of `HeightThreshold`; the two changes of section "The GPU part"; 9 files and `shaders/` | `entity_render` 18, 7; `entity_gpu` 11 | the stand-alone tree of `entity_gpu` holds no `bevy_ecs` | 10, 13 |
+| 14 | `entity_render`, new `entity_gpu`; `entity_library`, `entity_view`, `gui_render` | 13 files, `shaders/`, `tests/`, `benches/`, `examples/`; the inputs of section "The GPU part"; `SlotRecords`, `RecordRange` and 2 view constants to `entity_library`; `FigureSurface`; the profile row | `entity_render` 18, 4; `entity_gpu` 15 | the tree of `entity_gpu` holds no crate of Bevy; the profile rows of `entity_gpu` and `entity_view` | 8, 9, 11, 13 |
+| 15 | `render`, new `render_terrain`; `use` lines of `render_probe`, `client` | 11 files; `model_depth_bias.rs` and `world_fog.rs` end; 3 systems and `draw_layer_group` of `pass.rs`; 12 items of `lib.rs`; `TerrainPlugin` to `terrain_plugin.rs`; the line of the baseline ends | `render` 22, 12; `render_terrain` 14 | `render_probe` holds `render_terrain` and not `render`; `gui_render` holds neither | 8, 9, 10, 11 |
 
 Steps 3 and 4 touch no file of steps 1 and 2 except the three shared texts. Steps 12 and 13 can
-run before step 8. Step 14 waits for step 9, because it needs `render_layout`. A pull request
-that changes `render`, `mesh`, `block_model` or a crate `*client*` needs a run of the skill
-`run-client` before it merges.
+run before step 8. A pull request that changes `render`, `mesh`, `block_model` or a crate
+`*client*` needs a run of the skill `run-client` before it merges.
+
+The order of the last steps is 8, 9, 10, 11, 14, 15. Each lower part is a hub of the parts
+above it, so each step runs alone.
+
+- Step 9 has no witness of its own for the pair `render_frame` and `render`. `volume.wesl` of
+  `light_render` imports the shader library, and the library is in `render` until step 10. Thus
+  steps 9, 10 and 11 merge one after the other.
+
+- Step 14 waits for steps 8 and 9. It needs `render_format`, and it needs the resources `Hiz`,
+  `PyramidLevels` and `Lightmap` in place of `Terrain`. It does not wait for step 10. It can
+  merge after step 9 when the kernel is urgent; the pair of step 9 then waits one step more.
+- Step 10 has no witness of its own for the pair `render_frame` and `render_layout`. Each user
+  of `render_frame` holds `render_layout` before step 11 makes `render_panorama`. Thus steps 10
+  and 11 merge one after the other.
+- `render` keeps its line of the baseline until step 15. `entity_render` loses its line in
+  step 14.
+- Each step that makes a crate adds the path of the crate to the header of
+  `.agents/rules/rendering.md` and one line to `docs/crates.md`.
 
 The last step of each crate changes the texts of section "The texts that change" for that
 crate. The checks of each step:
@@ -604,6 +819,25 @@ crate. The checks of each step:
   need the cut.
 - **A cut of `render` without stage A.** The script found four pairs of parts that name each
   other, and no witness.
+- **The crates `render_sky` and `render_world_text`.** Only `client` names the sky and the world
+  text, so neither crate has a witness. They stay in `render`, which has 12 entries.
+- **The lighting pass in `render_deferred`.** The lighting pass binds the view group and the
+  draw group of the terrain. It stays with the passes that draw the terrain.
+- **The records in `render_format`.** `shared_types.rs` is a file of the generator, and the
+  kernel of the entity renderer reads no record of it.
+- **A generator crate in `tools/` and one layout table in each pass crate.** Then each file of
+  bindings goes to its pass. No production crate takes one file of bindings without the other
+  files, so the move has no witness, and it adds a crate.
+- **Bindings in plain `wgpu` types in a crate without Bevy.** The bindings name `Words` and
+  `RenderPath`, and `Words` holds types of `bevy::render`.
+- **`bevy_shape` in `render_format` for the frustum planes.** Its tree holds no `bevy_ecs`, but
+  the profile row then cannot refuse `bevy*`.
+- **`SlotUpload` as a plain struct in `entity_library` with a resource around it in
+  `entity_view`.** The borrowed `SlotRecords` gives the same boundary and no second type.
+- **The lightmap in `render_sprites`.** Then `entity_render` holds `render_sprites`, and no crate
+  separates `render_sprites` from `render_deferred`.
+- **The first plan of step 14 with 9 files.** `entity_gpu.rs` names three more files, and two of
+  the crates that the 9 files name hold `bevy_ecs`.
 - **A feature in place of a crate, a module directory, a merge of two files, `shaders/` moved
   out of `src/` to lower a count.** RFD 26 refuses each of them.
 
@@ -614,31 +848,59 @@ crate. The checks of each step:
    `bevy_render`", or move the three mesh crates to `crates/rules`. Which one? RFD 2 also names
    a skin viewer, and the table of RFD 26 has no row for it. Does it get a row that refuses
    `network` and `tokio`?
-2. **The GPU kernel of the entity renderer without Bevy.** Is step 3 of RFD 26 the right
-   criterion for step 14, with the two changes of section "The GPU part"? Without it,
-   `entity_render` keeps 17 entries and has no cut.
-3. **The panorama.** It is one file of 436 lines with a plugin. Does it become a crate in
-   `crates/render/gui`, or does it wait for room in `gui_render`?
+2. **The GPU kernel of the entity renderer without Bevy.** The proposal answers yes: step 3 of
+   RFD 26 is the criterion of step 14. The tests, the bench and the example are hosts without
+   Bevy today, and the scratch tree of the kernel holds no crate of Bevy. Does the maintainer
+   accept the inputs of section "The GPU part", and the direct dependency of `gui_render` on
+   `entity_gpu`? `render_format` is 4 files of values and 2 shader texts. Condition 5 of step 3
+   asks for one model or one kernel. Does the frame format of the world pass count as one
+   model? If not, the kernel has no place for these items below Bevy.
+3. **The panorama.** The proposal makes the crate `render_panorama` in `crates/render/gui`, with
+   3 entries. `gui_render` has 16 entries and cannot take the file. `gui_render` is the witness:
+   it holds the panorama and not the terrain. Does the maintainer accept a crate of one pass?
 4. **The names.** `mesh_block`, `resource_set`, `block_model`, `entity_geometry`,
-   `entity_visual_frame`, `entity_view`, `entity_gpu` and the six `render_*` names are proposed.
+   `entity_visual_frame`, `entity_view`, `entity_gpu`, the seven `render_*` names and the
+   resources `WorldLight`, `WorldFrameView`, `PyramidLevels` and `FigureSurface` are proposed.
    A crate `resource_pack` exists in layer 4, and `resource_set` is near to it.
 5. **The feature `test-support` of `model`.** It gates four functions that only tests call. Does
    it move to `resource_set` without a change, or do the functions go to a fixtures crate in
    `tools/`, as determination 19 of RFD 14 says for a fixture?
+6. **A part of the cut as a witness.** The pair `render_frame` and `render_layout` has one
+   witness, `render_panorama`. Its user `gui_render` holds both crates. Determination 14 of
+   RFD 14 asks for a production crate, and `render_panorama` is one. Is it a valid witness? If
+   not, the pair is one crate of 24 entries: the two `lib.rs`, the two `shaders/` and the two
+   plugin files merge. Then the generator needs the design of the option "A generator crate in
+   `tools/`" of section "Options not chosen".
 
 ## What is not measured
 
 - The lints `shallow-module` and `module-cycle` did not run on a scratch tree of the new crates.
-  `mesh_format` and `render_frame` are vocabularies, so `shallow-module` can report them. Each
-  step runs the lint; a finding sends the part back to this RFD.
+  `mesh_format`, `render_format` and `render_frame` are vocabularies, so `shallow-module` can
+  report them. Each step runs the lint; a finding sends the part back to this RFD.
 - Step 4 is measured. `deslop-please` reports no finding for `entity_visual`,
   `entity_visual_frame` and `trig`. The lint baseline loses one line and gets none.
 - The stand-alone tree of a new crate does not exist before the cut. The costs that a witness
   stops paying come from the `use` lines of the files.
 - `variant_source.rs` of `entity_library` names `registries` and `game_registries`. The author
   did not read the tree of `game_registries` for Bevy.
-- Each count and each witness of `render` after stage A.
-- The tests, the benches and the examples of each crate: which module moves to which crate.
+- The counts of `render` after stage A are a plan, not a build. The witness table is measured
+  on scratch crates that hold only the dependency lists.
+- The edges of `pass.rs`, `pipeline.rs` and `terrain.rs` by item. The script reads a file as one
+  part; the author read the three files for the items that go to `render_terrain`.
+- The registration of the two texts of `render_format` with `Shader::from_wesl`. The path rule
+  is read from the source of `bevy_shader` 0.20.1; no build ran it. If an import does not
+  resolve, step 9 stops and the part goes back to this RFD.
+- The five side planes with `glam` against the planes of `bevy::shape`. Step 8 compares both
+  results before it removes the old code.
+- `PyramidLevels` against `depth_pyramid_levels`. The order of its writer makes the two values
+  equal in each frame; no frame ran to compare them. Step 8 compares them in a client run.
+- The order sets of section "`render`" come from a reading of the systems. No ambiguity check
+  ran on a schedule of the new crates.
+- `render_terrain` has 14 entries only with the placements of section "`render`".
+- The tests, the benches and the examples of each crate except `render` and `entity_render`:
+  which module moves to which crate.
+- The split of `world_shaders.rs` by row. The author read the test names and the imports, not
+  each row of each table.
 
 ## What would reopen this
 
@@ -653,6 +915,13 @@ crate. The checks of each step:
   reader, or from `client_world` to the frame crate. The pair then has no witness.
 - A path from `gui_figure` to `wgpu` that does not go through `entity_render`.
 - Stage A of `render` leaves a pair of parts without a witness and above the count.
+- A new edge from `light_render` to a crate above `render_layout`, from `render_panorama` to
+  `render_layout`, from `entity_render` to `render_sprites` or `render_terrain`, or from
+  `render_probe` to `render`.
+- A crate of the client that takes the sky or the world text without the terrain passes. It is
+  the witness that `render_sky` and `render_world_text` do not have today.
+- A file of bindings that names a type of a crate above `render_layout`.
+- A new file in `entity_gpu`. The crate has 15 entries.
 
 ## Objections
 
@@ -686,3 +955,11 @@ of `entity_visual` and adds no line.
 
 - `dimensions`, `eye_height` and `box_height` are methods of `ClientEntity`.
 - `alerp` is a function of `mcrs_minecraft_trig`.
+
+2026-12-09: the cut of `render` and the GPU part of `entity_render` have a measured design. The
+author read the files at commit `8b37db707` and made the 8 crates of `render` and `entity_gpu`
+as scratch crates for the trees at commit `3c895b1f8`. The first plan of step 14 failed with 9
+files; the kernel is now 13 files, and it names no crate with Bevy. `render` gets 7 new crates
+in place of 6: `render_sky` and `render_world_text` have no witness and stay in `render`, and
+the terrain store leaves as `render_terrain`. Step 15 is new. Open questions 2 and 3 have a proposed
+answer, and question 6 is new. One pair of the 28 has only a part of the cut as the witness.
