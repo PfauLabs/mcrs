@@ -11,7 +11,7 @@ use std::sync::Arc;
 use crate::tree::TreeTables;
 use crate::tree::decorator::{CompiledTreeDecorator, DecoratorContext, TreeSink};
 use crate::tree::provider::StateProvider;
-use crate::tree::trunk::random_horizontal;
+use mcrs_minecraft_worldgen_template_place::placer_math::random_horizontal;
 
 const MAX_FALL_HEIGHT: i32 = 6;
 const MAX_GROUND_GAP: i32 = 2;

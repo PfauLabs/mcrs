@@ -29,7 +29,6 @@ use mcrs_minecraft_worldgen_feature_place::end::{
     CompiledEndSpikes, CompiledVoidStartPlatform, place_end_gateway, place_end_island,
     place_end_platform, place_end_podium, place_end_spike, place_void_start_platform,
 };
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_feature_place::fallen_tree::{CompiledFallenTree, place_fallen_tree};
 use mcrs_minecraft_worldgen_feature_place::fill_layer::{CompiledFillLayer, place_fill_layer};
 use mcrs_minecraft_worldgen_feature_place::geode::{CompiledGeode, place_geode};
@@ -81,9 +80,6 @@ use mcrs_minecraft_worldgen_feature_place::spring::{CompiledSpring, place_spring
 use mcrs_minecraft_worldgen_feature_place::stepped_column::{
     CompiledSteppedColumnCluster, place_stepped_column_cluster,
 };
-use mcrs_minecraft_worldgen_feature_place::template::{
-    CompiledChain, Placement, SettingsRandom, place_template,
-};
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma, place_blue_ice,
     place_disk, place_freeze_top_layer, place_underwater_magma,
@@ -92,6 +88,10 @@ use mcrs_minecraft_worldgen_feature_place::tree::decorator::TreeSink;
 use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, place_tree};
 use mcrs_minecraft_worldgen_feature_place::vines::place_vines;
 use mcrs_minecraft_worldgen_structure::PieceBox;
+use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::template::{
+    CompiledChain, Placement, SettingsRandom, place_template,
+};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 pub enum Generator {

@@ -8,7 +8,8 @@ use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::tree::FoliagePlacer;
 use mcrs_voxel::BlockPos;
 
-use super::trunk::{Axis, FoliageAttachment, TreeContext, dist_manhattan};
+use super::trunk::{Axis, FoliageAttachment, TreeContext};
+use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 
 #[derive(Clone, Debug)]
 pub struct Foliage(pub FoliagePlacer);

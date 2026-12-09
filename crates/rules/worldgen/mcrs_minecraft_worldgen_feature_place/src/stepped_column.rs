@@ -5,7 +5,7 @@ use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
 
 use crate::tree::provider::StateProvider;
-use crate::tree::trunk::dist_manhattan;
+use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug)]

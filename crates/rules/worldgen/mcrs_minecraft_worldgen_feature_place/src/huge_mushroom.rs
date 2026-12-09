@@ -7,9 +7,9 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::holds;
 use crate::tables::BlockTables;
 use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MushroomCap {

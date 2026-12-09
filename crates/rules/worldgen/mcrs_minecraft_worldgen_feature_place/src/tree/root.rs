@@ -7,7 +7,8 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
 use super::provider::StateProvider;
-use super::trunk::{TreeContext, dist_manhattan};
+use super::trunk::TreeContext;
+use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 
 #[derive(Clone, Debug)]
 pub struct AboveRootPlacement {

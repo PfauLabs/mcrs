@@ -15,10 +15,10 @@ use mcrs_minecraft_worldgen_feature::placer::{
 };
 use mcrs_voxel::BlockPos;
 
-use crate::holds;
 use crate::tables::BlockTables;
 use crate::tree::provider::StateProvider;
 use mcrs_minecraft_worldgen_feature::column::scan_column;
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Debug)]
 pub struct CompiledDisk {

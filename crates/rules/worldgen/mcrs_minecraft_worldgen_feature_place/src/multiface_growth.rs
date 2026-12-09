@@ -1,5 +1,6 @@
-use crate::{face_bit, holds};
+use crate::face_bit;
 use mcrs_minecraft_random::{shuffle, shuffled};
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use rustc_hash::FxHashMap as HashMap;
 
 use mcrs_minecraft_chunk::VoxelId;

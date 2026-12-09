@@ -12,12 +12,12 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::proto::{ProcessorRule, StructureProcessor};
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, CompiledChain, compile_chain};
 use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
 use mcrs_minecraft_worldgen_structure::hardcoded::ruined_portal::heightmap;
 use mcrs_minecraft_worldgen_structure::piece::{PortalProperties, RuinedPortalPiece};
 use mcrs_minecraft_worldgen_structure::{PortalPlacement, PortalPlacement::OnOceanFloor};
+use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::template::{ChainKind, CompiledChain, compile_chain};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{block_mask, place_positional, state};

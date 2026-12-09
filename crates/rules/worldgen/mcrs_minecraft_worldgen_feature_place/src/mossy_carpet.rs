@@ -7,7 +7,7 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashMap as HashMap;
 
-use crate::holds;
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WallSide {

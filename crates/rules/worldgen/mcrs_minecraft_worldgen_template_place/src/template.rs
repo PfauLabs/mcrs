@@ -25,7 +25,7 @@ use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, tra
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
-use crate::tree::trunk::dist_manhattan;
+use crate::placer_math::{dist_manhattan, random_horizontal};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -354,7 +354,7 @@ impl BlockAgeTables {
 }
 
 fn random_facing_stairs<R: Random>(world: &WorldStates, stairs: VoxelId, rng: &mut R) -> VoxelId {
-    let facing = crate::tree::trunk::random_horizontal(rng);
+    let facing = random_horizontal(rng);
     let half = if rng.next_i32_bound(2) == 0 {
         "top"
     } else {

@@ -1,4 +1,3 @@
-use crate::holds;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
@@ -6,6 +5,7 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 fn manhattan_ordered(reach: IVec3, max_depth: i32, mut visit: impl FnMut(IVec3)) {

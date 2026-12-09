@@ -24,12 +24,12 @@ use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_feature_place::template::{
+use mcrs_minecraft_worldgen_structure::orient::Orientation;
+use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::template::{
     CompiledChain, CompiledProcessor, Placement, SettingsRandom, block_mask, mirror_state,
     place_template, rotate_state, state,
 };
-use mcrs_minecraft_worldgen_structure::orient::Orientation;
 use mcrs_voxel::BoundingBox;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

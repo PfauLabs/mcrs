@@ -13,8 +13,8 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldSt
 use mcrs_minecraft_worldgen_feature::proto::SpeleothemPlacementMode;
 use mcrs_voxel::BlockPos;
 
-use crate::holds;
 use mcrs_minecraft_worldgen_feature::column::scan_column;
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 fn speleothem_profile(
     xz_distance_from_center: f64,

@@ -13,20 +13,10 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
 use super::provider::StateProvider;
+use mcrs_minecraft_worldgen_template_place::placer_math::{dist_manhattan, random_horizontal};
 
 pub use mcrs_minecraft_core::Axis;
 use mcrs_voxel::BlockPos;
-
-pub(crate) fn dist_manhattan(a: IVec3, b: IVec3) -> i32 {
-    (a - b).abs().element_sum()
-}
-
-pub fn random_horizontal<R: Random>(rng: &mut R) -> Direction {
-    Direction::HORIZONTAL
-        .get(rng.next_i32_bound(4) as usize)
-        .copied()
-        .unwrap_or(Direction::North)
-}
 
 pub fn all_shuffled(rng: &mut WorldgenRandom) -> [Direction; 6] {
     let mut faces = Direction::ALL;

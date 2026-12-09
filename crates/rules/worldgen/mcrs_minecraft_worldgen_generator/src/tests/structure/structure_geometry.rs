@@ -16,12 +16,12 @@ use mcrs_minecraft_value_provider::HeightContext;
 use mcrs_minecraft_volume::{BoxVolume, Volume};
 use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, BoxRegion, WorldStates};
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, StructureKind};
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_structure::plan::{layout, site};
 use mcrs_minecraft_worldgen_structure::site::{BaseColumn, Context, SiteWorld};
+use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos};
 
 use super::structure_pieces::{read_box, read_nbt};

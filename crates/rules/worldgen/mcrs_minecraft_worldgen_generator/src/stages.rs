@@ -22,9 +22,9 @@ use mcrs_minecraft_worldgen_feature::placer::{
     GenerationKinds, StateMask, WorldGenVolume, WorldStates, decorate, scan_height_at_least,
     set_held,
 };
-use mcrs_minecraft_worldgen_feature_place::entity::GeneratedEntity;
 use mcrs_minecraft_worldgen_structure::piece::Start;
 use mcrs_minecraft_worldgen_surface::compile::MaterialProgram;
+use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
 use tracing::{error, info_span};
 
 use crate::feature_program::FeatureProgram;
@@ -1247,7 +1247,7 @@ mod tests {
 
     #[test]
     fn an_entity_reaches_the_column_under_it_and_merges_in_once() {
-        use mcrs_minecraft_worldgen_feature_place::entity::witch;
+        use mcrs_minecraft_worldgen_template_place::entity::witch;
 
         let y_sections: Arc<[i32]> = Arc::from(vec![0i32, 1]);
         let center = ColumnPos::new(-1, 2);

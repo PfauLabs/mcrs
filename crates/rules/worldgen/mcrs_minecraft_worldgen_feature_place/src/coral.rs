@@ -5,8 +5,8 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_voxel::BlockPos;
 
-use crate::tree::trunk::random_horizontal;
 use mcrs_minecraft_random::shuffle;
+use mcrs_minecraft_worldgen_template_place::placer_math::random_horizontal;
 
 pub fn place_coral_tree<W>(
     volume: &mut W,

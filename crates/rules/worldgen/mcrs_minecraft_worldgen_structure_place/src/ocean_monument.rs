@@ -3,10 +3,10 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
-use mcrs_minecraft_worldgen_feature_place::entity::elder_guardian;
 use mcrs_minecraft_worldgen_structure::piece::{
     MonumentRoom, MonumentRoomKind, OceanMonumentPiece,
 };
+use mcrs_minecraft_worldgen_template_place::entity::elder_guardian;
 
 use crate::canvas::{PieceCanvas, replaceable_by_structures};
 use crate::{Oriented, block_mask};

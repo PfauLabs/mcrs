@@ -7,9 +7,9 @@ use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileError};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, TemplateManifest, data_markers};
-use mcrs_minecraft_worldgen_feature_place::entity::{GeneratedEntity, allays, evoker, vindicator};
-use mcrs_minecraft_worldgen_feature_place::template::CompiledChain;
 use mcrs_minecraft_worldgen_structure::piece::WoodlandMansionPiece;
+use mcrs_minecraft_worldgen_template_place::entity::{GeneratedEntity, allays, evoker, vindicator};
+use mcrs_minecraft_worldgen_template_place::template::CompiledChain;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::canvas::ChestStates;

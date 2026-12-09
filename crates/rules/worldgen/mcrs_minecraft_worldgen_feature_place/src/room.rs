@@ -5,10 +5,11 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
+use mcrs_minecraft_worldgen_template_place::reorient::reorient;
 use mcrs_voxel::BlockPos;
 
-use crate::holds;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Debug)]
 pub struct CompiledMonsterRoom {
@@ -123,49 +124,6 @@ pub fn place_monster_room<W: WorldGenVolume>(
         ));
     }
     true
-}
-
-pub fn reorient<W: WorldGenVolume>(
-    chest_facing: &[VoxelId; 4],
-    chest_states: &StateMask,
-    volume: &W,
-    pos: BlockPos,
-) -> VoxelId {
-    let [north, ..] = *chest_facing;
-    let chest = |facing: usize| chest_facing.get(facing).copied().unwrap_or(north);
-    let mut only_solid = None;
-    for (index, side) in Direction::HORIZONTAL.iter().enumerate() {
-        let state = volume.get(pos + side.normal());
-        if holds(chest_states, state) {
-            return north;
-        }
-        if holds(&volume.world().solid_render, state) {
-            if only_solid.is_some() {
-                only_solid = None;
-                break;
-            }
-            only_solid = Some(index);
-        }
-    }
-    if let Some(index) = only_solid {
-        return chest((index + 2) % 4);
-    }
-    let solid_render = |facing: usize| {
-        Direction::HORIZONTAL
-            .get(facing)
-            .is_some_and(|side| volume.holds(&volume.world().solid_render, pos + side.normal()))
-    };
-    let mut facing = 0;
-    if solid_render(facing) {
-        facing = (facing + 2) % 4;
-    }
-    if solid_render(facing) {
-        facing = (facing + 1) % 4;
-    }
-    if solid_render(facing) {
-        facing = (facing + 2) % 4;
-    }
-    chest(facing)
 }
 
 fn shuffled_range(rng: &mut WorldgenRandom, min: i32, max: i32) -> Vec<i32> {

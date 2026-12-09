@@ -31,10 +31,10 @@ use mcrs_minecraft_worldgen_feature_place::multiface_growth::MultifaceStates;
 use mcrs_minecraft_worldgen_feature_place::tables::{
     BlockTables, DoublePlant, MushroomFaces, Waterlogging,
 };
-use mcrs_minecraft_worldgen_feature_place::template::block_mask;
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
+use mcrs_minecraft_worldgen_template_place::template::block_mask;
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;

@@ -301,9 +301,10 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_worldgen`: The world generator: the worldgen registries, their loaders and the beardifier
 - `mcrs_minecraft_worldgen_aquifer`: The aquifer: the fluid level and the fluid of a point, and the caches that serve a column
-- `mcrs_minecraft_worldgen_feature_place`: The feature generators: trees, ores, geodes, templates and the rest of what a placed feature writes
+- `mcrs_minecraft_worldgen_feature_place`: The feature generators: trees, ores, geodes and the rest of what a placed feature writes
 - `mcrs_minecraft_worldgen_generator`: The column pipeline of the noise chunk generator: fill, surface, carvers, features, structures and the read out of the save
 - `mcrs_minecraft_worldgen_structure_place`: What the hardcoded structure pieces write: the piece canvas, the per-family painters and the after-place hooks
+- `mcrs_minecraft_worldgen_template_place`: The placement of a structure template and of the entities that a template makes
 
 ### Other
 

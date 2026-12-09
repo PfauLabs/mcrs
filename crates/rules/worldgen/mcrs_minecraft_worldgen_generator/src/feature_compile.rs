@@ -64,12 +64,12 @@ use mcrs_minecraft_worldgen_feature_place::speleothem_single::CompiledSpeleothem
 use mcrs_minecraft_worldgen_feature_place::spike::CompiledSpike;
 use mcrs_minecraft_worldgen_feature_place::spring::CompiledSpring;
 use mcrs_minecraft_worldgen_feature_place::stepped_column::CompiledSteppedColumnCluster;
-use mcrs_minecraft_worldgen_feature_place::template::{ChainKind, block_mask, compile_chain};
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::{
     CompiledBlueIce, CompiledDisk, CompiledFreezeTopLayer, CompiledUnderwaterMagma,
 };
 use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_feature_place::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_template_place::template::{ChainKind, block_mask, compile_chain};
 use std::sync::Arc;
 
 #[expect(

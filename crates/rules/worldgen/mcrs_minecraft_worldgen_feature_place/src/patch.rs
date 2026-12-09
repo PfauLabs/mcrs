@@ -8,10 +8,10 @@ use mcrs_voxel::BlockPos;
 
 use std::sync::Arc;
 
-use crate::holds;
 use crate::tables::BlockTables;
 use crate::tree::decorator::java_set_order;
 use crate::tree::provider::StateProvider;
+use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Debug)]
 pub struct CompiledVegetationPatch {

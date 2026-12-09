@@ -6,7 +6,6 @@ pub mod chorus_plant;
 pub mod coral;
 pub mod crevasse;
 pub mod end;
-pub mod entity;
 pub mod fallen_tree;
 pub mod fill_layer;
 pub mod geode;
@@ -34,20 +33,13 @@ pub mod spike;
 pub mod spring;
 pub mod stepped_column;
 pub mod tables;
-pub mod template;
 pub mod terrain_skin;
 pub mod tree;
 pub mod vines;
 
-use fixedbitset::FixedBitSet;
-use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
-
-pub fn holds(mask: &FixedBitSet, state: VoxelId) -> bool {
-    mask.contains(state.0 as usize)
-}
 
 pub fn random_direction(rng: &mut WorldgenRandom) -> Direction {
     Direction::ALL
