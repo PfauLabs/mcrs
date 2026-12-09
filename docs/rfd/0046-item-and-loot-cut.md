@@ -11,8 +11,8 @@ of the first item model removes the line. It finds no cut with a witness for the
 crates, and it names the gates that the loot kernel RFD waits for. Read this RFD before you
 split one of the four crates or move one of their files.
 
-The state is prediscussion. No determination of the maintainer exists. Names in this RFD drop
-the prefix `mcrs_minecraft_`.
+The state is prediscussion. The lead decided open questions 4, 5 and 6 for the maintainer.
+Names in this RFD drop the prefix `mcrs_minecraft_`.
 
 ## Problem
 
@@ -146,8 +146,9 @@ The placement script finds no file with one reader that the step did not place.
 
 ## Determination
 
-None. Section "Proposal" holds the decisions that the author proposes. Section "Open questions"
-holds the decisions that only the maintainer makes.
+The lead decided open questions 4, 5 and 6 for the maintainer on 2026-12-10. Section "Open
+questions" gives each decision. Section "Proposal" holds the other decisions that the author
+proposes. Open questions 1, 2 and 3 stay with the maintainer.
 
 ## Proposal
 
@@ -209,13 +210,13 @@ places only the five files of S, and `slot_policy.rs` and `request_check.rs` wai
 **The cost in visibility.** C writes slots through five items of S that are `pub(crate)` today
 (section "`engine_item` is four groups"). The cut makes them `pub`. Each is then a way to write
 a slot that does not pass the gates and the policy. `AGENTS.md` makes each `pub` item of layer 5
-a commitment to users. RFD 44 refused its loot candidate for a cost of this type. This RFD does
-not decide it. Open question 6 asks the maintainer. G makes `SLOT_LIMIT` public. It is the
+a commitment to users. RFD 44 refused its loot candidate for a cost of this type. Open question
+6 gives the decision of the lead: the cost is accepted. G makes `SLOT_LIMIT` public. It is the
 count limit of STK-CNT-001, a value of the specification, and it adds no write path.
 
 Without C, no cut exists: C depends on G and Q, and G and Q depend on S. If C stays in
-`engine_item`, then G and Q cannot leave it without a cycle. Thus steps 2 to 4 wait for open
-question 6.
+`engine_item`, then G and Q cannot leave it without a cycle. Open question 6 is closed, so
+steps 2 to 4 can run after step 1.
 
 **The pairs.** S is below G and Q. G and Q are siblings. C is above all three. Determination 15
 of RFD 14 asks for a witness of each pair. One side of a pair is enough.
@@ -275,8 +276,8 @@ The loot kernel RFD (step 8 of RFD 44) starts when these four works are merged:
 
 After the four works, the two parts of `loot_table` hold 7 and 11 entries, and each is below
 the limit. The cut still needs a crate that rolls a table and does not bake it. No such crate
-exists, and none of the four works makes one. Open question 4 asks the maintainer for the
-direction.
+exists, and none of the four works makes one. Open question 4 gives the direction: the loot
+kernel RFD designs a crate outside `server` that bakes the loot registries.
 
 `loot_condition` keeps the three-part candidate of RFD 44. Its second part holds 17 entries.
 Step 11 of RFD 30 changes `enchanted_bonus.rs` of that part, and the count after it is not
@@ -296,7 +297,7 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
      the cut and the placement" gives the reason.
    - Entries: 59 to 54, at most.
    - Conflicts: each open change of `engine_item`.
-2. **`engine_item_commit`.** Type `refactor`. After step 1 and open question 6.
+2. **`engine_item_commit`.** Type `refactor`. After step 1.
    - Crates: `engine_item`, the new `engine_item_commit`, and each crate that calls
      `.request(..)` or adds `ItemPlugin` and commits: `client_gui`, `inventory_predict`,
      `inventory_server`, `vanilla_inventory`, `server`, and the tests or benches of
@@ -333,11 +334,11 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    pull request that moves the last hash vector deletes `hash_ops.rs` and `fixtures/`.
    - Entries: `item` 17 to 5. The lines of `item/src/` and `item/src/component/` go away.
 7. **The loot kernel.** Step 8 of RFD 44, after the four works of section "`loot_condition`
-   and `loot_table`: the gates of the loot kernel" and an answer to open question 4.
+   and `loot_table`: the gates of the loot kernel". Open question 4 gives its direction.
 8. **The stack store of `engine_item`.** Its own RFD, after step 8 of RFD 30 and open question 1
    of RFD 8.
 
-Step 1 can run now. Steps 2 to 4 wait for open question 6. Step 5 waits for step 11 of RFD
+Step 1 is done. Steps 2 to 4 can run. Step 5 waits for step 11 of RFD
 30 and steps 3 and 4 of #1114.
 Step 6 waits for step 5. Steps 7 and 8 wait for the works that they name.
 
@@ -361,8 +362,8 @@ The checks of each step:
   RFD 30 replaces, and RFD 8 can end the stack entities. A count before those works is not a
   design.
 - **`server` divided into a bake crate and a roll crate, as a witness for `loot_table`.** No
-  such crate exists, and RFD 26 refuses an invented witness. Open question 4 asks the
-  maintainer.
+  such crate exists, and RFD 26 refuses an invented witness. Open question 4 gives the
+  direction: the loot kernel RFD designs the bake crate.
 - **A merge of the small request files.** RFD 26 refuses a merge for the count.
 
 ## Open questions
@@ -378,16 +379,16 @@ The checks of each step:
 3. **The owners of `PaintingVariantValue`, `DyeColor`, `RgbInt`, `ArgbInt` and `GlobalPos`.**
    No crate of their domain exists. Determination 24 of RFD 14 refuses a crate for one helper.
    Which existing crate takes each?
-4. **The loot kernel.** Open question 1 of RFD 44 stays open. Does the maintainer want the bake
-   of the loot registries in a crate of its own, outside `server`? That crate makes the witness
-   of both loot lines. Without it, the two lines wait for a second production reader.
-5. **The crate names of `engine_item`.** `engine_slot_gate`, `engine_item_request` and
-   `engine_item_commit` are proposals.
-6. **The slot writes of S as public items.** The cut of C makes `capacity`, `Placement`
-   with `of` and `apply`, `write_slot_changed`, `spawn_stack` and `InSlot::new` public. Each
-   writes a slot or a stack and does not pass the gates. Does the maintainer accept them as
-   public items of `engine_item`? If not, `engine_item` gets no cut before a design that hides
-   them, and its line stays with 54 entries.
+4. **The loot kernel.** Closed. The lead decided it for the maintainer, and it answers open
+   question 1 of RFD 44. A crate outside `server` that bakes the loot registries is accepted as
+   the witness of both loot lines. The loot kernel RFD designs that crate.
+5. **The crate names of `engine_item`.** Closed. The lead accepted `engine_slot_gate`,
+   `engine_item_request` and `engine_item_commit`.
+6. **The slot writes of S as public items.** Closed. The lead decided it for the maintainer:
+   the public slot writes for the commit crate are accepted. The cut of C makes `capacity`,
+   `Placement` with `of` and `apply`, `write_slot_changed`, `spawn_stack` and `InSlot::new`
+   public. The commit crate is the raw write layer below the gates, as a plugin point that a
+   user can replace. Its public items say so in their names or docs.
 
 Open points that the author did not measure:
 
@@ -402,7 +403,6 @@ Open points that the author did not measure:
   cut.
 - A decision on the live stack (RFD 8, open question 1). Then step 8 gets its design.
 - A file of S that names an item of G, Q or C after step 1. Then the groups are measured again.
-- A design that lets C write slots through one public item of S. Then open question 6 closes.
 
 ## Objections
 
@@ -432,3 +432,8 @@ gets a cut into four crates with measured witnesses. The cut waits for open ques
 the line stays on the slots and the stack entities after it. `item/src/` ends with the first item model and needs no cut. `loot_condition`
 and `loot_table` get the gates of the loot kernel RFD and no cut. No determination of the
 maintainer exists.
+
+2026-12-10: open questions 4, 5 and 6 are closed. The lead decided them for the maintainer.
+Steps 2 to 4 can run. Step 1 is done: `engine_item` goes from 59 to 54 entries. Open questions
+1, 2 and 3 stay open. The hover event item type, the owner of `SwingAnimationKind` and the
+owners of the other types of `item` wait for the maintainer.

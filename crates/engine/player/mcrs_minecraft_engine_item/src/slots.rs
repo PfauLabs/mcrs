@@ -7,7 +7,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::lifecycle::HookContext;
 use bevy_ecs::world::DeferredWorld;
 
-use crate::Occupant;
 use crate::row_mask::RowMask;
 
 const WORD: usize = u64::BITS as usize;
@@ -109,6 +108,12 @@ fn despawn_stacks(mut world: DeferredWorld, context: HookContext) {
             world.commands().entity(stack).try_despawn();
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Occupant {
+    pub index: u16,
+    pub stack: Entity,
 }
 
 #[cfg(test)]

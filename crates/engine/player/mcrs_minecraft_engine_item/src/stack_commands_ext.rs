@@ -3,18 +3,21 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::system::EntityCommands;
 use bevy_ecs::world::EntityWorldMut;
 use bevy_math::DVec3;
+use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::ItemComponent;
+use mcrs_minecraft_item_component::Kind;
+use mcrs_minecraft_item_stack::Prototype;
+use mcrs_minecraft_item_stack::Prototypes;
+use mcrs_minecraft_item_table::ItemTable;
 
 use crate::Dropped;
-use crate::consume::consume;
+use crate::Removed;
 use crate::give::Overflow;
 use crate::give::put_in;
 use crate::in_slot::touch;
 use crate::placement::Placement;
 use crate::placement::put_at;
 use crate::placement::swap;
-use crate::store::Target;
-use crate::store::store;
 
 pub trait StackCommandsExt {
     fn set<T: ItemComponent + Component>(&mut self, value: T) -> &mut Self;
@@ -83,5 +86,79 @@ impl StackCommandsExt for EntityCommands<'_> {
 
     fn touch(&mut self) -> &mut Self {
         self.queue_silenced(|mut entity: EntityWorldMut| touch(&mut entity))
+    }
+}
+
+enum Target<T> {
+    Value(T),
+    Removed,
+    Prototype,
+}
+
+fn store<T: ItemComponent + Component>(mut entity: EntityWorldMut, target: Target<T>) {
+    let Some(&kind) = entity.get::<Kind>() else {
+        return;
+    };
+    let prototype = (entity.world().get_resource::<ItemTable>())
+        .and_then(|table| table.prototypes().prototype(kind));
+    let base = prototype.and_then(Prototype::get::<T>);
+    let removal = matches!(target, Target::Removed) && base.is_some();
+    let value = match target {
+        Target::Value(value) => Some(value),
+        Target::Removed => None,
+        Target::Prototype => base.map(T::borrow_static),
+    };
+    let mut changed = false;
+    match value {
+        Some(value) if Some(&value) != T::neutral() => {
+            if entity.get::<T>() != Some(&value) {
+                entity.insert(value);
+                changed = true;
+            }
+        }
+        Some(_) | None => {
+            if entity.contains::<T>() {
+                entity.remove::<T>();
+                changed = true;
+            }
+        }
+    }
+    if let Some(key) = T::builtin_key().filter(|_| T::neutral().is_some()) {
+        let removed = entity.get::<Removed>().copied();
+        let current = removed.unwrap_or(Removed::EMPTY);
+        let next = if removal {
+            current.with(key)
+        } else {
+            current.without(key)
+        };
+        if next.rows().is_empty() {
+            if removed.is_some() {
+                entity.remove::<Removed>();
+                changed = true;
+            }
+        } else if next != current {
+            entity.insert(next);
+            changed = true;
+        }
+    }
+    if changed {
+        touch(&mut entity);
+    }
+}
+
+fn consume(mut entity: EntityWorldMut, items: u8) {
+    if !entity.contains::<Kind>() {
+        return;
+    }
+    let Some(&count) = entity.get::<Count>() else {
+        return;
+    };
+    match count.get().checked_sub(items).and_then(Count::new) {
+        Some(left) if left == count => {}
+        Some(left) => {
+            entity.insert(left);
+            touch(&mut entity);
+        }
+        None => entity.despawn(),
     }
 }
