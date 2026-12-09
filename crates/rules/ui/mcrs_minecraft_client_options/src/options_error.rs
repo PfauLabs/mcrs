@@ -1,4 +1,7 @@
-use crate::{FOV_RANGE, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, VIEW_DISTANCE_RANGE};
+use crate::{
+    FOV_RANGE, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
+    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_RANGE,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, thiserror::Error)]
 #[non_exhaustive]
@@ -28,4 +31,16 @@ pub enum OptionsError {
         step = MAX_FRAMERATE_STEP
     )]
     MaxFramerate(u16),
+    #[error(
+        "simulation_distance is {0}, expected {start} to {end} columns",
+        start = SIMULATION_DISTANCE_RANGE.start(),
+        end = SIMULATION_DISTANCE_RANGE.end()
+    )]
+    SimulationDistance(u8),
+    #[error(
+        "menu_background_blur is {0}, expected {start} to {end}",
+        start = MENU_BACKGROUND_BLUR_RANGE.start(),
+        end = MENU_BACKGROUND_BLUR_RANGE.end()
+    )]
+    MenuBackgroundBlur(u8),
 }

@@ -242,9 +242,15 @@ mod tests {
             ("Brightness: Default", GuiRect::new(58, 105, 150, 20)),
             ("Quality & Performance", GuiRect::new(153, 148, 120, 17)),
             ("Render Distance: 32 Chunks", GuiRect::new(58, 166, 150, 20)),
+            (
+                "Simulation Distance: 12 Chunks",
+                GuiRect::new(218, 166, 150, 20),
+            ),
             ("Smooth Lighting: ON", GuiRect::new(58, 191, 150, 20)),
             ("Clouds: Fancy", GuiRect::new(218, 191, 150, 20)),
-            ("Improved Transparency: OFF", GuiRect::new(58, 216, 150, 20)),
+            ("Menu Background Blur: 5", GuiRect::new(58, 216, 150, 20)),
+            ("Improved Fog: ON", GuiRect::new(218, 216, 150, 20)),
+            ("Improved Transparency: OFF", GuiRect::new(58, 241, 150, 20)),
             ("Done", GuiRect::new(113, 214, 200, 20)),
             ("", GuiRect::new(0, 33, 427, 174)),
             ("Controls...", GuiRect::new(58, 37, 150, 20)),
@@ -262,7 +268,7 @@ mod tests {
         .map(|(caption, rect)| (caption.to_owned(), rect));
         assert_eq!(placed, expected);
         let video_thumb = video[1].scrollbar().map(|scrollbar| scrollbar.thumb);
-        assert_eq!(video_thumb, Some(GuiRect::new(376, 33, 6, 145)));
+        assert_eq!(video_thumb, Some(GuiRect::new(376, 33, 6, 129)));
     }
 
     const VIDEO: &[(i32, i32)] = &[VIDEO_BUTTON];

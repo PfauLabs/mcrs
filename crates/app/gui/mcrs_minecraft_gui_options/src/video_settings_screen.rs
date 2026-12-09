@@ -1,8 +1,8 @@
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::{
-    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, VIEW_DISTANCE_DEFAULT,
-    VIEW_DISTANCE_RANGE,
+    ClientOptions, MAX_FRAMERATE_RANGE, MAX_FRAMERATE_STEP, MENU_BACKGROUND_BLUR_RANGE,
+    SIMULATION_DISTANCE_RANGE, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE,
 };
 use mcrs_minecraft_client_widget::{GuiInput, TooltipDelay, Widget, WidgetKind, WidgetValue};
 use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, GuiRect};
@@ -36,6 +36,9 @@ pub(crate) const VSYNC: WidgetId = WidgetId(10);
 pub(crate) const FULLSCREEN: WidgetId = WidgetId(11);
 pub(crate) const RENDER_DISTANCE: WidgetId = WidgetId(12);
 pub(crate) const IMPROVED_TRANSPARENCY: WidgetId = WidgetId(13);
+pub(crate) const SIMULATION_DISTANCE: WidgetId = WidgetId(14);
+pub(crate) const MENU_BACKGROUND_BLUR: WidgetId = WidgetId(15);
+pub(crate) const IMPROVED_FOG: WidgetId = WidgetId(16);
 
 #[derive(Component, Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[require(ScreenEntry, MenuLayer, WorldPause = WorldPause::Pause)]
@@ -47,7 +50,7 @@ pub(crate) fn video_settings_screen(
     font: &Font,
     options: &ClientOptions,
     max_gui_scale: u32,
-) -> Option<[Widget; 14]> {
+) -> Option<[Widget; 17]> {
     let [title, done] = option_sub_screen(
         screen,
         language,
@@ -67,6 +70,16 @@ pub(crate) fn video_settings_screen(
         i32::from(*VIEW_DISTANCE_RANGE.start()),
         i32::from(*VIEW_DISTANCE_RANGE.end()),
         i32::from(view_distance),
+    )?;
+    let simulation_slider = Slider::range(
+        i32::from(*SIMULATION_DISTANCE_RANGE.start()),
+        i32::from(*SIMULATION_DISTANCE_RANGE.end()),
+        i32::from(options.simulation_distance),
+    )?;
+    let blur_slider = Slider::range(
+        i32::from(*MENU_BACKGROUND_BLUR_RANGE.start()),
+        i32::from(*MENU_BACKGROUND_BLUR_RANGE.end()),
+        i32::from(options.menu_background_blur),
     )?;
     let boolean_button = |id, name_key, value| {
         Widget::new(
@@ -105,12 +118,28 @@ pub(crate) fn video_settings_screen(
     )])?;
     let quality =
         list.section_label(QUALITY, language.get("options.video.quality.header"), font)?;
-    let [render_distance] = list.option_row([Widget::new(
-        RENDER_DISTANCE,
-        GuiRect::default(),
-        render_distance_caption(language, i32::from(view_distance)),
-        WidgetKind::Slider(render_distance_slider),
-    )])?;
+    let [render_distance, simulation_distance] = list.option_row([
+        Widget::new(
+            RENDER_DISTANCE,
+            GuiRect::default(),
+            distance_caption(
+                language,
+                "options.renderDistance",
+                i32::from(view_distance),
+            ),
+            WidgetKind::Slider(render_distance_slider),
+        ),
+        Widget::new(
+            SIMULATION_DISTANCE,
+            GuiRect::default(),
+            distance_caption(
+                language,
+                "options.simulationDistance",
+                i32::from(options.simulation_distance),
+            ),
+            WidgetKind::Slider(simulation_slider),
+        ),
+    ])?;
     let [smooth_lighting, clouds] = list.option_row([
         boolean_button(SMOOTH_LIGHTING, "options.ao", options.smooth_light),
         Widget::new(
@@ -120,6 +149,18 @@ pub(crate) fn video_settings_screen(
             WidgetKind::CycleButton(CycleButton::new(2, usize::from(options.clouds))?),
         ),
     ])?;
+    let mut menu_background_blur = Widget::new(
+        MENU_BACKGROUND_BLUR,
+        GuiRect::default(),
+        menu_background_blur_caption(language, options.menu_background_blur),
+        WidgetKind::Slider(blur_slider),
+    );
+    menu_background_blur.tooltip = Some(TooltipDelay::default());
+    let mut improved_fog =
+        boolean_button(IMPROVED_FOG, "options.improvedFog", options.improved_fog);
+    improved_fog.tooltip = Some(TooltipDelay::default());
+    let [menu_background_blur, improved_fog] =
+        list.option_row([menu_background_blur, improved_fog])?;
     let mut improved_transparency = boolean_button(
         IMPROVED_TRANSPARENCY,
         "options.improvedTransparency",
@@ -138,21 +179,34 @@ pub(crate) fn video_settings_screen(
         brightness,
         quality,
         render_distance,
+        simulation_distance,
         smooth_lighting,
         clouds,
+        menu_background_blur,
+        improved_fog,
         improved_transparency,
         done,
     ])
 }
 
-pub(crate) fn improved_transparency_tooltip(language: &ClientLanguage) -> WidgetTooltip {
-    WidgetTooltip {
-        widget: IMPROVED_TRANSPARENCY,
-        text: vec![Span::new(
-            language.get("options.improvedTransparency.oitWithImprovedFog.tooltip"),
-            WHITE,
-        )],
-    }
+pub(crate) fn tooltips(language: &ClientLanguage) -> Vec<WidgetTooltip> {
+    [
+        (
+            MENU_BACKGROUND_BLUR,
+            "options.accessibility.menu_background_blurriness.tooltip",
+        ),
+        (IMPROVED_FOG, "options.improvedFog.tooltip"),
+        (
+            IMPROVED_TRANSPARENCY,
+            "options.improvedTransparency.oitWithCloudsInFog.tooltip",
+        ),
+    ]
+    .into_iter()
+    .map(|(widget, key)| WidgetTooltip {
+        widget,
+        text: vec![Span::new(language.get(key), WHITE)],
+    })
+    .collect()
 }
 
 pub(crate) fn write_option(
@@ -177,6 +231,19 @@ pub(crate) fn write_option(
             {
                 options.view_distance = Some(columns);
             }
+        }
+        (SIMULATION_DISTANCE, Some(WidgetValue::Int(columns))) => {
+            if let Ok(columns) = u8::try_from(columns) {
+                options.simulation_distance = columns;
+            }
+        }
+        (MENU_BACKGROUND_BLUR, Some(WidgetValue::Int(radius))) => {
+            if let Ok(radius) = u8::try_from(radius) {
+                options.menu_background_blur = radius;
+            }
+        }
+        (IMPROVED_FOG, Some(WidgetValue::Choice(_))) => {
+            options.improved_fog = !options.improved_fog;
         }
         (VSYNC, Some(WidgetValue::Choice(_))) => options.vsync = !options.vsync,
         (FULLSCREEN, Some(WidgetValue::Choice(_))) => options.fullscreen = !options.fullscreen,
@@ -280,7 +347,20 @@ fn max_framerate_caption(language: &ClientLanguage, max_framerate: u16) -> Strin
     )
 }
 
-fn render_distance_caption(language: &ClientLanguage, columns: i32) -> String {
+fn menu_background_blur_caption(language: &ClientLanguage, radius: u8) -> String {
+    let value = match radius {
+        0 => language.get("options.off").to_owned(),
+        radius => radius.to_string(),
+    };
+    option_caption(
+        language,
+        "options.generic_value",
+        "options.accessibility.menu_background_blurriness",
+        &value,
+    )
+}
+
+fn distance_caption(language: &ClientLanguage, name_key: &str, columns: i32) -> String {
     let chunks = [vec![Span::new(columns.to_string(), 0)]];
     let value: String = language
         .translate("options.chunks", 0, &chunks)
@@ -290,7 +370,7 @@ fn render_distance_caption(language: &ClientLanguage, columns: i32) -> String {
     option_caption(
         language,
         "options.generic_value",
-        "options.renderDistance",
+        name_key,
         &value,
     )
 }
@@ -321,7 +401,7 @@ impl OptionScreen for VideoSettingsScreen {
             layout.max_gui_scale,
         )?;
         let mut menu = Menu::new(widgets_of(extent, input, widgets)?);
-        menu.tooltips = vec![improved_transparency_tooltip(layout.language)];
+        menu.tooltips = tooltips(layout.language);
         Some(menu)
     }
 
