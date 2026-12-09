@@ -273,16 +273,57 @@ not close those two files at the level of items. Each step counts again and stop
 | Crate | Entries | Files |
 |---|---|---|
 | `worldgen_flat` (new) | 4 | `flat_layers` (today `flat.rs`), `flat_settings` (today `flat_world.rs`), `flat_column` (the flat branch of `stages.rs`), `lib` |
-| `worldgen_terrain` (new) | 15 | `beta_caves`, `biome_upscale`, `climate_box`, `column_caches`, `modern_carvers`, `surface`, `generation_planner`; from `lib.rs`: `chunk_lattice`, `column_fill`, `column_biomes`, `legacy_surface`; from `stages.rs`: `terrain_column` (`fill_pooled`, `fill_group_climate`); `terrain_scratch` (the terrain fields of `GenerationScratch`); `terrain_plan` (the noise arm of `dimension_plan.rs`, the carver table, and the two functions of `routers.rs`, which it alone calls); `lib` |
-| `worldgen_staging` (new) | 8 | `staging`, `task`, `ring_cubes`, `stored_biomes`, `block_state`; from `stages.rs`: `column_region`, `decoration` (the trait, `NoDecoration` and `WorldgenTemplates`); `lib` |
-| `worldgen_decoration` (new) | 12 | `feature_compile`, `feature_program`, `features`, `generator`, `resolver`, `trees`, `beta_ores`, `decoration_scratch`; from `stages.rs`: `region_run`; `feature_plan` (the feature arm of `dimension_plan.rs` and the feature sources of `world_tables.rs`); `structure_stage` (the trait and `NoStructures`); `lib` |
-| `worldgen_structure_program` (new) | 5 | `compiled_structure` (from `feature_program.rs`), `structure_run` (today `structures/place.rs`), `structure_plan` (the structure arm of `dimension_plan.rs`), `vanilla_structures` (the host of the trait), `lib` |
+| `worldgen_terrain` (new) | 13 | `beta_caves`, `biome_window`, `climate_box`, `modern_carvers`, `surface`, `generation_planner`; from `lib.rs`: `chunk_lattice`, `column_fill`, `column_biomes`; from `stages.rs`: `terrain_column`; `terrain_scratch`; `terrain_plan`; `lib`. The section "The column biomes and the terrain" gives the content of each file. |
+| `worldgen_staging` (new) | 8 | `staging`, `task`, `ring_cubes`, `stored_biomes`, `block_state`; from `stages.rs`: `column_region` (with `RegionInputs`, the part of `FillContext` that a region reads), `decoration` (the trait, `NoDecoration` and `WorldgenTemplates`); `lib` |
+| `worldgen_decoration` (new) | 13 | `feature_compile`, `feature_program`, `features`, `generator`, `resolver`, `trees`, `beta_ores`, `decoration_scratch`, `template_names`; from `stages.rs`: `region_run`; `feature_plan` (the feature arm of `dimension_plan.rs` and the feature sources of `world_tables.rs`); `structure_stage` (the trait and `NoStructures`); `lib` |
+| `worldgen_structure_program` (new) | 6 | `compiled_structure` (from `feature_program.rs`), `structure_run` (today `structures/place.rs`), `structure_freeze` (today `structures/mod.rs`), `structure_plan` (the structure arm of `dimension_plan.rs` and of `world_tables.rs`), `vanilla_structures` (the host of the trait), `lib` |
 | `worldgen_generator` | 0 | The crate is deleted. `dimension_plan.rs` and `world_tables.rs` split by arm into the plan file of each rules crate, and each crate gets its own error type. `generate_area` and `generate_column` have users only in the example `worldgen_preview` and in benches; step 7 decides their place. |
 
-`worldgen_terrain` is at the limit by estimate. `block_state.rs` is below the terrain and the
-feature program, because `routers.rs` and `resolver.rs` both name it. `GenerationScratch` is
-split, because its decoration part names `generator.rs`. If the count of step 5 gives 16 or
-more, the step stops: the legacy pass and the modern pass have no witness apart.
+`block_state.rs` is below the terrain and the feature program, because `routers.rs` and
+`resolver.rs` both name it. `GenerationScratch` is split, because its decoration part names
+`generator.rs`. If the count of step 5 gives 16 or more, the step stops: the legacy pass and the
+modern pass have no witness apart.
+
+**The column biomes and the terrain.** The author measured at commit `3d36659a3`. The column
+biomes get no crate of their own. Each production reader of `BiomeWindow`, `BiomeGrid`,
+`ClimateBox`, `upscale_biomes`, the function `end_biome_grid`, `PresetBiomeTables` and
+`FillIds` is a terrain file. Outside the generator, only its tests, its benches, its example
+and its fixtures crate name them. No production crate takes the column biomes without the
+terrain. The client reads the biomes of a column from the chunk packet. `locate` and the
+structure index read the biome at one position through `MultiNoiseBiomeTable` and `EndBiomes`
+of `worldgen_seed_map`. Thus a column biome crate has no witness, and RFD 37 keeps the items
+out of `worldgen_seed_map`.
+
+The column biome files go into `worldgen_terrain` by the placement rule of RFD 14
+(determinations 9 and 17, reading C). The rule applies because step 5 moves each file.
+
+| Item | The files that name it after step 5 | Its place |
+|---|---|---|
+| `BiomeWindow` | `climate_box`, `column_biomes` | own file `biome_window` |
+| `ClimateBox` | `column_biomes`, `column_fill`, `terrain_column` | own file `climate_box` |
+| `BiomeGrid` | `column_biomes` only, as a result | `column_biomes` |
+| `upscale_biomes` and its private items | called by `column_biomes` only | `column_biomes` |
+| the function `end_biome_grid` | called by `column_biomes` only; `EndBiomes` goes to `worldgen_seed_map` | `column_biomes` |
+| `PresetBiomeTables`, `require_registry` | `terrain_plan` only | `terrain_plan` |
+| `FillIds`, `require_tags` | `terrain_plan` only | `terrain_plan` |
+| `require_id` | called by `surface` only | `surface` |
+| `ColumnCaches` | `column_fill` only, as a parameter of `fill_column_dense_any` and `generate_column` | `column_fill` |
+| `apply_beta_surface`, `beta_surface_rng` | called by `terrain_column` only | `terrain_column` |
+
+`terrain_plan` holds `TerrainPlan`, the terrain part of `FillContext`, with its constructor.
+The constructor is the reader of `PresetBiomeTables` and `FillIds` today. The file also holds
+the noise arm of `dimension_plan.rs`, the terrain arm of `world_tables.rs`, the carver table and
+the two functions of `routers.rs`. `FillContext` splits in step 5. `RegionInputs` goes to
+`worldgen_staging`, the feature program goes to the host of `Decoration` in step 6, and the
+structure index goes to `SeedMap`. `terrain_scratch` holds the terrain fields of
+`GenerationScratch`: the column, the caches and the material scratch.
+
+`beta_chunk_seed` has two readers with no edge between them: `modern_carvers` of the terrain and
+`beta_ores` of the feature program. It goes to `legacy.rs` of `mcrs_minecraft_random`, beside
+`LegacyRandom`, which it calls. That crate has 6 entries.
+
+The terrain has 13 entries by this estimate. Thus step 5 has a margin of two entries for an item
+of `lib.rs` or `stages.rs` that the author did not place.
 
 `column_blocks.rs` moves to `chunk`, which owns the section palettes that it packs. `chunk` then
 has 12 entries. It is not a new crate: the flat kernel and the terrain kernel both name it, and
@@ -321,7 +362,8 @@ the crate that holds the items they build, and the crate gets the name
 | `engine_generation` above `engine_host` | determination 13 of RFD 14 | `vanilla_command_set`, `console` and `vanilla_respawn` take `engine_host` without it | the stand-alone tree of `vanilla_command_set` |
 | the flat part (`worldgen_flat`, `vanilla_worldgen_flat`) against the noise part, the features and the structures; no edge | step 4 of RFD 26; determination 14 of RFD 14 | the profile "Minigame server", root `vanilla_worldgen_flat` | the new row of `crates/profiles.json` |
 | `worldgen_staging` below `worldgen_decoration` | determination 13 | `vanilla_worldgen_noise` takes the staging and the terrain without the feature program | its stand-alone tree holds no `worldgen_decoration` and no `worldgen_feature_place` |
-| `worldgen_terrain` against `worldgen_decoration`; no edge after `block_state` and the scratch split | determination 14 | the same crate | the same tree |
+| `worldgen_terrain` against `worldgen_decoration`; no edge after `block_state`, `beta_chunk_seed` and the scratch split | determination 14 | the same crate | the same tree |
+| `worldgen_staging` below `worldgen_terrain`: `terrain_column` makes a `FilledSnapshot` | determination 13 | `worldgen_decoration` and `vanilla_worldgen_features` take the staging without the terrain, after step 6 | the stand-alone tree of `vanilla_worldgen_features` holds `worldgen_staging` and no `worldgen_terrain` |
 | `worldgen_decoration` below `worldgen_structure_program` | determination 13 | `vanilla_worldgen_features` takes the feature program without the structure program | its stand-alone tree holds no `worldgen_structure_place` and no `worldgen_structure_program` |
 | `worldgen_seed_map` below the terrain | determination 13 | `worldgen_structure_program` and `vanilla_worldgen_structures`, after step 7. `structures/place.rs` names the index and no terrain file (measured). The structure arm of the plan is an estimate. | the stand-alone tree of `vanilla_worldgen_structures` holds `worldgen_seed_map` and no `worldgen_terrain` |
 | `worldgen_seed_map` below the structure program | determination 13 | `vanilla_worldgen_noise` takes the terrain and the seed map without the feature program | its stand-alone tree holds `worldgen_seed_map` and no `worldgen_feature_place` |
@@ -431,28 +473,37 @@ are merged. Step 5 holds the cut of job 3.
    RFD 38 say: `structures/index.rs`, `structures/nearest_biome.rs`, `height_probe.rs`,
    `probe_lattice.rs`, the items of its first table, and the new `seed_map.rs`. `locate.rs`
    moves to `vanilla_worldgen_noise`, reads `Option<Res<SeedMap>>`, and names no item of the
-   generator. `LocateCommandPlugin` moves with it. Entries: generator 37 to 22 by the file list: 8 terrain files, 5 staging files and the two
-   probe files leave. New crates: `worldgen_staging` 8, `worldgen_terrain` 15,
-   `vanilla_worldgen_noise` 10, `worldgen_seed_map` 9. Witness pair: the tree of
+   generator. `LocateCommandPlugin` moves with it. `beta_chunk_seed` moves to
+   `mcrs_minecraft_random`. Entries: generator 37 to 17 by the file list. These 20 files leave:
+   13 to the terrain (`column_caches`, `beta_caves`, `biome_upscale`, `climate_box`,
+   `modern_carvers`, `surface`, `generation_planner`, `routers`, `biome_window`, `biome_grid`,
+   `end_biome_grid`, `ids`, `multi_noise_biomes`), 5 to the staging, and the two probe files.
+   `EndBiomes` and `MultiNoiseBiomeTable` go to `worldgen_seed_map`. New crates:
+   `worldgen_staging` 8, `worldgen_terrain` 13, `vanilla_worldgen_noise` 10,
+   `worldgen_seed_map` 9. Witness pair: the tree of
    `vanilla_worldgen_noise` holds `worldgen_seed_map` and no `worldgen_feature_place`.
    The seed map has two more pairs. The pair with the staging gets its witness in step 6. The
    pair with the terrain gets its witness in step 7: until then `stages.rs`,
    `dimension_plan.rs` and `generate_area.rs` of the remainder name terrain files. Thus steps
    5, 6 and 7 go to one integration branch as three pull requests. The branch merges into
-   `main` after step 7. The line of `worldgen_generator/src/` leaves the baseline in the step
-   whose count gives 15 or less. Change the `sources` lines of
+   `main` after step 7. The line of `worldgen_generator/src/` stays after step 5, with 17
+   entries. Change the `sources` lines of
    `concepts/layers.mdx` and `crates/use-as-library.mdx`. Conflict: steps 4 and 6.
 6. **The feature program.** Crates: `worldgen_decoration` (new), `vanilla_worldgen_features`
    (new), `worldgen_generator`, `vanilla_worldgen`, `mcrs_minecraft_server`, `client`. The field
    of the compiled structures leaves `FeatureProgram`, and the trait `StructureStage` enters.
-   Entries: new crates 12 and 6. Witness pair: the tree of `vanilla_worldgen_features` holds no
-   `worldgen_structure_place`; the tree of `vanilla_worldgen_features` holds no
-   `worldgen_seed_map`. Change `server/data-packs.mdx`. Run `run-client`. Conflict: step 7.
+   `template_names` goes to `worldgen_decoration`: `feature_compile` is its lowest reader, and
+   the freeze of the structures is above it. Entries: new crates 13 and 6. The generator goes
+   from 17 to 8: `world_tables_error`, `plan_error`, `generate_area`, `world_tables`,
+   `dimension_plan`, `stages`, `lib` and `structures/`. Remove the line of
+   `worldgen_generator/src/` from `.deslop-please.allow` in this step. Witness pairs: the tree
+   of `vanilla_worldgen_features` holds no `worldgen_structure_place`, no `worldgen_seed_map`
+   and no `worldgen_terrain`. Change `server/data-packs.mdx`. Run `run-client`. Conflict: step 7.
 7. **The structure program, and the end of the two old crates.** Crates:
    `worldgen_structure_program` (new), `vanilla_worldgen_structures` (new),
    `mcrs_minecraft_server`, `client`, the example `worldgen_preview`, the benches of the
    generator. Delete `worldgen_generator`, `vanilla_worldgen` and `WorldGenPlugin`. Entries: new
-   crates 5 and 3. Change `docs/crates.md`, `docs/structures.md`, `docs/scattering.md`,
+   crates 6 and 3. Change `docs/crates.md`, `docs/structures.md`, `docs/scattering.md`,
    `docs/clean-room.md` and `crates/overview.mdx` in two languages. Run `run-client`.
    Witness pair of the seed map: the tree of `vanilla_worldgen_structures` holds
    `worldgen_seed_map` and no `worldgen_terrain`. Stop rule: a file of the structure program
@@ -563,3 +614,15 @@ in the crate map; it goes to `vanilla_worldgen_noise`, which inserts the resourc
 The generator enters step 4 with 40 entries, and step 5 leaves 22 by the file list. The seed
 map gets its last witness in step 7, so steps 5 to 7 merge into `main` together. Question 7 is
 new.
+
+2026-12-10, note on the count of step 5: the author measured at commit `3d36659a3`. Steps 3 and
+4 did not run, and `worldgen_generator/src/` has 40 entries. The production readers of the
+column biomes are terrain files only, so no crate of their own has a witness. The section "The
+column biomes and the terrain" places each item by the placement rule of RFD 14. The terrain
+then has 13 entries, the feature program 13 and the structure program 6. The generator has 17
+entries after step 5 and 8 after step 6, so step 6 removes its line from the baseline. Two
+facts are new: `ColumnRegion` holds the whole `FillContext`, and `beta_chunk_seed` has a reader
+on each side of the terrain and the feature program. Step 5 splits `FillContext`, and
+`beta_chunk_seed` goes to `mcrs_minecraft_random`. The lines of `worldgen_feature_place`,
+`worldgen_structure_place` and `worldgen_structure/src/hardcoded/` stay: question 2 holds them,
+and step 8 has no job. No production crate takes one placer or one family without the others.
