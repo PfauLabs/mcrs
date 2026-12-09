@@ -300,17 +300,17 @@ fn time_target_and_limit_cases() -> Vec<(&'static str, Text<Named>, i64, bool)> 
         ),
         (
             "time set 100000d",
-            said("commands.time.set.absolute", vec![ow(), i32::MAX.into()]),
-            i64::from(i32::MAX),
-            true,
+            red(said(
+                "commands.time.no_time_marker_found",
+                vec![name("minecraft:100000d"), ow()],
+            )),
+            0,
+            false,
         ),
         (
             "time add 5",
-            said(
-                "commands.time.set.absolute",
-                vec![ow(), (i64::from(i32::MAX) + 5).into()],
-            ),
-            i64::from(i32::MAX) + 5,
+            said("commands.time.set.absolute", vec![ow(), 5i64.into()]),
+            5,
             true,
         ),
     ]
