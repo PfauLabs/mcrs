@@ -126,9 +126,11 @@ The author made the module graph of each `src/` from the `crate::` paths outside
   column biomes, and the legacy surface.
 - `src/tests/` holds 63 files behind the feature `test-support`. The same feature gates 10 items
   outside `src/tests/`, in `stages.rs`, `generator.rs`, `modern_carvers.rs` and
-  `structures/index.rs`. `vanilla_worldgen` and the tests
-  of `server` name `tests::corpus`, `tests::ladder`, `tests::surface` and
-  `tests::parameter_list_id`. `worldgen_fixtures` is below the generator, so it cannot hold them.
+  `structures/index.rs`. `vanilla_worldgen` names `tests::corpus`, `tests::ladder`,
+  `tests::surface`, `tests::bare_fill_context`, `tests::build_beta_router` and
+  `tests::parameter_list_id`, and the gated `plan_alone` and `starts_alone`. The tests of
+  `server` name none of them; only its manifest names the feature. `worldgen_fixtures` is below
+  the generator, so it cannot hold them.
 - `structures/` holds `mod.rs` (the freeze of the structure tables), `index.rs`,
   `nearest_biome.rs` and `place.rs`.
 - `structures/index.rs` names `end_biome_grid`, `multi_noise_biomes`, `probe_lattice`,
@@ -210,17 +212,123 @@ structure template and the entities that a template makes.
   `worldgen_feature_place`. This is the only pair.
 - Counts: `worldgen_feature_place` 41 to 39. `crates/rules/worldgen` 5 to 6.
 
-**A4. The tests of the generator leave `src/`.** Determination 19 of RFD 14 applies.
+**A4. The tests of the generator leave `src/`.** Determination 19 of RFD 14 applies. The
+first text of this step did not fit the rules. The section "Why the first plan of A4 did not fit"
+gives the cause. This text replaces it.
 
-- Each case module of `src/tests/` moves to `tests/it` of the generator. A case that reads a
-  private item moves into a test module of the file that holds that item. No item becomes
-  public for a test.
-- The modules that `vanilla_worldgen` and `server` name go to a fixtures crate,
-  `tools/mcrs_minecraft_worldgen_generator_fixtures`, as RFD 27 does for physics. `tools/` then
-  has 15 members with a Rust file.
-- The feature `test-support` of the generator stays for the 10 gated items. It no more gates a
-  module. Counts: 41 to 40.
-- The author did not count the cases that read a private item.
+*The classes.* The crate has 160 cases with 543 asserts. A case is in one of two classes.
+
+- **A public case** reads only public items of the generator. It goes to `tests/it`, and it
+  takes its inputs from the fixtures crate.
+- **A unit case** reads a private item. It goes into the test module of the file that holds the
+  item. It names the fixtures crate only for a value whose type is of a crate below the
+  generator. `collision_table` does the same with `physics_fixtures`.
+
+No case is in a third class. A unit case cannot take a generator type from the fixtures crate:
+the fixtures crate links the generator as a library, and the unit case is in a second build of
+the generator, so the two types differ (`E0308`).
+
+*The fixtures crate.* `tools/fixtures/mcrs_minecraft_worldgen_generator_fixtures` holds each
+helper that more than one test file names, and each helper that `vanilla_worldgen` names. It
+has 12 entries: the 11 files that hold the helpers of `src/tests/` today, and `column_plans.rs`
+for `plan_alone` and `starts_alone`. Each helper has one copy. No file of `src/` and no file of `tests/it` holds a
+copy of a helper.
+
+- A helper that only wraps one call of a public constructor is removed. Each call site holds
+  the call. `overworld_table` is such a helper: its sites call `MultiNoiseBiomeTable::of_preset`.
+  Its two inputs, `preset_ids` and `registry_numbered_as`, have no generator type, and they go
+  to the fixtures crate.
+- A helper that takes or returns a generator type, and that a unit case needs, is cut at that
+  type. The part below the type goes to the fixtures crate, and the call site holds the call
+  of the generator. `fluid_resolver_test` and `corpus_state` of `modern_features` are such
+  helpers: the fixtures crate gives the block state, and the case calls `Resolver::new` and
+  `resolve`.
+- `fill` of the surface fixtures is a copy of `ColumnBlocks::fill_strip`. It is deleted, and
+  its callers call the method.
+- `Corpus::structures` of the fixtures crate becomes a public field. A fixtures crate is test
+  code, so this is not a change of a library.
+
+*The items that become public.* Each item below completes a public item that a caller outside
+the crate can name today and cannot use. No item becomes public only for a test.
+
+| Item | The public item that it completes | A user outside the tests |
+|---|---|---|
+| `resolver::world_states` | `FeatureProgram::build` takes `&WorldStates`, and no public function makes the value | A tool that builds a feature program for one dimension |
+| `generator::decoration_seed` | `Generator::place` takes a random source, and the seed of a chunk has no public function | A minigame world that runs one generator on the seed chain of the game |
+| `modern_carvers::carve_sources` | `PlanCarving::Windows` gives `ColumnCarving::Window`, and only the legacy carver can read the window | A map that draws the caves of a column |
+| `ColumnRegion::add_entities` (new) | The region takes blocks, block entities and ticks through public traits. It takes entities only through a private field | A decoration of a server that places a mob |
+
+`ColumnRegion::run` calls `add_entities` in place of the write to the field, so production
+code is the first caller. Steps 5 and 6 of RFD 43 put the region and the run into two crates,
+and they need the same method then.
+
+*The feature `test-support`.* The first text kept the feature for 10 items. A feature that
+hides code is not allowed, and the fixtures crate cannot stand on it. This step deletes the
+feature.
+
+| Gated item | Ruling |
+|---|---|
+| `pub mod tests` | It is deleted with `src/tests/`. |
+| `plan_alone`, `starts_alone` | They move to the fixtures crate. Their bodies name only public items. |
+| `ColumnProgram::modern` | It is deleted. One function of the fixtures crate holds the struct literal. |
+| `ModernCarverBlockIds::for_test` | It is deleted. The callers call `ModernCarverBlockIds::resolve`. An empty list gives the same value. The other callers give the one state of bedrock, and `resolve` with the block gives that state. |
+| `starts_reaching`, `starts_reaching_each`, `gated_chunks`, `GatedChunk` | The gate is removed. They are the query "which structure starts reach these columns" of the structure index. A world map with structures is its user. Step A5 moves them to `worldgen_seed_map`. |
+| `Generator::places_something`, `Nested::places_something` | The gate is removed. It is a property of a public enum. A tool that checks a data pack is its user. |
+
+The three items of `modern_carvers.rs` behind `cfg(test)` stay. Their cases are unit cases in
+the same file.
+
+*The cases that the rulings move to `tests/it`.* The author found 12 cases that read a private
+item and also a generator type from a helper. Each has a ruling, and no case is weaker.
+
+| Cases | Private item | Ruling |
+|---|---|---|
+| 5 of `carving_regions` | the field `column` of `GenerationScratch`; `carve_sources` | The case makes the column with `ColumnBlocks::from_sections` from the snapshot that `fill_pooled` returns. `carve_sources` is public. |
+| 1 of `corpus_ores` | `decoration_seed` | The item is public. |
+| 1 of `stages.rs` | the field `entities` of `ColumnRegion` | The case calls `add_entities`. |
+| 1 of `end_columns` | `require_id` | The case gives `EndBiomes::from_lookup` a lookup in the registry. The diagnostics were only the text of a panic. |
+| 4 of `surface` | `descend_strip`, `Visit`, `Descent`, `set_block` | They stay unit cases in `surface.rs`. Their one helper was `fill`, and they call `fill_strip`. |
+
+One more case leaves the unit class: the case of `ids` that reads `require_id` calls
+`SurfaceIds::resolve`, which is the same call chain. The implementer checks one time that the
+column from `from_sections` has the same cells as the scratch column, and does not commit that
+check.
+
+*The unit cases.* 31 cases are unit cases that come from `src/tests/`.
+
+| File of `src/` | Cases | From |
+|---|---|---|
+| `lib.rs` | 4 | `cell_census` (3), `end_columns` (1) |
+| `end_biome_grid.rs` | 1 | `end_columns` |
+| `biome_upscale.rs` | 4 | `biome_upscale` |
+| `stored_biomes.rs` | 5 | `stored_biomes` |
+| `multi_noise_biomes.rs` | 3 | `multi_noise_biomes` |
+| `modern_carvers.rs` | 4 | `modern_carvers` |
+| `surface.rs` | 4 | `surface` |
+| `trees.rs` | 3 | `corpus_generators` (2), `modern_features` (1) |
+| `resolver.rs` | 1 | `modern_features` |
+| `block_state.rs` | 2 | `template_manifest`, the full file: its two cases share the reader of the dump |
+
+One case of `corpus_generators` is a list of five checks. Four checks take a feature program
+from a helper, and the check of the state providers reads the private `compile_provider`. That
+check becomes a case of its own in `trees.rs`, with the same asserts. The other four stay one
+case in `tests/it`. Thus the crate has 161 cases after the step, and the count of asserts does
+not change.
+
+13 unit cases are in `src/` today and stay. The 8 cases of the test module of `stages.rs` go
+to `tests/it/stages.rs`: 7 read only public items, and the last calls `add_entities`. Thus
+`src/` holds 44 cases and `tests/it` holds 117. The counts come from the compiler errors and a
+search. The implementer closes them against the list of 160 cases and 543 asserts.
+
+*The layout.* `tests/it` has 12 entries: `main.rs`, `stages.rs`, `surface.rs`,
+`corpus_generators.rs`, `corpus_ores.rs`, `support.rs`, and the six directories that
+`src/tests/` has today. No directory has more than 9 files. The step adds no directory. The
+data files go to `tests/fixtures`. The longest file is `lib.rs` with about 1600 lines; the
+lint gives no `long-file` finding at 1630 lines.
+
+*The count.* `src/` goes from 41 to 40. This step has no cut, and no cut with a witness exists
+inside the tests. `src/` reaches 15 through step A5 (32), step 4 of RFD 43 (29) and step 5 of
+RFD 43 (about 14, an estimate of RFD 43). The unit cases move with their files in those steps.
 
 **A5. `mcrs_minecraft_worldgen_seed_map`, a new rules crate.** It holds what a seed decides
 before a block exists: the biome at a position, the base height, and the structure starts.
@@ -261,6 +369,28 @@ before a block exists: the biome at a position, the base height, and the structu
 
 Stage A removes one of the five lines. The items of each `lib.rs` are not counted here. They
 become files in stage B, when a change touches them.
+
+### Why the first plan of A4 did not fit
+
+The implementer of the first text stopped. The causes are five.
+
+1. **Two rules of the text met in one case.** The text sent a case that reads a private item
+   into `src/`, and it sent each shared helper to a fixtures crate above the generator. A case
+   that needs both cannot be built: the helper gives a type of the library build, and the case
+   is in the test build. The text did not count those cases. The count is 12 cases, and more
+   cases through a helper that two test files share.
+2. **The two ways out are not allowed.** A copy of the helper in `src/` is a second copy. An
+   item that becomes public only for the case is an interface for a test.
+3. **The text kept the feature `test-support` for 10 items.** The fixtures crate then needs
+   the feature, and a new crate stands on a gate that hides code.
+4. **The text did not test each helper.** One helper is a copy of a public method. Some
+   helpers wrap one constructor. Four private items complete a public item that no outside
+   caller can use without them. With these facts, no case is in both classes.
+5. **The list of users was wrong.** `mcrs_minecraft_server` names no item of `tests::` and no
+   gated item. Only its manifest names the feature.
+
+The count of the first text was correct: the step takes one entry. It gave no way to 15, and
+this text names the steps that give it.
 
 ### Stage B: the parts that have no witness
 
@@ -342,11 +472,20 @@ so two steps do not run at the same time.
    Change `tools/fixtures.json` and the template fixtures path if they name the moved tests.
    Conflict: step 5, by the `use` lines of the generator.
 4. **A4, the tests of the generator.** Crates: `worldgen_generator`,
-   `worldgen_generator_fixtures` (new, in `tools/`), `vanilla_worldgen`, `server`. Files moved:
-   the 63 files of `src/tests/`. Entries: 41 to 40. Change the `sources` line of
-   `docs-site/src/content/docs/en/index.mdx` and the capture procedure files that name
-   `src/tests/fixtures`. Conflict: step 5, by `lib.rs` of the generator; each RFD that adds a
-   crate to `tools/`.
+   `worldgen_generator_fixtures` (new, in `tools/fixtures/`), `vanilla_worldgen`, and the
+   manifest of `mcrs_minecraft_server`. Files moved: the 63 files of `src/tests/`. Entries: 41
+   to 40; the fixtures crate 12; `tests/it` 12. The order of the work:
+   1. Make the four items of the table public, and remove the gate of the six items.
+   2. Move the helpers to the fixtures crate. Delete `fill`, `overworld_table`,
+      `ColumnProgram::modern` and `for_test`.
+   3. Move each case to its class. Delete the feature `test-support` from the manifest of the
+      generator, and its name from the manifests of `vanilla_worldgen` and
+      `mcrs_minecraft_server`.
+   4. Compare the list of cases and the count of asserts with the list before the step.
+   Change the `sources` line of `docs-site/src/content/docs/en/index.mdx` and the capture
+   procedure files that name `src/tests/fixtures`. Checks: `cargo nextest run` for the
+   generator, the fixtures crate and `vanilla_worldgen`; the lint gives no new finding.
+   Conflict: step 5, by `lib.rs` of the generator.
 5. **A5, the seed map.** Crates: `worldgen_generator`, `worldgen_seed_map` (new),
    `worldgen_feature_place` and `biome` (three items of `terrain_skin.rs` go down to `biome`),
    `vanilla_worldgen`, `vanilla_command`. Files moved: 11, and one new file. Entries: generator
@@ -384,6 +523,19 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up.
   crate takes the biome field without the index.
 - **The layout crate in stage A.** It has 21 entries, so it adds a line to the baseline.
 - **The generator tests in `worldgen_fixtures`.** That crate is below the generator.
+- **A test file in `src/` of the generator for the helpers of the unit cases.** It is a fixture
+  in `src/`, which determination 19 of RFD 14 ends, and it is a second copy of each helper.
+- **The helpers without a generator type in a second fixtures crate below the generator.** They
+  need the density router, the surface rules and the placers, so the crate is not below those
+  crates, and `worldgen_fixtures` cannot take them. A unit case can name the fixtures crate of
+  this step for such a value. No second crate is necessary.
+- **Step A4 after step 5 of RFD 43.** The cut puts most private items and their inputs into
+  different crates. But `vanilla_worldgen` needs the fixtures crate before that step, and the
+  rulings of this text leave no case that must wait.
+- **`column_blocks.rs` moves to `chunk` in this step.** Step 4 of RFD 43 does it. This step
+  does not need it, because `fill` is deleted.
+- **A cut of the generator in this step, to reach 15.** The tests have no user that takes one
+  part. Steps A5 and RFD 43 have the witnesses.
 
 ## Open questions
 
@@ -395,8 +547,7 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up.
 2. **Which generators and stages can a server remove?** The proposal names five: flat, legacy,
    noise, structures, features. The plugin point of a stage is a design of layer 5, and it needs
    its own RFD.
-3. **Where does the fixtures crate of A4 go?** `tools/` reaches 15 members with it. The RFD of
-   the tools can give a sub-group directory first.
+3. **Where does the fixtures crate of A4 go?** Settled: `tools/fixtures/`, as RFD 43 says.
 4. **The marker of `worldgen/structure_set` in A1.** The generator writes an empty enum
    `StructureSet` into `registry_keys.rs`, and `lib.rs` has a struct with the same name. The
    implementer checks that `worldgen_key` can hold the marker and that the struct binds to it.
@@ -444,3 +595,10 @@ it, so the plugins are four. The fixtures crate of step A4 goes to `tools/fixtur
 answers question 3. Questions 1 and 2 have the determination of the coordinator in RFD 43. The
 placers and the two family sets get no cut from the plugin crates; question 2 of RFD 43 holds
 them.
+
+2026-12-09, step A4 written again: the implementer of the first text stopped, and the maintainer
+delegated the rulings to the author of this change. Four items become public, each because it
+completes a public item. The feature `test-support` of the generator is deleted. Each of the 160
+cases has one class and one place, and each helper has one copy. The step still takes one entry
+of `src/`; steps A5 and 4 and 5 of RFD 43 take the others. The author measured the private reads
+with the compiler in the work tree of the implementer, at commit `5d4515045`.
