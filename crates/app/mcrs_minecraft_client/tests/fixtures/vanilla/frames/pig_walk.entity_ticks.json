@@ -1,6 +1,6 @@
 {
   "scene": "pig_walk",
-  "version": "26.4-snapshot-7",
+  "version": "26.4",
   "updates": [
     {
       "update": 27,
@@ -127,7 +127,7 @@
       ]
     },
     {
-      "update": 143,
+      "update": 142,
       "entities": [
         {
           "entity": 218,
@@ -158,7 +158,7 @@
       ]
     },
     {
-      "update": 159,
+      "update": 158,
       "entities": [
         {
           "entity": 218,
@@ -189,7 +189,7 @@
       ]
     },
     {
-      "update": 227,
+      "update": 226,
       "entities": [
         {
           "entity": 218,
@@ -220,7 +220,7 @@
       ]
     },
     {
-      "update": 243,
+      "update": 242,
       "entities": [
         {
           "entity": 218,
