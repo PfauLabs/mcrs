@@ -2,7 +2,7 @@ use bevy_app::{App, FixedFirst, Plugin, Startup};
 use bevy_ecs::prelude::*;
 use bevy_ecs::system::SystemParam;
 use mcrs_minecraft_engine_dimension::{GameRules, WorldSave};
-use mcrs_minecraft_environment::{AdvanceTime, WorldClock, WorldClocks};
+use mcrs_minecraft_environment::{WorldClock, WorldClocks};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_save::{
@@ -15,7 +15,7 @@ use tracing::error;
 
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_cells::{AutosavePlugin, advance_autosave_cadence, autosave_due};
-use mcrs_minecraft_engine_shared::{BackgroundWriter, SavedSpawn, Weather, WriteJob};
+use mcrs_minecraft_engine_shared::{BackgroundWriter, SavedSpawn, ServerEdit, Weather, WriteJob};
 
 pub struct WorldStatePlugin;
 
@@ -44,8 +44,6 @@ fn load_world_state(
     save: Option<Res<WorldSave>>,
     mut time: ResMut<GameTime>,
     mut weather: ResMut<Weather>,
-    mut rules: ResMut<GameRules>,
-    mut advance: ResMut<AdvanceTime>,
     mut clocks: ResMut<WorldClocks>,
     registries: Option<Res<CurrentRegistries>>,
 ) {
@@ -67,9 +65,8 @@ fn load_world_state(
     }
     if let Some(saved) = Loaded::read(read_game_rules(&save.0), "game rules").present() {
         for (rule, value) in saved.iter() {
-            rules.set(rule, value);
+            commands.trigger(ServerEdit::GameRule { rule, value });
         }
-        advance.set_if_neq(AdvanceTime(rules.is_on(GameRule::AdvanceTime)));
     }
     if let Some(registries) = registries
         && let Some(registry) = registries.registry::<WorldClock>()
@@ -305,6 +302,7 @@ fn reap_world_state(mut writer: ResMut<WorldStateWriter>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server_state_host_plugin::apply_host_edit;
     use bevy_ecs::system::RunSystemOnce;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_save::{write_game_rules, write_level_dat, write_weather};
@@ -319,9 +317,9 @@ mod tests {
         world.init_resource::<GameTime>();
         world.init_resource::<Weather>();
         world.init_resource::<GameRules>();
-        world.init_resource::<AdvanceTime>();
         world.init_resource::<WorldClocks>();
         world.init_resource::<WorldStateWriter>();
+        world.add_observer(apply_host_edit);
         world
     }
 
@@ -359,7 +357,6 @@ mod tests {
         assert_eq!(world.resource::<Weather>().clear_ticks, 90);
         assert!(world.resource::<Weather>().raining);
         assert!(!world.resource::<GameRules>().is_on(GameRule::AdvanceTime));
-        assert!(!world.resource::<AdvanceTime>().0);
         assert_eq!(
             world.resource::<GameRules>().get(GameRule::RandomTickSpeed),
             7

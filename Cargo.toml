@@ -204,6 +204,7 @@ mcrs_minecraft_keys = { path = "crates/data/registry/mcrs_minecraft_keys", defau
 mcrs_minecraft_game_mode = { path = "crates/data/entity/mcrs_minecraft_game_mode" }
 mcrs_minecraft_vanilla_command = { path = "crates/vanilla/command/mcrs_minecraft_vanilla_command" }
 mcrs_minecraft_vanilla_access = { path = "crates/vanilla/server/mcrs_minecraft_vanilla_access" }
+mcrs_minecraft_vanilla_server_state = { path = "crates/vanilla/server/mcrs_minecraft_vanilla_server_state" }
 mcrs_minecraft_vanilla_command_set = { path = "crates/vanilla/command/mcrs_minecraft_vanilla_command_set" }
 mcrs_minecraft_console = { path = "crates/app/mcrs_minecraft_console" }
 mcrs_minecraft_loot = { path = "crates/data/variant/mcrs_minecraft_loot" }

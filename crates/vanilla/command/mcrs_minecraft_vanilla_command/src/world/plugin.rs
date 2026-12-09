@@ -1,35 +1,20 @@
-use bevy_app::{App, Plugin, Update};
-use bevy_ecs::prelude::*;
-use mcrs_minecraft_command_effects::{AppCommandsExt, RegistrationError, Worlds};
-use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use bevy_app::{App, Plugin};
+use mcrs_minecraft_command_effects::{AppCommandsExt, RegistrationError};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
-use mcrs_minecraft_engine_host::HostNoticeSystems;
-use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_tick::TickPace;
 
 use super::forced_columns::ForcedColumns;
-use super::{fill, forceload, gamerule, tick, weather};
+use super::{fill, forceload};
 
 pub struct WorldCommandsPlugin;
 
 impl Plugin for WorldCommandsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_server(edit));
         report("fill", app.add_command(fill::build, fill::run));
         report(
             "forceload",
             app.add_command(forceload::build, forceload::run),
         );
-        report("gamerule", app.add_command(gamerule::build, gamerule::run));
-        report("weather", app.add_command(weather::build, weather::run));
-        report("tick", app.add_command(tick::build, tick::run));
         app.add_dimension_plugin(ForcedColumnsPlugin);
-        app.add_systems(
-            Update,
-            report_sprint
-                .run_if(sprint_reported)
-                .in_set(HostNoticeSystems::Reports),
-        );
     }
 }
 
@@ -46,17 +31,4 @@ impl Plugin for ForcedColumnsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ForcedColumns>();
     }
-}
-
-#[cfg_attr(mcrs_lint, mcrs::event_condition)]
-fn sprint_reported(pace: Option<Res<TickPace>>) -> bool {
-    pace.is_some_and(|pace| pace.has_report())
-}
-
-fn report_sprint(mut pace: ResMut<TickPace>, mut packets: MessageWriter<OutboundPlayerPacket>) {
-    let Some(report) = pace.take_report() else {
-        return;
-    };
-    let message = tick::report_message(report, &pace);
-    packets.write_batch(system_message(PlayerSession::SERVER, &message));
 }

@@ -1,10 +1,7 @@
-use crate::{
-    attribute, damage, data, execute, gamemode, kill, list, mob_hit, summon, teleport, time,
-};
+use crate::{attribute, damage, data, execute, gamemode, kill, mob_hit, summon, teleport};
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
-use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds};
-use mcrs_minecraft_engine_world::DimensionBuilders;
+use mcrs_minecraft_command_effects::AppCommandsExt;
 
 pub struct VanillaCommandsPlugin;
 
@@ -12,7 +9,6 @@ impl Plugin for VanillaCommandsPlugin {
     fn build(&self, app: &mut App) {
         app.add_command_effect(teleport::apply)
             .add_command_effect(gamemode::apply)
-            .add_command_effect(|worlds: &mut Worlds<'_>, edit| worlds.edit_clock(edit))
             .add_command_effect(summon::apply)
             .add_command_effect(summon::apply_item)
             .add_command_effect(mob_hit::apply)
@@ -31,11 +27,6 @@ impl Plugin for VanillaCommandsPlugin {
             app.add_command(attribute::build, attribute::run),
         );
         report("data", app.add_command(data::build, data::run));
-        report("time", app.add_command(time::build, time::run));
-        report("list", app.add_command(list::build, list::run));
-        app.world_mut()
-            .get_resource_or_init::<DimensionBuilders>()
-            .add(list::copy_join_limits);
     }
 }
 

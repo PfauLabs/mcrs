@@ -33,6 +33,7 @@ use mcrs_minecraft_vanilla_inventory_persistence::InventoryPersistencePlugin;
 use mcrs_minecraft_vanilla_light::LightingPlugin;
 use mcrs_minecraft_vanilla_player_attack::PlayerAttackPlugin;
 use mcrs_minecraft_vanilla_respawn::RespawnPlugin;
+use mcrs_minecraft_vanilla_server_state::{ServerStateCommandsPlugin, ServerStatePlugin};
 
 pub use falling_blocks::VanillaFallingBlockPlugin;
 pub use item_entities::VanillaItemEntityPlugin;
@@ -113,6 +114,8 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(CommandPlugin::<VanillaCommands>::new())
             .add(VanillaCommandsPlugin)
             .add(WorldCommandsPlugin)
+            .add(ServerStatePlugin)
+            .add(ServerStateCommandsPlugin)
             .add(LocateCommandPlugin)
             .add(self.worlds)
             .add(VanillaChatPlugin)

@@ -33,6 +33,7 @@ use mcrs_minecraft_vanilla_command::{
     Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
 };
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
+use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 use mcrs_minecraft_vanilla_worldgen::LocateCommandPlugin;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
@@ -117,6 +118,7 @@ fn command_host(limits: Limits) -> bevy_app::App {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_dimension_plugin(OperatorBroadcastPlugin);
     app.add_plugins(VanillaCommandsPlugin);
+    app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(LocateCommandPlugin);
     app.add_command(echo_at("echo"), run_echo).unwrap();
     app.add_command(echo_at("shout"), run_echo).unwrap();
@@ -311,6 +313,7 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "echo",
             "execute",
             "gamemode",
+            "gamerule",
             "kill",
             "list",
             "locate",
@@ -318,7 +321,8 @@ fn an_operator_sees_completes_and_runs_a_plugin_command_that_a_guest_cannot() {
             "summon",
             "teleport",
             "time",
-            "tp"
+            "tp",
+            "weather"
         ]
     );
     let (guest, packets) = server.join(GUEST, "Guest");
@@ -1781,6 +1785,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
         app.add_plugins((
             VanillaCommandsPlugin,
             WorldCommandsPlugin,
+            ServerStateCommandsPlugin,
             AccessCommandsPlugin,
             LocateCommandPlugin,
         ));
@@ -1789,6 +1794,7 @@ fn the_commands_packet_does_not_depend_on_the_order_of_the_command_plugins() {
         app.add_plugins((
             LocateCommandPlugin,
             AccessCommandsPlugin,
+            ServerStateCommandsPlugin,
             WorldCommandsPlugin,
             VanillaCommandsPlugin,
         ));

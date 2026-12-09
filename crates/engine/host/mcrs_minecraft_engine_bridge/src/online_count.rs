@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundTabList;
 use mcrs_minecraft_text::{RawText, Text};
 use smallvec::SmallVec;
 
-pub fn send_online_count(
+pub(crate) fn send_online_count(
     placements: Query<&SessionPlacement>,
     placed: Query<(&Session, &SessionPlacement), Changed<SessionPlacement>>,
     mut sent: Local<Option<usize>>,

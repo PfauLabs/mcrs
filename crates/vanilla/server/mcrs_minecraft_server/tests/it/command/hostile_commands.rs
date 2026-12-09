@@ -7,6 +7,7 @@ use mcrs_minecraft_server::VanillaEntityPhysicsPlugin;
 use mcrs_minecraft_text::{Color, TextContent};
 use mcrs_minecraft_vanilla_command::{VanillaCommandsPlugin, WorldCommandsPlugin};
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
+use mcrs_minecraft_vanilla_server_state::ServerStateCommandsPlugin;
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer};
@@ -20,6 +21,7 @@ fn start() -> PlayServer {
     app.add_plugins(CommandPlugin::<VanillaCommands>::new());
     app.add_plugins(VanillaCommandsPlugin);
     app.add_plugins(WorldCommandsPlugin);
+    app.add_plugins(ServerStateCommandsPlugin);
     app.add_plugins(VanillaEntityPhysicsPlugin);
     PlayServer::start(app, &[(OPERATOR, 4)], 0)
 }

@@ -7,6 +7,8 @@ use mcrs_minecraft_command_context::{CommandFailure, CommandResult};
 use mcrs_minecraft_command_effects::{
     Call, CommandOutput, CommandRegistrar, EffectQueue, Feedback,
 };
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
+use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::ServerEdit;
 use mcrs_minecraft_engine_tick::{PaceEdit, SprintReport, TICK_SAMPLES, TickPace};
 use mcrs_minecraft_text::{IntoText, Text, TranslateArg};
@@ -152,7 +154,7 @@ pub(crate) fn query_messages(pace: &TickPace) -> [Text; 3] {
     [Text::translate(status, vec![]), rate, percentiles]
 }
 
-pub(crate) fn report_message(report: SprintReport, pace: &TickPace) -> Text {
+fn report_message(report: SprintReport, pace: &TickPace) -> Text {
     let target_millis = pace.target_nanos() as f64 / 1.0e6;
     Text::translate_args(
         "commands.tick.sprint.report",
@@ -277,6 +279,22 @@ pub(crate) fn run(
         Feedback::SourceAndOperators,
     );
     Ok(change.result)
+}
+
+#[cfg_attr(mcrs_lint, mcrs::event_condition)]
+pub(crate) fn sprint_reported(pace: Option<Res<TickPace>>) -> bool {
+    pace.is_some_and(|pace| pace.has_report())
+}
+
+pub(crate) fn report_sprint(
+    mut pace: ResMut<TickPace>,
+    mut packets: MessageWriter<OutboundPlayerPacket>,
+) {
+    let Some(report) = pace.take_report() else {
+        return;
+    };
+    let message = report_message(report, &pace);
+    packets.write_batch(system_message(PlayerSession::SERVER, &message));
 }
 
 #[cfg(test)]

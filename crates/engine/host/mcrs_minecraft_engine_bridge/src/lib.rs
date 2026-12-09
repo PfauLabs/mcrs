@@ -20,6 +20,5 @@ pub use dim_inputs::{DimInputs, DimInputsPlugin};
 pub use disconnect::{Departing, DisconnectProtocolPlugin, LeavingSessions, process_disconnect};
 pub use join::admit_placed_players;
 pub use latency::Latency;
-pub use online_count::send_online_count;
 pub use probes::Probes;
 pub use session::{HostAnchorRef, PendingInbound, SessionBundle, SessionConnection};
