@@ -342,6 +342,7 @@ mcrs_minecraft_client_camera = { path = "crates/app/client/mcrs_minecraft_client
 mcrs_minecraft_client_light = { path = "crates/app/client/mcrs_minecraft_client_light" }
 mcrs_minecraft_client_sky = { path = "crates/app/client/mcrs_minecraft_client_sky" }
 mcrs_minecraft_client_terrain = { path = "crates/app/client/mcrs_minecraft_client_terrain" }
+mcrs_minecraft_client_capture = { path = "crates/app/client/mcrs_minecraft_client_capture" }
 mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_options" }
 mcrs_minecraft_client_widget = { path = "crates/rules/ui/mcrs_minecraft_client_widget" }
 mcrs_minecraft_gui_geometry = { path = "crates/rules/ui/mcrs_minecraft_gui_geometry" }

@@ -112,6 +112,7 @@ mcrs_minecraft_engine_entity.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 mcrs_minecraft_save.workspace = true
+mcrs_minecraft_client_capture.workspace = true
 time.workspace = true
 ureq.workspace = true
 bevy = { version = "0.20.1", default-features = false, features = ["file_watcher", "clipboard_image", "multi_threaded"] }

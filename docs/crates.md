@@ -507,6 +507,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_client`: Minecraft client: window, asset corpus, environment registries and the voxel renderer
 - `mcrs_minecraft_client_camera`: The player camera of a Minecraft client: perspective, zoom, eye height and the third person distance
+- `mcrs_minecraft_client_capture`: The capture tools of a Minecraft client: screenshots, the settle watch and the offscreen render target
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
 - `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models
 - `mcrs_minecraft_client_headless`: The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them

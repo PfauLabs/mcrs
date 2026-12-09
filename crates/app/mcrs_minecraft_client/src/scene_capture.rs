@@ -5,10 +5,9 @@ use bevy::camera::RenderTarget;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 
-use crate::offscreen;
 use crate::scene_record::{PlaceFrame, SceneRecord, place_recorded_entities};
-use crate::settle::Settle;
 use mcrs_minecraft_client_camera::PlayerCamera;
+use mcrs_minecraft_client_capture::Settle;
 use mcrs_minecraft_client_light::Unsettled;
 use mcrs_minecraft_client_terrain::streaming::Streaming;
 
@@ -78,7 +77,8 @@ fn aim_at_image(
     mut camera: Single<&mut RenderTarget, With<PlayerCamera>>,
     mut images: ResMut<Assets<Image>>,
 ) {
-    let handle = offscreen::aim_at_image(capture.size, &mut camera, &mut images);
+    let handle =
+        mcrs_minecraft_client_capture::aim_at_image(capture.size, &mut camera, &mut images);
     capture.target = Some(handle);
     if let Err(error) = std::fs::create_dir_all(&capture.dir) {
         error!(dir = %capture.dir.display(), %error, "cannot create the scene frame directory");

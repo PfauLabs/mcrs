@@ -29,13 +29,13 @@ use mcrs_minecraft_assets::packs::PackRoots;
 use mcrs_minecraft_client::config::{Knobs, MAX_VIEW_DISTANCE, TerrainLimits};
 #[cfg(feature = "scene")]
 use mcrs_minecraft_client::scene_capture::SceneCapturePlugin;
-use mcrs_minecraft_client::screenshot;
 use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client::{
     ClientPlugins, ClientTerrainPlugin, config,
     game_directory::{GameDirectory, Platform},
-    offscreen, vanilla, window_options,
+    vanilla, window_options,
 };
+use mcrs_minecraft_client_capture::{OFFSCREEN_FRAME, OffscreenPlugin, ScreenshotPlugin};
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
@@ -209,7 +209,7 @@ pub fn run() -> AppExit {
     } else if offscreen.is_some() {
         defaults
             .disable::<WinitPlugin>()
-            .add(ScheduleRunnerPlugin::run_loop(offscreen::OFFSCREEN_FRAME))
+            .add(ScheduleRunnerPlugin::run_loop(OFFSCREEN_FRAME))
     } else {
         defaults
     })
@@ -227,7 +227,7 @@ pub fn run() -> AppExit {
         } else {
             plugins
         }
-        .add(screenshot::ScreenshotPlugin {
+        .add(ScreenshotPlugin {
             dir: knobs.screenshot_dir(),
             capture: knobs.capture_path(),
         })
@@ -269,7 +269,7 @@ pub fn run() -> AppExit {
     }
 
     if offscreen.is_some() {
-        app.add_plugins(offscreen::OffscreenPlugin);
+        app.add_plugins(OffscreenPlugin);
     }
 
     let username = knobs.username();

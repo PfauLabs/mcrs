@@ -40,7 +40,7 @@
     ru: "Время кадра на CPU и GPU в веб-сборке не измерено; WebGL2 не рисует мобов, а браузерная точка входа не добавляет GUI, индикаторы здоровья и экран смерти. Нет звука, частиц, погоды, прицела и индикатора атаки. Нет отбрасывания своего игрока и наклона камеры при уроне. Нет поглощения, особых видов сердец, мигания и волны регенерации. Подписи пока не получают данные о цели под прицелом, скрытом HUD и пассажирах. Нет сохраненных творческих хотбаров. Особые модели предметов не рисуют значок. В подсказках нет строк зачарований и курсива, а число компонентов может быть занижено."
   state: partial
   issues: [337, 344, 130, 131, 1032, 1043, 1021, 1022, 1023, 1060, 1061, 106, 1083, 1100, 1185, 1196]
-  evidence: "crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs; crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs; crates/app/mcrs_minecraft_client_gui/src/creative_screen_view_tests.rs; crates/app/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs; crates/app/mcrs_minecraft_client_gui/src/health_hud.rs; crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs; crates/app/mcrs_minecraft_client/src/name_tag.rs; crates/app/mcrs_minecraft_client/src/web.rs; crates/app/mcrs_minecraft_client/src/offscreen.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/engine/client/mcrs_minecraft_client_entity/src/receive_movement.rs"
+  evidence: "crates/app/mcrs_minecraft_client/tests/it/screen_clicks.rs; crates/app/mcrs_minecraft_client/tests/it/creative_screen_clicks.rs; crates/app/mcrs_minecraft_client_gui/src/creative_screen_view_tests.rs; crates/app/mcrs_minecraft_client_gui/src/menu_item_tooltip.rs; crates/app/mcrs_minecraft_client_gui/src/health_hud.rs; crates/app/mcrs_minecraft_client_gui/src/death_screen_plugin.rs; crates/app/mcrs_minecraft_client/src/name_tag.rs; crates/app/mcrs_minecraft_client/src/web.rs; crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/engine/client/mcrs_minecraft_client_entity/src/receive_movement.rs"
   verified: 2026-11-30
 
 - id: protocol
@@ -185,7 +185,7 @@
     ru: "Инструментам, которые запускают ванильную игру, нужна версия Java из assets/minecraft/version.json; oracle и агент ввода клиента компилируются под ту же версию."
   state: works
   issues: [507, 1155, 1185, 1192, 1102]
-  evidence: "tools/mcrs_minecraft_update/README.md; tools/vanilla-oracle/build.gradle; tools/vanilla-client/README.md; tools/mcrs_minecraft_mcp/src/tools.rs; docs/ecs-lint.md; lints/fixture/app/src/tick_rules.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/app/mcrs_minecraft_client/src/offscreen.rs; assets/minecraft/version.json"
+  evidence: "tools/mcrs_minecraft_update/README.md; tools/vanilla-oracle/build.gradle; tools/vanilla-client/README.md; tools/mcrs_minecraft_mcp/src/tools.rs; docs/ecs-lint.md; lints/fixture/app/src/tick_rules.rs; crates/app/mcrs_minecraft_client_control/src/control.rs; crates/app/client/mcrs_minecraft_client_capture/src/offscreen.rs; assets/minecraft/version.json"
   verified: 2026-11-30
 
 - id: library

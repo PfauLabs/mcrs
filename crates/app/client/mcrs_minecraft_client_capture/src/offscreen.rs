@@ -34,7 +34,7 @@ fn aim_at_offscreen_image(
     info!(?size, "drawing the game off screen");
 }
 
-pub(crate) fn aim_at_image(
+pub fn aim_at_image(
     size: UVec2,
     target: &mut RenderTarget,
     images: &mut Assets<Image>,

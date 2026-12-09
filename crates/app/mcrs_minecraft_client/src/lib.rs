@@ -52,8 +52,6 @@ pub mod local_player_body;
 #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
 pub mod local_server;
 pub mod name_tag;
-#[cfg(not(target_family = "wasm"))]
-pub mod offscreen;
 pub mod options;
 #[cfg(not(target_family = "wasm"))]
 mod options_file;
@@ -62,10 +60,6 @@ pub mod player_skins;
 pub mod scene_capture;
 #[cfg(all(feature = "scene", not(target_family = "wasm")))]
 pub mod scene_record;
-#[cfg(not(target_family = "wasm"))]
-pub mod screenshot;
-#[cfg(not(target_family = "wasm"))]
-pub mod settle;
 mod show_world;
 pub mod sign_text;
 #[cfg(not(target_family = "wasm"))]
