@@ -545,3 +545,23 @@ The review pass of RFD 1 did not run. No objection is recorded.
 exists. The file lists come from a script over the `use` lines, and each placement is marked
 "to verify". The author did not read `.agents/rules/rendering.md` against each move, and did
 not build a crate.
+
+2026-12-10: rulings of the lead for step 12.
+
+1. `options_file` uses `write_atomic` of `mcrs_atomic_file`, and its copy of an atomic write
+   goes. Its four systems and its task resource are a plugin of the application layer. They do
+   not go below layer 5. The candidate home is a new crate `client_options_file` of the
+   application layer. Its witness is the profile "Bot": a bot can take the crate without the
+   program. When the stand-alone tree of the crate holds a cost that the profile refuses, the
+   file stays in the program.
+2. The level `Panic` of the light guard and of the chunk guard logs an error and requests
+   `AppExit::error()`. The guard reports the fault as data. This change of behaviour is a
+   `fix` commit before the move. When the thread of the hot clocks does not start, the client
+   logs an error and runs without it.
+3. The helpers of `test_support` return `Option` or `Result`, and the tests unwrap them. This
+   change of the test fixtures is a `refactor` commit before the move.
+4. `dev.rs` orders the scripted flight after the key reader of the program. The edge becomes a
+   set type in `client_dev`. The program orders its key reader against that set under its
+   feature `dev`.
+5. The features `telemetry-tracy` and `test-support` gate optional dependencies. They move with
+   their files.
