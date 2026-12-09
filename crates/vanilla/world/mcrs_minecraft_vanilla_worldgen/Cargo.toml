@@ -11,7 +11,6 @@ doctest = false
 workspace = true
 
 [dependencies]
-mcrs_minecraft_chunk_key.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_assets.workspace = true
@@ -20,6 +19,7 @@ mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_cells.workspace = true
+mcrs_minecraft_engine_generation.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }

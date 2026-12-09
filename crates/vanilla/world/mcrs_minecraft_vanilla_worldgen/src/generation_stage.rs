@@ -1,9 +1,10 @@
 use bevy_tasks::{Task, TaskPool, TaskPoolBuilder};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
-use mcrs_minecraft_anvil::{ChunkStructures, StoredColumn, StoredSection, StructureStart};
+use mcrs_minecraft_anvil::{ChunkStructures, StoredSection, StructureStart};
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
+use mcrs_minecraft_engine_generation::stored_column;
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
@@ -532,16 +533,14 @@ impl GenerationStage {
         self.store.take_entities(col);
         let block_entities = self.store.block_entities(col);
         let stored = if let Some((sections, heightmaps)) = sections.zip(heightmaps) {
-            let mut column = StoredColumn::new(
-                mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
+            Some(stored_column(
                 self.rows.start,
+                sections,
                 heightmaps,
-            );
-            column.sections = sections;
-            column.block_entities = block_entities;
-            column.structures = structures;
-            column.ticks = ticks;
-            Some(column)
+                block_entities,
+                structures,
+                ticks,
+            ))
         } else {
             warn!(
                 x = col.x,

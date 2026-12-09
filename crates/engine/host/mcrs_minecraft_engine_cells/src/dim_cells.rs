@@ -553,23 +553,26 @@ impl DimCells {
         self.save_failed
     }
 
-    pub fn take_generation_asks(&mut self) -> Vec<GenerationAsk> {
-        let mut asks = Vec::new();
-        for ticked in &mut self.outputs {
-            asks.extend(
+    pub fn take_generation_asks(
+        &mut self,
+        label: Entity,
+    ) -> impl Iterator<Item = GenerationAsk> + '_ {
+        self.outputs
+            .iter_mut()
+            .filter(move |ticked| ticked.label == label)
+            .flat_map(move |ticked| {
+                let cell = ticked.cell;
                 ticked
                     .output
                     .generation_asks
                     .drain(..)
-                    .map(|want| GenerationAsk {
-                        label: ticked.label,
-                        cell: ticked.cell,
+                    .map(move |want| GenerationAsk {
+                        label,
+                        cell,
                         column: want.column,
                         pin: want.pin,
-                    }),
-            );
-        }
-        asks
+                    })
+            })
     }
 
     pub fn reported_views(&self) -> impl Iterator<Item = ReportedView> + '_ {

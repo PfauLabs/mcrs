@@ -103,7 +103,7 @@ pub fn wait_for_generation(app: &mut App, label: Entity) {
 
 pub fn wait_for_steps(app: &mut App, label: Entity) {
     block_on(app.world_mut().resource_mut::<DimCells>().stores_answered());
-    if let Some(mut generation) = app.world_mut().get_resource_mut::<WorldGeneration>() {
+    if let Some(mut generation) = app.world_mut().get_mut::<WorldGeneration>(label) {
         block_on(generation.answered());
     }
     for world in cell_worlds(app, label) {

@@ -6225,6 +6225,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_engine_generation"
+version = "0.5.8"
+dependencies = [
+ "bevy_app",
+ "bevy_ecs",
+ "mcrs_engine_cell",
+ "mcrs_minecraft_anvil",
+ "mcrs_minecraft_block_entity",
+ "mcrs_minecraft_chunk_key",
+ "mcrs_minecraft_engine_bus",
+ "mcrs_minecraft_engine_cells",
+ "mcrs_minecraft_engine_columns",
+ "mcrs_minecraft_engine_session",
+ "mcrs_minecraft_heightmap",
+ "mcrs_voxel",
+ "rustc-hash 2.1.1",
+]
+
+[[package]]
 name = "mcrs_minecraft_engine_host"
 version = "0.5.8"
 dependencies = [
@@ -9409,6 +9428,7 @@ dependencies = [
  "mcrs_minecraft_engine_entity",
  "mcrs_minecraft_engine_entity_motion_replication",
  "mcrs_minecraft_engine_entity_motion_state",
+ "mcrs_minecraft_engine_generation",
  "mcrs_minecraft_engine_host",
  "mcrs_minecraft_engine_inventory_menu",
  "mcrs_minecraft_engine_item",
@@ -10317,7 +10337,6 @@ dependencies = [
  "mcrs_minecraft_block",
  "mcrs_minecraft_block_entity",
  "mcrs_minecraft_chunk",
- "mcrs_minecraft_chunk_key",
  "mcrs_minecraft_client_jar",
  "mcrs_minecraft_command",
  "mcrs_minecraft_command_argument",
@@ -10330,6 +10349,7 @@ dependencies = [
  "mcrs_minecraft_engine_columns",
  "mcrs_minecraft_engine_dimension",
  "mcrs_minecraft_engine_dimensions",
+ "mcrs_minecraft_engine_generation",
  "mcrs_minecraft_engine_section",
  "mcrs_minecraft_engine_session",
  "mcrs_minecraft_engine_tick",

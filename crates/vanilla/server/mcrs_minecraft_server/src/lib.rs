@@ -17,6 +17,7 @@ use mcrs_minecraft_command_engine::CommandPlugin;
 use mcrs_minecraft_datapack::REPOSITORY_PACKS;
 use mcrs_minecraft_engine_brain::MobBrainPlugin;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
+use mcrs_minecraft_engine_generation::GenerationPlugin;
 use mcrs_minecraft_engine_item::ItemPersistencePlugin;
 use mcrs_minecraft_engine_mob_attributes::MobAttributesPlugin;
 use mcrs_minecraft_engine_player::PlayerAttributesPlugin;
@@ -134,6 +135,7 @@ impl PluginGroup for MinecraftServerPlugins {
             .add(VanillaBlockPlacePlugin)
             .add(VanillaSwingPlugin)
             .add(VanillaPlayerAttackPlugin)
+            .add(GenerationPlugin)
             .add(self.world_gen)
             .add(self.lighting)
             .add(self.network)
