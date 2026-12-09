@@ -10,7 +10,7 @@ pub mod clientbound {
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
     pub struct ClientboundLoginDisconnect<'a> {
-        pub reason: Bounded<&'a str, 32767>,
+        pub reason: Bounded<&'a str, 262144>,
     }
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
