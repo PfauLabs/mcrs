@@ -55,6 +55,11 @@ computes these values for each vertex of a face.
 - **Shade artefact**: the file
   `crates/render/mesh/mcrs_minecraft_mesh_block/tests/fixtures/vanilla/block_occlusion_shade.json`. The task
   `dumpBlockOcclusionShade` of `tools/vanilla-oracle` writes it.
+- **Tint colour**: the colour that the client computes for the tint index of a face, per face.
+  The tint colour has no effect on the shade byte.
+- **Lightmap**: the image of 16 by 16 texels that the client builds each frame from the light
+  levels and the environment. The horizontal axis is the block light level and the vertical
+  axis is the sky light level.
 - **f32**: an IEEE 754 single-precision number. Each operation rounds to the nearest f32.
 
 ### 0.2 Provenance and confidence
@@ -71,7 +76,7 @@ section "Semantics, not accidents".
 | `BSL-MODE` | the choice between the smooth path and the flat path |
 | `BSL-SMOOTH` | the smooth path |
 | `BSL-FLAT` | the flat path |
-| `BSL-OUT` | the values of a vertex and their interpolation |
+| `BSL-OUT` | the values of a vertex, their interpolation and the pixel colour |
 
 ## 1. Data of a cell
 
@@ -385,9 +390,12 @@ Confidence: high.
   3. The **occlusion byte** is `floor(occlusion × 255)`, in f32.
   4. The **shade byte** of the vertex is the occlusion byte `×` the face shade in f32, truncated
      to an integer and clamped to `[0, 255]`.
-- **Postconditions:** the shade byte multiplies the colour of the texture and the tint. A face
-  of a full cube on the smooth path has one of the occlusion bytes `51`, `102`, `153`, `204`
-  and `255`.
+- **Postconditions:** BSL-OUT-004 states how the shade byte forms the pixel colour. A face of
+  a full cube on the smooth path has one of the occlusion bytes `51`, `102`, `153`, `204` and
+  `255`. On the flat path the occlusion is `1.0`, so the shade byte is `floor(255 × face shade)`
+  in f32. For the `default` set the flat shade bytes of `down`, `up`, `north` and `south`, and
+  `west` and `east` are `127`, `255`, `204` and `153`. For the `nether` set they are `229`,
+  `229`, `204` and `153`.
 
 Provenance: `source_suggested_black_box_confirmed` (golden artefact, fields `smooth_shade` and
 `flat_shade`, overworld set only). Kind: client agreement. Confidence: high for the `default`
@@ -416,8 +424,10 @@ stem shows dark.
 - **Behavior:**
   1. The client draws the quad as two triangles, `(v0, v1, v2)` and `(v2, v3, v0)`. The common
      edge goes from `v0` to `v2`.
-  2. In each triangle, the shade and each light value change linearly between the three
-     vertices. The client does not interpolate across the full quad.
+  2. In each triangle, the vertex colour of BSL-OUT-004 changes linearly between the three
+     vertices. The vertex colour holds the shade and the sampled lightmap colour, so the
+     interpolation applies to the colour and not to the light values. The client does not
+     interpolate across the full quad.
 - **Postconditions:** the diagonal of a face does not change with the occlusion of its corners.
   A mesh that merges full cube faces into one larger face must give each block face the values
   of these two triangles.
@@ -426,6 +436,64 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: high.
 Experiment: put one stone block on a floor of stone. Put a second stone block diagonal to it on
 the floor, so one corner of a floor face is dark. Take a screenshot from above. The dark area of
 the floor face is a triangle on one side of the diagonal from its vertex 0 to its vertex 2.
+
+### BSL-OUT-004: Pixel colour of a block face
+
+- **Inputs:** the shade byte `b` of each vertex (BSL-OUT-001), the tint colour of the face, the
+  lightmap colour of each vertex (BSL-OUT-005) and the texel of the face texture.
+- **Behavior:**
+  1. The vertex colour has the red, green and blue channels
+     `tint × b / 255 × lightmap colour`, per channel. The tint colour is white when the face has
+     no tint index.
+  2. The alpha channel of the tint colour has no effect. The alpha of the vertex colour is `1`.
+  3. The client interpolates the vertex colour across each triangle (BSL-OUT-003).
+  4. The pixel colour is the texel multiplied by the interpolated vertex colour, per channel.
+- **Postconditions:** the tint and the shade byte are two separate inputs. A face with the tint
+  index of a grass block and the shade byte `204` shows the texel `× tint × 0.8`, before the
+  lightmap. The shade byte does not truncate any channel of the tint colour.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: put a
+leaf block at the biome colour `(0.5, 0.6, 0.4)` in daylight. Take a screenshot. A leaf face of
+the north direction shows the texel colour `× tint × 0.8`, and a leaf face of the up direction
+shows the texel colour `× tint × 1.0`.
+
+### BSL-OUT-005: Lightmap sample of a vertex
+
+- **Inputs:** the block light value `B` and the sky light value `S` of the vertex, each from
+  `0` to `240` (BSL-SMOOTH-007, BSL-FLAT-001, BSL-OUT-002).
+- **Behavior:**
+  1. The sample coordinate on each axis is `clamp(v / 255 + 1/32, 1/32, 31/32)`, with `v = B` on
+     the horizontal axis and `v = S` on the vertical axis.
+  2. The client reads the lightmap at this coordinate, with linear filtering and with the
+     coordinate clamped to the edge.
+  3. The lightmap colour of the vertex is the colour that this read returns.
+- **Postconditions:** a light value of `0` reads the centre of the first texel. A light value
+  of `240` reads the centre of the last texel, because the clamp bounds the coordinate. A light
+  value between two multiples of `16` reads a blend of two texels. An entity or a block entity
+  that carries a pair of packed light values uses the same formula for each value.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: put a
+torch in a dark cave. Take a screenshot of a floor face at a distance of two cells. The colour
+changes smoothly with the distance, and no step of the colour is larger than the step between
+two neighbouring light levels.
+
+### BSL-OUT-006: Quantised placement of a block quad
+
+- **Inputs:** the position of the drawn block in its section, and the offset of the block
+  model (grass, ferns, flowers and other blocks that have a random offset).
+- **Behavior:**
+  1. The client places the quads of a block at the block position plus the offset of the block
+     model. The vertex positions of the quad stay in block space (BSL-FACE-001).
+  2. The client rounds each coordinate `c` of this placement to a multiple of `1/15` block,
+     half up: `floor(c × 15 + 0.5) / 15`.
+- **Postconditions:** the placement of a block without an offset does not change, because a
+  block position is a whole number. The placement of a block with an offset differs from the
+  unrounded placement by at most `1/30` block on each axis. The vertex positions inside the quad
+  do not change.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: low. Experiment: put
+poppies in a row on a grass field. Take a screenshot. Measure the offset of each flower from the
+centre of its cell. Each offset is a multiple of `1/15` block.
 
 ---
 
@@ -442,3 +510,5 @@ None.
    specification states it.
 2. BSL-OUT-001: the golden artefact has only the `default` cardinal light set. A dump with the
    `nether` set confirms that row.
+3. BSL-OUT-006: the rule has no black-box evidence. The placement of a fluid quad is not
+   stated. An experiment with a screenshot of a poppy field measures the step.
