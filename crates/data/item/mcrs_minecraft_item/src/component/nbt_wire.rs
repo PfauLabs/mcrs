@@ -5,7 +5,7 @@ use mcrs_minecraft_codec::is_default;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use serde::de::Visitor;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::component::common::compound_or_snbt;
 use mcrs_minecraft_loot::registry_keys::LootTable;
@@ -49,7 +49,7 @@ pub struct DebugStickState(pub BTreeMap<ResourceKeyBuf<Block>, String>);
 #[serde(transparent)]
 pub struct Recipes(pub Vec<ResourceKeyBuf<Recipe>>);
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ContainerLoot {
     pub loot_table: ResourceKeyBuf<LootTable>,
@@ -104,25 +104,34 @@ fn seed_value<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
 }
 
 #[derive(Serialize)]
-struct ContainerLootWire<'a> {
+struct ContainerLootText<'a> {
+    loot_table: &'a ResourceKeyBuf<LootTable>,
+    #[serde(skip_serializing_if = "is_default")]
+    seed: i64,
+}
+
+#[derive(Serialize)]
+struct ContainerLootBinary<'a> {
     #[serde(skip_serializing_if = "is_default")]
     seed: i64,
     loot_table: &'a ResourceKeyBuf<LootTable>,
 }
 
-impl Encode for ContainerLoot {
-    fn encode(&self, w: impl Write) -> Result<()> {
-        let wire = ContainerLootWire {
-            seed: self.seed,
-            loot_table: &self.loot_table,
-        };
-        mcrs_minecraft_nbt::encode_wire(&wire, w)
-    }
-}
-
-impl Decode<'_> for ContainerLoot {
-    fn decode(r: &mut &[u8]) -> Result<Self> {
-        mcrs_minecraft_nbt::decode_wire(r)
+impl Serialize for ContainerLoot {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if serializer.is_human_readable() {
+            ContainerLootText {
+                loot_table: &self.loot_table,
+                seed: self.seed,
+            }
+            .serialize(serializer)
+        } else {
+            ContainerLootBinary {
+                seed: self.seed,
+                loot_table: &self.loot_table,
+            }
+            .serialize(serializer)
+        }
     }
 }
 
