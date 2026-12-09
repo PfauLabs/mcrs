@@ -267,36 +267,230 @@ An implementer did that step and stopped. The plan had three defects.
 - The 12 systems and their three run conditions became public only for the plugin. The public
   set of the remainder was much larger than the table of this RFD.
 
-### `engine_player`: the state, the flow, and the replication above them
+### `engine_player`: the state, the swing, the flow, and the replication above them
+
+The text of 2026-12-09 for this crate did not fit, and the text below replaces it. Step 8
+stopped before a change. Section "Why the first plan of `engine_player` did not fit" gives the
+four gaps. The cut has four parts now, and step 10 changes with step 8.
 
 RFD 7 names the two jobs of this crate and the cycle between them. The cycle is one type.
 `consume_inbound_player_spawn.rs` inserts the marker `AnnounceJoin`, and
 `publish_player_tiles.rs` defines it. The marker moves to `consume_inbound_player_spawn.rs`,
 the file that inserts it. After that move no file of the flow names a replication file.
 
-Placement: `persistence_fixture.rs` leaves `src/` (determination 19). `engine_host` and the
-tests of this crate use it, so it goes to the new fixtures crate
-`tools/mcrs_minecraft_engine_player_fixtures`. The feature `test-support` of `engine_player`
-ends. `player_bundle.rs` (22 lines) goes into `consume_inbound_player_spawn.rs`
-(determination 21: a type with derives only, in its one holder).
+Placement: `player_bundle.rs` (22 lines) goes into `consume_inbound_player_spawn.rs`
+(determination 21: a type with derives only, in its one holder). `persistence_fixture.rs` leaves
+`src/` (determination 19). Rule 5 gives its new places. The crate then has 38 entries.
 
 | Crate | Files | Entries |
 |---|---|---|
-| `engine_player_state` | `client_on_ground`, `player_sprinting`, `shift_key`, `network_id`, `player_dimensions`, `loaded_client`, `pose_systems`, `minecraft_entity`, `teleport`, `transform_serde`, `game_mode`, `op_level`, `client_info`, `player_state` | 15 |
-| `engine_player_flow` | `consume_inbound_player_spawn`, `departure`, `cell_crossing`, `player_dimension_change`, `player_order`, `dimension_change`, `enter_level_packets`, `respawn_packet`, `client_view_distance`, `swing`, `persistence`, `carried_attributes`, `max_health` | 14 |
-| `engine_player` (remainder) | `dim_player_plugin`, `movement`, `publish_player_tiles`, `publish_pose`, `player_signal`, `player_tracker`, `send_own_attributes`, `despawn_inbound_player`, `drain_player_despawn`, `player_attributes_plugin` | 11 |
+| `engine_player_state` | `client_info`, `client_on_ground`, `game_mode`, `loaded_client`, `network_id`, `own_attributes_set`, `player_dimensions`, `player_sprinting`, `player_state`, `respawn_packet`, `saved_transform`, `shift_key`, `teleport` | 14 |
+| `engine_player_swing` | `swing` | 2 |
+| `engine_player_flow` | `carried_attributes`, `cell_crossing`, `client_view_distance`, `consume_inbound_player_spawn`, `departure`, `dimension_change`, `enter_level_packets`, `max_health`, `minecraft_entity`, `op_level`, `persistence`, `player_dimension_change`, `player_flow_plugin`, `player_order` | 15 |
+| `engine_player` (remainder) | `despawn_inbound_player`, `dim_player_plugin`, `drain_player_despawn`, `movement`, `player_attributes_plugin`, `player_signal`, `player_tracker`, `pose_systems`, `publish_player_swings`, `publish_player_tiles`, `publish_pose`, `send_own_attributes` | 13 |
 
-Both new crates go to `crates/engine/player`. The flow depends on the state. The remainder
-depends on both.
+The entries include `lib.rs`. The three new crates go to `crates/engine/player`. The swing
+depends on the state. The flow depends on the swing and the state. The remainder depends on the
+three. Three files are new: `own_attributes_set.rs`, `player_flow_plugin.rs` and
+`publish_player_swings.rs`. `saved_transform.rs` is the file `transform_serde.rs` with a new
+name.
 
-- **`engine_player_state`.** The components of a player that other crates read, with the small
-  plugins that keep them: the loaded client, the client facts, the game mode, the teleport
-  state, the body.
+- **`engine_player_state`.** The facts of a player that a crate reads without the flow: the
+  loaded client, the client facts, the input flags, the game mode, the teleport state, the body
+  and the player file state, each with the plugin that keeps it.
+- **`engine_player_swing`.** The swing of a player: the request, the cooldown and the plugin.
+  Determination 24 of RFD 14 allows this small crate. It holds one abstraction of 223 lines
+  without its tests, and five crates share it: `vanilla_swing`, `vanilla_inventory`, `vanilla_block_place`, the
+  flow and the remainder.
 - **`engine_player_flow`.** How a player enters, leaves and changes a dimension, with the saved
   snapshot that the transfer carries. The persistence stays with the flow: `departure.rs` and
   `consume_inbound_player_spawn.rs` call seven functions of `persistence.rs`, and no crate
   holds the persistence without the flow.
 - **`engine_player`.** The dimension plugin, the movement, and the replication of a player.
+
+#### The measurements of this text
+
+The author measured at commit `87c2bd356`, with the method of section "The method". The graph
+has one node for each of the four parts. No command compiled code, and the author built no part
+of this cut.
+
+- Only files of the flow name the items of `op_level.rs` and `minecraft_entity.rs`. Only
+  `persistence.rs`, `swing.rs` and `player_bundle.rs` name the items of `player_state.rs`. Only
+  `dim_player_plugin.rs` names `PoseSystems`. No file of the crate names the items of
+  `player_dimensions.rs` and `respawn_packet.rs`.
+- The flow of the first plan has 13 files. With `op_level.rs`, `minecraft_entity.rs` and
+  `player_state.rs` at their readers, a plugin file and `lib.rs`, it has 18 entries.
+- With the swing as a crate, `swing.rs` leaves the flow, and `player_state.rs` has a reader
+  below the flow: 16 entries. `respawn_packet.rs` goes to the state crate by rule 3: 15 entries.
+- The stand-alone tree of `engine_player` has 341 crates. The dependencies of the state crate
+  give a tree of 315 crates, and the swing adds one crate, `mcrs_minecraft_swing`.
+- `engine_brain` (356 crates) loses 19 crates when it takes only the state. The list holds
+  `engine_columns`, `engine_column_streams`, `engine_column_lifecycle`, `anvil`, `lz4_flex`,
+  `mcrs_engine_store` and `flume`. `inventory_server` (353) loses 25.
+- `vanilla_swing` (344) and `vanilla_inventory` (351) each lose 24 crates when they take the
+  state and the swing without the flow.
+- With `OwnAttributesSet` in the state crate, four more crates hold only the state:
+  `engine_mob_attributes` (loses 24), `engine_entity_motion_replication` (23),
+  `vanilla_attributes` (24) and `vanilla_item_entity` (17).
+- `engine_channel` names `Departure`, `OrderedPlayer` and `PlayerTransfer`. It holds the flow
+  and no item of the remainder.
+- The reader table of the author follows paths of items. The author also read the fields and
+  the methods that cross a new boundary. The fields of `SwingPlayer`, `PlayerFileState` and
+  `PendingTeleport` and the methods of `TeleportState` are public today. `SwingPlayer` is
+  `non_exhaustive`, and only `swing.rs` builds it. The one private field that crosses is that
+  of `SavedTransform`.
+- Eight crates of `crates/data` have `lib.rs` and one more file, and `.deslop-please.allow`
+  holds no line of `shallow-module`. The lint result of the swing crate itself is not measured.
+- The feature `telemetry-tracy` has two users, `drain_player_despawn.rs` and
+  `publish_player_tiles.rs`. Both stay in the remainder, so the feature stays on
+  `engine_player`.
+- No open pull request touches `engine_player`, `engine_cells`, `engine_player_vitals` or
+  `vanilla_inventory_persistence`.
+
+#### The rules of the cut line
+
+1. **Each crate registers its own systems.** The ECS lint driver does not check a system that
+   one crate defines and another crate registers. The file of a state component holds the
+   plugin that keeps the component, as `loaded_client.rs` and `client_info.rs` do today.
+   - `PlayerSprintingPlugin` is new, in `player_sprinting.rs`. It makes `Player` require
+     `PlayerSprinting`, and it adds the observer `handle_player_command`.
+   - `ShiftKeyPlugin` is new, in `shift_key.rs`. It makes `Player` require `ShiftKey`, and it
+     adds the observers `handle_player_input` and `handle_interact`.
+   - `GameModePlugin` adds the system `send_game_mode` to `Update`.
+   - `DimPlayerPlugin` adds the two new plugins where it has the same lines today. An
+     observer has no order, so the behaviour does not change. No observer and no system of the
+     state crate becomes public.
+2. **An order between two crates goes through a set.** The lowest crate that orders against a
+   set owns its type. No system becomes public for an order.
+   - `GameModeSendSet` is new, in `game_mode.rs`. `GameModePlugin` puts `send_game_mode` into
+     the set, after `AnnounceOpLevel` and after `AnswerOpLevel`. Today a chain puts
+     `send_game_mode` after the three systems of `AnnounceOpLevel`, and no other crate adds a
+     system to that set. Thus the order after the set gives the same edges. The design does
+     not use the order through `AnswerOpLevel` for these edges, because that set is empty
+     without the command plugin.
+   - `DimPlayerPlugin` puts `despawn_inbound_player` after `GameModeSendSet`. This replaces
+     the order after the system `send_game_mode`.
+   - `OwnAttributesSet` moves from `send_own_attributes.rs` to the new file
+     `own_attributes_set.rs` of the state crate. `engine_mob_attributes` names no other item
+     of `engine_player`. `DimPlayerPlugin` still puts `send_own_attributes` into the set.
+   - `PoseSystems` stays in the remainder. Each crate that orders against it holds the
+     remainder: `engine_player_vitals` and `server`.
+   - The test `a_despawn_is_handled_after_a_spawn_drained_in_the_same_tick` stays in
+     `dim_player_plugin.rs`, because that file sees each crate. It becomes one test over a
+     table. A row is an order that must fail to build: the despawn before
+     `InboundPlayerSpawnSet`, `GameModeSendSet` before `AnnounceOpLevel`, and the despawn
+     before `GameModeSendSet`. The last two rows guard the two orders that now cross a crate.
+3. **An item goes to the crate of its readers.** A file goes to the state crate in three cases:
+   a file of the swing or of the remainder reads it, a file of the state crate reads it, or no
+   file of the four parts reads it. A line of `dim_player_plugin.rs` that only registers a
+   system does not count, because rule 1 moves that line.
+   - `op_level.rs`, `minecraft_entity.rs` and `max_health.rs` stay with the flow. Thus
+     `AnnouncedOpLevel`, `op_level_packet` and `EntityBundle` stay crate-private, and the
+     systems `refresh_op_levels` and `send_op_level` stay beside
+     `consume_inbound_player_spawn`, which their chain names.
+   - `player_state.rs` goes to the state crate, because `swing.rs` reads `PlayerFileState`.
+   - No file of the four parts reads `player_dimensions.rs` and `respawn_packet.rs`. They go
+     to the lowest crate that builds them, so a user pays for no part above it.
+4. **The hand-over of a player waits for the write of its file.** Today `engine_cells` calls
+   `flush_player_saves` after `depart_players` and `cross_players`, when one of them gave a
+   player. A host that does not make this call lets a late write replace the file of a player
+   that is in another world. The wait moves into the two functions. Each of them calls
+   `flush_player_saves` when it added a departure or a crossing.
+   - `flush_player_saves` becomes crate-private. `engine_cells` is its one caller outside the
+     crate, and `take_output` loses the call and its condition.
+   - The behaviour is the same. `take_output` makes a new output for each call, so the two
+     conditions are the same. Between the two calls `take_cell_mail` queues no write of a
+     player file. A flush of an idle queue changes no state.
+   - The test `a_departing_player_waits_for_the_running_write_of_its_file` moves from
+     `dim_tick.rs` of `engine_cells` to the test module of `persistence.rs`. Only that module
+     can build a queue with a blocked writer, because the field is private. The helper
+     `app_with_running_writes` already does it with a struct literal. The test calls
+     `depart_players` and asserts that the write finished first. It fails when
+     `depart_players` does not wait.
+   - `PlayerSaveQueue::gated` ends. The feature `test-support` of `engine_player` ends, and
+     `engine_cells` drops it from its manifest.
+   - `BackgroundWriter::running` stays behind the feature `test-support` of `engine_shared`.
+     That gate is a job for `engine_shared`. This step does not add a use of it: the tests of
+     `persistence.rs` use it today.
+5. **A fixture does not depend on the crate that it tests.** A fixtures crate that names
+   `PlayerPersistencePlugin` makes a cycle with the unit tests of `engine_player`. A test that
+   reads a crate-private item cannot leave `src/`: `CarriedPlayer::take`, `cross` and
+   `autosave_players` are such items. Thus the fixture splits along its dependency.
+   - `temp_world_dir` and `test_profile` need only `std`, `engine_shared` and `protocol`. They
+     go to the new crate `tools/fixtures/mcrs_minecraft_player_file_fixtures`. It has 3
+     entries and no dependency on a crate of this cut.
+   - Two crates share it in this step: `engine_player` and `vanilla_inventory_persistence`.
+     The file `tests/it/player_item_file.rs` of the second crate holds a copy of each function
+     with the same profile id. Step 8 changes the imports of that file, so it removes the two
+     copies. `tests/it/saved_health.rs` of `engine_player_vitals` makes the same directory by
+     hand. Step 10 changes its imports, and the file then takes `temp_world_dir`.
+   - `Marker` and `persistence_test_app` name the plugin. They go into the test module of
+     `persistence.rs`, their one user after this step. The tests of `departure.rs` do not read
+     `Marker`. Their module builds its app from `PlayerPersistencePlugin` and `WorldSave`.
+   - Determination 19 of RFD 14 sends a fixture of one crate to `tests/`. The first half of
+     this rule shows why it cannot apply to these unit tests. The second half of the
+     determination applies: a shared fixture goes to a fixtures crate.
+6. **The saved form of a transform has its own name.** `transform_serde::Pose` becomes public,
+   because `persistence.rs` reads it from the state crate. Its name is the name of
+   `mcrs_minecraft_pose::Pose`, and `player_dimensions.rs` of the same crate uses that type.
+   The type becomes `SavedTransform`, with the public fields `pos` and `rotation`. The file
+   becomes `saved_transform.rs`, after its primary item, and the two `serde(with)` attributes
+   of `teleport.rs` name the new module.
+
+Step 8 and step 10 each add their new crates to the member list of the root `Cargo.toml` and
+to `docs/crates.md`. Step 8 adds the fixtures crate to both. Each step changes the `sources`
+of the pages that section "The texts that change" lists for `engine_player`, for the files
+that the step moves.
+
+#### Step 10: the swing and the flow
+
+The author did not build this step. The rules above apply to it.
+
+- **The swing.** `swing.rs` reads only the state: `LoadedClientTickSet` and `PlayerFileState`.
+  `PlayerSwingPlugin` already registers `apply_player_swings`. The replication of a swing
+  belongs to the remainder: only `player_tracker.rs` names `publish_player_swings` and
+  `has_pending_player_swings`. The two functions move to the new file
+  `publish_player_swings.rs` of the remainder, and `PlayerTrackerPlugin` registers them as it
+  does today. `PendingPlayerSwings` becomes public with the methods `is_empty` and `drain`.
+  `PlayerTrackerPlugin` still adds the resource: without the replication no system drains
+  the queue.
+- **The flow.** `PlayerFlowPlugin` is new, in `player_flow_plugin.rs`. It registers each system
+  and each observer of the flow that `DimPlayerPlugin` registers today, with the same order:
+  the join chain with the two op level systems in `AnnounceOpLevel`, the order of
+  `AnnounceOpLevel` and `AnswerOpLevel`, `on_client_view_distance`, `receive_transfers`,
+  `obey_orders`, and the two save systems. It adds the messages and the resources that these
+  systems read. `DimPlayerPlugin` adds `PlayerFlowPlugin`, `PlayerSwingPlugin` and the plugins
+  of the state crate.
+- **The sets.** `InboundPlayerDespawnSet` moves from `despawn_inbound_player.rs` to
+  `player_flow_plugin.rs`. `vanilla_inventory_persistence` orders against it and names no
+  other item of the remainder. `PlayerFlowPlugin` chains its two members after
+  `InboundPlayerSpawnSet`. `DimPlayerPlugin` puts `despawn_inbound_player` after
+  `InboundPlayerSpawnSet`, after each member of `InboundPlayerDespawnSet` and after
+  `GameModeSendSet`. The table of the order test names `InboundPlayerSpawnSet`, not the system.
+- **The tests.** A test of `swing.rs` that adds `PlayerTrackerPlugin` or calls `player_order`
+  moves to `tests/it` of `engine_player`, the crate that sees the swing, the flow and the
+  tracker. A test that reads only items of `swing.rs` stays. The tests of `persistence.rs`,
+  `departure.rs` and `cell_crossing.rs` stay unit tests of the flow.
+- **The stop conditions.** The implementer stops and reports when a test that must move reads
+  a crate-private item of the swing or of the flow, when a system of the flow needs an order
+  against a system of the remainder that no set gives, or when `deslop-please` reports
+  `shallow-module` on the swing crate. This RFD then gets a new text for the step.
+
+#### Why the first plan of `engine_player` did not fit
+
+- `DimPlayerPlugin` stayed in the remainder and registered three observers and three systems
+  of files of the state crate. The state crate had 15 entries and no room for a plugin file.
+- The fixtures crate named `PlayerPersistencePlugin`, and the unit tests of three files of
+  `engine_player` use the fixture. That is a cycle of dev-dependencies.
+- The plan ended the feature `test-support` and gave `PlayerSaveQueue::gated` no home. A test
+  of another crate called it, and it builds a private field.
+- `transform_serde::Pose` became public with the name of a type of another crate.
+- The state crate held `op_level.rs`, `minecraft_entity.rs` and `pose_systems.rs`, which no
+  crate reads without the flow or the remainder. `AnnouncedOpLevel`, `op_level_packet` and
+  `EntityBundle` became public only for the flow, and the order of the op level systems after
+  the join crossed a crate.
+- The witness of the flow against the remainder was `vanilla_swing`, which names only
+  `swing.rs`. The cut that this witness shows is the swing.
 
 ### `engine_physics` and `engine_entity_motion`: the components below the pass
 
@@ -521,9 +715,10 @@ the column trace.
 | Pair | Witness | Holds | Does not hold |
 |---|---|---|---|
 | `engine_columns`, `engine_column_streams` | `vanilla_light` | the remainder | the streams |
-| `engine_player_state`, `engine_player_flow` | `engine_brain`, `inventory_server` | the state | the flow |
-| `engine_player_state`, `engine_player` | `engine_brain`, `inventory_server` | the state | the remainder |
-| `engine_player_flow`, `engine_player` | `vanilla_inventory`, `vanilla_swing` | the flow | the remainder |
+| `engine_player_state`, each of the three parts above it | `engine_brain`, `inventory_server`, and after step 8 `engine_mob_attributes`, `engine_entity_motion_replication`, `vanilla_attributes`, `vanilla_item_entity` | the state | the swing, the flow, the remainder (3 pairs) |
+| `engine_player_swing`, `engine_player_flow` | `vanilla_swing`, `vanilla_inventory` | the swing | the flow |
+| `engine_player_swing`, `engine_player` | `vanilla_swing`, `vanilla_inventory`, `engine_channel` | the swing | the remainder |
+| `engine_player_flow`, `engine_player` | `engine_channel`, and after step 10 `vanilla_inventory_persistence` | the flow | the remainder |
 | `engine_mob`, `engine_physics` | `engine_brain`, `engine_mob_attributes`, `vanilla_death` and 8 more | `engine_mob` | the remainder |
 | `engine_entity_motion_state`, `engine_entity_motion` | `engine_mob_attributes`, `engine_mob`, `engine_damage`, `engine_brain`, `engine_entity_motion_replication`, `vanilla_death` and 5 more | the state | the pass; measured on the built cut. Each of the 11 trees loses `engine_entity_motion`. Each tree other than those of `engine_brain` and `vanilla_command_set` also loses `async-channel`, `event-listener` and `event-listener-strategy` |
 | `vanilla_item_launch`, `vanilla_item_entity` | `vanilla_death`, `vanilla_falling_block`, `vanilla_command`, `vanilla_inventory` | the launch | the remainder |
@@ -537,13 +732,18 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 
 | Crate | Items | Upper crate |
 |---|---|---|
-| `engine_player_flow` | the field of `CrossedAt`; `PendingPlayerSwings`, `has_pending_player_swings`, `publish_player_swings` of `swing.rs`; `queue_player_save` of `persistence.rs` | `engine_player` |
+| `engine_player_state` | `ListedGameMode` and `GameModePlugin` of `game_mode.rs`; `LoadedClientTickSet`; `AcceptOutcome`, `landing`, `position_packet` and `teleport_to` of `teleport.rs`; `SavedTransform` with its two fields; `Ints` and `player_state_keys` of `player_state.rs`; the new items `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet` | `engine_player` in step 8; the swing, the flow and the remainder after step 10 |
+| `engine_player_swing` | `PendingPlayerSwings` with its methods `is_empty` and `drain` | `engine_player` |
+| `engine_player_flow` | the field of `CrossedAt`; `AnnounceJoin`; `queue_player_save` of `persistence.rs`; the new item `PlayerFlowPlugin` | `engine_player` |
 | `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |
 | `engine_entity_motion_state` | the field of `GridSlot`; the field `stepped_at` of `StepOutcome`; `Movers::replace` | `engine_entity_motion` |
 | `vanilla_item_launch` | `Launching` with its three fields; `LaunchSequence` | `vanilla_item_entity` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |
 | `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
 | `vanilla_inventory` | `from_holders`, `close_inventory_menu`, `apply_close_moves`, `close_place`, `hand_launch`, `eye_height_of`, `Place` with `Place::OPEN`, `Carried`, `CloseMove` | `vanilla_inventory_persistence` |
+
+Step 8 also removes public items of `engine_player`: `flush_player_saves`,
+`PlayerSaveQueue::gated` and the three fixture functions of the feature `test-support`.
 
 The step of each cut lists the exact items in its pull request. No type property moves to a user
 crate.
@@ -554,7 +754,7 @@ crate.
 |---|---|---|
 | `crates/engine/world` | 4 | 10 |
 | `crates/engine/entity` | 8 | 11 |
-| `crates/engine/player` | 7 | 9 |
+| `crates/engine/player` | 7 | 10 |
 | `crates/vanilla/player` | 7 | 9 |
 | `crates/rules/inventory` | 10 | 10 |
 | `tools`, members with a Rust file | 14 | 15 |
@@ -601,9 +801,9 @@ other step of this RFD is open at the same time.
 | 5 | `engine_physics` | Add `engine_mob` (8 files). Remove the line. | 20 to 12; new 9 | `engine_brain` | chain B; #1205 has no shared file |
 | 6 | `engine_entity_motion`, its 13 users | Add `engine_entity_motion_state` (7 files moved, `movers.rs` and `motion_pass.rs` new). Add `collect_movers.rs`. Change the hook of `GridSlot` into an observer of the pass plugin. Place four files. Remove the line. Add the path of the new crate to `.agents/rules/memory.md`. Add the manifest and `lib.rs` of the new crate to the `sources` of the three pages, and its row to `en/crates/overview`. Change the crate name in the sentence of `en/concepts/world-and-entities` and `ru/concepts/world-and-entities`. The skill `mcrs-update-docs` adds the row of `ru/crates/overview`. | 23 to 12; new 10 | `engine_mob_attributes`, `engine_mob`, `engine_damage`: the state without the pass | chain B; #1205: the three imports of `mob_ai.rs` change to the state crate, and the second of the two pull requests rebases them |
 | 7 | `engine_columns` | Place nine files and `client_heightmaps`. Add `engine_column_streams` (5 files). Add `HeldColumns` and `ColumnProductionSet`. Move the hot ticket systems to `ColumnStreamPlugin`. Change the two tests of `column_streams.rs`. Remove the line. | 29 to 15; new 6 | `vanilla_light` | chain A |
-| 8 | `engine_player`, `tools` | Move `AnnounceJoin`. Add the fixtures crate. Place `player_bundle`. Add `engine_player_state` (14 files). | 40 to 24; new 15 | `engine_brain`, `inventory_server` | chain A |
+| 8 | `engine_player`, `engine_cells`, `vanilla_inventory_persistence`, `tools/fixtures`, the users of the state | Move `AnnounceJoin`. Place `player_bundle`. Add the fixtures crate (2 functions), and place `Marker` and `persistence_test_app`. Move the wait for the player file into `depart_players` and `cross_players`, with its test. Remove `PlayerSaveQueue::gated` and the feature `test-support`. Add `engine_player_state` (12 files moved, `own_attributes_set.rs` new). Add `PlayerSprintingPlugin`, `ShiftKeyPlugin` and `GameModeSendSet`. Rename `Pose` to `SavedTransform`. Make the order test a table. | 40 to 26; new 14; fixtures 3 | `engine_brain`, `inventory_server`, `engine_mob_attributes`: the state without the remainder | chain A |
 | 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (5 files). Add `spawn_requested.rs`. Remove the line. | 19 to 15; new 6 | `vanilla_death` | chain B |
-| 10 | `engine_player` | Add `engine_player_flow` (13 files). Remove the line. | 24 to 11; new 14 | `vanilla_swing`; `vanilla_inventory` only after step 9 | chain A |
+| 10 | `engine_player`, `engine_player_vitals`, the users of the swing and the flow | Add `engine_player_swing` (1 file). Add `engine_player_flow` (13 files moved, `player_flow_plugin.rs` new). Add `publish_player_swings.rs` to the remainder. Move `InboundPlayerDespawnSet`. Move the swing tests that add the tracker. Use `temp_world_dir` in the tests of `engine_player_vitals`. Remove the line. | 26 to 13; new 2 and 15 | `vanilla_swing`, `vanilla_inventory`: the swing without the flow; `engine_channel`: the flow without the remainder | chain A |
 | 11 | `vanilla_inventory`, `inventory_file` | Move `has_carried`. Place five functions. Add `vanilla_inventory_persistence` (10 files). Add the profile row. Remove the line. | 30 to 15; new 11 | the profile check | chain B |
 | 12 | `inventory_click`, `inventory_drag` | Place four functions. Move `drag.rs`. Remove the line. | 20 to 15; `inventory_drag` 6 to 7 | none: no cut | chain C |
 | 13 | `inventory_server` | Place `last_container_id`. | 32 to 31 | none | chain C |
@@ -616,7 +816,7 @@ because `engine_section` has no witness against the remainder before `engine_blo
 The steps 5 to 14 make three chains. The steps of one chain share user crates, so they run in
 the order of the chain, one at a time.
 
-- Chain A: 7, 8, 10. They share `engine_player`, `engine_block`, `engine_host` and
+- Chain A: 7, 8, 10. They share `engine_player`, `engine_block`, `engine_cells` and
   `engine_server`. `engine_columns` and `engine_player` are the hubs after `engine_world`.
 - Chain B: 5, 6, 9, 11. They share `server`, `engine_brain`, `vanilla_death`, `vanilla_command`,
   `vanilla_item_entity` and `vanilla_inventory`. The witness of step 6 is true only after
@@ -658,6 +858,28 @@ and this RFD gets a new text for that crate.
   for the lobby could be its witness, and no text gives the cost that a lobby refuses.
 - **The replication of a player below the flow.** `departure.rs` and `player_order.rs` name
   `swing.rs`, and the plugin names each replication file. The cut then needs four type moves.
+- **Three parts of `engine_player`, with the swing in the flow.** The flow then has 18 entries
+  with each item at its readers. With `op_level.rs`, `minecraft_entity.rs` and
+  `player_state.rs` in the state crate, the count passes, and `AnnouncedOpLevel`,
+  `op_level_packet`, `EntityBundle`, `Ints` and `player_state_keys` become public only for the
+  flow.
+- **One plugin of the state crate in its own file.** `LoadedClientPlugin`, `ClientInfoPlugin`
+  and `GameModePlugin` are public and other crates add them one at a time. A plugin that adds
+  them all is a second way to do the same thing.
+- **The op level systems in the state crate.** Their chain starts at
+  `consume_inbound_player_spawn`. The state crate then owns a set for a system of the flow, and
+  three items become public for one reader.
+- **`persistence_fixture.rs` as a test module of `src/`.** Determination 19 of RFD 14 refuses
+  it, and the flow has no entry for it.
+- **A fixtures crate that depends on `engine_player`.** The unit tests of `engine_player` then
+  build two copies of the crate, and the plugin of one copy does not register the components of
+  the other.
+- **A public function that makes a blocked `PlayerSaveQueue`.** No production code calls it. An
+  item must not become public for a test.
+- **The tests of `departure.rs` through the public API.** `depart_players` and the transfer
+  message need the full dimension plugin. The tests then guard less.
+- **A join crate between the flow and the remainder.** `vanilla_respawn` is its one candidate
+  witness, and it holds the remainder through `engine_block`.
 - **Three crates for `engine_columns`: store, production, streams.** No crate holds the store
   without the production.
 - **The store plugin and `advance_production` in `engine_column_streams`.** Section
@@ -700,16 +922,24 @@ and this RFD gets a new text for that crate.
 
 ## What would reopen this
 
-- A new file in a crate with 15 entries: `engine_player_state`, `engine_columns`,
+- A new file in a crate with 15 entries: `engine_player_flow`, `engine_columns`,
   `vanilla_inventory`, `inventory_click`.
+- A system or an observer of one part of `engine_player` that a plugin of another part
+  registers, or a system that becomes public for an order.
+- An item of `engine_player_state` that only files of the flow read.
+- A dependency from the fixtures crate of the player file to a part of `engine_player`.
+- A host that hands a player over through a function other than `depart_players` and
+  `cross_players`. The wait for the player file is then not kept.
 - A system, an observer or a plugin in `engine_entity_motion_state`, or an item of that crate
   that only a driver of the pass names.
 - A dependency from `client_world` to a part of `engine_world` other than `engine_entity` and
   `engine_tick`.
 - A system of `engine_columns` that a plugin of another crate registers, or a second reader of
   `ColumnStreams` in `engine_columns` that `HeldColumns` does not cover.
-- A dependency from `vanilla_light` to `engine_column_streams`, or from `engine_brain` to
-  `engine_player_flow` or to the remainder of `engine_physics`.
+- A dependency from `vanilla_light` to `engine_column_streams`, or from `engine_brain` to a
+  part of `engine_player` other than the state or to the remainder of `engine_physics`.
+- A dependency from `vanilla_swing` to `engine_player_flow`, or from `engine_channel` to
+  `engine_player`.
 - A use of the persistence in the example `inventory_minigame`. The profile check then fails.
 - A finding of `shallow-module` or `module-cycle` on a new crate.
 - A second user of the kernel of `inventory_click` that does not hold `engine_inventory_click`.
@@ -749,3 +979,12 @@ author. Section "`engine_columns`" holds the five rules, the proof and the defec
 plan. `advance_production` and the store plugin stay in the remainder. The remainder has 15
 entries and the new crate has 6. The stand-alone tree of `vanilla_light` has 368 crates at
 commit `5d4515045` with the cut.
+
+2026-12-09: new text for `engine_player`. Step 8 stopped before a change, for four gaps: the
+plugin of the remainder registered systems of the state crate, the fixtures crate made a cycle,
+`PlayerSaveQueue::gated` had no home, and `Pose` became public with the name of another type.
+The maintainer gave the rulings of this step to the author. The author measured at commit
+`87c2bd356` and built no part. The cut has four parts: the state (14 entries), the swing (2),
+the flow (15) and the remainder (13). Step 10 changes with step 8. The wait for the player file
+moves into `depart_players` and `cross_players`. Each pair of parts has a witness that exists
+today.
