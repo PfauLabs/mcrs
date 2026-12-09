@@ -207,8 +207,8 @@ open question 5 on 2026-12-09.
    `reports` is below both.**
    - `update` runs the key generator as a command. It does not call it as a function. The
      reason is the public surface of the generator, not a build that is spared.
-   - `reports` holds the models of the stored reports and the three functions of a stored
-     directory.
+   - `reports` holds the models of the stored reports and their readers. It holds no diff and
+     no directory function.
    - `keys_generator` is a library and a program in one package. The program is `main.rs`.
    - Section "The placement of the functions" gives the reading of determination 22 of RFD 14
      for a file that holds only functions.
@@ -301,9 +301,9 @@ reason is measurement 1 of this RFD: the steps 1 to 5 do not close two of the th
 | | `move_validate` | `crates/network/` | 8 |
 | `probe` (22) | `probe_trace` | `tools/` | 13 |
 | | `probe` | `tools/` | 10 |
-| `update` (28) | `reports` | `tools/` | 5 |
+| `update` (28) | `reports` | `tools/` | 4 |
 | | `keys_generator` | `tools/` | 15 |
-| | `update` | `tools/` | 11 |
+| | `update` | `tools/` | 12 |
 | `bedrock_wire` (19), `bedrock_wire_macros`, `bedrock_protocol` (17), `bedrock_protocol_game` (23) | none: answer A removes them | | 0 |
 
 **`mcrs_minecraft_move_report`.** The movement that a client reports: the values of the
@@ -343,20 +343,26 @@ of the observed packets.
   tests of `mcrs_minecraft_server` take the types from `probe_trace` and `run` from `probe`.
 
 **`mcrs_minecraft_reports`.** The reports that `assets/mcrs/reports` stores, as models: the
-registry report, the names report and the data pack listing. It also holds the three
-functions that write and list a stored directory.
+registry report, the names report and the data pack listing. It holds the models and their
+readers, and nothing else.
 
-- Files: `lib`, `registries`, `names`, `datapack`, `stored_dir`.
+- Files: `lib`, `registries`, `names`, `datapack`. It has 4 entries.
+- It shows three models and six functions: `Names::read`, `Datapack::read`, and `read`,
+  `ordered`, `check_keys` and `check_definition_keys` of `registries`. Each has a caller that
+  is not a test. A test reads a model from text with `serde_json`, so the crate has no
+  `parse` function.
+- The two diffs and their two row types stay in `update`, because only `update` calls them.
+  The diff of the registry report is `registry_diff.rs`. The diff of the names stays in
+  `names.rs` of `update`, with the scan of the jar.
 - Dependencies: `serde`, `serde_json`. The tree is the tree of `serde_json`: 11 crates.
-- Users: `update` and `keys_generator`. `update` takes the diffs and writes `names.json`. The
-  generator takes the readers.
+- Users: `update` and `keys_generator`.
 - Witness: leaf rule 2 of RFD 26, the one test of a tool library. The library holds no
   `client_jar` and no `ureq`, which the program `update` holds. `keys_generator` builds with
   `reports` and without those costs. `probe_trace` passed by the same rule.
 - Determination 24 of RFD 14 allows the small crate: two crates share it.
-- `stored_dir.rs` holds `io`, `write_if_changed` and `files_below`. Both programs call them.
-  A crate for them alone is a crate for a helper, and a copy is forbidden. They go with the
-  one crate that both programs take.
+- The directory functions `io`, `write_if_changed` and `files_below` do not go to this crate.
+  They are not a part of a report model. They stay in `corpus.rs` of `update` until step 5c.
+  Section "The directory functions" gives their place after that step.
 - `creative_tabs.json` has its own reader crate, `creative_report`, with production users. It
   does not move.
 
@@ -382,8 +388,8 @@ determination 18 of RFD 14.
   `update` ends, because one thing has one way.
 
 **`mcrs_minecraft_update`.** The remainder: `main`, `release`, `corpus`, `blocks`,
-`definitions`, `fixtures`, `gradle`, `creative_tabs`, `names_from_jar`, `block_entity_assets`,
-`testing`. It has 11 entries. `names_from_jar.rs` holds the scan of the jar from `names.rs`.
+`definitions`, `fixtures`, `gradle`, `creative_tabs`, `names`, `registry_diff`,
+`block_entity_assets`, `testing`. It has 12 entries.
 `update` does not depend on `keys_generator`. After it writes `names.json`, it runs
 `cargo run --locked -p mcrs_minecraft_keys_generator` in the workspace root and stops if that
 command fails. The check `keys` of `xtask` runs the same command.
@@ -429,6 +435,25 @@ file one time before the write. `rustfmt` then has one caller file.
 **`game_rules.rs` and `potions.rs` stay.** The first text put their functions into the file
 of `keys_files`. Each of the three functions has a private model of its definition file. By
 the reading, each is a primary item, and its file stays.
+
+### The directory functions
+
+`corpus.rs` of `update` holds `io`, `write_if_changed` and `files_below`. `key_writer.rs` calls
+the three, and so do files that stay in `update`. Step 5c moves `key_writer.rs` to a crate
+that `update` does not link. A copy is forbidden, and a crate for three helpers is forbidden.
+Thus step 5c removes the need.
+
+- `io` makes the text of one error. `key_writer.rs` writes that text in place, as
+  `registries.rs` does today.
+- `write_if_changed`: `key_writer.rs` calls it only after its function `holds` found that the
+  stored file is absent or different. It writes the file without the second comparison.
+  `update` keeps the function.
+- `files_below` lists a directory at each depth. In `update`, only `listing` of
+  `definitions.rs` calls it. The three definition directories hold 3001 files and no
+  directory. In step 5c, `listing` reads one level and stops with an error on a directory.
+  Then `files_below` has one caller file, `key_writer.rs`, and moves into it.
+- The change of `listing` is a change of behaviour for an input that does not exist today.
+  It is the reason that step 5c is not a `refactor`.
 
 ### The test modules in `src/`
 
@@ -537,18 +562,24 @@ The hub goes first and alone. Steps 2, 3 and 4 are merged.
    job adds a line to the allow file. Job 5c removes the line of `update`.
 
    5a. **`reports`.** Type `refactor`. Crates: `reports` (new), `update`.
-   - Make `tools/mcrs_minecraft_reports` with `lib.rs`. Move `registries.rs` with its tests.
-   - Divide `names.rs`. `Names`, `Row`, `read`, `diff` and their tests go to `names.rs` of
-     `reports`. `Datapack`, `Flags` and `Datapack::parse` go to `datapack.rs`, with the function
-     `datapack_report` of `main.rs` as `datapack::read`. The scan of the jar, with
-     `WorldPreset` and its tests, stays in `update` as `names_from_jar.rs`.
-   - Move `io`, `write_if_changed` and `files_below` of `corpus.rs` to `stored_dir.rs`.
-     `corpus.rs` keeps `Report`, `check` and `version_from_jar`.
+   - Make `tools/mcrs_minecraft_reports` with `lib.rs`. `lib.rs` shows `Datapack`, `Flags`,
+     `Names` and the module `registries`.
+   - Divide `registries.rs`. `Registry`, `Entry`, `Report`, `read`, `ordered`, `check_keys`,
+     `check_definition_keys` and the two tests of the reader go to `reports`. `Row`, `diff`
+     and the test of the diff go to the new file `registry_diff.rs` of `update`. The function
+     `parse` ends.
+   - Divide `names.rs`. `Names` and `read`, as `Names::read`, go to `names.rs` of `reports`
+     with the test of the reader. `Datapack` and `Flags` go to `datapack.rs`, with the
+     function `datapack_report` of `main.rs` as `Datapack::read`. `Datapack::parse` ends. The
+     scan of the jar, `Row`, `diff` and their tests stay in `names.rs` of `update`.
+   - A test that made a model from text with `parse` uses `serde_json`.
+   - `corpus.rs` does not change.
    - Change the `use` lines of `update`. `update` keeps no re-export of a moved item.
    - Add the member and the workspace dependency to the root `Cargo.toml`. Add the crate to
      `docs/crates.md`. Add the prefix `tools/mcrs_minecraft_reports/` to `regenerates` in
      `xtask/src/keys.rs`, with one row of its test table.
-   - Entries: `update` 28 to 27; `reports` 5.
+   - Entries: `update` 28 to 28; `reports` 4. The count of `update` goes down in 5b and 5c.
+   - The lint: `cargo run -p xtask -- lint-baseline` changes no line of `.deslop-please.allow`.
    - Witness: the stand-alone tree of `reports` holds `serde` and `serde_json` and no
      `mcrs_minecraft_client_jar`.
    - Conflicts: 5b and 5c.
@@ -560,7 +591,7 @@ The hub goes first and alone. Steps 2, 3 and 4 are merged.
      calls it where a test reads formatted text.
    - Move the functions of the table in section "The placement of the functions". `catalog.rs`
      ends. Its four tests go to the test module of `keys.rs`.
-   - Entries: `update` 27 to 25.
+   - Entries: `update` 28 to 26.
    - Stop and report if the key generator changes a file of the work tree after this job.
    - Conflicts: 5a and 5c.
 
@@ -569,6 +600,7 @@ The hub goes first and alone. Steps 2, 3 and 4 are merged.
    - Move the 13 files of section "The crates" to `tools/mcrs_minecraft_keys_generator/src`.
      Add `lib.rs`. Make `main.rs` from the items of `main.rs` of `update` that section "The
      crates" names. `keys_files` and `write_keys` lose the parameter `names`.
+   - Apply section "The directory functions".
    - Move `key_fixture.rs` and the unit tests that use it to `tests/it/`, with `main.rs` of
      the test binary. Change `CrateDirs::read` to collect through `FromIterator`. Section "The test modules in `src/`" gives the rule and the stop
      condition.
@@ -579,7 +611,7 @@ The hub goes first and alone. Steps 2, 3 and 4 are merged.
      `worldgen_key` and the development dependency `item_key`. It keeps `zip`.
    - Apply section "The texts that change". Add the crate to `docs/crates.md`. Remove the
      line of `update` from `.deslop-please.allow`.
-   - Entries: `update` 25 to 11; `keys_generator` 15.
+   - Entries: `update` 26 to 12; `keys_generator` 15.
    - Witness: the stand-alone tree of `keys_generator` holds no `ureq`, no
      `mcrs_minecraft_client_jar` and no `mcrs_minecraft_block`. The manifest of `update`
      names `reports` and does not name `keys_generator`.
@@ -625,6 +657,10 @@ The checks of each step:
   borrows its text. The tree of `game_registries` holds 136 crates.
 - **A copy of the three directory functions in each program.** `AGENTS.md` forbids a local
   copy of a helper.
+- **The directory functions and the diffs in `reports`.** The second text chose this. The
+  implementer built it, and the lint gave a new finding `shallow-module`: the crate showed 11
+  of its 16 functions. Two `parse` functions were `pub` only for tests, and two types had the
+  name `Row`. The third text keeps only the models and the readers in `reports`.
 - **A cut of the key generator into a text part and a file part.** No dependency differs.
 - **The sub-group directories `tools/update/` and `tools/probe/`.** They move two crates that
   `xtask`, the scripts and many texts name by path.
@@ -691,9 +727,15 @@ generator name (calls and private names), the users of `update` (none), and the 
 `game_registries` (136 crates), `resource` with `serde_json` (15 crates) and `serde_json`
 (11 crates).
 
-These facts are not measured. The trees of `reports` and `keys_generator` are the union of
-the trees of their dependencies, not the tree of a manifest. The lint did not run on the new
-layout, because it needs a workspace; the counts come from `ls` on a copy of the files. The
+2026-12-09: third text. Step 5a has a new layout, because the layout of the second text gave
+a finding `shallow-module`. The author built the new layout in the worktree of the
+implementer at base `85288f924`. There, `xtask lint-baseline` changes no line of
+`.deslop-please.allow`, `clippy` reports nothing for `update` and `reports`, the key generator
+changes no file, and the 4 tests that fail also fail without the change.
+
+These facts are not measured. The tree of `keys_generator` is the union of the trees of its
+dependencies, not the tree of a manifest. The lint did not run on the layout of steps 5b and
+5c; their counts come from `ls` on a copy of the files. The
 author did not build step 5b, so the claim that one format pass changes no output file is a
 claim until the check of that step runs. The stand-alone tree of `probe_trace` in this RFD
 comes from the `use` lines of its files.
