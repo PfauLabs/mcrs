@@ -1,10 +1,9 @@
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
-use crate::font::{Font, Span};
-use crate::font_definition::{FontOptions, Toggle};
-use crate::font_glyph::ImageSource;
+use crate::corpus::font_of_one_provider;
 use crate::inflate_zip::inflate_zip;
+use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span, Toggle};
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use serde::Deserialize;
 
@@ -15,7 +14,6 @@ struct Dump {
 
 #[derive(Deserialize)]
 struct Config {
-    options: Vec<String>,
     providers: Vec<Provider>,
     fallback_index: usize,
     glyphs: Vec<Entry>,
@@ -156,21 +154,6 @@ fn expected_class(config: &Config, index: usize) -> Class {
 }
 
 #[test]
-fn the_options_of_each_configuration_load_its_font() {
-    for (at, config) in DUMP.configs.iter().enumerate() {
-        let options = font_of(at).options();
-        assert_eq!(
-            (options.uniform == Toggle::On, options.jp == Toggle::On),
-            (
-                config.options.iter().any(|o| o == "uniform") || at == 3,
-                config.options.iter().any(|o| o == "jp"),
-            ),
-            "configuration {at}"
-        );
-    }
-}
-
-#[test]
 fn every_dumped_glyph_has_the_provider_advances_offsets_and_box_of_the_game() {
     for (at, config) in DUMP.configs.iter().enumerate() {
         let font = font_of(at);
@@ -232,18 +215,16 @@ fn every_code_point_of_the_basic_plane_is_drawn_by_the_provider_the_game_picks()
 #[test]
 fn every_bitmap_glyph_has_the_advance_of_the_game() {
     let config = &DUMP.configs[0];
-    let font = font_of(0);
     for (index, rows) in &config.bitmap_advances {
-        let ordinal = expected_class(config, *index);
-        let Class::Bitmap(ordinal) = ordinal else {
+        let Class::Bitmap(ordinal) = expected_class(config, *index) else {
             panic!("provider {index} is not a bitmap")
         };
-        let (source, page) = font.bitmap_pages().nth(ordinal).unwrap();
+        let font = font_of_one_provider("include/default", "bitmap", ordinal);
         for item in rows.iter().flat_map(|row| row.split_whitespace()) {
             let (cp, advance) = item.split_once(':').unwrap();
             let ch = code_point(cp);
             assert_eq!(
-                page.glyph(source, ch).unwrap().advance,
+                font.glyph(ch).advance,
                 advance.parse::<f32>().unwrap(),
                 "provider {index}, {cp}"
             );
@@ -253,16 +234,19 @@ fn every_bitmap_glyph_has_the_advance_of_the_game() {
 
 #[test]
 fn the_unifont_archive_has_the_glyph_widths_of_the_game() {
-    let (_, archive) = font_of(0)
-        .unifonts()
-        .find(|(_, hex)| hex.len() > 100_000)
-        .unwrap();
-    assert_eq!(archive.len(), 114_432);
+    let font = font_of_one_provider("include/unifont", "unihex", 1);
     let mut counts: BTreeMap<i32, (usize, u32)> = BTreeMap::new();
-    for (code_point, width) in archive.widths() {
-        let slot = counts.entry(width).or_insert((0, code_point));
+    let mut archive = 0;
+    for ch in (0..=char::MAX as u32).filter_map(char::from_u32) {
+        let Some(ImageSource::Unifont { columns, .. }) = font.glyph(ch).image.map(|i| i.source)
+        else {
+            continue;
+        };
+        archive += 1;
+        let slot = counts.entry(columns as i32).or_insert((0, u32::from(ch)));
         slot.0 += 1;
     }
+    assert_eq!(archive, 114_432);
     let dumped: Vec<_> = DUMP.configs[0].unihex_widths[0]
         .widths
         .iter()

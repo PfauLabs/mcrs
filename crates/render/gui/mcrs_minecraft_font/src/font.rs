@@ -1,9 +1,12 @@
+use core::error::Error;
+use core::fmt;
+
 use bevy_math::IVec2;
 
 use crate::event_index::EventIndex;
 use crate::font_definition::{BitmapPage, FontOptions, Kind, Loading, Source};
+use crate::font_error::FontError;
 use crate::font_glyph::{Glyph, ImageSource, MISSING};
-use crate::font_load_failure::FontLoadFailure;
 use crate::font_notice::FontNotice;
 use crate::font_unihex::CELL_BYTES;
 use crate::inflated_file::InflatedFile;
@@ -43,11 +46,6 @@ impl Font {
         }
     }
 
-    #[cfg(test)]
-    pub(crate) fn options(&self) -> FontOptions {
-        self.options
-    }
-
     fn active(&self) -> impl Iterator<Item = (usize, &Source)> {
         self.sources
             .iter()
@@ -62,17 +60,6 @@ impl Font {
             .filter_map(|(index, source)| match &source.kind {
                 Kind::Bitmap(page) => Some((index, page)),
                 Kind::Space(_) | Kind::Unihex(_) => None,
-            })
-    }
-
-    #[cfg(test)]
-    pub(crate) fn unifonts(&self) -> impl Iterator<Item = (usize, &crate::font_unihex::Unihex)> {
-        self.sources
-            .iter()
-            .enumerate()
-            .filter_map(|(index, source)| match &source.kind {
-                Kind::Unihex(hex) => Some((index, hex)),
-                Kind::Space(_) | Kind::Bitmap(_) => None,
             })
     }
 
@@ -222,18 +209,16 @@ pub fn span_at<'s>(
     None
 }
 
-#[cfg(test)]
-pub(crate) fn corpus_font() -> &'static Font {
-    use mcrs_minecraft_model::resource_set::ResourceSet;
-
-    static FONT: std::sync::LazyLock<Font> = std::sync::LazyLock::new(|| {
-        Font::load(
-            ResourceSet::corpus().files(),
-            FontOptions::default(),
-            crate::inflate_zip::inflate_zip,
-        )
-        .unwrap()
-        .font
-    });
-    &FONT
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FontLoadFailure {
+    pub error: FontError,
+    pub notices: Vec<FontNotice>,
 }
+
+impl fmt::Display for FontLoadFailure {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error.fmt(formatter)
+    }
+}
+
+impl Error for FontLoadFailure {}

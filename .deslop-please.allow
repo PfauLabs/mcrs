@@ -33,7 +33,6 @@ wide-directory crates/engine/world/mcrs_minecraft_engine_world/src/
 wide-directory crates/network/mcrs_minecraft_move_validate/src/
 wide-directory crates/render/entity/mcrs_minecraft_entity_model/src/
 wide-directory crates/render/entity/mcrs_minecraft_entity_render/src/
-wide-directory crates/render/gui/mcrs_minecraft_font/src/
 wide-directory crates/render/world/mcrs_minecraft_mesh/src/
 wide-directory crates/render/world/mcrs_minecraft_model/src/
 wide-directory crates/render/world/mcrs_minecraft_render/src/

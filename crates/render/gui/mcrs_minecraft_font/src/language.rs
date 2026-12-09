@@ -1,7 +1,9 @@
+use core::error::Error;
+use core::fmt;
+
 use crate::font::Span;
-use crate::language_error::LanguageError;
 use mcrs_minecraft_lang::{EN_US, FormatError, Language, Piece, template_pieces};
-use mcrs_minecraft_resource_pack::PackFiles;
+use mcrs_minecraft_resource_pack::{PackError, PackFiles};
 use mcrs_minecraft_text::{Text, TextTypes};
 use mcrs_minecraft_text_flatten::TextHost;
 
@@ -68,6 +70,24 @@ impl TextHost for ClientLanguage {
         true
     }
 }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LanguageError {
+    Pack(PackError),
+    Json { file: String, reason: String },
+}
+
+impl fmt::Display for LanguageError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Pack(error) => write!(formatter, "{error}"),
+            Self::Json { file, reason } => write!(formatter, "{file}: {reason}"),
+        }
+    }
+}
+
+impl Error for LanguageError {}
 
 #[cfg(test)]
 impl ClientLanguage {
