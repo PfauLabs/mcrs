@@ -12,25 +12,20 @@ use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
 use bytes::Bytes;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
+use mcrs_minecraft_engine_column_lifecycle as column_trace;
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnAwaitsLight, ColumnLightGate, ColumnLightSettled, ColumnLoading, ColumnStage,
+    ColumnTraceLog, LightGated, SectionEntitySet, SectionRelit,
+};
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
+use mcrs_minecraft_engine_section::{
+    ChunkSpawnSet, ColumnIndex, ColumnLifecycleSet, SectionIndex, SectionStage, SectionStageChanged,
+};
 use mcrs_minecraft_engine_session::{
     ChunkTrackingView, Owner, PlayerViewDistance, SentChunkView, VIEW_MARGIN,
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::lifecycle::ticket::SectionEntitySet;
-use mcrs_minecraft_engine_world::world::lifecycle::trace as column_trace;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnStage, ColumnTraceLog};
-use mcrs_minecraft_engine_world::world::light_gate::{
-    ColumnAwaitsLight, ColumnLightGate, ColumnLightSettled, LightGated, SectionRelit,
-};
-use mcrs_minecraft_engine_world::world::storage::chunk_spawn_set::ChunkSpawnSet;
-use mcrs_minecraft_engine_world::world::storage::column::{ColumnIndex, ColumnLifecycleSet};
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_engine_world::world::storage::section_stage::{
-    SectionStage, SectionStageChanged,
-};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::chunk::LightData;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundLightUpdate;
@@ -689,10 +684,10 @@ mod tests {
     use bevy_ecs::prelude::World;
     use bevy_ecs::schedule::Schedule;
     use mcrs_engine_store::StoreOutput;
+    use mcrs_minecraft_engine_block_update::BlockPlaced;
+    use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-    use mcrs_minecraft_engine_world::loading_rings::LOADING_RINGS;
-    use mcrs_minecraft_engine_world::world::storage::column::{ColumnSections, ColumnSlot};
+    use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 
     use super::*;

@@ -13,19 +13,19 @@ use bevy_tasks::{ComputeTaskPool, ParallelSliceMut, TaskPool};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
-use mcrs_minecraft_engine_dimension::{Dimension, GameRules, WorldSeed};
-use mcrs_minecraft_engine_tick::{GamePause, TickPace, TickSet};
-use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
-use mcrs_minecraft_engine_world::voxel_update::{self, CellBlockWrite, VoxelUpdateSet};
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::BlockTicking;
-use mcrs_minecraft_engine_world::world::storage::entity_ticking::EntityTicking;
-use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
-use mcrs_minecraft_engine_world::world::storage::random_ticks::{
-    RandomTickIndex, RandomTickIndexPlugin,
+use mcrs_minecraft_engine_block_update as block_update;
+use mcrs_minecraft_engine_block_update::{
+    BlockBroken, BlockDrops, BlockPlaced, BlockSetRequest, CellBlockWrite, DroppingBlock,
+    ItemDropped, VoxelUpdateSet,
 };
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_engine_world::world::storage::view::WorldViewMut;
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::{BlockTicking, OwnedColumns};
+use mcrs_minecraft_engine_dimension::{Dimension, GameRules, WorldSeed};
+use mcrs_minecraft_engine_section::{
+    EntityTicking, RandomListing, RandomTickIndex, RandomTickIndexPlugin, SectionIndex, WorldView,
+    WorldViewMut,
+};
+use mcrs_minecraft_engine_tick::{GamePause, TickPace, TickSet};
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockEvent;
@@ -54,10 +54,6 @@ use mcrs_minecraft_engine_columns::{
     SaveRequest, TickHandoff, columns_cooling,
 };
 use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, PacketPayload};
-use mcrs_minecraft_engine_world::block_drops::{
-    BlockBroken, BlockDrops, DroppingBlock, ItemDropped,
-};
-use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_region_disk::column_ticks::{ColumnTicks, StoredTick};
 
@@ -481,7 +477,7 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
     };
     let Some(definitions) = kernel.definitions.as_deref() else {
         for request in requests.read() {
-            voxel_update::apply_write(
+            block_update::apply_write(
                 &mut blocks,
                 &mut placed,
                 request.dimension,
@@ -519,7 +515,7 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
             );
             continue;
         }
-        if !owned_columns::owns(owned, ColumnPos::from(request.pos)) {
+        if !column_lifecycle::owns(owned, ColumnPos::from(request.pos)) {
             if let Some(outbox) = links.outbox.as_mut() {
                 outbox.0.writes.push(cell_write(request));
             }
@@ -548,7 +544,7 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
         ticking: &ticking,
     };
     for landed in kernel.landed.0.drain(..) {
-        if owned_columns::owns(owned, landed.column) {
+        if column_lifecycle::owns(owned, landed.column) {
             simulation.hold(&landed.ticks);
         }
     }
@@ -585,7 +581,7 @@ fn run_block_simulation<B: BlockBehaviour<WorldKinds> + BlockDrops + Send + 'sta
         if phase == Phase::BlockEvents {
             match volume.view.random_ticks_mut().filter(|_| speed != 0) {
                 Some(index) => index.draw(
-                    |column| owned_columns::owns(owned, column),
+                    |column| column_lifecycle::owns(owned, column),
                     speed,
                     seed.sections(now),
                     &mut simulation.random_listing,

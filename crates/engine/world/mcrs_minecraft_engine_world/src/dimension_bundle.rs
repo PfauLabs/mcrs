@@ -1,9 +1,7 @@
-use crate::world::lifecycle::column_loading::ColumnLoading;
-use crate::world::lifecycle::simulation::SectionSimulation;
-use crate::world::storage::column::ColumnIndex;
-use crate::world::storage::section::SectionIndex;
 use bevy_ecs::prelude::Bundle;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, SectionSimulation};
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
+use mcrs_minecraft_engine_section::{ColumnIndex, SectionIndex};
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_voxel::SectionPos;
 

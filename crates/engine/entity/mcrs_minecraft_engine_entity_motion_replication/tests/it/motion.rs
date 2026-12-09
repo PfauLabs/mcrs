@@ -22,11 +22,9 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::PhysicsTables;
+use mcrs_minecraft_engine_section::{ChunkBlocks, SectionIndex, SectionStates};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::palette::ChunkBlocks;
-use mcrs_minecraft_engine_world::palette::SectionStates;
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;

@@ -5,7 +5,7 @@ use mcrs_minecraft_command_engine::{
     Call, CommandOutput, CommandRegistrar, CommandResult, CommandTargets, Feedback, PlayerEntry,
 };
 use mcrs_minecraft_engine_server::login::JoinLimits;
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
+use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_text::{Color, IntoText, Text, TranslateArg};

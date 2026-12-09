@@ -20,9 +20,9 @@ use mcrs_engine_store::{
 };
 use mcrs_engine_store::{SharedStore, StoreInput};
 use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_engine_column_lifecycle::{HALO, column_key};
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_world::owned_columns::{HALO, column_key};
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
@@ -1145,7 +1145,7 @@ mod tests {
     use mcrs_minecraft_anvil::UpgradeData;
     use mcrs_minecraft_command::CommandLevel;
     use mcrs_minecraft_core::LookAnchor;
-    use mcrs_minecraft_engine_world::owned_columns::region_partition;
+    use mcrs_minecraft_engine_column_lifecycle::region_partition;
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
     use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
     use mcrs_minecraft_region_disk::stored_column::ChunkStatus;

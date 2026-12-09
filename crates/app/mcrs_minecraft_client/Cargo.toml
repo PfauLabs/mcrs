@@ -99,6 +99,7 @@ mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_item_component = { workspace = true, optional = true }
@@ -177,6 +178,7 @@ nv-flip = "0.1.2"
 image = { version = "0.25", default-features = false, features = ["png"] }
 mcrs_minecraft_item_component_key.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_section.workspace = true
 
 [build-dependencies]
 flate2.workspace = true

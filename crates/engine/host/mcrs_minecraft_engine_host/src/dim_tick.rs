@@ -8,10 +8,10 @@ use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
 use mcrs_engine_cell::{SubAppWorld, Tick};
 use mcrs_minecraft_core::Versioned;
+use mcrs_minecraft_engine_column_lifecycle::{ColumnTraceLog, TraceEvent};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnTraceLog, TraceEvent};
-use mcrs_minecraft_engine_world::world::storage::column::ColumnPosComponent;
+use mcrs_minecraft_engine_section::ColumnPosComponent;
 use mcrs_minecraft_environment::WorldClocks;
 use mcrs_voxel::SectionPos;
 

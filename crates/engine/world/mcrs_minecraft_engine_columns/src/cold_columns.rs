@@ -3,15 +3,14 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{MessageReader, MessageWriter, Messages};
 use bevy_ecs::prelude::{Commands, Component, Has, Populated, Query, Ref, Res, ResMut, With};
 use bevy_ecs::resource::Resource;
-use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::light_gate::{ColumnLightSettled, LightGated};
-use mcrs_minecraft_engine_world::world::storage::block_entity::{BlockEntity, InSection};
-use mcrs_minecraft_engine_world::world::storage::column::{
-    ColumnIndex, ColumnSections, SectionLookup,
+use mcrs_minecraft_engine_block_update::BlockPlaced;
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnLightSettled, ColumnLoading, LightGated, OwnedColumns,
 };
-use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
+use mcrs_minecraft_engine_section::{
+    BlockEntity, ColumnIndex, ColumnSections, InSection, SectionLookup, SectionStage,
+};
 
 use crate::column_asks::{ColumnHold, Hold};
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
@@ -107,7 +106,7 @@ pub(crate) fn ask_cold_column_ticks(
                 continue;
             }
             store.check_interest(column);
-            if !owned_columns::owns(owned.as_deref(), column) {
+            if !column_lifecycle::owns(owned.as_deref(), column) {
                 continue;
             }
             store.report(ColumnHold {
@@ -143,7 +142,7 @@ pub(crate) fn ask_saved_column_ticks(
     };
     for (loading, index) in &dims {
         for column in loading.loaded_columns() {
-            if !owned_columns::owns(owned.as_deref(), column) {
+            if !column_lifecycle::owns(owned.as_deref(), column) {
                 continue;
             }
             let Some(slot) = index.get(&column) else {
@@ -342,8 +341,8 @@ mod tests {
     use mcrs_engine_cell::CellIndex;
     use mcrs_engine_store::StoreInput;
     use mcrs_minecraft_block_entity::{ContainerData, GeneratedBlockEntity};
-    use mcrs_minecraft_engine_world::owned_columns::region_partition;
-    use mcrs_minecraft_engine_world::world::storage::column::ColumnSlot;
+    use mcrs_minecraft_engine_column_lifecycle::region_partition;
+    use mcrs_minecraft_engine_section::ColumnSlot;
     use mcrs_voxel::{BlockPos, ColumnPos};
     use std::num::NonZeroU32;
 

@@ -16,19 +16,18 @@ use mcrs_minecraft_block_break::{Dig, Finish};
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
+use mcrs_minecraft_engine_block_update::{BlockBroken, BlockSetRequest, remove_block};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_player::ClientOnGround;
 use mcrs_minecraft_engine_player::PlayerBody;
 use mcrs_minecraft_engine_player::UnloadedClient;
 use mcrs_minecraft_engine_player::player_network_id;
+use mcrs_minecraft_engine_section::WorldView;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{
     BlockActionAck, ColumnChange, OutboundPlayerPacket, PacketPayload, to,
 };
-use mcrs_minecraft_engine_world::block_drops::BlockBroken;
-use mcrs_minecraft_engine_world::block_update::{BlockSetRequest, remove_block};
-use mcrs_minecraft_engine_world::world::storage::view::WorldView;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};

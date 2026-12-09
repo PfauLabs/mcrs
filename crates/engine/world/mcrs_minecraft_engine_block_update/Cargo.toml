@@ -1,0 +1,23 @@
+[package]
+name = "mcrs_minecraft_engine_block_update"
+description = "The block set request, the voxel update and the block drops"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_simulation.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mcrs_minecraft_engine_dimension.workspace = true

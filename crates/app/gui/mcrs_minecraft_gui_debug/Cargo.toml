@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_render_probe.workspace = true

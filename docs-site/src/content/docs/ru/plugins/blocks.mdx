@@ -48,7 +48,7 @@ import Example from '~/components/Example.astro';
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="Установка идет после ломания" />
 
-После набора ломание за тик уже решено. На каждый блок, который сломал игрок в режиме выживания, движок пишет публичное сообщение `BlockBroken` из `mcrs_minecraft_engine_world::block_drops` с позицией, старым и новым состоянием и игроком. Система после набора читает его в том же тике. Ломание в творческом режиме `BlockBroken` не пишет.[^pr770]
+После набора ломание за тик уже решено. На каждый блок, который сломал игрок в режиме выживания, движок пишет публичное сообщение `BlockBroken` из `mcrs_minecraft_engine_block_update` с позицией, старым и новым состоянием и игроком. Система после набора читает его в том же тике. Ломание в творческом режиме `BlockBroken` не пишет.[^pr770]
 
 ## Дроп берется из таблиц лута датапака
 

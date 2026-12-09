@@ -52,7 +52,8 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_block_update.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
 
 [dev-dependencies]
 bevy_time.workspace = true

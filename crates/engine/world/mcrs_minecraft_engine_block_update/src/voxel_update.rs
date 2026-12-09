@@ -1,8 +1,8 @@
-use crate::world::storage::view::WorldViewMut;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::schedule::SystemSet;
+use mcrs_minecraft_engine_section::WorldViewMut;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_voxel::SectionPos;
@@ -117,12 +117,11 @@ pub struct BlockPlaced {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::palette::air_section;
-    use crate::world::storage::section::SectionIndex;
     use bevy_ecs::message::MessageRegistry;
     use bevy_ecs::system::SystemState;
     use bevy_ecs::world::World;
     use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+    use mcrs_minecraft_engine_section::{SectionIndex, air_section};
     use mcrs_minecraft_volume::BlockVolume;
 
     type HaloParams<'w, 's> = (WorldViewMut<'w, 's>, MessageWriter<'w, BlockPlaced>);

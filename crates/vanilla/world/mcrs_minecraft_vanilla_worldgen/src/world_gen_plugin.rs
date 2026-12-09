@@ -4,7 +4,7 @@ use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
 use mcrs_minecraft_engine_dimension::DimSpawnEnqueue;
 use mcrs_minecraft_engine_host::{TickDimensions, TickDimensionsSet};
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
+use mcrs_minecraft_engine_world::DimensionBuilders;
 use std::num::NonZeroUsize;
 
 use crate::dimension_plans::build_dimension_plans;

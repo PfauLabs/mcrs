@@ -9,9 +9,9 @@ use mcrs_minecraft_command_engine::{
     Call, CommandContext, CommandFailure, CommandOutput, CommandRegistrar, CommandResult,
     CommandSet, Feedback, Invocation,
 };
+use mcrs_minecraft_engine_block_update::BlockSetRequest;
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
 use mcrs_minecraft_engine_host::{CommandHandoff, DimMail};
-use mcrs_minecraft_engine_world::voxel_update::BlockSetRequest;
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;

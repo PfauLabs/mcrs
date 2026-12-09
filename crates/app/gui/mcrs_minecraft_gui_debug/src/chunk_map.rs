@@ -6,9 +6,7 @@ use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::text::{FontSize, LineBreak};
 use mcrs_minecraft_client_world::joined_game::CurrentDimension;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{
-    ColumnSample, ColumnStage, ColumnTraceSink,
-};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage, ColumnTraceSink};
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_voxel::{BlockPos, ColumnPos};
 

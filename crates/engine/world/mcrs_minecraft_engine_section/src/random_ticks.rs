@@ -10,11 +10,11 @@ use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks, SectionBlocksMut};
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
-use crate::world::storage::block_tile::BlockTile;
-use crate::world::storage::entity_ticking::EntityTicking;
-use crate::world::storage::indexed_section::IndexedSection;
-use crate::world::storage::random_listing::RandomListing;
-use crate::world::storage::tile_batch::TileBatch;
+use crate::block_tile::BlockTile;
+use crate::entity_ticking::EntityTicking;
+use crate::indexed_section::IndexedSection;
+use crate::random_listing::RandomListing;
+use crate::tile_batch::TileBatch;
 
 pub struct RandomTickIndexPlugin;
 

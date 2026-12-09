@@ -14,6 +14,8 @@ paths:
   - "crates/base/vocab/mcrs_voxel/**"
   - "crates/engine/core/mcrs_engine_store/**"
   - "crates/engine/world/mcrs_minecraft_engine_world/**"
+  - "crates/engine/world/mcrs_minecraft_engine_section/**"
+  - "crates/engine/world/mcrs_minecraft_engine_column_lifecycle/**"
 ---
 
 # Memory budget

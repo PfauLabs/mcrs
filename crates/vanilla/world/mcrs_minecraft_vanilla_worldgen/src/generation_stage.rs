@@ -2,10 +2,10 @@ use bevy_tasks::{Task, TaskPool, TaskPoolBuilder};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
 use mcrs_minecraft_anvil::UpgradeData;
 use mcrs_minecraft_anvil::{ChunkStructures, StructureStart};
+use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
+use mcrs_minecraft_engine_section::{ChunkBlocks, section_states};
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
-use mcrs_minecraft_engine_world::loading_rings::LOADING_RINGS;
-use mcrs_minecraft_engine_world::palette::{ChunkBlocks, section_states};
 use mcrs_minecraft_region_disk::stored_column::{StoredColumn, StoredSection};
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generation_planner::{

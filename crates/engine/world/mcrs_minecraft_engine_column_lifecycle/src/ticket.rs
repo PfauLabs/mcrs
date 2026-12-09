@@ -1,20 +1,20 @@
 use std::collections::VecDeque;
 
-use crate::world::lifecycle::column_loading::ColumnLoading;
-use crate::world::lifecycle::pending_spawn::PendingSpawn;
-use crate::world::lifecycle::simulation::{
+use crate::column_loading::ColumnLoading;
+use crate::pending_spawn::PendingSpawn;
+use crate::simulation::{
     SectionSimulation, SimulationDistance, raise_simulation_ticket, release_simulation_ticket,
     simulation_tickets_stale, track_held_simulation_areas, track_simulation_tickets,
 };
-use crate::world::lifecycle::trace::{self, ColumnStage, ColumnTraceLog};
-use crate::world::storage::chunk_spawn_set::ChunkSpawnSet;
-use crate::world::storage::random_ticks::RandomTickIndex;
-use crate::world::storage::section::{SectionBundle, SectionIndex};
-use crate::world::storage::section_stage::{SectionStage, SectionStageChanged, SectionStages};
+use crate::trace::{self, ColumnStage, ColumnTraceLog};
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_section::{
+    ChunkSpawnSet, RandomTickIndex, SectionBundle, SectionIndex, SectionStage, SectionStageChanged,
+    SectionStages,
+};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::SectionPos;
 
@@ -242,7 +242,13 @@ mod tests {
             .expect("section index");
         index.insert(pos, section);
         if blocks {
-            index.land(pos, section, crate::palette::air_section(), None, false);
+            index.land(
+                pos,
+                section,
+                mcrs_minecraft_engine_section::air_section(),
+                None,
+                false,
+            );
         }
         app.world_mut().write_message(SectionStageChanged {
             section,

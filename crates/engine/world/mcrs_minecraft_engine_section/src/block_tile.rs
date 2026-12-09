@@ -5,7 +5,7 @@ use mcrs_minecraft_simulation::{
 use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::SectionPos;
 
-use crate::world::storage::indexed_section::IndexedSection;
+use crate::indexed_section::IndexedSection;
 
 const COLUMNS: usize = (PRECIPITATION_TILE * PRECIPITATION_TILE) as usize;
 

@@ -90,6 +90,8 @@ mcrs_minecraft_engine_tick.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_block_update.workspace = true
+mcrs_minecraft_engine_section.workspace = true
 mcrs_minecraft_engine_world.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
@@ -183,6 +185,7 @@ tokio.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_environment_key.workspace = true
 mcrs_minecraft_game_rule_key.workspace = true
+mcrs_minecraft_engine_column_lifecycle.workspace = true
 
 [features]
 default = ["client-jar"]

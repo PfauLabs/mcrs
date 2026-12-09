@@ -5,7 +5,8 @@ use std::vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::{ChunkVersion, StoreInput, StoreOutput, VersionedChunk};
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
 use mcrs_voxel::ColumnPos;
 use rustc_hash::{FxHashMap, FxHashSet};
 
@@ -175,7 +176,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn origin(&self, column: ColumnPos) -> ColumnOrigin {
-        if !owned_columns::owns(self.owned.as_ref(), column) {
+        if !column_lifecycle::owns(self.owned.as_ref(), column) {
             return self.others.origin(column);
         }
         if self.written_columns.contains_key(&column) {
@@ -405,7 +406,7 @@ impl ColumnStoreLink {
     }
 
     pub(crate) fn put_lit(&mut self, column: ColumnPos, chunk: VersionedChunk<StoredColumn>) {
-        if owned_columns::owns(self.owned.as_ref(), column) {
+        if column_lifecycle::owns(self.owned.as_ref(), column) {
             self.sent.push(StoreInput::Put { key: column, chunk });
         }
     }
@@ -514,8 +515,8 @@ mod tests {
     use bevy_ecs::entity::Entity;
     use core::num::NonZeroU32;
     use mcrs_engine_cell::CellIndex;
+    use mcrs_minecraft_engine_column_lifecycle::region_partition;
     use mcrs_minecraft_engine_session::ChunkTrackingView;
-    use mcrs_minecraft_engine_world::owned_columns::region_partition;
 
     use crate::column_production::ColumnProduction;
     use crate::stored_columns_landing::tests::empty_column;

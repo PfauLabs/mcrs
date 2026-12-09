@@ -1,7 +1,7 @@
 use bevy_app::{App, FixedPostUpdate, FixedPreUpdate, Plugin};
 use bevy_ecs::prelude::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_minecraft_engine_world::voxel_update::VoxelUpdateSet;
+use mcrs_minecraft_engine_block_update::VoxelUpdateSet;
 
 use crate::player_signal::{PlayerSignal, publish_player_signals};
 use crate::publish_player_tiles::{publish_player_despawn, publish_player_tiles};

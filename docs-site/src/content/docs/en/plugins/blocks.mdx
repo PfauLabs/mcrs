@@ -12,7 +12,7 @@ sources:
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_break.rs
   - crates/engine/player/mcrs_minecraft_engine_player/src/player_dimensions.rs
   - crates/engine/world/mcrs_minecraft_engine_block/src/block_simulation.rs
-  - crates/engine/world/mcrs_minecraft_engine_world/src/block_drops.rs
+  - crates/engine/world/mcrs_minecraft_engine_block_update/src/block_drops.rs
   - crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/lib.rs
   - crates/vanilla/server/mcrs_minecraft_server/src/vanilla_blocks.rs
@@ -95,7 +95,7 @@ The break systems of the engine form the public system set `BlockBreakSet`. The 
 
 <Example file="crates/vanilla/world/mcrs_minecraft_vanilla_block_place/src/block_place_plugin.rs" from="impl Plugin for BlockPlacePlugin" title="The placement runs after the breaks" />
 
-After the set, the breaks of the tick are decided. For each block that a survival player breaks, the engine writes the public message `BlockBroken` from `mcrs_minecraft_engine_world::block_drops`, with the position, the old and the new state and the player. A system after the set reads it in the same tick. A creative break writes no `BlockBroken`.[^pr770]
+After the set, the breaks of the tick are decided. For each block that a survival player breaks, the engine writes the public message `BlockBroken` from `mcrs_minecraft_engine_block_update`, with the position, the old and the new state and the player. A system after the set reads it in the same tick. A creative break writes no `BlockBroken`.[^pr770]
 
 ## Drops come from the loot tables of the data pack
 

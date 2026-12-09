@@ -1,7 +1,7 @@
-use crate::world::lifecycle::ticket::TicketPlugin;
-use crate::world::storage::column::ColumnPlugin;
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_ecs::prelude::IntoScheduleConfigs;
+use mcrs_minecraft_engine_column_lifecycle::TicketPlugin;
+use mcrs_minecraft_engine_section::ColumnPlugin;
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet, game_tick_runs};
 
 pub struct DimensionPlugin;

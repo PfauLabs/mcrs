@@ -45,4 +45,4 @@ mcrs_minecraft_engine_physics_fixtures.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true
 mcrs_minecraft_protocol_game.workspace = true
 mcrs_voxel.workspace = true
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_section.workspace = true

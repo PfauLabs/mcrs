@@ -14,7 +14,7 @@ use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
 use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
 use mcrs_minecraft_engine_inventory_menu::Menus;
-use mcrs_minecraft_engine_world::world::dimension_builders::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_game_mode::{Abilities, GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_entity::ItemEntity;

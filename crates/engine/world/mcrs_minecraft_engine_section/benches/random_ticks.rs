@@ -2,9 +2,7 @@ use std::hint::black_box;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
-use mcrs_minecraft_engine_world::world::storage::random_listing::RandomListing;
-use mcrs_minecraft_engine_world::world::storage::random_ticks::RandomTickIndex;
+use mcrs_minecraft_engine_section::{ChunkBlocks, RandomListing, RandomTickIndex, SectionStates};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_scheduled_tick::Kinds;
 use mcrs_minecraft_simulation::{

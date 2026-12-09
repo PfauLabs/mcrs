@@ -1,7 +1,7 @@
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::system::Commands;
+use mcrs_minecraft_engine_block_update::ItemDropped;
 use mcrs_minecraft_engine_item::ItemCommandsExt;
-use mcrs_minecraft_engine_world::block_drops::ItemDropped;
 use mcrs_minecraft_entity_key::BirthSource;
 use mcrs_minecraft_item_entity::Cause;
 use mcrs_minecraft_item_entity::ItemEntity;

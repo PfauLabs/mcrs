@@ -1,7 +1,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Query;
 use mcrs_minecraft_chunk::{BlockLight, LightLayer, LightStorage, SkyLight};
-use mcrs_minecraft_engine_world::world::light_gate::SectionRelit;
+use mcrs_minecraft_engine_column_lifecycle::SectionRelit;
 use mcrs_voxel::SectionPos;
 
 use crate::light_codec::SectionLight;

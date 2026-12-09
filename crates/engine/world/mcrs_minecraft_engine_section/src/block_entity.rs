@@ -3,7 +3,7 @@ use bevy_ecs::prelude::{Commands, Component, Entity, Query, Without};
 use bevy_ecs::system::Populated;
 use mcrs_voxel::{BlockPos, SectionPos};
 
-use crate::world::storage::section::SectionIndex;
+use crate::section::SectionIndex;
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_dimension::InDimension;
 
@@ -58,7 +58,7 @@ pub fn reconcile_block_entities(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::storage::section::SectionIndex;
+    use crate::section::SectionIndex;
     use bevy_app::{App, FixedUpdate};
     use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 

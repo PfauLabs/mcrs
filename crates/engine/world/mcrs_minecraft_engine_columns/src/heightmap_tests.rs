@@ -1,8 +1,6 @@
 use super::*;
 use mcrs_minecraft_block::definition::BlockStateFlags;
-use mcrs_minecraft_engine_world::palette::{
-    BiomePalette, BlockPalette, ChunkBlocks, section_states,
-};
+use mcrs_minecraft_engine_section::{BiomePalette, BlockPalette, ChunkBlocks, section_states};
 use mcrs_minecraft_heightmap::*;
 use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos};
@@ -238,10 +236,7 @@ fn spawn_column(
     sections: &[Option<(BlockPalette, BiomePalette)>],
     y_sections: &[i32],
 ) -> (App, Entity, Vec<Entity>) {
-    use mcrs_minecraft_engine_world::world::storage::column::{
-        ColumnIndex, ColumnSections, ColumnSlot,
-    };
-    use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+    use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSections, ColumnSlot, SectionIndex};
 
     let mut app = App::new();
     app.add_message::<BlockPlaced>();
@@ -322,7 +317,7 @@ fn read_maps(app: &App, column: Entity) -> ColumnHeightmapSet {
 }
 
 fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
-    use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
+    use mcrs_minecraft_engine_section::SectionIndex;
     use mcrs_minecraft_simulation::BlockUpdateFlags;
 
     let table = predicates();
@@ -386,7 +381,7 @@ fn a_series_of_edits_stays_bit_for_bit_equal_to_a_rebuild() {
 
 #[test]
 fn priming_merges_partial_ranges_with_max() {
-    use mcrs_minecraft_engine_world::world::storage::column::{ColumnIndex, ColumnSlot};
+    use mcrs_minecraft_engine_section::{ColumnIndex, ColumnSlot};
 
     let mut app = App::new();
     app.init_resource::<PendingColumnHeightmaps>();

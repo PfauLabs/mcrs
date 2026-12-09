@@ -1,0 +1,36 @@
+[package]
+name = "mcrs_minecraft_engine_section"
+description = "The storage of sections and columns, and the world views"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_derive.workspace = true
+bevy_ecs.workspace = true
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_simulation.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_volume_paletted.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+criterion = { workspace = true }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_random.workspace = true
+mcrs_minecraft_scheduled_tick.workspace = true
+
+[[bench]]
+name = "random_ticks"
+harness = false

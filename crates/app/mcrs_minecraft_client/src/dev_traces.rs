@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client_world::joined_game::CurrentDimension;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_network::client::ClientConnection;
 
 use crate::loader::Loader;

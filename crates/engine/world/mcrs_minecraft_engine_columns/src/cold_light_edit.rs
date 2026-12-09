@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_world::palette::ChunkBlocks;
+use mcrs_minecraft_engine_section::ChunkBlocks;
 use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 #[derive(Clone, Debug)]

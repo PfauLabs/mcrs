@@ -5,8 +5,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellId;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, warn};
 

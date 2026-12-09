@@ -9,14 +9,14 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::system::{Res, ResMut};
 use bevy_ecs::world::World;
-use mcrs_minecraft_engine_dimension::Dimension;
-use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
-use mcrs_minecraft_engine_world::owned_columns::OwnedColumns;
-use mcrs_minecraft_engine_world::voxel_update::{
-    self, BlockChange, HaloBlockChanges, VoxelUpdateSet,
+use mcrs_minecraft_engine_block_update as block_update;
+use mcrs_minecraft_engine_block_update::{
+    BlockChange, BlockPlaced, BlockSetRequest, HaloBlockChanges, VoxelUpdateSet,
 };
-use mcrs_minecraft_engine_world::world::storage::view::WorldViewMut;
+use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
+use mcrs_minecraft_engine_dimension::Dimension;
+use mcrs_minecraft_engine_section::WorldViewMut;
+use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_engine_block::{BlockMail, BlockOutbox, BlockSimulation};
@@ -199,7 +199,7 @@ fn apply_halo_changes(
     let Ok(dimension) = dimensions.single() else {
         return;
     };
-    voxel_update::apply_halo_changes(&mut blocks, &mut placed, dimension, &mut halo.0);
+    block_update::apply_halo_changes(&mut blocks, &mut placed, dimension, &mut halo.0);
 }
 
 fn collect_halo_changes(

@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_block::WorldKinds;
 use mcrs_minecraft_engine_block::{
     BlockSimulationConfig, BlockSimulationPlugin, DimensionBlockRules, InertBlocks,
 };
-use mcrs_minecraft_engine_world::block_drops::{BlockDrops, DroppingBlock};
+use mcrs_minecraft_engine_block_update::{BlockDrops, DroppingBlock};
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;

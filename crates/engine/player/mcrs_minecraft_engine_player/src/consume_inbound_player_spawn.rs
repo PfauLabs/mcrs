@@ -17,6 +17,7 @@ use bevy_ecs::prelude::{Commands, Query, Res, SystemSet, With};
 use bevy_ecs::world::World;
 use bevy_math::DVec3;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension as DimensionKey;
+use mcrs_minecraft_engine_column_lifecycle::SimulationDistance;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeId, GameRules, InDimension};
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerViewDistance, SentChunkView};
@@ -26,7 +27,6 @@ use mcrs_minecraft_engine_shared::{
     PlayerFlying, PlayerInfoEntry, PlayerOpLevel, SavedSpawn, SpawnOverride, to,
 };
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::SimulationDistance;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;

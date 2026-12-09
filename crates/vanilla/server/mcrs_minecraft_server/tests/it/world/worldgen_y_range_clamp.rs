@@ -1,4 +1,4 @@
-use mcrs_minecraft_engine_world::palette::non_air_block_count;
+use mcrs_minecraft_engine_section::non_air_block_count;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;
 use mcrs_minecraft_worldgen_generator::ColumnBiomes;

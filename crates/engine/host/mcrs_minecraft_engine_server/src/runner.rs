@@ -15,7 +15,7 @@ pub fn run_server_loop(app: App) -> AppExit {
 }
 
 pub fn run_server_loop_with(app: App, after_tick: fn(&mut World)) -> AppExit {
-    mcrs_minecraft_engine_world::server_loop::run_server_loop(
+    mcrs_minecraft_engine_world::run_server_loop(
         app,
         DEFAULT_TPS,
         |app| {

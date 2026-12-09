@@ -4,13 +4,12 @@ use bevy_ecs::lifecycle::{Add, Remove};
 use bevy_ecs::prelude::*;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
+use crate::column_loading::ColumnLoading;
+use crate::coverage::Coverage;
 use crate::owned_columns::{self, OwnedColumns};
-use crate::world::lifecycle::column_loading::ColumnLoading;
-use crate::world::lifecycle::coverage::Coverage;
-use crate::world::storage::entity_ticking::EntityTicking;
-use crate::world::storage::section::SectionIndex;
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_entity::{Player, Transform};
+use mcrs_minecraft_engine_section::{EntityTicking, SectionIndex};
 
 #[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SimulationDistance {
@@ -427,9 +426,9 @@ pub(crate) fn release_simulation_ticket(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::world::lifecycle::ticket::TicketPlugin;
-    use crate::world::storage::section::SectionBundle;
+    use crate::ticket::TicketPlugin;
     use bevy_app::{App, FixedUpdate};
+    use mcrs_minecraft_engine_section::SectionBundle;
     use mcrs_voxel::ColumnPos;
     use rustc_hash::FxHashSet;
 

@@ -20,6 +20,7 @@ use crate::entity_id_ranges::EntityIdRanges;
 use crate::player_roster::{ForeignPlayers, OwnPlayers, report_own_players};
 use crate::synchronous_chunk_writes::SynchronousChunkWrites;
 use crate::to_muxer::DimOpened;
+use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
     DimensionTypeId, HasSkyLight, HasWeather, WorldSave,
@@ -28,7 +29,6 @@ use mcrs_minecraft_engine_player::{DepartureRequests, OrderedPlayer};
 use mcrs_minecraft_engine_shared::{
     DimInboxDrain, InboundPlayerSpawn, OutboundPlayerPacket, RunningDimension, RunningDimensions,
 };
-use mcrs_minecraft_engine_world::block_update::{BlockPlaced, BlockSetRequest};
 
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -36,23 +36,20 @@ use mcrs_minecraft_dimension_environment::environment::DimensionEnvironment;
 use mcrs_minecraft_engine_block::{
     BlockBreakPlugin, BlockSimulationConfig, DimensionBlockRules, RandomTickSpeed,
 };
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnTraceLog, ColumnTraceSink, OwnedColumns, region_partition,
+};
 use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
+use mcrs_minecraft_engine_section::ColumnLifecycleSet;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::owned_columns::{OwnedColumns, region_partition};
-use mcrs_minecraft_engine_world::server_loop::run_schedules_on_one_thread;
-use mcrs_minecraft_engine_world::world::dimension_builders::{
-    DimensionBuild, DimensionBuilders, DimensionHostBuilder,
+use mcrs_minecraft_engine_world::{
+    DimensionBuild, DimensionBuilders, DimensionBundle, DimensionHostBuilder, DimensionPlugin,
+    WorldCells, WorldPlacement, run_schedules_on_one_thread,
 };
-use mcrs_minecraft_engine_world::world::dimension_bundle::DimensionBundle;
-use mcrs_minecraft_engine_world::world::dimension_plugin::DimensionPlugin;
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnTraceLog, ColumnTraceSink};
-use mcrs_minecraft_engine_world::world::storage::column::ColumnLifecycleSet;
-use mcrs_minecraft_engine_world::world_cells::WorldCells;
-use mcrs_minecraft_engine_world::world_placement::WorldPlacement;
 use mcrs_minecraft_region_disk::{RegionDisk, quarantine_dir, region_dir};
 use mcrs_minecraft_registries::CurrentRegistries;
 

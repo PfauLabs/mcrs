@@ -11,7 +11,7 @@ use mcrs_engine_link::{Link, Placement};
 use mcrs_minecraft_engine_columns::{ForeignViews, GenerationAnswer, GenerationPin};
 use mcrs_minecraft_engine_host::DimCells;
 
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
+use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_worldgen_generator::stages::FillContext;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;

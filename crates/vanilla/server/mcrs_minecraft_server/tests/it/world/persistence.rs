@@ -20,15 +20,13 @@ use mcrs_minecraft_engine_entity::{ChangeDimensionRequest, Player, Transform};
 use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_item::{ItemPersistencePlugin, Slots};
 use mcrs_minecraft_engine_registries::install_item_table;
+use mcrs_minecraft_engine_section::{BlockEntity, BlockEntityPos, SectionIndex, SectionStage};
 use mcrs_minecraft_engine_server::{Placement, ShutdownRequest};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{
     CaptureCause, GameProfile, InboundPlayerDespawn, PersistScope, PersistedAppExt, PersistedError,
     PersistedRegistry, PersistedSnapshot,
 };
-use mcrs_minecraft_engine_world::world::storage::block_entity::{BlockEntity, BlockEntityPos};
-use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
 use mcrs_minecraft_game_registries::dimension::Dimensions;
 use mcrs_minecraft_game_registries::registry_load::test_registries;
 use mcrs_minecraft_game_registries::test_corpus::test_item_table;

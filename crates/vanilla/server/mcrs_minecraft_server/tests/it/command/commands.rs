@@ -35,7 +35,7 @@ use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_engine_host::WorldClockHostPlugin;
-use mcrs_minecraft_engine_world::world::storage::block_entity::BlockEntity;
+use mcrs_minecraft_engine_section::BlockEntity;
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
@@ -156,12 +156,10 @@ pub(crate) fn load_stone_column(server: &mut PlayServer) {
 
 pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
     use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
-    use mcrs_minecraft_engine_world::palette::{ChunkBlocks, SectionStates};
-    use mcrs_minecraft_engine_world::world::storage::column::{
-        ColumnIndex, ColumnPos, ColumnSections, ColumnSlot,
+    use mcrs_minecraft_engine_section::{
+        ChunkBlocks, ColumnIndex, ColumnPos, ColumnSections, ColumnSlot, SectionIndex,
+        SectionStage, SectionStates,
     };
-    use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-    use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStage;
     use mcrs_minecraft_heightmap::{
         MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
     };
@@ -222,8 +220,7 @@ pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, colum
 }
 
 fn place_block_entity(server: &mut PlayServer, entry: GeneratedBlockEntity) {
-    use mcrs_minecraft_engine_world::world::storage::block_entity::{BlockEntityPos, InSection};
-    use mcrs_minecraft_engine_world::world::storage::column::{ColumnSections, SectionLookup};
+    use mcrs_minecraft_engine_section::{BlockEntityPos, ColumnSections, InSection, SectionLookup};
     let pos = entry.position();
     let world = server.world();
     let section = world

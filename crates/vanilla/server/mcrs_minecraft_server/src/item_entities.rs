@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_player::{PlayerBody, PoseSystems};
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_engine_tick::TickSet;
-use mcrs_minecraft_engine_world::world::dimension_builders::{DimensionBuild, DimensionBuilders};
+use mcrs_minecraft_engine_world::{DimensionBuild, DimensionBuilders};
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_inventory_server::InventoryServerPlugin;

@@ -103,6 +103,9 @@ mcrs_minecraft_engine_world = { path = "crates/engine/world/mcrs_minecraft_engin
 mcrs_minecraft_engine_tick = { path = "crates/engine/world/mcrs_minecraft_engine_tick" }
 mcrs_minecraft_engine_dimension = { path = "crates/engine/world/mcrs_minecraft_engine_dimension" }
 mcrs_minecraft_engine_session = { path = "crates/engine/world/mcrs_minecraft_engine_session" }
+mcrs_minecraft_engine_section = { path = "crates/engine/world/mcrs_minecraft_engine_section" }
+mcrs_minecraft_engine_block_update = { path = "crates/engine/world/mcrs_minecraft_engine_block_update" }
+mcrs_minecraft_engine_column_lifecycle = { path = "crates/engine/world/mcrs_minecraft_engine_column_lifecycle" }
 mcrs_minecraft_engine_entity = { path = "crates/engine/entity/mcrs_minecraft_engine_entity" }
 mcrs_minecraft_engine_shared = { path = "crates/engine/core/mcrs_minecraft_engine_shared" }
 mcrs_minecraft_engine_columns = { path = "crates/engine/world/mcrs_minecraft_engine_columns" }
@@ -643,6 +646,18 @@ opt-level = 3
 codegen-backend = "llvm"
 
 [profile.dev.package."mcrs_minecraft_engine_world"]
+opt-level = 2
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_engine_section"]
+opt-level = 2
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_engine_block_update"]
+opt-level = 2
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_engine_column_lifecycle"]
 opt-level = 2
 codegen-backend = "llvm"
 

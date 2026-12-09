@@ -5,8 +5,8 @@ use mcrs_minecraft_simulation::{PRECIPITATION_TILE, RandomPick, SectionStreams};
 use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
-use crate::world::storage::block_tile::{BlockTile, Listing};
-use crate::world::storage::random_listing::RandomListing;
+use crate::block_tile::{BlockTile, Listing};
+use crate::random_listing::RandomListing;
 
 const TILES_IN_BATCH: usize = 32;
 

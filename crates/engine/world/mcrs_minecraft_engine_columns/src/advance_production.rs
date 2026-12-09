@@ -1,12 +1,10 @@
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::prelude::{Local, Query, Res, ResMut};
+use mcrs_minecraft_engine_block_update::{BlockChange, BlockPlaced};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnLoading, LightGated};
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, SentChunkView};
-use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-use mcrs_minecraft_engine_world::voxel_update::BlockChange;
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::light_gate::LightGated;
-use mcrs_minecraft_engine_world::world::storage::column::ColumnIndex;
 use mcrs_voxel::ColumnPos;
 
 use crate::column_production::{ColumnProduction, Lights};
@@ -103,10 +101,9 @@ mod tests {
     use bevy_ecs::system::RunSystemOnce;
     use bevy_ecs::world::World;
     use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
+    use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_dimension::Dimension;
-    use mcrs_minecraft_engine_world::block_update::BlockPlaced;
-    use mcrs_minecraft_engine_world::world::storage::section::SectionIndex;
-    use mcrs_minecraft_engine_world::world::storage::section_stage::SectionStageChanged;
+    use mcrs_minecraft_engine_section::{SectionIndex, SectionStageChanged};
     use mcrs_voxel::SectionPos;
 
     use super::*;

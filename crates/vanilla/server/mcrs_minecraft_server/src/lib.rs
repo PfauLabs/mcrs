@@ -23,7 +23,7 @@ use mcrs_minecraft_engine_player::PlayerAttributesPlugin;
 use mcrs_minecraft_engine_player_vitals::PlayerVitalsPlugin;
 use mcrs_minecraft_engine_server::{DimensionWorldsPlugin, ServerCorePlugin, ServerNetworkPlugin};
 use mcrs_minecraft_engine_shared::PersistedAppExt;
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuilders;
+use mcrs_minecraft_engine_world::DimensionBuilders;
 use mcrs_minecraft_entity_data_key::damage_type_tag_keys::PANIC_CAUSES;
 use mcrs_minecraft_vanilla_attributes::{CreativeRangePlugin, SprintAttributePlugin};
 use mcrs_minecraft_vanilla_block_place::BlockPlacePlugin;

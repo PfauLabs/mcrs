@@ -6,13 +6,12 @@ use bevy_ecs::prelude::{
 };
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_column_lifecycle as column_lifecycle;
+use mcrs_minecraft_engine_column_lifecycle::{
+    ColumnLoading, HeldSimulationArea, OwnedColumns, SimulationArea, SimulationDistance,
+};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession, PlayerViewDistance};
-use mcrs_minecraft_engine_world::owned_columns::{self, OwnedColumns};
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::lifecycle::simulation::{
-    HeldSimulationArea, SimulationArea, SimulationDistance,
-};
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,7 +72,7 @@ fn shift(
     owned: Option<&OwnedColumns>,
     change: Change,
 ) {
-    for column in columns.filter(|column| owned_columns::reaches(owned, *column)) {
+    for column in columns.filter(|column| column_lifecycle::reaches(owned, *column)) {
         match change {
             Change::Raise => loading.add_ticket(column),
             Change::Lower => loading.remove_ticket(column),

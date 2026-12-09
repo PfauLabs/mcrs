@@ -7,8 +7,8 @@ use mcrs_minecraft_volume::{
 use mcrs_minecraft_volume_paletted::{PalettedSection, PalettedSectionMut};
 use mcrs_voxel::{BlockPos, BoundingBox, SectionPos};
 
-use crate::world::storage::random_ticks::RandomTickIndex;
-use crate::world::storage::section::SectionIndex;
+use crate::random_ticks::RandomTickIndex;
+use crate::section::SectionIndex;
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
 
 #[derive(SystemParam)]

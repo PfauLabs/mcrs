@@ -9,7 +9,7 @@ use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::extent::Extent;
 #[cfg(feature = "dev")]
-use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnStage, TraceEvent};
+use mcrs_minecraft_engine_column_lifecycle::{ColumnStage, TraceEvent};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 

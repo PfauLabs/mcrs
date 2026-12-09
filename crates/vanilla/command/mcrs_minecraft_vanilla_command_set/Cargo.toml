@@ -38,4 +38,4 @@ mcrs_voxel.workspace = true
 bevy_ecs.workspace = true
 bevy_math.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
-mcrs_minecraft_engine_world.workspace = true
+mcrs_minecraft_engine_section.workspace = true

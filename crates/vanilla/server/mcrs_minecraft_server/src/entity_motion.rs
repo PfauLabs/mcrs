@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::EntityPhysicsPlugin;
 use mcrs_minecraft_engine_tick::{GameTickSystems, tick_runs_normally};
-use mcrs_minecraft_engine_world::world::dimension_builders::DimensionBuild;
+use mcrs_minecraft_engine_world::DimensionBuild;
 use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
 
 pub(crate) fn add_entity_motion(sub_app: &mut SubApp) {

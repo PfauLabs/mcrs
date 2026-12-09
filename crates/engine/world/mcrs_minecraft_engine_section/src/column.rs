@@ -1,5 +1,5 @@
-use crate::world::storage::chunk_spawn_set::ChunkSpawnSet;
-use crate::world::storage::section_stage::{SectionStage, SectionStageChanged};
+use crate::chunk_spawn_set::ChunkSpawnSet;
+use crate::section_stage::{SectionStage, SectionStageChanged};
 use bevy_app::{App, FixedUpdate, Plugin};
 use bevy_derive::{Deref, DerefMut};
 use bevy_ecs::prelude::{
@@ -240,7 +240,7 @@ impl Plugin for ColumnPlugin {
             FixedUpdate,
             (
                 reconcile_columns.run_if(on_message::<SectionStageChanged>),
-                crate::world::storage::block_entity::reconcile_block_entities,
+                crate::block_entity::reconcile_block_entities,
             )
                 .chain()
                 .in_set(ColumnLifecycleSet),

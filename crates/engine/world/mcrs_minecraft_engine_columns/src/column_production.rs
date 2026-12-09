@@ -3,11 +3,11 @@ use std::vec;
 
 use bevy_ecs::prelude::Resource;
 use mcrs_engine_store::{ChunkVersion, VersionedChunk};
+use mcrs_minecraft_engine_block_update::BlockChange;
+use mcrs_minecraft_engine_column_lifecycle::ColumnLoading;
 use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
+use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_session::ChunkTrackingView;
-use mcrs_minecraft_engine_world::voxel_update::BlockChange;
-use mcrs_minecraft_engine_world::world::lifecycle::column_loading::ColumnLoading;
-use mcrs_minecraft_engine_world::world::storage::column::ColumnIndex;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
