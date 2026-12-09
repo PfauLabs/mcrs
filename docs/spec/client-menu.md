@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Protocol version | `1073742169` |
-| Packets | CONFIGURATION, serverbound: `client_information` 0. PLAY, serverbound: `chunk_batch_received` 11, `client_information` 14. PLAY, clientbound: `chunk_batch_finished` 11, `chunk_batch_start` 12, `forget_level_chunk` 38, `level_chunk_with_light` 46, `login` 50, `set_chunk_cache_center` 96, `set_chunk_cache_radius` 97, `set_simulation_distance` 113 |
+| Packets | CONFIGURATION, serverbound: `client_information` 0. PLAY, serverbound: `chunk_batch_received` 11, `client_information` 14. PLAY, clientbound: `chunk_batch_finished` 12, `chunk_batch_start` 13, `forget_level_chunk` 39, `level_chunk_with_light` 47, `login` 51, `set_chunk_cache_center` 97, `set_chunk_cache_radius` 98, `set_simulation_distance` 114 |
 
 Source of these values: `assets/minecraft/version.json`, and `assets/mcrs/reports/packets.json`
 for the packet ids.
@@ -172,6 +172,7 @@ Out of scope:
 | VSync: default | ON | MENU-VAL-010 |
 | Fullscreen: default | OFF | MENU-VAL-011 |
 | Improved Transparency: default | OFF | MENU-VAL-012 |
+| Improved Fog: default | ON | MENU-VAL-014 |
 | Menu Background Blur: range, default | [0, 10], 5 | MENU-VAL-013 |
 | Draw test of the client: margin | 1 column | MENU-DIST-001 |
 | Render-distance fog: end, length | `16 · r` blocks, `clamp(16 · r / 10, 4, 64)` blocks | MENU-DIST-001 |
@@ -195,8 +196,10 @@ Out of scope:
   3. While a screen is open, Escape goes to that screen (WID-FOC-003). It does not open the
      pause screen.
   4. While the debug modifier is down, MENU-PAUSE-007 applies in place of this rule.
+  5. With the debug modifier up or down, when the player uses an item, the client cancels the
+     use. It sends `player_action` with the action 7 (`client-block-breaking.md`, CBK-INP-010).
 - **Postconditions:** the game releases the mouse pointer. No widget is focused, because the
-  screen opens from the game (WID-FOC-002, postconditions).
+  screen opens from the game (WID-FOC-002, postconditions). The item use stops.
 - **Edge cases:** the pause on a loss of the window focus is out of scope.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
@@ -642,7 +645,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 | Section label | Wide row | Flat list of options, in order |
 |---------------|----------|--------------------------------|
 | `options.video.display.header` "Display" | Exclusive Fullscreen Mode | **Max Framerate**, **VSync**, Reduce FPS When, **GUI Scale**, **Fullscreen**, Exclusive Fullscreen, **Brightness**, Graphics API; then "Prefer DXGI Present" on Windows, or "Menu/Dock Visibility" on macOS |
-| `options.video.quality.header` "Quality & Performance" | Preset | Biome Blend, **Render Distance**, Chunk Builder, **Simulation Distance**, **Smooth Lighting**, **Clouds**, Particles, Mipmap Levels, Entity Shadows, Entity Distance, Menu Background Blur, Cloud Distance, See-Through Leaves, **Improved Transparency**, Texture Filtering, Anisotropic Filtering, Weather Effect Radius |
+| `options.video.quality.header` "Quality & Performance" | Preset | Biome Blend, **Render Distance**, Chunk Builder, **Simulation Distance**, **Smooth Lighting**, **Clouds**, Particles, Mipmap Levels, Entity Shadows, Entity Distance, Menu Background Blur, Cloud Distance, See-Through Leaves, Weather Effect Radius, Texture Filtering, Anisotropic Filtering, **Improved Fog**, **Improved Transparency** |
 | `options.video.preferences.header` "Preferences" | none | Autosave Indicator, Show Vignette, Attack Indicator, Chunk Fade Time |
 
 - **Postconditions:**
@@ -651,7 +654,11 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
     index 0 of the fourth row.
   - "Render Distance" is at the index 1 of the first row of "Quality & Performance".
     "Simulation Distance" is at the index 1 of the second row. "Smooth Lighting" and "Clouds"
-    share the third row. "Improved Transparency" is at the index 1 of the seventh row.
+    share the third row. "Improved Fog" is at the index 0 of the ninth row. "Improved
+    Transparency" is at the index 1 of the ninth row.
+  - The button "Preset" sets "Improved Fog" to OFF for Fast, to ON for Fancy and to ON for
+    Fabulous. It sets "Improved Transparency" to OFF for Fast, to OFF for Fancy and to ON for
+    Fabulous.
 - **Edge cases:** the Ctrl wheel on this screen changes the GUI scale (MENU-SCALE-003).
 
 Provenance: `source_suggested`; `black_box_confirmed` for the English texts. Kind: layout.
@@ -667,7 +674,7 @@ Confidence: medium.
   3. A wide row shows only when its option is an option of mcrs. No wide row shows.
   4. A section label row shows only when its section holds an option of mcrs.
   5. The Ctrl wheel acts as MENU-SCALE-003 states.
-- **Postconditions:** the list holds these eight rows. At W = 427 and H = 240 with the scroll
+- **Postconditions:** the list holds these nine rows. At W = 427 and H = 240 with the scroll
   offset 0:
 
 | Row | Content | Row top | Height | Widgets |
@@ -679,18 +686,20 @@ Confidence: medium.
 | 4 | label "Quality & Performance" | 128 | 36 | label box top 148 |
 | 5 | "Render Distance", "Simulation Distance" | 164 | 25 | (58, 166) and (218, 166) |
 | 6 | "Smooth Lighting", "Clouds" | 189 | 25 | (58, 191) and (218, 191) |
-| 7 | "Menu Background Blur", "Improved Transparency" | 214 | 25 | (58, 216) and (218, 216) |
+| 7 | "Menu Background Blur", "Improved Fog" | 214 | 25 | (58, 216) and (218, 216) |
+| 8 | "Improved Transparency" | 239 | 25 | (58, 241) |
 
-  - The content height is 208. The list is 174 high, so it scrolls with `M` = 34
+  - The content height is 233. The list is 174 high, so it scrolls with `M` = 59
     (`client-list.md`, SCRL-AREA-001).
   - At the scroll offset 0, the bottom of row 6 is below the bottom of the list at y = 207.
-    Row 7 does not show.
-  - At the scroll offset 34, row 7 is at the top 180, and its bottom is 2 above the bottom of
+    Row 7 and row 8 do not show.
+  - At the scroll offset 59, row 8 is at the top 180, and its bottom is 2 above the bottom of
     the list.
-  - The scrollbar shows at x = 376 (SCRL-BAR-001). Its thumb is 145 high (SCRL-BAR-002).
+  - The scrollbar shows at x = 376 (SCRL-BAR-001). Its thumb is 129 high (SCRL-BAR-002).
 
 Provenance: `design` for the set of rows, as MENU-PAUSE-006 states. `source_suggested` for the
-positions. Kind: layout. Confidence: medium.
+positions. Kind: layout. Confidence: medium. The rows 7 and 8 follow the order of 26.4: "Improved
+Fog" comes before "Improved Transparency".
 
 ### MENU-ACC-001: Rows of the vanilla "Accessibility Settings" screen
 
@@ -756,10 +765,11 @@ The options are on these screens:
 | Fullscreen | "Video Settings", section "Display" | MENU-VAL-011 |
 | Improved Transparency | "Video Settings", section "Quality & Performance" | MENU-VAL-012 |
 | Menu Background Blur | "Video Settings", section "Quality & Performance", and "Accessibility Settings" | MENU-VAL-013 |
+| Improved Fog | "Video Settings", section "Quality & Performance" | MENU-VAL-014 |
 
 The rules MENU-DIST-001 to MENU-DIST-005 state the effect of Render Distance and Simulation
 Distance. The rules MENU-DISP-001 to MENU-DISP-005 state the effect of Max Framerate, VSync and
-Fullscreen. `client-fog.md` states the effect of Improved Transparency. `client-widget.md`,
+Fullscreen. `client-fog.md` states the effect of Improved Fog and of Improved Transparency. `client-widget.md`,
 WID-SCR-005, states the effect of Menu Background Blur.
 `client-controls.md`, CTRL-VAL-001, states the option Sensitivity.
 
@@ -969,25 +979,25 @@ Confidence: medium.
   1. The widget is a Boolean cycle button (WID-CYC-001, step 4), with the caption form "name
      and value". Its name is `options.improvedTransparency`, "Improved Transparency". The
      default is OFF.
-  2. For each value, the tooltip is `options.improvedTransparency.oitWithImprovedFog.tooltip`,
+  2. For each value, the tooltip is `options.improvedTransparency.oitWithCloudsInFog.tooltip`,
      "An experimental approach that uses an order-independent transparency algorithm to avoid
      graphical issues normally present when looking through multiple layers of translucent
-     objects.\nThis option will also blend the sky background and the clouds with render
-     distance-based fog to make the boundary between the terrain and the sky invisible.\nThis
-     will impact performance." Each `\n` is a line break, U+000A (`client-tooltip.md`,
-     section 0.3).
-  3. Each change applies from the next frame. ON: `client-fog.md`, CFOG-TIME-002 step 3 and
-     CFOG-DRAW-002. OFF: CFOG-TIME-002 step 2 and CFOG-DRAW-001 step 1.
+     objects.\nIf Improved Fog is also enabled, the clouds will be blended with render
+     distance-based fog as well.\nThis will impact performance." Each `\n` is a line break,
+     U+000A (`client-tooltip.md`, section 0.3).
+  3. Each change applies from the next frame. `client-fog.md` states the effect of each value.
   5. Each change writes the options file (MENU-SAVE-001).
   6. The stored value is the option Improved Transparency of `client-fog.md`, section 0.1.
 - **Postconditions:**
   - The captions are "Improved Transparency: ON" and "Improved Transparency: OFF".
-  - In the frame after a change to ON, the terrain at the end of the render distance has the
-    colour of the sky and the clouds behind it. After a change to OFF, it has the fog colour.
+  - With Improved Fog ON, a change of Improved Transparency to ON or to OFF adds or removes the
+    clouds in the colour of the terrain at the end of the render distance. With Improved Fog
+    OFF, it does not change this colour.
 
-Provenance: `source_suggested`; `black_box_confirmed` for the English texts. The language file
-has two other tooltip keys of the option, `options.improvedTransparency.oit.tooltip` and
-`options.improvedTransparency.tooltip`. The button shows neither of them. `design` for step 4.
+Provenance: `source_suggested`; `black_box_confirmed` for the English text of the name. The
+language file has three other tooltip keys of the option,
+`options.improvedTransparency.oitWithImprovedFog.tooltip`, `options.improvedTransparency.oit.tooltip`
+and `options.improvedTransparency.tooltip`. The button shows none of them. `design` for step 4.
 Kind: semantic. Confidence: medium.
 
 ### MENU-VAL-013: Menu Background Blur
@@ -1250,6 +1260,28 @@ Confidence: medium.
 
 ---
 
+### MENU-VAL-014: Improved Fog
+
+- **Behavior:**
+  1. The widget is a Boolean cycle button (WID-CYC-001, step 4), with the caption form "name
+     and value". Its name is `options.improvedFog`, "Improved Fog". The default is ON.
+  2. For each value, the tooltip is `options.improvedFog.tooltip`, "Blends the sky background
+     with render distance-based fog to make the boundary between the terrain and the sky less
+     visible. When disabled, the fog is a solid color.\nIf Improved Transparency is also
+     enabled, the clouds will be blended with the fog as well." Each `\n` is a line break,
+     U+000A (`client-tooltip.md`, section 0.3).
+  3. Each change applies from the next frame. `client-fog.md` states the effect of each value.
+     A change does not build the chunk meshes again.
+  4. Each change writes the options file (MENU-SAVE-001). The options file stores the value
+     under the key `improvedFog`.
+- **Postconditions:**
+  - The captions are "Improved Fog: ON" and "Improved Fog: OFF".
+  - In the frame after a change to ON, the terrain at the end of the render distance has the
+    colour of the sky behind it. After a change to OFF, it has the fog colour.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. The sentence about the
+chunk meshes is `source_suggested` with confidence medium.
+
 ## 5. GUI scale
 
 ### MENU-SCALE-001: Computation of the GUI scale
@@ -1329,7 +1361,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 - **Observer:** the options file, as the client reads it at the next start.
 - **Behavior:** the client writes the options file at these moments:
   1. after each change of the value of an option cycle button by an activation. Smooth
-     Lighting, Clouds, GUI Scale, VSync, Fullscreen and Improved Transparency are such buttons;
+     Lighting, Clouds, GUI Scale, VSync, Fullscreen, Improved Fog and Improved Transparency are
+     such buttons;
   2. each time that the options screen or an option sub-screen is removed: it closes, or
      another screen replaces it. For example, the options screen is removed when a sub-screen
      opens;

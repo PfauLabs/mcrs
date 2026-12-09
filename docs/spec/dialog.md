@@ -94,6 +94,7 @@ section 17 lists these claims.
 | `DLG-LINK` | the server links and the dialog `server_links` |
 | `DLG-SCR` | the layout of a dialog screen and its body widgets |
 | `DLG-CTL` | the controls of the inputs |
+| `DLG-LANG` | the language keys of the dialog chrome |
 | `DLG-KEY` | the focus, the keys and Escape |
 | `DLG-FLOW` | open, close, nested dialogs, clear, disconnect, configuration phase |
 | `DLG-CLK` | the click events of a dialog and their confirm screens |
@@ -744,9 +745,9 @@ Provenance: source_suggested. Kind: semantic. Confidence: medium. Experiment: DL
 
 | Packet | Direction | Configuration id | Play id |
 |--------|-----------|------------------|---------|
-| `server_links` | clientbound | 17 | 140 |
-| `clear_dialog` | clientbound | 18 | 142 |
-| `show_dialog` | clientbound | 19 | 143 |
+| `server_links` | clientbound | 17 | 141 |
+| `clear_dialog` | clientbound | 18 | 143 |
+| `show_dialog` | clientbound | 19 | 144 |
 | `custom_click_action` | serverbound | 8 | 68 |
 
 Provenance: black_box_confirmed: `assets/mcrs/reports/packets.json`. Kind: wire. Confidence:
@@ -1034,6 +1035,8 @@ Provenance: source_suggested. Kind: layout. Confidence: medium. Experiment: DLG-
   3. When `label_visible` is `true`, the control is an element with a label
      (`client-widget.md`, WID-LAY-010), with `label`.
   4. When `label_visible` is `false`, the label is not shown. It is the narration of the box.
+  5. The text colour of the box is the colour of `client-edit-box.md`, unless DLG-CTL-009 changes
+     it.
 - **Postconditions:** the control reports its value.
 
 Provenance: source_suggested. Kind: layout. Confidence: medium. Experiment: DLG-EXP-011.
@@ -1077,13 +1080,42 @@ Provenance: source_suggested. Kind: layout. Confidence: medium. Experiment: DLG-
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: DLG-EXP-012.
 
+### DLG-CTL-009: Warning for personal information
+
+- **Observer:** a player: the colour of the typed text and the tooltip of the box.
+- **Inputs:** the value of a `text` input after a change that the player makes, for a one-line
+  box and for a multi-line box.
+- **Behavior:**
+  1. The client tests each new value of the box. The test does not run for `initial`.
+  2. The value matches when the regular expression `\S*\w@\w\S*\.\S+` finds a match in it.
+     `\w` is an ASCII letter, an ASCII digit or `_`. `\S` is each character that is not white
+     space. The text of an e-mail address matches.
+  3. When the value matches, the text colour of the box is `FFFF0000`.
+  4. When the value matches, the tooltip of the box is `menu.custom_screen_info.input.tooltip`,
+     "Warning: It looks like you might be entering personal information like account
+     information. Never enter login details into an in-game form." The tooltip has the colour
+     red of the chat formatting (`FF5555`).
+  5. When the value does not match, the text colour is the default colour and the box has no
+     tooltip.
+  6. The warning changes only the colour and the tooltip. The value, the narration and the value
+     that the action sends stay as they are.
+- **Postconditions:** with the value `a@b.c` the text is red and the tooltip shows. With the
+  value `a@b`, with the value `a @b.c` and with the value `@b.c`, the text has the default
+  colour.
+- **Edge cases:** an `initial` that matches shows no warning until the player changes the value.
+  The client does not test the `initial` value, and the box has the default colour.
+
+Provenance: `source_suggested`. Kind: semantic for steps 1 to 4 and 6, deviation for step 5
+(DLG-DEV-008). Confidence: medium.
+
 ### DLG-CTL-007: Multi-line edit box: draw
 
 - **Behavior:**
   1. The background sprite is `widget/text_field`, or `widget/text_field_highlighted` while
      the box is highlighted (`client-widget.md`, WID-STATE-002).
   2. The inner padding is 4. The text wraps at `width − 8`.
-  3. The text colour is `FFE0E0E0` with a drop shadow. The cursor colour is `FFD0D0D0`.
+  3. The text colour is `FFE0E0E0` with a drop shadow, unless DLG-CTL-009 changes it. The cursor
+     colour is `FFD0D0D0`.
   4. When the lines are higher than the box, a scrollbar draws right of the box, outside its
      bounds (`client-widget.md`, WID-MLE-017).
   5. A counter draws below the box: `gui.multiLineEditBox.character_limit` ("%s/%s") with
@@ -1516,6 +1548,21 @@ Provenance: `design`. Kind: wire. Confidence: medium.
 
 ---
 
+### DLG-DEV-008: The warning for personal information goes away when the text stops matching
+
+- **Rule:** DLG-CTL-009, step 5.
+- **Reference:** the red text colour and the tooltip stay on the box after the value stops
+  matching. Only a new match changes them. The box shows the warning until the dialog closes.
+  This is `source_suggested`, and no experiment shows it.
+- **Reason:** the warning is about the text that the box holds. After the player deletes the
+  address, the warning is wrong and it hides the real text colour.
+- **Visible to the client:** yes. In vanilla, the text stays red and the tooltip stays after the
+  player deletes the address. In mcrs, the box returns to the default colour and loses the
+  tooltip.
+- **Bug reference:** `none`.
+- **Test:** a differential test types an address, then deletes it, and does not compare the
+  colour or the tooltip after the delete.
+
 ## 16. Experiments
 
 Each experiment runs the vanilla server of `tools/vanilla-server` with a data pack of dialogs, and
@@ -1721,3 +1768,28 @@ A dialog of the configuration phase has no world and no player. It still shows a
 decorations and its tooltip (DLG-BODY-002, DLG-SCR-011). With no world, the tooltip of a stack
 gets no registries of a world, no tick rate of a world and no player. Item 26 of section 17
 asks which tooltip lines this removes.
+
+---
+
+## 19. Language keys of the dialog chrome
+
+### DLG-LANG-001: A pack cannot replace the language keys of the dialog chrome
+
+- **Observer:** a player: the text of a dialog screen. A pack author: the effect of a language
+  file in a pack.
+- **Inputs:** each language file of each pack that the client loads, and each key of the file.
+- **Behavior:**
+  1. A language file of a pack that is not the vanilla pack cannot replace a key that starts with
+     `menu.custom_options` or with `menu.custom_screen_info`. The comparison of the prefix
+     is case-sensitive.
+  2. The client rejects such a key and keeps the value that it has. The client writes a warning
+     that names the key and the pack.
+  3. The client loads each other key of the file as usual.
+  4. The vanilla pack can set each key.
+- **Postconditions:** a pack cannot change these texts: the title and the button caption of the
+  dialog `minecraft:custom_options`, the tooltip of its button (DLG-TAG-001), the tooltip of the
+  warning button (DLG-SCR-002), the texts of the warning screen (DLG-WARN-001) and the tooltip of
+  DLG-CTL-009. A key such as `menu.custom_options.extra` is rejected, because it starts with the
+  prefix.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: high.

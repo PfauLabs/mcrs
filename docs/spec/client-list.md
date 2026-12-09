@@ -185,14 +185,15 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
      event to a widget as `client-widget.md`, WID-PTR-004, states.
   3. When that widget is a scroll area, the scroll offset changes to `s − v · r`
      (SCRL-AREA-001). A turn away from the player shows content that is higher up.
-  4. The scroll area keeps the event. A widget inside the area, for example a cycle button in
-     a row, does not get it.
+  4. A scrollable scroll area keeps the event. A widget inside the area, for example a cycle
+     button in a row, does not get it.
+  5. A scroll area that is not scrollable does not keep the event. It does not move its
+     content. The screen can use the event for another part.
 - **Constants:** the wheel step `r` of a list is `floor(d / 2)`, where `d` is the default row
   height. The wheel step of a scroll panel is 10.
 - **Postconditions:** with the default options, one notch of the wheel moves an option list by
   12 GUI units. It moves a list with rows of 36 by 18 GUI units.
-- **Edge cases:** a scroll area that is not scrollable also keeps the event. Its content does
-  not move.
+- **Edge cases:** a scroll area that is not scrollable does not use the event (step 5).
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
@@ -667,7 +668,9 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 - **Inputs:** the tabs that the screen gives, in order, and the current tab.
 - **Behavior:**
   1. The tabs sit side by side in one row, from the left edge of the bar, in the order of the
-     screen. They have no space between them.
+     screen. They have no space between them, unless the screen gives a space. The bar of the
+     creative screen has a space of 1 and a second group of tabs at its right edge
+     (`client-creative-inventory.md`, CCI-LAY-002).
   2. The screen gives the size of each tab, except in a menu tab bar (TAB-MENU-001).
   3. A tab can be inactive. An inactive tab never becomes the current tab by a press, a key or
      focus navigation.

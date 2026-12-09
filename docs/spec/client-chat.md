@@ -88,11 +88,11 @@ The wire types of `commands-packet.md`, section 0.2, apply. These types are also
 | PLAY, serverbound | `chat` | 9 |
 | PLAY, serverbound | `chat_command` | 7 |
 | PLAY, serverbound | `chat_command_signed` | 8 |
-| PLAY, clientbound | `system_chat` | 124 |
-| PLAY, clientbound | `player_chat` | 66 |
-| PLAY, clientbound | `disguised_chat` | 33 |
-| PLAY, clientbound | `set_action_bar_text` | 89 |
-| PLAY, clientbound | `custom_chat_completions` | 23 |
+| PLAY, clientbound | `system_chat` | 125 |
+| PLAY, clientbound | `player_chat` | 67 |
+| PLAY, clientbound | `disguised_chat` | 34 |
+| PLAY, clientbound | `set_action_bar_text` | 90 |
+| PLAY, clientbound | `custom_chat_completions` | 24 |
 
 Provenance: `black_box_confirmed` (`assets/mcrs/reports/packets.json`).
 
@@ -667,7 +667,7 @@ click it. The input is `/help`.
     `show_text` with the translation `chat.queue.tooltip`.
   - The restricted prompt of CHAT-OPT-002 answers the mouse. When its text is wider than the
     draw width `dw`, the screen clips it, and the clipped text has the hover event `show_text`
-    with the translation `chat_screen.restricted`. Otherwise it has no hover event.
+    with the translation of its prompt. Otherwise it has no hover event.
   - The closed chat does not answer the mouse.
   - The hint lines, the suggestion list and the input box do not answer the mouse.
 - **Postconditions:** the tooltip of the hovered text style shows only when no tag and no
@@ -677,8 +677,9 @@ click it. The input is `/help`.
 
 | Key | `en_us` text |
 |-----|--------------|
-| `chat.queue.tooltip` | `Click to display next message` |
+| `chat.queue.tooltip` | `Click to display the next message` |
 | `chat_screen.restricted` | `Chat is restricted. Click this message for details.` |
+| `chat_screen.restricted_friends_only` | `You can only see friends' chat. Click this message for details.` |
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: send a
 `system_chat` whose text has the hover event `show_text` with `hi`. Open the chat and put the
@@ -756,9 +757,16 @@ directory, open the chat options and read each value.
   - A command input whose client parse contains a message argument is blocked when the
     client cannot send messages (`client-commands.md`, CCMD-PARSE-002).
   - `client-commands.md`, CCMD-HINT-001, shows the restriction line. Enter does nothing.
-- **Restricted prompt:** with a restriction, the open chat shows the line
-  `chat_screen.restricted` above the newest slot. It is red and underlined, with a black
-  background of opacity `tbo`. A click on it opens the screen of restrictions.
+- **Restricted prompt:** when the open chat is built, it chooses its prompt:
+  - with one restriction or more, the prompt is the translation `chat_screen.restricted`;
+  - else, when the account can read only the chat of friends, the prompt is the translation
+    `chat_screen.restricted_friends_only`;
+  - else the chat has no prompt.
+  
+  The open chat shows the prompt as a line above the newest slot. It is red and underlined, with
+  a black background of opacity `tbo`. A click on it opens the screen of restrictions. The
+  account flag of the second case comes from the launcher. A client with no such flag takes the
+  third case.
 - **Postconditions:** a change of the option filters the kept messages again. The client
   reports the option to the server in `client_information`.
 
