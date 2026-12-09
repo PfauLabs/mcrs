@@ -36,3 +36,26 @@ pub const fn face_normal(face: usize) -> [i32; 3] {
         _ => [1, 0, 0],
     }
 }
+
+#[must_use]
+pub fn fluid_shade_byte(table: CardinalLight, direction: Direction) -> u8 {
+    let factor = match direction {
+        Direction::Up | Direction::Down => table.factor(direction),
+        _ => table.factor(Direction::Up) * table.factor(direction),
+    };
+    (255.0 * factor + 0.5).floor().clamp(0.0, 255.0) as u8
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_fluid_face_rounds_half_up_and_a_side_takes_the_factor_of_the_top() {
+        use Direction::*;
+        let order = [Up, Down, North, East];
+        let bytes = |table| order.map(|direction| fluid_shade_byte(table, direction));
+        assert_eq!(bytes(CardinalLight::Default), [255, 128, 204, 153]);
+        assert_eq!(bytes(CardinalLight::Nether), [230, 230, 184, 138]);
+    }
+}

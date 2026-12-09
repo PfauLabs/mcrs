@@ -94,12 +94,18 @@ pub fn extrude(
                 [start_x, start_y + spread, near],
                 [end_x, start_y + spread, far],
             ),
-            Side::Down => ([start_x, end_y - spread, near], [end_x, end_y - spread, far]),
+            Side::Down => (
+                [start_x, end_y - spread, near],
+                [end_x, end_y - spread, far],
+            ),
             Side::Left => (
                 [start_x - spread, start_y, near],
                 [start_x - spread, end_y, far],
             ),
-            Side::Right => ([end_x + spread, start_y, near], [end_x + spread, end_y, far]),
+            Side::Right => (
+                [end_x + spread, start_y, near],
+                [end_x + spread, end_y, far],
+            ),
         };
         let uv = [u0 * scale, v0 * scale, u1 * scale, v1 * scale];
         quads.push(quad(

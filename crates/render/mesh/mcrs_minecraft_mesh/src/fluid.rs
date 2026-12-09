@@ -1,14 +1,17 @@
 use crate::sloped::Sloped;
+use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh_block::block::{BlockInfo, Fluid};
 use mcrs_minecraft_mesh_block::smooth_light::{CellLight, VertexLight};
+use mcrs_minecraft_mesh_format::face_shade::fluid_shade_byte;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_mesh_format::pack::{
-    FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
+    FACE_FLUID, FACE_FLUID_SHADE, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET,
+    MODEL_STEPS,
 };
 use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
 
-use super::model::{self, SHADE_DOWN, SHADE_EAST_WEST, SHADE_NORTH_SOUTH, SHADE_UP, UNGROUPED};
+use super::model::{self, UNGROUPED};
 use super::scratch::{
     COLUMNS, COVER_SEE_THROUGH, Columns, FLUID_AMOUNT, FLUID_KINDS, FLUID_LAVA, NOT_FLAT, Scratch,
     block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
@@ -284,6 +287,7 @@ impl Scratch {
             FACE_TINT.set(&mut words, u64::from(Tint::Water.index()));
         }
         cube::set_corners(&mut words, [0; 4], [light; 4]);
+        FACE_FLUID_SHADE.set(&mut words, 1);
         if face >= 2 {
             FACE_FLUID.set(&mut words, 1);
         }
@@ -375,7 +379,7 @@ impl Scratch {
                             [fx + 1.0, fy + ne, fz],
                         ],
                         uvs,
-                        shade: [SHADE_UP; 4],
+                        shade: [fluid_shade_byte(self.shade, Direction::Up); 4],
                         light: light(here, above),
                         tint,
                         sprite,
@@ -394,7 +398,7 @@ impl Scratch {
                             [fx, fy + bottom, fz + 1.0],
                         ],
                         uvs: [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
-                        shade: [SHADE_DOWN; 4],
+                        shade: [fluid_shade_byte(self.shade, Direction::Down); 4],
                         light: light(border_index(x, y - 1, z), here),
                         tint,
                         sprite: fluid.still,
@@ -428,11 +432,14 @@ impl Scratch {
                             [0.5, 0.5],
                             [0.0, 0.5],
                         ],
-                        shade: [if face < 4 {
-                            SHADE_NORTH_SOUTH
-                        } else {
-                            SHADE_EAST_WEST
-                        }; 4],
+                        shade: [fluid_shade_byte(
+                            self.shade,
+                            if face < 4 {
+                                Direction::North
+                            } else {
+                                Direction::East
+                            },
+                        ); 4],
                         light: side_light,
                         tint,
                         sprite: side_sprite(fluid, cell(&*self.cover, facing(face))),

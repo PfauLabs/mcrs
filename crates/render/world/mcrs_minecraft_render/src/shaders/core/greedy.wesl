@@ -4,6 +4,7 @@ import mcrs_minecraft_render_layout::shaders::include::fields::{
     FACE_BLOCK_LIGHT_WORD, FACE_BLOCK_LIGHT_SHIFT, FACE_BLOCK_LIGHT_BITS,
     FACE_LIGHT_CORNER_BITS,
     FACE_FLUID_WORD, FACE_FLUID_SHIFT, FACE_FLUID_BITS,
+    FACE_FLUID_SHADE_WORD, FACE_FLUID_SHADE_SHIFT, FACE_FLUID_SHADE_BITS,
     FACE_SKY_LIGHT_WORD, FACE_SKY_LIGHT_SHIFT, FACE_SKY_LIGHT_BITS,
     FACE_SPRITE_WORD, FACE_SPRITE_SHIFT, FACE_SPRITE_BITS,
     FACE_TINT_WORD, FACE_TINT_SHIFT, FACE_TINT_BITS,
@@ -152,11 +153,12 @@ fn oriented_gradient(gradient: vec2<f32>, orientation: u32) -> vec2<f32> {
     return select(gradient, gradient.yx, (orientation & 1u) != 0u);
 }
 
-fn corner_light(ao: u32, block: u32, sky: u32, corner: u32, directional: f32) -> vec3<f32> {
+fn corner_light(ao: u32, block: u32, sky: u32, corner: u32, directional: f32, rounded: bool) -> vec3<f32> {
     let ao_mask = (1u << FACE_AO_CORNER_BITS) - 1u;
     let light_mask = (1u << FACE_LIGHT_CORNER_BITS) - 1u;
     let code = (ao >> (corner * FACE_AO_CORNER_BITS)) & ao_mask;
-    let byte = floor(f32(255u - 51u * code) * directional);
+    let scaled = f32(255u - 51u * code) * directional;
+    let byte = select(floor(scaled), floor(scaled + 0.5), rounded);
     let block_units = f32(((block >> (corner * FACE_LIGHT_CORNER_BITS)) & light_mask) * 4u);
     let sky_units = f32(((sky >> (corner * FACE_LIGHT_CORNER_BITS)) & light_mask) * 4u);
     return vec3<f32>(byte / 255.0, block_units, sky_units);
@@ -164,9 +166,12 @@ fn corner_light(ao: u32, block: u32, sky: u32, corner: u32, directional: f32) ->
 
 fn greedy_light(in: GreedyOut) -> vec3<f32> {
     let face = greedy_face(in);
+    let fluid = face_field(face.attr, FACE_FLUID_WORD, FACE_FLUID_SHIFT, FACE_FLUID_BITS) != 0u;
+    let rounded = face_field(face.attr, FACE_FLUID_SHADE_WORD, FACE_FLUID_SHADE_SHIFT, FACE_FLUID_SHADE_BITS) != 0u;
+    let directional = select(in.directional, in.directional * face_shade(1u, camera.shade_table), fluid);
     var corners: array<vec3<f32>, 4>;
     for (var k = 0u; k < 4u; k++) {
-        corners[k] = corner_light(face.ao, face.block, face.sky, k, in.directional);
+        corners[k] = corner_light(face.ao, face.block, face.sky, k, directional, rounded);
     }
     let f = clamp(face.uv - vec2<f32>(face.cell), vec2<f32>(0.0), vec2<f32>(1.0));
     if (f.y > f.x) {
