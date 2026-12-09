@@ -1,0 +1,686 @@
+{
+ "values": [
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[{\"blocks\":\"#minecraft:logs\"}]}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\":\"head\",\"allowed_entities\":\"#minecraft:skeletons\"}"
+  },
+  {
+   "kind": "damage_resistant",
+   "input": "{\"types\":\"#minecraft:is_fire\"}"
+  },
+  {
+   "kind": "repairable",
+   "input": "{\"items\":\"#minecraft:planks\"}"
+  },
+  {
+   "kind": "provides_banner_patterns",
+   "input": "\"#minecraft:pattern_item/creeper\""
+  },
+  {
+   "kind": "death_protection",
+   "input": "{\"death_effects\":[{\"type\":\"minecraft:remove_effects\",\"effects\":[\"minecraft:speed\"]}]}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"#minecraft:douses_fire\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"minecraft:armor\"}]}}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"#minecraft:curse\"}]}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"minecraft:pigstep\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"minecraft:iron\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:trim\":{\"pattern\":\"minecraft:coast\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:villager/variant\":\"minecraft:plains\"}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"items\":\"#minecraft:planks\"}"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "input": "[{\"type\":\"minecraft:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]"
+  },
+  {
+   "kind": "debug_stick_state",
+   "input": "{\"minecraft:oak_log\":\"axis\"}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[{\"blocks\":[\"minecraft:stone\"]}]}"
+  },
+  {
+   "kind": "block_transformer",
+   "input": "\"minecraft:hoe\""
+  },
+  {
+   "kind": "cat/variant",
+   "input": "\"minecraft:black\""
+  },
+  {
+   "kind": "cat/sound_variant",
+   "input": "\"minecraft:royal\""
+  },
+  {
+   "kind": "chicken/variant",
+   "input": "\"minecraft:warm\""
+  },
+  {
+   "kind": "chicken/sound_variant",
+   "input": "\"minecraft:picky\""
+  },
+  {
+   "kind": "cow/variant",
+   "input": "\"minecraft:warm\""
+  },
+  {
+   "kind": "cow/sound_variant",
+   "input": "\"minecraft:moody\""
+  },
+  {
+   "kind": "frog/variant",
+   "input": "\"minecraft:warm\""
+  },
+  {
+   "kind": "pig/variant",
+   "input": "\"minecraft:warm\""
+  },
+  {
+   "kind": "pig/sound_variant",
+   "input": "\"minecraft:mini\""
+  },
+  {
+   "kind": "wolf/variant",
+   "input": "\"minecraft:pale\""
+  },
+  {
+   "kind": "wolf/sound_variant",
+   "input": "\"minecraft:cute\""
+  },
+  {
+   "kind": "zombie_nautilus/variant",
+   "input": "\"minecraft:warm\""
+  },
+  {
+   "kind": "death_protection",
+   "input": "{\"death_effects\":[{\"type\":\"minecraft:clear_all_effects\"}]}"
+  },
+  {
+   "kind": "damage_type",
+   "input": "\"minecraft:lava\""
+  },
+  {
+   "kind": "tooltip_display",
+   "input": "{\"hidden_components\":[\"minecraft:lore\"]}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"components\":{\"minecraft:max_stack_size\":16}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"components\":{\"minecraft:max_stack_size\":16}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:damage\":{}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"minecraft:damage\":{}}}"
+  },
+  {
+   "kind": "provides_pottery_pattern",
+   "input": "\"minecraft:skull\""
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"minecraft:sharpness\":5}"
+  },
+  {
+   "kind": "map_decorations",
+   "input": "{\"a\":{\"type\":\"minecraft:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0}}"
+  },
+  {
+   "kind": "suspicious_stew_effects",
+   "input": "[{\"id\":\"minecraft:speed\"}]"
+  },
+  {
+   "kind": "potion_contents",
+   "input": "\"minecraft:swiftness\""
+  },
+  {
+   "kind": "villager/variant",
+   "input": "\"minecraft:plains\""
+  },
+  {
+   "kind": "banner_patterns",
+   "input": "[{\"pattern\":\"minecraft:creeper\",\"color\":\"red\"}]"
+  },
+  {
+   "kind": "instrument",
+   "input": "\"minecraft:ponder_goat_horn\""
+  },
+  {
+   "kind": "jukebox_playable",
+   "input": "\"minecraft:pigstep\""
+  },
+  {
+   "kind": "painting/variant",
+   "input": "\"minecraft:kebab\""
+  },
+  {
+   "kind": "instrument",
+   "input": "{\"sound_event\":\"minecraft:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"Horn\"}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\":\"minecraft:iron\",\"pattern\":\"minecraft:coast\"}"
+  },
+  {
+   "kind": "provides_trim_material",
+   "input": "\"minecraft:iron\""
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\":\"minecraft:pig\"}"
+  },
+  {
+   "kind": "bees",
+   "input": "[{\"entity_data\":{\"id\":\"minecraft:bee\"},\"ticks_in_hive\":0,\"min_ticks_in_hive\":0}]"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\":\"head\",\"allowed_entities\":[\"minecraft:pig\"]}"
+  },
+  {
+   "kind": "repairable",
+   "input": "{\"items\":[\"minecraft:stone\"]}"
+  },
+  {
+   "kind": "block_entity_data",
+   "input": "{\"id\":\"minecraft:mob_spawner\"}"
+  }
+ ],
+ "errors": [
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[{\"blocks\":\"#mcrs_none:logs\"}]}"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\":\"head\",\"allowed_entities\":\"#mcrs_none:skeletons\"}"
+  },
+  {
+   "kind": "damage_resistant",
+   "input": "{\"types\":\"#mcrs_none:is_fire\"}"
+  },
+  {
+   "kind": "repairable",
+   "input": "{\"items\":\"#mcrs_none:planks\"}"
+  },
+  {
+   "kind": "provides_banner_patterns",
+   "input": "\"#mcrs_none:pattern_item/creeper\""
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:potion_contents\":{\"potions\":\"#mcrs_none:douses_fire\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:enchantments\":[{\"enchantments\":\"#mcrs_none:curse\"}]}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"items\":\"#mcrs_none:planks\"}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:attribute_modifiers\":{\"modifiers\":{\"contains\":[{\"attribute\":\"#mcrs_none:armor\"}]}}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:jukebox_playable\":{\"song\":\"#mcrs_none:pigstep\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:trim\":{\"material\":\"#mcrs_none:iron\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:trim\":{\"pattern\":\"#mcrs_none:coast\"}}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"minecraft:villager/variant\":\"#mcrs_none:plains\"}}"
+  },
+  {
+   "kind": "death_protection",
+   "input": "{\"death_effects\":[{\"type\":\"minecraft:remove_effects\",\"effects\":\"#mcrs_none:speed\"}]}"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "input": "[{\"type\":\"mcrs_none:armor\",\"id\":\"mcrs:c\",\"amount\":-1.5,\"operation\":\"add_multiplied_total\"}]"
+  },
+  {
+   "kind": "debug_stick_state",
+   "input": "{\"mcrs_none:oak_log\":\"axis\"}"
+  },
+  {
+   "kind": "tool",
+   "input": "{\"rules\":[{\"blocks\":[\"mcrs_none:stone\"]}]}"
+  },
+  {
+   "kind": "block_transformer",
+   "input": "\"mcrs_none:hoe\""
+  },
+  {
+   "kind": "cat/variant",
+   "input": "\"mcrs_none:black\""
+  },
+  {
+   "kind": "cat/sound_variant",
+   "input": "\"mcrs_none:royal\""
+  },
+  {
+   "kind": "chicken/variant",
+   "input": "\"mcrs_none:warm\""
+  },
+  {
+   "kind": "chicken/sound_variant",
+   "input": "\"mcrs_none:picky\""
+  },
+  {
+   "kind": "cow/variant",
+   "input": "\"mcrs_none:warm\""
+  },
+  {
+   "kind": "cow/sound_variant",
+   "input": "\"mcrs_none:moody\""
+  },
+  {
+   "kind": "frog/variant",
+   "input": "\"mcrs_none:warm\""
+  },
+  {
+   "kind": "pig/variant",
+   "input": "\"mcrs_none:warm\""
+  },
+  {
+   "kind": "pig/sound_variant",
+   "input": "\"mcrs_none:mini\""
+  },
+  {
+   "kind": "wolf/variant",
+   "input": "\"mcrs_none:pale\""
+  },
+  {
+   "kind": "wolf/sound_variant",
+   "input": "\"mcrs_none:cute\""
+  },
+  {
+   "kind": "zombie_nautilus/variant",
+   "input": "\"mcrs_none:warm\""
+  },
+  {
+   "kind": "death_protection",
+   "input": "{\"death_effects\":[{\"type\":\"mcrs_none:clear_all_effects\"}]}"
+  },
+  {
+   "kind": "damage_type",
+   "input": "\"mcrs_none:lava\""
+  },
+  {
+   "kind": "tooltip_display",
+   "input": "{\"hidden_components\":[\"mcrs_none:lore\"]}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"components\":{\"mcrs_none:max_stack_size\":16}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"components\":{\"mcrs_none:max_stack_size\":16}}"
+  },
+  {
+   "kind": "lock",
+   "input": "{\"predicates\":{\"mcrs_none:damage\":{}}}"
+  },
+  {
+   "kind": "can_break",
+   "input": "{\"predicates\":{\"mcrs_none:damage\":{}}}"
+  },
+  {
+   "kind": "provides_pottery_pattern",
+   "input": "\"mcrs_none:skull\""
+  },
+  {
+   "kind": "enchantments",
+   "input": "{\"mcrs_none:sharpness\":5}"
+  },
+  {
+   "kind": "map_decorations",
+   "input": "{\"a\":{\"type\":\"mcrs_none:target_x\",\"x\":0.0,\"z\":0.0,\"rotation\":0.0}}"
+  },
+  {
+   "kind": "suspicious_stew_effects",
+   "input": "[{\"id\":\"mcrs_none:speed\"}]"
+  },
+  {
+   "kind": "potion_contents",
+   "input": "\"mcrs_none:swiftness\""
+  },
+  {
+   "kind": "villager/variant",
+   "input": "\"mcrs_none:plains\""
+  },
+  {
+   "kind": "banner_patterns",
+   "input": "[{\"pattern\":\"mcrs_none:creeper\",\"color\":\"red\"}]"
+  },
+  {
+   "kind": "instrument",
+   "input": "\"mcrs_none:ponder_goat_horn\""
+  },
+  {
+   "kind": "jukebox_playable",
+   "input": "\"mcrs_none:pigstep\""
+  },
+  {
+   "kind": "painting/variant",
+   "input": "\"mcrs_none:kebab\""
+  },
+  {
+   "kind": "instrument",
+   "input": "{\"sound_event\":\"mcrs_none:entity.item.break\",\"use_duration\":7.0,\"range\":256.0,\"description\":\"Horn\"}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\":\"mcrs_none:iron\",\"pattern\":\"minecraft:coast\"}"
+  },
+  {
+   "kind": "trim",
+   "input": "{\"material\":\"minecraft:iron\",\"pattern\":\"mcrs_none:coast\"}"
+  },
+  {
+   "kind": "provides_trim_material",
+   "input": "\"mcrs_none:iron\""
+  },
+  {
+   "kind": "entity_data",
+   "input": "{\"id\":\"mcrs_none:pig\"}"
+  },
+  {
+   "kind": "bees",
+   "input": "[{\"entity_data\":{\"id\":\"mcrs_none:bee\"},\"ticks_in_hive\":0,\"min_ticks_in_hive\":0}]"
+  },
+  {
+   "kind": "equippable",
+   "input": "{\"slot\":\"head\",\"allowed_entities\":[\"mcrs_none:pig\"]}"
+  },
+  {
+   "kind": "repairable",
+   "input": "{\"items\":[\"mcrs_none:stone\"]}"
+  },
+  {
+   "kind": "block_entity_data",
+   "input": "{\"id\":\"mcrs_none:mob_spawner\"}"
+  }
+ ],
+ "decodes": [
+  {
+   "kind": "entity_data",
+   "wire": "ff7f0a00"
+  },
+  {
+   "kind": "entity_data",
+   "wire": "ffffffff0f0a00"
+  },
+  {
+   "kind": "bees",
+   "wire": "01ff7f0a000000"
+  }
+ ],
+ "decode_errors": [
+  {
+   "kind": "tool",
+   "wire": "01000e6d6372735f6e6f6e653a6c6f677300003f8000000101"
+  },
+  {
+   "kind": "equippable",
+   "wire": "040000000100136d6372735f6e6f6e653a736b656c65746f6e73010101000000"
+  },
+  {
+   "kind": "damage_resistant",
+   "wire": "00116d6372735f6e6f6e653a69735f66697265"
+  },
+  {
+   "kind": "repairable",
+   "wire": "00106d6372735f6e6f6e653a706c616e6b73"
+  },
+  {
+   "kind": "provides_banner_patterns",
+   "wire": "001e6d6372735f6e6f6e653a7061747465726e5f6974656d2f63726565706572"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730a00196d696e6563726166743a706f74696f6e5f636f6e74656e7473080007706f74696f6e730016236d6372735f6e6f6e653a646f757365735f66697265000000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730900166d696e6563726166743a656e6368616e746d656e74730a0000000108000c656e6368616e746d656e74730010236d6372735f6e6f6e653a6375727365000000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0800056974656d730011236d6372735f6e6f6e653a706c616e6b7300"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730a001d6d696e6563726166743a6174747269627574655f6d6f646966696572730a00096d6f64696669657273090008636f6e7461696e730a000000010800096174747269627574650010236d6372735f6e6f6e653a61726d6f720000000000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730a001a6d696e6563726166743a6a756b65626f785f706c617961626c65080004736f6e670012236d6372735f6e6f6e653a70696773746570000000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800086d6174657269616c000f236d6372735f6e6f6e653a69726f6e000000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730a000e6d696e6563726166743a7472696d0800077061747465726e0010236d6372735f6e6f6e653a636f617374000000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a7072656469636174657308001a6d696e6563726166743a76696c6c616765722f76617269616e740011236d6372735f6e6f6e653a706c61696e730000"
+  },
+  {
+   "kind": "death_protection",
+   "wire": "0101000f6d6372735f6e6f6e653a7370656564"
+  },
+  {
+   "kind": "debug_stick_state",
+   "wire": "0a0800116d6372735f6e6f6e653a6f616b5f6c6f6700046178697300"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a636f6d706f6e656e74730300186d6372735f6e6f6e653a6d61785f737461636b5f73697a65000000100000"
+  },
+  {
+   "kind": "lock",
+   "wire": "0a0a000a707265646963617465730a00106d6372735f6e6f6e653a64616d616765000000"
+  },
+  {
+   "kind": "map_decorations",
+   "wire": "0a0a000161050008726f746174696f6e000000000600017800000000000000000600017a00000000000000000800047479706500126d6372735f6e6f6e653a7461726765745f780000"
+  },
+  {
+   "kind": "attribute_modifiers",
+   "wire": "017f066d6372733a63bff8000000000000020000"
+  },
+  {
+   "kind": "tool",
+   "wire": "0102ff7f00003f8000000101"
+  },
+  {
+   "kind": "block_transformer",
+   "wire": "7f"
+  },
+  {
+   "kind": "cat/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "cat/sound_variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "chicken/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "chicken/sound_variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "cow/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "cow/sound_variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "frog/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "pig/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "pig/sound_variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "wolf/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "wolf/sound_variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "zombie_nautilus/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "damage_type",
+   "wire": "7f"
+  },
+  {
+   "kind": "provides_pottery_pattern",
+   "wire": "7f"
+  },
+  {
+   "kind": "villager/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "instrument",
+   "wire": "7f"
+  },
+  {
+   "kind": "jukebox_playable",
+   "wire": "7f"
+  },
+  {
+   "kind": "painting/variant",
+   "wire": "7f"
+  },
+  {
+   "kind": "provides_trim_material",
+   "wire": "7f"
+  },
+  {
+   "kind": "death_protection",
+   "wire": "017f"
+  },
+  {
+   "kind": "tooltip_display",
+   "wire": "00017f"
+  },
+  {
+   "kind": "can_break",
+   "wire": "01000000017f1000"
+  },
+  {
+   "kind": "can_break",
+   "wire": "010000000001017f0a00"
+  },
+  {
+   "kind": "can_break",
+   "wire": "010000000001007f0a00"
+  },
+  {
+   "kind": "enchantments",
+   "wire": "017f05"
+  },
+  {
+   "kind": "suspicious_stew_effects",
+   "wire": "017fa001"
+  },
+  {
+   "kind": "potion_contents",
+   "wire": "017f000000"
+  },
+  {
+   "kind": "banner_patterns",
+   "wire": "017f0e"
+  },
+  {
+   "kind": "instrument",
+   "wire": "00ff7f40e000004380000000080004486f726e"
+  },
+  {
+   "kind": "trim",
+   "wire": "7f02"
+  },
+  {
+   "kind": "trim",
+   "wire": "067f"
+  },
+  {
+   "kind": "equippable",
+   "wire": "040000000102ff7f010101000000"
+  },
+  {
+   "kind": "repairable",
+   "wire": "02ff7f"
+  },
+  {
+   "kind": "block_entity_data",
+   "wire": "7f0a00"
+  }
+ ]
+}

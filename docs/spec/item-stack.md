@@ -63,6 +63,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
   a UUID (STK-SHP-027).
 - **Sound event**: a reference to an entry of the registry `minecraft:sound_event`, or an inline
   sound event (STK-SHP-029).
+- **Entry set**: a tag of one registry, or a list of entries of that registry (STK-SHP-077).
 - **Entity type set**: a tag or a list of entries of the registry `minecraft:entity_type`
   (STK-SHP-030).
 - **Colour**: an int with an alpha, a red, a green and a blue channel (STK-SHP-032).
@@ -109,6 +110,9 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 - `tools/item-component-samples/read-samples.json`: the cases of experiment E38.
 - `tools/item-component-samples/limits.json`: the cases of experiment E39.
 - `tools/item-component-samples/quota.json`: the cases of experiment E40.
+- `tools/item-component-samples/unknown-names.json`: the cases of experiment E42.
+- `docs/spec/fixtures/item-unknown-names.json`: the output of the game for the cases of experiment
+  E42.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -129,7 +133,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 | `STK-DMG` | damage of a stack |
 | `STK-VAL` | strict validation |
 | `STK-TYP` | the list of component types |
-| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.10, and the colour of a potion contents value (STK-SHP-063) |
+| `STK-SHP` | the shapes of the component types of sections 8.1 to 8.11, and the colour of a potion contents value (STK-SHP-063) |
 
 ### 0.5 Notation
 
@@ -1575,7 +1579,7 @@ entries of the registry `minecraft:block`:
 | a list of `n` blocks | a list of identifiers; one string when `n` is 1 | VarInt `n + 1`, then `n` numeric ids as VarInt |
 
 The reader of the saved form accepts a list of one identifier and one string for one block. The
-writer writes one string. A tag that does not exist is an error in each format. Limits: none on
+writer writes one string. A tag that does not exist is an error in each format (STK-SHP-077). Limits: none on
 the number of rules or of blocks. Equality: each field is equal, and the two lists of rules have
 equal rules in the same order. The two float fields are equal as STK-EQ-005 states. Two block sets
 are equal when they are the same tag. They are also equal when they are lists with the same blocks
@@ -1923,7 +1927,7 @@ STK-SHP-020:
 `minecraft:entity_type` is a static registry. The tag is a tag of that registry. The reader of the
 saved form accepts a list of one identifier and one string for one entity type. The writer writes
 one string for one entity type, and a list for each other number. Thus the empty list is `[]`. A
-tag that does not exist is an error in each format. An identifier or a numeric id that names no
+tag that does not exist is an error in each format (STK-SHP-077). An identifier or a numeric id that names no
 entity type is an error in each format. A list keeps the order of its elements, and an element can
 occur two times.
 
@@ -2425,7 +2429,8 @@ The wire form has these fields, in this order:
 
 The network NBT has the limits of STK-SHP-004. An NBT that is not a compound is a decode error. The
 end tag `00` in place of the compound is also a decode error. When the compound on the wire has the
-key `id`, the reader drops that key. The entity type comes only from the VarInt.
+key `id`, the reader drops that key. The entity type comes only from the VarInt. A numeric id that
+names no entity type is a decode error (STK-SHP-077, deviation D18).
 
 Equality: two values are equal when the entity types are equal and the compounds without `id` are
 equal (STK-EQ-006).
@@ -3070,7 +3075,7 @@ it, as to a binary `max`. Statement 3 is deviation D17. These strings are exampl
 - each element of `strings` of `minecraft:custom_model_data`;
 - `custom_name` of `minecraft:potion_contents`;
 - each key and each value of `minecraft:block_state`;
-- the identifier of a tag in a set of entries (STK-SHP-030).
+- the identifier of a tag in an entry set (STK-SHP-077).
 
 The limit applies to the string that the writer of the wire form writes, not to the input. The
 reader of an identifier adds the namespace `minecraft` to a string without a namespace
@@ -3136,6 +3141,68 @@ has no budget. With the defaults of NBQ-CFG-001, the quota of one network NBT al
 the budget. Only the sum of the network NBT of a decode unit can exceed the budget first. A stack
 with such a sum has a wire form. The server refuses it only when it reads it in a serverbound
 packet (NBQ-UNIT-001).
+
+### 8.11 Names and ids that name nothing
+
+**STK-SHP-077** (`source_suggested_black_box_confirmed`, wire). An entry set is a tag of one
+registry, or a list of entries of that registry. It has the forms of the block set of STK-SHP-020,
+with its registry in place of `minecraft:block`. The key `entry_set` of the shape file gives the
+registry of each entry set.
+
+The readers apply these statements to each registry that the shape file names:
+
+- A tag that the registry does not have when the reader reads the value is an error. The reader
+  of the saved form gives an error. The reader of the wire form gives a decode error.
+- An identifier or a numeric id that names no entry of the registry is an error in each format.
+  This is true for each place of the table below, also for a key of a map and for the tag of a
+  choice.
+- No reader keeps such a name or such an id. Thus a value never holds a tag that the registry does
+  not have, or an entry that the registry does not have.
+
+A component type of the kind "network NBT" in the table has a network NBT as its wire form, for
+example `minecraft:lock`. Each predicate type of a `predicates` map also has a network NBT as its
+wire form (STK-SHP-076). For such a value, a name that names nothing is a decode error of the wire
+form.
+
+The table names each registry of the shape file, the kinds of its places, and the component types
+that have them. "P:" marks a predicate type. A predicate type occurs in `predicates` of
+`minecraft:lock`, `minecraft:can_break` and `minecraft:can_place_on`, and in the predicate types
+`container` and `bundle_contents`.
+
+| Registry | Kind: component types | A tag that does not exist | An entry that does not exist | Provenance |
+|----------|-----------------------|---------------------------|------------------------------|------------|
+| `attribute` | `entry`: `attribute_modifiers`; `entry_set`: P:`attribute_modifiers` | error | error | `source_suggested_black_box_confirmed` |
+| `banner_pattern` | `entry_set`: `provides_banner_patterns`; `entry_or_inline`: `banner_patterns` | error | error | `source_suggested_black_box_confirmed` |
+| `block` | `entry_set`: `tool`, `can_break`, `can_place_on`; `entry`: the keys of `debug_stick_state` (network NBT) | error | error | `source_suggested_black_box_confirmed` |
+| `block_entity_type` | `typed_nbt`: `block_entity_data` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `block_transformer` | `entry`: `block_transformer` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `consume_effect_type` | the tag of a `choice`: `type` of a consume effect of `consumable` and `death_protection` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `damage_type` | `entry`: `damage_type`; `entry_set`: `damage_resistant`, `blocks_attacks` | error | error | `source_suggested_black_box_confirmed` |
+| `data_component_predicate_type` | `keys`: `predicates` of an item predicate and of a block predicate | no tag form | error | `source_suggested_black_box_confirmed` |
+| `data_component_type` | `keys`: `components` and `predicates` of an item predicate and of a block predicate; `entry`: `hidden_components` of `tooltip_display` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `decorated_pot_pattern` | `entry`: `provides_pottery_pattern` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `enchantment` | `entry`: the keys of `enchantments` and `stored_enchantments`; `entry_set`: P:`enchantments`, P:`stored_enchantments` | error | error | `source_suggested_black_box_confirmed` |
+| `entity_type` | `entry_set`: `equippable`, `mob_visibility`; `typed_nbt`: `entity_data`, `bees` | error | error; for `typed_nbt` on the wire, deviation D18 | `source_suggested_black_box_confirmed`; D18 is `design` |
+| `instrument` | `entry_or_inline`: `instrument` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `item` | `entry_set`: `repairable`, `items` of an item predicate (network NBT) | error | error | `source_suggested_black_box_confirmed` |
+| `jukebox_song` | `entry_or_inline`: `jukebox_playable`; `entry_set`: P:`jukebox_playable` | error | error | `source_suggested_black_box_confirmed` |
+| `map_decoration_type` | `entry`: `map_decorations` (network NBT) | no tag form | error | `source_suggested_black_box_confirmed` |
+| `mob_effect` | `entry`: each effect instance, `suspicious_stew_effects`, P:`potion_contents`; `entry_set`: the consume effect `minecraft:remove_effects` | error | error | `source_suggested_black_box_confirmed` |
+| `painting_variant` | `entry_or_inline`: `painting/variant` | no tag form | error | `source_suggested_black_box_confirmed` |
+| `potion` | `entry`: `potion_contents`; `entry_set`: P:`potion_contents` | error | error | `source_suggested_black_box_confirmed` |
+| `sound_event` | `entry_or_inline`: each sound event (STK-SHP-029) | no tag form | error | `source_suggested_black_box_confirmed` |
+| `trim_material` | `entry_or_inline`: `trim`, `provides_trim_material`; `entry_set`: P:`trim` | error | error | `source_suggested_black_box_confirmed` |
+| `trim_pattern` | `entry_or_inline`: `trim`; `entry_set`: P:`trim` | error | error | `source_suggested_black_box_confirmed` |
+| `villager_type` | `entry`: `villager/variant`; `entry_set`: P:`villager/variant` | error | error | `source_suggested_black_box_confirmed` |
+| `cat_variant`, `cat_sound_variant`, `chicken_variant`, `chicken_sound_variant`, `cow_variant`, `cow_sound_variant`, `frog_variant`, `pig_variant`, `pig_sound_variant`, `wolf_variant`, `wolf_sound_variant`, `zombie_nautilus_variant` | `entry`: the component type `<mob>/variant` or `<mob>/sound_variant` of the same mob | no tag form | error | `source_suggested_black_box_confirmed` |
+
+Each registry name in the table has the namespace `minecraft`. "No tag form" means that no place of
+the registry accepts a tag. A tag in such a place is not a valid form (STK-SHP-002). Experiment E42
+confirms each cell with the word "error".
+
+For example, the wire form `00 11`, then the 17 bytes of the string `mcrs_none:is_fire`, is a decode
+error for `minecraft:damage_resistant`. The saved form `{"types":"#mcrs_none:is_fire"}` is an error.
+The wire form `7F` of `minecraft:wolf/variant` is a decode error, because the registry has 9 entries.
 
 ## 9. Intentional deviations
 
@@ -3392,6 +3459,24 @@ packet (NBQ-UNIT-001).
 - **Test**: each case of the key `no_wire_form` of `docs/spec/fixtures/item-component-samples.json`
   is an error of the reader of the saved form. A differential test does not compare such a saved
   form.
+
+**D18.**
+
+- **Rule**: STK-SHP-049 and STK-SHP-077.
+- **Reference**: the reference reader of the wire form of entity data reads a numeric id that names
+  no entity type as `minecraft:pig`. This is true for a negative id and for an id after the last
+  entity type. `minecraft:entity_data` and the entity data of an occupant of `minecraft:bees` use
+  this reader. The reader of the saved form gives an error for an identifier that names no entity
+  type.
+- **mcrs**: the reader of the wire form gives a decode error for such an id. Reason: each other
+  reader of a numeric id refuses an id that names no entry. A reader must not change such an id
+  into a different entity type.
+- **Visible to the client**: no. The vanilla client and the vanilla server write only the ids of
+  entity types.
+- **Bug reference**: none.
+- **Test**: each case of the key `decodes` of `docs/spec/fixtures/item-unknown-names.json` gives a
+  decode error. A differential test does not compare the value that the reference reader gives for
+  such an id.
 
 ## 10. Unresolved
 
@@ -4118,3 +4203,53 @@ Results:
 - A List of each fixed-size kind has one level. An empty List has one level, also with the element
   kind End.
 - A Byte array in the Compound tag at the level 512 is accepted.
+
+**E42.** Rules: STK-SHP-077, STK-SHP-049 and D18.
+
+Steps:
+
+1. Give the field `values` of `tools/item-component-samples/unknown-names.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`. Each case of `values` is a control: a valid
+   value with a tag or an entry that exists.
+2. Read the wire form of each control.
+3. Make each case of `errors` from the saved form of one control. Change the namespace of one tag
+   or of one entry from `minecraft` to `mcrs_none`.
+4. For a registry without a tag in the vanilla data pack, change the entry of the control into a
+   tag with the namespace `mcrs_none`. These registries are `attribute`, `jukebox_song`,
+   `mob_effect`, `trim_material`, `trim_pattern` and `villager_type`.
+5. Make each case of `decode_errors` and `decodes` from the wire form of one control. Change the
+   name of the tag as in steps 3 and 4, or change the numeric id. The other bytes stay.
+6. Give the file with its four fields to `tools/vanilla-oracle`. Read the error of each case of
+   `errors` and of `decode_errors`, and the value of each case of `decodes`.
+7. Put the output into `docs/spec/fixtures/item-unknown-names.json`. In each error, write a
+   registry as its identifier.
+
+The cases of `errors` are saved forms in JSON. A case of `decode_errors` for a component type of the
+kind "network NBT" of STK-SHP-077, and for a predicate type, is a network NBT. A numeric id that
+names nothing is the VarInt `7F` for a registry with fewer than 126 entries. For `item`, `block`,
+`entity_type` and `sound_event`, it is the VarInt `FF 7F`. In an `entry_or_inline` place, the
+VarInt is the id plus 1, thus the id is 126 or 16382. In each other place, the id is 127 or 16383.
+For entity data, one more case has the id -1.
+
+The cases cover each pair of a registry and a kind of STK-SHP-077 with these component types:
+
+| Component type | Names that name nothing |
+|----------------|-------------------------|
+| `minecraft:lock` | a tag of `potion`, `attribute`, `enchantment`, `jukebox_song`, `trim_material`, `trim_pattern` and `villager_type` in a predicate type; a tag of `item` in `items`; an entry as a key of `components` and of `predicates` |
+| `minecraft:can_break` | an id as a key of `components`, and of `predicates` in each of its two forms |
+| `minecraft:tool`, `minecraft:equippable`, `minecraft:repairable` | a tag, and an entry in a list |
+| `minecraft:damage_resistant`, `minecraft:provides_banner_patterns` | a tag |
+| `minecraft:death_protection` | a tag of `mob_effect`; an entry of `consume_effect_type` |
+| `minecraft:trim` | an entry of `trim_material`, and an entry of `trim_pattern` |
+| `minecraft:instrument` | an entry of `instrument`; an entry of `sound_event` in an inline instrument |
+| `minecraft:entity_data`, `minecraft:bees`, `minecraft:block_entity_data` | an entity type or a block entity type |
+| each other component type of the table of STK-SHP-077 | an entry |
+
+Results:
+
+- Each case of `errors` is an error. For a tag, the error states the tag and the registry.
+- Each case of `decode_errors` is a decode error. For a tag in a wire form that is not a network
+  NBT, the error is `No value present`. For a numeric id, the error states the id.
+- Each case of `decodes` gives the entity type `minecraft:pig`. These are the ids 16383 and -1 of
+  `minecraft:entity_data`, and the id 16383 of an occupant of `minecraft:bees`.
+- The game reads each control. The controls with a tag keep the name of the tag on the wire.
