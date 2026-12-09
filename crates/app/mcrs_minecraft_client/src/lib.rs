@@ -42,28 +42,20 @@ mod dev_raster;
 mod dev_traces;
 #[cfg(all(feature = "dev", feature = "telemetry-tracy"))]
 mod dev_tracy_preview;
-pub mod entities;
 #[cfg(not(target_family = "wasm"))]
 pub mod game_directory;
-mod glyph_page;
 pub mod hand_keys_plugin;
 pub mod input;
-pub mod local_player_body;
 #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
 pub mod local_server;
-pub mod name_tag;
 pub mod options;
 #[cfg(not(target_family = "wasm"))]
 mod options_file;
-pub mod player_skins;
 #[cfg(all(feature = "scene", not(target_family = "wasm")))]
 pub mod scene_capture;
 #[cfg(all(feature = "scene", not(target_family = "wasm")))]
 pub mod scene_record;
 mod show_world;
-pub mod sign_text;
-#[cfg(not(target_family = "wasm"))]
-mod skin_download;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub mod test_support;
 pub mod vanilla;

@@ -509,6 +509,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_camera`: The player camera of a Minecraft client: perspective, zoom, eye height and the third person distance
 - `mcrs_minecraft_client_capture`: The capture tools of a Minecraft client: screenshots, the settle watch and the offscreen render target
 - `mcrs_minecraft_client_control`: A local socket that reads the state of a Minecraft client and drives its input, one text line in and one JSON line out
+- `mcrs_minecraft_client_entity_view`: The entity and name view of a Minecraft client: entity models, the local player body, player skins, name tags and sign text
 - `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models
 - `mcrs_minecraft_client_headless`: The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them
 - `mcrs_minecraft_client_light`: The coloured light of a Minecraft client: the light colour tables and the light volume fed from the loaded columns

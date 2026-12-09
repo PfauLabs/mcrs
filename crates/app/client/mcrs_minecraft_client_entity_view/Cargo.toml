@@ -1,0 +1,51 @@
+[package]
+name = "mcrs_minecraft_client_entity_view"
+description = "The entity and name view of a Minecraft client: entity models, the local player body, player skins, name tags and sign text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_gui.workspace = true
+mcrs_minecraft_client_terrain.workspace = true
+mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_entity_visual.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_entity_render.workspace = true
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_view.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_figure.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_profile.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_render.workspace = true
+mcrs_minecraft_skin_textures.workspace = true
+mcrs_minecraft_volume.workspace = true
+mcrs_voxel.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "bevy_asset",
+    "bevy_render",
+    "bevy_image",
+    "keyboard",
+] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+ureq.workspace = true

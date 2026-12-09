@@ -195,8 +195,9 @@ struct Scratch {
 fn holds(tags: &NameTags, through: &[NameTagVertex], world: &[NameTagVertex]) -> bool {
     tags.through as usize == through.len()
         && tags.vertices.len() == through.len() + world.len()
-        && tags.vertices[..through.len()] == *through
-        && tags.vertices[through.len()..] == *world
+        && tags.vertices.split_at_checked(through.len()).is_some_and(
+            |(drawn_through, drawn_world)| drawn_through == through && drawn_world == world,
+        )
 }
 
 fn publish<T: DerefMut<Target = NameTags>>(
@@ -326,16 +327,22 @@ fn push_piece(
             None => return,
         },
     };
-    let vertex = |index: usize| NameTagVertex {
+    let vertex = |corner: Vec3, uv: [f32; 2]| NameTagVertex {
         block: cell,
-        offset: (around + piece.corners[index]).to_array(),
-        uv: uv[index],
+        offset: (around + corner).to_array(),
+        uv,
         color: piece.rgba,
         light: piece.light,
     };
-    for index in [0, 1, 2, 0, 2, 3] {
-        out.push(vertex(index));
-    }
+    let [corner_0, corner_1, corner_2, corner_3] = piece.corners;
+    let [uv_0, uv_1, uv_2, uv_3] = uv;
+    let [a, b, c, d] = [
+        vertex(corner_0, uv_0),
+        vertex(corner_1, uv_1),
+        vertex(corner_2, uv_2),
+        vertex(corner_3, uv_3),
+    ];
+    out.extend([a, b, c, a, c, d]);
 }
 
 #[cfg(test)]

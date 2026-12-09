@@ -51,16 +51,22 @@ fn push_quad(quad: &SignQuad, cell: [i32; 3], page: &mut GlyphPage, out: &mut Ve
     };
     let color = linear(quad.color);
     let light = lightmap_levels(quad.light);
-    let vertex = |index: usize| TextVertex {
+    let vertex = |corner: Vec3, uv: [f32; 2]| TextVertex {
         block: cell,
-        offset: quad.corners[index].to_array(),
-        uv: corners[index],
+        offset: corner.to_array(),
+        uv,
         color,
         light,
     };
-    for index in [0, 1, 2, 0, 2, 3] {
-        out.push(vertex(index));
-    }
+    let [corner_0, corner_1, corner_2, corner_3] = quad.corners;
+    let [uv_0, uv_1, uv_2, uv_3] = corners;
+    let [a, b, c, d] = [
+        vertex(corner_0, uv_0),
+        vertex(corner_1, uv_1),
+        vertex(corner_2, uv_2),
+        vertex(corner_3, uv_3),
+    ];
+    out.extend([a, b, c, a, c, d]);
 }
 
 fn build_sign(

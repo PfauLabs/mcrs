@@ -4,8 +4,9 @@ use mcrs_minecraft_client_terrain::cave::CavePlugin;
 use mcrs_minecraft_client_terrain::stream;
 use mcrs_minecraft_client_terrain::terrain_debug_entry::TerrainDebugEntryPlugin;
 
+use crate::config;
 use crate::vanilla::VanillaAssets;
-use crate::{config, entities, sign_text};
+use mcrs_minecraft_client_entity_view::{ClientEntityRenderPlugin, NameTagPlugin, SignTextPlugin};
 
 pub struct ClientTerrainPlugin(pub config::TerrainLimits);
 
@@ -22,9 +23,9 @@ impl Plugin for ClientTerrainPlugin {
             timestamps: knobs.pass_timestamps(),
         })
         .add_plugins(mcrs_minecraft_gui_render::GuiItemsPlugin)
-        .add_plugins(entities::ClientEntityRenderPlugin)
-        .add_plugins(sign_text::SignTextPlugin)
-        .add_plugins(crate::name_tag::NameTagPlugin)
+        .add_plugins(ClientEntityRenderPlugin)
+        .add_plugins(SignTextPlugin)
+        .add_plugins(NameTagPlugin)
         .insert_resource(mcrs_minecraft_render::Occlusion(knobs.occlusion()))
         .add_plugins(stream::StreamPlugin::new(
             budget,
