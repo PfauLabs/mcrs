@@ -1,10 +1,10 @@
 use bevy_app::App;
 use bevy_ecs::entity::Entity;
+use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_dimension::DimDespawnQueue;
 use mcrs_minecraft_engine_edge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, SessionBundle,
 };
-use mcrs_minecraft_engine_host::ToDim;
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
     InboundPlayerDespawn, InboundPlayerSpawn, OutboundPlayerAttached,

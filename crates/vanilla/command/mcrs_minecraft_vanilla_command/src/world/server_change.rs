@@ -1,5 +1,5 @@
 use mcrs_minecraft_command_engine::Worlds;
-use mcrs_minecraft_engine_host::edit_server;
+use mcrs_minecraft_engine_channel::edit_server;
 use mcrs_minecraft_engine_shared::ServerEdit;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

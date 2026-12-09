@@ -346,6 +346,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_block_update`: The block set request, the voxel update and the block drops
 - `mcrs_minecraft_engine_brain`: The AI stage of the mobs of a dimension world: the snapshot of the mob entities, the stage run per tile beside the entity pass, the decisions applied through the mob controls
 - `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
+- `mcrs_minecraft_engine_cells`: The dimension cells and the sub-app of a dimension: the cell tick, the cell mail, the sub-app builder, the entity id ranges, the roster, join placement, the chunk write settings and the autosave cadence
+- `mcrs_minecraft_engine_channel`: The messages that cross between the host, the edge and a dimension: the dimension inputs and outputs, the command handoff, the dimension mail with its list edits, the held joins and the player roster rows
 - `mcrs_minecraft_engine_column_lifecycle`: The loading, the tickets, the simulation area, the light gate and the trace of a column
 - `mcrs_minecraft_engine_column_streams`: The column streams of a dimension world: the column packets, the light codec, held light and hot tickets
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column production, column light, the column tick exchange and heightmap upkeep
@@ -358,7 +360,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_entity_motion_replication`: The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer
 - `mcrs_minecraft_engine_entity_motion_state`: The motion of a moving entity as other crates read it and write it: the motion components, the step outcome, the grid slot, the movers of a tick and the sets of the motion pass
 - `mcrs_minecraft_engine_entity_visual`: The Bevy side of the entity state that a viewer draws: the tick plugin and its systems, the ticking area, the host entity and the camera mode
-- `mcrs_minecraft_engine_host`: The host of the dimension worlds: dimension cells, the sub-app builder, the roster, join placement, world state, autosave and the host plugins of the shared lists
+- `mcrs_minecraft_engine_host`: The server-wide state of the host: the coordinator plugin, world state, the birth clock, and the host plugins of the game pause, the world clock, the server state and the op list
 - `mcrs_minecraft_engine_inventory_click`: The driver of the Java click kernel over menu entities: the plan of a click against the open menu of a viewer and the drag of each menu
 - `mcrs_minecraft_engine_inventory_menu`: Menus as entities of a viewer: layout, parts and buttons, with the commands that open and close them
 - `mcrs_minecraft_engine_item`: Item stacks as entities: their components, their placement in slots or in the world, inventory requests and the equipped marker

@@ -4,8 +4,7 @@ use mcrs_minecraft_engine_tick::{
     GamePause, GameTickSystems, PauseRequest, PauseWish, game_tick_runs,
 };
 
-use crate::autosave::advance_autosave_cadence;
-use crate::roster::PlayerRoster;
+use mcrs_minecraft_engine_cells::{PlayerRoster, advance_autosave_cadence};
 
 pub struct GamePauseHostPlugin;
 

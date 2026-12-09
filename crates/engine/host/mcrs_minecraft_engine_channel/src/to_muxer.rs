@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use mcrs_engine_tile_delta::TileDeltas;
@@ -48,7 +49,7 @@ pub struct ClientOutput {
 }
 
 impl ClientOutput {
-    pub(crate) fn append(&mut self, other: Self) {
+    pub fn append(&mut self, other: Self) {
         self.packets.extend(other.packets);
         self.released.extend(other.released);
         self.attached.extend(other.attached);

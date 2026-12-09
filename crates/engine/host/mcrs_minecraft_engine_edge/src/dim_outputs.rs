@@ -9,8 +9,7 @@ use crate::dim_inputs::DimInputs;
 use crate::disconnect::Departing;
 use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
-use mcrs_minecraft_engine_host::ToDim;
-use mcrs_minecraft_engine_host::{ClientOutput, DimDelivered};
+use mcrs_minecraft_engine_channel::{ClientOutput, DimDelivered, ToDim};
 use mcrs_minecraft_engine_player::OrderedPlayer;
 use mcrs_minecraft_engine_shared::OutboundPlayerAttached;
 

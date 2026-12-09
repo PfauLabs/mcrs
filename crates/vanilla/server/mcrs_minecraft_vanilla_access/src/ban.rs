@@ -8,7 +8,7 @@ use mcrs_minecraft_command_engine::{
     EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_engine_access::{BanEntry, BanList, EditBans};
-use mcrs_minecraft_engine_host::edit_bans;
+use mcrs_minecraft_engine_channel::edit_bans;
 use mcrs_minecraft_network::client::offline_player_uuid;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_text::{IntoText, Text};

@@ -9,13 +9,12 @@ use mcrs_minecraft_engine_dimension::{
 use tracing::{debug, info, warn};
 
 use crate::birth_clock::BirthClockPlugin;
-use crate::dim::DimSubAppHandle;
-use crate::dim_cells::DimCellsPlugin;
 use crate::game_pause_host_plugin::GamePauseHostPlugin;
 use crate::op_list_host_plugin::OpListHostPlugin;
 use crate::server_state_host_plugin::ServerStateHostPlugin;
 use crate::world_clock_host_plugin::WorldClockHostPlugin;
 use crate::world_state::WorldStatePlugin;
+use mcrs_minecraft_engine_cells::{DimCellsPlugin, DimSubAppHandle};
 
 pub struct CoordinatorPlugin;
 

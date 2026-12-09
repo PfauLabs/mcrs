@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_engine_host::SourceMob;
+use mcrs_minecraft_engine_channel::SourceMob;
 use mcrs_minecraft_engine_mob::Mob;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;

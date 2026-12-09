@@ -24,7 +24,7 @@ mcrs_command_syntax.workspace = true
 mcrs_minecraft_command.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true

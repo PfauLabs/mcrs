@@ -10,8 +10,8 @@ use mcrs_minecraft_command_engine::{
     CommandSet, Feedback, Invocation,
 };
 use mcrs_minecraft_engine_block_update::BlockSetRequest;
+use mcrs_minecraft_engine_channel::{CommandHandoff, DimMail};
 use mcrs_minecraft_engine_dimension::{DimensionLabel, GameRules};
-use mcrs_minecraft_engine_host::{CommandHandoff, DimMail};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_text::Text;

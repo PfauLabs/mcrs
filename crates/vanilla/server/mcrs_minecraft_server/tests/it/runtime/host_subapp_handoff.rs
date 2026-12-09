@@ -7,12 +7,11 @@ use bevy_ecs::prelude::*;
 use bevy_math::{DVec3, Vec2};
 use bevy_state::prelude::NextState;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_engine_cells::{DimCells, DimSubAppHandle, TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_channel::{RoutedInput, ToDim};
 use mcrs_minecraft_engine_dimension::{DimSpawnQueue, DimSpawnRequest};
 use mcrs_minecraft_engine_edge::{
     DimInputs, HostAnchorRef, bridge_inbound_to_channel, bridge_player_attach,
-};
-use mcrs_minecraft_engine_host::{
-    DimCells, DimSubAppHandle, RoutedInput, TickDimensions, TickDimensionsSet, ToDim,
 };
 use mcrs_minecraft_engine_player::PersistedSnapshotExt;
 use mcrs_minecraft_engine_server::LoginState;

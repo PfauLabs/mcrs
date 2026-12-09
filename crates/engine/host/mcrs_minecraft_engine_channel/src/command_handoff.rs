@@ -1,3 +1,6 @@
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Message;
 use bevy_math::DVec3;

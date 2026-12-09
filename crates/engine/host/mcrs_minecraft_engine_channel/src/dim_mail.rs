@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::world::World;
 use mcrs_minecraft_environment::WorldClocks;
@@ -10,13 +11,13 @@ use mcrs_minecraft_engine_shared::{EditOps, OpList, ServerEdit};
 
 #[derive(Resource, Default)]
 pub struct DimMail {
-    pub(crate) orders: Vec<OrderedPlayer>,
-    pub(crate) clock_edits: Vec<EditClock>,
-    pub(crate) whitelist_edits: Vec<EditWhitelist>,
-    pub(crate) ban_edits: Vec<EditBans>,
-    pub(crate) ops_edits: Vec<EditOps>,
-    pub(crate) server_edits: Vec<ServerEdit>,
-    pub(crate) handoffs: Vec<CommandHandoff>,
+    pub orders: Vec<OrderedPlayer>,
+    pub clock_edits: Vec<EditClock>,
+    pub whitelist_edits: Vec<EditWhitelist>,
+    pub ban_edits: Vec<EditBans>,
+    pub ops_edits: Vec<EditOps>,
+    pub server_edits: Vec<ServerEdit>,
+    pub handoffs: Vec<CommandHandoff>,
 }
 
 impl DimMail {

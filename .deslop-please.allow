@@ -13,7 +13,6 @@ wide-directory crates/engine/client/mcrs_minecraft_client_entity/src/
 wide-directory crates/engine/client/mcrs_minecraft_client_world/src/
 wide-directory crates/engine/command/mcrs_minecraft_command_engine/src/
 wide-directory crates/engine/host/mcrs_minecraft_engine_edge/src/
-wide-directory crates/engine/host/mcrs_minecraft_engine_host/src/
 wide-directory crates/engine/host/mcrs_minecraft_engine_server/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_item/src/
 wide-directory crates/engine/player/mcrs_minecraft_engine_player/src/

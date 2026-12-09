@@ -5,7 +5,7 @@ use crate::packet_delivery;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use mcrs_minecraft_engine_bus::PacketPayload;
-use mcrs_minecraft_engine_host::{Destination, RoutedDeparture, ToDim};
+use mcrs_minecraft_engine_channel::{Destination, RoutedDeparture, ToDim};
 use mcrs_minecraft_engine_player::abilities;
 use mcrs_minecraft_engine_player::enter_level_packets;
 use mcrs_minecraft_engine_player::{Departure, PlayerTransfer};

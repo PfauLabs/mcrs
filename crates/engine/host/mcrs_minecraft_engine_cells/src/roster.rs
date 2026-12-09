@@ -4,7 +4,7 @@ use bevy_ecs::resource::Resource;
 use mcrs_engine_cell::CellId;
 use mcrs_minecraft_engine_session::PlayerSession;
 
-use crate::player_roster::RosterRow;
+use mcrs_minecraft_engine_channel::RosterRow;
 
 #[derive(Resource, Default)]
 pub struct PlayerRoster(BTreeMap<CellId, Vec<RosterRow>>);
@@ -29,7 +29,8 @@ impl PlayerRoster {
         self.0.entry(to).or_default().push(row);
     }
 
-    pub(crate) fn holds_players(&self) -> bool {
+    #[must_use]
+    pub fn holds_players(&self) -> bool {
         self.0.values().any(|rows| !rows.is_empty())
     }
 

@@ -29,12 +29,12 @@ pub use loopback_ops::ServerProfile;
 pub use mcrs_engine_link::Placement;
 #[cfg(feature = "client-jar")]
 pub use mcrs_minecraft_client_jar::ClientJar;
-pub use mcrs_minecraft_engine_host::{RecordCompression, SynchronousWrites};
 pub use mcrs_minecraft_engine_world::WorldCells;
 pub use mcrs_minecraft_engine_world::spawn_server_thread;
 pub use mcrs_minecraft_game_mode::GameMode;
 pub use mcrs_minecraft_network::inbound_rate::InboundRateLimit;
 pub use mcrs_minecraft_network::{BoundAddress, EmptyForwardingSecret, ForwardingSecret};
+pub use mcrs_minecraft_region_disk::{RecordCompression, SynchronousWrites};
 pub use runner::{DEFAULT_TPS, run_server_loop, run_server_loop_with};
 pub use server_core_plugin::ServerCorePlugin;
 pub use server_network_plugin::ServerNetworkPlugin;

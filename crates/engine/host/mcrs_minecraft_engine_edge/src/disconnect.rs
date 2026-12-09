@@ -13,7 +13,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use crate::bridge_queue::OutboundQueue;
 use crate::dim_inputs::DimInputs;
 use crate::session::{HostAnchorRef, SessionConnection};
-use mcrs_minecraft_engine_host::ToDim;
+use mcrs_minecraft_engine_channel::ToDim;
 use mcrs_minecraft_engine_shared::{GameProfile, InboundPlayerDespawn};
 
 pub type LeavingSessions<'w, 's> = Query<

@@ -1,4 +1,5 @@
 use crate::command_handoff::CommandHandoff;
+use alloc::boxed::Box;
 use mcrs_minecraft_engine_player::OrderedPlayer;
 use mcrs_minecraft_engine_player::PlayerTransfer;
 use mcrs_minecraft_engine_shared::{InboundPlayerDespawn, InboundPlayerSpawn};

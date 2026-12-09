@@ -5,8 +5,10 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_save::{SaveError, read_birth_clock, read_level_dat};
 use tracing::error;
 
-use crate::autosave::{AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due};
 use crate::world_state::{WorldStateWrite, WorldStateWriter, autosave_world_state};
+use mcrs_minecraft_engine_cells::{
+    AUTOSAVE_INTERVAL, AutosavePlugin, advance_autosave_cadence, autosave_due,
+};
 
 pub struct BirthClockPlugin;
 

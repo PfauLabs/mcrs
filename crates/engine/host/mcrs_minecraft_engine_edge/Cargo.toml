@@ -27,6 +27,8 @@ mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
+mcrs_minecraft_engine_cells.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_move_report.workspace = true
@@ -47,4 +49,4 @@ mcrs_minecraft_engine_column_lifecycle.workspace = true
 
 [features]
 telemetry-tracy = []
-world-access = ["mcrs_minecraft_engine_host/world-access"]
+world-access = ["mcrs_minecraft_engine_cells/world-access"]

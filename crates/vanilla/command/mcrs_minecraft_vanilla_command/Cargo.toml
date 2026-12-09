@@ -47,6 +47,7 @@ mcrs_minecraft_engine_mob_attributes.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
 mcrs_minecraft_engine_bus.workspace = true

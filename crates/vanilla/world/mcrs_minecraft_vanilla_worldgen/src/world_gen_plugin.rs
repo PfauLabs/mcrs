@@ -2,8 +2,8 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_state::prelude::OnEnter;
 use mcrs_minecraft_assets::AppState;
+use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_dimension::DimSpawnEnqueue;
-use mcrs_minecraft_engine_host::{TickDimensions, TickDimensionsSet};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 use std::num::NonZeroUsize;
 

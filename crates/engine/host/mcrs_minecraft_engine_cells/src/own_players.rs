@@ -1,38 +1,15 @@
-use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::With;
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Populated, Res, ResMut};
 use mcrs_minecraft_engine_dimension::DimensionLabel;
 use mcrs_minecraft_engine_entity::{Player, Transform};
-use mcrs_minecraft_engine_session::{Owner, PlayerSession};
-use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
-use mcrs_minecraft_pose::Dimensions;
-use mcrs_minecraft_protocol::uuid::Uuid;
+use mcrs_minecraft_engine_session::Owner;
+use mcrs_minecraft_game_mode::PlayerGameMode;
 
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_channel::RosterRow;
 use mcrs_minecraft_engine_player::PlayerBody;
 use mcrs_minecraft_engine_shared::GameProfile;
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct RosterRow {
-    pub dim: Entity,
-    pub session: PlayerSession,
-    pub uuid: Uuid,
-    pub name: String,
-    pub transform: Transform,
-    pub mode: GameMode,
-    pub dimensions: Dimensions,
-    pub has_health: bool,
-}
-
-#[derive(Resource, Default)]
-pub struct ForeignPlayers(pub(crate) Vec<RosterRow>);
-
-impl ForeignPlayers {
-    pub fn rows(&self) -> &[RosterRow] {
-        &self.0
-    }
-}
 
 #[derive(Resource, Default)]
 pub(crate) struct OwnPlayers(pub(crate) Vec<RosterRow>);

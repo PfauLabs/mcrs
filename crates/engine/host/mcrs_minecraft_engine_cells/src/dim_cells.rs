@@ -31,18 +31,16 @@ use rustc_hash::FxHashMap;
 
 use crate::autosave::AutosaveCadence;
 use crate::cell_mail::CellMail;
-use crate::channel_types::ToDim;
-use crate::command_handoff::CommandHandoff;
 use crate::dim_tick;
 use crate::dim_tick::{DimInput, DimOutput, DimWorld, TickDimensions, TickDimensionsSet};
 use crate::entity_id_ranges::EntityIdRanges;
-use crate::player_roster::RosterRow;
 use crate::roster::PlayerRoster;
-use crate::to_coordinator::RoutedInput;
-use crate::to_muxer::{DimClosed, DimDelivered, DimOpened};
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 use mcrs_minecraft_engine_block::BlockMail;
 use mcrs_minecraft_engine_bus::{ColumnRequest, GameTime, PlayerView};
+use mcrs_minecraft_engine_channel::{
+    CommandHandoff, DimClosed, DimDelivered, DimOpened, RosterRow, RoutedInput, ToDim,
+};
 use mcrs_minecraft_engine_columns::{
     ColumnStoreInput, ColumnStoreMail, ColumnStoreOutput, GenerationAnswer, GenerationAsk,
     SaveRequest,
@@ -1152,7 +1150,7 @@ mod tests {
     use mcrs_minecraft_region_disk::stored_column::ChunkStatus;
     use std::num::NonZeroU32;
 
-    use crate::command_handoff::SourceState;
+    use mcrs_minecraft_engine_channel::SourceState;
 
     fn handoff(label: Entity, position: DVec3) -> ToDim {
         let source = SourceState {

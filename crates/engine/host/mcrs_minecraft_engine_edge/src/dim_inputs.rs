@@ -10,10 +10,8 @@ use mcrs_minecraft_engine_dimension::TO_DIM_CAPACITY;
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_engine_bus::ColumnRequest;
-use mcrs_minecraft_engine_host::ToDim;
-use mcrs_minecraft_engine_host::{
-    DimClosed, DimOpened, RoutedInput, TickDimensions, TickDimensionsSet,
-};
+use mcrs_minecraft_engine_cells::{TickDimensions, TickDimensionsSet};
+use mcrs_minecraft_engine_channel::{DimClosed, DimOpened, RoutedInput, ToDim};
 use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 
 #[derive(Resource, Default)]

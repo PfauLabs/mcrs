@@ -37,7 +37,7 @@ impl AutosaveCadence {
         reason = "counts every fixed tick toward the next autosave"
     )
 )]
-pub(crate) fn advance_autosave_cadence(
+pub fn advance_autosave_cadence(
     mut cadence: ResMut<AutosaveCadence>,
     pause: Option<Res<GamePause>>,
 ) {
@@ -45,7 +45,7 @@ pub(crate) fn advance_autosave_cadence(
 }
 
 #[cfg_attr(mcrs_lint, mcrs::event_condition)]
-pub(crate) fn autosave_due(cadence: Res<AutosaveCadence>) -> bool {
+pub fn autosave_due(cadence: Res<AutosaveCadence>) -> bool {
     cadence.is_due()
 }
 

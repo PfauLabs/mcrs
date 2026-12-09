@@ -22,7 +22,7 @@ mcrs_minecraft_command_registry.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_entity_motion_state.workspace = true
-mcrs_minecraft_engine_host.workspace = true
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_access.workspace = true

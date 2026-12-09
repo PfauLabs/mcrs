@@ -134,7 +134,8 @@ mcrs_minecraft_worldgen_feature.workspace = true
 mcrs_minecraft_engine_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_engine_server = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_edge = { workspace = true, features = ["world-access"] }
-mcrs_minecraft_engine_host = { workspace = true, features = ["world-access"] }
+mcrs_minecraft_engine_cells = { workspace = true, features = ["world-access"] }
+mcrs_minecraft_engine_channel.workspace = true
 mcrs_minecraft_engine_block = { workspace = true, features = ["world-access"] }
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_column_streams.workspace = true

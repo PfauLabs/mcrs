@@ -7,7 +7,7 @@ use mcrs_minecraft_command_engine::{
     EffectQueue, Feedback, Worlds,
 };
 use mcrs_minecraft_engine_access::{EditWhitelist, Whitelist, WhitelistEntry};
-use mcrs_minecraft_engine_host::edit_whitelist;
+use mcrs_minecraft_engine_channel::edit_whitelist;
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
 

@@ -9,8 +9,7 @@ use mcrs_minecraft_engine_dimension::DimensionList;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use crate::dim::DimSubAppHandle;
-use crate::to_coordinator::JoinRequested;
-use crate::to_muxer::JoinPlaced;
+use mcrs_minecraft_engine_channel::{JoinPlaced, JoinRequested};
 use mcrs_minecraft_engine_shared::InboundPlayerSpawn;
 
 pub fn place_joining_players(

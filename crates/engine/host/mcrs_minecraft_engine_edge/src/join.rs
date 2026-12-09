@@ -3,8 +3,7 @@ use bevy_ecs::system::{Query, Res, ResMut};
 use mcrs_minecraft_engine_session::{Place, SessionAnchors, SessionPlacement};
 
 use crate::dim_inputs::DimInputs;
-use mcrs_minecraft_engine_host::JoinPlaced;
-use mcrs_minecraft_engine_host::ToDim;
+use mcrs_minecraft_engine_channel::{JoinPlaced, ToDim};
 
 pub fn admit_placed_players(
     mut placed: MessageReader<JoinPlaced>,
