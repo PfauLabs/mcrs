@@ -7,7 +7,6 @@ use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
 
 use crate::Unsettled;
 use crate::camera::PlayerCamera;
-use crate::config::Knobs;
 use crate::offscreen;
 use crate::scene_record::{PlaceFrame, SceneRecord, place_recorded_entities};
 use crate::settle::Settle;
@@ -25,16 +24,6 @@ pub struct SceneCapturePlugin {
     pub dir: PathBuf,
     pub size: UVec2,
     pub record: Option<PathBuf>,
-}
-
-impl Knobs {
-    pub fn scene_dir(&self) -> Option<PathBuf> {
-        self.knob("SCENE_DIR").map(PathBuf::from)
-    }
-
-    pub fn scene_record(&self) -> Option<PathBuf> {
-        self.knob("SCENE_RECORD").map(PathBuf::from)
-    }
 }
 
 impl Plugin for SceneCapturePlugin {

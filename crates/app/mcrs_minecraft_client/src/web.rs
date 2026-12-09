@@ -135,6 +135,7 @@ pub fn run() {
     #[cfg(feature = "dev")]
     app.add_plugins(crate::dev::DevPlugin {
         preselected_world: None,
+        knobs: knobs.dev(),
     });
 
     match server(&knobs) {

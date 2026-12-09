@@ -3,17 +3,28 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-#[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
-use std::net::{Ipv4Addr, SocketAddr};
+#[cfg(feature = "dev")]
+use std::num::NonZeroU32;
 
 use crate::cave::CaveCull;
+#[cfg(all(feature = "dev", not(target_family = "wasm")))]
+use crate::dev_knobs::Guard;
+#[cfg(feature = "dev")]
+use crate::dev_knobs::{DevKnobs, Flight};
 use crate::options;
 use bevy::app::App;
 use bevy::ecs::resource::Resource;
+use bevy::math::UVec2;
 use mcrs_minecraft_client_gui::open_start_options::StartOptions;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT, VIEW_DISTANCE_RANGE};
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_gui_scene::GuiScenePlugin;
+#[cfg(all(feature = "dev", feature = "singleplayer", not(target_family = "wasm")))]
+use mcrs_minecraft_menu_key::menu_keys::MenuType;
+#[cfg(feature = "dev")]
+use mcrs_minecraft_mesh::DrawKind;
+#[cfg(feature = "dev")]
+use mcrs_minecraft_render::sky::SkyEffects;
 use mcrs_minecraft_render::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES, Uploads};
 
 #[cfg(not(target_family = "wasm"))]
@@ -28,6 +39,12 @@ const QUAD_MB_PER_FILE: usize = 32;
 const MODEL_MB_PER_FILE: usize = 208;
 #[cfg(target_family = "wasm")]
 const FACE_MB_PER_FILE: usize = 80;
+
+const SCREENSHOT_DIR: &str = "screenshots";
+
+const CAPTURE_SIZE: UVec2 = UVec2::new(1280, 720);
+
+const OFFSCREEN_EXPECTED: &str = "expected <width>x<height> in pixels, each above 0";
 
 const UPLOAD_TIME: Duration = Duration::from_millis(2);
 
@@ -268,8 +285,33 @@ impl Knobs {
         }
     }
 
-    pub fn screenshot_dir(&self) -> Option<std::path::PathBuf> {
-        self.knob("SCREENSHOT_DIR").map(std::path::PathBuf::from)
+    pub fn screenshot_dir(&self) -> PathBuf {
+        self.knob("SCREENSHOT_DIR")
+            .map_or_else(|| PathBuf::from(SCREENSHOT_DIR), PathBuf::from)
+    }
+
+    pub fn offscreen(&self) -> Option<UVec2> {
+        if self.knob("OFFSCREEN").is_none() {
+            let size = self
+                .resolution()
+                .map_or(CAPTURE_SIZE, |(width, height)| UVec2::new(width, height));
+            return self.knob("CAPTURE").map(|_| size);
+        }
+        let (width, height) = self.pair("OFFSCREEN", 'x', OFFSCREEN_EXPECTED)?;
+        if width == 0 || height == 0 {
+            return reject("OFFSCREEN", self.knob("OFFSCREEN")?, OFFSCREEN_EXPECTED);
+        }
+        Some(UVec2::new(width, height))
+    }
+
+    #[cfg(all(feature = "scene", not(target_family = "wasm")))]
+    pub fn scene_dir(&self) -> Option<PathBuf> {
+        self.knob("SCENE_DIR").map(PathBuf::from)
+    }
+
+    #[cfg(all(feature = "scene", not(target_family = "wasm")))]
+    pub fn scene_record(&self) -> Option<PathBuf> {
+        self.knob("SCENE_RECORD").map(PathBuf::from)
     }
 
     pub fn options(&self) -> ClientOptions {
@@ -414,20 +456,112 @@ impl Knobs {
     }
 }
 
+#[cfg(feature = "dev")]
+impl Knobs {
+    pub fn dev(&self) -> DevKnobs {
+        DevKnobs {
+            play_at_start: self.flag("PLAY", false),
+            raster_fraction: self.raster_fraction(),
+            draw_mask: self.draw_mask(),
+            sky_draws_only: self.sky_draws_only(),
+            #[cfg(target_os = "macos")]
+            gputrace_path: self.knob("GPUTRACE").map(str::to_owned),
+            #[cfg(not(target_family = "wasm"))]
+            light_guard: guard(self.knob("LIGHT_GUARD")),
+            #[cfg(not(target_family = "wasm"))]
+            chunk_guard: guard(self.knob("CHUNK_GUARD")),
+            #[cfg(not(target_family = "wasm"))]
+            hot_clocks: self.flag("HOT", false),
+            #[cfg(not(target_family = "wasm"))]
+            monitor_primary: self.knob("MONITOR").map(str::trim) == Some("primary"),
+            census_interval: self
+                .knob("CENSUS")
+                .map(|spec| spec.trim().parse().unwrap_or(1.0)),
+            #[cfg(feature = "telemetry-tracy")]
+            tracy_preview: self.flag("TRACY_PREVIEW", false),
+            upload_budget: self.upload_budget(),
+        }
+    }
+
+    #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
+    pub fn join_menu_server(&self) -> Option<fn(&mut App)> {
+        let spec = self.knob("MENU")?;
+        MenuType::read(spec.trim())
+            .and_then(crate::dev_join_menu::join_menu_server)
+            .or_else(|| {
+                reject(
+                    "MENU",
+                    spec,
+                    "expected a generic menu type such as generic_9x3 or hopper",
+                )
+            })
+    }
+
+    pub fn frame_latency(&self) -> Option<NonZeroU32> {
+        self.parsed("LATENCY", |_| true, "expected a frame count above zero")
+    }
+
+    pub fn scripted_flight(&self) -> Option<Flight> {
+        let speed = self.parsed(
+            "FLY",
+            |&speed| speed > 0.0,
+            "expected a flying speed above zero",
+        )?;
+        Some(Flight {
+            speed,
+            turn_after: self.parsed(
+                "TURN",
+                |&seconds| seconds > 0.0,
+                "expected seconds above zero",
+            ),
+        })
+    }
+
+    fn raster_fraction(&self) -> Option<f32> {
+        let spec = self.knob("RASTER")?;
+        match spec.trim().parse::<f32>() {
+            Ok(fraction) if (0.0..=1.0).contains(&fraction) && fraction > 0.0 => Some(fraction),
+            _ => {
+                eprintln!("MCRS_RASTER takes a fraction between 0 and 1");
+                None
+            }
+        }
+    }
+
+    fn draw_mask(&self) -> Option<u32> {
+        let spec = self.knob("DRAWS")?;
+        let mut mask = 0;
+        for name in spec.split(',') {
+            match name.trim().parse::<u32>() {
+                Ok(draw) if (draw as usize) < DrawKind::COUNT => mask |= 1 << draw,
+                _ => eprintln!("MCRS_DRAWS takes draw numbers 0..{}", DrawKind::COUNT - 1),
+            }
+        }
+        Some(mask)
+    }
+
+    fn sky_draws_only(&self) -> Option<SkyEffects> {
+        let list = self.knob("SKY")?;
+        match SkyEffects::parse(list) {
+            Ok(effects) => Some(effects),
+            Err(error) => reject("SKY", list, error),
+        }
+    }
+}
+
+#[cfg(all(feature = "dev", not(target_family = "wasm")))]
+fn guard(value: Option<&str>) -> Option<Guard> {
+    match value.map(str::trim) {
+        None | Some("0") => None,
+        Some("warn") => Some(Guard::Warn),
+        Some(_) => Some(Guard::Panic),
+    }
+}
+
 pub(crate) fn numbers<T: std::str::FromStr>(spec: &str) -> Vec<T> {
     spec.split(',')
         .filter_map(|n| n.trim().parse().ok())
         .collect()
-}
-
-#[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
-pub fn integrated_bind_address(open_to_lan: bool) -> SocketAddr {
-    let ip = if open_to_lan {
-        Ipv4Addr::UNSPECIFIED
-    } else {
-        Ipv4Addr::LOCALHOST
-    };
-    SocketAddr::new(ip.into(), 0)
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -468,19 +602,39 @@ pub struct TerrainLimits {
 }
 
 #[cfg(test)]
-#[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
+#[cfg(not(target_family = "wasm"))]
 mod tests {
     use super::*;
 
     #[test]
-    fn the_embedded_server_binds_loopback_unless_opened() {
-        let closed = integrated_bind_address(false);
-        assert_eq!(closed, "127.0.0.1:0".parse().unwrap());
-        assert!(closed.ip().is_loopback());
-
-        let opened = integrated_bind_address(true);
-        assert_eq!(opened, "0.0.0.0:0".parse().unwrap());
-        assert!(opened.ip().is_unspecified());
+    fn the_capture_draws_at_the_resolution_unless_the_offscreen_size_is_set() {
+        let cases: [(&[(&str, &str)], Option<UVec2>); 5] = [
+            (&[], None),
+            (&[("RESOLUTION", "640x480")], None),
+            (&[("CAPTURE", "a.png")], Some(CAPTURE_SIZE)),
+            (
+                &[("CAPTURE", "a.png"), ("RESOLUTION", "640x480")],
+                Some(UVec2::new(640, 480)),
+            ),
+            (
+                &[
+                    ("CAPTURE", "a.png"),
+                    ("RESOLUTION", "640x480"),
+                    ("OFFSCREEN", "320x200"),
+                ],
+                Some(UVec2::new(320, 200)),
+            ),
+        ];
+        for (knobs, size) in cases {
+            let pairs = knobs
+                .iter()
+                .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
+            assert_eq!(
+                Knobs::new(pairs, false, None).offscreen(),
+                size,
+                "{knobs:?}"
+            );
+        }
     }
 
     #[test]

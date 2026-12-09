@@ -6,6 +6,7 @@ use bevy::platform::collections::{HashMap, HashSet};
 use bevy::prelude::*;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_client_options::VIEW_DISTANCE_RANGE;
 use mcrs_minecraft_light_color::colors::LightColors;
 use mcrs_minecraft_light_color::layout::{
     Emitter, PackedBrick, lanes, neighbours, pack, reaching_types,
@@ -21,7 +22,6 @@ use mcrs_minecraft_render::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
 use crate::Unsettled;
-use crate::config::MAX_VIEW_DISTANCE;
 use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;
 use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_change::ColumnChange;
@@ -31,6 +31,7 @@ use mcrs_minecraft_client_world::extent::Extent;
 
 pub struct LightVolumePlugin {
     pub radius: u8,
+    pub view_distance: u8,
     pub sections_per_frame: u32,
     pub bricks_per_frame: usize,
 }
@@ -40,6 +41,7 @@ impl Default for LightVolumePlugin {
     fn default() -> Self {
         Self {
             radius: 10,
+            view_distance: *VIEW_DISTANCE_RANGE.end(),
             sections_per_frame: 8,
             bricks_per_frame: 512,
         }
@@ -49,6 +51,7 @@ impl Default for LightVolumePlugin {
     fn default() -> Self {
         Self {
             radius: 6,
+            view_distance: *VIEW_DISTANCE_RANGE.end(),
             sections_per_frame: 2,
             bricks_per_frame: 16,
         }
@@ -61,7 +64,7 @@ impl Plugin for LightVolumePlugin {
             .add_plugins(LightVolumeRenderPlugin {
                 settings: VolumeSettings {
                     radius: self.radius,
-                    view_distance: MAX_VIEW_DISTANCE,
+                    view_distance: self.view_distance,
                     sections_per_frame: self.sections_per_frame,
                 },
             })

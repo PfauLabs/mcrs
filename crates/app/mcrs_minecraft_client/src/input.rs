@@ -8,6 +8,7 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 
+use crate::camera::CursorFocus;
 use mcrs_minecraft_client_gui::item_key_codes;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::wheel_notches;
@@ -33,6 +34,7 @@ pub struct ClientInputPlugin;
 impl Plugin for ClientInputPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<AttackInput>()
+            .add_systems(PreUpdate, track_cursor_focus)
             .add_systems(FixedUpdate, read_movement_keys.before(LocalPlayerTick))
             .add_systems(
                 RunFixedMainLoop,
@@ -257,6 +259,18 @@ pub(crate) fn cursor_grabbed_without_screen(
     cursor.grab_mode != CursorGrabMode::None && screens.none()
 }
 
+fn track_cursor_focus(
+    screens: OpenScreens,
+    cursor: Single<&CursorOptions, With<PrimaryWindow>>,
+    mut focus: ResMut<CursorFocus>,
+) {
+    focus.set_if_neq(if cursor_grabbed_without_screen(screens, cursor) {
+        CursorFocus::World
+    } else {
+        CursorFocus::Interface
+    });
+}
+
 #[cfg(not(target_family = "wasm"))]
 fn toggle_fullscreen(keys: Res<ButtonInput<KeyCode>>, mut options: ResMut<ClientOptions>) {
     if keys.just_pressed(KeyCode::F11) && !keys.pressed(KeyCode::F3) {
@@ -340,6 +354,38 @@ mod tests {
         ] {
             assert_eq!(slot_after(slot, wheel), after, "slot {slot}, wheel {wheel}");
         }
+    }
+
+    #[test]
+    fn the_cursor_focus_is_on_the_world_while_the_cursor_is_grabbed_without_a_screen() {
+        let mut app = App::new();
+        app.init_resource::<CursorFocus>()
+            .add_systems(Update, track_cursor_focus);
+        let window = app
+            .world_mut()
+            .spawn((
+                PrimaryWindow,
+                CursorOptions {
+                    grab_mode: CursorGrabMode::Locked,
+                    ..default()
+                },
+            ))
+            .id();
+        let focus = |app: &App| *app.world().resource::<CursorFocus>();
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::World);
+        app.insert_resource(Screen::SelectWorld);
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::Interface, "a screen is open");
+        app.insert_resource(Screen::None);
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::World);
+        app.world_mut()
+            .get_mut::<CursorOptions>(window)
+            .unwrap()
+            .grab_mode = CursorGrabMode::None;
+        app.update();
+        assert_eq!(focus(&app), CursorFocus::Interface, "the cursor is free");
     }
 
     #[test]

@@ -41,8 +41,6 @@ use mcrs_minecraft_server::MinecraftServerPlugins;
 use mcrs_minecraft_server_settings::ServerSettings;
 use mcrs_minecraft_worldgen_builtin::add_vanilla_worldgen;
 
-use crate::config;
-
 const CLIENT_RESERVED_THREADS: usize = 1;
 
 #[derive(Clone)]
@@ -328,7 +326,7 @@ fn build_server(
                 ..Default::default()
             },
             network: ServerNetworkPlugin {
-                bind_address: config::integrated_bind_address(settings.open_to_lan),
+                bind_address: integrated_bind_address(settings.open_to_lan),
                 compression_threshold: if settings.open_to_lan {
                     NetworkCompressionThreshold::default()
                 } else {
@@ -459,5 +457,30 @@ fn thread_error(error: ServerThreadError<LocalServerError>) -> LocalServerError 
             LocalServerError::World(LocalWorldError::Dimensions)
         }
         _ => LocalServerError::Panicked,
+    }
+}
+
+fn integrated_bind_address(open_to_lan: bool) -> SocketAddr {
+    let ip = if open_to_lan {
+        Ipv4Addr::UNSPECIFIED
+    } else {
+        Ipv4Addr::LOCALHOST
+    };
+    SocketAddr::new(ip.into(), 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_embedded_server_binds_loopback_unless_opened() {
+        let closed = integrated_bind_address(false);
+        assert_eq!(closed, "127.0.0.1:0".parse().unwrap());
+        assert!(closed.ip().is_loopback());
+
+        let opened = integrated_bind_address(true);
+        assert_eq!(opened, "0.0.0.0:0".parse().unwrap());
+        assert!(opened.ip().is_unspecified());
     }
 }

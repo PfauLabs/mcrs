@@ -1,5 +1,4 @@
 use crate::camera_distance::{self, ThirdPerson, View, VisualShapes};
-use crate::input;
 use bevy::camera::CameraUpdateSystems;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::input::common_conditions::input_just_pressed;
@@ -35,9 +34,17 @@ const BLOCKS_PER_CHUNK_OF_CLOUD_RANGE: f32 = 16.0;
 
 pub struct CameraPlugin;
 
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CursorFocus {
+    #[default]
+    Interface,
+    World,
+}
+
 impl Plugin for CameraPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<FovOptions>()
+            .init_resource::<CursorFocus>()
             .init_resource::<VisualShapes>()
             .init_resource::<CameraMode>()
             .init_resource::<PerspectivePresses>()
@@ -49,10 +56,10 @@ impl Plugin for CameraPlugin {
                 (
                     count_perspective_press
                         .run_if(input_just_pressed(KeyCode::F5))
-                        .run_if(input::cursor_grabbed_without_screen),
+                        .run_if(resource_equals(CursorFocus::World)),
                     discard_perspective_presses
                         .run_if(presses_counted)
-                        .run_if(not(input::cursor_grabbed_without_screen)),
+                        .run_if(resource_equals(CursorFocus::Interface)),
                 ),
             )
             .add_systems(
@@ -556,21 +563,11 @@ mod tests {
 
     #[test]
     fn the_perspective_key_steps_the_mode_in_the_tick_and_a_screen_discards_the_presses() {
-        use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<Time<Fixed>>()
-            .add_plugins(CameraPlugin);
-        let window = app
-            .world_mut()
-            .spawn((
-                PrimaryWindow,
-                CursorOptions {
-                    grab_mode: CursorGrabMode::Locked,
-                    ..default()
-                },
-            ))
-            .id();
+            .add_plugins(CameraPlugin)
+            .insert_resource(CursorFocus::World);
         let mode = |app: &App| *app.world().resource::<CameraMode>();
         press_f5(&mut app);
         assert_eq!(mode(&app), CameraMode::FirstPerson, "applied in the tick");
@@ -585,10 +582,7 @@ mod tests {
             "two presses, two steps"
         );
         press_f5(&mut app);
-        app.world_mut()
-            .get_mut::<CursorOptions>(window)
-            .unwrap()
-            .grab_mode = CursorGrabMode::None;
+        app.insert_resource(CursorFocus::Interface);
         app.update();
         press_f5(&mut app);
         app.world_mut().run_schedule(FixedUpdate);

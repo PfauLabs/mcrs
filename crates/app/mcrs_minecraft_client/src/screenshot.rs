@@ -19,8 +19,6 @@ use mcrs_minecraft_render_probe::probe::{self, CpuTimings, GpuTimings};
 use crate::Unsettled;
 use crate::settle::Settle;
 
-const DEFAULT_DIR: &str = "screenshots";
-
 const TRIGGER: &str = "capture";
 
 #[derive(Resource, Clone)]
@@ -40,15 +38,14 @@ impl ScreenshotDir {
     }
 }
 
-pub struct ScreenshotPlugin;
+pub struct ScreenshotPlugin {
+    pub dir: PathBuf,
+    pub capture: Option<PathBuf>,
+}
 
 impl Plugin for ScreenshotPlugin {
     fn build(&self, app: &mut App) {
-        let knobs = crate::config::Knobs::of(app);
-        let dir = knobs
-            .screenshot_dir()
-            .unwrap_or_else(|| PathBuf::from(DEFAULT_DIR));
-        app.insert_resource(ScreenshotDir(dir))
+        app.insert_resource(ScreenshotDir(self.dir.clone()))
             .add_systems(Startup, prepare_dir)
             .add_systems(
                 Update,
@@ -57,7 +54,7 @@ impl Plugin for ScreenshotPlugin {
                         .or_else(input_just_pressed(KeyCode::F2)),
                 ),
             );
-        if let Some(path) = knobs.capture_path() {
+        if let Some(path) = self.capture.clone() {
             app.insert_resource(SceneCapture(path))
                 .add_message::<Unsettled>()
                 .add_systems(Update, capture_scene);

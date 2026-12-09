@@ -222,7 +222,10 @@ pub fn run() -> AppExit {
         } else {
             plugins
         }
-        .add(screenshot::ScreenshotPlugin)
+        .add(screenshot::ScreenshotPlugin {
+            dir: knobs.screenshot_dir(),
+            capture: knobs.capture_path(),
+        })
     })
     .init_resource::<mcrs_minecraft_gui_atlas::StitchRequests>()
     .add_systems(
@@ -369,6 +372,7 @@ pub fn run() -> AppExit {
     {
         app.add_plugins(mcrs_minecraft_client::dev::DevPlugin {
             preselected_world: preselected,
+            knobs: knobs.dev(),
         });
     }
 
@@ -382,7 +386,7 @@ pub fn run() -> AppExit {
         app.insert_resource(local_player::PositionOverride(position));
     }
     #[cfg(feature = "dev")]
-    mcrs_minecraft_client::dev::script_flight(&mut app);
+    mcrs_minecraft_client::dev::script_flight(&mut app, knobs.scripted_flight());
     let control = arguments.control.as_deref();
     if !add_control(&mut app, control) {
         return AppExit::error();

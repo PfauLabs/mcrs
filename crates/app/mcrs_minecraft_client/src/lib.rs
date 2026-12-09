@@ -37,7 +37,7 @@ mod dev_gputrace;
 #[cfg(all(feature = "dev", feature = "singleplayer", not(target_family = "wasm")))]
 mod dev_join_menu;
 #[cfg(feature = "dev")]
-mod dev_knobs;
+pub mod dev_knobs;
 #[cfg(all(feature = "dev", not(target_family = "wasm")))]
 mod dev_light_guard;
 #[cfg(feature = "dev")]

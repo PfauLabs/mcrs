@@ -3,7 +3,7 @@ use bevy::window::{Monitor, PrimaryMonitor, WindowPosition};
 use mcrs_minecraft_render::DrawMask;
 use mcrs_minecraft_render::sky::SkyDrawsOnly;
 
-use crate::config::Knobs;
+use crate::dev_knobs::{DevKnobs, Flight};
 use crate::dev_play_world::{PlayAtStart, play_at_start, read_world_list};
 use crate::loader::Loader;
 use crate::stream;
@@ -17,15 +17,16 @@ use mcrs_minecraft_gui_debug::{
 
 pub struct DevPlugin {
     pub preselected_world: Option<String>,
+    pub knobs: DevKnobs,
 }
 
 impl Plugin for DevPlugin {
     fn build(&self, app: &mut App) {
-        let knobs = Knobs::of(app);
+        let knobs = &self.knobs;
         if let Some(folder_id) = self
             .preselected_world
             .clone()
-            .filter(|_| knobs.play_at_start())
+            .filter(|_| knobs.play_at_start)
         {
             app.insert_resource(PlayAtStart { folder_id })
                 .add_systems(Startup, read_world_list)
@@ -33,18 +34,18 @@ impl Plugin for DevPlugin {
         }
         app.add_plugins(dev_raster::RasterPlugin).insert_resource(
             knobs
-                .raster_fraction()
+                .raster_fraction
                 .map(dev_raster::Raster)
                 .unwrap_or_default(),
         );
-        if let Some(bits) = knobs.draw_mask() {
+        if let Some(bits) = knobs.draw_mask {
             app.insert_resource(DrawMask(bits));
         }
-        if let Some(only) = knobs.sky_draws_only() {
+        if let Some(only) = knobs.sky_draws_only {
             app.insert_resource(SkyDrawsOnly(only));
         }
         #[cfg(target_os = "macos")]
-        app.insert_resource(crate::dev_gputrace::AutoTrace(knobs.gputrace_path()))
+        app.insert_resource(crate::dev_gputrace::AutoTrace(knobs.gputrace_path.clone()))
             .init_resource::<crate::dev_gputrace::CaptureFrames>()
             .add_systems(
                 Update,
@@ -52,13 +53,13 @@ impl Plugin for DevPlugin {
             );
         #[cfg(not(target_family = "wasm"))]
         {
-            if let Some(level) = knobs.light_guard() {
+            if let Some(level) = knobs.light_guard {
                 app.add_plugins(crate::dev_light_guard::LightGuardPlugin { level });
             }
-            if let Some(level) = knobs.chunk_guard() {
+            if let Some(level) = knobs.chunk_guard {
                 app.add_plugins(crate::dev_chunk_guard::ChunkGuardPlugin { level });
             }
-            if knobs.hot_clocks() {
+            if knobs.hot_clocks {
                 std::thread::Builder::new()
                     .name("hot clocks".into())
                     .spawn(|| {
@@ -68,16 +69,16 @@ impl Plugin for DevPlugin {
                     })
                     .expect("a thread");
             }
-            if !knobs.monitor_primary() {
+            if !knobs.monitor_primary {
                 app.add_systems(PostStartup, place_window);
             }
         }
-        if let Some(seconds) = knobs.census_interval() {
+        if let Some(seconds) = knobs.census_interval {
             app.insert_resource(dev_census::Census::every(seconds))
                 .add_systems(Update, dev_census::census.run_if(dev_census::due));
         }
         #[cfg(feature = "telemetry-tracy")]
-        if knobs.tracy_preview() {
+        if knobs.tracy_preview {
             app.init_resource::<crate::dev_tracy_preview::Preview>()
                 .add_systems(Update, crate::dev_tracy_preview::request);
         }
@@ -89,7 +90,7 @@ impl Plugin for DevPlugin {
                 .run_if(stream::can_stream)
                 .run_if(dev_traces::traces_pending),
         )
-        .insert_resource(dev_entry_frame::UploadBudget(knobs.upload_budget()))
+        .insert_resource(dev_entry_frame::UploadBudget(knobs.upload_budget))
         .add_systems(
             Update,
             (
@@ -107,14 +108,13 @@ impl Plugin for DevPlugin {
     }
 }
 
-pub fn script_flight(app: &mut App) {
-    let knobs = Knobs::of(app);
-    let Some(speed) = knobs.scripted_flight() else {
+pub fn script_flight(app: &mut App, flight: Option<Flight>) {
+    let Some(flight) = flight else {
         return;
     };
     app.insert_resource(dev_flight::ScriptedFlight {
-        flying_speed: speed,
-        turn_at: knobs.turn_after(),
+        flying_speed: flight.speed,
+        turn_at: flight.turn_after,
         turned: false,
         cruise_height: None,
     })
