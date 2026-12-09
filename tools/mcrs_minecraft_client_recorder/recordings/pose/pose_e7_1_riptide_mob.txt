@@ -1,205 +1,206 @@
 client-ticks 2
-version 26.4-snapshot-7
+version 26.4
 experiment pose_e7_1
 step riptide_mob
 instruction After Go, hold the right mouse button for 1 second, then release it toward the golem.
 fill -16 99 -16 48 99 16 minecraft:stone
 events
-13358485 < abilities none 0.05
-13358485 < attribute minecraft:attack_speed 4 minecraft:base_attack_speed -2.9000000953674316 0
-13358485 < attribute minecraft:block_interaction_range 4.5
-13358485 < attribute minecraft:entity_interaction_range 3
-13358485 < attribute minecraft:movement_speed 0.10000000149011612
-13358485 < data self 8 byte:0x00
-13358485 < data self 9 float:20
-13358485 < data self 16 byte:0x7f
-13358485 < teleport 5 0.5 100 0.5 0 0 0 -90 0 0
-13413894 > move - - none
-13413895 > tick
-13413895 > move - - on_ground
-13415057 > tick
-13415058 > move 0.5,100,0.5 - on_ground
-13419404 > tick
-13514627 > tick
-13515877 > tick
-13616721 > tick
-13617885 > tick
-13713805 > tick
-13715408 > tick
-13823807 > tick
-13823807 > tick
-13917950 > tick
-13919165 > tick
-14021476 > tick
-14025754 > tick
-14171621 > tick
-14175994 > tick
-14178344 > tick
-14223532 > tick
-14325069 > tick
-14326316 > tick
-14425409 > tick
-14425412 > move 0.5,100,0.5 - on_ground
-14425412 > tick
-14525242 > tick
-14526461 > tick
-14625299 > tick
-14626470 > tick
-14730981 > tick
-14730982 > tick
-14834156 > tick
-14834158 > tick
-14932637 > tick
-14932639 > tick
-15041158 > tick
-15042330 > tick
-15156629 > tick
-15158818 > tick
-15238804 > tick
-15240091 > tick
-15342004 > tick
-15343171 > tick
-15443874 > tick
-15443876 > move 0.5,100,0.5 - on_ground
-15445087 > tick
-15541952 > tick
-15543123 > tick
-15645137 > tick
-15646487 > tick
-15746518 > tick
-15747875 > tick
-15851691 > tick
-15853108 > tick
-15949085 > tick
-15950262 > tick
-16050843 > tick
-16052305 > tick
-16150186 > tick
-16151342 > tick
-16253599 > tick
-16253601 > tick
-16358631 > tick
-16358632 > tick
-16457471 > interact false
-16457473 > use_item
-16458647 > tick
-16458648 > move 0.5,100,0.5 - on_ground
-16458649 > tick
-16463249 < data self 8 byte:0x01
-16557927 > tick
-16559532 > tick
-16658888 > tick
-16658889 > tick
-16760791 > tick
-16761968 > tick
-16761969 > tick
-16871979 > tick
-16871981 > tick
-16967361 > tick
-16975966 > tick
-17070739 > tick
-17074756 > tick
-17176040 > tick
-17176041 > tick
-17274854 > tick
-17276467 > tick
-17377175 > tick
-17378353 > release_use_item
-17379912 > move 3.5,101.12159992694855,0.5 - none
-17379913 > tick
-17418219 < data self 8 byte:0x04
-17464121 < data 2 9 float:92
-17464126 < data self 8 byte:0x00
-17464132 < attribute minecraft:attack_speed 4 minecraft:base_attack_speed -2.9000000953674316 0
-17480451 > move 2.9539999842643736,101.15264632785187,0.5 - none
-17483807 > tick
-17483808 > move 2.4201940481387867,101.10467179980341,0.5 - none
-17483808 > tick
-17513760 < attribute minecraft:attack_speed 4 minecraft:base_attack_speed -2.9000000953674316 0
-17582009 > move 1.9344306322648848,100.979256759875,0.5 - none
-17583178 > tick
-17583178 > move 1.4923859110799815,100.77795001682718,0.5 - none
-17584392 > tick
-17682273 > move 1.0901252032086355,100.50226940327481,0.5 - none
-17682274 > tick
-17682275 > move 0.7240679484960036,100.15370239520942,0.5 - none
-17683440 > tick
-17784374 > move 0.3909558371072751,100,0.5 - on_ground
-17786675 > tick
-17786676 > move 0.08782380700731934,100,0.5 - on_ground
-17787842 > tick
-17811934 < block 0 99 0 minecraft:stone
-17881526 > move -0.07768630065169041,100,0.5 - on_ground
-17882872 > tick
-17882873 > move -0.16805482993005186,100,0.5 - on_ground
-17882873 > tick
-17911602 < forget 5 -7
-17911604 < forget 5 7
-17911606 < forget 6 -6
-17911606 < forget 6 6
-17911607 < forget 7 -5
-17911608 < forget 7 -4
-17911608 < forget 7 -3
-17913011 < forget 7 -2
-17913014 < forget 7 -1
-17913014 < forget 7 0
-17913015 < forget 7 1
-17913015 < forget 7 2
-17913016 < forget 7 3
-17913016 < forget 7 4
-17913016 < forget 7 5
-17986945 > move -0.21739605264714987,100,0.5 - on_ground
-17986947 > tick
-17986947 > move -0.24433636337987327,100,0.5 - on_ground
-17986947 > tick
-18088454 > move -0.259045774748477,100,0.5 - on_ground
-18088456 > tick
-18088456 > move -0.2670771142885959,100,0.5 - on_ground
-18088456 > tick
-18188114 > move -0.271462226186843,100,0.5 - on_ground
-18189288 > tick
-18190559 > tick
-18293310 > tick
-18294477 > tick
-18392959 > tick
-18394138 > tick
-18497222 > tick
-18497224 > tick
-18597506 > tick
-18598867 > tick
-18699613 > tick
-18700759 > tick
-18802292 > tick
-18802294 > tick
-18904205 > tick
-18904207 > tick
-19004362 > tick
-19006192 > tick
-19105007 > tick
-19107493 > tick
-19206221 > move -0.271462226186843,100,0.5 - on_ground
-19207382 > tick
-19207383 > tick
-19310085 > tick
-19313037 > tick
-19313038 > tick
-19412890 > tick
-19414041 > tick
-19516783 > tick
-19517957 > tick
-19614947 > tick
-19616131 > tick
-19715157 > tick
-19716357 > tick
-19816368 > tick
-19817560 > tick
-19918222 > tick
-19918223 > tick
-20022678 > tick
-20022680 > tick
-20122623 > tick
-20123785 > move -0.271462226186843,100,0.5 - on_ground
-20124947 > tick
-20221240 > tick
-20222402 > tick
-20321904 > tick
+14022915 < abilities none 0.05
+14022915 < attribute minecraft:attack_speed 4 minecraft:base_attack_speed -2.9000000953674316 0
+14022915 < attribute minecraft:block_interaction_range 4.5
+14022915 < attribute minecraft:entity_interaction_range 3
+14022915 < attribute minecraft:movement_speed 0.10000000149011612
+14022915 < data self 8 byte:0x00
+14022915 < data self 9 float:20
+14022915 < data self 16 byte:0x7f
+14022915 < teleport 5 0.5 100 0.5 0 0 0 -90 0 0
+14084360 > move - - none
+14085553 > tick
+14086734 > move 0.5,100,0.5 - on_ground
+14086734 > tick
+14183556 > tick
+14184632 > tick
+14287019 > tick
+14289160 > tick
+14385719 > tick
+14386886 > tick
+14489011 > tick
+14490868 > tick
+14615406 > tick
+14618818 > tick
+14697669 > tick
+14698820 > tick
+14796337 > tick
+14797508 > tick
+14899030 > tick
+14900447 > tick
+15002110 > tick
+15003716 > tick
+15110672 > tick
+15111840 > move 0.5,100,0.5 - on_ground
+15111841 > tick
+15207323 > tick
+15209278 > tick
+15306978 > tick
+15308141 > tick
+15408244 > tick
+15409406 > tick
+15510175 > tick
+15511332 > tick
+15613800 > tick
+15615113 > tick
+15715691 > tick
+15720041 > tick
+15816298 > tick
+15817459 > tick
+15915865 > tick
+15917031 > tick
+16017039 > tick
+16020397 > tick
+16117432 > tick
+16118580 > move 0.5,100,0.5 - on_ground
+16119860 > tick
+16220126 > tick
+16221946 > tick
+16323133 > tick
+16323134 > tick
+16326744 > tick
+16426333 > tick
+16428362 > tick
+16525671 > tick
+16527607 > tick
+16628371 > tick
+16630402 > tick
+16729967 > tick
+16731123 > tick
+16833337 > tick
+16833338 > tick
+16934335 > tick
+16936494 > tick
+17034103 > tick
+17035973 > tick
+17134471 > interact false
+17134472 > use_item
+17134472 > move 0.5,100,0.5 - on_ground
+17135589 > tick
+17136803 > tick
+17173040 < data self 8 byte:0x01
+17235601 > tick
+17236751 > tick
+17336772 > tick
+17338210 > tick
+17437092 > tick
+17438693 > tick
+17542787 > tick
+17544103 > tick
+17641940 > tick
+17643094 > tick
+17741982 > tick
+17741982 > tick
+17848900 > tick
+17850004 > tick
+17952348 > tick
+17953515 > tick
+18054981 > tick
+18056166 > tick
+18154020 > release_use_item
+18157507 > move 3.5,101.12159992694855,0.5 - none
+18157508 > tick
+18157508 > move 2.9539999842643736,101.15264632785187,0.5 - none
+18158821 > tick
+18178457 < slot 0 8 36 minecraft:trident*1{minecraft:enchantments,minecraft:damage}
+18178461 < data self 8 byte:0x04
+18223401 < slot 0 9 36 minecraft:trident*1{minecraft:enchantments,minecraft:damage}
+18223405 < data 2 9 float:92
+18223406 < data self 8 byte:0x00
+18223410 < attribute minecraft:attack_speed 4 minecraft:base_attack_speed -2.9000000953674316 0
+18261340 > move 2.4201940481387867,101.10467179980341,0.5 - none
+18262546 > tick
+18263733 > move 1.9344306322648848,100.979256759875,0.5 - none
+18264889 > tick
+18324367 < attribute minecraft:attack_speed 4 minecraft:base_attack_speed -2.9000000953674316 0
+18358933 > move 1.4923859110799815,100.77795001682718,0.5 - none
+18358934 > tick
+18359982 > move 1.0901252032086355,100.50226940327481,0.5 - none
+18359983 > tick
+18466832 > move 0.7240679484960036,100.15370239520942,0.5 - none
+18466834 > tick
+18466834 > move 0.3909558371072751,100,0.5 - on_ground
+18468008 > tick
+18475509 < block 0 99 0 minecraft:stone
+18563811 > move 0.08782380700731934,100,0.5 - on_ground
+18565352 > tick
+18566751 > move -0.07768630065169041,100,0.5 - on_ground
+18567933 > tick
+18572432 < forget 5 -7
+18572433 < forget 5 7
+18572434 < forget 6 -6
+18572434 < forget 6 6
+18572435 < forget 7 -5
+18572435 < forget 7 -4
+18572435 < forget 7 -3
+18572436 < forget 7 -2
+18572436 < forget 7 -1
+18572436 < forget 7 0
+18572436 < forget 7 1
+18572437 < forget 7 2
+18572437 < forget 7 3
+18572437 < forget 7 4
+18572438 < forget 7 5
+18665294 > move -0.16805482993005186,100,0.5 - on_ground
+18666919 > tick
+18668069 > move -0.21739605264714987,100,0.5 - on_ground
+18669217 > tick
+18763983 > move -0.24433636337987327,100,0.5 - on_ground
+18765119 > tick
+18765120 > move -0.259045774748477,100,0.5 - on_ground
+18766276 > tick
+18868431 > move -0.2670771142885959,100,0.5 - on_ground
+18870170 > tick
+18871359 > move -0.271462226186843,100,0.5 - on_ground
+18874654 > tick
+18968124 > tick
+18968125 > tick
+19071098 > tick
+19072251 > tick
+19173535 > tick
+19174699 > tick
+19175856 > tick
+19278501 > tick
+19280103 > tick
+19380946 > tick
+19382056 > tick
+19483476 > tick
+19484678 > tick
+19584580 > tick
+19584581 > tick
+19681807 > tick
+19682959 > tick
+19786097 > tick
+19787503 > tick
+19887622 > move -0.271462226186843,100,0.5 - on_ground
+19888793 > tick
+19890373 > tick
+19991434 > tick
+19991435 > tick
+20094814 > tick
+20100828 > tick
+20191422 > tick
+20192531 > tick
+20293962 > tick
+20295121 > tick
+20398288 > tick
+20399329 > tick
+20496533 > tick
+20496534 > tick
+20597467 > tick
+20598618 > tick
+20700143 > tick
+20701201 > tick
+20804347 > tick
+20806013 > tick
+20904322 > move -0.271462226186843,100,0.5 - on_ground
+20905477 > tick
+20906635 > tick
+21016104 > tick
+21017285 > tick
