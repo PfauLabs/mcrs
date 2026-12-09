@@ -42,7 +42,7 @@ use crate::staging::{
     ColumnDelta, FilledSnapshot, RegionSnapshots, TerrainHeightmaps, cell_index, rank,
     region_column, region_slot,
 };
-use crate::structures::index::{BiomeLookup, StructureIndex};
+use crate::structures::index::{BiomeLookup, IndexInputs, StructureIndex};
 use crate::structures::place::{column_clip, place_structures};
 use crate::task::ColumnSource;
 use crate::{
@@ -157,7 +157,7 @@ impl FillContext {
                 }
             }
         });
-        let structures = structures.map(|tables| {
+        let structures = structures.and_then(|tables| {
             let biome_lookup = structure_biomes(multi_noise.as_ref(), biome.as_deref(), fill_ids);
             let (min_y, height) = match y_sections.first() {
                 Some(&first) => (
@@ -166,19 +166,19 @@ impl FillContext {
                 ),
                 None => (router.noise.min_y, router.noise.height.get() as i32),
             };
-            Arc::new(StructureIndex::new(
+            structure_index(IndexInputs {
                 tables,
-                router.world_seed as i64,
-                Arc::clone(&terrain),
-                biome_lookup,
-                Some(predicates.clone()),
-                world.clone().unwrap_or_default(),
-                features
+                seed: router.world_seed as i64,
+                terrain: Arc::clone(&terrain),
+                biomes: biome_lookup,
+                predicates: predicates.clone(),
+                world: world.clone().unwrap_or_default(),
+                climate: features
                     .as_ref()
                     .map_or_else(|| Arc::from([]), |program| Arc::clone(&program.climate)),
-                min_y,
-                height,
-            ))
+                accessor_min_y: min_y,
+                accessor_height: height,
+            })
         });
         let generator = match &biome {
             Some(source) if matches!(source.as_ref(), BiomeSource::Beta { .. }) => {
@@ -1115,6 +1115,16 @@ pub fn dimension_y_sections(router: &NoiseRouter, min_y: i32, section_count: u32
     let top = (config_bottom + section_count as i32)
         .max(noise_bottom + (router.noise.height.get() as i32 >> SectionPos::BITS));
     (bottom..top).collect()
+}
+
+fn structure_index(inputs: IndexInputs) -> Option<Arc<StructureIndex>> {
+    match StructureIndex::new(inputs) {
+        Ok(index) => Some(Arc::new(index)),
+        Err(error) => {
+            error!(%error, "the dimension has no structure index");
+            None
+        }
+    }
 }
 
 fn structure_biomes(

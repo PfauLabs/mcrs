@@ -42,8 +42,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
             let surface = base_height(
                 &terrain,
                 &mut probe,
-                &predicates,
-                HeightmapKinds::SURFACE,
+                |state| predicates.get(state).contains(HeightmapKinds::SURFACE),
                 x,
                 z,
                 MIN_Y,
@@ -52,8 +51,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
             let solid = base_height(
                 &terrain,
                 &mut probe,
-                &predicates,
-                HeightmapKinds::SOLID,
+                |state| predicates.get(state).contains(HeightmapKinds::SOLID),
                 x,
                 z,
                 MIN_Y,
@@ -83,8 +81,7 @@ fn base_height_matches_a_descent_of_the_raw_fill() {
     let above_the_noise = base_height(
         &terrain,
         &mut probe,
-        &predicates,
-        HeightmapKinds::SURFACE,
+        |state| predicates.get(state).contains(HeightmapKinds::SURFACE),
         0,
         0,
         400,

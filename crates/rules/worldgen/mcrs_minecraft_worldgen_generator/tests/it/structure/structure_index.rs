@@ -11,7 +11,7 @@ use super::structures::preset;
 use mcrs_minecraft_heightmap::heightmap_predicates;
 use mcrs_minecraft_worldgen_generator::multi_noise_biomes::MultiNoiseBiomeTable;
 use mcrs_minecraft_worldgen_generator::structures::index::{
-    BiomeLookup, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
+    BiomeLookup, IndexInputs, MAX_STRUCTURE_DISTANCE, StartTile, StructureIndex,
 };
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::ladder::structure_dimension;
@@ -38,17 +38,18 @@ fn overworld() -> StructureIndex {
         live: live_sets(frozen, &mask),
     };
     let biomes = MultiNoiseBiomeTable::of_preset(Preset::Overworld, corpus_biomes()).unwrap();
-    StructureIndex::new(
-        Arc::new(tables),
-        SEED as i64,
-        Arc::new(build_settings_router("overworld", SEED)),
-        BiomeLookup::MultiNoise(Arc::new(biomes)),
-        Some(heightmap_predicates(blocks(), block_tags())),
-        Arc::default(),
-        Arc::clone(corpus_climate()),
-        -64,
-        384,
-    )
+    StructureIndex::new(IndexInputs {
+        tables: Arc::new(tables),
+        seed: SEED as i64,
+        terrain: Arc::new(build_settings_router("overworld", SEED)),
+        biomes: BiomeLookup::MultiNoise(Arc::new(biomes)),
+        predicates: heightmap_predicates(blocks(), block_tags()),
+        world: Arc::default(),
+        climate: Arc::clone(corpus_climate()),
+        accessor_min_y: -64,
+        accessor_height: 384,
+    })
+    .expect("the corpus places no set at the origin")
 }
 
 fn plains_villages() -> StructureIndex {
@@ -67,17 +68,18 @@ fn plains_villages() -> StructureIndex {
             .filter(|(set, _)| *set == villages)
             .collect(),
     };
-    StructureIndex::new(
-        Arc::new(tables),
-        SEED as i64,
-        Arc::new(build_settings_router("overworld", SEED)),
-        BiomeLookup::Fixed(plains.number()),
-        Some(heightmap_predicates(blocks(), block_tags())),
-        Arc::default(),
-        Arc::clone(corpus_climate()),
-        -64,
-        384,
-    )
+    StructureIndex::new(IndexInputs {
+        tables: Arc::new(tables),
+        seed: SEED as i64,
+        terrain: Arc::new(build_settings_router("overworld", SEED)),
+        biomes: BiomeLookup::Fixed(plains.number()),
+        predicates: heightmap_predicates(blocks(), block_tags()),
+        world: Arc::default(),
+        climate: Arc::clone(corpus_climate()),
+        accessor_min_y: -64,
+        accessor_height: 384,
+    })
+    .expect("the corpus places no set at the origin")
 }
 
 fn set(id: &str) -> SetId {

@@ -33,6 +33,7 @@ use crate::plan_error::PlanError;
 use crate::resolver::world_states;
 use crate::routers::{build_router, refuse_misplaced_beardifier};
 use crate::stages::{FillContext, GeneratorSetup, dimension_y_sections, flat_y_sections};
+use crate::structures::index::origin_needs_spawn;
 use crate::structures::live_sets;
 use crate::world_tables::{FeatureSources, WorldIds, WorldTables};
 
@@ -237,6 +238,14 @@ fn noise_parts(
         &inputs.blocks.0,
     )
     .map_err(PlanError::RouterCompile)?;
+    if let Some(structures) = &structures {
+        origin_needs_spawn(structures, &terrain.router).map_err(|error| {
+            PlanError::OriginNeedsSpawn {
+                dimension: dimension.clone(),
+                set: error.set,
+            }
+        })?;
+    }
     #[cfg(feature = "jit")]
     let terrain = {
         let mut terrain = terrain;

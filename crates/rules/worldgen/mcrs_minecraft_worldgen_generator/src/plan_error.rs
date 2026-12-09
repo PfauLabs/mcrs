@@ -43,6 +43,13 @@ pub enum PlanError {
         settings: ResourceLocationBuf,
         structure: ResourceLocationBuf,
     },
+    #[error(
+        "{dimension}: {set} places at the spawn chunk with dimension_origin when the noise settings name a spawn_target, and there is no spawn finder yet"
+    )]
+    OriginNeedsSpawn {
+        dimension: ResourceLocationBuf,
+        set: ResourceLocationBuf,
+    },
 }
 
 impl PlanError {
@@ -54,7 +61,8 @@ impl PlanError {
             | PlanError::FeatureProgram(_)
             | PlanError::BetaCaveOutsideBetaSource { .. }
             | PlanError::BeardifierMisplaced { .. }
-            | PlanError::BeardifierMissing { .. } => true,
+            | PlanError::BeardifierMissing { .. }
+            | PlanError::OriginNeedsSpawn { .. } => true,
             PlanError::NoColumnGenerator
             | PlanError::NoNoiseSettingsRegistry
             | PlanError::UnknownNoiseSettings { .. }

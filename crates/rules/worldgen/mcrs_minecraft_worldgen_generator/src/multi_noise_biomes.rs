@@ -74,9 +74,13 @@ impl MultiNoiseBiomeTable {
                 }
             }
         });
-        table
-            .map(|table| MultiNoiseBiomeTable { table })
-            .ok_or_else(|| failure.expect("a table is refused for a reason"))
+        match (table, failure) {
+            (Some(table), _) => Ok(MultiNoiseBiomeTable { table }),
+            (None, Some(error)) => Err(error),
+            (None, None) => Err(BiomeTableError::NoTable(String::from(
+                "the parameter list of the preset maps to no table",
+            ))),
+        }
     }
 
     pub(crate) fn from_entries(

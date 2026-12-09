@@ -36,7 +36,7 @@ use crate::{HeightProbe, base_column, base_height, first_free_kind, heightmap_ki
 use mcrs_minecraft_biome::DecorationStep;
 use mcrs_minecraft_heightmap::HeightmapPredicates;
 use mcrs_minecraft_worldgen_structure::frozen::{
-    DimensionStructureTables, FrozenStructure, FrozenStructures, SetId, StructureId,
+    DimensionStructureTables, FrozenSet, FrozenStructure, FrozenStructures, SetId, StructureId,
 };
 use mcrs_minecraft_worldgen_structure::locate::{LocatePlacement, MAX_SEARCH_RADIUS, locate};
 use mcrs_minecraft_worldgen_structure::piece::{Junction, Piece, Start};
@@ -126,90 +126,92 @@ fn junction_point(junction: &Junction) -> JunctionPoint {
 
 type RingSets = Vec<(SetId, Vec<ColumnPos>)>;
 
+pub struct IndexInputs {
+    pub tables: Arc<DimensionStructureTables>,
+    pub seed: i64,
+    pub terrain: Arc<NoiseTerrain>,
+    pub biomes: BiomeLookup,
+    pub predicates: HeightmapPredicates,
+    pub world: Arc<WorldStates>,
+    pub climate: Arc<[BiomeClimate]>,
+    pub accessor_min_y: i32,
+    pub accessor_height: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "{set}: dimension_origin places at the spawn chunk when the noise settings name a spawn_target, and there is no spawn finder yet"
+)]
+pub struct OriginNeedsSpawn {
+    pub set: ResourceLocationBuf,
+}
+
+pub fn origin_needs_spawn(
+    tables: &DimensionStructureTables,
+    router: &NoiseRouter,
+) -> Result<(), OriginNeedsSpawn> {
+    if !router.has_spawn_target {
+        return Ok(());
+    }
+    let origin = tables
+        .live
+        .iter()
+        .filter_map(|(set, _)| frozen_set(&tables.frozen, *set))
+        .find(|set| matches!(set.placement, StructurePlacement::DimensionOrigin {}));
+    match origin {
+        Some(set) => Err(OriginNeedsSpawn {
+            set: set.id.clone(),
+        }),
+        None => Ok(()),
+    }
+}
+
+fn frozen_set(frozen: &FrozenStructures, set: SetId) -> Option<&FrozenSet> {
+    frozen.sets.get(usize::from(set.0))
+}
+
 pub struct StructureIndex {
-    tables: Arc<DimensionStructureTables>,
-    seed: i64,
-    terrain: Arc<NoiseTerrain>,
-    biomes: BiomeLookup,
-    predicates: Option<HeightmapPredicates>,
-    world: Arc<WorldStates>,
-    climate: Arc<[BiomeClimate]>,
-    accessor_min_y: i32,
-    accessor_height: i32,
+    inputs: IndexInputs,
     rings: RingSets,
 }
 
 impl StructureIndex {
-    #[cfg_attr(
-        mcrs_lint,
-        expect(
-            mcrs::too_many_arguments,
-            reason = "independent inputs of one dimension's structure index"
-        )
-    )]
-    pub fn new(
-        tables: Arc<DimensionStructureTables>,
-        seed: i64,
-        terrain: Arc<NoiseTerrain>,
-        biomes: BiomeLookup,
-        predicates: Option<HeightmapPredicates>,
-        world: Arc<WorldStates>,
-        climate: Arc<[BiomeClimate]>,
-        accessor_min_y: i32,
-        accessor_height: i32,
-    ) -> Self {
-        let placement = |set: &SetId| &tables.frozen.sets[usize::from(set.0)].placement;
-        if terrain.router.has_spawn_target
-            && let Some((set, _)) = tables
-                .live
-                .iter()
-                .find(|(set, _)| matches!(placement(set), StructurePlacement::DimensionOrigin {}))
-        {
-            panic!(
-                "{}: dimension_origin places at the spawn chunk when the noise settings name a spawn_target, and there is no spawn finder yet",
-                tables.frozen.sets[usize::from(set.0)].id
-            );
-        }
-        let rings = ring_sets(&tables, seed, &terrain.router, &biomes);
-        StructureIndex {
-            tables,
-            seed,
-            terrain,
-            biomes,
-            predicates,
-            world,
-            climate,
-            accessor_min_y,
-            accessor_height,
-            rings,
-        }
+    pub fn new(inputs: IndexInputs) -> Result<StructureIndex, OriginNeedsSpawn> {
+        origin_needs_spawn(&inputs.tables, &inputs.terrain.router)?;
+        let rings = ring_sets(
+            &inputs.tables,
+            inputs.seed,
+            &inputs.terrain.router,
+            &inputs.biomes,
+        );
+        Ok(StructureIndex { inputs, rings })
     }
 
     #[must_use]
     pub fn has_live_sets(&self) -> bool {
-        !self.tables.live.is_empty()
+        !self.inputs.tables.live.is_empty()
     }
 
     #[must_use]
     pub fn structure(&self, id: StructureId) -> Option<&FrozenStructure> {
-        self.tables.frozen.structure(id)
+        self.inputs.tables.frozen.structure(id)
     }
 
     #[must_use]
     pub fn structure_named(&self, name: &ResourceLocationBuf) -> Option<StructureId> {
-        self.tables.frozen.structure_ids.get(name).copied()
+        self.inputs.tables.frozen.structure_ids.get(name).copied()
     }
 
     #[must_use]
     pub fn piece_context(&self, structure: StructureId) -> PieceContext<'_> {
         PieceContext {
-            frozen: &self.tables.frozen,
+            frozen: &self.inputs.tables.frozen,
             structure,
         }
     }
 
     pub(super) fn frozen(&self) -> &FrozenStructures {
-        &self.tables.frozen
+        &self.inputs.tables.frozen
     }
 
     pub fn rings(&self, set: SetId) -> Option<&[ColumnPos]> {
@@ -220,18 +222,19 @@ impl StructureIndex {
     }
 
     pub fn gate(&self, set: SetId, pos: ColumnPos) -> bool {
-        let frozen_set = &self.tables.frozen.sets[usize::from(set.0)];
+        let Some(frozen_set) = frozen_set(&self.inputs.tables.frozen, set) else {
+            return false;
+        };
         let excluding = frozen_set.exclusion.map(|(other, _)| other);
         let excluded = |test| excluding.is_some_and(|other| self.gate(other, test));
         match &frozen_set.placement {
             StructurePlacement::RandomSpread { .. } => SpreadPlacement::of(&frozen_set.placement)
-                .expect("a random_spread placement")
-                .is_structure_chunk(self.seed, pos, excluded),
+                .is_some_and(|spread| spread.is_structure_chunk(self.inputs.seed, pos, excluded)),
             StructurePlacement::ConcentricRings { spreading, .. } => {
                 self.rings(set)
                     .is_some_and(|positions| positions.contains(&pos))
                     && frequency_gate(
-                        self.seed,
+                        self.inputs.seed,
                         spreading.salt.0,
                         spreading.frequency.0 as f32,
                         spreading.frequency_reduction_method,
@@ -262,17 +265,17 @@ impl StructureIndex {
         view: &'a mut View<'v>,
         chunk: ColumnPos,
         structure: StructureId,
-    ) -> Context<'a, View<'v>> {
-        Context {
-            frozen: &self.tables.frozen,
-            structure: &self.tables.frozen.structures[usize::from(structure.0)],
+    ) -> Option<Context<'a, View<'v>>> {
+        Some(Context {
+            frozen: &self.inputs.tables.frozen,
+            structure: self.inputs.tables.frozen.structure(structure)?,
             chunk,
-            seed: self.seed,
+            seed: self.inputs.seed,
             height: self.height_context(),
-            accessor_min_y: self.accessor_min_y,
-            accessor_height: self.accessor_height,
+            accessor_min_y: self.inputs.accessor_min_y,
+            accessor_height: self.inputs.accessor_height,
             world: view,
-        }
+        })
     }
 
     pub fn site(&self, chunk: ColumnPos, structure: StructureId) -> Option<Site> {
@@ -285,7 +288,7 @@ impl StructureIndex {
         chunk: ColumnPos,
         structure: StructureId,
     ) -> Option<Site> {
-        site(&mut self.context(view, chunk, structure))
+        site(&mut self.context(view, chunk, structure)?)
     }
 
     pub fn start_of(&self, chunk: ColumnPos, structure: StructureId) -> Option<Start> {
@@ -293,17 +296,20 @@ impl StructureIndex {
         let site = self
             .site_in(&mut view, chunk, structure)
             .filter(|site| site.biome_ok)?;
-        let pieces = layout(&mut self.context(&mut view, chunk, structure), site);
-        Start::new(&self.tables.frozen, structure, pieces)
+        let pieces = layout(&mut self.context(&mut view, chunk, structure)?, site);
+        Start::new(&self.inputs.tables.frozen, structure, pieces)
     }
 
     fn gated_chunks(&self, min: ColumnPos, max: ColumnPos) -> Vec<GatedChunk> {
-        let frozen = &self.tables.frozen;
+        let frozen = &self.inputs.tables.frozen;
         let mut gated = Vec::new();
         let mut candidates = Vec::new();
-        for (order, (set, _)) in self.tables.live.iter().enumerate() {
+        for (order, (set, _)) in self.inputs.tables.live.iter().enumerate() {
             candidates.clear();
-            let placement = &frozen.sets[usize::from(set.0)].placement;
+            let Some(frozen_set) = frozen_set(frozen, *set) else {
+                continue;
+            };
+            let placement = &frozen_set.placement;
             match placement {
                 StructurePlacement::RandomSpread { .. } => match SpreadPlacement::of(placement) {
                     Some(spread) if spread.spacing > 0 => {
@@ -314,7 +320,7 @@ impl StructureIndex {
                                 min.z.div_euclid(spread.spacing)..=max.z.div_euclid(spread.spacing)
                             {
                                 candidates.push(spread.potential_chunk(
-                                    self.seed,
+                                    self.inputs.seed,
                                     ColumnPos::new(
                                         grid_x * spread.spacing,
                                         grid_z * spread.spacing,
@@ -358,18 +364,20 @@ impl StructureIndex {
     }
 
     fn start_in(&self, view: &mut View<'_>, set: SetId, chunk: ColumnPos) -> Option<Start> {
-        let frozen = &self.tables.frozen;
+        let frozen = &self.inputs.tables.frozen;
         let (structure, site) = self.selected_site(view, set, chunk)?;
-        let pieces = layout(&mut self.context(view, chunk, structure), site);
+        let pieces = layout(&mut self.context(view, chunk, structure)?, site);
         Start::new(frozen, structure, pieces)
     }
 
     pub fn places_in(&self, steps: &Range<usize>) -> bool {
-        let frozen = &self.tables.frozen;
-        self.tables.live.iter().any(|(_, structures)| {
-            structures
-                .iter()
-                .any(|id| steps.contains(&(frozen.structures[id.0 as usize].step as usize)))
+        let frozen = &self.inputs.tables.frozen;
+        self.inputs.tables.live.iter().any(|(_, structures)| {
+            structures.iter().any(|id| {
+                frozen
+                    .structure(*id)
+                    .is_some_and(|structure| steps.contains(&(structure.step as usize)))
+            })
         })
     }
 
@@ -377,7 +385,7 @@ impl StructureIndex {
         let mut view = self.view(AquiferMemory::default());
         let mut starts = Vec::new();
         for chunk in tile.chunks() {
-            for (set, _) in &self.tables.live {
+            for (set, _) in &self.inputs.tables.live {
                 if self.gate(*set, chunk)
                     && let Some(start) = self.start_in(&mut view, *set, chunk)
                 {
@@ -402,7 +410,7 @@ impl StructureIndex {
         tile: impl FnMut(StartTile) -> &'a [(ColumnPos, Start)],
         keep: impl Fn(&Start) -> bool,
     ) -> Vec<(ColumnPos, Start)> {
-        if self.tables.live.is_empty() {
+        if self.inputs.tables.live.is_empty() {
             return Vec::new();
         }
         let footprint = footprint(column);
@@ -465,9 +473,18 @@ impl StructureIndex {
         columns.iter().map(reaching).collect()
     }
 
-    fn step_key(&self, chunk: ColumnPos, start: &Start) -> (DecorationStep, u32, i32, i32) {
-        let structure = &self.tables.frozen.structures[usize::from(start.structure.0)];
-        (structure.step, structure.step_index, chunk.x, chunk.z)
+    fn step_key(
+        &self,
+        chunk: ColumnPos,
+        start: &Start,
+    ) -> (Option<(DecorationStep, u32)>, i32, i32) {
+        let step = self
+            .inputs
+            .tables
+            .frozen
+            .structure(start.structure)
+            .map(|structure| (structure.step, structure.step_index));
+        (step, chunk.x, chunk.z)
     }
 
     fn in_step_order(&self, starts: &mut [(ColumnPos, Start)]) {
@@ -476,7 +493,8 @@ impl StructureIndex {
 
     #[must_use]
     pub fn placed_in(&self, start: &Start, steps: &Range<usize>) -> bool {
-        self.tables
+        self.inputs
+            .tables
             .frozen
             .structure(start.structure)
             .is_some_and(|structure| steps.contains(&(structure.step as usize)))
@@ -484,7 +502,8 @@ impl StructureIndex {
 
     #[must_use]
     pub fn adapts_terrain(&self, start: &Start) -> bool {
-        self.tables
+        self.inputs
+            .tables
             .frozen
             .structure(start.structure)
             .is_some_and(|structure| structure.adaptation != TerrainAdaptation::None)
@@ -495,9 +514,12 @@ impl StructureIndex {
         column: ColumnPos,
         starts: impl IntoIterator<Item = &'a Start>,
     ) -> Option<Beard> {
-        let frozen = &self.tables.frozen;
-        let pieces = starts.into_iter().flat_map(|start| {
-            let adaptation = frozen.structures[usize::from(start.structure.0)].adaptation;
+        let frozen = &self.inputs.tables.frozen;
+        let adapted = starts.into_iter().filter_map(|start| {
+            let adaptation = frozen.structure(start.structure)?.adaptation;
+            Some((adaptation, start))
+        });
+        let pieces = adapted.flat_map(|(adaptation, start)| {
             start.pieces.iter().map(move |piece| {
                 let beard_piece = match piece {
                     Piece::Jigsaw(piece) => BeardPiece {
@@ -535,11 +557,11 @@ impl StructureIndex {
     }
 
     fn height_context(&self) -> HeightContext {
-        let noise = extent(&self.terrain.router);
-        let min_y = noise.min_y.max(self.accessor_min_y);
+        let noise = extent(&self.inputs.terrain.router);
+        let min_y = noise.min_y.max(self.inputs.accessor_min_y);
         HeightContext {
             min_y,
-            depth: noise.depth.min(self.accessor_height),
+            depth: noise.depth.min(self.inputs.accessor_height),
             sea_level: noise.sea_level,
         }
     }
@@ -555,12 +577,12 @@ impl StructureIndex {
         set: SetId,
         chunk: ColumnPos,
     ) -> Option<(StructureId, Site)> {
-        let frozen = &self.tables.frozen;
+        let frozen = &self.inputs.tables.frozen;
         let mut accepted = None;
         let structure = select_with_removal(
-            self.seed,
+            self.inputs.seed,
             chunk,
-            &frozen.sets[usize::from(set.0)].entries,
+            &frozen_set(frozen, set)?.entries,
             |structure| {
                 accepted = self
                     .site_in(view, chunk, structure)
@@ -579,7 +601,7 @@ impl StructureIndex {
     pub fn locate(&self, origin: IVec3, wanted: &[StructureId]) -> Option<(IVec3, StructureId)> {
         let mut placements: Vec<LocatePlacement<'_>> = Vec::new();
         for &structure in wanted {
-            for (set, structures) in &self.tables.live {
+            for (set, structures) in &self.inputs.tables.live {
                 if !structures.contains(&structure) {
                     continue;
                 }
@@ -589,17 +611,19 @@ impl StructureIndex {
                             entry.structures.push(structure);
                         }
                     }
-                    None => placements.push(LocatePlacement {
-                        set: *set,
-                        placement: &self.tables.frozen.sets[usize::from(set.0)].placement,
-                        structures: vec![structure],
-                    }),
+                    None => placements.extend(frozen_set(&self.inputs.tables.frozen, *set).map(
+                        |frozen_set| LocatePlacement {
+                            set: *set,
+                            placement: &frozen_set.placement,
+                            structures: vec![structure],
+                        },
+                    )),
                 }
             }
         }
         let mut view = self.view(AquiferMemory::default());
         locate(
-            self.seed,
+            self.inputs.seed,
             origin,
             MAX_SEARCH_RADIUS,
             &placements,
@@ -625,7 +649,7 @@ fn ring_sets(
         .live
         .iter()
         .filter_map(|(set, _)| {
-            let frozen_set = &frozen.sets[usize::from(set.0)];
+            let frozen_set = frozen_set(frozen, *set)?;
             let StructurePlacement::ConcentricRings {
                 distance,
                 spread,
@@ -635,10 +659,7 @@ fn ring_sets(
             else {
                 return None;
             };
-            let preferred = frozen_set
-                .preferred_biomes
-                .as_ref()
-                .expect("the freeze masks the preferred biomes of every ring set");
+            let preferred = frozen_set.preferred_biomes.as_ref()?;
             let find =
                 |ws: &mut Workspace, initial: ColumnPos, fork: &mut LegacyRandom| match biomes {
                     BiomeLookup::MultiNoise(table) => {
@@ -691,21 +712,39 @@ fn plane_admits(
     let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
     router.fill_climate(ws, &volume, &mut values);
     let mut cursor = table.cursor();
-    (0..cells)
-        .map(|at| {
-            let target = TargetPoint::new(
-                values[at],
-                values[cells + at],
-                values[2 * cells + at],
-                values[3 * cells + at],
-                values[4 * cells + at],
-                values[5 * cells + at],
-            );
+    target_points(&values, cells)
+        .map(|target| {
             cursor
                 .find_planar_value(target)
                 .is_some_and(|&biome| preferred.contains(usize::from(biome)))
         })
         .collect()
+}
+
+fn target_points(values: &[f32], cells: usize) -> impl Iterator<Item = TargetPoint> + '_ {
+    let mut rows = values.chunks_exact(cells.max(1));
+    let mut row = || rows.next().unwrap_or_default();
+    let (temperature, humidity, continentalness, erosion, depth, weirdness) =
+        (row(), row(), row(), row(), row(), row());
+    temperature
+        .iter()
+        .zip(humidity)
+        .zip(continentalness)
+        .zip(erosion)
+        .zip(depth)
+        .zip(weirdness)
+        .map(
+            |(((((temperature, humidity), continentalness), erosion), depth), weirdness)| {
+                TargetPoint::new(
+                    *temperature,
+                    *humidity,
+                    *continentalness,
+                    *erosion,
+                    *depth,
+                    *weirdness,
+                )
+            },
+        )
 }
 
 struct View<'a> {
@@ -716,10 +755,10 @@ struct View<'a> {
 
 impl SiteWorld for View<'_> {
     fn biome_at(&mut self, block: IVec3) -> Option<u16> {
-        match &self.index.biomes {
+        match &self.index.inputs.biomes {
             BiomeLookup::MultiNoise(table) => {
                 let target = climate_target_at(
-                    &self.index.terrain.router,
+                    &self.index.inputs.terrain.router,
                     &mut self.probe.ws,
                     block.x >> 2,
                     block.y >> 2,
@@ -728,9 +767,11 @@ impl SiteWorld for View<'_> {
                 table.biome_at(target).map(u16::from)
             }
             BiomeLookup::Fixed(biome) => Some(*biome),
-            BiomeLookup::TheEnd(end) => {
-                Some(end.at(&self.index.terrain.router, &mut self.probe.ws, block >> 2))
-            }
+            BiomeLookup::TheEnd(end) => Some(end.at(
+                &self.index.inputs.terrain.router,
+                &mut self.probe.ws,
+                block >> 2,
+            )),
             BiomeLookup::None => None,
         }
     }
@@ -745,15 +786,17 @@ impl SiteWorld for View<'_> {
     ) -> bool {
         let min_quart_y = min_block_y >> 2;
         let max_quart_y = max_block_y >> 2;
-        let table = match &self.index.biomes {
+        let table = match &self.index.inputs.biomes {
             BiomeLookup::MultiNoise(table) => table,
             BiomeLookup::Fixed(biome) => return biomes.contains(usize::from(*biome)),
             BiomeLookup::TheEnd(end) => {
                 return (min_quart_y..=max_quart_y).any(|quart_y| {
                     let quart = IVec3::new(x >> 2, quart_y, z >> 2);
-                    biomes.contains(
-                        end.at(&self.index.terrain.router, &mut self.probe.ws, quart) as usize,
-                    )
+                    biomes.contains(end.at(
+                        &self.index.inputs.terrain.router,
+                        &mut self.probe.ws,
+                        quart,
+                    ) as usize)
                 });
             }
             BiomeLookup::None => return false,
@@ -766,18 +809,11 @@ impl SiteWorld for View<'_> {
         );
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
+            .inputs
             .terrain
             .router
             .fill_climate(&mut self.probe.ws, &volume, &mut values);
-        (0..cells).any(|at| {
-            let target = TargetPoint::new(
-                values[at],
-                values[cells + at],
-                values[2 * cells + at],
-                values[3 * cells + at],
-                values[4 * cells + at],
-                values[5 * cells + at],
-            );
+        target_points(&values, cells).any(|target| {
             table
                 .biome_at(target)
                 .is_some_and(|biome| biomes.contains(usize::from(biome)))
@@ -787,7 +823,7 @@ impl SiteWorld for View<'_> {
     fn all_biomes_within(&mut self, centre: IVec3, radius: i32, biomes: &BiomeMask) -> bool {
         let lo: IVec3 = (centre - IVec3::splat(radius)) >> 2;
         let hi: IVec3 = (centre + IVec3::splat(radius)) >> 2;
-        let table = match &self.index.biomes {
+        let table = match &self.index.inputs.biomes {
             BiomeLookup::MultiNoise(table) => table,
             BiomeLookup::Fixed(biome) => return biomes.contains(usize::from(*biome)),
             BiomeLookup::TheEnd(end) => {
@@ -796,7 +832,7 @@ impl SiteWorld for View<'_> {
                         (lo.z..=hi.z).all(|z| {
                             let quart = IVec3::new(x, y, z);
                             biomes.contains(end.at(
-                                &self.index.terrain.router,
+                                &self.index.inputs.terrain.router,
                                 &mut self.probe.ws,
                                 quart,
                             ) as usize)
@@ -811,18 +847,11 @@ impl SiteWorld for View<'_> {
         let volume = SampleGrid::new(size, lo * 4, IVec3::splat(4));
         let mut values = vec![0.0f32; CLIMATE_ROOTS.len() * cells];
         self.index
+            .inputs
             .terrain
             .router
             .fill_climate(&mut self.probe.ws, &volume, &mut values);
-        (0..cells).all(|at| {
-            let target = TargetPoint::new(
-                values[at],
-                values[cells + at],
-                values[2 * cells + at],
-                values[3 * cells + at],
-                values[4 * cells + at],
-                values[5 * cells + at],
-            );
+        target_points(&values, cells).all(|target| {
             table
                 .biome_at(target)
                 .is_some_and(|biome| biomes.contains(usize::from(biome)))
@@ -830,66 +859,66 @@ impl SiteWorld for View<'_> {
     }
 
     fn free_height(&mut self, x: i32, z: i32, heightmap: HeightmapName) -> i32 {
-        let predicates = self
-            .index
-            .predicates
-            .as_ref()
-            .expect("a structure projected to a heightmap needs the heightmap predicates");
+        let predicates = &self.index.inputs.predicates;
+        let kind = first_free_kind(heightmap);
         base_height(
-            &self.index.terrain,
+            &self.index.inputs.terrain,
             &mut self.probe,
-            predicates,
-            first_free_kind(heightmap),
+            |state| predicates.get(state).contains(kind),
             x,
             z,
-            self.index.accessor_min_y,
-            self.index.accessor_height,
+            self.index.inputs.accessor_min_y,
+            self.index.inputs.accessor_height,
         )
     }
 
     fn base_column(&mut self, x: i32, z: i32) -> BaseColumn<'_> {
         let index = self.index;
-        let min_y = index.terrain.router.noise.min_y.max(index.accessor_min_y);
+        let min_y = index
+            .inputs
+            .terrain
+            .router
+            .noise
+            .min_y
+            .max(index.inputs.accessor_min_y);
         let states = self.columns.entry((x, z)).or_insert_with(|| {
             base_column(
-                &index.terrain,
+                &index.inputs.terrain,
                 &mut self.probe,
                 x,
                 z,
-                index.accessor_min_y,
-                index.accessor_height,
+                index.inputs.accessor_min_y,
+                index.inputs.accessor_height,
             )
-            .1
+            .states
         });
         BaseColumn {
             min_y,
             states,
-            air: index.world.air,
+            air: index.inputs.world.air,
         }
     }
 
     fn opaque(&self, state: VoxelId, heightmap: HeightmapName) -> bool {
         self.index
+            .inputs
             .predicates
-            .as_ref()
-            .expect("a structure testing the ground needs the heightmap predicates")
             .get(state)
             .contains(heightmap_kind(heightmap))
     }
 
     fn states(&self) -> &WorldStates {
-        &self.index.world
+        &self.index.inputs.world
     }
 
     fn cold_enough_to_snow(&mut self, pos: IVec3, sea_level: i32) -> bool {
         let Some(biome) = self.biome_at(pos) else {
             return false;
         };
-        let climate = self
-            .index
+        self.index
+            .inputs
             .climate
             .get(usize::from(biome))
-            .expect("a structure asking the climate needs the climate table");
-        temperature(climate, pos.into(), sea_level) < RAIN_TEMPERATURE
+            .is_some_and(|climate| temperature(climate, pos.into(), sea_level) < RAIN_TEMPERATURE)
     }
 }

@@ -13,7 +13,9 @@ use super::structures::preset;
 use mcrs_minecraft_heightmap::{HeightmapKinds, heightmap_predicates};
 use mcrs_minecraft_worldgen_generator::EndBiomes;
 use mcrs_minecraft_worldgen_generator::base_height;
-use mcrs_minecraft_worldgen_generator::structures::index::{BiomeLookup, StructureIndex};
+use mcrs_minecraft_worldgen_generator::structures::index::{
+    BiomeLookup, IndexInputs, StructureIndex,
+};
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 use mcrs_minecraft_worldgen_generator_fixtures::structures::frozen_shared;
 use mcrs_minecraft_worldgen_generator_fixtures::support::block_tags;
@@ -201,17 +203,20 @@ pub(crate) fn build_index(dimension: &Dimension, seed: i64) -> StructureIndex {
         ),
         _ => panic!(),
     };
-    StructureIndex::new(
-        Arc::new(tables),
-        seed,
-        Arc::new(build_settings_router(dimension.settings, seed as u64)),
-        biomes,
-        Some(heightmap_predicates(blocks(), block_tags())),
-        Arc::clone(mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states()),
-        Arc::clone(corpus_climate()),
-        dimension.accessor_min_y,
-        dimension.accessor_height,
-    )
+    StructureIndex::new(IndexInputs {
+        tables: Arc::new(tables),
+        seed: seed,
+        terrain: Arc::new(build_settings_router(dimension.settings, seed as u64)),
+        biomes: biomes,
+        predicates: heightmap_predicates(blocks(), block_tags()),
+        world: Arc::clone(
+            mcrs_minecraft_worldgen_generator_fixtures::fill_contexts::world_states(),
+        ),
+        climate: Arc::clone(corpus_climate()),
+        accessor_min_y: dimension.accessor_min_y,
+        accessor_height: dimension.accessor_height,
+    })
+    .expect("the corpus places no set at the origin")
 }
 
 const RING_DIVERGENCE_BUDGET: usize = if mcrs_minecraft_worldgen_density::FAST_PROFILE {
@@ -235,8 +240,7 @@ fn assert_base_heights_match_the_oracle(dump: &[DumpSeed], dimensions: usize) {
                     base_height(
                         &router,
                         &mut height_probe,
-                        &predicates,
-                        kind,
+                        |state| predicates.get(state).contains(kind),
                         probe.x,
                         probe.z,
                         dimension.accessor_min_y,

@@ -21,7 +21,9 @@ use mcrs_minecraft_worldgen_generator::stages::{
 
 use mcrs_minecraft_worldgen_generator::staging::SectionData;
 
-use mcrs_minecraft_worldgen_generator::structures::index::{BiomeLookup, StructureIndex};
+use mcrs_minecraft_worldgen_generator::structures::index::{
+    BiomeLookup, IndexInputs, StructureIndex,
+};
 
 use mcrs_minecraft_worldgen_generator::structures::live_sets;
 
@@ -114,17 +116,18 @@ pub fn structure_dimension(structure: &str, biome_id: &str) -> Dimension {
         frozen: Arc::clone(frozen),
         live: live_sets(frozen, &mask),
     };
-    let index = StructureIndex::new(
-        Arc::new(tables),
-        seed as i64,
-        Arc::clone(ctx.terrain.as_ref().expect("a noise context")),
-        BiomeLookup::Fixed(biome.number()),
-        Some(ctx.predicates.clone()),
-        Arc::clone(ctx.world.as_ref().expect("the dimension has a program")),
-        Arc::clone(corpus_climate()),
-        -64,
-        384,
-    );
+    let index = StructureIndex::new(IndexInputs {
+        tables: Arc::new(tables),
+        seed: seed as i64,
+        terrain: Arc::clone(ctx.terrain.as_ref().expect("a noise context")),
+        biomes: BiomeLookup::Fixed(biome.number()),
+        predicates: ctx.predicates.clone(),
+        world: Arc::clone(ctx.world.as_ref().expect("the dimension has a program")),
+        climate: Arc::clone(corpus_climate()),
+        accessor_min_y: -64,
+        accessor_height: 384,
+    })
+    .expect("the corpus places no set at the origin");
     let wanted = frozen.structure_ids[&ResourceLocationBuf::read(structure).unwrap()];
     let (pos, _) = index
         .locate(IVec3::ZERO, &[wanted])

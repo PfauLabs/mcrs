@@ -23,7 +23,7 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_predicate::predicate::HeightmapName;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
-use mcrs_minecraft_heightmap::{HeightmapKinds, HeightmapPredicates};
+use mcrs_minecraft_heightmap::HeightmapKinds;
 use mcrs_minecraft_noise::interval::Interval;
 use mcrs_minecraft_noise::sample_grid::SampleGrid;
 use mcrs_minecraft_random::Random;
@@ -639,15 +639,17 @@ fn volume_barrier<'a>(
     barrier.clear();
     let barrier_root = terrain.aquifer.as_ref().map(|aquifer| aquifer.barrier);
     move |bx: i32, by: i32, bz: i32| {
+        let Some(root) = barrier_root else {
+            return 0.0;
+        };
         if barrier.is_empty() {
             barrier.resize(volume.len(), 0.0);
-            let root = barrier_root.expect("only a field with a barrier asks for it");
             terrain.router.fill_roots(ws, volume, &[root], barrier);
         }
-        let at = volume
+        volume
             .index_of_block(bx, by, bz)
-            .expect("the barrier is read inside the box being filled");
-        f64::from(barrier[at])
+            .and_then(|at| barrier.get(at))
+            .map_or(0.0, |&value| f64::from(value))
     }
 }
 
@@ -684,28 +686,26 @@ pub fn first_free_kind(name: HeightmapName) -> HeightmapKinds {
     }
 }
 
-#[cfg_attr(
-    mcrs_lint,
-    expect(
-        mcrs::too_many_arguments,
-        reason = "independent inputs of one height query"
-    )
-)]
 pub fn base_height(
     terrain: &NoiseTerrain,
     probe: &mut HeightProbe,
-    predicates: &HeightmapPredicates,
-    kind: HeightmapKinds,
+    opaque: impl Fn(VoxelId) -> bool,
     x: i32,
     z: i32,
     accessor_min_y: i32,
     accessor_height: i32,
 ) -> i32 {
-    let (min_y, column) = base_column(terrain, probe, x, z, accessor_min_y, accessor_height);
-    column
+    let ColumnStates { min_y, states } =
+        base_column(terrain, probe, x, z, accessor_min_y, accessor_height);
+    states
         .iter()
-        .rposition(|state| predicates.get(*state).contains(kind))
+        .rposition(|state| opaque(*state))
         .map_or(min_y, |index| min_y + index as i32 + 1)
+}
+
+pub struct ColumnStates {
+    pub min_y: i32,
+    pub states: Vec<VoxelId>,
 }
 
 pub fn base_column(
@@ -715,7 +715,7 @@ pub fn base_column(
     z: i32,
     accessor_min_y: i32,
     accessor_height: i32,
-) -> (i32, Vec<VoxelId>) {
+) -> ColumnStates {
     let HeightProbe {
         ws,
         lattice,
@@ -727,7 +727,10 @@ pub fn base_column(
         .min(accessor_min_y + accessor_height)
         - min_y;
     if height <= 0 {
-        return (min_y, Vec::new());
+        return ColumnStates {
+            min_y,
+            states: Vec::new(),
+        };
     }
     let volume = SampleGrid::dense(IVec3::new(1, height, 1), IVec3::new(x, min_y, z));
     let mut density = vec![0.0f32; volume.len()];
@@ -741,20 +744,20 @@ pub fn base_column(
     let mut fluid = FluidField::new(terrain, memory, &mut cells, min, max);
     let mut barrier_buffer = Vec::new();
     let mut barrier_at = volume_barrier(terrain, ws, &volume, &mut barrier_buffer);
-    let mut column = vec![VoxelId(0); height as usize];
-    for y in (0..height).rev() {
-        column[y as usize] = column_block(
+    let mut states = vec![VoxelId(0); height as usize];
+    for (y, (state, &value)) in states.iter_mut().zip(&density).enumerate().rev() {
+        *state = column_block(
             router.default_block_state,
-            density[volume.index_unchecked(0, y, 0)],
+            value,
             &mut fluid,
             x,
-            volume.block_y(y),
+            volume.block_y(y as i32),
             z,
             &mut barrier_at,
         );
     }
     fluid.keep_memory(memory);
-    (min_y, column)
+    ColumnStates { min_y, states }
 }
 
 #[derive(Clone, Default)]
