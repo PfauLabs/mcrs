@@ -1,7 +1,7 @@
 use bevy::math::{Mat4, Vec3};
 use bevy::shader::ShaderDefVal;
 use bevy::tasks::block_on;
-use mcrs_minecraft_mesh::pack;
+use mcrs_minecraft_mesh_format::pack;
 use mcrs_minecraft_render::terrain_bindings::{terrain_draw, terrain_view};
 use mcrs_minecraft_render::{CameraUniform, Params, SectionDesc, SpriteEntry};
 use wgpu::util::{BufferInitDescriptor, DeviceExt};

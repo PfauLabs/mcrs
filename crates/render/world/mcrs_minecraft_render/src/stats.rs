@@ -1,7 +1,7 @@
 use std::sync::atomic::AtomicU32;
 
 use bevy::prelude::*;
-use mcrs_minecraft_mesh::DrawKind;
+use mcrs_minecraft_mesh_format::DrawKind;
 
 use crate::shared_types::{DrawArgRow, DrawArgs};
 

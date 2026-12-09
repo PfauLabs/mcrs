@@ -1,7 +1,7 @@
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderQueue;
 
-use mcrs_minecraft_mesh::{Draw, DrawKind, QuadFormat};
+use mcrs_minecraft_mesh_format::{Draw, DrawKind, QuadFormat};
 
 use super::DrawMask;
 use super::layer::LayerGroup;
@@ -105,7 +105,7 @@ fn unique_draw_kinds(draws: &[Draw]) -> Result<(), DrawKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_mesh::pass::Pass;
+    use mcrs_minecraft_mesh_format::pass::Pass;
 
     #[test]
     fn duplicate_draw_kind_is_rejected_without_corrupting_params() {

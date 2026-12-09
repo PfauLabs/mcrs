@@ -3,7 +3,7 @@ use std::sync::{Arc, LazyLock};
 use bevy::ecs::resource::Resource;
 
 use mcrs_minecraft_client_world::columns::Columns;
-use mcrs_minecraft_mesh::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_noise::simplex::SimplexNoise;
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BiomeVolume;
@@ -17,7 +17,7 @@ use mcrs_minecraft_model::colormap::{load_colormap, sample_colormap};
 use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_registries::Registries;
 
-use mcrs_minecraft_mesh::tint::BIOME_TINTS;
+use mcrs_minecraft_mesh_format::tint::BIOME_TINTS;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct BiomeTint {
@@ -213,7 +213,7 @@ mod tests {
     use mcrs_minecraft_client_world::extent::Extent;
     use mcrs_minecraft_client_world::section::Section;
     use mcrs_minecraft_game_registries::registry_load::test_registries;
-    use mcrs_minecraft_mesh::SECTION_VOLUME;
+    use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_minecraft_resource::ResourceLocationBuf;
 
     fn tints_of(biome: &str) -> BiomeTint {

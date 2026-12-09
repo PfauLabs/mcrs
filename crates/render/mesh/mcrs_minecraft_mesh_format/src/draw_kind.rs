@@ -62,3 +62,11 @@ impl DrawKind {
         self.layer.translucent()
     }
 }
+
+#[derive(Copy, Clone, Default, Debug, PartialEq, Eq)]
+pub struct Draw {
+    pub kind: DrawKind,
+    pub first_group: u32,
+    pub group_count: u32,
+    pub quad_count: u32,
+}

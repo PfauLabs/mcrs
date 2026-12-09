@@ -1,9 +1,9 @@
 use glam::Vec3;
 use mcrs_minecraft_core::Direction;
 
-use crate::face_shade::FaceShade;
-use crate::pass::Pass;
-use crate::tint::Tint;
+use mcrs_minecraft_mesh_format::face_shade::FaceShade;
+use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_mesh_format::tint::Tint;
 
 #[derive(Clone, Debug)]
 pub struct ModelQuad {

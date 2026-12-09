@@ -1,67 +1,35 @@
-#![cfg_attr(
-    test,
-    expect(
-        clippy::disallowed_methods,
-        reason = "a test rewrites the generated shader header when asked through the environment"
-    )
-)]
-
 pub mod arena;
 pub mod block;
 mod connectivity;
 mod cube;
 pub mod cube_face;
-mod draw_kind;
-pub mod face_shade;
 mod fluid;
-mod group;
 mod model;
 pub mod model_quad;
-pub mod pack;
-pub mod pass;
 mod pending_group;
-mod quad_format;
 mod scratch;
-mod section_draw;
 mod sloped;
 pub mod smooth_light;
 pub mod state_variants;
 mod sweep;
-pub mod tint;
 pub mod uv_orientation;
 pub mod variant_pick;
 
 use crate::block::{BlockInfo, face_axes};
-use crate::pack::{
-    BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, FACE_WORDS,
-    Field, MODEL_OVERHANG, MODEL_STEPS, MODEL_X, MODEL_Y, MODEL_Z, QUAD_DROP, QUAD_FACE,
-    QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z,
-};
-use crate::pass::Pass;
 use crate::pending_group::PendingGroup;
 use crate::smooth_light::SmoothLight;
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_mesh_format::pack::{
+    BOUNDS_HI_X, BOUNDS_HI_Y, BOUNDS_HI_Z, BOUNDS_LO_X, BOUNDS_LO_Y, BOUNDS_LO_Z, FACE_WORDS,
+    Field, GROUP_QUADS, MODEL_OVERHANG, MODEL_STEPS, MODEL_X, MODEL_Y, MODEL_Z, QUAD_DROP,
+    QUAD_FACE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS, QUAD_X, QUAD_Y, QUAD_Z, SECTION_SIZE,
+};
+use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_mesh_format::{DrawKind, Group, QuadFormat, SectionDraw};
 use mcrs_minecraft_volume::{BlockVolume, LightVolume};
 
 pub use connectivity::{CONNECT_ALL, Connectivity, OPEN, SEALED, along};
-pub use draw_kind::DrawKind;
-pub use group::Group;
-pub use quad_format::QuadFormat;
 pub use scratch::Scratch;
-pub use section_draw::SectionDraw;
-
-pub const SECTION_SIZE: usize = mcrs_voxel::SectionPos::SIZE;
-pub const SECTION_VOLUME: usize = mcrs_voxel::SectionPos::VOLUME;
-
-pub const GROUP_QUADS: usize = 32;
-
-#[derive(Copy, Clone, Default, Debug, PartialEq, Eq)]
-pub struct Draw {
-    pub kind: DrawKind,
-    pub first_group: u32,
-    pub group_count: u32,
-    pub quad_count: u32,
-}
 
 pub struct SectionMesh {
     pub section: [i32; 3],
@@ -76,17 +44,6 @@ pub struct SectionMesh {
 impl SectionMesh {
     pub fn model_quads(&self) -> usize {
         self.models.len() / model::WORDS_PER_QUAD
-    }
-}
-
-#[inline]
-pub const fn face_normal(face: usize) -> [i32; 3] {
-    let [axis, positive, ..] = face_axes(face);
-    let sign = if positive == 1 { 1 } else { -1 };
-    match axis {
-        0 => [sign, 0, 0],
-        1 => [0, sign, 0],
-        _ => [0, 0, sign],
     }
 }
 
@@ -289,7 +246,8 @@ impl Scratch {
 
 #[cfg(test)]
 pub fn one_section_world(pick: impl Fn(usize, usize, usize) -> u16) -> OneSection {
-    let mut blocks = Box::new([mcrs_voxel::BlockStateId::AIR; SECTION_VOLUME]);
+    let mut blocks =
+        Box::new([mcrs_voxel::BlockStateId::AIR; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]);
     for y in 0..SECTION_SIZE {
         for z in 0..SECTION_SIZE {
             for x in 0..SECTION_SIZE {
@@ -303,7 +261,9 @@ pub fn one_section_world(pick: impl Fn(usize, usize, usize) -> u16) -> OneSectio
 }
 
 #[cfg(test)]
-pub struct OneSection(Box<[mcrs_voxel::BlockStateId; SECTION_VOLUME]>);
+pub struct OneSection(
+    Box<[mcrs_voxel::BlockStateId; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]>,
+);
 
 #[cfg(test)]
 impl mcrs_minecraft_volume::Volume for OneSection {
@@ -410,7 +370,7 @@ mod tests {
             [CubeFace {
                 sprite: 1,
                 pass: Pass::Solid as u8,
-                tint: crate::tint::Tint::None,
+                tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
                 uv: crate::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
@@ -424,8 +384,8 @@ mod tests {
             face: None,
             sprite: 0,
             pass: Pass::Cutout,
-            shade: crate::face_shade::FaceShade::Factor(1.0),
-            tint: crate::tint::Tint::None,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
         }];
 
@@ -487,7 +447,7 @@ mod tests {
             [CubeFace {
                 sprite: 1,
                 pass: Pass::Solid as u8,
-                tint: crate::tint::Tint::None,
+                tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
                 uv: crate::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
@@ -501,8 +461,8 @@ mod tests {
             face: None,
             sprite: 0,
             pass: Pass::Cutout,
-            shade: crate::face_shade::FaceShade::Factor(1.0),
-            tint: crate::tint::Tint::None,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
         }];
 
@@ -543,8 +503,8 @@ mod tests {
             face: None,
             sprite: 0,
             pass: Pass::Cutout,
-            shade: crate::face_shade::FaceShade::Factor(1.0),
-            tint: crate::tint::Tint::None,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
         }];
         let world = one_section_world(|_, y, _| if y == 0 { BUSH } else { 0 });
@@ -567,13 +527,13 @@ mod tests {
     #[test]
     fn a_field_of_snow_is_one_lowered_top_over_hidden_ground() {
         use crate::block::FaceShapes;
-        use crate::pack::{QUAD_DROP, QUAD_FACE};
+        use mcrs_minecraft_mesh_format::pack::{QUAD_DROP, QUAD_FACE};
         const STONE: u16 = 1;
         const SNOW: u16 = 2;
         let face = |sprite| CubeFace {
             sprite,
             pass: Pass::Solid as u8,
-            tint: crate::tint::Tint::None,
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
             uv: crate::uv_orientation::UvOrientation::IDENTITY,
         };
@@ -641,7 +601,7 @@ mod tests {
             [CubeFace {
                 sprite: 1,
                 pass: Pass::Solid as u8,
-                tint: crate::tint::Tint::None,
+                tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
                 uv: crate::uv_orientation::UvOrientation::IDENTITY,
             }; 6],
@@ -655,8 +615,8 @@ mod tests {
             face: None,
             sprite: 0,
             pass: Pass::Cutout,
-            shade: crate::face_shade::FaceShade::Factor(1.0),
-            tint: crate::tint::Tint::None,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
         }];
 

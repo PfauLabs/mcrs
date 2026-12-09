@@ -76,7 +76,7 @@ impl Tint {
 }
 
 pub fn fixed_colors() -> [u32; FIXED_TINTS] {
-    std::array::from_fn(|index| fixed_color(index as u8))
+    core::array::from_fn(|index| fixed_color(index as u8))
 }
 
 fn fixed_color(index: u8) -> u32 {

@@ -1,10 +1,11 @@
+use crate::axis_mut;
 use crate::block::{BlockInfo, face_axes};
-use crate::pack::{
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::{
     FACE_WORDS, QUAD_DROP, QUAD_FACE, QUAD_FACE_BASE, QUAD_FLUID, QUAD_H, QUAD_W, QUAD_WORDS,
     QUAD_X, QUAD_Y, QUAD_Z,
 };
-use crate::pass::Pass;
-use crate::{SECTION_SIZE, axis_mut};
+use mcrs_minecraft_mesh_format::pass::Pass;
 
 use super::Sink;
 use super::scratch::{Columns, Scratch, column_index, face_axis};
@@ -196,11 +197,11 @@ mod tests {
     use super::{pack_quad, quad_anchor};
     use crate::block::BlockInfo;
     use crate::cube_face::CubeFace;
-    use crate::pack::{
+    use crate::{Scratch, mesh_world, one_section_world};
+    use mcrs_minecraft_mesh_format::pack::{
         FACE_SPRITE, QUAD_FACE, QUAD_FACE_BASE, QUAD_H, QUAD_W, QUAD_X, QUAD_Y, QUAD_Z,
     };
-    use crate::pass::Pass;
-    use crate::{Scratch, mesh_world, one_section_world};
+    use mcrs_minecraft_mesh_format::pass::Pass;
 
     #[test]
     fn the_face_runs_of_a_batch_tile_it_exactly() {
@@ -211,7 +212,7 @@ mod tests {
             [CubeFace {
                 sprite: 263,
                 pass: Pass::Solid as u8,
-                tint: crate::tint::Tint::None,
+                tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
                 uv: crate::uv_orientation::UvOrientation::IDENTITY,
             }; 6],

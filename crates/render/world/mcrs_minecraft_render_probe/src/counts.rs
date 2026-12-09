@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use bevy::prelude::*;
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
-use mcrs_minecraft_mesh::DrawKind;
+use mcrs_minecraft_mesh_format::DrawKind;
 use mcrs_minecraft_render::{DrawArgRow, DrawArgs, FrameCounts, Terrain, VERTICES_PER_QUAD};
 
 use crate::readback::{self, Gate, Reader};

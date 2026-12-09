@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::render::render_resource::DepthBiasState;
 
-use mcrs_minecraft_mesh::{DrawKind, QuadFormat};
+use mcrs_minecraft_mesh_format::{DrawKind, QuadFormat};
 
 pub(crate) const MODEL_DEPTH_BIAS: DepthBiasState = DepthBiasState {
     constant: 2,

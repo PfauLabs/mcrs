@@ -1,7 +1,7 @@
 use bevy::render::render_resource::BlendState;
 
-use mcrs_minecraft_mesh::DrawKind;
-use mcrs_minecraft_mesh::pass::Pass;
+use mcrs_minecraft_mesh_format::DrawKind;
+use mcrs_minecraft_mesh_format::pass::Pass;
 
 pub const fn blend(pass: Pass) -> Option<BlendState> {
     match pass {

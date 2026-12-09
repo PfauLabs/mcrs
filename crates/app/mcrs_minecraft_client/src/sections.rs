@@ -1,8 +1,8 @@
 use bevy::platform::collections::{HashMap, HashSet};
 
 use crate::mesh_queue::MeshQueue;
-use mcrs_minecraft_mesh::DrawKind;
 use mcrs_minecraft_mesh::arena::Block;
+use mcrs_minecraft_mesh_format::DrawKind;
 
 pub(crate) struct Resident {
     pub(crate) quads: Block,

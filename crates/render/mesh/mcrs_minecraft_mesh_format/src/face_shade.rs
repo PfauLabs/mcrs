@@ -23,3 +23,16 @@ pub const fn shader_index(light: CardinalLight) -> u32 {
         CardinalLight::Nether => 1,
     }
 }
+
+#[inline]
+#[must_use]
+pub const fn face_normal(face: usize) -> [i32; 3] {
+    match face {
+        0 => [0, -1, 0],
+        1 => [0, 1, 0],
+        2 => [0, 0, -1],
+        3 => [0, 0, 1],
+        4 => [-1, 0, 0],
+        _ => [1, 0, 0],
+    }
+}

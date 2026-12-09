@@ -27,8 +27,9 @@ pub(super) const GROUP_THREADS: u32 = 256;
 const GROUPS_PER_STEP: u32 = 2;
 const PYRAMID_GROUP: u32 = 2;
 
-const _: () =
-    assert!(mcrs_minecraft_mesh::GROUP_QUADS <= CULL_THREADS as usize && CULL_THREADS <= 32);
+const _: () = assert!(
+    mcrs_minecraft_mesh_format::pack::GROUP_QUADS <= CULL_THREADS as usize && CULL_THREADS <= 32
+);
 
 struct Pipelines {
     sections: CachedComputePipelineId,

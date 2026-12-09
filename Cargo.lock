@@ -4680,6 +4680,7 @@ dependencies = [
  "mcrs_minecraft_menu_geometry",
  "mcrs_minecraft_menu_key",
  "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_model",
  "mcrs_minecraft_model_file",
  "mcrs_minecraft_network",
@@ -6291,7 +6292,7 @@ dependencies = [
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_game_registries",
  "mcrs_minecraft_item",
- "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_model",
  "mcrs_minecraft_pack_file",
  "mcrs_minecraft_pose",
@@ -7317,15 +7318,24 @@ dependencies = [
 name = "mcrs_minecraft_mesh"
 version = "0.5.8"
 dependencies = [
- "bytemuck",
  "glam",
  "mcrs_minecraft_core",
  "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_random",
  "mcrs_minecraft_volume",
  "mcrs_voxel",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mcrs_minecraft_mesh_format"
+version = "0.5.8"
+dependencies = [
+ "bytemuck",
+ "mcrs_minecraft_core",
+ "mcrs_voxel",
 ]
 
 [[package]]
@@ -7415,6 +7425,7 @@ dependencies = [
  "mcrs_minecraft_item_stack",
  "mcrs_minecraft_item_table",
  "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_mob_effect_key",
  "mcrs_minecraft_model_file",
  "mcrs_minecraft_nbt",
@@ -8066,7 +8077,7 @@ dependencies = [
  "bytemuck",
  "mcrs_minecraft_core",
  "mcrs_minecraft_fog",
- "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_format",
  "naga",
  "wesl",
  "wgpu",
@@ -8088,7 +8099,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "bytemuck",
- "mcrs_minecraft_mesh",
+ "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_render",
  "wgpu",
 ]

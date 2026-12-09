@@ -1,0 +1,16 @@
+[package]
+name = "mcrs_minecraft_mesh_format"
+description = "The packed quad layout, the draw kinds and the groups that the section mesher writes and the terrain pass reads"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_voxel.workspace = true
+bytemuck = { version = "1", features = ["derive"] }
+mcrs_minecraft_core.workspace = true

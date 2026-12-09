@@ -49,7 +49,7 @@ use mcrs_minecraft_client_world::{local_player, player};
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_world::world::lifecycle::trace::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
-use mcrs_minecraft_mesh::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_network::client::JoinRequest;
 
 #[cfg(feature = "telemetry-tracy")]

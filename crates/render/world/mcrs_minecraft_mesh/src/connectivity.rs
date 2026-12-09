@@ -1,4 +1,5 @@
-use crate::{SECTION_SIZE, axis_mut};
+use crate::axis_mut;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 use super::scratch::{BORDER_VOLUME, border_index, cell};
 
@@ -124,7 +125,7 @@ fn resolve(occludes: &[bool; BORDER_VOLUME], steps: u32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::face_normal;
+    use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
     const NEIGHBOUR: [[i32; 3]; 6] = [
         face_normal(0),

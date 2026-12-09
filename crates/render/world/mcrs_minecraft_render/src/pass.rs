@@ -12,7 +12,9 @@ use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderContext, RenderDevice, ViewQuery};
 use bevy::render::view::{ExtractedView, ViewDepthStencilTexture, ViewTarget, ViewUniformOffset};
 
-use mcrs_minecraft_mesh::{DrawKind, GROUP_QUADS, Group};
+use mcrs_minecraft_mesh_format::{DrawKind, Group};
+
+use mcrs_minecraft_mesh_format::pack::GROUP_QUADS;
 use wgpu::RenderPassTimestampWrites;
 
 use super::color_attachment::{color_attachment, loaded};

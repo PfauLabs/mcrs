@@ -10,7 +10,7 @@ use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::extent::Extent;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_engine_world::world::lifecycle::trace::{ColumnStage, TraceEvent};
-use mcrs_minecraft_mesh::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 
 use crate::block_catalog::BlockCatalog;
@@ -20,8 +20,9 @@ use crate::section_drawn::SectionDrawn;
 use crate::sections::{Resident, Sections, Work};
 use crate::stream_focus::StreamFocus;
 use mcrs_minecraft_mesh::arena::{Arena, Block};
-use mcrs_minecraft_mesh::pack::QUAD_WORDS;
-use mcrs_minecraft_mesh::{Draw, DrawKind, Group, QuadFormat, Scratch, SectionMesh};
+use mcrs_minecraft_mesh::{Scratch, SectionMesh};
+use mcrs_minecraft_mesh_format::pack::QUAD_WORDS;
+use mcrs_minecraft_mesh_format::{Draw, DrawKind, Group, QuadFormat};
 use mcrs_minecraft_render::{Budget, FACE_BYTES, Placement, SectionDesc, Upload, Uploads};
 
 const HYSTERESIS: f32 = (16 * SECTION_SIZE) as f32;

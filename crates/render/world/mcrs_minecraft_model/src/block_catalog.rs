@@ -6,7 +6,7 @@ use crate::resource_set::ResourceSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_mesh::block::BlockInfo;
-use mcrs_minecraft_mesh::pack::MAX_SPRITES;
+use mcrs_minecraft_mesh_format::pack::MAX_SPRITES;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_voxel::BlockStateId;
 

@@ -2,7 +2,7 @@ use std::fmt::Write;
 use std::mem;
 use std::path::Path;
 
-use mcrs_minecraft_mesh::DrawKind;
+use mcrs_minecraft_mesh_format::DrawKind;
 use naga::front::wgsl::parse_str;
 use wesl::error::ResolveError;
 use wesl::syntax::{ModulePath, PathOrigin};
@@ -22,7 +22,7 @@ use crate::shared_types::{
 };
 
 fn generate_draw_arg_row(out: &mut String) {
-    out.push_str("use mcrs_minecraft_mesh::DrawKind;\n");
+    out.push_str("use mcrs_minecraft_mesh_format::DrawKind;\n");
     out.push_str("use wgpu::util::DrawIndirectArgs;\n\n");
     out.push_str("pub type DrawArgs = DrawIndirectArgs;\n\n");
     out.push_str("#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]\n");
@@ -1036,26 +1036,29 @@ fn terrain_material_and_cull_structs_match_naga_offsets_and_sizes() {
         include_str!("shaders/include/fields.wesl"),
         &NagaCheck {
             struct_name: "Group",
-            rust_size: mem::size_of::<mcrs_minecraft_mesh::Group>(),
+            rust_size: mem::size_of::<mcrs_minecraft_mesh_format::Group>(),
             uniform: false,
             min_stride_bytes: 0,
             fields: &[
                 (
                     "quad_base",
-                    mem::offset_of!(mcrs_minecraft_mesh::Group, quad_base),
+                    mem::offset_of!(mcrs_minecraft_mesh_format::Group, quad_base),
                 ),
                 (
                     "quad_count",
-                    mem::offset_of!(mcrs_minecraft_mesh::Group, quad_count),
+                    mem::offset_of!(mcrs_minecraft_mesh_format::Group, quad_count),
                 ),
                 (
                     "section",
-                    mem::offset_of!(mcrs_minecraft_mesh::Group, section),
+                    mem::offset_of!(mcrs_minecraft_mesh_format::Group, section),
                 ),
-                ("face", mem::offset_of!(mcrs_minecraft_mesh::Group, face)),
+                (
+                    "face",
+                    mem::offset_of!(mcrs_minecraft_mesh_format::Group, face),
+                ),
                 (
                     "bounds",
-                    mem::offset_of!(mcrs_minecraft_mesh::Group, bounds),
+                    mem::offset_of!(mcrs_minecraft_mesh_format::Group, bounds),
                 ),
             ],
         },

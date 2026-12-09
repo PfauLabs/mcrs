@@ -1,12 +1,12 @@
-use crate::SECTION_SIZE;
 use crate::block::{BlockInfo, Fluid};
-use crate::pack::{
-    FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
-};
-use crate::pass::Pass;
 use crate::sloped::Sloped;
 use crate::smooth_light::{CellLight, VertexLight};
-use crate::tint::Tint;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::{
+    FACE_FLUID, FACE_NONE, FACE_SPRITE, FACE_TINT, FACE_WORDS, FLUID_INSET, MODEL_STEPS,
+};
+use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_mesh_format::tint::Tint;
 
 use super::model::{self, SHADE_DOWN, SHADE_EAST_WEST, SHADE_NORTH_SOUTH, SHADE_UP, UNGROUPED};
 use super::scratch::{
@@ -14,7 +14,8 @@ use super::scratch::{
     block_info, border_index, cell, column_index, fluid_kind, put, section_cell, set_bit,
 };
 use super::sweep::{FLUID_KEY, PASS_KEY_BITS};
-use super::{Sink, cube, face_normal};
+use super::{Sink, cube};
+use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 const FLUID_FULL: u8 = 9;
 
@@ -457,15 +458,17 @@ fn fluid_light(first: u8, second: u8, emission: u8) -> VertexLight {
 #[cfg(test)]
 mod tests {
     use super::{FLUID_FULL, SIDE_CORNERS, drop_steps, side_corner_xz};
-    use crate::SECTION_SIZE;
     use crate::block::{BlockInfo, Fluid};
     use crate::cube_face::CubeFace;
     use crate::model::fixed;
-    use crate::pack::FLUID_INSET;
-    use crate::pack::{FACE_SPRITE, MODEL_STEPS, QUAD_DROP, QUAD_FACE, QUAD_H, QUAD_W};
-    use crate::pass::Pass;
     use crate::{Scratch, mesh_world, one_section_world};
     use mcrs_minecraft_core::Direction as Dir;
+    use mcrs_minecraft_mesh_format::pack::FLUID_INSET;
+    use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
+    use mcrs_minecraft_mesh_format::pack::{
+        FACE_SPRITE, MODEL_STEPS, QUAD_DROP, QUAD_FACE, QUAD_H, QUAD_W,
+    };
+    use mcrs_minecraft_mesh_format::pass::Pass;
 
     fn water(amount: u8) -> Fluid {
         Fluid {
@@ -589,7 +592,7 @@ mod tests {
             [CubeFace {
                 sprite: 1,
                 pass: Pass::Translucent as u8,
-                tint: crate::tint::Tint::None,
+                tint: mcrs_minecraft_mesh_format::tint::Tint::None,
                 emission: 0,
                 uv: crate::uv_orientation::UvOrientation::IDENTITY,
             }; 6],

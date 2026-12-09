@@ -10,15 +10,15 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh::block::{BlockInfo, FACE_AXES, FaceShapes, Fluid, SideCells};
 use mcrs_minecraft_mesh::cube_face::CubeFace;
-use mcrs_minecraft_mesh::face_shade::FaceShade;
 use mcrs_minecraft_mesh::model_quad::ModelQuad;
-use mcrs_minecraft_mesh::pack::MODEL_STEPS;
-use mcrs_minecraft_mesh::pass::Pass;
 use mcrs_minecraft_mesh::smooth_light::LightState;
 use mcrs_minecraft_mesh::state_variants::{Shape, StateVariants, VariantShapes};
-use mcrs_minecraft_mesh::tint::Tint;
 use mcrs_minecraft_mesh::uv_orientation::{CORNER_UV, UvOrientation};
 use mcrs_minecraft_mesh::variant_pick::PartSource;
+use mcrs_minecraft_mesh_format::face_shade::FaceShade;
+use mcrs_minecraft_mesh_format::pack::MODEL_STEPS;
+use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_mesh_format::tint::Tint;
 use mcrs_minecraft_model_file::block_state_file::Variant;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_voxel_shape::Aabb;
@@ -646,7 +646,7 @@ mod tests {
 
     #[test]
     fn each_block_tints_its_layers_the_way_vanilla_registers_them() {
-        use mcrs_minecraft_mesh::tint::Tint;
+        use mcrs_minecraft_mesh_format::tint::Tint;
         let key = |name: &str, props: &[(&str, &str)]| BlockStateKey {
             name: format!("minecraft:{name}"),
             props: props

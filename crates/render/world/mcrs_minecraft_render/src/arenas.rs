@@ -1,8 +1,8 @@
 use bevy::render::render_resource::*;
 use bevy::render::renderer::RenderDevice;
 
-use mcrs_minecraft_mesh::pack::{FACE_WORDS, QUAD_WORDS};
-use mcrs_minecraft_mesh::{Draw, Group};
+use mcrs_minecraft_mesh_format::pack::{FACE_WORDS, QUAD_WORDS};
+use mcrs_minecraft_mesh_format::{Draw, Group};
 
 use super::render_path::RenderPath;
 use super::shared_types::SECTION_BYTES;

@@ -3,7 +3,7 @@ use bevy::render::render_resource::*;
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 
 use crate::SkyUniform;
-use mcrs_minecraft_mesh::tint::BIOME_TINTS;
+use mcrs_minecraft_mesh_format::tint::BIOME_TINTS;
 
 use super::words::Staged;
 use super::{AtlasUpdate, Budget};

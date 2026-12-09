@@ -42,7 +42,7 @@ fn reconstruct(relative_from_clip: Mat4, pixel: Vec2, viewport: Vec2, depth: f32
 mod tests {
     use bevy::math::DVec3;
     use bevy::math::proj;
-    use mcrs_minecraft_mesh::SECTION_SIZE;
+    use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
     use super::*;
 

@@ -8,7 +8,8 @@ use bevy::render::render_resource::{
 };
 use bevy::render::renderer::{RenderDevice, RenderQueue};
 use bevy::render::view::ExtractedView;
-use mcrs_minecraft_mesh::{SECTION_SIZE, face_shade};
+use mcrs_minecraft_mesh_format::face_shade;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 use crate::sky::ExtractedSky;
 

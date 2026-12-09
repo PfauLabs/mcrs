@@ -1,3 +1,7 @@
+pub const SECTION_SIZE: usize = mcrs_voxel::SectionPos::SIZE;
+pub const SECTION_VOLUME: usize = mcrs_voxel::SectionPos::VOLUME;
+pub const GROUP_QUADS: usize = 32;
+
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 pub struct Field {
     pub word: u32,
@@ -32,9 +36,10 @@ impl Field {
         }
     }
 
-    #[cfg(test)]
     pub fn read(self, words: &[u32]) -> u64 {
-        self.get(u64::from(words[self.word as usize]))
+        words
+            .get(self.word as usize)
+            .map_or(0, |word| self.get(u64::from(*word)))
     }
 }
 
@@ -52,7 +57,7 @@ pub const QUAD_FACE_BASE: Field = Field::new(1, 0, 16);
 pub const QUAD_WORDS: usize = 2;
 
 const _: () = assert!(
-    (12 * crate::SECTION_VOLUME) as u64 <= QUAD_FACE_BASE.max(),
+    (12 * SECTION_VOLUME) as u64 <= QUAD_FACE_BASE.max(),
     "a section can hold more faces than a quad can name a place among"
 );
 
@@ -160,7 +165,7 @@ const GROUPS: &[(&str, &[(&str, Field)])] = &[
 
 #[cfg(test)]
 const FLOATS: &[(&str, f32)] = &[
-    ("SECTION_SIZE", crate::SECTION_SIZE as f32),
+    ("SECTION_SIZE", SECTION_SIZE as f32),
     ("MODEL_OVERHANG", MODEL_OVERHANG),
     ("MODEL_STEPS", MODEL_STEPS),
     ("FLUID_INSET", FLUID_INSET),
@@ -280,7 +285,6 @@ fn bless_or_check(path: &std::path::Path, generated: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SECTION_SIZE;
 
     #[test]
     fn the_generated_field_header_matches_the_field_table() {

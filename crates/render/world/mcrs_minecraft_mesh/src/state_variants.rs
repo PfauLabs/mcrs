@@ -77,10 +77,10 @@ mod tests {
 
     use super::*;
     use crate::block::BlockInfo;
-    use crate::face_shade::FaceShade;
-    use crate::pass::Pass;
-    use crate::tint::Tint;
     use crate::variant_pick::PartSource;
+    use mcrs_minecraft_mesh_format::face_shade::FaceShade;
+    use mcrs_minecraft_mesh_format::pass::Pass;
+    use mcrs_minecraft_mesh_format::tint::Tint;
 
     fn quad(sprite: u16) -> ModelQuad {
         ModelQuad {

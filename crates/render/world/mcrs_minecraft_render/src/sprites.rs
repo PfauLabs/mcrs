@@ -10,7 +10,7 @@ use super::texture::{
 };
 use super::words::{Staged, Words};
 use super::{Budget, SpriteEntry, SpriteUpload};
-use mcrs_minecraft_mesh::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
+use mcrs_minecraft_mesh_format::pack::{MAX_SPRITE_ARRAYS, MAX_SPRITES};
 
 pub struct Sprites {
     pub atlases: [AtlasSlot; MAX_SPRITE_ARRAYS],

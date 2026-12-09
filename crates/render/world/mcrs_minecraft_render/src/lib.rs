@@ -72,7 +72,7 @@ use bevy::render::{Render, RenderApp, RenderStartup, RenderSystems};
 
 use render_path::full_path;
 
-use mcrs_minecraft_mesh::DrawKind;
+use mcrs_minecraft_mesh_format::DrawKind;
 
 pub use arenas::Placement;
 pub use frame::{CameraOrigin, TerrainShade, clip_from_relative};
@@ -105,9 +105,9 @@ pub use frame::uniform as uniform_buffer;
 pub const DEPTH_COMPARE: CompareFunction = CompareFunction::GreaterEqual;
 const _: () = assert!(matches!(CORE_3D_DEPTH_FORMAT, TextureFormat::Depth32Float));
 
-pub const QUAD_BYTES: usize = mcrs_minecraft_mesh::pack::QUAD_WORDS * 4;
+pub const QUAD_BYTES: usize = mcrs_minecraft_mesh_format::pack::QUAD_WORDS * 4;
 pub const MODEL_BYTES: usize = 4 * 3 * 4;
-pub const FACE_BYTES: usize = mcrs_minecraft_mesh::pack::FACE_WORDS * 4;
+pub const FACE_BYTES: usize = mcrs_minecraft_mesh_format::pack::FACE_WORDS * 4;
 pub(crate) const VISIBLE_BYTES: usize = 8;
 
 pub struct Budget {

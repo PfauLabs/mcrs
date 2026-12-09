@@ -8,7 +8,8 @@ use bevy::render::renderer::RenderDevice;
 use super::draws::PARAMS_STRIDE;
 use super::shared_types::CAMERA_SIZE;
 use mcrs_minecraft_core::CardinalLight;
-use mcrs_minecraft_mesh::{DrawKind, SECTION_SIZE};
+use mcrs_minecraft_mesh_format::DrawKind;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, ExtractResource)]
 #[extract_app(RenderApp)]

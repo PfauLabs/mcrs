@@ -30,7 +30,7 @@ impl Pass {
         !self.translucent()
     }
 
-    pub(crate) fn of_mut<T>(self, table: &mut [T; Pass::COUNT]) -> &mut T {
+    pub fn of_mut<T>(self, table: &mut [T; Pass::COUNT]) -> &mut T {
         let [solid, cutout, translucent] = table;
         match self {
             Pass::Solid => solid,

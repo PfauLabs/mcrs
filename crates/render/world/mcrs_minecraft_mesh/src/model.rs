@@ -1,15 +1,15 @@
-use crate::SECTION_SIZE;
 use crate::block::{BlockInfo, face_hidden};
-use crate::pack::{
+use crate::smooth_light::{self, LightPath, VertexLight};
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::{
     FACE_NONE, MODEL_BLOCK_LIGHT, MODEL_OVERHANG, MODEL_SHADE, MODEL_SKY_LIGHT, MODEL_SPRITE,
     MODEL_STEPS, MODEL_TINT, MODEL_TINT_HIGH, MODEL_U, MODEL_V, MODEL_X, MODEL_Y, MODEL_Z,
 };
-use crate::pass::Pass;
-use crate::smooth_light::{self, LightPath, VertexLight};
+use mcrs_minecraft_mesh_format::pass::Pass;
 
 use super::Sink;
-use super::face_normal;
 use super::scratch::{FACE_GROUPS, Scratch, block_info, border_index, cell};
+use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 pub const WORDS_PER_QUAD: usize = 3 * 4;
 
@@ -158,13 +158,13 @@ mod tests {
     use super::fixed;
     use crate::block::BlockInfo;
     use crate::model_quad::ModelQuad;
-    use crate::pack::{MODEL_OVERHANG, MODEL_SHADE, MODEL_STEPS};
-    use crate::pass::Pass;
     use crate::smooth_light::{LightState, corners};
-    use crate::{SECTION_SIZE, SECTION_VOLUME};
     use crate::{Scratch, mesh_world, one_section_world};
     use glam::Vec3;
     use mcrs_minecraft_core::Direction;
+    use mcrs_minecraft_mesh_format::pack::{MODEL_OVERHANG, MODEL_SHADE, MODEL_STEPS};
+    use mcrs_minecraft_mesh_format::pack::{SECTION_SIZE, SECTION_VOLUME};
+    use mcrs_minecraft_mesh_format::pass::Pass;
 
     #[test]
     fn the_model_mesher_names_blocks_in_the_worlds_numbering() {
@@ -180,8 +180,8 @@ mod tests {
             face: None,
             sprite: 0,
             pass: Pass::Solid,
-            shade: crate::face_shade::FaceShade::Factor(1.0),
-            tint: crate::tint::Tint::None,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(1.0),
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
         }];
 
@@ -235,8 +235,8 @@ mod tests {
             face: None,
             sprite: 0,
             pass: Pass::Solid,
-            shade: crate::face_shade::FaceShade::Factor(0.6),
-            tint: crate::tint::Tint::None,
+            shade: mcrs_minecraft_mesh_format::face_shade::FaceShade::Factor(0.6),
+            tint: mcrs_minecraft_mesh_format::tint::Tint::None,
             emission: 0,
         }];
 

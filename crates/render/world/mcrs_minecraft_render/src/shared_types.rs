@@ -1,4 +1,4 @@
-use mcrs_minecraft_mesh::DrawKind;
+use mcrs_minecraft_mesh_format::DrawKind;
 use wgpu::util::DrawIndirectArgs;
 
 pub type DrawArgs = DrawIndirectArgs;

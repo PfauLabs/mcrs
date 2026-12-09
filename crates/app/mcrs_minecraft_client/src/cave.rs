@@ -5,20 +5,20 @@ use bevy::render::Extract;
 use bevy::render::renderer::RenderQueue;
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
 
-use mcrs_minecraft_mesh::SECTION_SIZE;
 use mcrs_minecraft_mesh::{Connectivity, OPEN, SEALED, along};
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_render::Terrain;
 
 use crate::section_drawn::SectionDrawn;
 use crate::stream_focus::StreamFocus;
 
 const NEIGHBOUR: [[i32; 3]; 6] = [
-    mcrs_minecraft_mesh::face_normal(0),
-    mcrs_minecraft_mesh::face_normal(1),
-    mcrs_minecraft_mesh::face_normal(2),
-    mcrs_minecraft_mesh::face_normal(3),
-    mcrs_minecraft_mesh::face_normal(4),
-    mcrs_minecraft_mesh::face_normal(5),
+    mcrs_minecraft_mesh_format::face_shade::face_normal(0),
+    mcrs_minecraft_mesh_format::face_shade::face_normal(1),
+    mcrs_minecraft_mesh_format::face_shade::face_normal(2),
+    mcrs_minecraft_mesh_format::face_shade::face_normal(3),
+    mcrs_minecraft_mesh_format::face_shade::face_normal(4),
+    mcrs_minecraft_mesh_format::face_shade::face_normal(5),
 ];
 
 const ENTRY_ANY: u32 = 6;
@@ -52,8 +52,8 @@ const _: () = assert!(QUEUE_DIRS_SHIFT + 6 <= 32);
 const _: () = {
     let mut face = 0;
     while face < 6 {
-        let there = mcrs_minecraft_mesh::face_normal(face);
-        let back = mcrs_minecraft_mesh::face_normal(face ^ 1);
+        let there = mcrs_minecraft_mesh_format::face_shade::face_normal(face);
+        let back = mcrs_minecraft_mesh_format::face_shade::face_normal(face ^ 1);
         assert!(there[0] == -back[0] && there[1] == -back[1] && there[2] == -back[2]);
         face += 1;
     }

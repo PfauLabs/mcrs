@@ -551,7 +551,7 @@ mod tests {
     use mcrs_minecraft_client_world::dimension::Dimension;
     use mcrs_minecraft_client_world::section::{AIR, Section};
     use mcrs_minecraft_light_color::colors::LightType;
-    use mcrs_minecraft_mesh::SECTION_VOLUME;
+    use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_voxel::BlockStateId;
     use std::time::Duration;
 

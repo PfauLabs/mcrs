@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_mesh::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq)]
 pub struct StreamFocus {

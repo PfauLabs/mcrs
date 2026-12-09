@@ -10,7 +10,7 @@ use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::neighbourhood::Neighbourhood;
-use mcrs_minecraft_mesh::SECTION_SIZE;
+use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_volume::{BlockVolume, LightVolume};
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::{BlockPos, BlockStateId};

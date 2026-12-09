@@ -22,7 +22,7 @@ use mcrs_minecraft_gui_scene::GuiScenePlugin;
 #[cfg(all(feature = "dev", feature = "singleplayer", not(target_family = "wasm")))]
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 #[cfg(feature = "dev")]
-use mcrs_minecraft_mesh::DrawKind;
+use mcrs_minecraft_mesh_format::DrawKind;
 #[cfg(feature = "dev")]
 use mcrs_minecraft_render::sky::SkyEffects;
 use mcrs_minecraft_render::{Budget, FACE_BYTES, MODEL_BYTES, QUAD_BYTES, Uploads};

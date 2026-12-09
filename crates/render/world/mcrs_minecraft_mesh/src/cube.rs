@@ -2,15 +2,16 @@ use glam::Vec3;
 use mcrs_minecraft_core::Direction;
 
 use crate::block::{BlockInfo, face_direction, face_hidden};
-use crate::pack::{
+use crate::smooth_light::{self, LightPath, VertexLight};
+use mcrs_minecraft_mesh_format::pack::{
     FACE_AO, FACE_AO_CORNER_BITS, FACE_BLOCK_LIGHT, FACE_LIGHT_CORNER_BITS, FACE_SKY_LIGHT,
     FACE_SPRITE, FACE_TINT, FACE_UV, FACE_WORDS, MODEL_STEPS,
 };
-use crate::smooth_light::{self, LightPath, VertexLight};
 
+use super::Sink;
 use super::scratch::{Columns, Scratch, block_info, border_index, cell};
 use super::sweep::PASS_KEY_BITS;
-use super::{Sink, face_normal};
+use mcrs_minecraft_mesh_format::face_shade::face_normal;
 
 impl Scratch {
     pub(super) fn greedy_cubes(&mut self, catalog: &[BlockInfo], sink: &mut Sink) {

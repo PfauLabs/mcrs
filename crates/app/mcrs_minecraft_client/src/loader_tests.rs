@@ -10,7 +10,7 @@ use crate::cave::CaveCull;
 use crate::stream::{MeshPacing, StreamPlugin, refocus};
 use crate::streaming::Streaming;
 use mcrs_minecraft_chunk::PalettedContainer;
-use mcrs_minecraft_mesh::SectionDraw;
+use mcrs_minecraft_mesh_format::SectionDraw;
 
 fn budget() -> Budget {
     Budget {
@@ -58,7 +58,7 @@ fn one_greedy_group(section: [i32; 3], slot: u32, quads: u32) -> SectionMesh {
     SectionMesh {
         section,
         greedy: vec![[0; QUAD_WORDS]; quads as usize],
-        faces: vec![[0; mcrs_minecraft_mesh::pack::FACE_WORDS]; 4],
+        faces: vec![[0; mcrs_minecraft_mesh_format::pack::FACE_WORDS]; 4],
         models: Vec::new(),
         groups: vec![Group {
             quad_base: 0,
@@ -277,7 +277,7 @@ fn greedy_groups(section: [i32; 3], slot: u32, counts: [u32; 3]) -> SectionMesh 
     SectionMesh {
         section,
         greedy: vec![[0; QUAD_WORDS]; total as usize],
-        faces: vec![[0; mcrs_minecraft_mesh::pack::FACE_WORDS]; 4],
+        faces: vec![[0; mcrs_minecraft_mesh_format::pack::FACE_WORDS]; 4],
         models: Vec::new(),
         groups: (0..total)
             .map(|quad| Group {
@@ -441,7 +441,7 @@ fn relit_fixture(meshes: usize) -> (Loader, ColumnStore) {
     for x in -1..=1 {
         for z in -1..=1 {
             let section = Section {
-                blocks: Box::new([stone; mcrs_minecraft_mesh::SECTION_VOLUME]),
+                blocks: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
                 biomes: PalettedContainer::Homogeneous(0),
                 states: vec![stone],
             };
@@ -619,7 +619,7 @@ fn a_column_taken_back_before_it_is_adopted_leaves_the_section_count_where_it_wa
             vec![Some(Section {
                 blocks: Box::new(
                     [mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
-                        mcrs_minecraft_mesh::SECTION_VOLUME],
+                        mcrs_minecraft_mesh_format::pack::SECTION_VOLUME],
                 ),
                 biomes: PalettedContainer::Homogeneous(0),
                 states: vec![mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air")],
@@ -761,7 +761,7 @@ fn stone_column(sections: usize) -> mcrs_minecraft_client_world::column::Column 
     let stone = mcrs_voxel::BlockStateId::checked(1, 2).expect("a state past air");
     let section = || {
         Some(Section {
-            blocks: Box::new([stone; mcrs_minecraft_mesh::SECTION_VOLUME]),
+            blocks: Box::new([stone; mcrs_minecraft_mesh_format::pack::SECTION_VOLUME]),
             biomes: PalettedContainer::Homogeneous(0),
             states: vec![stone],
         })

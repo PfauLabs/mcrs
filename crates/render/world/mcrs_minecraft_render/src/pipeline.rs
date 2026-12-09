@@ -8,8 +8,8 @@ use bevy::render::render_resource::*;
 use bevy::render::view::ExtractedView;
 use bevy::shader::{ShaderCacheError, ShaderDefVal};
 
-use mcrs_minecraft_mesh::pass::Pass;
-use mcrs_minecraft_mesh::{DrawKind, Group, QuadFormat};
+use mcrs_minecraft_mesh_format::pass::Pass;
+use mcrs_minecraft_mesh_format::{DrawKind, Group, QuadFormat};
 
 use super::binds::Bindings;
 use super::descriptor::{common, descriptor};

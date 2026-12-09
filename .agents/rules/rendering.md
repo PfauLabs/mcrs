@@ -6,6 +6,7 @@ paths:
   - "crates/render/entity/mcrs_minecraft_entity_render/**"
   - "crates/render/shader/mcrs_minecraft_light_render/**"
   - "crates/render/world/mcrs_minecraft_mesh/**"
+  - "crates/render/mesh/mcrs_minecraft_mesh_format/**"
   - "crates/render/world/mcrs_minecraft_model/**"
   - "crates/app/mcrs_minecraft_client/**"
   - "crates/app/mcrs_minecraft_client_gui/**"

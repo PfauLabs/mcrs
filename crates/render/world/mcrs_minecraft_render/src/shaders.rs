@@ -1,7 +1,7 @@
 use bevy::asset::{AssetServer, Handle};
 use bevy::shader::Shader;
 
-use mcrs_minecraft_mesh::QuadFormat;
+use mcrs_minecraft_mesh_format::QuadFormat;
 
 pub(super) struct Shaders {
     pub greedy: Handle<Shader>,
