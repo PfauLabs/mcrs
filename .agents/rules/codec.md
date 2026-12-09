@@ -23,8 +23,8 @@ paths:
   - "crates/wire/mcrs_minecraft_protocol/**"
   - "crates/data/protocol/mcrs_minecraft_protocol_game/**"
   - "crates/wire/mcrs_minecraft_wire/**"
-  - "crates/data/world/mcrs_minecraft_save/**"
-  - "crates/data/world/mcrs_minecraft_anvil/**"
+  - "crates/data/storage/mcrs_minecraft_save/**"
+  - "crates/data/storage/mcrs_minecraft_anvil/**"
   - "crates/data/world/mcrs_atomic_file/**"
   - "crates/data/world/mcrs_minecraft_structure_piece/**"
 ---

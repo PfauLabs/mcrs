@@ -149,19 +149,19 @@
     "outputs": [
       {
         "file": "chunk_full.nbt",
-        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/storage/mcrs_minecraft_anvil/src/fixtures/vanilla"
       },
       {
         "file": "chunk_terrain.nbt",
-        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/storage/mcrs_minecraft_anvil/src/fixtures/vanilla"
       },
       {
         "file": "chunk_retrogen.nbt",
-        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/storage/mcrs_minecraft_anvil/src/fixtures/vanilla"
       },
       {
         "file": "chunk_retrogen_minimal.nbt",
-        "to": "crates/data/world/mcrs_minecraft_anvil/src/fixtures/vanilla"
+        "to": "crates/data/storage/mcrs_minecraft_anvil/src/fixtures/vanilla"
       }
     ]
   },
@@ -571,7 +571,7 @@
     "outputs": [
       {
         "file": "local_worlds.json",
-        "to": "crates/data/world/mcrs_minecraft_save/tests/fixtures/vanilla"
+        "to": "crates/data/storage/mcrs_minecraft_save/tests/fixtures/vanilla"
       }
     ]
   },

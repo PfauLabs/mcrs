@@ -1,12 +1,12 @@
 ---
 paths:
-  - "crates/data/world/mcrs_minecraft_chunk/**"
-  - "crates/data/world/mcrs_minecraft_volume/**"
+  - "crates/data/storage/mcrs_minecraft_chunk/**"
+  - "crates/data/storage/mcrs_minecraft_volume/**"
   - "crates/data/block/mcrs_minecraft_block/**"
   - "crates/engine/entity/mcrs_minecraft_engine_entity_motion/**"
   - "crates/rules/world/mcrs_minecraft_light_engine/**"
-  - "crates/data/world/mcrs_minecraft_heightmap/**"
-  - "crates/data/world/mcrs_minecraft_anvil/**"
+  - "crates/data/storage/mcrs_minecraft_heightmap/**"
+  - "crates/data/storage/mcrs_minecraft_anvil/**"
   - "crates/data/world/mcrs_atomic_file/**"
   - "crates/data/world/mcrs_minecraft_structure_piece/**"
   - "crates/base/vocab/mcrs_voxel/**"
