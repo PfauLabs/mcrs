@@ -53,6 +53,7 @@ use crate::block_update::{BroadcastMarks, remove_replaced_block_entities};
 use crate::cell_volume::CellVolume;
 use crate::random_tick_speed::RandomTickSpeed;
 use crate::world_kinds::{WorldFacts, WorldKinds};
+use mcrs_minecraft_anvil::{ColumnTicks, StoredTick};
 use mcrs_minecraft_engine_bus::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{
@@ -60,7 +61,6 @@ use mcrs_minecraft_engine_columns::{
     columns_cooling,
 };
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
-use mcrs_minecraft_region_disk::column_ticks::{ColumnTicks, StoredTick};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InertBlocks;
@@ -225,10 +225,7 @@ impl BlockSimulation {
         ColumnTicksAnswer {
             entity: ask.entity,
             column,
-            ticks: ColumnTicks {
-                block: block.into_list(),
-                fluid: fluid.into_list(),
-            },
+            ticks: ColumnTicks::new(block.into_list(), fluid.into_list()),
             changed,
         }
     }
@@ -252,10 +249,7 @@ impl BlockSimulation {
         ColumnTicksAnswer {
             entity: ask.entity,
             column,
-            ticks: ColumnTicks {
-                block: block.into_list(),
-                fluid: fluid.into_list(),
-            },
+            ticks: ColumnTicks::new(block.into_list(), fluid.into_list()),
             changed,
         }
     }
@@ -330,24 +324,19 @@ impl<T: TickKind> Taken<T> {
         self.0.extend(ticks.held().map(|tick| Ordered {
             active: false,
             sequence: tick.sequence,
-            tick: StoredTick {
-                pos: tick.pos,
-                kind: tick.kind,
-                delay: tick.delay,
-                priority: tick.priority,
-            },
+            tick: StoredTick::new(tick.pos, tick.kind, tick.delay, tick.priority),
         }));
         self.0.extend(ticks.active().map(|tick| {
             let delay = tick.key.due.0.saturating_sub(now.0);
             Ordered {
                 active: true,
                 sequence: tick.key.sequence,
-                tick: StoredTick {
-                    pos: tick.pos,
-                    kind: tick.kind,
-                    delay: delay.clamp(i32::MIN.into(), i32::MAX.into()) as i32,
-                    priority: tick.key.priority,
-                },
+                tick: StoredTick::new(
+                    tick.pos,
+                    tick.kind,
+                    delay.clamp(i32::MIN.into(), i32::MAX.into()) as i32,
+                    tick.key.priority,
+                ),
             }
         }));
     }

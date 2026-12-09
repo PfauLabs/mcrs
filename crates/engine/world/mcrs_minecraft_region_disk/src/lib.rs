@@ -1,7 +1,5 @@
 mod column_encoder;
-pub mod column_ticks;
 mod quarantine;
-pub mod stored_column;
 
 use mcrs_minecraft_anvil::ChunkDecodeReport;
 use std::fmt;
@@ -15,9 +13,10 @@ use mcrs_engine_store::{
 
 use mcrs_atomic_file::force_directory;
 use mcrs_minecraft_anvil::{
-    Chunk, ChunkError, Heightmaps, HeldHeader, PaletteLookup, PaletteNames, Properties,
-    RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile, RegionRecord,
-    SavedBlockTick, SavedFluidTick, Section, SynchronousWrites,
+    Chunk, ChunkError, ColumnTicks, Heightmaps, HeldHeader, PaletteLookup, PaletteNames,
+    Properties, RecordCompression, RecordPayload, RegionError, RegionErrorKind, RegionFile,
+    RegionRecord, SavedBlockTick, SavedFluidTick, Section, StoredColumn, StoredSection, StoredTick,
+    SynchronousWrites,
 };
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::{BlockDefinitions, Blocks};
@@ -40,8 +39,6 @@ use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 use mcrs_voxel::{LocalPos, RegionPos};
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::column_ticks::{ColumnTicks, StoredTick};
-use crate::stored_column::{StoredColumn, StoredSection};
 use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
 
 const OPEN_REGIONS: usize = 4;
@@ -784,23 +781,20 @@ fn stored(chunk: Chunk) -> Result<StoredColumn, RegionDiskError> {
             unknown_block_entities.push(compound);
         }
     }
-    Ok(StoredColumn {
-        status: chunk.status,
-        is_light_on: chunk.is_light_on,
-        inhabited_time: chunk.inhabited_time,
-        last_update: chunk.last_update,
-        min_section_y,
-        sections: dense_sections(sections, min_section_y, subsequent_y)?,
-        block_entities,
-        unknown_block_entities,
-        heightmaps,
-        retrogen: chunk.retrogen,
-        ticks,
-        structures: chunk.structures,
-        post_processing: chunk.post_processing,
-        upgrade_data: chunk.upgrade_data,
-        blending_data: chunk.blending_data,
-    })
+    let mut column = StoredColumn::new(chunk.status, min_section_y, heightmaps);
+    column.is_light_on = chunk.is_light_on;
+    column.inhabited_time = chunk.inhabited_time;
+    column.last_update = chunk.last_update;
+    column.sections = dense_sections(sections, min_section_y, subsequent_y)?;
+    column.block_entities = block_entities;
+    column.unknown_block_entities = unknown_block_entities;
+    column.retrogen = chunk.retrogen;
+    column.ticks = ticks;
+    column.structures = chunk.structures;
+    column.post_processing = chunk.post_processing;
+    column.upgrade_data = chunk.upgrade_data;
+    column.blending_data = chunk.blending_data;
+    Ok(column)
 }
 
 fn dense_sections(
@@ -820,23 +814,23 @@ fn dense_sections(
         .into_iter()
         .map(|section| {
             let Some(section) = section else {
-                return Ok(StoredSection {
-                    blocks: stored_blocks(None)?,
-                    biomes: VoxelPalette(PalettedContainer::Homogeneous(0)),
-                    block_light: None,
-                    sky_light: None,
-                });
+                return Ok(StoredSection::new(
+                    stored_blocks(None)?,
+                    VoxelPalette(PalettedContainer::Homogeneous(0)),
+                    None,
+                    None,
+                ));
             };
-            Ok(StoredSection {
-                blocks: stored_blocks(section.block_states)?,
-                biomes: VoxelPalette(section.biomes.unwrap_or(PalettedContainer::Homogeneous(0))),
-                block_light: section.block_light.map(|light| {
+            Ok(StoredSection::new(
+                stored_blocks(section.block_states)?,
+                VoxelPalette(section.biomes.unwrap_or(PalettedContainer::Homogeneous(0))),
+                section.block_light.map(|light| {
                     BlockLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
                 }),
-                sky_light: section.sky_light.map(|light| {
+                section.sky_light.map(|light| {
                     SkyLight(mcrs_minecraft_chunk::LightStorage::from_nibbles(&light))
                 }),
-            })
+            ))
         })
         .collect()
 }
@@ -871,23 +865,18 @@ fn saved_ticks(
 
 fn ticks_of(block: Vec<SavedBlockTick>, fluid: Vec<SavedFluidTick>) -> ColumnTicks {
     fn stored_tick<T>(pos: BlockPos, kind: T, delay: i32, priority: i32) -> StoredTick<T> {
-        StoredTick {
-            pos,
-            kind,
-            delay,
-            priority: TickUrgency::from_saved(priority),
-        }
+        StoredTick::new(pos, kind, delay, TickUrgency::from_saved(priority))
     }
-    ColumnTicks {
-        block: block
+    ColumnTicks::new(
+        block
             .into_iter()
             .map(|tick| stored_tick(tick.pos, tick.kind.id(), tick.delay, tick.priority))
             .collect(),
-        fluid: fluid
+        fluid
             .into_iter()
             .map(|tick| stored_tick(tick.pos, tick.kind.id(), tick.delay, tick.priority))
             .collect(),
-    }
+    )
 }
 
 fn heightmaps_of(maps: &ColumnHeightmapSet) -> Heightmaps {
@@ -913,9 +902,7 @@ fn heightmaps_of(maps: &ColumnHeightmapSet) -> Heightmaps {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, DiskStore};
-    use mcrs_minecraft_anvil::ChunkStructures;
     use mcrs_minecraft_anvil::SECTOR_BYTES;
-    use mcrs_minecraft_anvil::UpgradeData;
     use mcrs_minecraft_block_key::block_keys::Block;
     use mcrs_minecraft_chunk::{LightStorage, VoxelPalette};
     use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
@@ -966,28 +953,17 @@ mod tests {
     fn column(block: Block, biome: u8, status: ChunkStatus) -> StoredColumn {
         let blocks = test_corpus().0.clone();
         let state = blocks.default_state_of(block.id());
-        StoredColumn {
-            status,
-            is_light_on: true,
-            inhabited_time: 12,
-            last_update: 34,
-            min_section_y: 0,
-            sections: vec![StoredSection {
-                blocks: ChunkBlocks::new(VoxelPalette::homogeneous(state)),
-                biomes: VoxelPalette::homogeneous(biome),
-                block_light: Some(BlockLight(LightStorage::Uniform(15))),
-                sky_light: Some(SkyLight(LightStorage::Uniform(7))),
-            }],
-            block_entities: Vec::new(),
-            unknown_block_entities: Vec::new(),
-            heightmaps: full_maps(),
-            retrogen: None,
-            structures: ChunkStructures::default(),
-            post_processing: Vec::new(),
-            upgrade_data: UpgradeData::default(),
-            blending_data: None,
-            ticks: ColumnTicks::default(),
-        }
+        let mut column = StoredColumn::new(status, 0, full_maps());
+        column.is_light_on = true;
+        column.inhabited_time = 12;
+        column.last_update = 34;
+        column.sections = vec![StoredSection::new(
+            ChunkBlocks::new(VoxelPalette::homogeneous(state)),
+            VoxelPalette::homogeneous(biome),
+            Some(BlockLight(LightStorage::Uniform(15))),
+            Some(SkyLight(LightStorage::Uniform(7))),
+        )];
+        column
     }
 
     #[test]
@@ -1217,18 +1193,18 @@ mod tests {
             max_section: 20,
             heights: None,
         });
-        chunk.ticks.block.push(StoredTick {
-            pos: BlockPos::new(3, 5, 4),
-            kind: Block::Stone.id(),
-            delay: -2,
-            priority: TickUrgency::High,
-        });
-        chunk.ticks.fluid.push(StoredTick {
-            pos: BlockPos::new(5, 6, 7),
-            kind: Fluid::Water.id(),
-            delay: 9,
-            priority: TickUrgency::Low,
-        });
+        chunk.ticks.block.push(StoredTick::new(
+            BlockPos::new(3, 5, 4),
+            Block::Stone.id(),
+            -2,
+            TickUrgency::High,
+        ));
+        chunk.ticks.fluid.push(StoredTick::new(
+            BlockPos::new(5, 6, 7),
+            Fluid::Water.id(),
+            9,
+            TickUrgency::Low,
+        ));
 
         let blocks = test_corpus().0.clone();
         let registries = test_registries().clone();
@@ -1260,21 +1236,21 @@ mod tests {
         );
         assert_eq!(
             read.ticks.block,
-            vec![StoredTick {
-                pos: BlockPos::new(3, 5, 4),
-                kind: Block::Stone.id(),
-                delay: -2,
-                priority: TickUrgency::High,
-            }]
+            vec![StoredTick::new(
+                BlockPos::new(3, 5, 4),
+                Block::Stone.id(),
+                -2,
+                TickUrgency::High,
+            )]
         );
         assert_eq!(
             read.ticks.fluid,
-            vec![StoredTick {
-                pos: BlockPos::new(5, 6, 7),
-                kind: Fluid::Water.id(),
-                delay: 9,
-                priority: TickUrgency::Low,
-            }]
+            vec![StoredTick::new(
+                BlockPos::new(5, 6, 7),
+                Fluid::Water.id(),
+                9,
+                TickUrgency::Low,
+            )]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }

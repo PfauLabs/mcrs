@@ -16,7 +16,7 @@ use crate::column_asks::ColumnOrigin;
 use crate::column_light::ColumnLight;
 use crate::column_snapshot::ColumnSnapshots;
 use crate::column_store::{ColumnStoreLink, Delivery, FetchedAnswer};
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Resource, Default)]
 pub struct ColumnProduction {

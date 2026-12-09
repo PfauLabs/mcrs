@@ -18,9 +18,9 @@ use crate::column_asks::{ColumnHold, Hold};
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
 use crate::stored_columns_landing::TakenFromStore;
+use mcrs_minecraft_anvil::ColumnTicks;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_random_tick::GameTick;
-use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
 use mcrs_voxel::ColumnPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -40,6 +40,7 @@ use crate::hot_ticket::{
     CellCrossing, hot_tickets_stale, raise_hot_ticket, release_hot_ticket, track_hot_tickets,
 };
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
+use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_engine_bus::{
     ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView, ViewerPosition,
 };
@@ -47,7 +48,6 @@ use mcrs_minecraft_engine_columns::{
     ColumnProduction, ColumnProductionSet, ColumnSnapshots, ColumnStoreLink, ColumnStreamSet,
     Delivery, HeldColumns, ViewedColumn,
 };
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 
 pub struct ColumnStreamPlugin;
 

@@ -4,12 +4,12 @@ use bevy_ecs::prelude::{
     Commands, Component, Has, Local, ParamSet, Query, Res, ResMut, Resource, Single, With,
 };
 use mcrs_engine_store::{ChunkVersion, StoreOutput, VersionedChunk};
+use mcrs_minecraft_anvil::{ColumnTicks, StoredColumn, StoredSection};
 use mcrs_minecraft_engine_dimension::{Dimension, InDimension};
 use mcrs_minecraft_engine_section::{
     ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
     SectionStages, spawn_block_entities,
 };
-use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
@@ -19,7 +19,6 @@ use crate::column_store::{
 };
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
-use mcrs_minecraft_region_disk::stored_column::{StoredColumn, StoredSection};
 
 #[derive(Component, Clone, Copy, Debug, Default)]
 #[component(storage = "SparseSet")]
@@ -378,8 +377,6 @@ impl LandedTicks {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use mcrs_minecraft_anvil::ChunkStructures;
-    use mcrs_minecraft_anvil::UpgradeData;
     use mcrs_minecraft_chunk::VoxelPalette;
 
     use mcrs_minecraft_resource::ResourceLocationBuf;
@@ -390,26 +387,12 @@ pub(crate) mod tests {
     use bevy_ecs::world::World;
     use mcrs_engine_store::StoreInput;
 
-    use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
-
     pub(crate) fn empty_column() -> StoredColumn {
-        StoredColumn {
-            status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
-            is_light_on: false,
-            inhabited_time: 0,
-            last_update: 0,
-            min_section_y: 0,
-            sections: Vec::new(),
-            block_entities: Vec::new(),
-            unknown_block_entities: Vec::new(),
-            heightmaps: mcrs_minecraft_heightmap::ColumnHeightmapSet::new(0, 0),
-            retrogen: None,
-            structures: ChunkStructures::default(),
-            post_processing: Vec::new(),
-            upgrade_data: UpgradeData::default(),
-            blending_data: None,
-            ticks: ColumnTicks::default(),
-        }
+        StoredColumn::new(
+            mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
+            0,
+            mcrs_minecraft_heightmap::ColumnHeightmapSet::new(0, 0),
+        )
     }
 
     #[test]
@@ -449,11 +432,13 @@ pub(crate) mod tests {
 
         let mut stored = empty_column();
         stored.sections = (0..ROWS)
-            .map(|_| StoredSection {
-                blocks: ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
-                biomes: BiomePalette::default(),
-                block_light: None,
-                sky_light: None,
+            .map(|_| {
+                StoredSection::new(
+                    ChunkBlocks::new(SectionStates::homogeneous(BlockStateId::AIR)),
+                    BiomePalette::default(),
+                    None,
+                    None,
+                )
             })
             .collect();
         stored.inhabited_time = 77;
@@ -528,15 +513,17 @@ pub(crate) mod tests {
         world.entity_mut(dim).insert((Dimension, index));
         let mut stored = empty_column();
         stored.sections = (0..2)
-            .map(|_| StoredSection {
-                blocks: mcrs_minecraft_chunk::ChunkBlocks::new(
-                    mcrs_minecraft_engine_section::SectionStates::homogeneous(
-                        mcrs_voxel::BlockStateId::AIR,
+            .map(|_| {
+                StoredSection::new(
+                    mcrs_minecraft_chunk::ChunkBlocks::new(
+                        mcrs_minecraft_engine_section::SectionStates::homogeneous(
+                            mcrs_voxel::BlockStateId::AIR,
+                        ),
                     ),
-                ),
-                biomes: VoxelPalette::default(),
-                block_light: None,
-                sky_light: None,
+                    VoxelPalette::default(),
+                    None,
+                    None,
+                )
             })
             .collect();
 
@@ -710,16 +697,16 @@ pub(crate) mod tests {
         world.entity_mut(dim).insert((Dimension, index));
         world.insert_resource(store);
         let mut stored = empty_column();
-        stored.sections = vec![StoredSection {
-            blocks: mcrs_minecraft_chunk::ChunkBlocks::new(
+        stored.sections = vec![StoredSection::new(
+            mcrs_minecraft_chunk::ChunkBlocks::new(
                 mcrs_minecraft_engine_section::SectionStates::homogeneous(
                     mcrs_voxel::BlockStateId::AIR,
                 ),
             ),
-            biomes: VoxelPalette::default(),
-            block_light: None,
-            sky_light: None,
-        }];
+            VoxelPalette::default(),
+            None,
+            None,
+        )];
 
         let mut disk: VecDeque<ColumnPos> = VecDeque::new();
         let mut sent = Vec::new();

@@ -16,7 +16,7 @@ use crate::column_asks::{
 use crate::column_generation::{
     GenerationAnswer, GenerationOutcome, GenerationPin, GenerationWant,
 };
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
 

@@ -2,7 +2,7 @@ use mcrs_minecraft_chunk::{LightLayer, LightStorage, SectionNibbles as LightNibb
 use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
 use std::borrow::Cow;
 
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WireRow {

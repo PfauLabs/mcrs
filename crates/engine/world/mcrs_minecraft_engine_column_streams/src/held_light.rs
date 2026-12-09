@@ -5,7 +5,7 @@ use mcrs_minecraft_engine_column_lifecycle::SectionRelit;
 use mcrs_voxel::SectionPos;
 
 use crate::light_codec::SectionLight;
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct HeldLight {

@@ -1,13 +1,11 @@
 use bevy_tasks::{Task, TaskPool, TaskPoolBuilder};
 use mcrs_engine_link::{InFlight, Step, TaskOutcome};
-use mcrs_minecraft_anvil::UpgradeData;
-use mcrs_minecraft_anvil::{ChunkStructures, StructureStart};
+use mcrs_minecraft_anvil::{ChunkStructures, StoredColumn, StoredSection, StructureStart};
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
 use mcrs_minecraft_engine_columns::{GenerationAnswer, GenerationOutcome, GenerationPin};
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, min_column_distance};
-use mcrs_minecraft_region_disk::stored_column::{StoredColumn, StoredSection};
 use mcrs_minecraft_worldgen_generator::GenerationScratch;
 use mcrs_minecraft_worldgen_generator::generation_planner::{
     GenerationPlanner, PlanResult, PlanTicket,
@@ -516,12 +514,12 @@ impl GenerationStage {
                     .and_then(|slot| usize::try_from(slot).ok())
                     .and_then(|slot| merged.sections.get(slot))
                     .and_then(Option::as_ref)?;
-                Some(StoredSection {
-                    blocks: ChunkBlocks::new(section_states(blocks, states)),
-                    biomes: biomes.clone(),
-                    block_light: None,
-                    sky_light: None,
-                })
+                Some(StoredSection::new(
+                    ChunkBlocks::new(section_states(blocks, states)),
+                    biomes.clone(),
+                    None,
+                    None,
+                ))
             })
             .collect();
         let heightmaps = merged.maps.clone();
@@ -534,23 +532,16 @@ impl GenerationStage {
         self.store.take_entities(col);
         let block_entities = self.store.block_entities(col);
         let stored = if let Some((sections, heightmaps)) = sections.zip(heightmaps) {
-            Some(StoredColumn {
-                status: mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
-                is_light_on: false,
-                inhabited_time: 0,
-                last_update: 0,
-                min_section_y: self.rows.start,
-                sections,
-                block_entities,
-                unknown_block_entities: Vec::new(),
+            let mut column = StoredColumn::new(
+                mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus::Full,
+                self.rows.start,
                 heightmaps,
-                retrogen: None,
-                structures,
-                post_processing: Vec::new(),
-                upgrade_data: UpgradeData::default(),
-                blending_data: None,
-                ticks,
-            })
+            );
+            column.sections = sections;
+            column.block_entities = block_entities;
+            column.structures = structures;
+            column.ticks = ticks;
+            Some(column)
         } else {
             warn!(
                 x = col.x,

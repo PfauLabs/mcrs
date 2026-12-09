@@ -21,7 +21,7 @@ use mcrs_voxel::{BlockStateId, ColumnPos};
 use tracing::warn;
 
 use crate::light_codec::{build_fullbright_light_data, build_stored_light_data};
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
+use mcrs_minecraft_anvil::StoredColumn;
 
 #[derive(Clone, Copy)]
 pub(crate) struct DirectBits {

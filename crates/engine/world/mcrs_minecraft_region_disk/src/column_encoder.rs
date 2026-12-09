@@ -1,5 +1,5 @@
 use mcrs_minecraft_anvil::{
-    PaletteNames, RecordCompression, RecordPayload, RegionErrorKind, write_chunk,
+    PaletteNames, RecordCompression, RecordPayload, RegionErrorKind, StoredColumn, write_chunk,
 };
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::VoxelId;
@@ -8,7 +8,6 @@ use mcrs_voxel::ColumnPos;
 use rustc_hash::FxHashMap;
 
 use crate::RegionDiskError;
-use crate::stored_column::StoredColumn;
 
 #[derive(Clone)]
 pub struct ColumnEncoder {

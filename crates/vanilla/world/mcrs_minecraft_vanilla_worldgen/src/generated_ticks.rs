@@ -1,7 +1,7 @@
 use std::hash::Hash;
 
+use mcrs_minecraft_anvil::{ColumnTicks, StoredTick};
 use mcrs_minecraft_block::definition::BlockDefinitions;
-use mcrs_minecraft_region_disk::column_ticks::{ColumnTicks, StoredTick};
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
 use mcrs_minecraft_worldgen_feature::placer::GenerationKinds;
 use mcrs_voxel::BlockPos;
@@ -51,11 +51,6 @@ fn keep<T: Copy + Eq + Hash>(
     priority: TickUrgency,
 ) {
     if seen.insert((pos, kind)) {
-        ticks.push(StoredTick {
-            pos,
-            kind,
-            delay: 0,
-            priority,
-        });
+        ticks.push(StoredTick::new(pos, kind, 0, priority));
     }
 }

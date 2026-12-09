@@ -19,12 +19,12 @@ use mcrs_engine_store::{
     RecordDecision, RecordSize, VersionedChunk,
 };
 use mcrs_engine_store::{SharedStore, StoreInput};
+use mcrs_minecraft_anvil::StoredColumn;
 use mcrs_minecraft_core::Versioned;
 use mcrs_minecraft_engine_column_lifecycle::{HALO, column_key};
 use mcrs_minecraft_engine_registries::RegistrySnapshot;
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_environment::WorldClocks;
-use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 use mcrs_minecraft_region_disk::{RegionDisk, RegionDiskError};
 use mcrs_voxel::{ColumnPos, RegionPos};
 use rustc_hash::FxHashMap;
@@ -1140,14 +1140,11 @@ pub fn tick_dimensions(world: &mut World) {
 mod tests {
     use super::*;
     use mcrs_engine_store::{ChunkVersion, StoreOutput};
-    use mcrs_minecraft_anvil::ChunkStructures;
-    use mcrs_minecraft_anvil::UpgradeData;
     use mcrs_minecraft_chunk_key::chunk_status_keys::ChunkStatus;
     use mcrs_minecraft_command::CommandLevel;
     use mcrs_minecraft_core::LookAnchor;
     use mcrs_minecraft_engine_column_lifecycle::region_partition;
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-    use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
     use std::num::NonZeroU32;
 
     use mcrs_minecraft_engine_channel::SourceState;
@@ -1421,23 +1418,9 @@ mod tests {
     }
 
     fn column(inhabited_time: i64) -> StoredColumn {
-        StoredColumn {
-            status: ChunkStatus::Full,
-            is_light_on: false,
-            inhabited_time,
-            last_update: 0,
-            min_section_y: 0,
-            sections: Vec::new(),
-            block_entities: Vec::new(),
-            unknown_block_entities: Vec::new(),
-            heightmaps: ColumnHeightmapSet::new(0, 0),
-            retrogen: None,
-            structures: ChunkStructures::default(),
-            post_processing: Vec::new(),
-            upgrade_data: UpgradeData::default(),
-            blending_data: None,
-            ticks: ColumnTicks::default(),
-        }
+        let mut column = StoredColumn::new(ChunkStatus::Full, 0, ColumnHeightmapSet::new(0, 0));
+        column.inhabited_time = inhabited_time;
+        column
     }
 
     #[test]

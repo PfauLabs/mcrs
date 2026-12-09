@@ -12,6 +12,18 @@ pub struct StoredTick<T> {
     pub priority: TickUrgency,
 }
 
+impl<T> StoredTick<T> {
+    #[must_use]
+    pub fn new(pos: BlockPos, kind: T, delay: i32, priority: TickUrgency) -> Self {
+        Self {
+            pos,
+            kind,
+            delay,
+            priority,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ColumnTicks {
     pub block: Vec<StoredTick<Id<Block>>>,
@@ -19,6 +31,11 @@ pub struct ColumnTicks {
 }
 
 impl ColumnTicks {
+    #[must_use]
+    pub fn new(block: Vec<StoredTick<Id<Block>>>, fluid: Vec<StoredTick<Id<Fluid>>>) -> Self {
+        Self { block, fluid }
+    }
+
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.block.is_empty() && self.fluid.is_empty()
