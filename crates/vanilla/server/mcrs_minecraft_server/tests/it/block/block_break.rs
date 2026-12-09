@@ -570,21 +570,20 @@ fn brk_req_002_an_abort_gets_the_ack_and_an_observer_gets_a_destruction_of_255()
 }
 
 #[test]
-fn brk_brk_009_a_start_action_extinguishes_fire() {
+fn brk_brk_009_a_start_action_breaks_fire_without_an_extinguish_event() {
     for block in ["minecraft:fire", "minecraft:soul_fire"] {
         let mut server = server();
         let fire = default_state(&mut server, block);
 
         let answer = break_at(&mut server, GameMode::Creative, fire, NEAR);
 
-        assert_eq!(
-            answer.breaker,
-            ["level_event 1009 0", "block_update 0", "ack 5"],
-            "{block}"
-        );
+        assert_eq!(answer.breaker, ["block_update 0", "ack 5"], "{block}");
         assert_eq!(
             answer.watcher,
-            ["level_event 1009 0", "block_update 0"],
+            [
+                format!("level_event 2001 {}", fire.number()),
+                "block_update 0".to_owned()
+            ],
             "{block}"
         );
     }
