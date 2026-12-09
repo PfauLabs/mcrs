@@ -1799,3 +1799,7 @@ model. The sentence on the check in section "The value" follows decision 2.
 of step 4c. Each registry that the shape file names gets a generated table with its tags, and
 the steps 4c-0a, 4c-0b and 4c-0c come before 4c. Open question 1 about the tags of 11 registries
 goes to the specification author, and it gates step 4c.
+
+2026-12-10: the lead accepts decision 10 of section "The decisions of the name tables". Step
+4c-0b changes the imports of 13 crates outside `item` in one pull request, because a re-export
+is a second path. Step 4c-0a is done: `Registries` has `tag_id_of` and `tag_name_of`.

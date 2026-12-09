@@ -77,6 +77,10 @@ impl TagTable {
         TagId::checked(*self.index.get(&name)?, self.len())
     }
 
+    pub(crate) fn number_of(&self, name: ResourceLocation<'_>) -> Option<u16> {
+        self.index.get(&name).copied()
+    }
+
     pub(crate) fn name(&self, number: usize) -> Option<&ResourceLocationBuf> {
         self.tag(number).map(|tag| &tag.name)
     }
