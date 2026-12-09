@@ -122,11 +122,7 @@ pub(crate) fn video_settings_screen(
         Widget::new(
             RENDER_DISTANCE,
             GuiRect::default(),
-            distance_caption(
-                language,
-                "options.renderDistance",
-                i32::from(view_distance),
-            ),
+            distance_caption(language, "options.renderDistance", i32::from(view_distance)),
             WidgetKind::Slider(render_distance_slider),
         ),
         Widget::new(
@@ -367,12 +363,7 @@ fn distance_caption(language: &ClientLanguage, name_key: &str, columns: i32) -> 
         .into_iter()
         .map(|span| span.text)
         .collect();
-    option_caption(
-        language,
-        "options.generic_value",
-        name_key,
-        &value,
-    )
+    option_caption(language, "options.generic_value", name_key, &value)
 }
 
 fn clouds_caption(language: &ClientLanguage, clouds: bool) -> String {

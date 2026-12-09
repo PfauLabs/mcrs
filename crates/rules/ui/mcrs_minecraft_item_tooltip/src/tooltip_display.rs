@@ -7,11 +7,13 @@ use mcrs_minecraft_item_shape::Typed;
 use mcrs_minecraft_item_shape::ValueRef;
 use mcrs_minecraft_item_shape::ValueView;
 
-const HIDE_TOOLTIP: u8 = 0;
-const HIDDEN_COMPONENTS: u8 = 1;
+const SPLIT_LINES: u8 = 0;
+const HIDE_TOOLTIP: u8 = 1;
+const HIDDEN_COMPONENTS: u8 = 2;
 
 #[derive(Clone, Copy)]
 pub(crate) struct TooltipDisplay<'a> {
+    pub(crate) split_lines: bool,
     pub(crate) hide_tooltip: bool,
     hidden: Elements<'a>,
 }
@@ -21,6 +23,11 @@ impl<'a> Typed<'a> for TooltipDisplay<'a> {
 
     fn read(value: ValueRef<'a>) -> Option<Self> {
         let Ok(ValueView::Record(record)) = ValueView::of(value) else {
+            return None;
+        };
+        let Ok(ValueView::Leaf(Leaf::Bool(split_lines))) =
+            ValueView::of(record.field(SPLIT_LINES).ok()?)
+        else {
             return None;
         };
         let Ok(ValueView::Leaf(Leaf::Bool(hide_tooltip))) =
@@ -33,6 +40,7 @@ impl<'a> Typed<'a> for TooltipDisplay<'a> {
             return None;
         };
         Some(Self {
+            split_lines,
             hide_tooltip,
             hidden,
         })

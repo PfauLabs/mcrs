@@ -1,5 +1,4 @@
 use bevy::prelude::*;
-use bevy::time::Real;
 use mcrs_minecraft_container_click::Clicked;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Stacks;
@@ -14,7 +13,7 @@ use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_item_tooltip::{
-    AttackBases, TooltipDetail, TooltipInputs, TooltipView, append_tooltip_parts,
+    AttackBases, TooltipDetail, TooltipInputs, TooltipView, append_tooltip_parts, splits_lines,
 };
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_player_holders::PlayerHolders;
@@ -32,7 +31,6 @@ use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::WHITE;
-use mcrs_minecraft_gui_scene::gui_clock;
 
 const GRID_WIDGETS: u32 = 1 << 16;
 
@@ -81,17 +79,10 @@ struct ShownStack {
     style: TooltipStyle,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct HoverStart {
-    menu: Entity,
-    slot: TooltipSlot,
-    millis: u64,
-}
-
 #[derive(Default)]
 pub struct MenuItemTooltip {
     shown: Option<ShownStack>,
-    start: Option<HoverStart>,
+    gap_rows: usize,
     parts: Vec<Text>,
     added: Vec<Text>,
     spans: Vec<Span>,
@@ -108,10 +99,6 @@ pub struct LineSources<'a> {
 impl MenuItemTooltip {
     pub fn forget(&mut self) {
         self.shown = None;
-    }
-
-    pub fn leave(&mut self) {
-        self.start = None;
     }
 
     pub fn follow(
@@ -174,19 +161,40 @@ impl MenuItemTooltip {
             let after_first = 1..1;
             self.parts.splice(after_first, self.added.drain(..));
         }
+        self.lines.clear();
+        if splits_lines(stack, items) {
+            self.write_split(sources);
+        } else {
+            self.write_unwrapped(sources);
+        }
+    }
+
+    fn part_spans(part: &Text, sources: &LineSources, spans: &mut Vec<Span>) {
+        match part.map(&ItemHoverMap) {
+            Ok(part) => spans.extend(text_spans(&part, sources.language, WHITE)),
+            Err(_) => spans.push(Span::new(sources.language.plain_text(part), WHITE)),
+        }
+    }
+
+    fn write_split(&mut self, sources: &LineSources) {
         self.spans.clear();
-        for (index, part) in self.parts.iter().enumerate() {
-            if index > 0 {
+        if let Some(title) = self.parts.first() {
+            Self::part_spans(title, sources, &mut self.spans);
+        }
+        wrap(
+            &self.spans,
+            TOOLTIP_WRAP_WIDTH,
+            Wrap::Tooltip,
+            sources.font,
+            &mut self.lines,
+        );
+        self.gap_rows = self.lines.len();
+        self.spans.clear();
+        for (index, part) in self.parts.iter().enumerate().skip(1) {
+            if index > 1 {
                 self.spans.push(Span::new("\n", WHITE));
             }
-            match part.map(&ItemHoverMap) {
-                Ok(part) => self
-                    .spans
-                    .extend(text_spans(&part, sources.language, WHITE)),
-                Err(_) => self
-                    .spans
-                    .push(Span::new(sources.language.plain_text(part), WHITE)),
-            }
+            Self::part_spans(part, sources, &mut self.spans);
         }
         wrap(
             &self.spans,
@@ -197,28 +205,24 @@ impl MenuItemTooltip {
         );
     }
 
+    fn write_unwrapped(&mut self, sources: &LineSources) {
+        self.gap_rows = 1;
+        for part in &self.parts {
+            let mut row = Vec::new();
+            Self::part_spans(part, sources, &mut row);
+            self.lines.push(row);
+        }
+    }
+
     pub fn request(
         &mut self,
         hovered: HoveredItem,
-        now_ms: u64,
         pointer: GuiPoint,
         size: GuiSize,
         request: &mut Tooltip,
-    ) -> Option<u64> {
+    ) {
         if self.lines.is_empty() {
-            self.start = None;
-            return None;
-        }
-        let start = match self.start {
-            Some(start) if start.menu == hovered.menu && start.slot == hovered.slot => start,
-            _ => *self.start.insert(HoverStart {
-                menu: hovered.menu,
-                slot: hovered.slot,
-                millis: now_ms,
-            }),
-        };
-        if now_ms <= start.millis {
-            return start.millis.checked_add(1);
+            return;
         }
         let screen = GuiExtent::new(size.width, size.height);
         request.request_widget_lines(
@@ -229,10 +233,9 @@ impl MenuItemTooltip {
                 anchor: TooltipAnchor::Mouse(pointer),
             },
             None,
-            LineGap::AfterFirst,
+            LineGap::After(self.gap_rows),
             &self.lines,
         );
-        None
     }
 }
 
@@ -288,7 +291,6 @@ pub(crate) fn request_menu_item_tooltip(
     font: Option<Res<Font>>,
     config: Res<GuiConfig>,
     screens: MenuScreens,
-    time: Res<Time<Real>>,
     size: Res<GuiSize>,
     pointer: Res<GuiPointer>,
     mut container: Single<(&mut Tooltip, &mut GuiLayer), With<ContainerLayer>>,
@@ -298,7 +300,6 @@ pub(crate) fn request_menu_item_tooltip(
     let (Some(language), Some(atlas), Some(font), Some(registries), Some(_)) =
         (language, atlas, font, registries, shown)
     else {
-        tooltip.leave();
         return;
     };
     if language.is_changed()
@@ -329,7 +330,6 @@ pub(crate) fn request_menu_item_tooltip(
         hovered_entry(*size, pointer, menu, layout, parts, occupant)
     });
     let Some(hovered) = hovered else {
-        tooltip.leave();
         return;
     };
     let style = TooltipStyle {
@@ -344,11 +344,8 @@ pub(crate) fn request_menu_item_tooltip(
         font: &font,
     };
     tooltip.follow(hovered, style, &mut stacks, &sources, |_, _| {});
-    let now_ms = gui_clock(&time);
-    let (request, layer) = &mut *container;
-    if let Some(at) = tooltip.request(hovered, now_ms, pointer, *size, request) {
-        layer.redraw_at(at);
-    }
+    let (request, _) = &mut *container;
+    tooltip.request(hovered, pointer, *size, request);
 }
 
 #[cfg(test)]
@@ -521,20 +518,6 @@ mod tests {
         world.commands().spawn_stack(carried).put_at(cursor, 0);
         world.flush();
         assert_eq!(hover(&mut app, 1), None);
-    }
-
-    #[test]
-    fn the_hover_delay_starts_again_after_a_frame_without_the_menu_screen() {
-        let (mut app, player) = chest_app();
-        assert_eq!(hover(&mut app, 1).as_deref(), Some("Stone"));
-        let menu = open_menu(&mut app, player);
-        app.world_mut().entity_mut(menu).remove::<ContainerScreen>();
-        frame(&mut app);
-        app.world_mut().entity_mut(menu).insert(ContainerScreen);
-        frame(&mut app);
-        assert_eq!(shown_lines(&app), Vec::<String>::new());
-        frame(&mut app);
-        assert_eq!(shown_lines(&app), ["Stone"]);
     }
 
     #[test]
