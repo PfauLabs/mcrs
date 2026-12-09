@@ -9,11 +9,11 @@ use mcrs_minecraft_heightmap::{
 };
 use mcrs_minecraft_nbt_serde::to_nbt_compound;
 use mcrs_minecraft_protocol::{Packet, VarInt};
-use mcrs_minecraft_protocol_game::chunk::{
+use mcrs_minecraft_protocol_clientbound::chunk::{
     ChunkData, ChunkDataBlockEntity, LightChunk, encode_section,
 };
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelChunkWithLight;
-use mcrs_minecraft_protocol_game::section::{biome_direct_bits, block_direct_bits};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::section::{biome_direct_bits, block_direct_bits};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_volume::{PaletteBuffer, SectionBlocks};
 use mcrs_minecraft_volume_paletted::PalettedSection;
@@ -174,7 +174,7 @@ mod tests {
     #[test]
     fn the_chunk_packet_carries_the_three_client_heightmaps() {
         use mcrs_minecraft_protocol::{Decode, Encode};
-        use mcrs_minecraft_protocol_game::chunk::ChunkData;
+        use mcrs_minecraft_protocol_clientbound::chunk::ChunkData;
         use std::borrow::Cow;
 
         let mut surface = SurfaceHeightmap(ColumnHeights::new(384, -64));

@@ -142,6 +142,12 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_predicate`: The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates
 - `mcrs_minecraft_predicate_key`: The keys of the entity sub-predicate type, stat type and custom stat registries
 
+### protocol
+
+- `mcrs_minecraft_protocol_clientbound`: The clientbound play-state packets of Minecraft: Java Edition with their packet table: chunks, light, recipes, advancements, trades and chat
+- `mcrs_minecraft_protocol_field`: The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data
+- `mcrs_minecraft_protocol_serverbound`: The serverbound play-state packets of Minecraft: Java Edition and their packet table
+
 ### recipe
 
 - `mcrs_minecraft_recipe`: The ingredient of a recipe
@@ -212,7 +218,6 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_pack_file`: Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields
 - `mcrs_minecraft_pose`: The pose of an entity with its wire codec, and the dimensions of a player in each pose
 - `mcrs_minecraft_potion`: The keys of the potion registry and of its tags, and the effects of each potion
-- `mcrs_minecraft_protocol_game`: The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat
 - `mcrs_minecraft_resource_pack`: The files of a resource pack, its PNG decoder and the missing texture, with no Bevy
 - `mcrs_minecraft_save`: The files of a world save other than its regions: the level, its world generation settings and each player's file
 - `mcrs_minecraft_scheduled_tick`: Scheduled block and fluid ticks: tick kinds, urgency, pending ticks and the scheduling view over a volume

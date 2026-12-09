@@ -3,7 +3,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCarriedItem;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
 use mcrs_minecraft_inventory_server::InventoryInput;
 

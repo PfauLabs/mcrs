@@ -21,8 +21,8 @@ use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt, WritePacket};
-use mcrs_minecraft_protocol_game::player::MessageSignature;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::player::MessageSignature;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChat, ServerboundChatCommand, ServerboundChatCommandSigned,
     ServerboundCommandSuggestion,
 };

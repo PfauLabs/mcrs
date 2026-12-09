@@ -5,10 +5,10 @@ use mcrs_minecraft_game_mode::{Abilities, PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_network::client::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundSetEntityData,
 };
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_registries::{CurrentRegistries, Namer, Registries};
 
 use crate::game_mode::PermissionLevel;
@@ -185,7 +185,7 @@ mod tests {
     use mcrs_minecraft_network::ConnectionState;
     use mcrs_minecraft_network::metrics::PacketDispatcher;
     use mcrs_minecraft_protocol::{Encode, VarInt};
-    use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_registries::{Declaration, RegistriesBuilder};
     use mcrs_minecraft_registry_receive::{Received, receive};
     use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};

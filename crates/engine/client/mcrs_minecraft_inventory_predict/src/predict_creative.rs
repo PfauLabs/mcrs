@@ -46,7 +46,7 @@ use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCreativeModeSlot;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 
 use crate::click_purpose::ClickPurpose;
 use crate::click_source::ClickSource;

@@ -129,7 +129,7 @@ fn a_shared_packet_changes_the_prediction_as_for_one_player() {
     use mcrs_minecraft_core::BlockStateNumber;
     use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundBlockUpdate,
     };
     use mcrs_voxel::BlockPos;

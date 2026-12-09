@@ -13,7 +13,9 @@ workspace = true
 [dependencies]
 mcrs_minecraft_entity_key = { workspace = true, features = ["bevy"] }
 time.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_voxel.workspace = true
 bevy_tasks.workspace = true

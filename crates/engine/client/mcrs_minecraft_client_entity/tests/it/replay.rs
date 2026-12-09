@@ -3,15 +3,15 @@ use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent,
     ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
     ClientboundMoveEntityRot, ClientboundRotateHead, ClientboundSetEntityData,
     ClientboundTickingState, ClientboundTickingStep, DeltaStep, PositionPath, PositionStep,
     VecDelta,
 };
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
-use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3};
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use uuid::Uuid;

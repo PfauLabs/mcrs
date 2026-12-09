@@ -12,11 +12,11 @@ use mcrs_minecraft_motion_state::MotionAttributes;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_motion_state::{PlayerState, SprintSpeed};
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundSetEntityData,
 };
-use mcrs_minecraft_protocol_game::entity::MetaDataValue;
-use mcrs_minecraft_protocol_game::entity_data_index::POSE;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::apply_entity_data::apply_entity_data;
@@ -234,7 +234,7 @@ mod tests {
     use mcrs_minecraft_attribute_key::AttributeModifier;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerAbilities, ClientboundUpdateAttributes,
     };
 

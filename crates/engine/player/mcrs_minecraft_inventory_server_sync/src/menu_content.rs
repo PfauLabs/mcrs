@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::sent_stack::SentStack;

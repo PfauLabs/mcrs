@@ -3,13 +3,13 @@ use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity::{ClientMotion, EntityTypeData, PreciseSync};
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRotateHead,
     ClientboundSetEntityData, ClientboundSetEntityMotion, DeltaStep, PositionPath, PositionStep,
     VecDelta,
 };
-use mcrs_minecraft_protocol_game::entity::{Metadata, MetadataEntry, MobLooks};
-use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3, position_delta};
+use mcrs_minecraft_protocol_field::entity::{Metadata, MetadataEntry, MobLooks};
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3, position_delta};
 use uuid::Uuid;
 
 use crate::delta_base::all_or_nothing;
@@ -398,8 +398,8 @@ mod tests {
     use bytes::Bytes;
 
     use super::*;
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundMoveEntityPos;
-    use mcrs_minecraft_protocol_game::entity::{MetaDataValue, MetadataEntry};
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundMoveEntityPos;
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
     use mcrs_minecraft_replication::record;
     use mcrs_minecraft_wire::Decode;
     use mcrs_voxel::BlockPos;

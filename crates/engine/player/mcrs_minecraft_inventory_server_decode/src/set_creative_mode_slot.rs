@@ -9,7 +9,7 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCreativeModeSlot;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCreativeModeSlot;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 pub(crate) fn set_creative_mode_slot(

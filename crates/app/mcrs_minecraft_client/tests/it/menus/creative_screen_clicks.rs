@@ -27,7 +27,7 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::{Decode, Encode};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 

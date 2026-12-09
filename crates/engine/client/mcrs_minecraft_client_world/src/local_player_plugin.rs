@@ -10,9 +10,9 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ClientConnection, ClientNetworkSystems};
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundRespawn};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundRespawn};
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerInputFlags, ServerboundAcceptTeleportation, ServerboundClientTickEnd,
     ServerboundMovePlayerPos, ServerboundMovePlayerPosRot, ServerboundMovePlayerRot,
     ServerboundPlayerInput,
@@ -265,8 +265,8 @@ mod tests {
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_game_mode::GameMode;
-    use mcrs_minecraft_protocol_game::PositionFlag;
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
+    use mcrs_minecraft_protocol_clientbound::PositionFlag;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {

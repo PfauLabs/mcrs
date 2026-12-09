@@ -6,7 +6,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_item::component::SwingAnimationKind;
-use mcrs_minecraft_protocol_game::Hand;
+use mcrs_minecraft_protocol_field::Hand;
 
 #[derive(Resource, Debug, Default)]
 pub struct MobChanges {

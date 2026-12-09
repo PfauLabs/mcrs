@@ -6,8 +6,8 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundSetHeldSlot};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCarriedItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundSetHeldSlot};
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
 use crate::last_sent_hotbar_slot::LastSentHotbarSlot;
 use crate::local_player::LocalPlayerTick;
@@ -123,7 +123,7 @@ mod tests {
         use super::*;
         use crate::test_session::{Joined, Server, joined, receive};
         use mcrs_minecraft_protocol::{Decode, Packet};
-        use mcrs_minecraft_protocol_game::serverbound::ServerboundClientTickEnd;
+        use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
 
         fn carried_items(server: &mut Server, ticks: usize) -> Vec<Vec<u16>> {
             let mut sent = vec![Vec::new()];

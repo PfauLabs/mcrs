@@ -6,7 +6,7 @@ use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClose;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
 use mcrs_minecraft_wire::Encode;
 use mcrs_minecraft_wire::VarInt;
 

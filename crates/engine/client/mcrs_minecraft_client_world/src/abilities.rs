@@ -1,11 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundGameEvent, ClientboundLogin, ClientboundPlayerAbilities, ClientboundRespawn,
 };
-use mcrs_minecraft_protocol_game::game_event::GameEventKind;
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 
 use crate::local_motion::{LocalMotion, flight_after_change};
 use crate::player::Player;

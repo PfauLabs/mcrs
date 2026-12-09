@@ -27,10 +27,12 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundSetEntityData, ClientboundUpdateAttributes,
 };
-use mcrs_minecraft_protocol_game::serverbound::{PlayerCommandAction, ServerboundPlayerCommand};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    PlayerCommandAction, ServerboundPlayerCommand,
+};
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 use mcrs_minecraft_save::{PlayerDat, read_player_dat};
 use mcrs_minecraft_server::{

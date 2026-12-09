@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
 use mcrs_minecraft_text::Text;

@@ -6,9 +6,11 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_shared::{AnnounceOpLevel, AnswerOpLevel, PlayerFlying, PlayerOpLevel};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::GameEventKind;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundGameEvent, ClientboundPlayerAbilities};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundGameEvent, ClientboundPlayerAbilities,
+};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChangeGameMode, ServerboundPlayerAbilities,
 };
 

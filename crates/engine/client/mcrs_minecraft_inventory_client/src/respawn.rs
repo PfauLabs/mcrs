@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
 
 use crate::RemoteMenu;
 use crate::leave_container_menu;

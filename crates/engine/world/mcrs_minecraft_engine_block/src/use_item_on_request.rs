@@ -8,8 +8,8 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::Hand;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundUseItemOn;
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundUseItemOn;
 use mcrs_voxel::BlockPos;
 
 #[derive(Message, Clone, Copy, Debug)]

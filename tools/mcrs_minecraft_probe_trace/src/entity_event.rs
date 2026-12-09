@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundRemoveEntities,
     ClientboundTeleportEntity, VecDelta,
 };

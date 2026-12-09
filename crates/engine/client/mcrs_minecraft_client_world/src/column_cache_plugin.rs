@@ -1,7 +1,7 @@
 use bevy::app::{App, Plugin, Update};
 use bevy::ecs::prelude::{IntoScheduleConfigs, ResMut};
 use mcrs_minecraft_network::client::{ClientNetworkSystems, ConnectionEnded, DeferredRows};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 
 use crate::arrivals::{self, Arrivals};
 use crate::block_prediction::BlockPredictions;

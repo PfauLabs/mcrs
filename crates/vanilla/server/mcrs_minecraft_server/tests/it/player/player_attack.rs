@@ -21,10 +21,10 @@ use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundSetEntityMotion,
 };
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     PlayerCommandAction, ServerboundAttack, ServerboundChatCommand, ServerboundPlayerCommand,
     ServerboundPlayerLoaded,
 };

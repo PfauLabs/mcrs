@@ -2,13 +2,14 @@ use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::PositionFlags;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundEntityPositionSync,
     ClientboundMoveEntityPos, ClientboundRemoveEntities, ClientboundRotateHead,
     ClientboundTeleportEntity, ClientboundTickingState, ClientboundTickingStep, PositionPath,
     VecDelta,
 };
-use mcrs_minecraft_protocol_game::{ByteAngle, PositionFlags};
+use mcrs_minecraft_protocol_field::ByteAngle;
 
 use bevy_ecs::message::Messages;
 use mcrs_minecraft_client_entity::{EntityDamaged, NetworkEntities};

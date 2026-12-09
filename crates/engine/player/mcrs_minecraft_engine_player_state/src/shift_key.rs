@@ -4,7 +4,9 @@ use bevy_ecs::prelude::{Component, DetectChangesMut, Entity, On, Query, With, Wi
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::{ServerboundInteract, ServerboundPlayerInput};
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundInteract, ServerboundPlayerInput,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

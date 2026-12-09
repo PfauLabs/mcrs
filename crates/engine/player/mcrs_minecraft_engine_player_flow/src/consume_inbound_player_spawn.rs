@@ -34,8 +34,10 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundLogin, ClientboundPlayerAbilities};
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundLogin, ClientboundPlayerAbilities,
+};
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use tracing::{debug, info};
 

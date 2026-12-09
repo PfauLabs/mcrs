@@ -6,11 +6,11 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetSlot;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetPlayerInventory;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetPlayerInventory;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::fixture::DIRT;

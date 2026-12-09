@@ -1,8 +1,8 @@
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_visual::{SyncedData, UPSIDE_DOWN_NAMES, VariantId};
 use mcrs_minecraft_item::Text;
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, MetadataEntry};
-use mcrs_minecraft_protocol_game::entity_data_index::{
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::{
     AGE_LOCKED, BABY, CUSTOM_NAME, HEALTH, LIVING_FLAGS, MOB_FLAGS, NAME_VISIBLE, POSE,
     SHARED_FLAGS, SLEEPING_POSITION, TAME_FLAGS, TICKS_FROZEN,
 };

@@ -22,8 +22,8 @@ use mcrs_minecraft_engine_player_state::{KeptPlayerData, respawn_packet};
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::PlayerGameMode;
-use mcrs_minecraft_protocol_game::GameEventKind;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundGameEvent;
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
 
 use crate::send_health::SentHealth;
 

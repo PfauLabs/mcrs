@@ -14,9 +14,11 @@ fn is_actions(value: Option<&str>) -> bool {
     value == Some("true")
 }
 
-const WASM32_PACKAGES: [&str; 13] = [
+const WASM32_PACKAGES: [&str; 15] = [
     "mcrs_minecraft_protocol",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_wire",
     "mcrs_minecraft_keys",
     "mcrs_atomic_file",
@@ -63,7 +65,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 208] = [
+const NO_BEVY_PACKAGES: [&str; 210] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -205,7 +207,9 @@ const NO_BEVY_PACKAGES: [&str; 208] = [
     "mcrs_minecraft_predicate",
     "mcrs_minecraft_profile",
     "mcrs_minecraft_protocol",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_random",
     "mcrs_minecraft_random_tick",
     "mcrs_minecraft_recipe",
@@ -304,9 +308,11 @@ const ENTITY_RENDER_PACKAGES: [&str; 6] = [
     "mcrs_minecraft_entity_visual_frame",
 ];
 
-const ENTITY_RENDER_FORBIDDEN: [&str; 8] = [
+const ENTITY_RENDER_FORBIDDEN: [&str; 10] = [
     "mcrs_minecraft_network",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_client",
     "mcrs_minecraft_client_entity",
     "mcrs_minecraft_client_world",
@@ -339,13 +345,15 @@ const INVENTORY_EDGE_PREFIXES: [&str; 6] = [
     "mcrs_minecraft_inventory_server",
 ];
 
-const GAME_DATA_PACKAGES: [&str; 7] = [
+const GAME_DATA_PACKAGES: [&str; 9] = [
     "mcrs_minecraft_block",
     "mcrs_minecraft_chunk",
     "mcrs_minecraft_entity",
     "mcrs_minecraft_item",
     "mcrs_minecraft_particle",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_registries",
 ];
 
@@ -730,7 +738,7 @@ impl Context {
         }
         if !linked.is_empty() {
             return Err(format!(
-                "a crate of the wire or network layer links game data ({}); move the code that needs it to mcrs_minecraft_protocol_game or above",
+                "a crate of the wire or network layer links game data ({}); move the code that needs it to mcrs_minecraft_protocol_field or above",
                 linked.join(", ")
             ));
         }

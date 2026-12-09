@@ -3,11 +3,11 @@ use crate::joined_game::JoinedGame;
 use bevy::prelude::*;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityEvent, ClientboundGameEvent, ClientboundLogin, ClientboundRespawn,
 };
-use mcrs_minecraft_protocol_game::game_event::GameEventKind;
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 
 use crate::player::Player;
 

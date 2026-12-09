@@ -2,8 +2,8 @@ use bevy_math::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::PositionFlags;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::PositionFlags;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerLookAt, ClientboundPlayerPosition,
 };
 

@@ -8,7 +8,7 @@ use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_text::{Color, IntoText};

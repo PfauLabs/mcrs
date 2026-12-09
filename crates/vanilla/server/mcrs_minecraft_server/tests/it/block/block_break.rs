@@ -36,8 +36,8 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_network::ServerSideConnection;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_registry_fixtures::test_item_table;
 use mcrs_minecraft_server::{
@@ -240,7 +240,7 @@ fn section_entry(update: &PacketPayload, pos: BlockPos) -> Option<u16> {
         .find(|entry| {
             (entry.off_x(), entry.off_y(), entry.off_z()) == (local.x(), local.y(), local.z())
         })
-        .map(mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry::block_state)
+        .map(mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry::block_state)
 }
 
 fn describe(payload: &PacketPayload, pos: BlockPos) -> Option<String> {

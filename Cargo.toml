@@ -94,7 +94,9 @@ wgsl-parse = "0.6"
 mcrs_minecraft_wire = { path = "crates/wire/mcrs_minecraft_wire" }
 mcrs_minecraft_wire_macros = { path = "crates/wire/mcrs_minecraft_wire_macros" }
 mcrs_minecraft_protocol = { path = "crates/wire/mcrs_minecraft_protocol" }
-mcrs_minecraft_protocol_game = { path = "crates/data/protocol/mcrs_minecraft_protocol_game" }
+mcrs_minecraft_protocol_field = { path = "crates/data/protocol/mcrs_minecraft_protocol_field" }
+mcrs_minecraft_protocol_clientbound = { path = "crates/data/protocol/mcrs_minecraft_protocol_clientbound" }
+mcrs_minecraft_protocol_serverbound = { path = "crates/data/protocol/mcrs_minecraft_protocol_serverbound" }
 mcrs_minecraft_nbt = { path = "crates/wire/mcrs_minecraft_nbt" }
 mcrs_minecraft_nbt_serde = { path = "crates/wire/mcrs_minecraft_nbt_serde" }
 mcrs_minecraft_snbt = { path = "crates/wire/mcrs_minecraft_snbt" }
@@ -543,7 +545,15 @@ codegen-backend = "llvm"
 opt-level = 3
 codegen-backend = "llvm"
 
-[profile.dev.package."mcrs_minecraft_protocol_game"]
+[profile.dev.package."mcrs_minecraft_protocol_field"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_protocol_clientbound"]
+opt-level = 3
+codegen-backend = "llvm"
+
+[profile.dev.package."mcrs_minecraft_protocol_serverbound"]
 opt-level = 3
 codegen-backend = "llvm"
 

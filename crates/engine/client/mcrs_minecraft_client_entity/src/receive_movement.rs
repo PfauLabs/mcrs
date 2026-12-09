@@ -8,8 +8,8 @@ use mcrs_minecraft_entity_visual::{PacketPath, Placement, Rotation};
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport, apply_teleport};
-use mcrs_minecraft_protocol_game::PositionFlag;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::PositionFlag;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityPosRot,
     ClientboundMoveEntityRot, ClientboundSetEntityMotion, ClientboundTeleportEntity, VecDelta,
 };

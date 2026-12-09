@@ -1,5 +1,5 @@
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundEntityPositionSync, PositionPath,
 };
 use std::time::Instant;

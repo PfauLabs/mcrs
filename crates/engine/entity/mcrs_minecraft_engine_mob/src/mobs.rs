@@ -1,6 +1,6 @@
 use bevy_ecs::component::Component;
 use mcrs_minecraft_entity::EntityTypeData;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 
 use crate::mob_swing::MobSwing;
 

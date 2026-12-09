@@ -7,11 +7,11 @@ use mcrs_minecraft_protocol::Encode;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol::packets::table::game_serverbound;
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::serverbound::PlayerCommandAction;
-use mcrs_minecraft_protocol_game::serverbound::PlayerInputFlags;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerCommand;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerInput;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::PlayerCommandAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::PlayerInputFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerInput;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Module {

@@ -21,7 +21,7 @@ use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::HandAction;
 use mcrs_minecraft_protocol::{Encode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 
 use super::container_menus;
 use crate::local_world::{self, InventoryScreen, LocalWorld};

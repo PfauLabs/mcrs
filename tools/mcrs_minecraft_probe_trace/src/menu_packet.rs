@@ -4,7 +4,7 @@ use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;
 use mcrs_minecraft_protocol::{Decode, Packet};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundContainerClose, ClientboundContainerSetContent, ClientboundContainerSetData,
     ClientboundContainerSetSlot, ClientboundOpenScreen, ClientboundSetCursorItem,
     ClientboundSetHeldSlot, ClientboundSetPlayerInventory,

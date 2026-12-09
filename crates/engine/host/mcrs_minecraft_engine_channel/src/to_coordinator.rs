@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
 

@@ -30,10 +30,10 @@ use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_item_component::{Count, InteractAnimation, Kind, SwingAnimation, SwingKind};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_pose::Dimensions;
-use mcrs_minecraft_protocol_game::Hand;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSystemChatPacket,
 };
+use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_minecraft_text::{Color, IntoText, RawText, Text, TranslateArg};
 use mcrs_minecraft_volume::{BlockVolume, Unavailable, Volume};

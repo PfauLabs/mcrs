@@ -17,8 +17,8 @@ use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::ItemStack;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetSlot;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::menu_content::menu_content;

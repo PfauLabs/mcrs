@@ -53,7 +53,7 @@
     ru: "Остальные play-пакеты идут сырыми байтами. Одна версия игры за раз, трансляция для старых клиентов только запланирована."
   state: partial
   issues: [295, 537]
-  evidence: "crates/wire/mcrs_minecraft_protocol/src/packets/table.rs; crates/data/protocol/mcrs_minecraft_protocol_game/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/packet_tables.rs"
+  evidence: "crates/wire/mcrs_minecraft_protocol/src/packets/table.rs; crates/data/protocol/mcrs_minecraft_protocol_clientbound/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_serverbound/src/table.rs; crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/codec/packet_tables.rs; crates/data/protocol/mcrs_minecraft_protocol_serverbound/tests/it/packet_tables.rs"
   verified: 2026-11-30
 
 - id: network

@@ -57,8 +57,10 @@ use mcrs_minecraft_network::{
 };
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Encode, Packet, PacketKind, WritePacket, anyhow};
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundPing, ClientboundPlayerInfoUpdate};
-use mcrs_minecraft_protocol_game::player_list::{PlayerListActions, PlayerListEntry};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
+    ClientboundPing, ClientboundPlayerInfoUpdate,
+};
+use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_text::Text;
 use std::borrow::Cow;
 use std::mem;

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use bevy::ecs::prelude::Resource;
 use mcrs_minecraft_block_entity::SignUpdate;
 use mcrs_minecraft_engine_entity_visual::TickingArea;
-use mcrs_minecraft_protocol_game::light_codec::ColumnLight;
+use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column::{Column, SectionSlot};
@@ -275,13 +275,13 @@ mod tests {
     use mcrs_minecraft_chunk::section::Biomes;
     use mcrs_minecraft_chunk::{PalettedContainer, SectionKind, VoxelId};
     use mcrs_minecraft_protocol::{Decode, VarInt};
-    use mcrs_minecraft_protocol_game::chunk::{
+    use mcrs_minecraft_protocol_clientbound::chunk::{
         ChunkData, ChunkDataBlockEntity, ChunkSection, LightData,
     };
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundLevelChunkWithLight, ClientboundLightUpdate,
     };
-    use mcrs_minecraft_protocol_game::light_codec::unpack_light_data;
+    use mcrs_minecraft_protocol_clientbound::light_codec::unpack_light_data;
 
     use super::*;
     use crate::column::OPEN_SKY;

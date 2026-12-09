@@ -1,6 +1,6 @@
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_item::ProtoStack;
-use mcrs_minecraft_protocol_game::entity::{MetadataEntry, MobLooks};
+use mcrs_minecraft_protocol_field::entity::{MetadataEntry, MobLooks};
 use mcrs_minecraft_registries::Wire;
 use mcrs_voxel::BlockPos;
 

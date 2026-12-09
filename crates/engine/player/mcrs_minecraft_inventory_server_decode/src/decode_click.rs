@@ -2,7 +2,7 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClick;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
 
 use mcrs_minecraft_inventory_server::ClaimedSlot;
 use mcrs_minecraft_inventory_server::InventoryInput;

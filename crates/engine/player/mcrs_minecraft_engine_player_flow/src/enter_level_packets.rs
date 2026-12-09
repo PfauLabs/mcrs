@@ -3,8 +3,8 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::{PlayerOpLevel, ticking_state, ticking_step};
 use mcrs_minecraft_engine_tick::TickPace;
-use mcrs_minecraft_protocol_game::GameEventKind;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundGameEvent, ClientboundPlayerAbilities, ClientboundPlayerPosition,
 };
 

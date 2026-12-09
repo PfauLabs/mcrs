@@ -119,7 +119,7 @@ mod tests {
     use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerAbilities, ClientboundSetHealth, ClientboundUpdateAttributes,
     };
 
@@ -258,12 +258,12 @@ mod tests {
         use mcrs_minecraft_core::Look;
         use mcrs_minecraft_pose::Pose;
         use mcrs_minecraft_protocol::Packet;
-        use mcrs_minecraft_protocol_game::PositionFlags;
-        use mcrs_minecraft_protocol_game::clientbound::{
+        use mcrs_minecraft_protocol_clientbound::PositionFlags;
+        use mcrs_minecraft_protocol_clientbound::clientbound::{
             ClientboundGameEvent, ClientboundPlayerPosition,
         };
-        use mcrs_minecraft_protocol_game::game_event::GameEventKind;
-        use mcrs_minecraft_protocol_game::serverbound::{
+        use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+        use mcrs_minecraft_protocol_serverbound::serverbound::{
             ServerboundAcceptTeleportation, ServerboundClientTickEnd, ServerboundMovePlayerPos,
             ServerboundPlayerInput, ServerboundPlayerLoaded,
         };

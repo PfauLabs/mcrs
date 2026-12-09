@@ -15,14 +15,14 @@ use mcrs_minecraft_entity_visual::{
 };
 use mcrs_minecraft_entity_visual_frame::{SleepingBed, TickVelocity};
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundDamageEvent, ClientboundEntityEvent, ClientboundHurtAnimation,
     ClientboundLogin, ClientboundRemoveEntities, ClientboundRespawn, ClientboundRotateHead,
     ClientboundSetEntityData, ClientboundSetEquipment, ClientboundTickingState,
     ClientboundTickingStep, ClientboundUpdateAttributes,
 };
-use mcrs_minecraft_protocol_game::entity::MetaDataValue;
-use mcrs_minecraft_protocol_game::entity_data_index;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity_data_index;
 
 use crate::add_entity_data::AddEntityData;
 use crate::entity_damaged::EntityDamaged;

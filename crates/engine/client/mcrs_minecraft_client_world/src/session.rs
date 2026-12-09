@@ -6,8 +6,8 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundGameEvent;
-use mcrs_minecraft_protocol_game::game_event::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundGameEvent;
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 use mcrs_minecraft_save::SaveLock;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]

@@ -20,12 +20,12 @@ use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundBundleDelimiter;
 use mcrs_minecraft_protocol::{Result, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundRemoveEntities, ClientboundSetEntityData,
     ClientboundSwingAnimation,
 };
-use mcrs_minecraft_protocol_game::entity::Metadata;
-use mcrs_minecraft_protocol_game::{Hand, LpVec3};
+use mcrs_minecraft_protocol_field::entity::Metadata;
+use mcrs_minecraft_protocol_field::{Hand, LpVec3};
 use mcrs_minecraft_replication::{
     MobReport, MobSignal, PlayerData, PlayerEntries, PlayerSpawn, ReplicationData, SwingRecipients,
     record, wire_id,
@@ -794,12 +794,12 @@ mod tests {
     use mcrs_minecraft_entity::EntityTypeData;
     use mcrs_minecraft_entity_key::TileKey;
     use mcrs_minecraft_item::ProtoStack;
-    use mcrs_minecraft_protocol_game::ByteAngle;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundSetEntityData, ClientboundTakeItemEntity,
     };
-    use mcrs_minecraft_protocol_game::entity::MobLooks;
-    use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::ByteAngle;
+    use mcrs_minecraft_protocol_field::entity::MobLooks;
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
     use mcrs_minecraft_registries::Wire;
     use mcrs_minecraft_wire::Decode;
 

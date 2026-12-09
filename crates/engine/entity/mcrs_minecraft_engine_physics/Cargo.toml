@@ -31,7 +31,7 @@ mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_body_grid.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true

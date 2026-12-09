@@ -31,13 +31,15 @@ mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_voxel.workspace = true
 tracing.workspace = true
 mcrs_minecraft_core.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_protocol_clientbound.workspace = true
 bytes.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 mcrs_minecraft_inventory_file.workspace = true

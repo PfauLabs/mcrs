@@ -4,8 +4,8 @@ use mcrs_minecraft_engine_entity::{Rotation, Transform};
 use mcrs_minecraft_motion_state::Orientation;
 use mcrs_minecraft_player_motion_state::{PlayerState, Relative, Teleport};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::PositionFlags;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerPosition;
+use mcrs_minecraft_protocol_clientbound::PositionFlags;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerPosition;
 
 use crate::saved_transform;
 use mcrs_minecraft_engine_bus::GameTime;
@@ -143,7 +143,7 @@ pub fn position_packet(teleport_id: i32, teleport: &Teleport) -> ClientboundPlay
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol_game::PositionFlag;
+    use mcrs_minecraft_protocol_clientbound::PositionFlag;
 
     fn at(x: f64) -> Transform {
         Transform::default().with_translation(DVec3::new(x, 64.0, 0.0))

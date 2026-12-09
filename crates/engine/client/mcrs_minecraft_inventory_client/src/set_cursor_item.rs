@@ -3,7 +3,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::system::Local;
 use bevy_ecs::system::Query;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
 
 use crate::CreativeScreen;
 use crate::StackNames;

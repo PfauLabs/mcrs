@@ -6,8 +6,8 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_light_engine::block_light::block_light_registry;
 use mcrs_minecraft_network::client::{ClientConnection, ConnectionEnd, close_connection_later};
 use mcrs_minecraft_protocol::WritePacket;
-use mcrs_minecraft_protocol_game::light_codec::ColumnLight;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChunkBatchReceived;
+use mcrs_minecraft_protocol_clientbound::light_codec::ColumnLight;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChunkBatchReceived;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};
 
 use crate::arrivals::{Arrival, Arrivals};
@@ -187,8 +187,8 @@ mod tests {
     use bevy::math::IVec3;
     use bevy::tasks::AsyncComputeTaskPool;
     use mcrs_minecraft_chunk::LightStorage;
-    use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
-    use mcrs_minecraft_protocol_game::light_codec::unpack_light_data;
+    use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
+    use mcrs_minecraft_protocol_clientbound::light_codec::unpack_light_data;
     use mcrs_minecraft_volume::LightVolume;
     use mcrs_voxel::{LocalPos, SectionPos};
     use std::borrow::Cow;

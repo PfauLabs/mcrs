@@ -6,8 +6,10 @@ use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_protocol::setting::{DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::player::MessageSignature;
-use mcrs_minecraft_protocol_game::serverbound::{ServerboundChat, ServerboundClientInformation};
+use mcrs_minecraft_protocol_field::player::MessageSignature;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChat, ServerboundClientInformation,
+};
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{IntoText, TextContent};
 

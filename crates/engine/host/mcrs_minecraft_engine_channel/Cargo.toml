@@ -27,7 +27,7 @@ mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_replication.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true

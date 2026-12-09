@@ -1,0 +1,26 @@
+[package]
+name = "mcrs_minecraft_protocol_serverbound"
+description = "The serverbound play-state packets of Minecraft: Java Edition and their packet table"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_voxel.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_container_click = { workspace = true, features = ["wire"] }
+mcrs_minecraft_core.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde"] }
+uuid = { workspace = true, features = ["serde"] }
+bitfield-struct.workspace = true
+derive_more = { workspace = true, features = ["from", "into", "deref", "deref_mut", "as_ref"] }

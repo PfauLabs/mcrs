@@ -3,7 +3,7 @@ use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity_tick::EntityState;
 use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_motion_state::CORPSE_REMOVAL_TICKS;
-use mcrs_minecraft_protocol_game::Hand;
+use mcrs_minecraft_protocol_field::Hand;
 use mcrs_minecraft_swing::SwingModifiers;
 
 use mcrs_minecraft_engine_mob::MobChanges;

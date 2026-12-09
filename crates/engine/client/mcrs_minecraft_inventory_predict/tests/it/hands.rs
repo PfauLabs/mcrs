@@ -7,9 +7,9 @@ use mcrs_minecraft_inventory_input::HandInput;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::HandAction;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetPlayerInventory;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetPlayerInventory;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 use mcrs_minecraft_wire::VarInt;
 use mcrs_voxel::BlockPos;
 

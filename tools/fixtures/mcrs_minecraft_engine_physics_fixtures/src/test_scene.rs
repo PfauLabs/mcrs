@@ -31,7 +31,7 @@ use mcrs_minecraft_motion_state::MoveInput;
 use mcrs_minecraft_motion_state::Steering;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_physics_fixtures::TestRng;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_random_tick::BlockUpdateFlags;
 use mcrs_minecraft_volume::BlockVolumeMut;
 use mcrs_minecraft_volume::Denied;

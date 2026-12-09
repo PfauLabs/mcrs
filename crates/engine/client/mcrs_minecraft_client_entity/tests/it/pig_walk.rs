@@ -6,8 +6,8 @@ use mcrs_minecraft_entity_visual_frame::FrameValues;
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::PositionFlags;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::PositionFlags;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundTeleportEntity, ClientboundTickingState, ClientboundTickingStep,
 };
 use serde::Deserialize;

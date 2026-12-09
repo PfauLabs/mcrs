@@ -12,7 +12,7 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHeldSlot;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::full_sends::FullSends;

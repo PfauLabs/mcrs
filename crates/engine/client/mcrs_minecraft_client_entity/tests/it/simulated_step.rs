@@ -10,11 +10,11 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::Age;
 use mcrs_minecraft_item::ProtoStack;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_game::LpVec3;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundSetEntityData, PositionPath,
 };
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_protocol_field::LpVec3;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 use mcrs_minecraft_registries::{CurrentRegistries, Wire};
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos};

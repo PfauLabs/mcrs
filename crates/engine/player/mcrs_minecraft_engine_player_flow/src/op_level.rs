@@ -7,7 +7,7 @@ use mcrs_minecraft_engine_player_state::player_network_id;
 use mcrs_minecraft_engine_session::{Owner, PlayerSession};
 use mcrs_minecraft_engine_shared::{DefaultOpLevel, OpLevelAnnounced, OpList, PlayerOpLevel};
 use mcrs_minecraft_entity_key::EntityUuid;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundEntityEvent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundEntityEvent;
 
 #[derive(
     Component, Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize,

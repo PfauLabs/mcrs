@@ -6,7 +6,7 @@ use glam::DVec3;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol::Result;
-use mcrs_minecraft_protocol_game::player_list::PlayerListEntry;
+use mcrs_minecraft_protocol_clientbound::player_list::PlayerListEntry;
 use std::collections::{BTreeMap, BTreeSet};
 use std::mem;
 use uuid::Uuid;

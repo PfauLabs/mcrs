@@ -38,12 +38,14 @@ use mcrs_minecraft_item_key::item_keys::Item;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockEvent, ClientboundLevelChunkWithLight,
 };
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, ServerboundPlayerAction};
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundPlayerAction,
+};
 use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_random_tick::{BlockUpdateFlags, RandomTicks};
 use mcrs_minecraft_registries::Named;

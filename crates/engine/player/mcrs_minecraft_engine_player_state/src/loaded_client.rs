@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerLoaded;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerLoaded;
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct LoadedClientTickSet;

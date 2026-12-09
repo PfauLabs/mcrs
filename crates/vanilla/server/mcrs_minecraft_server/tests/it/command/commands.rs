@@ -23,7 +23,7 @@ use mcrs_minecraft_lang::Language;
 use mcrs_minecraft_player_motion_state::RelativeRotation;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundChatCommand, ServerboundCommandSuggestion,
 };
 use mcrs_minecraft_registries::Named;
@@ -42,7 +42,7 @@ use mcrs_minecraft_engine_section::BlockEntity;
 use mcrs_minecraft_environment::AdvanceTime;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::{Decode, Packet};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_text::{IntoText, TextContent, TranslateArg};
@@ -1069,7 +1069,7 @@ fn game_mode_set_before_dimension_change_reaches_own_entry() {
 
 #[test]
 fn execute_in_moves_the_source_player_to_another_dimension() {
-    use mcrs_minecraft_protocol_game::{PositionFlag as F, PositionFlags};
+    use mcrs_minecraft_protocol_clientbound::{PositionFlag as F, PositionFlags};
     let mut server = start_in(
         &[
             ("minecraft:overworld", "minecraft:overworld"),

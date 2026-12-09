@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player_state::PlayerFileState;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHealth;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHealth;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub(crate) struct SentHealth {

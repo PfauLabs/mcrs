@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use bevy::window::CursorOptions;
 use bevy::window::PrimaryWindow;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 
 use crate::cursor_grab;
 use crate::menu_screen_kind::MenuScreenKind;

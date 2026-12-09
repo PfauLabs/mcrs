@@ -30,7 +30,8 @@ mcrs_minecraft_item_component = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_nbt.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_volume.workspace = true

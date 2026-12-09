@@ -14,7 +14,7 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_network::join::ServerProfile;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 
 pub struct LocalPlayerBodyPlugin;
 

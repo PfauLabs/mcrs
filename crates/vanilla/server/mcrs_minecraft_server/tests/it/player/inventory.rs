@@ -25,8 +25,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundContainerClick, ServerboundContainerClose, ServerboundPlayerAction,
     ServerboundSetCarriedItem, ServerboundSetCreativeModeSlot,
 };

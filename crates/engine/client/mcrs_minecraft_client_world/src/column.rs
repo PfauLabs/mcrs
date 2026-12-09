@@ -5,8 +5,10 @@ use mcrs_minecraft_block_entity::{SignTexts, SignUpdate};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::Biomes;
 use mcrs_minecraft_chunk::{LightStorage, PalettedContainer, SectionKind};
-use mcrs_minecraft_protocol_game::chunk::{ChunkData, ChunkDataBlockEntity, LightChunk, LightData};
-use mcrs_minecraft_protocol_game::light_codec::{ColumnLight, RowLight, unpack_light_data};
+use mcrs_minecraft_protocol_clientbound::chunk::{
+    ChunkData, ChunkDataBlockEntity, LightChunk, LightData,
+};
+use mcrs_minecraft_protocol_clientbound::light_codec::{ColumnLight, RowLight, unpack_light_data};
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 
 use crate::column_decode_error::ColumnDecodeError;

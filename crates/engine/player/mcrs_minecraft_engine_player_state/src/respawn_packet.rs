@@ -1,7 +1,7 @@
 use mcrs_minecraft_dimension_key::registry_keys::{Dimension as DimensionKey, DimensionType};
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 

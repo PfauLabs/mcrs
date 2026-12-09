@@ -1,15 +1,15 @@
 use bytes::{Bytes, BytesMut};
 use mcrs_minecraft_pose::Pose;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetEntityData;
-use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
-use mcrs_minecraft_protocol_game::entity_data_index::{
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityData;
+use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+use mcrs_minecraft_protocol_field::entity_data_index::{
     HEALTH, MOB_FLAG_LEFT_HANDED, MOB_FLAG_NO_AI, MOB_FLAGS, POSE,
 };
 
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item::ProtoStack;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_replication::{MobState, record};
 use mcrs_voxel::BlockPos;

@@ -3,8 +3,8 @@ use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol::packets::common::serverbound::Pong;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPing;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPong;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPing;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPong;
 
 pub(crate) fn add_observers(app: &mut App) {
     app.add_observer(on_ping);

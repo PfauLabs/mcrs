@@ -2,7 +2,7 @@ use bevy_ecs::observer::On;
 use bevy_ecs::system::Local;
 use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetContent;
 
 use crate::StackNames;
 use crate::local_inventory::LocalInventory;

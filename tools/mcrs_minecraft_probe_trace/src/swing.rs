@@ -3,12 +3,14 @@ use crate::offline_player_uuid;
 use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::PositionFlag;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundAnimate, ClientboundEntityPositionSync,
     ClientboundRemoveEntities, ClientboundSwingAnimation, ClientboundTeleportEntity, PositionPath,
     VecDelta,
 };
-use mcrs_minecraft_protocol_game::{Hand, Position, PositionFlag, position_delta};
+use mcrs_minecraft_protocol_field::{Hand, position_delta};
+use mcrs_minecraft_protocol_serverbound::Position;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::collections::BTreeMap;

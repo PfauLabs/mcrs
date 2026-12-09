@@ -13,9 +13,9 @@ use mcrs_minecraft_network::{OutboundReceiver, ServerSideConnection};
 use mcrs_minecraft_protocol::packets::table::Decoded;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
-use mcrs_minecraft_protocol_game::position_delta;
-use mcrs_minecraft_protocol_game::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound::{self, ClientboundGamePacket};
+use mcrs_minecraft_protocol_field::position_delta;
 use mcrs_minecraft_replication_codec::{LIST_INTERVAL_TICKS, LISTED_CAP};
 use rustc_hash::{FxHashMap, FxHashSet};
 

@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_registries::Named;
 
 use mcrs_minecraft_command_tree::{CommandNode, NumberRange, ParserProperties};
@@ -12,7 +12,7 @@ use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_protocol::VarLong;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommands, ClientboundSetTime, ClockUpdate,
 };
 use mcrs_minecraft_registries::CurrentRegistries;

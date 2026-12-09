@@ -1,7 +1,27 @@
 [
   {
     "profile": "proxy",
-    "crate": "mcrs_minecraft_protocol_game",
+    "crate": "mcrs_minecraft_protocol_field",
+    "refuses": [
+      "mcrs_minecraft_inventory_click",
+      "mcrs_minecraft_inventory_menu",
+      "mcrs_minecraft_inventory_player",
+      "mcrs_minecraft_inventory_transaction"
+    ]
+  },
+  {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_protocol_clientbound",
+    "refuses": [
+      "mcrs_minecraft_inventory_click",
+      "mcrs_minecraft_inventory_menu",
+      "mcrs_minecraft_inventory_player",
+      "mcrs_minecraft_inventory_transaction"
+    ]
+  },
+  {
+    "profile": "proxy",
+    "crate": "mcrs_minecraft_protocol_serverbound",
     "refuses": [
       "mcrs_minecraft_inventory_click",
       "mcrs_minecraft_inventory_menu",

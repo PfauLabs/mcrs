@@ -31,10 +31,10 @@ use mcrs_minecraft_protocol::packets::table::{
 };
 use mcrs_minecraft_protocol::packets::{configuration, game};
 use mcrs_minecraft_protocol::{CompressionThreshold, Encode, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundEditBook, ServerboundSetCreativeModeSlot,
 };
-use mcrs_minecraft_protocol_game::table::game_serverbound;
+use mcrs_minecraft_protocol_serverbound::table::game_serverbound;
 
 use std::net::{Ipv4Addr, SocketAddrV4};
 

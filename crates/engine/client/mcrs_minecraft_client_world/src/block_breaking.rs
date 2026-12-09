@@ -14,8 +14,8 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_player_motion_state::PlayerState;
 use mcrs_minecraft_protocol::{VarInt, WritePacket};
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundPlayerAction, ServerboundPunch,
 };
 use mcrs_minecraft_volume::BlockVolume;

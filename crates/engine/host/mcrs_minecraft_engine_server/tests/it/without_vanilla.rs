@@ -1,6 +1,6 @@
 use mcrs_minecraft_engine_server::ServerNetworkPlugin;
 use mcrs_minecraft_protocol::Packet;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use std::process::Command;
 use std::time::Duration;
 

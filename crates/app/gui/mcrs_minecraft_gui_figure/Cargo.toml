@@ -22,7 +22,7 @@ mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_gui_screen.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_pose.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
 uuid.workspace = true
 bevy = { version = "0.20.1", default-features = false }
 

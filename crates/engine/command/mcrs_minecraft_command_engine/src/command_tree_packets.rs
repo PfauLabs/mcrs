@@ -6,7 +6,7 @@ use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_engine_shared::PlayerOpLevel;
 use mcrs_minecraft_protocol::{Packet, anyhow};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundCommands;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
 
 #[derive(Resource, Clone, Debug)]
 pub(crate) struct CommandTreePackets {

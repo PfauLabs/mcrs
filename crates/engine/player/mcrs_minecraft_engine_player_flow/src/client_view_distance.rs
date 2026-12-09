@@ -2,7 +2,7 @@ use bevy_ecs::change_detection::DetectChangesMut;
 use bevy_ecs::prelude::{On, Query};
 use mcrs_minecraft_engine_session::PlayerViewDistance;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundClientInformation;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 
 pub(crate) fn on_client_view_distance(
     on: On<Received<ServerboundClientInformation<'static>>>,

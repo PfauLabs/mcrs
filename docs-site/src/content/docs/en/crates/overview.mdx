@@ -32,7 +32,7 @@ sources:
   - crates/render/gui/mcrs_minecraft_item_icon/tests/it/resolve.rs
   - crates/rules/ui/mcrs_minecraft_item_tooltip/tests/it/tooltip_parts.rs
   - crates/app/mcrs_minecraft_client_gui/src/slot_icon_plugin.rs
-  - crates/data/protocol/mcrs_minecraft_protocol_game/tests/it/session/inventory_packets.rs
+  - crates/data/protocol/mcrs_minecraft_protocol_clientbound/tests/it/session/inventory_packets.rs
   - crates/engine/player/mcrs_minecraft_player_holders/tests/it/holders.rs
   - crates/rules/command/mcrs_command/Cargo.toml
   - crates/rules/command/mcrs_command_graph/Cargo.toml
@@ -173,7 +173,9 @@ sources:
   - crates/data/variant/mcrs_minecraft_predicate/Cargo.toml
   - crates/wire/mcrs_minecraft_profile/Cargo.toml
   - crates/wire/mcrs_minecraft_protocol/Cargo.toml
-  - crates/data/protocol/mcrs_minecraft_protocol_game/Cargo.toml
+  - crates/data/protocol/mcrs_minecraft_protocol_field/Cargo.toml
+  - crates/data/protocol/mcrs_minecraft_protocol_clientbound/Cargo.toml
+  - crates/data/protocol/mcrs_minecraft_protocol_serverbound/Cargo.toml
   - crates/base/math/mcrs_minecraft_random/Cargo.toml
   - crates/rules/world/mcrs_minecraft_random_tick/Cargo.toml
   - crates/data/item/mcrs_minecraft_recipe/Cargo.toml
@@ -319,7 +321,7 @@ The tables below are maintained by hand from every crate manifest and the three 
 
 ## How to read the tables
 
-The crates are grouped by the layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). CI checks only some parts of the layer rule. The wire and network crates must not link game data. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packets in `mcrs_minecraft_protocol_game` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` and `mcrs_minecraft_vanilla_inventory_persistence` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` and `mcrs_minecraft_inventory_predict` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
+The crates are grouped by the layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). CI checks only some parts of the layer rule. The wire and network crates must not link game data. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packet crates `mcrs_minecraft_protocol_field`, `mcrs_minecraft_protocol_clientbound` and `mcrs_minecraft_protocol_serverbound` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` and `mcrs_minecraft_vanilla_inventory_persistence` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` and `mcrs_minecraft_inventory_predict` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
 
 The layer of a crate is not stored anywhere in the code. It was assigned by hand from the layer list in AGENTS.md and the crate description, and no check confirms it, so use it as a guide.
 
@@ -469,7 +471,9 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_pose` | The pose of an entity with its wire codec, and the dimensions of a player in each pose | yes | yes | - |
 | `mcrs_minecraft_potion` | The keys of the potion registry and of its tags, and the effects of each potion | yes | - | - |
 | `mcrs_minecraft_predicate` | The keys of the entity predicate and statistic registries, the views of the world and of the entities that a predicate reads, and the entity, location, block, fluid, light, distance and item predicates | yes | - | yes |
-| `mcrs_minecraft_protocol_game` | The play-state packets of Minecraft: Java Edition that carry game data: chunks, entities, items, recipes and chat | yes | - | yes |
+| `mcrs_minecraft_protocol_clientbound` | The clientbound play-state packets of Minecraft: Java Edition with their packet table: chunks, light, recipes, advancements, trades and chat | yes | - | yes |
+| `mcrs_minecraft_protocol_field` | The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data | yes | - | yes |
+| `mcrs_minecraft_protocol_serverbound` | The serverbound play-state packets of Minecraft: Java Edition and their packet table | yes | - | yes |
 | `mcrs_minecraft_random_tick` | Random tick draw of a world, with the tick scalars and the block update flags that the world storage shares with the block simulation | yes | - | - |
 | `mcrs_minecraft_recipe` | The ingredient and the keys of the recipe registries | yes | - | - |
 | `mcrs_minecraft_registries` | The Registries store: registry tables, tags, declarations, diagnostics, and the loader and wire forms of a registry snapshot | yes | - | - |

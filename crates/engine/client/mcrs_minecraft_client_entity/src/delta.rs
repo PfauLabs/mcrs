@@ -1,7 +1,7 @@
 use glam::DVec3;
 use mcrs_minecraft_entity_visual::{PacketPath, PathStep};
-use mcrs_minecraft_protocol_game::clientbound::{PositionPath, VecDelta};
-use mcrs_minecraft_protocol_game::position_delta;
+use mcrs_minecraft_protocol_clientbound::clientbound::{PositionPath, VecDelta};
+use mcrs_minecraft_protocol_field::position_delta;
 
 #[must_use]
 pub fn motion_path(base: DVec3, motion: &VecDelta) -> PacketPath {
@@ -58,7 +58,7 @@ fn tick_count(wire: i32) -> u32 {
 mod tests {
     use super::*;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol_game::clientbound::DeltaStep;
+    use mcrs_minecraft_protocol_clientbound::clientbound::DeltaStep;
 
     #[test]
     fn stepped_deltas_chain_from_the_previous_step() {

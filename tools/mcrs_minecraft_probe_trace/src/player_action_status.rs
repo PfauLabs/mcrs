@@ -1,4 +1,4 @@
-use mcrs_minecraft_protocol_game::player::PlayerAction;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

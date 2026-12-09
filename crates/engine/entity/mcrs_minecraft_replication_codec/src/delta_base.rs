@@ -2,11 +2,11 @@ use bytes::BytesMut;
 use glam::DVec3;
 use mcrs_minecraft_core::Look;
 use mcrs_minecraft_protocol::{Result, VarInt, write_record};
-use mcrs_minecraft_protocol_game::ByteAngle;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundEntityPositionSync, ClientboundRotateHead, DeltaStep, PositionPath, VecDelta,
 };
-use mcrs_minecraft_protocol_game::position_delta;
+use mcrs_minecraft_protocol_field::ByteAngle;
+use mcrs_minecraft_protocol_field::position_delta;
 
 use crate::move_choice::{Due, KEYFRAME_INTERVAL_TICKS, MoveChoice, Resync};
 use mcrs_minecraft_replication::Pose;
@@ -196,7 +196,7 @@ fn stepped_delta(from: DVec3, waypoints: &[Waypoint]) -> Option<VecDelta> {
 mod tests {
     use super::*;
     use bytes::Bytes;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundMoveEntityPos, ClientboundMoveEntityRot,
     };
     use mcrs_minecraft_replication::record;

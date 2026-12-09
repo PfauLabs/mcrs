@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_inventory_server::CloseOrigin;

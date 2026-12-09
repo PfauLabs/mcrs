@@ -1,6 +1,6 @@
 use crate::mock_connection;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockUpdate;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockUpdate;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::MessageRegistry;
@@ -17,8 +17,8 @@ use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::packets::login::clientbound::LoginCompression;
 use mcrs_minecraft_protocol::{CompressionThreshold, Decode, PacketDecoder};
-use mcrs_minecraft_protocol_game::chunk::{ChunkData, LightData};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelChunkWithLight;
+use mcrs_minecraft_protocol_clientbound::chunk::{ChunkData, LightData};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelChunkWithLight;
 use mcrs_voxel::ColumnPos;
 use std::borrow::Cow;
 
@@ -168,8 +168,8 @@ fn chunk_load_encodes() {
 #[test]
 fn section_blocks_update_encodes() {
     use mcrs_minecraft_protocol::Encode;
-    use mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry;
-    use mcrs_minecraft_protocol_game::clientbound::ClientboundSectionBlocksUpdate;
+    use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
+    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSectionBlocksUpdate;
     use mcrs_voxel::SectionPos;
 
     let packet = ClientboundSectionBlocksUpdate {
@@ -290,7 +290,7 @@ enum Wire {
 
 fn payload_of(wire: &Wire) -> PacketPayload {
     use mcrs_minecraft_core::BlockStateNumber;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundPlayerPosition, ClientboundUpdateAttributes,
     };
     use mcrs_voxel::BlockPos;
@@ -321,14 +321,14 @@ fn payload_of(wire: &Wire) -> PacketPayload {
             position: bevy_math::DVec3::ZERO,
             velocity: bevy_math::DVec3::ZERO,
             look: mcrs_minecraft_core::Look::default(),
-            flags: mcrs_minecraft_protocol_game::PositionFlags::default(),
+            flags: mcrs_minecraft_protocol_clientbound::PositionFlags::default(),
         }),
         Wire::Probe(_) => unreachable!("the test writes no probe"),
     }
 }
 
 fn wire_of(blob: &[u8]) -> Vec<Wire> {
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundBlockEvent, ClientboundPing, ClientboundPlayerPosition,
         ClientboundUpdateAttributes,
     };

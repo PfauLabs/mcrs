@@ -56,7 +56,8 @@ mcrs_minecraft_inventory_server_sync.workspace = true
 mcrs_minecraft_menu_key.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_text.workspace = true

@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundClientInformation;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientInformation;
 
 use crate::host_app::{self, Arrival, PlayServer, label_of, sent_to};
 use crate::world::world_server::{OVERWORLD, WorldServer, lockstep_tick, wait_for_generation};

@@ -18,10 +18,10 @@ use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundKeepAlive;
 use mcrs_minecraft_protocol::packets::game::serverbound::ServerboundKeepAlive;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, WritePacket};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundChunkBatchFinished, ClientboundPlayerPosition,
 };
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChunkBatchReceived,
 };
 use mcrs_minecraft_server::MinecraftServerPlugins;

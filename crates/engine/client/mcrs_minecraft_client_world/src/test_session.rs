@@ -34,8 +34,8 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 #[cfg(not(target_family = "wasm"))]
 use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
-use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
+use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{ColumnPos, LocalPos};
 use std::borrow::Cow;

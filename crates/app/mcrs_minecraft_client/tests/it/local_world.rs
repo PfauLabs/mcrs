@@ -20,7 +20,7 @@ use mcrs_minecraft_inventory_client::CreativeScreen;
 use mcrs_minecraft_item_entity::ItemEntity;
 use mcrs_minecraft_network::client::ClientNetworkPlugin;
 use mcrs_minecraft_protocol::{Bounded, WritePacket};
-use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_save::SaveLock;
 use mcrs_minecraft_server_settings::ServerSettings;
 

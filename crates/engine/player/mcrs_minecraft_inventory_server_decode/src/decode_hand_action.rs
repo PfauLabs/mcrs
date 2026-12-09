@@ -5,8 +5,8 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::HandAction;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPlayerAction;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPlayerAction;
 
 use mcrs_minecraft_inventory_server::InventoryInput;
 

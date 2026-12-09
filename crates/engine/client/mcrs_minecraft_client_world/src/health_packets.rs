@@ -1,11 +1,11 @@
 use bevy::prelude::*;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundRespawn, ClientboundSetEntityData, ClientboundSetHealth,
 };
-use mcrs_minecraft_protocol_game::entity::MetaDataValue;
-use mcrs_minecraft_protocol_game::entity_data_index::HEALTH;
+use mcrs_minecraft_protocol_field::entity::MetaDataValue;
+use mcrs_minecraft_protocol_field::entity_data_index::HEALTH;
 
 use crate::food_level::FoodLevel;
 use crate::joined_game::JoinedGame;
@@ -95,10 +95,10 @@ mod tests {
     use mcrs_minecraft_damage::Vitals;
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_protocol::VarInt;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundRespawn, ClientboundSetEntityData, ClientboundSetHealth,
     };
-    use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 
     use crate::food_level::FoodLevel;
     use crate::test_session::{OWN_PLAYER, TestSession, spawn_info};

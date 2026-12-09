@@ -4,10 +4,10 @@ use mcrs_minecraft_engine_server::{InboundRateLimit, ServerNetworkPlugin};
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::packets::game::clientbound::ClientboundDisconnect;
 use mcrs_minecraft_protocol::{Decode, Encode, Packet};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundClientTickEnd, ServerboundMovePlayerPos,
 };
-use mcrs_minecraft_protocol_game::{MoveFlags, Position};
+use mcrs_minecraft_protocol_serverbound::{MoveFlags, Position};
 
 use crate::server::RunningServer;
 

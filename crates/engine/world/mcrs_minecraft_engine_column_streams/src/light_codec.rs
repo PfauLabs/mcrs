@@ -1,5 +1,5 @@
 use mcrs_minecraft_chunk::{LightLayer, LightStorage, SectionNibbles as LightNibbles};
-use mcrs_minecraft_protocol_game::chunk::{LightChunk, LightData};
+use mcrs_minecraft_protocol_clientbound::chunk::{LightChunk, LightData};
 use std::borrow::Cow;
 
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
@@ -208,7 +208,7 @@ pub(crate) fn build_stored_light_data(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mcrs_minecraft_protocol_game::light_codec::{RowLight, unpack_light_data};
+    use mcrs_minecraft_protocol_clientbound::light_codec::{RowLight, unpack_light_data};
     use std::sync::Arc;
 
     fn bit_is_set(mask: &[u64], bit_idx: usize) -> bool {

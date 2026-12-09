@@ -73,7 +73,9 @@
     "mcrs_minecraft_entity_render",
     "mcrs_minecraft_chat_client",
     "mcrs_minecraft_chat_server",
-    "mcrs_minecraft_protocol_game",
+    "mcrs_minecraft_protocol_field",
+    "mcrs_minecraft_protocol_clientbound",
+    "mcrs_minecraft_protocol_serverbound",
     "mcrs_minecraft_command*",
     "wgpu*",
     "winit*"

@@ -2,7 +2,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerCombatKill;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKill;
 use mcrs_minecraft_registries::Named;
 
 use crate::chat_packets;
@@ -57,10 +57,10 @@ mod tests {
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_item::Text;
     use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundPlayerCombatKill, ClientboundSetHealth,
     };
-    use mcrs_minecraft_protocol_game::serverbound::{
+    use mcrs_minecraft_protocol_serverbound::serverbound::{
         ClientCommandAction, ServerboundClientCommand,
     };
     use mcrs_minecraft_text::RawText;

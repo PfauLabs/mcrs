@@ -32,8 +32,8 @@ use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::LpVec3;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetEntityMotion;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetEntityMotion;
+use mcrs_minecraft_protocol_field::LpVec3;
 use mcrs_minecraft_trig::{Sine, radians_from_degrees};
 
 use crate::attack_knockback::AttackKnockback;

@@ -15,12 +15,12 @@ use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_protocol::setting::ChatMode;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundChunkCacheRadius,
 };
-use mcrs_minecraft_protocol_game::game_event::GameEventKind;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundMovePlayerPos,
 };
 use mcrs_minecraft_replication_codec::LIST_INTERVAL_TICKS;

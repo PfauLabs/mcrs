@@ -5,7 +5,7 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHeldSlot;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetHeldSlot;
 use mcrs_minecraft_wire::VarInt;
 
 use mcrs_minecraft_inventory_server::SentSelected;

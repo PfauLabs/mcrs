@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum HardcoreMode {

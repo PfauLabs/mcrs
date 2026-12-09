@@ -55,7 +55,8 @@ mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_profile.workspace = true
 mcrs_minecraft_skin_textures.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 uuid = { workspace = true, optional = true }
 mcrs_minecraft_client_gui.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
@@ -150,6 +151,7 @@ control = ["dep:mcrs_minecraft_client_control"]
 test-support = ["dep:mcrs_minecraft_item_component", "dep:mcrs_minecraft_item_stack", "dep:mcrs_minecraft_item_table"]
 
 [dev-dependencies]
+mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_client = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_client_control.workspace = true
 mcrs_minecraft_container_click.workspace = true

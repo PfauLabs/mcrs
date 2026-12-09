@@ -3,7 +3,7 @@ use crate::mob_signal::MobSignal;
 use crate::mob_spawn::MobSpawn;
 use crate::mob_state::MobState;
 use mcrs_minecraft_item::ProtoStack;
-use mcrs_minecraft_protocol_game::entity::MetadataEntry;
+use mcrs_minecraft_protocol_field::entity::MetadataEntry;
 use mcrs_minecraft_registries::Wire;
 
 #[derive(Clone, Debug, PartialEq)]

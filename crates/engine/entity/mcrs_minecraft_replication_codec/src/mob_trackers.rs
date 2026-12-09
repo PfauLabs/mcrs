@@ -6,8 +6,8 @@ use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_protocol::{Result, VarInt};
-use mcrs_minecraft_protocol_game::Hand;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSwingAnimation;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
+use mcrs_minecraft_protocol_field::Hand;
 use rustc_hash::FxHashMap;
 use uuid::Uuid;
 
@@ -18,7 +18,7 @@ use crate::mob_tracker::MobTracker;
 use crate::player_input::Backlog;
 use crate::subject_attributes::SubjectAttributes;
 use mcrs_minecraft_item::ProtoStack;
-use mcrs_minecraft_protocol_game::entity::{MetadataEntry, MobLooks};
+use mcrs_minecraft_protocol_field::entity::{MetadataEntry, MobLooks};
 use mcrs_minecraft_registries::Wire;
 use mcrs_minecraft_replication::{
     AttributeState, MobSignal, MobSpawn, MobState, SpawnLook, record, wire_id,
@@ -369,12 +369,12 @@ mod tests {
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_attribute::{AttributeSet, InstanceModifier, ModifierKind};
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-    use mcrs_minecraft_protocol_game::clientbound::{
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
         ClientboundAddEntity, ClientboundEntityPositionSync, ClientboundSetEntityData,
         ClientboundUpdateAttributes, PositionPath,
     };
-    use mcrs_minecraft_protocol_game::entity::{MetaDataValue, Metadata, MetadataEntry};
-    use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3};
+    use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
+    use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
     use mcrs_minecraft_resource::ResourceLocation;
     use mcrs_voxel::BlockPos;
 

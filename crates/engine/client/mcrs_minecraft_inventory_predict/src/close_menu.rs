@@ -11,7 +11,7 @@ use mcrs_minecraft_inventory_client::leave_container_menu;
 use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClose;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
 
 use crate::outbox::Outbox;
 use crate::outgoing::Outgoing;

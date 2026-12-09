@@ -8,7 +8,7 @@ use mcrs_minecraft_network::join::{Join, Joined, join};
 use mcrs_minecraft_network::packet_io::PacketIo;
 use mcrs_minecraft_protocol::Packet;
 use mcrs_minecraft_protocol::uuid::Uuid;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLogin;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use tokio::io::AsyncWriteExt;
 use tokio::net::TcpStream;
 

@@ -27,8 +27,8 @@ use mcrs_minecraft_engine_session::{
 };
 use mcrs_minecraft_engine_tick::{GameTickSystems, TickSet};
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::chunk::LightData;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLightUpdate;
+use mcrs_minecraft_protocol_clientbound::chunk::LightData;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLightUpdate;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::{FxHashMap, FxHashSet};

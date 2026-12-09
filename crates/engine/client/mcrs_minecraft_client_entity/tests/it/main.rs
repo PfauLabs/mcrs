@@ -20,8 +20,8 @@ use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ConnectionEnd, close_connection_later};
 use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundAddEntity;
-use mcrs_minecraft_protocol_game::{ByteAngle, LpVec3};
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundAddEntity;
+use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 use uuid::Uuid;
 
 pub struct Client {

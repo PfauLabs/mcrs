@@ -16,7 +16,7 @@ use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_key::KeyedStream;
 use mcrs_minecraft_motion_state::Travel;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::first_looks::first_looks;

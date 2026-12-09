@@ -1,7 +1,7 @@
 use crate::outbound;
 use crate::outbound::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSystemChatPacket;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_text::{RawText, Text};
 
 pub fn system_message(session: PlayerSession, content: &Text) -> Option<OutboundPlayerPacket> {

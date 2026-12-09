@@ -39,7 +39,7 @@ use mcrs_minecraft_falling_block::PackConcretePairs;
 use mcrs_minecraft_falling_block::Settings;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_entity::ItemEntity;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundLevelEvent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLevelEvent;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_item_table, test_registries};
 use mcrs_minecraft_vanilla_falling_block::FallRequest;

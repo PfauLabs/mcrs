@@ -24,7 +24,7 @@ use mcrs_minecraft_item_component::Tool;
 use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCarriedItem;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::Encode;
 

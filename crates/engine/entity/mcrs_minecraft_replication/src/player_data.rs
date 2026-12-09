@@ -1,7 +1,7 @@
 use bytes::Bytes;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::component::SwingAnimationKind;
-use mcrs_minecraft_protocol_game::Hand;
+use mcrs_minecraft_protocol_field::Hand;
 
 use crate::attribute_state::AttributeState;
 use crate::mob_signal::MobSignal;

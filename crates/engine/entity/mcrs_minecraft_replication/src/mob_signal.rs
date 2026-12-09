@@ -2,11 +2,11 @@ use bytes::Bytes;
 use mcrs_minecraft_entity_key::EntityId;
 use mcrs_minecraft_item::component::SwingAnimationKind;
 use mcrs_minecraft_protocol::{Result, VarInt};
-use mcrs_minecraft_protocol_game::Hand;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundDamageEvent, ClientboundEntityEvent, ClientboundSwingAnimation,
     ClientboundTakeItemEntity,
 };
+use mcrs_minecraft_protocol_field::Hand;
 
 use crate::encode::record;
 use crate::wire_id::wire_id;

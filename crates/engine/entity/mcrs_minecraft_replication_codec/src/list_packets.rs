@@ -2,10 +2,10 @@ use bytes::Bytes;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_profile::Property;
 use mcrs_minecraft_protocol::Result;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
-use mcrs_minecraft_protocol_game::player_list::{PlayerListActions, PlayerListEntry};
+use mcrs_minecraft_protocol_clientbound::player_list::{PlayerListActions, PlayerListEntry};
 use mcrs_minecraft_replication::record;
 use std::borrow::Cow;
 use uuid::Uuid;

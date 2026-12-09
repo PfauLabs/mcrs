@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::{ClientboundGameEvent, ClientboundLogin};
-use mcrs_minecraft_protocol_game::game_event::GameEventKind;
+use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundGameEvent, ClientboundLogin};
+use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 
 use crate::player::Player;
 

@@ -12,7 +12,7 @@ use mcrs_minecraft_command_argument_vanilla::{
     ArgumentError, ClientGraph, CommandSyntaxError, VanillaLookup,
 };
 use mcrs_minecraft_item::{ItemHoverMap, Text};
-use mcrs_minecraft_protocol_game::CommandSuggestion;
+use mcrs_minecraft_protocol_field::CommandSuggestion;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::utf16_byte_offset;

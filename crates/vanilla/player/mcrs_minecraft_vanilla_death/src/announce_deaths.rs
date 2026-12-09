@@ -2,7 +2,7 @@ use bevy_ecs::message::MessageReader;
 use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_player_vitals::DeathMessage;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSystemChatPacket;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSystemChatPacket;
 use mcrs_minecraft_text::RawText;
 
 pub(crate) fn announce_deaths(

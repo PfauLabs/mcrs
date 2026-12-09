@@ -35,7 +35,8 @@ mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_collision_query.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_volume.workspace = true
 mcrs_voxel.workspace = true

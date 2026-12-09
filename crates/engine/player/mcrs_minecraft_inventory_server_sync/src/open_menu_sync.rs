@@ -15,7 +15,7 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_engine_session::Owner;
 use mcrs_minecraft_inventory_menu::MenuLayout;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundOpenScreen;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
 use mcrs_minecraft_text::RawText;
 use mcrs_minecraft_wire::VarInt;
 

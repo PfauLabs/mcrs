@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_player_state::UnloadedClient;
 use mcrs_minecraft_engine_tick::BirthClock;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundPunch;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundPunch;
 
 use crate::birth_tick::birth_tick;
 use crate::ignores_attacks::ignores_attacks;

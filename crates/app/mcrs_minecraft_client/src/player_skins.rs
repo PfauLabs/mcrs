@@ -12,7 +12,7 @@ use mcrs_minecraft_gui_figure::InventoryFigure;
 use mcrs_minecraft_network::client::ConnectionEnded;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_profile::PlayerModelType;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundPlayerInfoRemove, ClientboundPlayerInfoUpdate,
 };
 use mcrs_minecraft_skin_textures::SkinTextures;

@@ -33,7 +33,9 @@ mcrs_minecraft_network.workspace = true
 mcrs_minecraft_trig.workspace = true
 mcrs_minecraft_collision_shape.workspace = true
 mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_serverbound.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_text.workspace = true
 tracing.workspace = true

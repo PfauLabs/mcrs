@@ -14,7 +14,7 @@ use mcrs_minecraft_engine_item::Slots;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_player_holders::PlayerHolders;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundOpenScreen;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundOpenScreen;
 
 use crate::RemoteMenu;
 use crate::clear_first_slot;

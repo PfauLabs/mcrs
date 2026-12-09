@@ -37,8 +37,10 @@ use mcrs_minecraft_engine_section::ColumnIndex;
 use mcrs_minecraft_engine_server::{BoundAddress, Placement, WorldCells, runner};
 use mcrs_minecraft_network::metrics::BridgeTelemetry;
 use mcrs_minecraft_protocol::{Bounded, PacketKind, VarInt, WritePacket, anyhow};
-use mcrs_minecraft_protocol_game::MoveFlags;
-use mcrs_minecraft_protocol_game::serverbound::{ServerboundChatCommand, ServerboundMovePlayerPos};
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
+    ServerboundChatCommand, ServerboundMovePlayerPos,
+};
 
 use common::{Answered, TICK};
 

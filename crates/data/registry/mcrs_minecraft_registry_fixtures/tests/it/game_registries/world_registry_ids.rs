@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::WireLookup;
+use mcrs_minecraft_protocol_field::WireLookup;
 use mcrs_minecraft_registries::{FromWire, Resolved, Resolver};
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource::{ResourceKeyBuf, rl};

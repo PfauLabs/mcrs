@@ -20,12 +20,13 @@ use mcrs_minecraft_engine_shared::{PersistedRegistry, PersistedSnapshot, SavedSp
 use mcrs_minecraft_game_rule_key::game_rule_keys::GameRule;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_serverbound::MoveFlags;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ClientCommandAction, PlayerCommandAction, PlayerInputFlags, ServerboundAcceptTeleportation,
     ServerboundChatCommand, ServerboundClientCommand, ServerboundMovePlayerPos,
     ServerboundPlayerCommand, ServerboundPlayerInput, ServerboundUseItemOn,
 };
-use mcrs_minecraft_protocol_game::{Hand, MoveFlags};
 use mcrs_minecraft_save::{PlayerDat, RespawnData};
 use mcrs_minecraft_server::{
     VanillaEntityAttributesPlugin, VanillaEntityPhysicsPlugin, VanillaRespawnPlugin,

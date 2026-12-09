@@ -39,7 +39,7 @@ use mcrs_minecraft_entity_key::WriterKey;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_goals::PigBrain;
 use mcrs_minecraft_pose::Pose;
-use mcrs_minecraft_protocol_game::entity::MobLooks;
+use mcrs_minecraft_protocol_field::entity::MobLooks;
 
 const PIGS: u32 = 2000;
 const TICKS: u64 = 200;

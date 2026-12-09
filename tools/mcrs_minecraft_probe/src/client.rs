@@ -31,7 +31,7 @@ use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{
     Bounded, CompressionThreshold, Decode, Encode, Packet, VarInt, WritePacket,
 };
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundAddEntity, ClientboundBlockChangedAck, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundCommandSuggestions, ClientboundCommands,
     ClientboundEntityPositionSync, ClientboundLogin, ClientboundMoveEntityPos,
@@ -39,15 +39,16 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundRespawn, ClientboundSectionBlocksUpdate, ClientboundSetEntityData,
     ClientboundSetEquipment, ClientboundSystemChatPacket, ClientboundTeleportEntity,
 };
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_field::{Hand, LpVec3};
+use mcrs_minecraft_protocol_serverbound::Position;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAttack, ServerboundChatCommand, ServerboundChunkBatchReceived,
     ServerboundClientInformation as GameClientInformation, ServerboundCommandSuggestion,
     ServerboundContainerClick, ServerboundContainerClose, ServerboundInteract,
     ServerboundPlayerAction, ServerboundPlayerLoaded, ServerboundPunch, ServerboundSetCarriedItem,
     ServerboundSetCreativeModeSlot, ServerboundUseItem, ServerboundUseItemOn,
 };
-use mcrs_minecraft_protocol_game::{Hand, LpVec3, Position};
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::BlockPos;
 use std::collections::VecDeque;

@@ -7,11 +7,11 @@ use mcrs_minecraft_inventory_input::MenuAction;
 use mcrs_minecraft_inventory_input::MenuInput;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerClose;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetSlot;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClick;
-use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerSetSlot;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSetCursorItem;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClick;
+use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundContainerClose;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::fixture::DIRT;

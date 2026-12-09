@@ -9,7 +9,7 @@ use mcrs_minecraft_command_argument::GameModeArgument;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, VanillaArgument, VanillaGraph};
 use mcrs_minecraft_command_tree::{CommandNode, CommandNodeKind, ParserProperties};
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
-use mcrs_minecraft_protocol_game::clientbound::ClientboundCommands;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundCommands;
 
 fn graph() -> VanillaGraph<u32> {
     let op = PermissionCheck::Require(CommandLevel::Gamemasters);

@@ -1,0 +1,32 @@
+[package]
+name = "mcrs_minecraft_protocol_field"
+description = "The field types that the play-state packets of Minecraft: Java Edition share: entity metadata, hands, motion encodings and player data"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_pose = { workspace = true, features = ["wire"] }
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_voxel.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_block.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_minecraft_item.workspace = true
+mcrs_minecraft_item_component_key.workspace = true
+mcrs_minecraft_core.workspace = true
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_wire = { workspace = true, features = ["glam", "uuid", "serde"] }
+uuid = { workspace = true, features = ["serde"] }
+derive_more = { workspace = true, features = ["from", "into", "deref", "deref_mut", "as_ref"] }
+mcrs_minecraft_dimension_key.workspace = true

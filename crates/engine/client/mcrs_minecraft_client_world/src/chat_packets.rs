@@ -7,8 +7,8 @@ use mcrs_minecraft_game_registries::chat_type::{ChatParameter, ChatType};
 use mcrs_minecraft_item::{ItemHoverMap, Text};
 use mcrs_minecraft_network::client;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol_game::chat::{CompletionAction, FilterMask};
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::chat::{CompletionAction, FilterMask};
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundCommandSuggestions, ClientboundCommands, ClientboundCustomChatCompletions,
     ClientboundDisguisedChat, ClientboundPlayerChat, ClientboundPlayerInfoRemove,
     ClientboundPlayerInfoUpdate, ClientboundSetActionBarText, ClientboundSystemChatPacket,

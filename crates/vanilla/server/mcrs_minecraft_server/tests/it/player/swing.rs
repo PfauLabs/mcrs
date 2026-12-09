@@ -25,10 +25,10 @@ use mcrs_minecraft_protocol::packets::common::serverbound::ClientInformation;
 use mcrs_minecraft_protocol::setting::{ChatMode, DisplayedSkinParts, MainArm, ParticleStatus};
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, Decode, Packet, VarInt};
-use mcrs_minecraft_protocol_game::Hand;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundSwingAnimation;
-use mcrs_minecraft_protocol_game::player::PlayerAction;
-use mcrs_minecraft_protocol_game::serverbound::{
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundSwingAnimation;
+use mcrs_minecraft_protocol_field::Hand;
+use mcrs_minecraft_protocol_field::player::PlayerAction;
+use mcrs_minecraft_protocol_serverbound::serverbound::{
     ServerboundAcceptTeleportation, ServerboundChatCommand, ServerboundChunkBatchReceived,
     ServerboundClientInformation, ServerboundPlayerAction, ServerboundPlayerLoaded,
     ServerboundPunch, ServerboundSetCarriedItem, ServerboundUseItemOn,

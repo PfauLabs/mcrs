@@ -7,8 +7,8 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_core::BlockStateNumber;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_section::{BlockEntityPos, SectionBlockEntities};
-use mcrs_minecraft_protocol_game::chunk::ChunkBlockUpdateEntry;
-use mcrs_minecraft_protocol_game::clientbound::{
+use mcrs_minecraft_protocol_clientbound::chunk::ChunkBlockUpdateEntry;
+use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockUpdate, ClientboundSectionBlocksUpdate,
 };
 use mcrs_minecraft_volume::{BlockVolume, SectionBlocks};

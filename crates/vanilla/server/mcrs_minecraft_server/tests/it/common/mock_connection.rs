@@ -9,7 +9,7 @@ use mcrs_minecraft_engine_session::{Place, PlayerSession, PlayerSessionCounter, 
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::RawConnection;
 use mcrs_minecraft_protocol::VarInt;
-use mcrs_minecraft_protocol_game::clientbound::ClientboundBlockEvent;
+use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundBlockEvent;
 use mcrs_voxel::BlockPos;
 use tokio::sync::mpsc;
 

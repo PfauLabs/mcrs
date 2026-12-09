@@ -2,7 +2,7 @@ use anyhow::Context;
 use mcrs_minecraft_game_registries::registries::reported_names;
 use mcrs_minecraft_protocol::packets::table::row_of;
 use mcrs_minecraft_protocol::{Decode, VarInt};
-use mcrs_minecraft_protocol_game::table::game_clientbound;
+use mcrs_minecraft_protocol_clientbound::table::game_clientbound;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_sound_key::registry_keys::SOUND_EVENT;
 use serde::{Deserialize, Serialize};

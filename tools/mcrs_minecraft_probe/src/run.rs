@@ -719,7 +719,7 @@ fn matches_packet(event: &Event, client: &str, packet: &ExpectedPacket) -> bool 
                 ExpectedPacket::PlayerPosition { block_center },
             ) => {
                 let [x, y, z] = block_center.map(f64::from);
-                *accepted == mcrs_minecraft_protocol_game::Position::new(x + 0.5, y, z + 0.5)
+                *accepted == mcrs_minecraft_protocol_serverbound::Position::new(x + 0.5, y, z + 0.5)
             }
             _ => false,
         }
@@ -1011,7 +1011,7 @@ fn collect_sent(
 mod tests {
     use super::*;
     use mcrs_minecraft_probe_trace::{ProbeHand, SwingAnimationKind};
-    use mcrs_minecraft_protocol_game::Position;
+    use mcrs_minecraft_protocol_serverbound::Position;
     use mcrs_minecraft_text::Text;
 
     #[tokio::test]
