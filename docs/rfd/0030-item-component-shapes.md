@@ -428,8 +428,9 @@ selects no rule. The word `OutOfRange` selects it.
 - A field of the kind `Optional` has no key when it has no value. A field with the default
   "the empty list" has no key when the list is empty. Thus the four states of `Presence` of the
   first text are `Optional`, `default` and `write`.
-- `Entry` is a dense id on the wire and a name in the saved form. `NameTable` is the enum of
-  `item_stack` today.
+- `Entry` is a dense id on the wire and a name in the saved form. `NameTable` is a generated
+  enum of `item_shape` with one variant for each registry that the shape file names. Section
+  "The decisions of the name tables" gives its rules.
 - `Stack` is one wire stack. It refers to the table again, so a container needs no Rust type
   that holds a template.
 - A new component type adds data and no kind, unless it has a new form.
@@ -487,11 +488,12 @@ stay in a value. 6 types have this kind.
   rules.
 - **The wire read** is `ShapeTable::read_wire`. It runs the check, writes the value form and
   resolves each tag name through `NameLookup`. It gives an error for a tag without an id and
-  for an entry id without a name, as `known_id` does today. The generator sets a flag on a root
-  whose shape has no row of the table, no `Stack` and no `KeyedMap`. For such a type the wire
-  read is the check and one copy, when each var-int is in its shortest encoding.
+  for an entry id without a name, for each table, as `known_id` does today for 15 tables. The
+  generator sets a flag on a root whose shape has no row of the table, no `Stack`, no
+  `KeyedMap` and no node that names a table. For such a type the wire read is the check and
+  one copy, when each var-int is in its shortest encoding.
 - **The wire write** is `ShapeTable::write_wire`. It is one copy for a type with the flag. For
-  each other type it writes each tag as its name.
+  each other type it writes each tag as its name, through `NameLookup::tag_name`.
 - A patch takes a value only from the wire read, the saved read or `Typed::write`. Thus a value
   in a patch is always in the value form, and no read validates.
 - **Equality** follows STK-PAT-007. The generator sets a second flag on a root whose shape has
@@ -703,6 +705,173 @@ reader applies each `max` of the shape file. The reader of the wire form and the
 saved form apply each `max` that no network NBT holds. No reader applies a `max` in a network
 NBT: `predicates` of an item predicate and the value of `minecraft:debug_stick_state`.
 Experiment E39 gives the samples.
+
+### The decisions of the name tables
+
+The implementer of step 4c stopped: the wire read cannot resolve each name. The author measured
+these facts at commit `a9ec5a9ab`.
+
+- The shape file names 35 registries: in `entry`, `entry_set`, `entry_or_inline`, `typed_nbt`,
+  the `entry` tag of a `choice` and the `keys` of a `keyed_map`. 13 of them are in an
+  `entry_set`, so their tags occur in a value.
+- `NameTable` of `item_stack` has 15 registries and 2 tag tables, for blocks and for entity
+  types. 20 registries have no table, for example `damage_type`, `jukebox_song`,
+  `villager_type` and `cat_variant`. 11 registries of an `entry_set` have no tag table:
+  `attribute`, `banner_pattern`, `damage_type`, `enchantment`, `item`, `jukebox_song`,
+  `mob_effect`, `potion`, `trim_material`, `trim_pattern` and `villager_type`.
+- Today the 78 byte types keep an entry id and a tag as bytes, so the reader accepts
+  `#minecraft:is_fire` in `damage_resistant` with no check. A read that resolves each name
+  through the tables of today refuses that value.
+- `RegistryNames` of `item_registries` maps 14 registries through a hand list, and it holds two
+  typed tag tables. `Registries` holds the names and the tags of each registry of
+  `registry_catalog` and of the data pack. A data-pack registry that no plugin declares gets a
+  declaration with names only. `Registries` finds a name by its key (`id_of`, `names_of`), and
+  it gives the tags of a key only as an iterator (`tags_of`).
+- Each production read and write of a wire stack uses `RegistryNames`, but one:
+  `vanilla_item_entity` writes through `ItemTable`, which names only the items. The wire write
+  names the type id of each typed patch entry through the host, so that write fails today with
+  `UnregisteredType` for each stack with such an entry. The item entity then has no wire form.
+
+The answers are 10 decisions of this RFD. Step 4c-0 makes them.
+
+**1. Each read resolves each name, and each registry that the shape file names has a table.** A
+table holds the entries and the tags of one registry. The wire read checks each entry id and
+each tag in the same way for each table. Reason: STK-SHP-002 states for each registry that an id
+that names no entry is an error in each format. One rule for each table is "one way to do one
+thing" of RFD 2. The value form holds a dense id, and a dense id has a meaning only through a
+table.
+
+**2. The generator writes `NameTable` into `item_shape`.** The generator collects each registry
+that the shape file names in the six places above. It always adds `item` and
+`data_component_type`, because the frame of a stack and its patch name them. It writes
+`name_table.rs` with three items:
+
+- one variant for each registry, in the order of the key;
+- the constant `NameTable::ALL`;
+- the function `NameTable::registry`, which gives the key.
+
+A variant is the path of the key in upper camel case, so `ComponentType` becomes
+`DataComponentType`. The generator stops when a registry is not in `registries.json` and not in
+the entries of `names.json`.
+
+- Reason: the set is data of the shape file (section "Data-driven, not hardcoded" of
+  `AGENTS.md`). A hand list gets out of date with the next shape file.
+- `item_shape` owns the enum, because its shapes name the tables and its wire read resolves
+  them. The key crate does not get it, for the reason of section "The crates" about `shapes.rs`.
+- `Shape::Entry`, `Shape::EntrySet`, `Shape::TypedNbt`, `Shape::EntryOrInline` and
+  `Tag::Entry` hold `NameTable` in place of the key string of step 4a. Reason: a host matches
+  an enum, the compiler checks that match, and no read compares strings.
+
+**3. A tag is an aspect of the table of its registry.** `BlockTag` and `EntityTypeTag` end.
+
+```rust
+pub trait NameLookup {
+    fn id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16>;
+    fn name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>>;
+    fn tag_id(&self, table: NameTable, name: ResourceLocation<'_>) -> Option<u16> { None }
+    fn tag_name(&self, table: NameTable, id: u16) -> Option<ResourceLocation<'_>> { None }
+}
+
+pub struct NoNames;
+```
+
+- `id` and `name` define the aspect, so they are required. The two tag methods have a default
+  body that gives `None`. Reason: section "How a kernel reads the world" of `AGENTS.md`.
+- A default refuses a tag and never accepts one. A host without tags thus gives an error, never
+  a wrong value.
+- `NoNames` is the one empty host, in `name_lookup.rs` of `item_shape`. The private `NoNames` of
+  `item_model` ends.
+- An error that names `BlockTag` or `EntityTypeTag` today names the table of the registry, with
+  the variant `UnknownTag` beside `UnknownEntry`. That is true for `WireError` and `SavedError`
+  of `item_stack`, and for `ShapeError` of `item_shape` in step 4c.
+
+**4. The production host has no hand list.** `RegistryNames` finds the key of a table through
+`NameTable::registry`, and it finds the names and the tags of that key in `Registries`.
+`NAMED_REGISTRIES` and the two typed tag fields end. `Registries` gets `tag_id_of` and
+`tag_name_of` beside `id_of` and `names_of`. The items stay with `ItemTable`, as today.
+
+- Reason: `Registries` holds the names and the tags of each registry already. With only the
+  iterator `tags_of`, each tag read is a linear search.
+- A tag that a reload removes keeps its number and its name, and it has no members (`number`
+  in `builder.rs` of `registries`). Thus a value with that dense id still writes the name, and
+  it contains no entry (STK-SHP-031). A new read of the name gives an error. No question stays
+  open.
+- `vanilla_item_entity` takes `RegistryNames`, as `inventory_server_sync` does. That repairs
+  the wire form of an item entity with a typed patch entry now. After step 4c the wire write
+  also needs the name of each tag, and `ItemTable` has no tags.
+
+**5. The test hosts read the two reports.** `mcrs_minecraft_item_stack_fixtures` gets the host
+`ReportNames`, which a `LazyLock` builds one time.
+
+- A static registry has the order of `protocol_id` in `registries.json`. A data-pack registry
+  has the order of its entries in `names.json`. A tag id is the index of the tag in `names.json`.
+  A registry without a key in its `tags` has no tag.
+- Reason: STK-SHP-065 states that the wire form of each sample uses these numbers. The readers
+  of `tools/mcrs_minecraft_reports` exist, so no reader is new.
+- `Names` has a hand list. It has the numbers of the reports for 13 registries. For
+  `map_decoration_type` and for the two tags it has invented numbers: `red_x` is 1 in `Names`
+  and 26 in `registries.json`. Thus `Names` stays, as `IndexedNames` and `DenseNames` do. Each
+  of the three gives numbers to small tests.
+
+**6. The copy flag excludes each node that names a table.** Before this decision, a root with an
+`Entry` and no row of section "The value" got the flag. A copy then skips the check of its id. A
+count of the shape file by a script gives 64 of the 122 roots with the flag, in place of 96. The
+generator gives the count that applies.
+
+**7. The two flags are one root record.** `COMPONENTS` becomes an array of `Root`.
+
+```rust
+pub struct Root {
+    pub node: NodeId,
+    pub wire: WireRead,
+    pub equality: Equality,
+}
+
+pub enum WireRead { Copy, Walk }
+
+pub enum Equality { Bytes, Walk }
+```
+
+- The generator writes the flags in step 4c. A table that a test or a host builds by hand gives
+  `Walk` for each flag. That value is correct for each root and only slower.
+- `PREDICATES` stays an array of `NodeId`. A predicate value is never a patch entry, so no flag
+  applies to it.
+- Reason: a word at the use and not a `bool` (section "Rust style" of `AGENTS.md`). One array
+  keeps a root and its flags together.
+
+**8. The bare entry form reads each type.** Today `read_bare_value` refuses each of the 78 byte
+types with `UnsupportedComponentType`, and the check of the frame accepts them. STK-NET-002
+states that a reader must know the wire form of each component type. No deviation of
+`item-stack.md` records the refusal.
+
+- In step 4c the bare read reads a byte type through `read_wire`, as the read with a length
+  prefix does. `UnsupportedComponentType` then has no source, and it ends.
+- Two tests expect the refusal. In `tests/it/wire.rs` of `item_stack`, the row of type 60
+  with the value `0a 00` then expects the error of the shape, or it moves to the reads when the
+  shape accepts it. In `tests/it/item/reference/golden.rs` of `protocol_clientbound`, the sword
+  with `creative_slot_lock` then reads, and the test expects that patch entry.
+- The change brings the code to the specification. Step 4c is `feat`, and the specification
+  needs no edit.
+
+**9. The tag rule of 11 registries is open question 1.** STK-SHP-002 decides the entry ids of each
+registry. STK-SHP-020 and STK-SHP-030 state "a tag that does not exist is an error in each
+format" only for blocks and entity types. No rule decides it for the other 11 registries of an
+`entry_set`.
+
+- Open question 1, to the specification author: does that statement hold for an entry set of
+  each registry of the shape file, in each format?
+- When the reader of the wire form keeps an unknown tag for one registry, a dense tag id cannot
+  hold it. Then the value form holds the name for that registry, and section "The value"
+  changes.
+- The answer gates step 4c, not step 4c-0. Each answer needs the tables, because STK-SHP-002
+  decides each entry id.
+
+**10. The move of the trait is one pull request.** It changes the imports of about 50 files in 13
+crates outside the crate group `item`. Reason: a move of a trait breaks each user at the same
+time. A re-export in `item_stack` is a second path to one item. One pull request for each crate
+group leaves the workspace broken between them. Outside `item`, the diff has only imports, the
+renamed variant and the arms of the test hosts. This is an exception to the split rule of
+`AGENTS.md`, and the owner can refuse it.
 
 ### The four codecs
 
@@ -936,7 +1105,7 @@ codec has one arm for each shape kind, and the compiler checks that `match`.
 | Crate | Layer | Entries | Files | Depends on |
 |---|---|---|---|---|
 | `item_component_key` | 4 | 13 | the 10 of today, `data_component_type_keys`, `data_component_type_flags`, `component_type` | as today |
-| `item_shape` | 4 | 14 | `lib`, `shape`, `name_table`, `name_lookup`, `leaf`, `shape_table`, `shapes` (generated), `value_ref`, `view`, `value_writer`, `values`, `typed`, `holds`, `shape_error` | `item_component_key`, `wire`, `nbt` |
+| `item_shape` | 4 | 14 | `lib`, `shape`, `name_table`, `name_lookup`, `leaf`, `shape_table`, `shapes` (generated), `value_ref`, `view`, `value_writer`, `values`, `typed`, `holds`, `shape_error` | `item_component_key`, `wire`, `nbt`, `resource` |
 | `item_stack` | 4 | 14 | `lib`, `kind`, `count`, `patch`, `item_stack`, `wire_stack`, `wire_stack_with_length`, `stack_view`, `hashed_stack`, `stack_error`, `max_stack_size`, `max_damage`, `damage`, `unbreakable` | `item_shape` |
 | `item_stack_saved` | 4 | 6 | `lib`, `saved`, `saved_seed`, `saved_text`, `nbt_depth`, `saved_error` | `item_stack`, `serde`, `text` |
 | `item_stack_hash` | 4 | 7 | `lib`, `hash_stack`, `node_hash`, `node_serializer`, `array_serializer`, `hash_scratch`, `hash_error` | `item_stack_saved` |
@@ -963,7 +1132,7 @@ it hides no more functions than it shows.
 
 | Crate | Shown | Hidden | Longest list | Result by design |
 |---|---|---|---|---|
-| `item_shape` | about 17: 4 of `ShapeTable`, 2 of `ValueRef`, 5 of `ValueWriter`, 6 trait methods | about 20: the var-int, the fixed bytes, the skip and the copy of each kind, the depth, the map compare | `ValueWriter`, 5 | it passes only because no list is longer than 7 |
+| `item_shape` | about 20: 4 of `ShapeTable`, 2 of `ValueRef`, 5 of `ValueWriter`, 8 trait methods, `NameTable::registry` | about 20: the var-int, the fixed bytes, the skip and the copy of each kind, the depth, the map compare | `ValueWriter`, 5 | it passes only because no list is longer than 7; `NameLookup` has 4 and `NameTable` has 1 |
 | `item_stack` | about 20 | about 6 | `Patch`, at most 7 | it passes only because no list is longer than 7 |
 | `item_stack_saved` | 2 | about 25 | 1 | it passes |
 | `item_stack_hash` | 3 | about 30 | 1 | it passes |
@@ -1013,6 +1182,8 @@ Each witness is true only after the step of the migration that makes its part.
   of the patch. A patch is one buffer, not one `Vec` for each list of each value.
 - **Library code never panics.** Each read gives `Option`. Each check gives `Result`.
 - **Data-driven.** A new component type of a later version is one entry of the declaration.
+  The set of name tables comes from the shape file, and the host reads each table from the
+  registries of the data pack.
 - **A shape is a `Serialize` and `Deserialize` implementation.** The saved codec is `Serialize`
   and `DeserializeSeed`. No function reads `serde_json::Value` or `NbtTag`.
 - **Validate at load.** The check runs when a value enters a patch. A prototype enters at the
@@ -1143,24 +1314,72 @@ holds it as bytes, as it holds 78 types today.
       levels 0 and 511.
     - Stop: a change of the public reader of today. The new reader is a second entry point, and
       the reader of today calls it with the level 0.
-4c. **The wire read and write into the value form.** Type `feat`, crate groups `item`, about
-    900 lines. It merges after 4a and 4b.
-    - Files in `item_shape`: `name_lookup.rs` moves from `item_stack`, and its callers change
-      their imports. `name_table.rs`, the read `ShapeTable::read_wire` and the write
-      `ShapeTable::write_wire`, each kind in a small function (decision 10).
+4c-0a. **The tag lookups by key.** Type `feat`, crate group `registry`, about 60 lines. It can
+    merge now.
+    - Files: `registries.rs` of `mcrs_minecraft_registries` gets
+      `Registries::tag_id_of(key, name) -> Option<u16>` and
+      `Registries::tag_name_of(key, id) -> Option<&ResourceLocationBuf>`.
+    - A tag that a reload removed has a name and no id (decision 4 of section "The decisions
+      of the name tables").
+    - Tests: one test over a table: a tag of a static registry, a tag of a data-pack registry,
+      a tag that a reload removed, and a key with no registry.
+    - Stop: a change of a lookup that exists.
+4c-0b. **The generated name tables.** Type `feat`, crate group `item` and the imports of 13
+    crates (decision 10 of that section). About 450 hand lines, the generated `name_table.rs`
+    and the imports of about 50 files. It merges after 4c-0a.
+    - Generator: `item_shapes.rs`, `shape_file.rs` and `shapes_file.rs` of
+      `tools/mcrs_minecraft_keys_generator` write `name_table.rs` of `item_shape` (decision 2).
+    - `item_shape`: `shape.rs` holds `NameTable` in the five places of decision 2.
+      `name_lookup.rs` moves from `item_stack`, with the two tag methods and `NoNames`
+      (decision 3). The crate gets the dependency `mcrs_minecraft_resource`.
+    - `item_stack`: `name_table.rs` and `name_lookup.rs` end. The typed codec reads and writes
+      a tag of a block or an entity type through the tag methods. `WireError` and `SavedError`
+      get `UnknownTag`.
+    - `item_registries`: `registry_names.rs` follows decision 4. `item_model`: its `NoNames`
+      ends. `mcrs_minecraft_item_stack_fixtures`: `ReportNames` (decision 5). Each test host
+      replaces its arms of `BlockTag` and `EntityTypeTag` with the tag methods.
+    - Tests in `item_registries`: a test over `NameTable::ALL` with the registries of the
+      server. `RegistryNames` names at least one entry of each table. For each registry with
+      a tag in `names.json`, the name of a tag gives an id, and the id gives the name.
+    - Tests in `client_world`: the same test over the registries that `load_registries`
+      builds from a configuration of the mcrs server.
+    - Test in the generator: a shape file with an invented registry stops the generator.
+    - Stop: a table with no entry, or a tag registry with no tags, in the registries of the
+      server or of the client. A read that resolves each name then refuses a valid stack, so
+      this is a question to the owner. Stop also when no fixture gives the registries of the
+      client.
+    - Stop: a number of `ReportNames` that is different from the number in a wire sample.
+4c-0c. **The host of the item entity.** Type `fix`, crate group `vanilla`, about 60 lines. It
+    can merge now.
+    - Files: `wire_stack.rs`, `publish_items.rs` and `spawn_motions.rs` of
+      `vanilla_item_entity` write through `RegistryNames` over `CurrentRegistries` and
+      `ItemTable`, as `inventory_server_sync` does. The crate gets the dependency
+      `mcrs_minecraft_item_registries`.
+    - Tests: the item entity of a stack with a typed patch entry, for example `damage`, gets a
+      wire form. Today that write fails with `UnregisteredType`.
+    - Stop: a system that writes a stack with no `CurrentRegistries`.
+4c. **The wire read and write into the value form.** Type `feat`, crate group `item` and one
+    test of `protocol_clientbound` (decision 8 of section "The decisions of the name tables").
+    About 900 lines. It merges after 4c-0a, 4c-0b and 4c-0c, and after the answer to open question
+    1 (decision 9 of section "The decisions of the name tables").
+    - Files in `item_shape`: the read `ShapeTable::read_wire` and the write
+      `ShapeTable::write_wire`, each kind in a small function (decision 10 of step 4).
     - The read writes the value form into a buffer that the caller owns. It applies the ten
-      rules of section "The value" except `SavedNbt`. The two flags of that section come from
-      the generator in this step.
+      rules of section "The value" except `SavedNbt`. It checks each entry id and each tag of
+      each table. The two flags of that section come from the generator in this step, as the
+      root record of decision 7.
     - Production caller: the 78 types that the patch holds as `PatchEntry::UndecodedWire`.
       `wire_read.rs` reads them through `read_wire`, and `wire_write.rs` writes them through
       `write_wire`. The 44 types of `Builtin` keep the typed codec.
+    - The bare entry form reads the 78 types, and `UnsupportedComponentType` ends (decision 8).
     - The 4 roots with `SavedNbt` among the 78 keep the check and the copy of their network NBT.
       Their value form needs the saved read by shape, which is step 6.
     - Tests: one table over the samples file. For each sample of the 78 types, the wire read
       and the wire write give the bytes of the sample. For each recorded stack, the frame of
       the check and the frame of the read have the same bounds. Each case of
-      `item-component-wire-reads.json` gives its error. A counting allocator shows zero
-      allocations per read into a buffer with capacity.
+      `item-component-wire-reads.json` gives its error. A tag that no table holds gives
+      `UnknownTag`. The answer to open question 1 gives the registries of these rows. A
+      counting allocator shows zero allocations per read into a buffer with capacity.
     - Stop: a value form of a sample that the ten rules do not give. It is a question to the
       specification author, not a rule in the code.
 5. **The saved write by shape.** Type `feat`, crate group `item`, about 700 lines.
@@ -1261,8 +1480,9 @@ entries of today and the step that removes each line.
 | `loot_table/src/` | 18 | No design. Determination 7 of RFD 44. RFD 46 names the works that the loot kernel RFD waits for |
 | `engine_item/src/` | 59 | No step removes it. RFD 46 gives a cut into four crates, and the line stays after it |
 
-The shortest path is 4a and 4b in parallel, then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5
-and 6 of RFD 44. It removes 2 lines for certain and the line of `item/src/component/` if step
+Steps 4a and 4b are merged. The shortest path is 4c-0a and 4c-0c in parallel, then 4c-0b,
+then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5 and 6 of RFD 44. Step 4c also waits for the
+answer to open question 1. It removes 2 lines for certain and the line of `item/src/component/` if step
 11 leaves 15 entries or fewer. With RFD 44 it removes 1 more line. The other 4
 lines need a design that no RFD has. RFD 46 plans them; no step that can run now removes one.
 
@@ -1303,6 +1523,7 @@ An implementer does not make them.
 | STK-SHP-071 and Q12 | The writer of the sign text is a case of the default rule. Remove the words "exception to STK-SHP-001" when the rule covers them, and close Q12. | step 5 |
 | STK-SHP-070 | State the two causes of decision 2 in place of the sentence about `lock`: each compound in a network NBT, and each map of the wire form. Name `container_loot`, `map_decorations` and the value of an entry of `predicates` as examples. | step 4c |
 | STK-TYP-002, section 6.1 | State decision 3: the saved writer of a stack skips a patch entry of a type that is not a saved type. Record one sample of a stack with such an entry: its wire form and its saved form. | step 5 |
+| STK-SHP-020, STK-SHP-030 | Answer open question 1: state for an entry set of each registry of the shape file whether a tag that does not exist is an error in each format. Section "The decisions of the name tables", decision 9. | step 4c |
 | STK-SHP-034, STK-SHP-065 | Add one sample with the amplifier 300 on the wire and one with -1 to `item-component-samples.json`, with the value that the reader gives. The file `item-component-wire-reads.json` holds only cases that expect a decode error. If the maintainer takes the deviation, the two cases go to that file, and `{"byte": {"wire": "clamp"}}` leaves the shape file. | step 4c |
 | the samples | List each field with a default that no sample holds at its default value, and add a sample for each. A sample that fails gives the field `write: always`. | step 5 |
 | the shape file | No change for decisions 1 to 3. The file has each attribute that they use. | |
@@ -1388,6 +1609,8 @@ Section "Verdict" lists what it proves. These claims have no code yet.
   codecs. It has no check, no cursor, no typed view and no serde form. It is an estimate
   against 6986, not a result.
 - **The seam of `engine_item`.**
+- That the client gets the names of each table and the tags of each registry of an entry set
+  from the mcrs server. Step 4c-0b tests it, and it stops when one is absent.
 - **The counts of `shallow-module`** of each crate. They are design counts with no margin for
   `item_shape` and `item_stack`.
 - **Each witness of the pair table** after the migration. Three of the four are measured for
@@ -1571,3 +1794,8 @@ publishes.
 2026-12-09: section "The decisions of step 4" added, with the code of step 4. It answers the
 questions about levels, ranges, the unit, a cycle in the shape file and the types with no typed
 model. The sentence on the check in section "The value" follows decision 2.
+
+2026-12-10: section "The decisions of the name tables" added, after the stop of the implementer
+of step 4c. Each registry that the shape file names gets a generated table with its tags, and
+the steps 4c-0a, 4c-0b and 4c-0c come before 4c. Open question 1 about the tags of 11 registries
+goes to the specification author, and it gates step 4c.
