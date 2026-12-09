@@ -164,7 +164,7 @@ mod tests {
         fs::write(keys.join("src/lib.rs"), "old").unwrap();
         fs::write(owner.join("registry_keys.rs"), "").unwrap();
         fs::write(owner.join("gone_keys.rs"), "").unwrap();
-        let (registries, datapack, names) = reports(&[("minecraft:block", BLOCK)], &[]);
+        let (registries, datapack, names) = reports(&[("minecraft:creative_mode_tab", BLOCK)], &[]);
         let files = generate(
             &registries,
             &datapack,
@@ -174,21 +174,21 @@ mod tests {
             &dirs(),
         )
         .unwrap();
-        let block = "crates/data/registry/mcrs_minecraft_keys/src/block.rs";
-        let unformatted = files[block].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
+        let tabs = "crates/data/registry/mcrs_minecraft_keys/src/creative_mode_tab.rs";
+        let unformatted = files[tabs].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
         let unformatted = format!("#[rustfmt::skip]\n{unformatted}");
-        fs::write(root.join(block), &unformatted).unwrap();
+        fs::write(root.join(tabs), &unformatted).unwrap();
 
         write(&root, &files, &dirs()).unwrap();
 
-        for (path, text) in files.iter().filter(|(path, _)| *path != block) {
+        for (path, text) in files.iter().filter(|(path, _)| *path != tabs) {
             assert_eq!(
                 &fs::read_to_string(root.join(path)).unwrap(),
                 text,
                 "{path}"
             );
         }
-        assert_eq!(fs::read_to_string(root.join(block)).unwrap(), unformatted);
+        assert_eq!(fs::read_to_string(root.join(tabs)).unwrap(), unformatted);
         assert!(!keys.join("src/stale.rs").exists());
         assert!(!owner.join("registry_keys.rs").exists());
         assert!(!owner.join("gone_keys.rs").exists());

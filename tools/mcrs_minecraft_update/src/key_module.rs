@@ -13,6 +13,15 @@ const NAMED_ENTRIES: [(&str, &str); 2] = [
     ("minecraft:sound_event", "minecraft:music."),
 ];
 
+const TYPED_READERS: [&str; 2] = [
+    "minecraft:command_argument_type",
+    "minecraft:creative_mode_tab",
+];
+
+pub fn has_typed_reader(registry: &str) -> bool {
+    TYPED_READERS.contains(&registry)
+}
+
 pub fn definition_text(
     out: &mut String,
     registry: &str,
@@ -77,6 +86,19 @@ pub fn static_names_module(
     out.push_str("\npub const ENTRIES: &[ResourceLocation<'static>] = &[\n");
     for (constant, _) in &constants {
         out.push_str(&format!("    {constant},\n"));
+    }
+    out.push_str("];\n");
+    Ok(out)
+}
+
+pub fn name_list(
+    registry: &str,
+    list: &str,
+    report: &registries::Registry,
+) -> Result<String, String> {
+    let mut out = format!("const {list}: &[ResourceLocation<'static>] = &[\n");
+    for name in by_protocol_id(registry, report)? {
+        out.push_str(&format!("    rl!(\"{name}\"),\n"));
     }
     out.push_str("];\n");
     Ok(out)
@@ -177,23 +199,31 @@ mod tests {
 
     #[test]
     fn static_constants_follow_protocol_ids() {
+        let entries: &[(&str, u16)] = &[
+            ("minecraft:zebra", 0),
+            ("minecraft:apple", 1),
+            ("minecraft:mango", 2),
+        ];
         let files = generated(
-            &[(
-                "minecraft:fruit",
-                &[
-                    ("minecraft:zebra", 0),
-                    ("minecraft:apple", 1),
-                    ("minecraft:mango", 2),
-                ],
-            )],
+            &[
+                ("minecraft:creative_mode_tab", entries),
+                ("minecraft:fruit", entries),
+            ],
             &[],
         )
         .unwrap();
 
         assert_eq!(
-            constants(&files, "src/fruit.rs"),
+            constants(&files, "src/creative_mode_tab.rs"),
             ["ZEBRA", "APPLE", "MANGO"]
         );
+        assert!(files[CATALOG_LIB].contains(
+            "const FRUIT_ENTRIES: &[ResourceLocation<'static>] = &[\n\
+             \x20   rl!(\"minecraft:zebra\"),\n\
+             \x20   rl!(\"minecraft:apple\"),\n\
+             \x20   rl!(\"minecraft:mango\"),\n\
+             ];\n"
+        ));
     }
 
     #[test]
@@ -310,20 +340,12 @@ mod tests {
                 CATALOG_MANIFEST,
                 CATALOG_LIB,
                 "src/biome_keys.rs",
-                "src/block.rs",
-                "src/block_tags.rs",
                 "src/lib.rs",
                 "src/registry.rs",
                 "src/registry_keys.rs"
             ]
         );
-        assert!(files["src/lib.rs"].contains("pub mod block_tags;"));
-        assert_eq!(
-            files["src/block_tags.rs"],
-            "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
-             \n\
-             pub const LOGS: ResourceLocation<'static> = rl!(\"minecraft:logs\");\n"
-        );
+        assert!(!files["src/lib.rs"].contains("block_tags"));
     }
 
     #[test]

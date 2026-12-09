@@ -198,7 +198,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_datapack`: The data pack stack: pack selection, pack.mcmeta, overlays, filters and the files each pack contributes
 - `mcrs_minecraft_heightmap`: The four column heightmaps, the block state predicates they test, and the descent that builds them
 - `mcrs_minecraft_instrument`: The Instrument value of the instrument registry: its sound event, use duration, range, description and durability damage.
-- `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, with their entries and tags
+- `mcrs_minecraft_keys`: Names of the vanilla registries no crate keys by a type, and the entries of those with a typed reader
 - `mcrs_minecraft_loot`: The identities and the keys of the loot registries, and the context key set
 - `mcrs_minecraft_map_decoration`: The keys of the map decoration type registry
 - `mcrs_minecraft_menu_key`: The keys of the menu registry

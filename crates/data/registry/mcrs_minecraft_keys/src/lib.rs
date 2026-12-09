@@ -1,42 +1,8 @@
 #[rustfmt::skip]
-pub mod attribute_type;
-#[rustfmt::skip]
 pub mod command_argument_type;
 #[rustfmt::skip]
 pub mod creative_mode_tab;
 #[rustfmt::skip]
-pub mod debug_subscription;
-#[rustfmt::skip]
-pub mod game_event;
-#[rustfmt::skip]
-pub mod game_event_tags;
-#[rustfmt::skip]
-pub mod incoming_rpc_methods;
-#[rustfmt::skip]
-pub mod memory_module_type;
-#[rustfmt::skip]
-pub mod number_format_type;
-#[rustfmt::skip]
-pub mod outgoing_rpc_methods;
-#[rustfmt::skip]
-pub mod permission_check_type;
-#[rustfmt::skip]
-pub mod permission_type;
-#[rustfmt::skip]
-pub mod point_of_interest_type;
-#[rustfmt::skip]
-pub mod point_of_interest_type_tags;
-#[rustfmt::skip]
-pub mod recipe_type;
-#[rustfmt::skip]
 pub mod registry;
-#[rustfmt::skip]
-pub mod sensor_type;
-#[rustfmt::skip]
-pub mod test_function;
-#[rustfmt::skip]
-pub mod ticket_type;
-#[rustfmt::skip]
-pub mod trigger_type;
 
 pub use registry::*;

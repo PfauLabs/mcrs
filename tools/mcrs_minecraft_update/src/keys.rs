@@ -65,6 +65,7 @@ pub fn generate(
     let mut targets: BTreeMap<String, Target> = BTreeMap::new();
     targets.insert(KEYS_CRATE.to_owned(), Target::new(KEYS_CRATE, false));
     let mut statics: Vec<(u16, String)> = Vec::new();
+    let mut lists: Vec<String> = Vec::new();
     let mut static_owners: BTreeSet<String> = BTreeSet::new();
     let mut claimed: BTreeMap<String, &str> = ["registry", "lib", "keys"]
         .into_iter()
@@ -102,7 +103,7 @@ pub fn generate(
         let static_entries = report.is_some_and(|report| !report.entries.is_empty());
         let wanted = match owner {
             Some(owner) => owner.constants,
-            None if report.is_some() => Constants::Both,
+            None if report.is_some() && key_module::has_typed_reader(registry) => Constants::Keys,
             None => Constants::None,
         };
         let enumerated = match owner.map(|owner| &owner.value) {
@@ -160,7 +161,7 @@ pub fn generate(
                 key_module::reported_keys(registry, value, report)?
             }
             (Some(_), _) if reported => None,
-            (Some(report), _) if !report.entries.is_empty() => {
+            (Some(report), _) if !report.entries.is_empty() && wanted.keys() => {
                 if let Some((name, invocation)) = enumerated {
                     Some(key_module::enum_module(registry, invocation, name, report)?)
                 } else {
@@ -201,7 +202,8 @@ pub fn generate(
             let entries = match enumerated {
                 _ if report.entries.is_empty() => None,
                 Some((name, _)) => Some(format!("{entries_module}::{name}::ENTRIES")),
-                None => Some(format!("{entries_module}::ENTRIES")),
+                None if wanted.keys() || reported => Some(format!("{entries_module}::ENTRIES")),
+                None => None,
             };
             if crates.own_lists.contains(krate) {
                 let entries =
@@ -211,8 +213,15 @@ pub fn generate(
                     format!("    ({key}.location(), {entries}),\n"),
                 ));
             } else {
-                let entries =
-                    entries.map_or_else(|| "&[]".to_owned(), |entries| target.path(&entries));
+                let entries = match entries {
+                    Some(entries) => target.path(&entries),
+                    None if report.entries.is_empty() => "&[]".to_owned(),
+                    None => {
+                        let list = format!("{key}_ENTRIES");
+                        lists.push(key_module::name_list(registry, &list, report)?);
+                        list
+                    }
+                };
                 let names = catalog::names(reported, &entries);
                 let location = if target.owned() {
                     format!("{}.location()", target.key_path(&key))
@@ -273,7 +282,7 @@ pub fn generate(
     let statics: Vec<String> = statics.into_iter().map(|(_, line)| line).collect();
     files.insert(
         dirs.source(CATALOG_CRATE, "lib")?,
-        catalog::catalog_file(&statics),
+        catalog::catalog_file(&statics, &lists),
     );
     files.insert(
         dirs.file(CATALOG_CRATE, "Cargo.toml")?,
@@ -303,7 +312,16 @@ mod tests {
     #[test]
     fn a_small_report_generates_these_files() {
         let files = generated(
-            &[("minecraft:block", BLOCK)],
+            &[
+                ("minecraft:block", BLOCK),
+                (
+                    "minecraft:creative_mode_tab",
+                    &[
+                        ("minecraft:building_blocks", 0),
+                        ("minecraft:colored_blocks", 1),
+                    ],
+                ),
+            ],
             &[("minecraft:worldgen/biome", &["minecraft:plains"])],
         )
         .unwrap();
@@ -314,7 +332,7 @@ mod tests {
                 CATALOG_MANIFEST,
                 CATALOG_LIB,
                 "src/biome_keys.rs",
-                "src/block.rs",
+                "src/creative_mode_tab.rs",
                 "src/lib.rs",
                 "src/registry.rs",
                 "src/registry_keys.rs"
@@ -322,7 +340,7 @@ mod tests {
         );
         assert_eq!(
             files[CATALOG_LIB],
-            "use mcrs_minecraft_resource::ResourceLocation;\n\
+            "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
              \n\
              #[derive(Clone, Copy, Debug)]\n\
              pub enum Names {\n\
@@ -330,15 +348,20 @@ mod tests {
              \x20   Reported,\n\
              }\n\
              \n\
-             pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[(\n\
-             \x20   mcrs_minecraft_keys::BLOCK,\n\
-             \x20   Names::Listed(mcrs_minecraft_keys::block::ENTRIES),\n\
-             )];\n"
+             pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[\n\
+             \x20   (mcrs_minecraft_keys::BLOCK, Names::Listed(BLOCK_ENTRIES)),\n\
+             \x20   (\n\
+             \x20       mcrs_minecraft_keys::CREATIVE_MODE_TAB,\n\
+             \x20       Names::Listed(mcrs_minecraft_keys::creative_mode_tab::ENTRIES),\n\
+             \x20   ),\n\
+             ];\n\
+             \n\
+             const BLOCK_ENTRIES: &[ResourceLocation<'static>] = &[rl!(\"minecraft:air\"), rl!(\"minecraft:stone\")];\n"
         );
         assert_eq!(
             files["src/lib.rs"],
             "#[rustfmt::skip]\n\
-             pub mod block;\n\
+             pub mod creative_mode_tab;\n\
              #[rustfmt::skip]\n\
              pub mod registry;\n\
              \n\
@@ -348,7 +371,8 @@ mod tests {
             files["src/registry.rs"],
             "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
              \n\
-             pub const BLOCK: ResourceLocation<'static> = rl!(\"minecraft:block\");\n"
+             pub const BLOCK: ResourceLocation<'static> = rl!(\"minecraft:block\");\n\
+             pub const CREATIVE_MODE_TAB: ResourceLocation<'static> = rl!(\"minecraft:creative_mode_tab\");\n"
         );
         assert!(
             files["src/registry_keys.rs"]
@@ -357,13 +381,13 @@ mod tests {
             files["src/registry_keys.rs"]
         );
         assert_eq!(
-            files["src/block.rs"],
+            files["src/creative_mode_tab.rs"],
             "use mcrs_minecraft_resource::{ResourceLocation, rl};\n\
              \n\
-             pub const AIR: ResourceLocation<'static> = rl!(\"minecraft:air\");\n\
-             pub const STONE: ResourceLocation<'static> = rl!(\"minecraft:stone\");\n\
+             pub const BUILDING_BLOCKS: ResourceLocation<'static> = rl!(\"minecraft:building_blocks\");\n\
+             pub const COLORED_BLOCKS: ResourceLocation<'static> = rl!(\"minecraft:colored_blocks\");\n\
              \n\
-             pub const ENTRIES: &[ResourceLocation<'static>] = &[AIR, STONE];\n"
+             pub const ENTRIES: &[ResourceLocation<'static>] = &[BUILDING_BLOCKS, COLORED_BLOCKS];\n"
         );
         assert_eq!(
             files["src/biome_keys.rs"],

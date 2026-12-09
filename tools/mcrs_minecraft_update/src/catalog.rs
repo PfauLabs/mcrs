@@ -35,15 +35,20 @@ pub fn names(reported: bool, entries: &str) -> String {
     }
 }
 
-pub fn catalog_file(statics: &[String]) -> String {
-    let mut out = String::from(
-        "use mcrs_minecraft_resource::ResourceLocation;\n\
+pub fn catalog_file(statics: &[String], lists: &[String]) -> String {
+    let imports = if lists.is_empty() {
+        "ResourceLocation"
+    } else {
+        "{ResourceLocation, rl}"
+    };
+    let mut out = format!(
+        "use mcrs_minecraft_resource::{imports};\n\
          \n\
          #[derive(Clone, Copy, Debug)]\n\
-         pub enum Names {\n    \
+         pub enum Names {{\n    \
              Listed(&'static [ResourceLocation<'static>]),\n    \
              Reported,\n\
-         }\n\
+         }}\n\
          \n\
          pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[\n",
     );
@@ -51,6 +56,10 @@ pub fn catalog_file(statics: &[String]) -> String {
         out.push_str(line);
     }
     out.push_str("];\n");
+    for list in lists {
+        out.push('\n');
+        out.push_str(list);
+    }
     out
 }
 
@@ -105,10 +114,12 @@ mod tests {
         assert!(
             files[CATALOG_LIB].contains("    (mcrs_minecraft_keys::NONE, Names::Listed(&[])),\n")
         );
-        assert!(files[CATALOG_LIB].contains(
-            "    (\n        mcrs_minecraft_keys::BLOCK,\n        Names::Listed(mcrs_minecraft_keys::block::ENTRIES),\n    ),\n"
-        ));
+        assert!(
+            files[CATALOG_LIB]
+                .contains("    (mcrs_minecraft_keys::BLOCK, Names::Listed(BLOCK_ENTRIES)),\n")
+        );
         assert!(!files.contains_key("src/none.rs"));
+        assert!(!files.contains_key("src/block.rs"));
     }
 
     #[test]

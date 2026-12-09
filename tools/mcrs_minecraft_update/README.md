@@ -205,10 +205,11 @@ its `ENTRIES` is the list that the catalog reads; the generator refuses a row
 that says otherwise.
 
 `crates/data/registry/mcrs_minecraft_keys` keys only the static registries no crate owns, with
-locations in place of typed keys. A data registry that no crate owns gets no name there,
-because nothing reads it. A registry with tags in `names.json` also
-gets a tags module of `TagKey` constants, `<module>_tags` there and
-`<module>_tag_keys` in an owner, so `block_tag_keys::LOGS` and
+locations in place of typed keys. It holds a module of entry constants only for a registry in
+`TYPED_READERS` of `src/key_module.rs`, because a crate reads those constants. A data registry
+that no crate owns gets no name there, because nothing reads it. The keys crate holds no tags
+module. A registry with tags in `names.json` gets a tags module of `TagKey` constants,
+`<module>_tag_keys`, in an owner whose row states `Tags`, so `block_tag_keys::LOGS` and
 `item_tag_keys::LOGS` are two constants of two registries. A constant is the entry
 path in upper case with `/`, `.` and `-` as `_`; the jukebox songs `5`, `11`
 and `13` become `FIVE`, `ELEVEN` and `THIRTEEN`, and a `brigadier:` entry takes
@@ -217,7 +218,8 @@ rule and two names that make one constant stop the generator with the name.
 
 `crates/data/registry/mcrs_minecraft_registry_catalog`, manifest included, is generated as
 well: `STATIC_REGISTRIES` lists every static registry with its `ENTRIES` as
-`Names::Listed`, or with `Names::Reported`. The
+`Names::Listed`, or with `Names::Reported`. A static registry of the keys crate without a module
+gets its name list as a `<KEY>_ENTRIES` constant of the catalog, in protocol id order. The
 catalog depends only on the crates that own a static registry. An owner that
 depends on the catalog cannot own a static registry. The catalog stays below
 world generation: an owner in `OWN_LISTS` of `src/owners.rs` gets the
