@@ -6,9 +6,9 @@ use serde::de::value::{
     MapAccessDeserializer, SeqDeserializer, StringDeserializer, UsizeDeserializer,
 };
 use serde::de::{
-    self, DeserializeSeed, Deserializer, IgnoredAny, IntoDeserializer, MapAccess, SeqAccess,
-    Visitor,
+    self, DeserializeSeed, Deserializer, IntoDeserializer, MapAccess, SeqAccess, Visitor,
 };
+use serde_json::value::RawValue;
 
 pub const SHAPES: &str = "docs/spec/fixtures/item-component-shapes.json";
 pub const COMPONENT_TYPE: &str = "minecraft:data_component_type";
@@ -138,7 +138,7 @@ pub enum Node {
     String(StringShape),
     Name,
     Entry(String),
-    Word(Vec<i32>),
+    Word(Vec<Word>),
     Text,
     Nbt(NbtForm),
     Position,
@@ -302,6 +302,11 @@ pub enum Number {
     Double,
 }
 
+pub struct Word {
+    pub id: i32,
+    pub name: String,
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Words {
@@ -359,7 +364,7 @@ pub struct Field {
 }
 
 pub enum FieldDefault {
-    Constant,
+    Constant(Box<RawValue>),
     Field(String),
 }
 
@@ -555,8 +560,18 @@ impl<'n> ShapeSeed<'n> {
             "string" => Node::String(map.next_value()?),
             "entry" => Node::Entry(map.next_value()?),
             "word" => Node::Word(match map.next_value()? {
-                Words::Listed(words) => (0..).take(words.len()).collect(),
-                Words::Numbered(words) => words.into_values().collect(),
+                Words::Listed(names) => (0..)
+                    .zip(names)
+                    .map(|(id, name)| Word { id, name })
+                    .collect(),
+                Words::Numbered(names) => {
+                    let mut words: Vec<Word> = names
+                        .into_iter()
+                        .map(|(name, id)| Word { id, name })
+                        .collect();
+                    words.sort_by_key(|word| word.id);
+                    words
+                }
             }),
             "nbt" => Node::Nbt(map.next_value::<NbtPayload>()?.saved),
             "bounds" => Node::Bounds(map.next_value()?),
@@ -974,60 +989,20 @@ impl<'de> Deserialize<'de> for ShapeFile {
     }
 }
 
-struct DefaultVisitor;
-
-impl<'de> Visitor<'de> for DefaultVisitor {
-    type Value = FieldDefault;
-
-    fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
-        formatter.write_str("a constant, or a map with the key field")
-    }
-
-    fn visit_bool<E: de::Error>(self, _: bool) -> Result<FieldDefault, E> {
-        Ok(FieldDefault::Constant)
-    }
-
-    fn visit_i64<E: de::Error>(self, _: i64) -> Result<FieldDefault, E> {
-        Ok(FieldDefault::Constant)
-    }
-
-    fn visit_u64<E: de::Error>(self, _: u64) -> Result<FieldDefault, E> {
-        Ok(FieldDefault::Constant)
-    }
-
-    fn visit_f64<E: de::Error>(self, _: f64) -> Result<FieldDefault, E> {
-        Ok(FieldDefault::Constant)
-    }
-
-    fn visit_str<E: de::Error>(self, _: &str) -> Result<FieldDefault, E> {
-        Ok(FieldDefault::Constant)
-    }
-
-    fn visit_seq<A: de::SeqAccess<'de>>(self, mut seq: A) -> Result<FieldDefault, A::Error> {
-        while seq.next_element::<IgnoredAny>()?.is_some() {}
-        Ok(FieldDefault::Constant)
-    }
-
-    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<FieldDefault, A::Error> {
-        let Some(key) = map.next_key::<String>()? else {
-            return Ok(FieldDefault::Constant);
-        };
-        if key == "field" {
-            let field = map.next_value::<String>()?;
-            if map.next_key::<IgnoredAny>()?.is_some() {
-                return Err(de::Error::custom("a field default has one key"));
-            }
-            return Ok(FieldDefault::Field(field));
-        }
-        map.next_value::<IgnoredAny>()?;
-        while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
-        Ok(FieldDefault::Constant)
-    }
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FieldName {
+    field: String,
 }
 
 impl<'de> Deserialize<'de> for FieldDefault {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer.deserialize_any(DefaultVisitor)
+        let raw = Box::<RawValue>::deserialize(deserializer)?;
+        let name: Result<FieldName, _> = serde_json::from_str(raw.get());
+        Ok(match name {
+            Ok(name) => Self::Field(name.field),
+            Err(_) => Self::Constant(raw),
+        })
     }
 }
 

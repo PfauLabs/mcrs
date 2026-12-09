@@ -6,12 +6,14 @@ use mcrs_minecraft_wire::VarInt;
 
 use crate::shape::ArrayForm;
 use crate::shape::Field;
+use crate::shape::FieldDefault;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
 use crate::shape::Roots;
 use crate::shape::Shape;
 use crate::shape::Single;
 use crate::shape::Tag;
+use crate::shape::Write;
 use crate::shape_error::ShapeError;
 
 const NAME_MAX: u32 = 32767;
@@ -119,9 +121,9 @@ impl<'t> WireCheck<'t> {
             Shape::String { max, .. } => self.string(input, *max),
             Shape::Name => self.string(input, NAME_MAX),
             Shape::Entry(_) => self.count(input).map(drop),
-            Shape::Word(ids) => {
+            Shape::Word(words) => {
                 let id = self.var_int(input)?;
-                if ids.contains(&id) {
+                if words.iter().any(|word| word.id == id) {
                     Ok(())
                 } else {
                     Err(self.bad())
@@ -204,9 +206,24 @@ impl<'t> WireCheck<'t> {
     fn record(self, fields: &[Field], input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
         let inner = enter(level)?;
         for field in fields {
-            self.value(field.shape, input, inner)?;
+            match self.omitted(field, input) {
+                Some(rest) => *input = rest,
+                None => self.value(field.shape, input, inner)?,
+            }
         }
         Ok(())
+    }
+
+    fn omitted<'a>(self, field: &Field, input: &'a [u8]) -> Option<&'a [u8]> {
+        let FieldDefault::Constant(default) = field.default else {
+            return None;
+        };
+        match (field.write, self.nodes.get(usize::from(field.shape.0))) {
+            (Write::Default, Some(shape)) if !matches!(shape, Shape::Optional(_)) => {
+                input.strip_prefix(default)
+            }
+            _ => None,
+        }
     }
 
     fn map(

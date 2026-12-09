@@ -1,12 +1,17 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use mcrs_minecraft_reports::registries::{Report, ordered};
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::{Encode, VarInt};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 
 use crate::shape_file::{
     ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held, InlineForm,
-    IntForm, KeyedMapShape, KeyedValue, NbtForm, Node, NodeId, Number, OutOfRange, PREDICATE_TYPE,
-    SHAPES, ShapeFile, Single, Tag, Write,
+    IntForm, KeyedMapShape, KeyedValue, ListShape, MultimapShape, NbtForm, Node, NodeId, Number,
+    OutOfRange, PREDICATE_TYPE, SHAPES, ShapeFile, Single, Tag, Write,
 };
 
 const COMPONENT_KEY: &str = "data_component_type";
@@ -60,7 +65,7 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize]) -> Strin
         "use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;\n\
          use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
          use crate::shape::{ArrayForm, CharRange, Field, FieldDefault, FloatRange, InlineForm, IntForm, \
-         NbtForm, NodeId, Number, OutOfRange, Roots, Shape, Single, Tag};\n\
+         NbtForm, NodeId, Number, OutOfRange, Roots, Shape, Single, Tag, Word};\n\
          use crate::shape_table::ShapeTable;\n\n",
     );
     let _ = writeln!(out, "static NODES: [Shape; {}] = [", nodes.len());
@@ -156,7 +161,13 @@ impl<'f> Lowering<'f> {
             ),
             Node::Name => "Shape::Name".to_owned(),
             Node::Entry(registry) => format!("Shape::Entry({registry:?})"),
-            Node::Word(ids) => format!("Shape::Word(&{ids:?})"),
+            Node::Word(words) => {
+                let words: Vec<String> = words
+                    .iter()
+                    .map(|word| format!("Word::new({}, {:?})", word.id, word.name))
+                    .collect();
+                format!("Shape::Word(&[{}])", words.join(", "))
+            }
             Node::Text => "Shape::Text".to_owned(),
             Node::Nbt(form) => format!("Shape::Nbt(NbtForm::{})", nbt_form(*form)),
             Node::Position => "Shape::Position".to_owned(),
@@ -227,7 +238,13 @@ impl<'f> Lowering<'f> {
         for field in record {
             let default = match &field.default {
                 None => "FieldDefault::Absent".to_owned(),
-                Some(FieldDefault::Constant) => "FieldDefault::Constant".to_owned(),
+                Some(FieldDefault::Constant(value)) => {
+                    let mut bytes = Vec::new();
+                    ValueWriter::new(self.file)
+                        .field(field, value, &mut bytes)
+                        .map_err(|error| format!("{}: default: {error}", field.name))?;
+                    format!("FieldDefault::Constant(&{bytes:?})")
+                }
                 Some(FieldDefault::Field(name)) => {
                     format!("FieldDefault::Field({})", field_index(record, name)?)
                 }
@@ -361,5 +378,415 @@ fn float_range(range: FloatRange) -> String {
             "FloatRange::Closed {{ min: {:?}, max: {:?} }}",
             limits.min, limits.max
         ),
+    }
+}
+
+type Raw = Box<RawValue>;
+
+struct ValueWriter<'f> {
+    file: &'f ShapeFile,
+}
+
+impl<'f> ValueWriter<'f> {
+    fn new(file: &'f ShapeFile) -> Self {
+        Self { file }
+    }
+
+    fn resolve(&self, node: NodeId) -> Result<&'f Node, String> {
+        match self.file.node(node)? {
+            Node::Use(name) => self.resolve(self.file.named(name)?),
+            other => Ok(other),
+        }
+    }
+
+    fn field(&self, field: &Field, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
+        let node = match (&field.default, self.resolve(field.shape)?) {
+            (Some(_), Node::Optional(item)) => *item,
+            _ => field.shape,
+        };
+        self.value(node, value, out)
+    }
+
+    fn value(&self, node: NodeId, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
+        match self.resolve(node)? {
+            Node::Optional(item) => {
+                out.push(1);
+                self.value(*item, value, out)
+            }
+            Node::List(list) => self.list(list, value, out),
+            Node::Repeat(repeat) => {
+                let items: Vec<Raw> = parse(value)?;
+                if u32::try_from(items.len()) != Ok(repeat.count) {
+                    return Err(format!("not {} items", repeat.count));
+                }
+                items
+                    .iter()
+                    .try_for_each(|item| self.value(repeat.item, item, out))
+            }
+            Node::Record { fields, bare } => self.record(fields, bare.as_deref(), value, out),
+            Node::Set(item) => {
+                let items: Vec<Raw> = parse(value)?;
+                let mut seen = BTreeSet::new();
+                if !items.iter().all(|item| seen.insert(item.get())) {
+                    return Err("a set holds an element two times".to_owned());
+                }
+                self.items(*item, &items, out)
+            }
+            Node::Multimap(multimap) => self.multimap(multimap, value, out),
+            Node::KeyedMap(_) => {
+                let entries: BTreeMap<String, Raw> = parse(value)?;
+                if !entries.is_empty() {
+                    return Err("a keyed map that is not empty needs registry ids".to_owned());
+                }
+                var_int(0, out)
+            }
+            Node::SavedNbt(item) => self.value(*item, value, out),
+            Node::Choice(choice) => self.choice(choice, value, out),
+            leaf => self.leaf(leaf, value, out),
+        }
+    }
+
+    fn leaf(&self, node: &Node, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
+        match node {
+            Node::Unit => {
+                let entries: BTreeMap<String, Raw> = parse(value)?;
+                if !entries.is_empty() {
+                    return Err("a unit is the empty map".to_owned());
+                }
+            }
+            Node::Bool => out.push(u8::from(parse::<bool>(value)?)),
+            Node::Byte(_) => {
+                let byte: u8 = parse(value)?;
+                var_int(i32::from(byte), out)?;
+            }
+            Node::Int(range) => {
+                let int: i32 = parse(value)?;
+                if range.min.is_some_and(|min| int < min) || range.max.is_some_and(|max| int > max)
+                {
+                    return Err(format!("{int}: out of the range"));
+                }
+                var_int(int, out)?;
+            }
+            Node::FixedInt(_) => out.extend(parse::<i32>(value)?.to_be_bytes()),
+            Node::Long => out.extend(parse::<i64>(value)?.to_be_bytes()),
+            Node::Float(_) => out.extend(parse::<f32>(value)?.to_be_bytes()),
+            Node::Double => out.extend(parse::<f64>(value)?.to_be_bytes()),
+            Node::String(string) => {
+                let text: String = parse(value)?;
+                let max = string.max.unwrap_or(NAME_MAX);
+                if text.encode_utf16().count() > usize::try_from(max).unwrap_or(usize::MAX) {
+                    return Err(format!("{text}: longer than {max}"));
+                }
+                if let Some([first, last]) = string.chars
+                    && text
+                        .encode_utf16()
+                        .any(|unit| !(first..=last).contains(&u32::from(unit)))
+                {
+                    return Err(format!("{text}: a code unit out of its range"));
+                }
+                string_bytes(&text, out)?;
+            }
+            Node::Name => {
+                let text: String = parse(value)?;
+                let name = ResourceLocation::read(&text).map_err(|error| error.to_string())?;
+                string_bytes(&name.to_string(), out)?;
+            }
+            Node::Word(words) => {
+                let name: String = parse(value)?;
+                let word = words
+                    .iter()
+                    .find(|word| word.name == name)
+                    .ok_or_else(|| format!("{name}: not a word of the list"))?;
+                var_int(word.id, out)?;
+            }
+            Node::Bounds(number) => bounds(*number, value, out)?,
+            _ => {
+                return Err(
+                    "the value writer of the generator has no form for this kind".to_owned(),
+                );
+            }
+        }
+        Ok(())
+    }
+
+    fn items(&self, item: NodeId, items: &[Raw], out: &mut Vec<u8>) -> Result<(), String> {
+        var_int(
+            i32::try_from(items.len()).map_err(|error| error.to_string())?,
+            out,
+        )?;
+        items
+            .iter()
+            .try_for_each(|value| self.value(item, value, out))
+    }
+
+    fn list(&self, list: &ListShape, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
+        let items: Vec<Raw> = match (parse(value), list.single) {
+            (Ok(items), _) => items,
+            (Err(_), Single::Bare) => vec![parse(value)?],
+            (Err(error), Single::List) => return Err(error),
+        };
+        let count = u32::try_from(items.len()).map_err(|error| error.to_string())?;
+        if list.min.is_some_and(|min| count < min) || list.max.is_some_and(|max| count > max) {
+            return Err(format!("a list of {count} is out of its limits"));
+        }
+        self.items(list.item, &items, out)
+    }
+
+    fn multimap(
+        &self,
+        multimap: &MultimapShape,
+        value: &RawValue,
+        out: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        let records: Vec<BTreeMap<String, Raw>> = parse(value)?;
+        if u32::try_from(records.len()).map_or(true, |count| count > multimap.max) {
+            return Err(format!("more than {} records", multimap.max));
+        }
+        let key = |record: &BTreeMap<String, Raw>| {
+            record.get(&multimap.key).map(|key| key.get().to_owned())
+        };
+        let mut keys = Vec::new();
+        for record in &records {
+            if !keys.contains(&key(record)) {
+                keys.push(key(record));
+            }
+        }
+        let mut grouped = Vec::new();
+        for group in &keys {
+            for record in records.iter().filter(|record| key(record) == *group) {
+                grouped.push(to_raw(record)?);
+            }
+        }
+        self.items(multimap.item, &grouped, out)
+    }
+
+    fn record(
+        &self,
+        fields: &[Field],
+        bare: Option<&str>,
+        value: &RawValue,
+        out: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        let map: BTreeMap<String, Raw> = match (parse(value), bare) {
+            (Ok(map), _) => map,
+            (Err(_), Some(name)) => BTreeMap::from([(name.to_owned(), to_raw(value)?)]),
+            (Err(error), None) => return Err(error),
+        };
+        if let Some(key) = map
+            .keys()
+            .find(|key| fields.iter().all(|field| field.name != **key))
+        {
+            return Err(format!("{key}: no such field"));
+        }
+        for field in fields {
+            let given = match field.held {
+                Held::Yes => map.get(&field.name),
+                Held::No => None,
+            };
+            let value: &RawValue = match (given, &field.default) {
+                (Some(value), _) | (None, Some(FieldDefault::Constant(value))) => value,
+                (None, Some(FieldDefault::Field(name))) => referred(fields, &map, name)?,
+                (None, None) => {
+                    if !matches!(self.resolve(field.shape)?, Node::Optional(_)) {
+                        return Err(format!("{}: a necessary field is absent", field.name));
+                    }
+                    out.push(0);
+                    continue;
+                }
+            };
+            self.field(field, value, out)
+                .map_err(|error| format!("{}: {error}", field.name))?;
+        }
+        Ok(())
+    }
+
+    fn choice(
+        &self,
+        choice: &ChoiceShape,
+        value: &RawValue,
+        out: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        match &choice.tag {
+            Tag::Word(word) => {
+                let mut map: BTreeMap<String, Raw> = parse(value)?;
+                let tag: String = parse(&map.remove(&word.key).ok_or("no tag")?)?;
+                let index = word
+                    .word
+                    .iter()
+                    .position(|name| *name == tag)
+                    .ok_or_else(|| format!("{tag}: not a case"))?;
+                let case = choice.cases.get(index).ok_or("no case for the tag")?;
+                var_int(
+                    i32::try_from(index).map_err(|error| error.to_string())?,
+                    out,
+                )?;
+                self.value(*case, &to_raw(&map)?, out)
+            }
+            Tag::Bool(_) => {
+                let order: Vec<usize> = match &choice.saved {
+                    Some(order) => order.order.iter().copied().map(usize::from).collect(),
+                    None => (0..choice.cases.len()).collect(),
+                };
+                for index in order {
+                    let case = choice.cases.get(index).ok_or("no case for the order")?;
+                    let mut bytes = vec![u8::try_from(index).map_err(|error| error.to_string())?];
+                    if self.value(*case, value, &mut bytes).is_ok() {
+                        out.extend(bytes);
+                        return Ok(());
+                    }
+                }
+                Err("no case accepts the value".to_owned())
+            }
+            Tag::Entry(_) => Err("the tag of the choice is a registry entry".to_owned()),
+        }
+    }
+}
+
+fn referred<'v>(
+    fields: &'v [Field],
+    map: &'v BTreeMap<String, Raw>,
+    name: &str,
+) -> Result<&'v RawValue, String> {
+    if let Some(value) = map.get(name) {
+        return Ok(value);
+    }
+    match fields.iter().find(|field| field.name == name) {
+        Some(Field {
+            default: Some(FieldDefault::Constant(value)),
+            ..
+        }) => Ok(value),
+        _ => Err(format!(
+            "{name}: the default refers to a field with no value"
+        )),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Limits {
+    min: Option<Raw>,
+    max: Option<Raw>,
+}
+
+fn bounds(number: Number, value: &RawValue, out: &mut Vec<u8>) -> Result<(), String> {
+    let limits = match parse(value) {
+        Ok(limits) => limits,
+        Err(_) => Limits {
+            min: Some(to_raw(value)?),
+            max: Some(to_raw(value)?),
+        },
+    };
+    for bound in [limits.min, limits.max] {
+        let Some(bound) = bound else {
+            out.push(0);
+            continue;
+        };
+        out.push(1);
+        match number {
+            Number::Int => var_int(parse(&bound)?, out)?,
+            Number::Double => out.extend(parse::<f64>(&bound)?.to_be_bytes()),
+        }
+    }
+    Ok(())
+}
+
+fn parse<T: DeserializeOwned>(value: &RawValue) -> Result<T, String> {
+    serde_json::from_str(value.get()).map_err(|error| format!("{}: {error}", value.get()))
+}
+
+fn to_raw<T: Serialize + ?Sized>(value: &T) -> Result<Raw, String> {
+    serde_json::value::to_raw_value(value).map_err(|error| error.to_string())
+}
+
+fn var_int(value: i32, out: &mut Vec<u8>) -> Result<(), String> {
+    VarInt(value).encode(out).map_err(|error| error.to_string())
+}
+
+fn string_bytes(text: &str, out: &mut Vec<u8>) -> Result<(), String> {
+    var_int(
+        i32::try_from(text.len()).map_err(|error| error.to_string())?,
+        out,
+    )?;
+    out.extend(text.as_bytes());
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::Path;
+
+    use super::*;
+
+    #[derive(Deserialize)]
+    struct SampleFile {
+        samples: BTreeMap<String, Vec<Sample>>,
+    }
+
+    #[derive(Deserialize)]
+    struct Sample {
+        json: Option<String>,
+        wire: String,
+        wire_source: Option<String>,
+    }
+
+    const AT_DEFAULT: &[&str] = &[
+        "attack_animation",
+        "attack_range",
+        "blocks_attacks",
+        "consumable",
+        "custom_model_data",
+        "death_protection",
+        "equippable",
+        "fireworks",
+        "food",
+        "interact_animation",
+        "kinetic_weapon",
+        "lodestone_tracker",
+        "piercing_weapon",
+        "profile",
+        "tool",
+        "tooltip_display",
+        "use_effects",
+        "weapon",
+        "writable_book_content",
+        "written_book_content",
+    ];
+
+    fn read(path: &str) -> String {
+        fs::read_to_string(Path::new(env!("MCRS_WORKSPACE_ROOT")).join(path)).unwrap()
+    }
+
+    #[test]
+    fn the_value_writer_gives_the_wire_form_of_each_sample_that_it_accepts() {
+        let file = crate::shape_file::parse(&read(SHAPES)).unwrap();
+        let samples: SampleFile =
+            serde_json::from_str(&read("docs/spec/fixtures/item-component-samples.json")).unwrap();
+        let writer = ValueWriter::new(&file);
+        let mut written = Vec::new();
+        for (kind, samples) in &samples.samples {
+            let node = file.component(kind).unwrap().node;
+            if matches!(writer.resolve(node).unwrap(), Node::SavedNbt(_)) {
+                continue;
+            }
+            for sample in samples {
+                let (Some(json), None) = (&sample.json, &sample.wire_source) else {
+                    continue;
+                };
+                let mut bytes = Vec::new();
+                let value: Raw = serde_json::from_str(json).unwrap();
+                if writer.value(node, &value, &mut bytes).is_err() {
+                    continue;
+                }
+                let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+                assert_eq!(hex, sample.wire, "{kind} {json}");
+                written.push(kind.trim_start_matches("minecraft:"));
+            }
+        }
+        let missing: Vec<&&str> = AT_DEFAULT
+            .iter()
+            .filter(|kind| !written.contains(kind))
+            .collect();
+        assert!(missing.is_empty(), "{missing:?}");
     }
 }

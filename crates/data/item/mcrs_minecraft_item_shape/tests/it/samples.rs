@@ -5,7 +5,9 @@ use std::path::Path;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
 use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_shape::ShapeError;
 use mcrs_minecraft_item_stack_fixtures::unhex;
+use mcrs_minecraft_nbt::MAX_DEPTH;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
@@ -77,5 +79,18 @@ fn the_check_bounds_each_recorded_value_and_refuses_each_recorded_decode_error()
         let bytes = unhex(&read.wire).expect("the case is hex");
         let checked = SHAPES.check(component(&read.kind), &mut bytes.as_slice(), VALUE_LEVEL);
         assert!(checked.is_err(), "{} {}", read.kind, read.wire);
+    }
+}
+
+#[test]
+fn the_check_counts_no_level_of_a_field_that_the_saved_writer_omits_as_its_default() {
+    let kind = component("minecraft:custom_model_data");
+    let cases: [(&[u8], Result<usize, ShapeError>); 2] = [
+        (&[0, 0, 0, 0], Ok(4)),
+        (&[1, 0x3f, 0x80, 0, 0, 0, 0, 0], Err(ShapeError::TooDeep)),
+    ];
+    for (wire, expected) in cases {
+        let checked = SHAPES.check(kind, &mut &wire[..], MAX_DEPTH);
+        assert_eq!(checked.map(<[u8]>::len), expected, "{wire:02x?}");
     }
 }

@@ -464,6 +464,18 @@ is the rule of a kind or of an attribute, not of a component type.
 A saved position can hold an int that the wire long cannot (STK-SHP-039 gives `y` = 4096). The
 value holds the 3 ints, so a saved form stays the same after a read.
 
+The value form is the format of this model, not of the game. It equals the wire form wherever
+the two agree, so a read of such a part is a copy. Three kinds need a rule of their own:
+
+- `Bounds` is two optionals in the order `min`, `max`. Each optional is one byte `00` or `01`,
+  then the number when the byte is `01`. Reason: this is the form of an optional field on the
+  wire, so the bounds need no form of their own.
+- A number of `Bounds` with `Int` is a var-int, and with `Double` it is 8 bytes big-endian. A
+  float is 4 bytes big-endian. Reason: these are the wire forms of the int, the double and the
+  float, so a read of them is a copy.
+- A `Byte` with `Clamp` is the clamped number as a var-int. Reason: these are the bytes of the
+  wire form of that number, so the clamp changes the number and not the form.
+
 A type with `SavedNbt` has no copy on the wire. Its wire read is the saved read from an NBT,
 and its wire write is the saved write. Thus an unknown key and a pair of equal bounds do not
 stay in a value. 6 types have this kind.
@@ -1110,8 +1122,17 @@ holds it as bytes, as it holds 78 types today.
       `shapes.rs` passes 2000 lines, the generator writes the defaults and the names into a
       second file of `item_shape`. That file is the 15th entry, so the crate table of this RFD
       then drops `holds` into `typed`.
-    - Tests: one table over the samples file. Each field at its default in a sample reads back
-      to the bytes of the table.
+    - Tests: the value writer of the generator writes the saved form of each sample that it
+      accepts, and the result is the wire form of the sample. The table of the test names the
+      types whose samples hold a field at its default. The check counts no level of an empty
+      list at its default. The test that a field at its default in a sample reads back to the
+      bytes of the table moves to step 4c, because step 4a has no reader.
+    - Note: an `Optional` field with a constant default is `00` on the wire, and its value form
+      has no Boolean. The check thus compares the default only for a field that is not
+      optional. No field of the shape file has such a default now.
+    - Note: the check still counts the level of a field with the default `{"field": X}`, and
+      the level of a default in a var-int that is not the shortest encoding. Such a count can
+      refuse a valid stack at the level limit.
     - Stop: a default whose value form depends on a registry, or a word list that the shape
       file does not give. Each is a question to the specification author.
 4b. **The NBT reader that starts at a level.** Type `feat`, crate group `nbt`, about 150

@@ -20,7 +20,7 @@ pub enum Shape {
     },
     Name,
     Entry(&'static str),
-    Word(&'static [i32]),
+    Word(&'static [Word]),
     Text,
     Nbt(NbtForm),
     Position,
@@ -117,8 +117,21 @@ impl Field {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldDefault {
     Absent,
-    Constant,
+    Constant(&'static [u8]),
     Field(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Word {
+    pub id: i32,
+    pub name: &'static str,
+}
+
+impl Word {
+    #[must_use]
+    pub const fn new(id: i32, name: &'static str) -> Self {
+        Self { id, name }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
