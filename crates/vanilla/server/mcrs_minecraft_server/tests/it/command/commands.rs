@@ -19,6 +19,7 @@ use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_lang::Language;
+use mcrs_minecraft_player_motion_state::RelativeRotation;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_game::serverbound::{
@@ -27,7 +28,6 @@ use mcrs_minecraft_protocol_game::serverbound::{
 use mcrs_minecraft_protocol_game::text::{IntoText, Text};
 use mcrs_minecraft_server::operator_broadcast::OperatorBroadcastPlugin;
 use mcrs_minecraft_vanilla_access::AccessCommandsPlugin;
-use mcrs_minecraft_vanilla_command::RelativeRotation;
 use mcrs_minecraft_vanilla_command::{
     Teleport, TeleportPlayer, VanillaCommandsPlugin, WorldCommandsPlugin,
 };

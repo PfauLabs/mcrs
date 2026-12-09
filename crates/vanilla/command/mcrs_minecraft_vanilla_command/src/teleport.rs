@@ -1,5 +1,4 @@
 use crate::entity_view::EntityView;
-use crate::relative_move::{DimensionChange, Pose, RelativeRotation, relative_move};
 use crate::select::{DeadPlayers, SelectionBuffers, SelfSource, select, targets_or_self};
 use bevy_ecs::prelude::*;
 use bevy_math::{BVec3, DVec3};
@@ -19,7 +18,12 @@ use mcrs_minecraft_engine_player::Arrival;
 use mcrs_minecraft_engine_player::player_network_id;
 use mcrs_minecraft_engine_player::{MAX_XZ, MAX_Y};
 use mcrs_minecraft_engine_session::PlayerSession;
+use mcrs_minecraft_motion_state::Orientation;
+use mcrs_minecraft_player_motion_state::{
+    DimensionChange, PlayerState, RelativeRotation, apply_teleport, relative_move,
+};
 use mcrs_minecraft_protocol::VarInt;
+use mcrs_minecraft_protocol_game::PositionFlags;
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundPlayerLookAt, LookAtEntity};
 use mcrs_minecraft_text::{IntoText, Text};
 use mcrs_minecraft_vanilla_command_set::{VanillaCommands, VanillaContext};
@@ -396,29 +400,33 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
     };
     let (origin, current) = (victim.dimension, victim.transform);
     let eye_height = f64::from(victim.dimensions.eye_height);
-    let from = Pose {
-        position: current.translation,
-        look: current.rotation.into(),
-    };
-    let destination_pose = Pose {
-        position: to.position,
-        look: to.rotation.unwrap_or(from.look),
-    };
+    let from = Orientation::facing(current.rotation.yaw(), current.rotation.pitch());
+    let look = to
+        .rotation
+        .map_or(from, |look| Orientation::facing(look.yaw, look.pitch));
     let dimension_change = if origin == destination {
         DimensionChange::Stays
     } else {
         DimensionChange::Changes
     };
     let step = relative_move(
+        current.translation,
         from,
-        destination_pose,
+        to.position,
+        look,
         to.relative_position,
         to.relative_rotation,
         dimension_change,
     );
+    let mut applied = from;
+    apply_teleport(
+        &mut PlayerState::new(current.translation),
+        &mut applied,
+        &step,
+    );
     let mut transform = Transform {
         translation: to.position,
-        rotation: Rotation::new(step.final_look.yaw, step.final_look.pitch),
+        rotation: Rotation::new(applied.yaw, applied.pitch),
     };
     let facing = to
         .facing
@@ -431,8 +439,11 @@ pub(crate) fn apply(worlds: &mut Worlds, TeleportPlayer { player, to }: Teleport
     let arrival = Arrival {
         transform,
         position: step.position,
-        look: step.look,
-        flags: step.flags,
+        look: Look {
+            yaw: step.yaw,
+            pitch: step.pitch,
+        },
+        flags: PositionFlags::from_bits_truncate(step.relative.bits()),
         look_at: facing.map(|(target, entity)| ClientboundPlayerLookAt {
             from: to.anchor,
             target,
