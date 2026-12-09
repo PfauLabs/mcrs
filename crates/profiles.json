@@ -96,6 +96,14 @@
   },
   {
     "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_entity_gpu",
+    "refuses": [
+      "bevy*",
+      "tokio"
+    ]
+  },
+  {
+    "profile": "kernel-caller",
     "crate": "mcrs_minecraft_replication",
     "refuses": [
       "bevy*",

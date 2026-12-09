@@ -471,7 +471,7 @@ render crates changed up to commit `3c895b1f8`, where the author made the trees.
 | `FigureFrame` | two values: `clip_from_figure: Mat4` and `lights: [Vec3; 2]` | `FigureFrame` stays in `entity_view` |
 | `EntityViews::WORLD`, `EntityViews::FIGURE` | the constants `VIEW_WORLD` and `VIEW_FIGURE` | `entity_library`, beside `CULL_VIEWS_SHIFT` |
 | `FigureTargets`, a resource | `FigureTargets`, the same struct without the derive | the kernel |
-| `bevy::log::warn` in the map callback | a failed stage; `take_counts` returns `Result<Option<EntityFrameCounts>, CountsReadFailed>` | the kernel |
+| `bevy::log::warn` in the map callback | a failed stage; `take_counts` returns `CountsTaken`, the counts of the good stages and the list of `CountsReadFailed` of the failed ones | the kernel |
 | `Mat4`, `Vec3` of `bevy::prelude` | the same types of `glam` | `glam` |
 
 The Bevy side fills each input.
@@ -483,7 +483,7 @@ The Bevy side fills each input.
   It passes the bind group, the level count, the lightmap view and the frame view to the kernel.
 - `entity_render` gets the resource `FigureSurface(pub FigureTargets)` in `render_world.rs`.
   `gui_render` inserts it. Thus `gui_render` gets a direct dependency on `entity_gpu`.
-- `render_world.rs` writes the log line for `CountsReadFailed`.
+- `render_world.rs` writes one log line for each `CountsReadFailed` of `CountsTaken`.
 
 **The crates.**
 
@@ -963,3 +963,12 @@ files; the kernel is now 13 files, and it names no crate with Bevy. `render` get
 in place of 6: `render_sky` and `render_world_text` have no witness and stay in `render`, and
 the terrain store leaves as `render_terrain`. Step 15 is new. Open questions 2 and 3 have a proposed
 answer, and question 6 is new. One pair of the 28 has only a part of the cut as the witness.
+
+2026-12-10: the lead accepts open question 2: the kernel inputs of section "The GPU part" and the
+direct dependency of `gui_render` on `entity_gpu`. `Hiz::pyramid` is a new accessor of `render`
+for the kernel. `FULL_RIG_CAP` moved to `entity_gpu`, because its example reads it.
+
+`entity_gpu` is not `#![no_std]` yet. No dependency forbids it: `wgpu` 30 has a `std` feature and
+is `no_std` without it. Only own code blocks it: `HashSet` in `impostor_atlas`, the `std::`
+paths of `gpu_layouts` and `counts_readback`, and the float `round` and `sqrt` calls. This is
+an open point. The conversion is not part of this step.

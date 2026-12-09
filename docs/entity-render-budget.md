@@ -491,7 +491,7 @@ two wall times. Each pass of `examples/stress_field.rs` has a label, so the trac
 time of each pass:
 
 ```sh
-cargo build --release -p mcrs_minecraft_entity_render --example stress_field
+cargo build --release -p mcrs_minecraft_entity_gpu --example stress_field
 python3 -I tools/metal-trace/metal_trace.py record /tmp/s1.trace -- \
     target/release/examples/stress_field
 python3 -I tools/metal-trace/metal_trace.py report /tmp/s1.trace --process stress_field --skip 60

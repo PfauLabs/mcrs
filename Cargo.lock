@@ -7183,6 +7183,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_entity_gpu"
+version = "0.5.8"
+dependencies = [
+ "bytemuck",
+ "criterion",
+ "futures-lite",
+ "glam",
+ "half",
+ "image",
+ "mcrs_minecraft_client_jar",
+ "mcrs_minecraft_core",
+ "mcrs_minecraft_entity_animation",
+ "mcrs_minecraft_entity_library",
+ "mcrs_minecraft_entity_model",
+ "mcrs_minecraft_entity_view",
+ "mcrs_minecraft_entity_visual",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_mesh_format",
+ "mcrs_minecraft_render_controller",
+ "mcrs_minecraft_render_format",
+ "mcrs_molang",
+ "mcrs_molang_gpu",
+ "mcrs_molang_vm",
+ "naga",
+ "nv-flip",
+ "serde",
+ "serde_json",
+ "wgpu",
+ "wgsl-parse",
+]
+
+[[package]]
 name = "mcrs_minecraft_entity_key"
 version = "0.5.8"
 dependencies = [
@@ -7232,34 +7264,14 @@ name = "mcrs_minecraft_entity_render"
 version = "0.5.8"
 dependencies = [
  "bevy",
- "bytemuck",
- "criterion",
- "futures-lite",
- "glam",
- "half",
- "image",
- "mcrs_minecraft_client_jar",
  "mcrs_minecraft_core",
- "mcrs_minecraft_entity_animation",
+ "mcrs_minecraft_entity_gpu",
  "mcrs_minecraft_entity_library",
- "mcrs_minecraft_entity_model",
  "mcrs_minecraft_entity_view",
- "mcrs_minecraft_entity_visual",
- "mcrs_minecraft_fixtures",
- "mcrs_minecraft_mesh_format",
  "mcrs_minecraft_render",
- "mcrs_minecraft_render_controller",
  "mcrs_minecraft_render_format",
  "mcrs_minecraft_render_frame",
- "mcrs_molang",
- "mcrs_molang_gpu",
- "mcrs_molang_vm",
- "naga",
- "nv-flip",
- "serde",
- "serde_json",
  "wgpu",
- "wgsl-parse",
 ]
 
 [[package]]
@@ -7680,6 +7692,7 @@ version = "0.5.8"
 dependencies = [
  "bevy",
  "bytemuck",
+ "mcrs_minecraft_entity_gpu",
  "mcrs_minecraft_entity_render",
  "mcrs_minecraft_font",
  "mcrs_minecraft_gui_atlas",

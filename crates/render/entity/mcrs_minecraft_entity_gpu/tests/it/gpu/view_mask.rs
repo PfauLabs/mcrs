@@ -1,8 +1,8 @@
 use crate::support;
+use mcrs_minecraft_entity_gpu::{EntityFrameCounts, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, StateRecord, TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_render::{EntityFrameCounts, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use wgpu::CommandEncoderDescriptor;
 
@@ -67,7 +67,7 @@ fn a_view_draws_only_the_slots_whose_view_set_holds_its_bit() {
     let mut encoder = gpu
         .device
         .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
+    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
     gpu.queue.submit([encoder.finish()]);
 
     for (view, drawn) in [(EntityViews::WORLD, world), (EntityViews::FIGURE, figure)] {

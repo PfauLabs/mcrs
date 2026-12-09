@@ -19,7 +19,7 @@ coding agent; `CLAUDE.md` is a link to it.
 
 | Rule | Crates |
 | - | - |
-| `.agents/rules/rendering.md` | `mcrs_minecraft_{render,render_controller,render_probe,entity_render,light_render,mesh,block_model,client,client_gui,gui_menu,gui_menu_draw}`, `mcrs_molang_gpu` |
+| `.agents/rules/rendering.md` | `mcrs_minecraft_{render,render_controller,render_probe,entity_gpu,entity_render,light_render,mesh,block_model,client,client_gui,gui_menu,gui_menu_draw}`, `mcrs_molang_gpu` |
 | `.agents/rules/codec.md` | registries, NBT/SNBT, data pack and pack files, text, loot, environment, dimension, predicates, worldgen, protocol, wire, save, Anvil |
 | `.agents/rules/simulation.md` | `mcrs_engine_*`, `*_engine*`, simulation, physics, brain, goals, replication, light engine, movement, server |
 | `.agents/rules/memory.md` | chunk, volume, voxel, block, entity motion, light engine, heightmap, Anvil, engine store and world |

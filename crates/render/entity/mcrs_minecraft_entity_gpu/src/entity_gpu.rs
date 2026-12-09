@@ -2,7 +2,7 @@ use wgpu::{
     BindGroup, Buffer, CommandEncoder, ComputePassTimestampWrites, Device, Queue, RenderPass,
 };
 
-use crate::counts_readback::{CountsReadback, EntityFrameCounts};
+use crate::counts_readback::{CountsReadback, CountsTaken};
 use crate::draw_tables::DrawTables;
 use crate::draw_targets::DrawTargets;
 use crate::figure_gpu::{FIGURE_RIGS, FigureGpu, figure_uniform};
@@ -13,11 +13,10 @@ use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{Pipelines, texture_arrays};
 use crate::impostor_atlas::{ImpostorAtlas, SharedBakeResources};
 use crate::rig_view::{ComputePass, RigBuffer, RigView};
+use glam::{Mat4, Vec3};
 use mcrs_minecraft_entity_library::{
-    Capacities, CullRecord, EntityLibrary, InputRecord, StateRecord, VariantRecord,
+    Capacities, CullRecord, EntityLibrary, InputRecord, SlotRecords, StateRecord, VariantRecord,
 };
-use mcrs_minecraft_entity_view::{FigureFrame, SlotUpload};
-use mcrs_minecraft_render::Hiz;
 
 #[derive(Clone, Copy, Debug)]
 pub struct PassQueries<'a> {
@@ -148,7 +147,7 @@ impl EntityGpu {
         device: &Device,
         queue: &Queue,
         encoder: &mut CommandEncoder,
-        upload: &SlotUpload,
+        upload: SlotRecords<'_>,
     ) {
         if upload.slot_capacity > self.slots.capacity {
             let grown = SlotBuffers::new(device, upload.slot_capacity.next_power_of_two());
@@ -165,24 +164,24 @@ impl EntityGpu {
         if self.world.fit_scatter(device, ticks) {
             self.rebind(device);
         }
-        self.world.write_scatter(queue, &upload.ticks);
+        self.world.write_scatter(queue, upload.ticks);
         self.scatter_count = ticks;
         self.slot_count = upload.slot_count;
-        for range in &upload.culls {
+        for range in upload.culls {
             queue.write_buffer(
                 &self.slots.culls,
                 u64::from(range.first) * size_of::<CullRecord>() as u64,
                 bytemuck::cast_slice(&range.records),
             );
         }
-        for range in &upload.states {
+        for range in upload.states {
             queue.write_buffer(
                 &self.slots.states,
                 u64::from(range.first) * size_of::<StateRecord>() as u64,
                 bytemuck::cast_slice(&range.records),
             );
         }
-        for range in &upload.inputs {
+        for range in upload.inputs {
             queue.write_buffer(
                 &self.slots.inputs,
                 u64::from(range.first) * size_of::<InputRecord>() as u64,
@@ -248,7 +247,7 @@ impl EntityGpu {
         self.atlas.image_sets()
     }
 
-    pub fn take_counts(&mut self) -> Option<EntityFrameCounts> {
+    pub fn take_counts(&mut self) -> CountsTaken {
         self.readback.take()
     }
 
@@ -268,7 +267,7 @@ impl EntityGpu {
         &mut self,
         encoder: &mut CommandEncoder,
         queries: Option<PassQueries<'_>>,
-        hiz: Option<&Hiz>,
+        pyramid: Option<&BindGroup>,
     ) {
         let writes = |pass: ComputePass| {
             queries.map(|queries| {
@@ -290,7 +289,7 @@ impl EntityGpu {
             encoder,
             &self.pipelines,
             &self.pyramid_stand_in,
-            hiz,
+            pyramid,
             writes,
         );
         self.world.encode_impostor_prepare(encoder, &self.pipelines);
@@ -354,7 +353,8 @@ impl EntityGpu {
     pub fn write_figure_frame(
         &self,
         queue: &Queue,
-        figure: &FigureFrame,
+        clip_from_figure: Mat4,
+        lights: [Vec3; 2],
         tick: u32,
         partial_tick: f32,
     ) {
@@ -366,9 +366,14 @@ impl EntityGpu {
             bone_capacity: self.figure_capacities.bones,
             visible_capacity: self.figure_capacities.full_rigs,
             face_capacity: self.figure_capacities.faces,
-            ..figure_uniform(figure, gpu.targets.depth_compare, tick, partial_tick)
+            ..figure_uniform(
+                clip_from_figure,
+                gpu.targets.depth_compare,
+                tick,
+                partial_tick,
+            )
         };
-        gpu.write_frame(queue, &frame, figure);
+        gpu.write_frame(queue, &frame, lights);
     }
 
     pub fn encode_figure_compute(&self, encoder: &mut CommandEncoder) {

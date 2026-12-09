@@ -1,11 +1,11 @@
 use crate::support;
 use glam::{Mat4, Vec3};
+use mcrs_minecraft_entity_gpu::{EntityGpu, FigureTargets};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage,
     TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_render::{EntityGpu, FigureTargets};
-use mcrs_minecraft_entity_view::{EntityViews, FigureFrame, SlotArena};
+use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use wgpu::CommandEncoderDescriptor;
 use wgpu::SamplerDescriptor;
 use wgpu::TextureViewDescriptor;
@@ -39,15 +39,13 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
     let mut encoder = gpu
         .device
         .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
+    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
     gpu.queue.submit([encoder.finish()]);
 
-    let figure = FigureFrame {
-        clip_from_figure: Mat4::from_cols_array(&[
-            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, -1.0, 0.5, 1.0,
-        ]),
-        lights: [Vec3::new(0.2, 1.0, 1.0), Vec3::new(-0.2, 1.0, 0.0)],
-    };
+    let clip_from_figure = Mat4::from_cols_array(&[
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.1, 0.0, 0.0, -1.0, 0.5, 1.0,
+    ]);
+    let lights = [Vec3::new(0.2, 1.0, 1.0), Vec3::new(-0.2, 1.0, 0.0)];
     let lightmap = white_lightmap(&gpu);
     let sampler = gpu.device.create_sampler(&SamplerDescriptor::default());
     for color in [
@@ -61,7 +59,7 @@ fn figure_view_player_draws_with_figure_face_factor_in_scissor() {
             sample_count: 1,
         };
         entity_gpu.prepare_figure(&gpu.device, targets, &lightmap, &sampler);
-        entity_gpu.write_figure_frame(&gpu.queue, &figure, TICK, 0.0);
+        entity_gpu.write_figure_frame(&gpu.queue, clip_from_figure, lights, TICK, 0.0);
         let mut encoder = gpu
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());

@@ -1,8 +1,8 @@
 use crate::support;
 use wgpu::CommandEncoderDescriptor;
 
-use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, StateRecord};
-use mcrs_minecraft_entity_view::{RecordRange, SlotUpload};
+use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, RecordRange, StateRecord};
+use mcrs_minecraft_entity_view::SlotUpload;
 
 fn upload(slot_capacity: u32, flags: u32) -> SlotUpload {
     SlotUpload {
@@ -35,13 +35,23 @@ fn a_record_written_in_the_frame_of_a_grow_survives_the_copy_of_the_old_buffer()
     let mut encoder = gpu
         .device
         .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload(64, 1));
+    entity_gpu.upload(
+        &gpu.device,
+        &gpu.queue,
+        &mut encoder,
+        upload(64, 1).records(),
+    );
     gpu.queue.submit([encoder.finish()]);
 
     let mut encoder = gpu
         .device
         .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload(4096, 2));
+    entity_gpu.upload(
+        &gpu.device,
+        &gpu.queue,
+        &mut encoder,
+        upload(4096, 2).records(),
+    );
     gpu.queue.submit([encoder.finish()]);
     assert!(entity_gpu.slot_capacity() >= 4096);
 

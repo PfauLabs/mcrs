@@ -7,11 +7,11 @@ use glam::{Affine3A, Mat3, Vec3, Vec4};
 use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityQuery, Pose, PoseBinding, QuerySource, Rig,
 };
+use mcrs_minecraft_entity_gpu::{EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, PackEntity, StateRecord,
     TickRecord, f16_up, input_record,
 };
-use mcrs_minecraft_entity_render::{EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_molang::{Value, string_hash};
@@ -532,7 +532,7 @@ fn the_gpu_pose_of_each_case_agrees_with_the_cpu_animation() {
     let mut encoder = gpu
         .device
         .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
+    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
     let frame = FrameUniform {
         frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
         tick: TICK,

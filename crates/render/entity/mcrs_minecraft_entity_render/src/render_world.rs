@@ -10,19 +10,18 @@ use mcrs_minecraft_render::{DeferredFrame, Hiz, Lightmap, PyramidLevels};
 use mcrs_minecraft_render_format::{DEPTH_COMPARE, GBUFFER_FORMATS};
 use mcrs_minecraft_render_frame::{PassSlot, PassTimestamps, TerrainShade, WorldFrameView};
 
-use crate::draw_targets::DrawTargets;
-use crate::entity_gpu::{EntityGpu, PassQueries};
-use crate::figure_targets::FigureTargets;
-use crate::frame_uniform::FrameUniform;
-use crate::gpu_layouts::tables_fit;
-use crate::height_threshold::HeightThreshold;
+use mcrs_minecraft_entity_gpu::{
+    DrawTargets, EntityGpu, FULL_RIG_CAP, FigureTargets, FrameUniform, HeightThreshold,
+    PassQueries, tables_fit,
+};
 use mcrs_minecraft_entity_library::{Capacities, EntityLibrary};
 use mcrs_minecraft_entity_view::{
     EntityAssets, EntityClock, FigureFrame, FigureView, SCATTER_FRESH, SkinSlots, SkinUpload,
     SlotArena, SlotUpload,
 };
 
-pub const FULL_RIG_CAP: u32 = 75_000;
+#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FigureSurface(pub FigureTargets);
 
 #[derive(Resource, Default)]
 pub(crate) struct EntityRenderState {
@@ -134,7 +133,7 @@ fn merge(pending: &mut SlotUpload, next: SlotUpload) {
 pub(crate) fn prepare_entities(
     mut state: ResMut<EntityRenderState>,
     lightmap: Option<Res<Lightmap>>,
-    figure_targets: Option<Res<FigureTargets>>,
+    figure_surface: Option<Res<FigureSurface>>,
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
 ) {
@@ -188,10 +187,10 @@ pub(crate) fn prepare_entities(
             gpu.write_texels(&queue, skin.variant, skin.image.rgba());
         }
     }
-    if let (Some(targets), Some(gpu)) = (figure_targets, state.gpu.as_mut()) {
+    if let (Some(surface), Some(gpu)) = (figure_surface, state.gpu.as_mut()) {
         gpu.prepare_figure(
             device.wgpu_device(),
-            *targets,
+            surface.0,
             &lightmap.view,
             &lightmap.sampler,
         );
@@ -233,7 +232,11 @@ pub(crate) fn draw_entities(
         }
         return;
     };
-    if let Some(counts) = gpu.take_counts() {
+    let taken = gpu.take_counts();
+    for error in &taken.failures {
+        warn!("{error}");
+    }
+    if let Some(counts) = taken.counts {
         threshold.update(counts.full_rigs, FULL_RIG_CAP);
     }
     let encoder = ctx.command_encoder();
@@ -241,7 +244,7 @@ pub(crate) fn draw_entities(
         params.device.wgpu_device(),
         &params.queue,
         encoder,
-        &pending,
+        pending.records(),
     );
     let light = params
         .shade
@@ -258,7 +261,7 @@ pub(crate) fn draw_entities(
             set,
             first: first + 2 * PassSlot::EntityScatter as u32,
         });
-    gpu.encode_compute(encoder, queries, params.hiz.as_deref());
+    gpu.encode_compute(encoder, queries, params.hiz.as_deref().map(Hiz::pyramid));
     let color_attachments = frame.targets.each_ref().map(|target| {
         Some(wgpu::RenderPassColorAttachment {
             view: target,
@@ -305,7 +308,13 @@ pub(crate) fn run_figure_view(
         return;
     };
     let clock = state.clock;
-    gpu.write_figure_frame(&queue, &figure, clock.tick, clock.partial_tick);
+    gpu.write_figure_frame(
+        &queue,
+        figure.clip_from_figure,
+        figure.lights,
+        clock.tick,
+        clock.partial_tick,
+    );
     gpu.encode_figure_compute(ctx.command_encoder());
 }
 

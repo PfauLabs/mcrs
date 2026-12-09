@@ -67,7 +67,7 @@ const NO_STD_PACKAGES: [&str; 31] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 217] = [
+const NO_BEVY_PACKAGES: [&str; 218] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -145,6 +145,7 @@ const NO_BEVY_PACKAGES: [&str; 217] = [
     "mcrs_minecraft_entity_attribute",
     "mcrs_minecraft_entity_data_key",
     "mcrs_minecraft_entity_geometry",
+    "mcrs_minecraft_entity_gpu",
     "mcrs_minecraft_entity_key",
     "mcrs_minecraft_entity_model",
     "mcrs_minecraft_entity_type_key",
@@ -308,8 +309,9 @@ const STANDALONE_BAKE_FORBIDDEN: [&str; 8] = [
     "tokio",
 ];
 
-const ENTITY_RENDER_PACKAGES: [&str; 6] = [
+const ENTITY_RENDER_PACKAGES: [&str; 7] = [
     "mcrs_minecraft_engine_entity_visual",
+    "mcrs_minecraft_entity_gpu",
     "mcrs_minecraft_entity_library",
     "mcrs_minecraft_entity_render",
     "mcrs_minecraft_entity_view",

@@ -2,10 +2,10 @@ use bevy::core_pipeline::schedule::Core3d;
 use bevy::prelude::*;
 use bevy::render::renderer::{RenderAdapter, RenderDevice};
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderSystems};
+use mcrs_minecraft_entity_gpu::passes_fit;
 use mcrs_minecraft_entity_view::{EntityPasses, entity_passes};
 use mcrs_minecraft_render_frame::{RenderPath, WorldPass};
 
-use crate::gpu_layouts::passes_fit;
 use crate::render_world::{
     EntityRenderState, draw_entities, extract_entities, figure_requested, prepare_entities,
     run_figure_view,

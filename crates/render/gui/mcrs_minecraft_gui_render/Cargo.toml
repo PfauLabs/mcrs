@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
+mcrs_minecraft_entity_gpu.workspace = true
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_gui_atlas.workspace = true

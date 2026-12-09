@@ -1,9 +1,8 @@
 use bytemuck::{Pod, Zeroable};
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_entity_library::VIEW_WORLD;
 use mcrs_minecraft_mesh_format::face_shade;
 use mcrs_minecraft_render_format::{FrameView, SIDE_PLANES};
-
-use mcrs_minecraft_entity_view::EntityViews;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
@@ -47,7 +46,7 @@ impl FrameUniform {
             projection_scale: view.focal_y * view.viewport.y * 0.5,
             height_threshold: FULL_RIG_HEIGHT,
             shade_table: face_shade::shader_index(light),
-            view: EntityViews::WORLD.frame_bit(),
+            view: u32::from(VIEW_WORLD),
             ..Self::default()
         }
     }

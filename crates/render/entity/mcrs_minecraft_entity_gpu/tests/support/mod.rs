@@ -1,5 +1,5 @@
+use mcrs_minecraft_entity_gpu::{DrawTargets, EntityGpu, RigBuffer};
 use mcrs_minecraft_entity_library::{Capacities, EntityLibrary, EntityPack, TextureImage};
-use mcrs_minecraft_entity_render::{DrawTargets, EntityGpu, RigBuffer};
 use wgpu::CommandEncoderDescriptor;
 
 pub struct Gpu {

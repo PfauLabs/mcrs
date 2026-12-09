@@ -3,7 +3,7 @@
 //! camera stands at a corner at the eye height 1.62 and looks along the diagonal, at 2560 × 1440.
 //!
 //! ```sh
-//! cargo run --release -p mcrs_minecraft_entity_render --example stress_field
+//! cargo run --release -p mcrs_minecraft_entity_gpu --example stress_field
 //! ```
 //!
 //! It times each compute pass of the entity passes with pass timestamps. It also prints the
@@ -42,13 +42,13 @@ use glam::camera::rh::proj::directx;
 use glam::camera::rh::view;
 use glam::{Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
+use mcrs_minecraft_entity_gpu::{
+    ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
+    PassQueries, RigBuffer,
+};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage,
     TickRecord, f16_up,
-};
-use mcrs_minecraft_entity_render::{
-    ComputePass, EntityFrameCounts, EntityGpu, FULL_RIG_CAP, FrameUniform, HeightThreshold,
-    PassQueries, RigBuffer,
 };
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use mcrs_minecraft_render_format::FrameView;
@@ -517,12 +517,16 @@ fn main() {
             .device
             .create_command_encoder(&CommandEncoderDescriptor::default());
         heater.encode(&mut encoder);
-        entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
+        entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
         if measuring && !upload.ticks.is_empty() {
             upload_cpu.push(started.elapsed().as_secs_f64() * 1e3);
             upload_bytes.push(upload.bytes() as f64);
         }
-        if let Some(counts) = entity_gpu.take_counts() {
+        let taken = entity_gpu.take_counts();
+        for error in &taken.failures {
+            eprintln!("{error}");
+        }
+        if let Some(counts) = taken.counts {
             threshold.update(counts.full_rigs, FULL_RIG_CAP);
         }
         let uniform = FrameUniform {

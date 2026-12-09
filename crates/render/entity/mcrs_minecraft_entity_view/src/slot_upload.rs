@@ -1,7 +1,7 @@
 use bevy::prelude::{Resource, SystemSet};
 
 use mcrs_minecraft_entity_library::{
-    CullRecord, InputRecord, ScatterEntry, StateRecord, TickRecord,
+    CullRecord, InputRecord, RecordRange, ScatterEntry, SlotRecords, StateRecord, TickRecord,
 };
 
 pub const PAGE_SLOTS: u32 = 64;
@@ -9,12 +9,6 @@ pub const SCATTER_FRESH: u32 = 0x8000_0000;
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct EntitySlotSystems;
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct RecordRange<R> {
-    pub first: u32,
-    pub records: Vec<R>,
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Resource)]
 pub struct SlotUpload {
@@ -27,6 +21,18 @@ pub struct SlotUpload {
 }
 
 impl SlotUpload {
+    #[must_use]
+    pub fn records(&self) -> SlotRecords<'_> {
+        SlotRecords {
+            slot_capacity: self.slot_capacity,
+            slot_count: self.slot_count,
+            ticks: &self.ticks,
+            culls: &self.culls,
+            states: &self.states,
+            inputs: &self.inputs,
+        }
+    }
+
     #[must_use]
     pub fn bytes(&self) -> usize {
         self.ticks.len() * size_of::<ScatterEntry>()

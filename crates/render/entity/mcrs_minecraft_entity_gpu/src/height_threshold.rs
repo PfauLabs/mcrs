@@ -1,5 +1,7 @@
 use crate::frame_uniform::FULL_RIG_HEIGHT;
 
+pub const FULL_RIG_CAP: u32 = 75_000;
+
 const MAX_HEIGHT: f32 = 16384.0;
 const HEADROOM: f32 = 0.8;
 

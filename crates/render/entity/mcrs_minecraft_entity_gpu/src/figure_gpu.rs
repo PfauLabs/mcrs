@@ -1,5 +1,5 @@
-use bevy::prelude::*;
 use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Vec3, Vec4};
 use wgpu::{
     BindGroup, BindGroupEntry, BindGroupLayout, BindGroupLayoutEntry, BindingResource, BindingType,
     Buffer, BufferBindingType, BufferDescriptor, BufferUsages, CommandEncoder, CompareFunction,
@@ -14,7 +14,7 @@ use crate::gpu_layouts::Layouts;
 use crate::gpu_pipelines::{FigurePipelines, Pipelines};
 use crate::impostor_atlas::ImpostorAtlas;
 use crate::rig_view::RigView;
-use mcrs_minecraft_entity_view::{EntityViews, FigureFrame};
+use mcrs_minecraft_entity_library::VIEW_FIGURE;
 
 pub(crate) const FIGURE_RIGS: u32 = 16;
 
@@ -93,11 +93,9 @@ impl FigureGpu {
         self.rigs.rebind(device, layouts, slots, statics, atlas);
     }
 
-    pub(crate) fn write_frame(&self, queue: &Queue, frame: &FrameUniform, figure: &FigureFrame) {
+    pub(crate) fn write_frame(&self, queue: &Queue, frame: &FrameUniform, lights: [Vec3; 2]) {
         self.rigs.write_frame(queue, frame);
-        let [light0, light1] = figure
-            .lights
-            .map(|light| light.normalize_or_zero().extend(0.0).to_array());
+        let [light0, light1] = lights.map(|light| light.normalize_or_zero().extend(0.0).to_array());
         queue.write_buffer(
             &self.light,
             0,
@@ -168,18 +166,18 @@ fn lightmap_bind(
 }
 
 pub(crate) fn figure_uniform(
-    figure: &FigureFrame,
+    clip_from_figure: Mat4,
     depth_compare: CompareFunction,
     tick: u32,
     partial_tick: f32,
 ) -> FrameUniform {
     FrameUniform {
-        clip_from_relative: figure.clip_from_figure.to_cols_array(),
+        clip_from_relative: clip_from_figure.to_cols_array(),
         frustum: [[0.0, 0.0, 0.0, 1.0]; 5],
         tick,
-        camera_offset: figure_eye(figure.clip_from_figure, depth_compare).to_array(),
+        camera_offset: figure_eye(clip_from_figure, depth_compare).to_array(),
         partial_tick,
-        view: EntityViews::FIGURE.frame_bit(),
+        view: u32::from(VIEW_FIGURE),
         ..FrameUniform::default()
     }
 }

@@ -1,7 +1,6 @@
-use bevy::prelude::*;
 use wgpu::{CompareFunction, TextureFormat};
 
-#[derive(Resource, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FigureTargets {
     pub color: TextureFormat,
     pub depth: TextureFormat,

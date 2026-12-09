@@ -1,7 +1,6 @@
 use std::num::NonZeroU64;
 
-use mcrs_minecraft_render::hiz_bindings::depth_pyramid;
-use mcrs_minecraft_render_format::depth_pyramid::PYRAMID;
+use mcrs_minecraft_render_format::depth_pyramid::{ENTRY, PYRAMID};
 use wgpu::{
     BindGroup, BindGroupLayout, BindGroupLayoutEntry, BindingType, BufferBindingType, Device,
     ShaderStages,
@@ -84,7 +83,7 @@ pub(crate) const DRAW: [(u32, Slot); 9] = [
 
 const PASSES: [&[(u32, Slot)]; 7] = [&SCATTER, &CULL, &POSE, &EXPAND, &PREPARE, &ARGS, &DRAW];
 
-pub(crate) fn passes_fit(limits: &wgpu::Limits) -> bool {
+pub fn passes_fit(limits: &wgpu::Limits) -> bool {
     let fits = |count: usize, limit: u32| u32::try_from(count).is_ok_and(|count| count <= limit);
     PASSES.iter().all(|bindings| {
         let storage = bindings
@@ -100,7 +99,7 @@ pub(crate) fn passes_fit(limits: &wgpu::Limits) -> bool {
     })
 }
 
-pub(crate) fn tables_fit(library: &EntityLibrary, limits: &wgpu::Limits) -> bool {
+pub fn tables_fit(library: &EntityLibrary, limits: &wgpu::Limits) -> bool {
     let limit = limits.max_uniform_buffer_binding_size;
     [
         size_of_val(library.models.as_slice()),
@@ -156,7 +155,6 @@ impl Layouts {
             ],
         });
         let (impostor_layout, impostor_textures) = impostor_layouts(device);
-        let pyramid = depth_pyramid::layout();
         Self {
             scatter: compute("entity scatter", &SCATTER),
             cull: compute("entity cull", &CULL),
@@ -169,8 +167,8 @@ impl Layouts {
             impostor: impostor_layout,
             impostor_textures,
             pyramid: device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-                label: Some(&pyramid.label),
-                entries: &pyramid.entries,
+                label: Some("depth pyramid"),
+                entries: &[ENTRY],
             }),
         }
     }

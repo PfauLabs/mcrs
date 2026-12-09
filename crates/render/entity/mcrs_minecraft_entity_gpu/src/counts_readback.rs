@@ -1,8 +1,9 @@
+use core::error::Error;
+use core::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-use bevy::log::warn;
-use wgpu::{Buffer, BufferUsages, CommandEncoder, Device};
+use wgpu::{Buffer, BufferUsages, CommandEncoder, Device, MapRangeError};
 
 use crate::gpu_buffers::COUNTERS;
 use mcrs_minecraft_entity_library::{MAX_ARRAYS, MAX_DEFINITIONS};
@@ -38,6 +39,27 @@ impl EntityFrameCounts {
             dropped: counters.get(COUNTER_DROPPED).copied().unwrap_or(0),
         }
     }
+}
+
+#[derive(Debug)]
+pub struct CountsReadFailed(pub MapRangeError);
+
+impl fmt::Display for CountsReadFailed {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "readback of the entity counts failed: {}",
+            self.0
+        )
+    }
+}
+
+impl Error for CountsReadFailed {}
+
+#[derive(Debug, Default)]
+pub struct CountsTaken {
+    pub counts: Option<EntityFrameCounts>,
+    pub failures: Vec<CountsReadFailed>,
 }
 
 const MAP_PENDING: u8 = 0;
@@ -81,8 +103,8 @@ impl CountsReadback {
         }
     }
 
-    pub(crate) fn take(&mut self) -> Option<EntityFrameCounts> {
-        let mut latest = None;
+    pub(crate) fn take(&mut self) -> CountsTaken {
+        let mut taken = CountsTaken::default();
         for (buffer, stage) in &mut self.slots {
             match stage {
                 Stage::Free => {}
@@ -102,9 +124,10 @@ impl CountsReadback {
                     MAP_DONE => {
                         match buffer.slice(..).get_mapped_range() {
                             Ok(view) => {
-                                latest = Some(EntityFrameCounts::of(bytemuck::cast_slice(&view)));
+                                taken.counts =
+                                    Some(EntityFrameCounts::of(bytemuck::cast_slice(&view)));
                             }
-                            Err(error) => warn!("readback of the entity counts failed: {error}"),
+                            Err(error) => taken.failures.push(CountsReadFailed(error)),
                         }
                         buffer.unmap();
                         *stage = Stage::Free;
@@ -113,6 +136,6 @@ impl CountsReadback {
                 },
             }
         }
-        latest
+        taken
     }
 }

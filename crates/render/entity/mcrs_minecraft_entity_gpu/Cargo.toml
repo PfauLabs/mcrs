@@ -1,0 +1,47 @@
+[package]
+name = "mcrs_minecraft_entity_gpu"
+description = "The GPU kernel of the entity renderer without Bevy: the slot buffers, the entity cull, the pose and expand passes, the impostor atlas and the gbuffer and figure draws"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+glam = { workspace = true, features = ["std"] }
+mcrs_minecraft_core.workspace = true
+mcrs_minecraft_entity_library.workspace = true
+mcrs_minecraft_entity_model.workspace = true
+mcrs_minecraft_mesh_format.workspace = true
+mcrs_minecraft_render_format.workspace = true
+mcrs_molang_gpu.workspace = true
+wgpu = { version = "30", default-features = false, features = ["wgsl"] }
+
+[dev-dependencies]
+criterion = { workspace = true }
+futures-lite = "2"
+half = "2"
+image = { version = "0.25", default-features = false, features = ["png"] }
+mcrs_minecraft_client_jar.workspace = true
+mcrs_minecraft_entity_animation.workspace = true
+mcrs_minecraft_entity_view.workspace = true
+mcrs_minecraft_entity_visual.workspace = true
+mcrs_minecraft_fixtures.workspace = true
+mcrs_minecraft_render_controller.workspace = true
+mcrs_molang.workspace = true
+mcrs_molang_vm.workspace = true
+naga = { workspace = true, features = ["wgsl-in"] }
+nv-flip = "0.1.2"
+serde.workspace = true
+serde_json.workspace = true
+wgpu = { version = "30", features = ["metal", "wgsl"] }
+wgsl-parse.workspace = true
+
+[[bench]]
+name = "layers"
+harness = false

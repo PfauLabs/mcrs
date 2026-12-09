@@ -12,11 +12,11 @@ use glam::camera::rh::view;
 use glam::{Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_entity_animation::EntityQuery;
+use mcrs_minecraft_entity_gpu::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_library::{
     CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, STATE_BABY, STATE_HIDDEN_SHIFT,
     StateRecord, TextureImage, TickRecord, f16_up,
 };
-use mcrs_minecraft_entity_render::{EntityFrameCounts, EntityGpu, FrameUniform, RigBuffer};
 use mcrs_minecraft_entity_view::{EntityViews, SlotArena};
 use mcrs_minecraft_render_controller::RenderQuery;
 use mcrs_minecraft_render_format::FrameView;
@@ -387,7 +387,7 @@ fn render(
     let mut encoder = gpu
         .device
         .create_command_encoder(&CommandEncoderDescriptor::default());
-    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, &upload);
+    entity_gpu.upload(&gpu.device, &gpu.queue, &mut encoder, upload.records());
     let uniform = FrameUniform {
         height_threshold: threshold,
         ..FrameUniform::new(view, TICK, 0.0, CardinalLight::Default)

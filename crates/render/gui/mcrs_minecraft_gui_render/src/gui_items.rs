@@ -19,7 +19,8 @@ use bevy::render::texture::GpuImage;
 use bevy::render::view::{ExtractedView, ViewDepthStencilTexture, ViewTarget};
 use bevy::render::{ExtractSchedule, Render, RenderApp, RenderStartup, RenderSystems};
 use bevy::shader::Shader;
-use mcrs_minecraft_entity_render::{FigureDraw, FigureTargets, FigureViewSystems};
+use mcrs_minecraft_entity_gpu::FigureTargets;
+use mcrs_minecraft_entity_render::{FigureDraw, FigureSurface, FigureViewSystems};
 use mcrs_minecraft_render::{Sprites, Words, world_shader_defs};
 use mcrs_minecraft_render_format::DEPTH_COMPARE;
 use mcrs_minecraft_render_frame::{
@@ -322,12 +323,12 @@ pub(super) fn prepare_gui_pass(
             });
             pipeline_cache.queue_render_pipeline(descriptor)
         };
-        commands.insert_resource(FigureTargets {
+        commands.insert_resource(FigureSurface(FigureTargets {
             color: view.target_format,
             depth: CORE_3D_DEPTH_FORMAT,
             depth_compare: DEPTH_COMPARE,
             sample_count: 1,
-        });
+        }));
         pass.pipelines = Some(GuiPipelines {
             format: view.target_format,
             flat: queue_pipeline(GuiDrawKind::Flat),

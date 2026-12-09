@@ -17,4 +17,4 @@ pub use figure_view::{FigureFrame, FigureView};
 pub use frame_posed::FramePosed;
 pub use main_world::{CpuAnimation, EntityClock, EntitySlot, RecordedClip, RecordedClips};
 pub use player_skin::{PlayerModel, PlayerSkin, SKIN_SLOTS, SkinSlots, SkinUpload};
-pub use slot_upload::{EntitySlotSystems, RecordRange, SCATTER_FRESH, SlotArena, SlotUpload};
+pub use slot_upload::{EntitySlotSystems, SCATTER_FRESH, SlotArena, SlotUpload};

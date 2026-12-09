@@ -8,6 +8,7 @@ mod pose_program;
 mod records;
 mod repository_pack;
 mod skin_image;
+mod slot_records;
 mod variant_source;
 mod variants;
 
@@ -27,8 +28,9 @@ pub use pose_program::{EntryInputs, InputLayout, PoseProgram, PoseProgramError, 
 pub use records::{
     CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, ClipSlot, CullRecord, HIDEABLE_ENTRIES,
     InputRecord, MAX_LAYERS, STATE_BABY, STATE_DYING, STATE_HIDDEN_SHIFT, ScatterEntry,
-    StateRecord, TickRecord, f16_up,
+    StateRecord, TickRecord, VIEW_FIGURE, VIEW_WORLD, f16_up,
 };
 pub use skin_image::{SKIN_SIDE, SkinError, SkinImage};
+pub use slot_records::{RecordRange, SlotRecords};
 pub use variant_source::{VARIANT_REGISTRIES, VariantRegistry};
 pub use variants::{VariantInfo, VariantKey, Variants};

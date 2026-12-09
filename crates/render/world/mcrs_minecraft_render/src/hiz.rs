@@ -112,6 +112,11 @@ impl Hiz {
         }
     }
 
+    #[must_use]
+    pub fn pyramid(&self) -> &wgpu::BindGroup {
+        &self.group
+    }
+
     pub fn bind(&self, pass: &mut ComputePass<'_>, index: u32) {
         pass.set_bind_group(index, &self.group, &[]);
     }
