@@ -1,7 +1,7 @@
 use glam::{Vec2, Vec3};
 
 use crate::cube::{FaceUv, UvRotation};
-use crate::face::Face;
+use mcrs_minecraft_entity_model::Face;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UvRect {

@@ -2,7 +2,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use glam::Vec3;
-use mcrs_minecraft_entity_model::{BakedGeometry, BonePose, GeometryFile};
+use mcrs_minecraft_entity_geometry::GeometryFile;
+use mcrs_minecraft_entity_model::{BakedGeometry, BonePose};
 use mcrs_minecraft_fixtures::fixture;
 
 use crate::artefact::ModelArtefact;

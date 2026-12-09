@@ -9,9 +9,8 @@ use mcrs_molang_vm::ScalarVm;
 use serde::Deserialize;
 
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_entity_model::{
-    BakedGeometry, Diagnostic, Geometry, GeometryFile, resolve_parents,
-};
+use mcrs_minecraft_entity_geometry::{Diagnostic, Geometry, GeometryFile, resolve_parents};
+use mcrs_minecraft_entity_model::BakedGeometry;
 
 use crate::bake_error::BakeError;
 use crate::block_entity_error::{BlockEntityError, BlockEntityErrorKind, LayerError};

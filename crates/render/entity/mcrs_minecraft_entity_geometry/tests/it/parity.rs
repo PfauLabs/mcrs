@@ -1,9 +1,10 @@
 use std::collections::BTreeMap;
 
 use glam::{DVec2, DVec3, Vec2, Vec3};
+use mcrs_minecraft_entity_geometry::GeometryFile;
 use mcrs_minecraft_entity_model::{
     BakedFace, BakedGeometry, CUBOID_EXPLICIT, CUBOID_MIRROR, CuboidRecords, FACE_TRIANGLES, Face,
-    GeometryFile, INFLATE_STEP,
+    INFLATE_STEP,
 };
 use mcrs_minecraft_fixtures::fixture;
 

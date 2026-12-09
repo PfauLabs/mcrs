@@ -1,6 +1,6 @@
 use glam::{Vec2, Vec3};
 
-use crate::face::Face;
+use mcrs_minecraft_entity_model::Face;
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]

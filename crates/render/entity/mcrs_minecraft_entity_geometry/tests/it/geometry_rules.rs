@@ -1,8 +1,9 @@
 use glam::{Vec2, Vec3};
-use mcrs_minecraft_entity_model::{
-    Bone, CUBOID_EXPLICIT, Cube, CubeUv, CuboidRecords, Diagnostic, FormatVersion, Geometry,
-    GeometryError, GeometryFile, resolve_parents,
+use mcrs_minecraft_entity_geometry::{
+    Bone, Cube, CubeUv, Diagnostic, FormatVersion, Geometry, GeometryError, GeometryFile,
+    resolve_parents,
 };
+use mcrs_minecraft_entity_model::{CUBOID_EXPLICIT, CuboidRecords};
 
 fn geometry(bones: Vec<Bone>) -> Geometry {
     let mut geometry = Geometry::new("geometry.test".to_owned(), FormatVersion::V1_12_0);

@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 
 use mcrs_minecraft_entity_animation::{ClipLibrary, Rig};
-use mcrs_minecraft_entity_model::{
-    BakedGeometry, Diagnostic, Geometry, GeometryFile, resolve_parents,
-};
+use mcrs_minecraft_entity_geometry::{Diagnostic, Geometry, GeometryFile, resolve_parents};
+use mcrs_minecraft_entity_model::BakedGeometry;
 use mcrs_minecraft_pack_file::ClientEntityFile;
 use mcrs_minecraft_render_controller::{RenderControllerLibrary, RenderControllers};
 

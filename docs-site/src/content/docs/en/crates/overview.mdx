@@ -104,6 +104,7 @@ sources:
   - crates/data/entity/mcrs_minecraft_attribute_key/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity_attribute/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity_key/Cargo.toml
+  - crates/render/entity/mcrs_minecraft_entity_geometry/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_model/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_render/Cargo.toml
   - crates/rules/entity/mcrs_minecraft_entity_visual/Cargo.toml
@@ -556,7 +557,8 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
 | `mcrs_minecraft_entity_animation` | Entity animation on the CPU: clips, keyframes, the play list of a client entity, its scripts and the bone pose of a frame | yes | - | - |
-| `mcrs_minecraft_entity_model` | Entity geometry files of the Bedrock format: reading, baking to a static model and the GPU model records | yes | - | - |
+| `mcrs_minecraft_entity_geometry` | Entity geometry files of the Bedrock format: reading, validating and baking to a static model | yes | - | - |
+| `mcrs_minecraft_entity_model` | The baked entity model and the GPU model records | yes | - | - |
 | `mcrs_minecraft_entity_render` | GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records | - | - | - |
 | `mcrs_minecraft_entity_visual` | The state of an entity that a viewer draws: placement and interpolation, age, head and body yaw, walk, hurt and death, entity data and equipment, the tick that advances them and the values of one frame | - | - | - |
 | `mcrs_minecraft_fog` | The fog parameters of one frame of the client: the fog colour and the fog distances | yes | yes | - |

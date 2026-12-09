@@ -63,7 +63,7 @@ const NO_STD_PACKAGES: [&str; 30] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 199] = [
+const NO_BEVY_PACKAGES: [&str; 200] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -135,6 +135,7 @@ const NO_BEVY_PACKAGES: [&str; 199] = [
     "mcrs_minecraft_entity_animation",
     "mcrs_minecraft_entity_attribute",
     "mcrs_minecraft_entity_data_key",
+    "mcrs_minecraft_entity_geometry",
     "mcrs_minecraft_entity_key",
     "mcrs_minecraft_entity_model",
     "mcrs_minecraft_entity_type_key",

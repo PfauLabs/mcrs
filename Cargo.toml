@@ -236,6 +236,7 @@ mcrs_minecraft_entity_type_key = { path = "crates/data/entity/mcrs_minecraft_ent
 mcrs_minecraft_mob_effect_key = { path = "crates/data/entity/mcrs_minecraft_mob_effect_key" }
 mcrs_minecraft_attribute_key = { path = "crates/data/entity/mcrs_minecraft_attribute_key" }
 mcrs_minecraft_entity_attribute = { path = "crates/data/entity/mcrs_minecraft_entity_attribute" }
+mcrs_minecraft_entity_geometry = { path = "crates/render/entity/mcrs_minecraft_entity_geometry" }
 mcrs_minecraft_entity_model = { path = "crates/render/entity/mcrs_minecraft_entity_model" }
 mcrs_minecraft_pack_file = { path = "crates/data/registry/mcrs_minecraft_pack_file" }
 mcrs_minecraft_assets = { path = "crates/engine/core/mcrs_minecraft_assets" }

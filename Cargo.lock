@@ -6321,6 +6321,7 @@ version = "0.5.8"
 dependencies = [
  "criterion",
  "glam",
+ "mcrs_minecraft_entity_geometry",
  "mcrs_minecraft_entity_model",
  "mcrs_minecraft_fixtures",
  "mcrs_minecraft_pack_file",
@@ -6356,6 +6357,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcrs_minecraft_entity_geometry"
+version = "0.5.8"
+dependencies = [
+ "glam",
+ "mcrs_minecraft_entity_model",
+ "mcrs_minecraft_fixtures",
+ "mcrs_minecraft_pack_file",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "mcrs_minecraft_entity_key"
 version = "0.5.8"
 dependencies = [
@@ -6374,6 +6387,7 @@ dependencies = [
  "half",
  "mcrs_minecraft_entity",
  "mcrs_minecraft_entity_animation",
+ "mcrs_minecraft_entity_geometry",
  "mcrs_minecraft_entity_model",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_entity_visual",
@@ -6396,10 +6410,6 @@ version = "0.5.8"
 dependencies = [
  "bytemuck",
  "glam",
- "mcrs_minecraft_fixtures",
- "mcrs_minecraft_pack_file",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -7604,6 +7614,7 @@ dependencies = [
  "mcrs_minecraft_codec",
  "mcrs_minecraft_core",
  "mcrs_minecraft_dimension_key",
+ "mcrs_minecraft_entity_geometry",
  "mcrs_minecraft_entity_model",
  "mcrs_minecraft_entity_type_key",
  "mcrs_minecraft_fixtures",

@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_entity_model"
-description = "Entity geometry files of the Bedrock format: reading, baking to a static model and the GPU model records"
+description = "The baked entity model and the GPU model records"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -15,9 +15,3 @@ workspace = true
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
 glam = { workspace = true, features = ["std"] }
-mcrs_minecraft_pack_file.workspace = true
-
-[dev-dependencies]
-mcrs_minecraft_fixtures.workspace = true
-serde.workspace = true
-serde_json.workspace = true

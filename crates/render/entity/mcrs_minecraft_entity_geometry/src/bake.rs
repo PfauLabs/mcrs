@@ -1,14 +1,14 @@
 use glam::{Affine3A, Vec2, Vec3};
-
-use crate::baked_geometry::{
-    BakedBone, BakedCube, BakedFace, BakedGeometry, BakedLocator, BoxUv, CuboidShape, VisibleBounds,
+use mcrs_minecraft_entity_model::space;
+use mcrs_minecraft_entity_model::{
+    BakedBone, BakedCube, BakedFace, BakedGeometry, BakedLocator, BoxUv, CuboidShape, Face,
+    VisibleBounds,
 };
+
 use crate::cube::{Cube, CubeUv};
 use crate::diagnostic::Diagnostic;
-use crate::face::Face;
 use crate::geometry::{Bone, Geometry, Locator, MAX_BONES, MAX_CUBES, MAX_DEPTH};
 use crate::geometry_error::GeometryError;
-use crate::space;
 use crate::uv_rect::{self, UvRect};
 
 const DEFAULT_TEXTURE_SIZE: f32 = 16.0;
