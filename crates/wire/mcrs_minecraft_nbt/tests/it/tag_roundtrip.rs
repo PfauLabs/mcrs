@@ -1,14 +1,14 @@
 use std::io::Cursor;
 
-use crate::Error;
-use crate::Nbt;
-use crate::deserializer::from_bytes;
-use crate::nbt_byte_array;
-use crate::nbt_int_array;
-use crate::nbt_long_array;
-use crate::nbt_tag::{NbtCompound, NbtTag};
-use crate::serializer::to_bytes;
-use crate::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
+use mcrs_minecraft_nbt::Error;
+use mcrs_minecraft_nbt::Nbt;
+use mcrs_minecraft_nbt::deserializer::from_bytes;
+use mcrs_minecraft_nbt::nbt_byte_array;
+use mcrs_minecraft_nbt::nbt_int_array;
+use mcrs_minecraft_nbt::nbt_long_array;
+use mcrs_minecraft_nbt::nbt_tag::{NbtCompound, NbtTag};
+use mcrs_minecraft_nbt::serializer::to_bytes;
+use mcrs_minecraft_nbt::{deserializer::from_bytes_unnamed, serializer::to_bytes_unnamed};
 use serde::{Deserialize, Serialize};
 
 #[test]
@@ -135,7 +135,7 @@ fn gunzip(bytes: &[u8]) -> Vec<u8> {
 
 #[test]
 fn a_struct_is_written_as_the_pinned_bytes_and_read_back_from_them() {
-    use crate::nbt_compress::{
+    use mcrs_minecraft_nbt::nbt_compress::{
         from_gzip_bytes, read_gzip_compound_tag, to_gzip_bytes_vec,
         write_gzip_compound_tag_to_bytes,
     };
@@ -270,7 +270,9 @@ fn a_mixed_list_writes_and_reads_like_vanilla() {
     let read: NbtCompound = from_bytes_unnamed(Cursor::new(&bytes)).unwrap();
     assert_eq!(read.get("l"), Some(&list));
     assert_eq!(
-        crate::to_nbt_compound(&value).unwrap().get("l"),
+        mcrs_minecraft_nbt::to_nbt_compound(&value)
+            .unwrap()
+            .get("l"),
         Some(&list)
     );
 
@@ -354,7 +356,7 @@ fn json_numbers_are_typed_like_json_ops() {
     let nbt_long: NbtTag = from_bytes_unnamed(Cursor::new(unhex("040000000000000001"))).unwrap();
     assert_eq!(nbt_long, NbtTag::Long(1));
     assert_eq!(
-        crate::from_tag::<NbtTag>(NbtTag::Double(1.0)).unwrap(),
+        mcrs_minecraft_nbt::from_tag::<NbtTag>(NbtTag::Double(1.0)).unwrap(),
         NbtTag::Double(1.0)
     );
 }
@@ -379,7 +381,7 @@ fn a_struct_reads_five_field_types_from_other_numeric_tags() {
     let bytes = Nbt::new(String::new(), root.clone()).write().unwrap();
 
     let streamed: Fields = from_bytes(Cursor::new(bytes)).unwrap();
-    let in_memory: Fields = crate::from_tag(NbtTag::Compound(root)).unwrap();
+    let in_memory: Fields = mcrs_minecraft_nbt::from_tag(NbtTag::Compound(root)).unwrap();
     assert_eq!(
         streamed,
         Fields {
@@ -445,7 +447,7 @@ fn a_compound_keeps_its_array_tags_through_serde() {
 
     let read: NbtCompound = from_bytes(Cursor::new(bytes.clone())).unwrap();
     assert_eq!(read, root);
-    assert_eq!(crate::to_nbt_compound(&read).unwrap(), root);
+    assert_eq!(mcrs_minecraft_nbt::to_nbt_compound(&read).unwrap(), root);
 
     let mut written = Vec::new();
     to_bytes(&root, &mut written).unwrap();
@@ -484,7 +486,7 @@ fn a_list_of_arrays_keeps_its_array_tags_through_serde() {
 
     let read: NbtCompound = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, root);
-    assert_eq!(crate::to_nbt_compound(&read).unwrap(), root);
+    assert_eq!(mcrs_minecraft_nbt::to_nbt_compound(&read).unwrap(), root);
 }
 
 #[test]
@@ -504,7 +506,7 @@ fn a_struct_holding_a_compound_keeps_its_array_tags() {
 
     let read: Holder = from_bytes(Cursor::new(bytes)).unwrap();
     assert_eq!(read, value);
-    let in_memory = crate::to_nbt_compound(&read).unwrap();
+    let in_memory = mcrs_minecraft_nbt::to_nbt_compound(&read).unwrap();
     assert_eq!(in_memory.get("nbt"), Some(&NbtTag::Compound(value.nbt)));
 }
 
@@ -540,9 +542,9 @@ fn a_buffered_tag_keeps_its_binary_widths() {
         from_bytes_unnamed::<Tagged>(Cursor::new(&bytes)).unwrap(),
         value
     );
-    let tag = crate::to_nbt_compound(&value).unwrap();
+    let tag = mcrs_minecraft_nbt::to_nbt_compound(&value).unwrap();
     assert_eq!(
-        crate::from_tag::<Tagged>(NbtTag::Compound(tag)).unwrap(),
+        mcrs_minecraft_nbt::from_tag::<Tagged>(NbtTag::Compound(tag)).unwrap(),
         value
     );
 
@@ -557,11 +559,11 @@ fn a_buffered_tag_keeps_its_binary_widths() {
 #[test]
 fn nesting_stops_at_the_vanilla_depth() {
     let nested = |depth: usize| {
-        let mut bytes = vec![crate::LIST_ID];
+        let mut bytes = vec![mcrs_minecraft_nbt::LIST_ID];
         for _ in 0..depth {
-            bytes.extend_from_slice(&[crate::LIST_ID, 0, 0, 0, 1]);
+            bytes.extend_from_slice(&[mcrs_minecraft_nbt::LIST_ID, 0, 0, 0, 1]);
         }
-        bytes.extend_from_slice(&[crate::END_ID, 0, 0, 0, 0]);
+        bytes.extend_from_slice(&[mcrs_minecraft_nbt::END_ID, 0, 0, 0, 0]);
         bytes
     };
     assert!(from_bytes_unnamed::<NbtTag>(Cursor::new(nested(510))).is_ok());
@@ -572,9 +574,15 @@ fn nesting_stops_at_the_vanilla_depth() {
 
     #[derive(Deserialize)]
     struct Nothing {}
-    let mut skipped = vec![crate::COMPOUND_ID, crate::LIST_ID, 0, 1, b'a'];
+    let mut skipped = vec![
+        mcrs_minecraft_nbt::COMPOUND_ID,
+        mcrs_minecraft_nbt::LIST_ID,
+        0,
+        1,
+        b'a',
+    ];
     skipped.extend_from_slice(&nested(2000)[1..]);
-    skipped.push(crate::END_ID);
+    skipped.push(mcrs_minecraft_nbt::END_ID);
     assert!(matches!(
         from_bytes_unnamed::<Nothing>(Cursor::new(skipped)),
         Err(Error::TooDeep)
@@ -583,7 +591,7 @@ fn nesting_stops_at_the_vanilla_depth() {
 
 #[test]
 fn a_json_array_still_reads_as_a_list() {
-    let tag: NbtTag = serde_json::from_value(serde_json::json!([1, 2, 3])).unwrap();
+    let tag: NbtTag = serde_json::from_str("[1, 2, 3]").unwrap();
     assert_eq!(
         tag,
         NbtTag::List(vec![NbtTag::Byte(1), NbtTag::Byte(2), NbtTag::Byte(3)])

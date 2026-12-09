@@ -6,3 +6,4 @@ mod declared_lengths;
 mod encodings;
 mod equality;
 mod merge;
+mod tag_roundtrip;

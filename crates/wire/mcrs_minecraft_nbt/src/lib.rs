@@ -1,8 +1,3 @@
-#![cfg_attr(
-    test,
-    expect(clippy::disallowed_macros, reason = "test input is written as JSON")
-)]
-
 mod binary_read_guard;
 mod budget;
 mod depth_serializer;
@@ -20,8 +15,6 @@ pub mod serializer;
 pub mod tag_deserializer;
 mod tag_id;
 pub mod tag_serializer;
-#[cfg(test)]
-mod test;
 mod wire;
 pub mod write_adaptor;
 
