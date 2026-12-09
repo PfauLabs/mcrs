@@ -24,7 +24,7 @@ mod states;
 
 #[cfg(any(test, feature = "test-support"))]
 pub use box_region::BoxRegion;
-pub use modifier::{Modifier, biome_info_noise};
+pub use modifier::Modifier;
 pub use predicate::{Predicate, Rule, mask_of, single_state};
 pub use states::{BlockLayout, PropertyLayout, StateCount, WorldStates, with_digit};
 
@@ -524,16 +524,6 @@ mod tests {
         assert!(scratch.pending.is_empty());
         assert!(scratch.outputs.is_empty());
         assert!(scratch.pending.capacity() <= 8, "no unbounded growth");
-    }
-
-    #[test]
-    fn the_count_noise_is_the_fixed_field() {
-        assert_eq!(biome_info_noise(0.0, 0.0), 0.0);
-        assert_eq!(
-            biome_info_noise(100.0 / 200.0, 300.0 / 200.0),
-            0.435_083_717_107_772_8
-        );
-        assert_eq!(biome_info_noise(-1.2, 3.7), 0.302_165_716_886_520_4);
     }
 
     #[test]

@@ -1,16 +1,15 @@
-use std::sync::{Arc, LazyLock};
+use std::sync::Arc;
 
 use bevy::ecs::resource::Resource;
 
 use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
-use mcrs_minecraft_noise::simplex::SimplexNoise;
-use mcrs_minecraft_random::legacy::LegacyRandom;
 use mcrs_minecraft_volume::BiomeVolume;
 use mcrs_voxel::ColumnPos;
 use mcrs_voxel::{BlockPos, SectionPos};
 
 use mcrs_minecraft_biome::GrassColorModifier;
+use mcrs_minecraft_biome::biome_climate;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_codec::HexRgb;
 use mcrs_minecraft_registries::Registries;
@@ -36,20 +35,13 @@ enum Grass {
 const SWAMP_DARK: u32 = 0x4c763c;
 const SWAMP_LIGHT: u32 = 0x6a5d39;
 
-static BIOME_INFO_NOISE: LazyLock<SimplexNoise> =
-    LazyLock::new(|| SimplexNoise::from_random_at_origin(&mut LegacyRandom::new(2345)));
-
 impl BiomeTint {
     fn grass_at(&self, x: i32, z: i32) -> u32 {
         match self.grass {
             Grass::Color(color) => color,
             Grass::Swamp => {
-                let ground = BIOME_INFO_NOISE.sample_2d(
-                    f64::from(x) * 0.0225,
-                    f64::from(z) * 0.0225,
-                    1.0,
-                    1.0,
-                );
+                let ground =
+                    biome_climate::biome_info_noise(f64::from(x) * 0.0225, f64::from(z) * 0.0225);
                 if (ground as f32) < -0.1 {
                     SWAMP_DARK
                 } else {
@@ -215,6 +207,7 @@ mod tests {
     use mcrs_minecraft_mesh_format::pack::SECTION_VOLUME;
     use mcrs_minecraft_registry_fixtures::test_registries;
     use mcrs_minecraft_resource::ResourceLocationBuf;
+    use std::sync::LazyLock;
 
     fn tints_of(biome: &str) -> BiomeTint {
         static TINTS: LazyLock<BiomeTints> = LazyLock::new(|| {

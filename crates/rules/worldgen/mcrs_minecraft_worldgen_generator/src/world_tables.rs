@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use mcrs_minecraft_biome::TemperatureModifier;
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::{ParameterLists, parameter_lists_of};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
@@ -20,7 +21,6 @@ use mcrs_minecraft_worldgen_feature::compile::LoadedFeatures;
 use mcrs_minecraft_worldgen_feature::pool::TemplatePool;
 use mcrs_minecraft_worldgen_feature::proto::{Feature, PlacedFeature, ProcessorList};
 use mcrs_minecraft_worldgen_feature::template::{PaletteState, Template};
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_structure::frozen::FrozenStructures;
 use mcrs_minecraft_worldgen_structure::{Structure, StructureSet};
 

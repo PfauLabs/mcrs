@@ -1,9 +1,9 @@
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_biome::parameter_list::ParameterLists;
 use mcrs_minecraft_biome::source::{BiomeSource, MultiNoiseBiomeSource};
 use mcrs_minecraft_registries::{Namer, Registries};
 use mcrs_minecraft_resource::{ResourceKey, ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_worldgen_feature::compile::FeatureSteps;
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use std::collections::BTreeMap;
 
 const END_BIOMES: [ResourceKey<'static, mcrs_minecraft_worldgen_key::registry_keys::Biome>; 5] = [

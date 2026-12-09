@@ -1,4 +1,5 @@
 use fixedbitset::FixedBitSet;
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 use mcrs_minecraft_block::definition::schema::PropertyValue;
 use mcrs_minecraft_block::definition::{
     BlockDefinitions, BlockEntry, BlockStateData, BlockStateFlags,
@@ -31,7 +32,6 @@ use mcrs_minecraft_worldgen_feature_place::multiface_growth::MultifaceStates;
 use mcrs_minecraft_worldgen_feature_place::tables::{
     BlockTables, DoublePlant, MushroomFaces, Waterlogging,
 };
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 use mcrs_minecraft_worldgen_template_place::block_mask;

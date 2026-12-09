@@ -9,7 +9,7 @@ use mcrs_minecraft_resource::ResourceLocationBuf;
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock};
 
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 
 use mcrs_minecraft_registries::Registries;
 

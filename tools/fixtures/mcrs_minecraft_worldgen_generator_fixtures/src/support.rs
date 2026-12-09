@@ -127,7 +127,7 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocationBuf};
 
 use mcrs_minecraft_resource_id::Id;
 
-use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
+use mcrs_minecraft_biome::biome_climate::BiomeClimate;
 
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
 
