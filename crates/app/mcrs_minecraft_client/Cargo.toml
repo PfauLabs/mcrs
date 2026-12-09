@@ -20,6 +20,10 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_visual_frame = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_entity_attribute.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_numeric.workspace = true
 mcrs_minecraft_dimension.workspace = true
 mcrs_minecraft_mesh_block.workspace = true
 mcrs_minecraft_mesh_format.workspace = true

@@ -7,6 +7,8 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureUsages;
 use bevy::render::view::Msaa;
 use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
     LocalMotion, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
@@ -30,6 +32,7 @@ const FLYING_MODIFIER: f32 = 1.1;
 const MIN_ZOOM: f32 = 0.1;
 const MAX_ZOOM: f32 = 1.5;
 const NEAR_PLANE: f32 = 0.05;
+const DEATH_ZOOM_TICKS: f32 = 20.0;
 const BLOCKS_PER_CHUNK_OF_RENDER_DISTANCE: f32 = 64.0;
 const CLOUD_RANGE: u8 = 128;
 const BLOCKS_PER_CHUNK_OF_CLOUD_RANGE: f32 = 16.0;
@@ -194,8 +197,19 @@ fn target_zoom(motion: Motion, walking_speed: f32, effect_scale: f32) -> f32 {
 }
 
 #[must_use]
-fn field_of_view(options: FovOptions, zoom: Smoothed, partial_tick: f32) -> f32 {
-    f32::from(options.fov) * zoom.at(partial_tick)
+fn field_of_view(
+    options: FovOptions,
+    zoom: Smoothed,
+    partial_tick: f32,
+    death_time: Option<u8>,
+) -> f32 {
+    let mut fov = f32::from(options.fov) * zoom.at(partial_tick);
+    if let Some(death_time) = death_time {
+        let ticks = (f32::from(death_time) + partial_tick).min(DEATH_ZOOM_TICKS);
+        let zoom_out = (1.0 - 500.0 / (ticks + 500.0)) * 2.0 + 1.0;
+        fov /= lerp(options.effect_scale, 1.0, zoom_out);
+    }
+    fov
 }
 
 #[must_use]
@@ -334,6 +348,7 @@ fn place_camera(
             Option<&Abilities>,
             &Sprint,
             Option<&AttributeInstances>,
+            Option<&Vitals>,
             &mut Transform,
         ),
         With<Player>,
@@ -345,7 +360,8 @@ fn place_camera(
     >,
     origin: Option<ResMut<CameraOrigin>>,
 ) {
-    let (current, previous, motion, abilities, sprint, instances, mut body) = player.into_inner();
+    let (current, previous, motion, abilities, sprint, instances, vitals, mut body) =
+        player.into_inner();
     let (mut filters, mut camera, mut projection) = camera.into_inner();
     let flight = Motion {
         flying: flies(motion),
@@ -359,7 +375,12 @@ fn place_camera(
 
     let frame_position = previous.lerp(current.translation, time.overstep_fraction_f64());
     let eye = frame_position + DVec3::Y * f64::from(filters.eye.at(partial_tick));
-    let fov_degrees = field_of_view(*options, filters.zoom, partial_tick);
+    let fov_degrees = field_of_view(
+        *options,
+        filters.zoom,
+        partial_tick,
+        vitals.and_then(|vitals| vitals.death_time),
+    );
     let mode = third_person.mode();
     let (yaw, pitch) =
         camera_distance::view_angles(mode, current.rotation.yaw(), current.rotation.pitch());
@@ -371,7 +392,12 @@ fn place_camera(
             position: eye,
             direction,
         };
-        let distance = third_person.distance(instances, view);
+        let aspect_ratio = match projection.as_ref() {
+            Projection::Perspective(perspective) => perspective.aspect_ratio,
+            _ => 1.0,
+        };
+        let offset = camera_distance::corner_offset(fov_degrees, options.fov, aspect_ratio);
+        let distance = third_person.distance(instances, view, offset);
         eye - direction * f64::from(distance)
     };
     let placed = Transform {
@@ -425,11 +451,26 @@ mod tests {
             let fov = f32::from(options.fov) * filters.zoom.current;
             assert!((fov - expected).abs() < 1e-4, "{fov} != {expected}");
         }
-        let between = field_of_view(options, filters.zoom, 0.25);
+        let between = field_of_view(options, filters.zoom, 0.25, None);
         assert!(
             (between - 87.918_36).abs() < 1e-3,
             "a quarter of the way from 87.828125 to 88.18906 is {between}"
         );
+    }
+
+    #[test]
+    fn dying_narrows_the_field_of_view_by_the_effect_scale() {
+        let zoom = Smoothed::settled(1.0);
+        let cases = [(1.0, 65.0), (0.5, 67.4), (0.0, 70.0)];
+        for (effect_scale, expected) in cases {
+            let options = FovOptions {
+                fov: 70,
+                effect_scale,
+            };
+            let fov = field_of_view(options, zoom, 0.0, Some(20));
+            assert!((fov - expected).abs() < 0.1, "{effect_scale}: {fov}");
+            assert_eq!(field_of_view(options, zoom, 0.0, None), 70.0);
+        }
     }
 
     #[test]
