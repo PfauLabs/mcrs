@@ -468,8 +468,10 @@ and its wire write is the saved write. Thus an unknown key and a pair of equal b
 stay in a value. 6 types have this kind.
 
 - **The check.** `ShapeTable::check` reads one wire value and gives its bounds or an error. It
-  checks each range, each word index, each boolean byte, each depth limit and each list limit.
-  It needs no names. A frame is the result of the check.
+  checks each word index, each boolean byte, each level that the shape gives and each limit
+  that the wire reader applies. It does not check the range of an int or of a float. It needs
+  no names. A frame is the result of the check. Section "The decisions of step 4" gives the
+  rules.
 - **The wire read** is `ShapeTable::read_wire`. It runs the check, writes the value form and
   resolves each tag name through `NameLookup`. It gives an error for a tag without an id and
   for an entry id without a name, as `known_id` does today. The generator sets a flag on a root
@@ -582,6 +584,110 @@ case of a decode error. Against it: experiment E35 shows that the game clamps, a
 exact match of the protocol. The recommendation of the author is the deviation. The
 maintainer decides, as RFD 2 states for a deliberate difference. Until then the vocabulary has
 the two words.
+
+### The decisions of step 4
+
+Step 4 left questions about the check, about the generator and about two tests. Each of the
+11 answers is a decision of this RFD. One rule decides the questions about levels: the check
+does not count a level that the saved writer does not write. STK-TPL-009 counts the tree that the writer writes,
+and STK-TPL-010 states that a stack with the NBT depth 512 is valid. Thus a count that is too
+high refuses a valid stack. A count that is too low is safe, because the reader of the value
+refuses the stack after the check.
+
+One exception to the rule is open. The saved writer omits a field whose value is equal to its
+default, for example an empty list. The check counts the level of that empty list or map,
+because the table does not hold the value of a default. The step that gives the table the
+default values removes the exception.
+
+**1. A list with `single: Bare` and one element adds no level.** The saved writer writes that
+list as its element, so the tree has no List tag (STK-TPL-009). A list with `Bare` and zero or
+more than one element adds one level, as each other list does. A `Repeat` with `IntArray` adds
+no level, because an array tag does not count. A record with `bare` adds one level, because the
+writer always writes the record.
+
+**2. The check does not check the range of an int or of a float.** `item-stack.md` states for
+each table of section 8: "The reader of the wire form does not check the range, unless the rule
+states a check." A value out of its range has no valid saved form, and STK-NET-009 refuses the
+stack. That check needs the saved form, so it comes with the saved read by shape in step 6. The
+typed read does it today for the 44 types. The check of step 4 applies only the rules of the
+wire form: a word id of the list (STK-SHP-005), a boolean byte of `00` or `01`, a `Byte` with
+`Error` and the length of a string. It also applies the `max` of a list, a multimap, a keyed
+map and of slots, and the last paragraph of this section gives the open question about them.
+The `min` of a list and `chars` of a string are rules of the saved form, and the check does not
+apply them.
+
+**3. The check adds no level for a network NBT.** The kinds are `Text`, `Nbt`, `TypedNbt` and
+`SavedNbt`. The NBT reader refuses one NBT that is deeper than 512 levels (TXT-NBT-005), and
+the check keeps that limit.
+
+- For `Text` and `SavedNbt`, the bytes can be deeper than the saved tree. The writer writes a
+  plain text as one string, and it drops a key that the shape does not have. A count of the
+  bytes can refuse a valid stack.
+- For `Nbt` and `TypedNbt`, the bytes are the saved tree, and the sum is exact. That sum needs
+  an NBT reader that starts at a level. `mcrs_minecraft_nbt` has no such reader. The wire read
+  into the value form adds it, with the exact count for the other two kinds.
+- Until then the typed read refuses such a stack, as it does today. A test states for each row
+  of the boundary table of STK-TPL-010 which reader refuses it.
+
+**4. `Unit` adds one level, and `SavedNbt` of `Unit` follows decision 3.** STK-SHP-009 states
+that the saved form of a unit is the empty map, and STK-TPL-009 states that an empty Compound
+tag counts. Thus the check refuses a `Unit` at a level above 512. The value of a removal entry
+is the same empty map, and it has the same rule. The wire form of `intangible_projectile` is
+one network NBT. Its saved read is the read of the node `Unit` from that NBT: a Compound tag
+with each key ignored, and an error for each other tag (STK-SHP-009). That read comes with the
+saved read by shape in step 6. The check of step 4 only bounds the NBT.
+
+**5. The generator refuses a node that reaches itself with no level between.** Such a cycle is
+possible in the shape file: `{"optional": {"use": "a"}}` as the node `a` is one. The check
+would then recurse one time for each byte of the input, and STK-TPL-010 forbids a reader that
+overflows its stack. An edge adds no level when it is the item of `optional`, of a list with
+`single: bare`, of a `repeat` with `int_array`, the inline shape of `entry_or_inline`, a case
+of `choice`, or the node of `saved_nbt`. The generator stops with the names of the nodes of the
+cycle. The shape file of this game version has no such cycle: each recursion of it passes a
+level.
+
+**6. The check refuses a value of each type, also of a type with no typed model.** The 78
+types that the patch holds as bytes had no check of their content before step 4. The rules of
+the wire form apply to each type: STK-SHP-005 states its rule for "each list of names of
+section 8". After step 8 the bytes are the value, and "no read validates" is true only when
+each value passed the check. Thus the frame refuses 31 recorded reads of the reference: 29
+with a word id out of its list (deviation D16) and 2 with an inline painting variant
+(STK-SHP-062, deviation D14). The typed decoder of `protocol_game` still reads them as the
+reference does. That decoder ends in step 8, and the test of the frame pins the 31 cases.
+
+**7. The generator reads the shape file into one flat table.** A node of the file model holds
+the index of each node below it, as the generated table does. No type of the model holds
+itself, so no type needs a parameter to hide a cycle of types. The seed of a shape pushes its
+node and gives the index.
+
+**8. The generator gives equal nodes one index.** A node that is not a named node gets the
+index of an equal node that exists. The table has 299 nodes in place of 549. This follows from
+"equal nodes give equal results below each root".
+
+**9. The generated file is formatted.** It has no `#[rustfmt::skip]`. `Field::new` takes the
+name, the node and the default, and `written_always` and `not_held` set the two other
+attributes. With the struct form of a field the formatted file had 3526 lines, more than the
+limit of 2000 of `long-file`. It has 1408 lines now.
+
+**10. Each function of the check that calls the check again is small.** STK-TPL-010 forbids a
+reader that overflows its stack. The first check of step 4 read each kind in one function, and
+a chain of block predicates overflowed a stack of 2 MiB in a debug build before it reached the
+level 512. Each kind that holds a
+node now has a function of its own, and the kinds that hold no node share one function that
+does not call the check again. The test of the chains at the limit runs on the default stack
+of a test thread.
+
+**11. A chain of block predicates has 2 levels for each step.** The record of the block
+predicate is one Compound tag, and its map `components` is a second one (STK-TPL-009). Thus a
+chain of `minecraft:can_place_on` fits with 255 steps, and the check refuses 256. The test of
+the frame before step 4 had 511 steps, which was the count of the calls of the old skip and
+not a count of levels. The first check of step 4 refuses 511 steps also, when it has enough
+stack. The specification decides, so the row of the test has 255.
+
+**Open, for the specification author.** The shape file gives a `max` to lists, multimaps,
+keyed maps, slots and strings. `item-stack.md` does not state for each `max` that the wire
+reader applies it. The check applies each one. The author states the rule for the kind, or
+marks the limits that are only of the saved form.
 
 ### The four codecs
 
@@ -1294,3 +1400,7 @@ the migration is done. The vocabulary has the word `OutOfRange` of `Byte` and th
 for the reader and the writer. Section "The decisions from the walk" answers three questions,
 and section "Verdict" states what is proven. No determination exists. The maintainer
 publishes.
+
+2026-12-09: section "The decisions of step 4" added, with the code of step 4. It answers the
+questions about levels, ranges, the unit, a cycle in the shape file and the types with no typed
+model. The sentence on the check in section "The value" follows decision 2.
