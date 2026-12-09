@@ -175,18 +175,16 @@ pub(crate) fn suggest_coordinates<T>(
     } else {
         ["~", " ~", " ~ ~"]
     };
-    match trimmed.split(SEPARATOR).count() {
-        _ if trimmed.is_empty() => {
-            builder.suggest(SuggestionText::new(one), None);
-            builder.suggest(SuggestionText::concat(one, two), None);
-            builder.suggest(SuggestionText::concat(one, three), None);
-        }
-        1 => {
-            builder.suggest(SuggestionText::concat(trimmed, two), None);
-            builder.suggest(SuggestionText::concat(trimmed, three), None);
-        }
-        2 => builder.suggest(SuggestionText::concat(trimmed, two), None),
-        _ => {}
+    let parts = trimmed.split(SEPARATOR).count();
+    if trimmed.is_empty() {
+        builder.suggest(SuggestionText::new(one), None);
+        builder.suggest(SuggestionText::concat(one, two), None);
+        builder.suggest(SuggestionText::concat(one, three), None);
+    } else if parts == 1 {
+        builder.suggest(SuggestionText::concat(trimmed, two), None);
+        builder.suggest(SuggestionText::concat(trimmed, three), None);
+    } else if parts == 2 {
+        builder.suggest(SuggestionText::concat(trimmed, two), None);
     }
 }
 
@@ -204,13 +202,12 @@ pub(crate) fn suggest_plane<T>(
     } else {
         ["~", " ~"]
     };
-    match trimmed.split(SEPARATOR).count() {
-        _ if trimmed.is_empty() => {
-            builder.suggest(SuggestionText::new(one), None);
-            builder.suggest(SuggestionText::concat(one, two), None);
-        }
-        1 => builder.suggest(SuggestionText::concat(trimmed, two), None),
-        _ => {}
+    let parts = trimmed.split(SEPARATOR).count();
+    if trimmed.is_empty() {
+        builder.suggest(SuggestionText::new(one), None);
+        builder.suggest(SuggestionText::concat(one, two), None);
+    } else if parts == 1 {
+        builder.suggest(SuggestionText::concat(trimmed, two), None);
     }
 }
 
