@@ -1,13 +1,5 @@
 use std::collections::BTreeMap;
 
-#[rustfmt::skip]
-pub mod pool_alias_binding_keys;
-#[rustfmt::skip]
-pub mod registry_keys;
-#[rustfmt::skip]
-pub mod structure_placement_keys;
-#[rustfmt::skip]
-pub mod structure_type_keys;
 pub mod blueprint;
 pub mod frozen;
 pub mod hardcoded;
@@ -50,7 +42,7 @@ pub struct StructureSet {
 }
 
 impl mcrs_minecraft_resource::RegistryValue for StructureSet {
-    type Registry = crate::registry_keys::StructureSet;
+    type Registry = mcrs_minecraft_worldgen_key::registry_keys::StructureSet;
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,7 +52,7 @@ pub struct StructureSelectionEntry {
     pub weight: PositiveInt,
 }
 
-#[dispatch(registry = crate::structure_placement_keys::StructurePlacementType)]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::structure_placement_keys::StructurePlacementType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum StructurePlacement {
@@ -124,7 +116,7 @@ pub enum SpreadType {
     Triangular,
 }
 
-#[dispatch(registry = crate::structure_type_keys::StructureType)]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::structure_type_keys::StructureType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum Structure {
@@ -389,7 +381,7 @@ fn is_unit_1_0(value: &UnitFloat) -> bool {
     *value == UnitFloat(1.0)
 }
 
-#[dispatch(registry = crate::pool_alias_binding_keys::PoolAliasBindingType)]
+#[dispatch(registry = mcrs_minecraft_worldgen_key::pool_alias_binding_keys::PoolAliasBindingType)]
 #[derive(Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub enum PoolAlias {

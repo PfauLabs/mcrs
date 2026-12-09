@@ -20,12 +20,11 @@ use crate::BuiltinError;
 const STATIC_REGISTRIES: [&[(
     mcrs_minecraft_resource::ResourceLocation<'static>,
     &[mcrs_minecraft_resource::ResourceLocation<'static>],
-)]; 6] = [
+)]; 5] = [
     mcrs_minecraft_structure_piece::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_carver::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_density_function::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_feature::registry_keys::STATIC_REGISTRIES,
-    mcrs_minecraft_worldgen_structure::registry_keys::STATIC_REGISTRIES,
     mcrs_minecraft_worldgen_surface::registry_keys::STATIC_REGISTRIES,
 ];
 

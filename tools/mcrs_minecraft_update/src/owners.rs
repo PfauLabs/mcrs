@@ -6,7 +6,6 @@ pub const OWN_LISTS: &[&str] = &[
     "mcrs_minecraft_worldgen_carver",
     "mcrs_minecraft_worldgen_density_function",
     "mcrs_minecraft_worldgen_feature",
-    "mcrs_minecraft_worldgen_structure",
     "mcrs_minecraft_worldgen_surface",
 ];
 
@@ -295,7 +294,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/structure_set",
-        krate: "mcrs_minecraft_worldgen_structure",
+        krate: "mcrs_minecraft_worldgen_key",
         value: ValueType::Marker("StructureSet"),
         constants: Constants::None,
     },
@@ -421,13 +420,13 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/structure_type",
-        krate: "mcrs_minecraft_worldgen_structure",
+        krate: "mcrs_minecraft_worldgen_key",
         value: ValueType::Enum("StructureType"),
         constants: Constants::Keys,
     },
     Owner {
         registry: "minecraft:worldgen/structure_placement",
-        krate: "mcrs_minecraft_worldgen_structure",
+        krate: "mcrs_minecraft_worldgen_key",
         value: ValueType::Enum("StructurePlacementType"),
         constants: Constants::Keys,
     },
@@ -439,7 +438,7 @@ pub const OWNERS: &[Owner] = &[
     },
     Owner {
         registry: "minecraft:worldgen/pool_alias_binding",
-        krate: "mcrs_minecraft_worldgen_structure",
+        krate: "mcrs_minecraft_worldgen_key",
         value: ValueType::Enum("PoolAliasBindingType"),
         constants: Constants::Keys,
     },
