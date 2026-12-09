@@ -102,7 +102,9 @@ The layer numbers are those of `CLAUDE.md`. Each name has the prefix `mcrs_minec
 | `player_holders` | 5 | `PlayerHolders`, the vanilla slot policy, `PlayerHoldersPlugin` |
 | `vanilla_inventory` | 5 | the gameplay and the persistence of the server |
 | `inventory_server` | 5, edge | the server side of the Java exchange |
-| `inventory_client` | 5, edge | the client side of the Java exchange; no rendering |
+| `inventory_client` | 5, edge | the inventory packets of the server applied to the holders of the local player; no rendering |
+| `inventory_input` | 5 | the vocabulary of a click: `MenuInput`, `HandInput`, `InventoryClientSet` |
+| `inventory_predict` | 5, edge | the prediction of the clicks of the local player and the send of their packets |
 | screens crate | 6 or 7 | the inventory, container and creative screens; a plugin on `inventory_client` |
 
 Dependency rules:
@@ -114,7 +116,10 @@ Dependency rules:
   the click kernel.
 - `MenuClicks` reads the whole world, because a slot gate reads the world. A system that takes
   `MenuClicks` takes no other parameter that writes, except `Commands`.
-- `inventory_client` depends on no rendering crate. A bot is the client with rendering off.
+- `inventory_client`, `inventory_input` and `inventory_predict` depend on no rendering crate. A
+  bot is the client with rendering off.
+- `inventory_client` and `inventory_input` do not depend on each other. Only `inventory_predict`
+  depends on both. A GUI takes `inventory_input` without the prediction.
 - No crate below the edge knows the edition.
 
 # 4. Public names
@@ -186,14 +191,15 @@ the client.
 | `Click`, `ClickKind`, `Clicked` | `container_click` | One gesture on one menu entry, as data. |
 | `Click::from_input` | `container_click` | Makes a click from a gesture of a pointer or a key. |
 | `MenuClicks`, `MenuClicker`, `MenuClickError`, `MenuDrag`, `MenuClickPlugin` | `engine_inventory_click` | Turns a click of a viewer into one request on the open menu. |
-| `MenuInput { viewer, action }`, `MenuAction::{Click, Close}` | `inventory_client` | The one way to click in and to close the open menu on the client. |
-| `MenuAction::Creative(CreativeClick)`, `CreativeClick { area, click }`, `CreativeArea::{Grid, Hotbar, Inventory, Destroy}` | `inventory_client` | One click in the creative screen: the area of the screen and the click of the gesture. The client edge applies it to the holders and sends a `set_creative_mode_slot` packet for each changed entry. |
+| `MenuInput { viewer, action }`, `MenuAction::{Click, Close}` | `inventory_input` | The one way to click in and to close the open menu on the client. |
+| `MenuAction::Creative(CreativeClick)`, `CreativeClick { area, click }`, `CreativeArea::{Grid, Hotbar, Inventory, Destroy}` | `inventory_input` | One click in the creative screen: the area of the screen and the click of the gesture. The client edge applies it to the holders and sends a `set_creative_mode_slot` packet for each changed entry. |
 | `CreativeContent`, `SessionInputs`, `OperatorCondition`, `SearchQuery` | `creative_content` | The tab lists and the search list from the creative report and the session, and the search match, with no Bevy. |
-| `HandInput { viewer, action }` | `inventory_client` | The drop key and the swap key outside a screen. |
-| `InventoryClientSet::{Predict, Send}` | `inventory_client` | The sets of the prediction and of the send, in `Update` for `MenuInput` and in `FixedUpdate` for `HandInput`. A writer of an input runs before `Predict`. |
+| `HandInput { viewer, action }` | `inventory_input` | The drop key and the swap key outside a screen. |
+| `InventoryClientSet::{Predict, Send}` | `inventory_input` | The sets of the prediction and of the send, in `Update` for `MenuInput` and in `FixedUpdate` for `HandInput`. A writer of an input runs before `Predict`. |
 | `RemoteMenu` | `inventory_client` | A menu that the server opened, with its container id and the last state id of the server, as raw packet values. |
 | `StackView<'a> { stack: &'a ItemStack, table: &'a ItemTable }` | `model` | The input of the item model evaluator: a layer 4 value, not an entity. |
-| `InventoryClientPlugin` | `inventory_client` | Applies the inbound packets to the holders, and predicts and sends each `MenuInput` and `HandInput`. |
+| `InventoryClientPlugin` | `inventory_client` | Applies the inbound packets to the holders. |
+| `InventoryPredictPlugin` | `inventory_predict` | Predicts and sends each `MenuInput` and `HandInput`. The program that sends clicks adds it. |
 
 # 5. Usage
 
@@ -203,10 +209,10 @@ outside its row. Each crate name has the prefix `mcrs_minecraft_`.
 | # | User | What it does | Crates it takes | Check |
 |-|-|-|-|-|
 | 1 | Proxy, packet logger | Reads the typed `Click` of a packet. Removes a shift click in a lobby. | `protocol_game` (with its `container_click`) | It builds with no rules crate and no Bevy. |
-| 2 | Bot on Bevy | Writes `MenuInput`. Gets the prediction and the packet. | `inventory_client` | An example clicks with no GUI crate and no render crate in `cargo tree`. |
+| 2 | Bot on Bevy | Writes `MenuInput`. Gets the prediction and the packet. | `inventory_client`, `inventory_input`, `inventory_predict` | An example clicks with no GUI crate and no render crate in `cargo tree`. |
 | 3 | Bot without Bevy (load test) | Keeps its own slot array. Runs the click kernel. Sends the packet. | `inventory_click`, `inventory_transaction`, `protocol_game` (with its `container_click`) | It builds with no Bevy in `cargo tree`. |
 | 4 | Minigame server | Opens a virtual chest with button entries. Locks a slot. Denies a request. | `engine_item`, `engine_inventory_menu` | A plugin opens a 27-slot menu and handles a button with no change to an inventory crate. |
-| 5 | Third-party GUI (egui, web) | Draws the slots from state. Writes `MenuInput` through `Click::from_input`. | `inventory_client` | It needs no screen crate of ours. |
+| 5 | Third-party GUI (egui, web) | Draws the slots from state. Writes `MenuInput` through `Click::from_input`. | `inventory_client`, `inventory_input`, `inventory_predict` | It needs no screen crate of ours. |
 | 6 | Anti-cheat, analytics | Reads the intents and the results. Writes nothing. | the messages of `engine_item` and of the edge | One system with message readers only. |
 | 7 | Session record and replay | Stores `Click` values. Runs them through the kernel again. | `container_click`, `inventory_click` | The same clicks give the same slots. |
 | 8 | Bedrock edge | Builds a `Request` directly. Does not use `Click`. | `engine_item`, `engine_inventory_menu` | No crate below the edge knows the edition. |
@@ -219,12 +225,14 @@ The final check of each row:
 2. Rows 2, 3 and 4 have an example or a test that runs.
 3. The names of the decisions in section 1 exist in the code with the same meaning.
 
-**Client holders (decided).** Crates: `engine_item`, `player_holders`, `inventory_client`.
+**Client holders (decided).** Crates: `engine_item`, `player_holders`, `inventory_client`,
+`inventory_predict`.
 `ClientRegistriesPlugin` of `client_world` adds the observer that spawns the local player. It also
 adds `ItemPlugin`, `PlayerHoldersPlugin` and `InventoryClientPlugin` when the app does not have
 them. An app that configures one of these plugins adds it before `ClientRegistriesPlugin`. Thus
 the holders always come with their slot policy and with the receive observers, and a headless bot
-needs no GUI crate. The local player does not get the `Player` of `engine_entity`. The
+needs no GUI crate. `ClientRegistriesPlugin` does not add `InventoryPredictPlugin`. The program
+that sends clicks adds it: the client and the example bot. The local player does not get the `Player` of `engine_entity`. The
 code that spawns the local player calls `restore_holders` with empty items. Thus the player gets
 the four holders and the open inventory menu, as a new player on the server. `client_world`
 depends on `inventory_client`. The reverse dependency does not exist. The client edge finds the

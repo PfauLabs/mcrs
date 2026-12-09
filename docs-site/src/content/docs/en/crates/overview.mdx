@@ -118,6 +118,8 @@ sources:
   - crates/rules/inventory/mcrs_minecraft_inventory_click/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_drag/Cargo.toml
   - crates/engine/client/mcrs_minecraft_inventory_client/Cargo.toml
+  - crates/engine/client/mcrs_minecraft_inventory_input/Cargo.toml
+  - crates/engine/client/mcrs_minecraft_inventory_predict/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_client_view/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_file/Cargo.toml
   - crates/rules/inventory/mcrs_minecraft_inventory_menu/Cargo.toml
@@ -298,7 +300,7 @@ The tables below are maintained by hand from every crate manifest and the three 
 
 ## How to read the tables
 
-The crates are grouped by the layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). CI checks only some parts of the layer rule. The wire and network crates must not link game data. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packets in `mcrs_minecraft_protocol_game` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders` and `mcrs_minecraft_inventory_client` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
+The crates are grouped by the layers in [AGENTS.md](https://github.com/PfauLabs/mcrs/blob/main/AGENTS.md#layers). CI checks only some parts of the layer rule. The wire and network crates must not link game data. The crates that bake models, resolve item icons or draw entities must not link the network, a client or a server, so that a viewer works without a connection. The play-state packets in `mcrs_minecraft_protocol_game` must not link the inventory layout or click, player-slot and transaction rules; their menu keys come from `mcrs_minecraft_menu_key`. `mcrs_minecraft_vanilla_inventory` must not depend on the packet edge of the inventory. `mcrs_minecraft_engine_item`, `mcrs_minecraft_player_holders`, `mcrs_minecraft_inventory_client`, `mcrs_minecraft_inventory_input` and `mcrs_minecraft_inventory_predict` must not link the server-only crates `mcrs_minecraft_engine_server`, `mcrs_minecraft_save` and `mcrs_minecraft_server`, so that a client can use them.
 
 The layer of a crate is not stored anywhere in the code. It was assigned by hand from the layer list in AGENTS.md and the crate description, and no check confirms it, so use it as a guide.
 
@@ -320,7 +322,7 @@ The table below names the crates to start with for five kinds of project. Use a 
 | You build | Start with | State |
 |---|---|---|
 | A proxy | `mcrs_minecraft_protocol` and `mcrs_minecraft_network`. Both are on the no-Bevy list, and `xtask` checks that they do not link game data | The crates exist. The proxy library itself, with routing and forwarding, is tracked in <Status issue={296} />, and online mode in <Status issue={82} /> |
-| A bot | The same two crates, plus `mcrs_minecraft_client_world`, which keeps the world state of a client without a window or a renderer. It is not on the no-Bevy list. For the inventory add `mcrs_minecraft_inventory_client`, which applies the inventory packets and predicts and sends clicks, and `mcrs_minecraft_container_click`, which represents the click kind, button and menu entry | The client state is split from rendering (<Status issue={301} />). The walker bot is tracked in <Status issue={302} /> |
+| A bot | The same two crates, plus `mcrs_minecraft_client_world`, which keeps the world state of a client without a window or a renderer. It is not on the no-Bevy list. For the inventory add `mcrs_minecraft_inventory_client`, which applies the inventory packets, `mcrs_minecraft_inventory_input`, which holds the clicks that a bot asks for, `mcrs_minecraft_inventory_predict`, which predicts and sends them, and `mcrs_minecraft_container_click`, which represents the click kind, button and menu entry | The client state is split from rendering (<Status issue={301} />). The walker bot is tracked in <Status issue={302} /> |
 | A map or a world viewer | `mcrs_minecraft_anvil` for regions (also on the wasm32 list), `mcrs_minecraft_chunk` and `mcrs_minecraft_block` for the data, `mcrs_minecraft_mesh` for meshes | The crates exist. Top-down tiles without a window are tracked in <Status issue={297} />, and a model viewer in <Status issue={298} /> |
 | A tool for NBT, commands or data packs | `mcrs_minecraft_nbt`, `mcrs_minecraft_snbt`, `mcrs_minecraft_nbt_path`, `mcrs_command`, `mcrs_command_graph`, `mcrs_command_reader`, `mcrs_command_syntax`, `mcrs_minecraft_datapack` | The crates exist. `mcrs_command` and `mcrs_minecraft_snbt` read and write what the game reads and writes. `mcrs_minecraft_nbt_path` parses an NBT path and selects, creates and sets tags, but no test compares it with the game yet |
 | A world generator preview | `mcrs_minecraft_worldgen_generator` and the `mcrs_minecraft_worldgen_*` crates | The [standalone generator API](/docs/en/crates/use-as-library/#library-entry-points) powers `worldgen_preview` without Bevy; parity tests cover reference seeds |
@@ -526,7 +528,9 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | Crate | Description | No Bevy | no_std | wasm32 |
 |---|---|---|---|---|
 | `mcrs_minecraft_vanilla_command` | Vanilla commands, including execute, gamemode, teleport, locate, summon and time, fill, forceload, gamerule, weather and tick, and the command effects they write | - | - | - |
-| `mcrs_minecraft_inventory_client` | The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player, and the clicks of the local player predicted and sent | - | - | - |
+| `mcrs_minecraft_inventory_client` | The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player | - | - | - |
+| `mcrs_minecraft_inventory_input` | The inventory input of a client: the menu clicks, the creative clicks and the hand actions that a screen or a bot asks for | - | - | - |
+| `mcrs_minecraft_inventory_predict` | The clicks and the hand actions of the local player, predicted on the item holders of the client and sent to the server | - | - | - |
 | `mcrs_minecraft_inventory_server` | The packet edge of the player inventory: packet decode, clicks to requests, and the sync of the inventory menu | - | - | - |
 | `mcrs_minecraft_player_holders` | The holders of a player, their vanilla slot policy and the restore of their stacks | - | - | - |
 | `mcrs_minecraft_vanilla_attributes` | Vanilla sources of attribute modifiers on the players of a dimension world: the sprint state and creative mode | - | - | - |

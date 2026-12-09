@@ -19,15 +19,17 @@ pub struct AttackCounterPlugin;
 
 impl Plugin for AttackCounterPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(start_counting).add_systems(
-            FixedUpdate,
-            (
-                reset_on_drop
-                    .run_if(on_message::<HandInput>)
-                    .before(LocalPlayerTick),
-                reset_on_main_hand_change.after(LocalPlayerTick),
-            ),
-        );
+        app.add_message::<HandInput>()
+            .add_observer(start_counting)
+            .add_systems(
+                FixedUpdate,
+                (
+                    reset_on_drop
+                        .run_if(on_message::<HandInput>)
+                        .before(LocalPlayerTick),
+                    reset_on_main_hand_change.after(LocalPlayerTick),
+                ),
+            );
     }
 }
 
