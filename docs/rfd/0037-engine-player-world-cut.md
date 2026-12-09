@@ -188,19 +188,84 @@ Placement comes first.
 | `column_ticks.rs` | 20 | `stored_columns_landing.rs` | 9 |
 | `wanted_column.rs` | 50 | `column_production.rs` | 9 |
 | `foreign_views.rs` | 27 | `advance_production.rs` | 9 |
+| `column_ticks_ask.rs` | 19 | `cold_columns.rs` | 9 and 17 |
+| `column_ticks_answer.rs` | 12 | `cold_columns.rs` | 9 and 17 |
 
-Each type of rule 9 is a parameter or a result of a function of its one namer. The crate then
-has 22 entries.
+Each type of rule 9 is a parameter or a result of a function of its one namer. The systems of
+`cold_columns.rs` take the two tick messages as parameters. The plugin file names them only in
+a body, and determination 17 does not count a body. The crate then has 20 entries.
+
+The function `client_heightmaps` of `heightmap.rs` has one caller, `column_packet.rs`.
+Determination 22 moves it into that file. The test of that function moves with it.
 
 The cut makes one new crate, `engine_column_streams`, in `crates/engine/world`. It holds the
-packet side: `column_streams`, `column_packet`, `light_codec`, `held_light`, `hot_ticket`,
-`advance_production`, `column_store_plugin`. It has 8 entries. It depends on `engine_columns`.
-`engine_columns` keeps the store, the production, the cold and stored columns, the column
-light, the heightmap and the tick exchange. It has 15 entries.
+stream of a column to the clients: `column_streams`, `column_packet`, `light_codec`,
+`held_light`, `hot_ticket`. It has 6 entries. It depends on `engine_columns`.
+`engine_columns` keeps the store, the production and its driver `advance_production`, the
+store plugin, the cold and stored columns, the column light, the heightmap and the tick
+exchange. It has 15 entries.
 
 The witness is `vanilla_light`. It names `ColdLightEdit`, `ColumnLight`, `LitSection`,
 `ColdStageLandSet`, `ColumnProduction` and `update_column_heightmaps`. Each is an item of the
-remainder. It names no item of the streams.
+remainder. It names no item of the streams. Its stand-alone tree has 368 crates. The tree holds
+`engine_columns` and does not hold `engine_column_streams`. The upper part adds no dependency
+of its own, and determination 13 of RFD 14 lets such a part pass.
+
+#### The rules of the cut line
+
+1. **Each crate registers its own systems.** `ColumnStorePlugin` stays in `engine_columns` and
+   registers the systems of the store, the production and the cold columns.
+   `ColumnStreamPlugin` is in `engine_column_streams`. It registers the stream systems, the two
+   hot ticket observers and `track_hot_tickets`. The dimension builder of `engine_host` adds
+   both plugins, as it does today.
+2. **The driver of the production stays with the production.** `advance_production` calls
+   nine crate-private methods of `ColumnProduction` and two of `ColumnStoreLink`. Its four
+   tests read five more crate-private items of the store. It stays in `engine_columns`.
+3. **The production reads the streams through one trait.** `advance_production` must know if
+   the clients hold a column. That fact belongs to `ColumnStreams`. The remainder owns the
+   trait `HeldColumns` with the one method `holds`, and the empty host `NoHeldColumns`. Both
+   are in `advance_production.rs`, their one namer. The system is
+   `advance_production<H: HeldColumns>`, and the plugin is `ColumnStorePlugin<H>`.
+   `ColumnStreams` implements the trait, and `engine_host` adds
+   `ColumnStorePlugin::<ColumnStreams>`. A host that takes `engine_columns` without the streams
+   adds `ColumnStorePlugin::<NoHeldColumns>`. This is the shape that `AGENTS.md` gives for a read of
+   the world. The call stays at the same place of the system, so the behaviour does not change.
+4. **The order goes through two sets of the remainder.** `ColumnStreamSet` moves into
+   `column_store_plugin.rs`, and that plugin configures it. The new set `ColumnProductionSet`
+   holds `advance_production`. `ColumnStreamPlugin` puts `report_player_views` before that set
+   and `land_viewed_columns` after it. No system becomes public for an order.
+5. **A test of the streams drives the store through its public side.** The two tests of
+   `column_streams.rs` stay unit tests of the upper crate, because they read private state of
+   `ColumnStreams`. They add `ColumnStorePlugin` to an `App` and run `FixedUpdate`. They read
+   the asks of the store with `take_sent` and `take_generation_asks`. They read the production
+   with `is_idle`, `has_dropped`, `release_dropped` and `take_viewed`. The first test becomes a
+   table of three columns, one world for each column. No assertion is lost, and no item becomes
+   public for a test.
+
+The author made this layout in a work tree at commit `5d4515045`. Each of the two changed tests
+fails when the rule that it guards is broken: a failed neighbour that is fetched again, a
+stream that does not ask the production, and a stream that does not queue a dropped column. The tests of the two crates
+and of `engine_player`, `engine_host`, `engine_block`, `vanilla_light`, `vanilla_worldgen`,
+`vanilla_respawn` and `server` pass. The ECS lint driver reports nothing on the two crates,
+`engine_host` and `engine_player`. Without its `expect`, the generic `advance_production` gets
+the finding `mcrs::alloc_in_tick`, so the driver reads a generic system. `deslop-please` removes
+the line of `engine_columns` and adds no finding.
+
+#### Why the first plan did not fit
+
+The first plan moved `column_store_plugin.rs` and `advance_production.rs` into the upper crate.
+An implementer did that step and stopped. The plan had three defects.
+
+- The plugin was in the upper crate, and 12 of its systems stayed in the remainder. The ECS
+  lint driver does not check a system that one crate defines and another crate registers. Five
+  `expect` lines of the remainder stopped. A design must not depend on that blind spot. Step 5
+  of this RFD already gives the rule: `engine_mob` got its own plugin.
+- `advance_production` and the two tests of `column_streams.rs` read crate-private items of
+  the store and the production. The move made 12 methods and the type `Lights` public, and
+  the tests needed five more readers of the store and one `cfg(test)` helper. An item must not
+  become public for a test.
+- The 12 systems and their three run conditions became public only for the plugin. The public
+  set of the remainder was much larger than the table of this RFD.
 
 ### `engine_player`: the state, the flow, and the replication above them
 
@@ -456,7 +521,7 @@ A cut makes a crate-private item public when a file of an upper crate uses it.
 | Crate | Items | Upper crate |
 |---|---|---|
 | `engine_player_flow` | the field of `CrossedAt`; `PendingPlayerSwings`, `has_pending_player_swings`, `publish_player_swings` of `swing.rs`; `queue_player_save` of `persistence.rs` | `engine_player` |
-| `engine_columns` | the items of `column_production`, `column_snapshot` and `column_store` that `column_streams.rs` and `advance_production.rs` use | `engine_column_streams` |
+| `engine_columns` | `ColumnProduction::{want, has_dropped, release_dropped}`; `ColumnStoreLink::{take_viewed, is_refused}`; `ViewedColumn` with its three fields; `Delivery`; `ColumnSnapshots` and its method `take`; the new items `HeldColumns`, `NoHeldColumns` and `ColumnProductionSet` | `engine_column_streams` |
 | `engine_entity_motion_state` | the field of `GridSlot`; the field `stepped_at` of `StepOutcome`; `Movers::replace` | `engine_entity_motion` |
 | `inventory_drag` | four methods of `Drag` | `inventory_click` |
 | `inventory_file` | `PlayerItems::has_carried` | `vanilla_inventory`, `vanilla_inventory_persistence` |
@@ -492,7 +557,7 @@ crate.
 |---|---|
 | `engine_world` | `en/plugins/{players,dimensions,blocks,paper-to-mcrs,mental-model,first-plugin,rust-for-java}`, `en/concepts/world-and-entities`, `en/crates/overview`, `ru/plugins/{players,dimensions}` |
 | `engine_player` | `en/plugins/{players,damage-and-death,customize-server,inventory,blocks,persisted-components}`, `en/server/worlds`, `en/concepts/{parallel-tick,world-and-entities,scaling}`, `en/reference/env-vars`, `en/crates/overview`, `ru/plugins/persisted-components` |
-| `engine_columns` | `en/crates/overview`, `en/concepts/world-and-entities` |
+| `engine_columns` | `en/crates/overview`, `ru/crates/overview`, `en/concepts/world-and-entities` |
 | `engine_entity_motion` | `en/crates/overview`, `en/concepts/{parallel-tick,world-and-entities}` |
 | `engine_physics` | `en/crates/overview`, `en/plugins/{not-paper,players}`, `en/concepts/{parallel-tick,world-and-entities}`, `ru/concepts/parallel-tick` |
 | `vanilla_inventory` | `en/crates/overview`, `en/plugins/{inventory,persisted-components}` |
@@ -516,7 +581,7 @@ other step of this RFD is open at the same time.
 | 4 | not used | Steps 3 and 4 of the first plan are one step. | | | |
 | 5 | `engine_physics` | Add `engine_mob` (8 files). Remove the line. | 20 to 12; new 9 | `engine_brain` | chain B; #1205 has no shared file |
 | 6 | `engine_entity_motion`, its 13 users | Add `engine_entity_motion_state` (7 files moved, `movers.rs` and `motion_pass.rs` new). Add `collect_movers.rs`. Change the hook of `GridSlot` into an observer of the pass plugin. Place four files. Remove the line. Add the path of the new crate to `.agents/rules/memory.md`. Add the manifest and `lib.rs` of the new crate to the `sources` of the three pages, and its row to `en/crates/overview`. Change the crate name in the sentence of `en/concepts/world-and-entities` and `ru/concepts/world-and-entities`. The skill `mcrs-update-docs` adds the row of `ru/crates/overview`. | 23 to 12; new 10 | `engine_mob_attributes`, `engine_mob`, `engine_damage`: the state without the pass | chain B; #1205: the three imports of `mob_ai.rs` change to the state crate, and the second of the two pull requests rebases them |
-| 7 | `engine_columns` | Place seven files. Add `engine_column_streams` (7 files). Remove the line. | 29 to 15; new 8 | `vanilla_light` | chain A |
+| 7 | `engine_columns` | Place nine files and `client_heightmaps`. Add `engine_column_streams` (5 files). Add `HeldColumns` and `ColumnProductionSet`. Move the hot ticket systems to `ColumnStreamPlugin`. Change the two tests of `column_streams.rs`. Remove the line. | 29 to 15; new 6 | `vanilla_light` | chain A |
 | 8 | `engine_player`, `tools` | Move `AnnounceJoin`. Add the fixtures crate. Place `player_bundle`. Add `engine_player_state` (14 files). | 40 to 24; new 15 | `engine_brain`, `inventory_server` | chain A |
 | 9 | `vanilla_item_entity` | Add `vanilla_item_launch` (6 files). Remove the line. | 19 to 13; new 7 | `vanilla_death` | chain B |
 | 10 | `engine_player` | Add `engine_player_flow` (13 files). Remove the line. | 24 to 11; new 14 | `vanilla_swing`; `vanilla_inventory` only after step 9 | chain A |
@@ -576,6 +641,15 @@ and this RFD gets a new text for that crate.
   `swing.rs`, and the plugin names each replication file. The cut then needs four type moves.
 - **Three crates for `engine_columns`: store, production, streams.** No crate holds the store
   without the production.
+- **The store plugin and `advance_production` in `engine_column_streams`.** Section
+  "Why the first plan did not fit" gives the three defects.
+- **A set of held columns as a component of the remainder.** The streams then write a second
+  copy of a fact that `ColumnStreams` owns, in six systems. The trait reads the one copy.
+- **A stream system that asks for the relight before or after `advance_production`.** The
+  production then reads `last_written` at another moment, or fetches one tick later. That
+  changes behaviour.
+- **The packet encoders as a crate below the store.** No crate holds the encoders without the
+  store.
 - **`inventory_click` in a vocabulary crate and a gesture crate.** Each holder of the
   vocabulary holds `engine_inventory_click`, which names the gestures.
 - **`ClickPlayer` in `inventory_player`.** The type is the player as the click kernel reads it.
@@ -587,8 +661,9 @@ and this RFD gets a new text for that crate.
 
 ## Open questions
 
-1. **Determination 22 against "a merge of files".** Steps 7, 11 and 12 place 10 crate-private
-   functions into their one caller. RFD 26 refuses a merge of files that only lowers a count.
+1. **Determination 22 against "a merge of files".** Steps 7, 11 and 12 place 11 crate-private
+   functions into their one caller. The count of `engine_columns` does not depend on the
+   answer: the two functions of step 7 go to files of the upper crate. RFD 26 refuses a merge of files that only lowers a count.
    RFD 27 used the same placement for two procedures. `vanilla_inventory` and `inventory_click`
    do not pass without it. Does the owner accept this placement for these crates?
 2. **The decision for `inventory_server`.** Section "`inventory_server`" gives the three
@@ -612,6 +687,8 @@ and this RFD gets a new text for that crate.
   that only a driver of the pass names.
 - A dependency from `client_world` to a part of `engine_world` other than `engine_entity` and
   `engine_tick`.
+- A system of `engine_columns` that a plugin of another crate registers, or a second reader of
+  `ColumnStreams` in `engine_columns` that `HeldColumns` does not cover.
 - A dependency from `vanilla_light` to `engine_column_streams`, or from `engine_brain` to
   `engine_player_flow` or to the remainder of `engine_physics`.
 - A use of the persistence in the example `inventory_minigame`. The profile check then fails.
@@ -647,3 +724,9 @@ witness held the pass through `MotionPass`. The maintainer delegated the rulings
 of this text. The author built the new cut at commit `68ce534dc` and measured it. The sets and
 `Movers` are in the state crate, the queues and the edits of the grid stay crate-private in the
 pass crate, and the hook of `GridSlot` is an observer of the pass plugin.
+
+2026-12-09: step 7 has a new cut line. The maintainer gave the rulings of this step to the
+author. Section "`engine_columns`" holds the five rules, the proof and the defects of the first
+plan. `advance_production` and the store plugin stay in the remainder. The remainder has 15
+entries and the new crate has 6. The stand-alone tree of `vanilla_light` has 368 crates at
+commit `5d4515045` with the cut.
