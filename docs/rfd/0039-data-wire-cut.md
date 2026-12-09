@@ -6,10 +6,10 @@
 
 This RFD gives the design for seven `wide-directory` lines of `.deslop-please.allow`: `nbt`,
 `volume`, `keys`, `environment`, `game_registries`, `protocol_game` and `anvil`. Each crate is a
-hub: many crates depend on it. Three crates get a cut with a measured witness. One crate gets a
-change of the generator. One crate gets a first cut that does not close it. Two crates have no
-cut with a witness, and this RFD gives the cause and the direction of a new design. Read this RFD
-before you split one of the seven crates or move one of their files.
+hub: many crates depend on it. Six crates get a cut with a witness. One crate gets a change of
+the generator. The first text closed four crates. The second text gives the design that closes
+`protocol_game`, `nbt` and `anvil`. Read this RFD before you split one of the seven crates or move
+one of their files.
 
 Names in this RFD drop the prefix `mcrs_minecraft_`. This RFD holds no code.
 
@@ -145,49 +145,148 @@ static registry that no crate keys by a type.
 - The other 15 modules have one reader: `registry_catalog` reads `ENTRIES` of each. No crate
   reads a constant of these modules.
 
+### The second measurement
+
+The author read the facts of `protocol_game`, `nbt` and `anvil` again on the branch `deslop` at
+commit `3c895b1f8`. Steps 1 to 7 and step 9 of the first text are done at that commit.
+
+| Crate | Directory | Entries | Above | Direct users |
+|---|---|---|---|---|
+| `nbt` | `crates/wire` | 20 | 200 | 61 |
+| `protocol_game` | `crates/data/protocol` | 29 | 64 | 39 |
+| `anvil` | `crates/data/storage` | 25 | 33 | 4 |
+
+"Above" and "Direct users" come from `cargo metadata`, normal dependencies only. The name script
+of section "The method" gave the items that each user names. For each witness, the author took
+the union of the names over its normal closure.
+
+- No file of the three crates is in `tools/mcrs_minecraft_keys_generator/src/owners.rs` or is
+  written by `tools/mcrs_minecraft_update`.
+- `tools/fixtures.json` names `anvil/src/fixtures/vanilla` as the target of four fixture files.
+- `xtask/src/checks.rs` names `protocol_game`, `nbt` and `anvil` in its layer lists.
+- `docs-site` names a path of `protocol_game` in four files, of `nbt` in three files, of `anvil`
+  in two files and of `region_disk` in four files.
+- Pull request #707 changes only the manifest of `nbt`. No other open pull request touches the
+  three crates or `region_disk`.
+- The lint `long-file` allows 2000 lines. The lint `shallow-module` reports a crate that shows
+  more than 7 functions, has one list of more than 7, and hides no more functions than it shows.
+  It does not count a function of a trait impl.
+
 ### `protocol_game`
 
 `clientbound.rs` (1001 lines), `serverbound.rs` (376 lines) and `table.rs` name the other 25
-files. No other file names these three. 24 crates name `clientbound`, and 17 name `serverbound`.
+files. `table.rs` holds one packet table for each direction.
 
-- `chat_client` names only `CommandSuggestion` and `text`. `engine_physics` names only `Hand`,
-  `SwingAnimationKind` and `entity`. In the closure of each, no other crate names
-  `protocol_game`.
+- Five files hold a re-export of an item of another crate. `block.rs` holds only
+  `BlockStateNumber` of `core`. `text.rs` holds a glob of `text` and an alias of the text type of
+  `item`. `item.rs` holds a glob of `item`. `lib.rs` re-exports `Direction`, `GlobalPos`,
+  `SwingAnimationKind` and `ColumnPos`. `entity.rs` and `section.rs` re-export five more types.
+- `serverbound.rs` names these field files: `difficulty`, `hand`, `lp_vec3`, `player`, `pos` and
+  the type `RecipeBookType` of `recipe`. It names no other file.
+- Of the field files, only `clientbound.rs` names `advancement`, `byte_angle`, `chat`,
+  `command_suggestion`, `game_event`, `minecart`, `player_list`, `teleport_flags` and `trade`.
+  `chunk.rs` names `section`.
+- `entity.rs` names `wire_lookup` and the type `HumanoidArm` of `player`. `recipe.rs` names one
+  type of `entity.rs`. No field file names `clientbound`, `serverbound`, `chunk`, `section` or
+  `light_codec`.
+- `difficulty.rs` (9 lines) and `minecart.rs` (12 lines) each hold one type with derives only.
+  One file holds each type in a field.
+- No sibling file names `position_delta`, `entity_data_index` or `light_codec`. The crates
+  `client_entity`, `client_world`, `replication` and `replication_codec` read them.
+- The three types `QuickCraft*` of `item.rs` have no reader in a `src/` directory.
+- `engine_mob` and `engine_physics` name only `Hand`, `SwingAnimationKind` and three types of
+  `entity.rs`. `chat_client` names only `CommandSuggestion` and re-exported text items. The
+  closure of each names no packet list.
+- The closures of `engine_bus`, `engine_column_streams`, `engine_shared`, `inventory_client`,
+  `inventory_server_sync`, `replication` and `replication_codec` name `clientbound` and no item
+  of `serverbound`. No closure names `serverbound` without `clientbound`.
+- Each production reader of `chunk`, `section` and `light_codec` also names `clientbound`.
+- The stand-alone tree of `chat_client` holds 137 crates, with `recipe`, `command_tree`,
+  `container_click` and `chunk`. The stand-alone tree of `engine_mob` holds 200 crates, with the
+  same four.
+- The test tree has 37 files, and 19 of them call a function of `tests/it/common` or of
+  `tests/it/item/harness.rs`. The harness names `WireLookup`. Five of the 19 files also name a
+  packet list, and two more name only a packet list and `common`.
+- No packet file builds a type of a field file with a struct literal.
+- In the tree of `chat_client`, the only path to `recipe` and to `container_click` goes through
+  `protocol_game`. `command_tree` has two other paths.
+  The canonical crate `mcrs_minecraft_fixtures` is a dev-dependency of `protocol`, so it can
+  take no helper that names `protocol`.
 - `crates/profiles.json` has one row with the root crate `protocol_game`.
 
 ### `nbt`
 
-- `test.rs` (591 lines) is a test module in `src/`.
-- `nbt_compress.rs` (35 lines, four functions) is the only file that uses `flate2`. The
-  stand-alone tree of `wire` holds no `flate2`. The stand-alone tree of `text` holds `flate2`,
-  and the only paths to it go through `nbt`.
-- `wire.rs` is the only file that uses the crate `wire`.
-- `nbt_tag.rs` implements `Serialize` and `Deserialize` for the tag type. That impl reads a
-  thread-local flag that `deserializer.rs` and `tag_deserializer.rs` set
-  (`binary_read_guard.rs`). `budget.rs` holds a second thread-local value.
-- `network` names only `NbtBudget` and `NbtQuotaExceeded`. `command_argument_vanilla` names only
-  `NbtCompound`. The closure of each holds `text`, and `text` names the serde helpers.
-- `bedrock_protocol_game` names only the tag types, the encodings and the binary reader. No
-  crate uses `bedrock_protocol_game`.
-- The stand-alone tree of the example `status_ping` holds 163 crates, with `nbt`, `text` and
-  `flate2`, and without `bevy_ecs`.
+`test.rs` left `src/`. The crate has 20 entries.
+
+- Eight files hold the tag tree and its binary form: `nbt_tag`, `nbt`, `encoding`,
+  `nbt_read_helper`, `write_adaptor`, `tag_id`, `error` and `budget`. They name two items of the
+  other files: the read flag of `binary_read_guard.rs` and the four array names of
+  `nbt_array.rs`.
+- Nine files hold the serde format: `deserializer`, `serializer`, `depth_serializer`,
+  `tag_deserializer`, `tag_serializer`, `nbt_array`, `nbt_flag`, `optional_flag` and
+  `nbt_compress`.
+- `wire.rs` holds two things. The first is the `Encode` and `Decode` impls of the two tag types
+  and `split_wire`, which use only the binary form. The second is `encode_wire`, `decode_wire`,
+  `read_wire` and `WireDeserializer`, which use the serde format.
+- `nbt_compress.rs` is the only file that uses `flate2`.
+- `deserializer.rs` is the only file of the serde format that uses crate-private items of the
+  tag tree: four reader methods, one function of `nbt_tag.rs` and three functions of
+  `budget.rs`. It calls 11 methods of the binary reader. Three of the four array names are
+  crate-private.
+- No file of the serde format builds a type of the tag tree with a struct literal.
+- The serde impl of the tag type reads a thread-local flag. The two deserializers set the flag.
+  `item_hover.rs` of `text` reads a tag inside an `untagged` enum. Serde reads such a value from
+  a buffer of its own, and that buffer carries no value of the deserializer. Thus a name that
+  the deserializer answers does not reach that read.
+- `snbt`, `nbt_path`, `lang` and `creative_report` name only the two tag types and `MAX_DEPTH` in
+  `src/`. `snbt` names two serde functions in a test module only. The closure of each of the
+  four holds no crate that names an item of the serde format.
+- The stand-alone tree of `snbt` holds 25 crates, with `flate2`. The only path to `flate2` goes
+  through `nbt`. The stand-alone tree of `creative_report` holds 28 crates, with `flate2`.
+- `text` names `from_tag`, `decode_wire`, `encode_wire`, `split_wire`, `nbt_flag` and
+  `optional_flag`. `protocol` and `network` hold `text`.
+- The manifest of `entity_attribute` names `nbt`. No source file of that crate names it.
+- Of the eight test files, `compound_keys`, `equality` and `merge` name no item of the serde
+  format.
+- The tag tree files hold about 139 functions outside trait impls, and 87 of them are public.
 
 ### `anvil`
+
+`fixture.rs` left `src/`, and the feature `bench-helpers` ended. The crate has 24 files and the
+directory `src/fixtures/vanilla` with four data files.
 
 | Set | Files |
 |---|---|
 | The region file | `region`, `record_write`, `record_payload`, `record_compression`, `record_method`, `method_recovery`, `region_layout`, `region_record`, `sector_record`, `placed_record`, `directory_entry`, `held_header`, `synchronous_writes`, `unforced`, `written_batch` |
-| The chunk model | `chunk`, `chunk_read`, `palette`, `record`, `retrogen`, `structures`, `ticks`, `write` |
-| A fixture | `fixture`, behind the feature `bench-helpers` |
+| The chunk model | `chunk`, `palette`, `record`, `retrogen`, `structures`, `ticks`, `write` |
+| The join | `chunk_read`: a chunk and the method recovery of its record |
 
-- The region file uses `flate2`, `lz4-java-wrc`, `mcrs_atomic_file` and the file system. The
-  chunk model uses `nbt`, `serde`, `codec`, `chunk`, `block_key` and `structure_piece`.
+- `lib.rs` holds the two error types of the crate in 130 lines. One enum holds the errors of
+  both sets.
+- The region file uses `flate2`, `lz4-java-wrc`, `mcrs_atomic_file` and the file system. No file
+  of it names `nbt`: `read_nbt` gives the bytes of a record. The chunk model uses `nbt`, `serde`,
+  `codec`, `chunk`, `block_key` and `structure_piece`.
 - One edge joins the sets: `RegionFile::read_chunk` calls the chunk parser. It tries each
-  compression method until the parser accepts the result.
-- `region_disk` names both sets. `engine_columns` and `vanilla_worldgen` name only types of the
-  chunk model, but each is above `region_disk`. Each production crate above `anvil` is also
-  above `region_disk`. The example `worldgen_preview` is not a witness (RFD 26).
-- `region_disk` has no line in the allow file.
+  compression method until the parser accepts the result. No file of the chunk model names an
+  item of the region file.
+- Exactly one sibling file, `record_write.rs`, names each of `written_batch`, `region_record`
+  and `synchronous_writes`.
+- `region_disk` (5 files, in `crates/engine/world`) names both sets. It also holds
+  `stored_column.rs` and `column_ticks.rs`: the column and the ticks that the store gives to the
+  engine. These two files name four types of the chunk model and no item of the region file.
+- `engine_columns`, `engine_block` and `engine_column_streams` name only `StoredColumn`,
+  `StoredSection`, `ColumnTicks` and `StoredTick` of `region_disk`. `engine_columns` also names
+  four types of the chunk model. Only `engine_cells` and `engine_server` name the disk items of
+  `region_disk`.
+- The stand-alone trees of `engine_columns` (225 crates), `engine_block` (339) and
+  `engine_column_streams` (226) hold `region_disk` and `lz4-java-wrc`, and they do not hold
+  `engine_cells`. `anvil` is the only crate that names `lz4-java-wrc`.
+- Four crates other than `region_disk` build a stored column type with a struct literal.
+- `docs/spec/persistence.md` says that the server neither reads nor writes the entity records
+  and the point records of a dimension.
+- `tests/it/fixture.rs` (297 lines) builds chunk records and region files, and reads a chunk
+  through `read_chunk`. Ten of the 13 test files use it. `compression.rs`, `external_file.rs`
+  and `slots.rs` name only region items, but each reads a real chunk through the fixture.
 
 ## Determination
 
@@ -195,6 +294,35 @@ The maintainer decided open question 2: `SparseVolume` stays. It is the one writ
 paletted sections with absent sections. `BoxVolume` is dense, and `Snapshot` is read-only. A bot
 world, a viewer and a test host need this store, so it is a library type. It moves to
 `volume_paletted`.
+
+The maintainer delegated the design decisions of `protocol_game`, `nbt` and `anvil` to the
+author of the second text. The author decided these points.
+
+1. Open question 3: the NBT form of a text component stays in `text`. The serde impl of a text
+   component is its JSON form and its NBT form at the same time, and the packets of layer 2
+   carry the NBT form. `network` is not the witness of `nbt`. The cut of `nbt` has four other
+   witnesses. Pull request #707 waits for step 9, because that step moves public items out of
+   `nbt`.
+2. Open question 4: no store of entity records or of point records is planned. The persistence
+   specification says that the server reads neither. A region file crate with such a store as
+   its witness is an invented witness. The witness is on the other side: three engine crates
+   build the chunk model without the region file, after the stored column leaves `region_disk`.
+3. Open question 7: no first cut that leaves a line of the allow file. One step closes
+   `protocol_game`.
+4. No crate re-exports an item of another crate. The umbrella `protocol_game` ends, and no crate
+   replaces it.
+5. The read flag of the tag type stays a thread-local value. The crate of the tag type owns it
+   and shows one guard type. The other choice is one crate for the tag tree and both
+   deserializers, and that cut runs between a read half and a write half.
+6. The three types `QuickCraft*` move to `container_click`. That crate owns the encoding of a
+   click, and no `src/` directory of another crate reads the types.
+7. The tests of `protocol_game` that call a shared helper stay in one test tree, in
+   `protocol_clientbound`. The item component tests are in that set. They follow `WireLookup`
+   when the RFD of `item` moves it.
+8. `region_file` is accepted with exactly 15 entries. Determination 9 of RFD 14 asks for the
+   three placements on the crate of today, with or without a cut. No second cut of the region
+   file has a witness. A sixteenth file reopens this RFD.
+9. Pull request #707 publishes `nbt_serde` together with `nbt`, because `text` depends on it.
 
 Each other point of section "Proposal" is proposed. Section "Open questions" lists the points
 that need a decision of the maintainer.
@@ -209,9 +337,9 @@ that need a decision of the maintainer.
 | `environment` | 17 | `environment_attribute`, `environment` (timelines and clocks) | 9, 8 |
 | `game_registries` | 24 | `game_registries`, `world_preset`, `item_registries`, `variant_file`, `registry_fixtures` | 10, 7, 5, 2, 3 |
 | `keys` | 21 | `keys`, by a change of the generator | 4 |
-| `protocol_game` | 29 | `protocol_game` (packets), `protocol_field` | 4, 24 to 26: not closed |
-| `nbt` | 21 | no cut with a witness; placement only | 20: not closed |
-| `anvil` | 26 | no cut with a witness; placement only | 25: not closed |
+| `protocol_game` | 29 | `protocol_field`, `protocol_clientbound`, `protocol_serverbound`; `protocol_game` ends | 11, 13, 4 |
+| `nbt` | 20 | `nbt` (the tag tree), `nbt_serde` | 11, 11 |
+| `anvil` | 25 | `anvil` (the chunk model and the stored column), `region_file` | 11, 15 |
 
 ### `volume`: three crates
 
@@ -313,83 +441,214 @@ The other choice is determination 1 of RFD 18: list the 15 registries as `Names:
 load then reads their names from the report file. RFD 18 says that a proxy needs the names
 without a data pack. Thus this RFD prefers the constant lists in the catalog.
 
-### `protocol_game`: one cut, not closed
+### `protocol_game`: three crates
+
+The first text made one crate for the packets and one crate for 25 field files. That design
+does not close the line. The second text cuts the packets by direction. A packet list is the
+only reason that a field file has for most of its readers, and no packet list names the other
+one.
 
 | Crate | Layer and directory | Files | Entries |
 |---|---|---|---|
-| `protocol_game` | 4, `crates/data/protocol` | `clientbound`, `serverbound`, `table`, `lib.rs` | 4 |
-| `protocol_field` | 4, `crates/data/protocol` | the other 25 files and `lib.rs` | 26 |
+| `protocol_field` | 4, `crates/data/protocol` | `entity`, `entity_data_index`, `wire_lookup`, `hand`, `lp_vec3`, `byte_angle`, `position_delta`, `player`, `command_suggestion`, `recipe_book_type`, `lib.rs` | 11 |
+| `protocol_clientbound` | 4, `crates/data/protocol` | `clientbound`, `table`, `chunk`, `section`, `light_codec`, `recipe`, `advancement`, `trade`, `chat`, `player_list`, `game_event`, `teleport_flags`, `lib.rs` | 13 |
+| `protocol_serverbound` | 4, `crates/data/protocol` | `serverbound`, `pos`, `table`, `lib.rs` | 4 |
 
-`protocol_game` depends on `protocol_field`. The witness is the own-user test: `chat_client` and
-`engine_physics` build the field types without the packet lists. The state is measured before
-the cut. The row of `crates/profiles.json` keeps the root crate `protocol_game`, and a second
-row with the same refused costs gets the root crate `protocol_field`.
+Each packet crate depends on `protocol_field`. No edge joins the two packet crates. The crate
+`protocol_game` ends. Each crate uses `std`, because the codec traits of `wire` write to
+`std::io::Write`.
 
-Placement moves `Difficulty` into `serverbound.rs` before the cut, if only that file names it.
-`protocol_field` still has about 25 entries. This RFD does not close it. The candidates for its
-parts are the chunk codecs (`chunk`, `section`, `light_codec`), the entity fields, and the item,
-recipe and trade fields. The author did not measure a witness for each pair. That work is
-step 8 of the migration, and it can end in step 6 of RFD 26.
+The rule of placement is the rule of the readers.
 
-### `nbt`: no cut with a witness
+- A field file that only one direction names lives in the crate of that direction.
+- A field file that both directions name lives in `protocol_field`: `hand`, `lp_vec3`, `player`.
+- A field file that a crate without a packet list reads lives in `protocol_field`: `entity` and
+  `command_suggestion`. `wire_lookup` follows `entity`, its one reader.
+- `RecipeBookType` leaves `recipe.rs` for `recipe_book_type.rs`, because `serverbound.rs` names
+  it and names no other item of `recipe.rs`.
+- Each half of `table.rs` goes to the crate of its direction.
+- The chunk codec (`chunk`, `section`, `light_codec`) stays with `clientbound`. Each of its
+  readers also reads the packets, so a crate for it has no witness.
 
-Placement moves `test.rs` to `tests/it` (determination 19 of RFD 14). The crate has 20 entries
-after it. No rule of placement moves a further file.
+Three files break the rule of the readers: `byte_angle`, `position_delta` and
+`entity_data_index`. Each production reader of them also names `clientbound`. They live in
+`protocol_field` by a second rule: the files of one concept stay in one crate, and that crate is
+the lowest one that a reader of the concept needs. `byte_angle` and `position_delta` are the
+motion encodings beside `lp_vec3`. `entity_data_index` holds the indexes of the metadata of
+`entity.rs`, and no crate below `protocol_field` holds them. With the rule of the readers alone,
+`protocol_clientbound` has 16 entries. Thus the second rule carries the count, and open question
+8 asks the maintainer for it.
 
-No cut passes.
+Placement, before the cut:
 
-- **The tag tree below the serde format.** The only crate that builds the tag tree without a
-  serde helper is `bedrock_protocol_game`, and no crate uses it. `network` and
-  `command_argument_vanilla` hold the serde helpers through `text`. The cut also puts a
-  thread-local flag on a crate boundary.
-- **The gzip functions.** `flate2` is a measured cost of `text`. But the part is one file of
-  four functions, and step 2 of RFD 26 rejects a part of that size.
-- **The wire functions.** `wire.rs` is one file. Each of its users also names other items of
-  `nbt`.
-- **A profile.** No row of the profile table refuses a dependency of `nbt`.
+| Item | Today | After | Reason |
+|---|---|---|---|
+| `BlockStateNumber` | `block.rs`, a re-export | each user names `core` | no foreign re-export |
+| the glob of `text` and the alias `Text` | `text.rs` | each user names `text` and `item` | no foreign re-export |
+| the glob of `item` | `item.rs` | each user names `item` | no foreign re-export |
+| `Direction`, `GlobalPos`, `SwingAnimationKind`, `ColumnPos` | `lib.rs` | each user names the owner crate | no foreign re-export |
+| five types | `entity.rs`, `section.rs` | each user names the owner crate | no foreign re-export |
+| `Difficulty` | `difficulty.rs` | `serverbound.rs` | determination 21 of RFD 14 |
+| `MinecartStep` | `minecart.rs` | `clientbound.rs` | determination 21 of RFD 14 |
+| `QuickCraftKind`, `QuickCraftStage`, `QuickCraftButton` | `item.rs` | `container_click` | determination 6 of the second text |
 
-The cause is that the crate holds three things: the tag tree with its binary form, the serde
-format, and the helpers of other formats (gzip, the packet form). The serde impl of the tag
-type joins the first two through hidden state.
+The files `block.rs`, `text.rs`, `item.rs`, `difficulty.rs` and `minecart.rs` end. The crate has
+24 entries after the placement.
 
-The direction of the new design, for the RFD of `nbt` (step 6 of RFD 26):
+| Pair | Witness | State |
+|---|---|---|
+| `protocol_field`, `protocol_clientbound` | `engine_mob`, `engine_physics` and `chat_client` build the fields without the packets | names measured before the cut; tree predicted |
+| `protocol_field`, `protocol_serverbound` | the same three crates | names measured before the cut; tree predicted |
+| `protocol_clientbound`, `protocol_serverbound` | `engine_column_streams`, `inventory_client`, `replication` and `engine_bus` build the clientbound packets without the serverbound packets | names measured before the cut; tree predicted |
 
-1. Replace the thread-local read flag with a value that the deserializer states. Then the tag
-   tree does not read the state of the serde format.
-2. Make the lower crate the tag tree, the three encodings, the binary reader and the budget.
-   Make the upper crate the serde format, the array helpers and the flag helpers.
-3. Move the NBT form of a text component out of `text` into a crate above `text`, or measure
-   that no proxy path needs it. Then `network` is a real witness: it builds the budget and the
-   tag tree without the serde format.
-4. Give the gzip functions to the crate that owns the compressed file form, when one exists.
+The check after the cut is the stand-alone tree of each witness. The tree of `chat_client` holds
+no packet crate, no `recipe` and no `container_click`. The tree of `engine_column_streams` holds
+no `protocol_serverbound` and no `container_click`.
 
-Point 3 decides the cut. Without it, the design has no witness and does not start.
+The row of `crates/profiles.json` with the root crate `protocol_game` becomes three rows, one
+for each new crate, with the same refused costs.
 
-### `anvil`: no cut with a witness
+The tests follow determination 7. The 19 files that call a helper cannot be cut by crate:
+`mcrs_minecraft_fixtures` cannot take a helper that names `protocol`, a fixtures crate above
+`protocol_field` makes a dev-dependency cycle for that crate, and a crate for four functions is
+a crate for one helper.
 
-Placement moves `fixture.rs` out of `src/` (determination 19 of RFD 14). The integration tests
-and the bench `decode_region` use it, so it goes to a fixtures module that both name. The
-feature `bench-helpers` ends. The crate has 25 entries after it.
+| Test files | Crate | Reason |
+|---|---|---|
+| `entity/lp_vec3.rs` | `protocol_field` | it reads one field type and no helper |
+| the serverbound half of `codec/packet_tables.rs` | `protocol_serverbound` | it reads one table and no helper |
+| each other file, with `common`, the harness, the fixture files and the bench `frame` | `protocol_clientbound` | the one crate whose test tree can read each item |
+
+`protocol_clientbound` gets a dev-dependency on `protocol_serverbound`. No cycle results, because
+no packet crate depends on the other. `protocol_field` and `protocol_serverbound` get no
+dev-dependency on another protocol crate. `world/column_pos_wire.rs` moves to the crate that
+holds the codec impl of `ColumnPos`.
+
+The estimate for `shallow-module`: the files of `protocol_field` hold 14 functions outside trait
+impls, and 8 are public. The files of `protocol_clientbound` hold 36, and 21 are public. The
+lint counts no codec impl. The author did not run the lint on the new crates.
+
+### `nbt`: two crates
+
+The cause of the count is that the crate holds two things: the tag tree with its binary form,
+and the serde format. The first text found no witness. `snbt` names two serde functions, but
+only in a test module, and a name script that reads that module as production code hides the
+witness. Four crates build the tag tree without the serde format.
+
+| Crate | Layer and directory | Files | Entries |
+|---|---|---|---|
+| `nbt` | 2, `crates/wire` | `nbt_tag`, `nbt`, `encoding`, `nbt_read_helper`, `write_adaptor`, `tag_id`, `error`, `budget`, `binary_read_guard`, `wire`, `lib.rs` | 11 |
+| `nbt_serde` | 2, `crates/wire` | `deserializer`, `serializer`, `depth_serializer`, `tag_deserializer`, `tag_serializer`, `nbt_array`, `nbt_flag`, `optional_flag`, `wire`, `nbt_compress`, `lib.rs` | 11 |
+
+`nbt_serde` depends on `nbt`. `nbt` keeps the serde impls of its own types, because only the
+crate of a type can hold them. Each crate uses `std`: the binary form reads `std::io::Read` and
+`Seek`.
+
+| Pair | Witness | State |
+|---|---|---|
+| `nbt`, `nbt_serde` | `snbt`, `nbt_path`, `lang` and `creative_report` build the tag tree without the serde format | names measured before the cut; tree predicted |
+
+`nbt_serde` also passes the own-dependency test: `nbt` loses `flate2`. After the cut, the
+stand-alone tree of `snbt` holds no `nbt_serde` and no `flate2`. In the trees of `snbt` and
+`creative_report` of today, the only path to `flate2` goes through `nbt`.
+
+The gzip functions go to `nbt_serde`. Two of the four functions call the serde format, and each
+of their seven readers builds the serde format today. The first text refused a crate for these
+functions. This text makes no such crate.
+
+`wire.rs` becomes two files. The codec impls of the two tag types and `split_wire` stay in
+`nbt`. `encode_wire`, `decode_wire`, `read_wire` and `WireDeserializer` go to `nbt_serde`.
+
+The boundary changes these items of `nbt`.
+
+| Item | Change | Reason |
+|---|---|---|
+| The four array names of `nbt_array.rs` | move to `nbt_tag.rs`; the three crate-private names become public | the serde impl of the tag type and the two deserializers name them |
+| `BinaryReadGuard` | becomes public; `reading_binary` stays private | the two deserializers of `nbt_serde` hold the guard |
+| `read_root_kind`, `read_entry_kind`, `read_string_length` of the reader | become public | the stream deserializer reads a tag kind and a length |
+| `read_list_header` of `nbt_tag.rs` | becomes public | the stream deserializer reads the header of a list |
+| `read_array_length` of the reader | becomes public and takes the element kind | `value_charge` then stays private |
+| The probe for a wrapped list element in `deserializer.rs` | moves to `nbt_tag.rs` as a function of the binary form, and is public | the saved point and the rewind of the budget then stay private |
+| `deserialize_root` | stays crate-private | only the codec impls of `nbt` call it |
+
+No other item becomes public. A need for one more public item stops step 8.
+
+The read flag stays, by determination 5 of the second text. The tag type reads a number from
+JSON with the narrow kind, and from NBT with the exact kind. Serde gives a buffered field no
+value of the deserializer, so the tag type cannot learn the format from its argument. The flag is
+a thread-local counter, and one named guard type sets it.
+
+The estimate for `shallow-module`: the files of `nbt` hold about 145 functions outside trait
+impls after step 8, and about 92 are public. The lint reports the crate when the code outside
+it calls 73 or more of them. The crate of today is not reported. The cut adds the calls of the
+stream deserializer (11 reader methods) and of the two serializers to the count. The author did
+not run the lint. Step 9 runs it, and a finding stops the step.
+
+The tests: `compound_keys.rs`, `equality.rs` and `merge.rs` stay in `nbt`. The other five files
+read the serde format and move to `nbt_serde`. `nbt` gets no dev-dependency on `nbt_serde`. The
+test module of `snbt` gets a dev-dependency on `nbt_serde`.
+
+The manifest of `entity_attribute` loses the line `nbt`, which no source file uses.
+
+### `anvil`: two crates, after a move in `region_disk`
 
 The two sets are two abstractions: a region file is a container of compressed records, and the
-chunk model is the meaning of one record. No cut passes today, because `region_disk` is the
-one user of both, and each other user is above `region_disk`. `region_disk` is not in the
-baseline, so step 5 of RFD 26 gives no witness. No profile refuses a cost of one set.
+chunk model is the meaning of one record. The first text found no witness, because each user of
+the chunk model is above `region_disk`. The cause is in `region_disk`. That crate holds the
+stored column, which is data of layer 4, beside the disk code. Three engine crates take
+`region_disk` only for the stored column, and they pay for the region file.
 
-The direction of the new design, for the RFD of `anvil` (step 6 of RFD 26):
+| Crate | Layer and directory | Files | Entries |
+|---|---|---|---|
+| `anvil` | 4, `crates/data/storage` | `chunk`, `palette`, `record`, `retrogen`, `structures`, `ticks`, `write`, `chunk_error`, `stored_column`, `column_ticks`, `lib.rs` | 11 |
+| `region_file` | 4, `crates/data/storage` | `region`, `record_write`, `record_payload`, `record_compression`, `record_method`, `method_recovery`, `region_layout`, `sector_record`, `placed_record`, `directory_entry`, `held_header`, `unforced`, `record_read`, `region_error`, `lib.rs` | 15 |
 
-1. `RegionFile` reads a record through a parser that the caller passes as `impl Fn`. The method
-   recovery stays in the region file and calls that parser. Then no edge joins the two sets.
-2. The region file becomes the crate `region_file` (15 files, 14 after placement of
-   `WrittenBatch`). Its dependencies are `flate2`, `lz4-java-wrc`, `mcrs_atomic_file` and
-   `mcrs_voxel`.
-3. `anvil` keeps the chunk model (8 files).
-4. The witness must be a production crate that builds one part alone. Two candidates exist.
-   A store of entity records or of point records reads region files and no chunk model. A rules
-   crate of world generation that makes `ChunkStructures` or `UpgradeData` builds the chunk
-   model and no region file.
+No edge joins the two crates. `region_disk` depends on both. Each crate uses `std`: `region_file`
+for the file system, and `anvil` for the reader of `nbt`.
 
-Neither candidate exists today. The author found no crate for either one.
+- **The stored column.** `stored_column.rs` and `column_ticks.rs` move from `region_disk` to
+  `anvil`. Each dependency of the two files is a crate of layer 4: `chunk`, `heightmap`,
+  `scheduled_tick`, `block_entity`, `block_key` and `nbt`. `anvil` gets three of them as new
+  dependencies, and `block_entity` brings `item` into its tree. Each user of `anvil` holds these
+  crates today.
+- **No third crate.** A crate of its own for the stored column has no witness: no crate builds
+  the chunk model without the stored column.
+- **The constructors.** Each of the four stored column types gets a constructor, because four
+  other crates build them with a struct literal.
+- **The parser.** `RegionFile` reads a record through a parser that the caller passes as
+  `impl Fn`. The method recovery stays in the region file and calls that parser. `ChunkRead`
+  becomes the generic result `RecordRead` of `region_file`: the parsed value and the method
+  recovery. The parser gets the bytes of one record after decompression. `region_disk` passes
+  the chunk parser. `read_nbt` stays as it is, and `region_file` has no dependency on `nbt`.
+- **The errors.** The error types leave `lib.rs`. `region_error.rs` holds the errors of the
+  container, with one variant for the error of the parser. `chunk_error.rs` holds the errors of
+  the chunk model.
+- **Placement.** `WrittenBatch`, `RegionRecord` and `SynchronousWrites` move into
+  `record_write.rs`, their one namer (determination 9 of RFD 14). The directory
+  `src/fixtures/vanilla` moves to `tests/fixtures/vanilla`, and `tools/fixtures.json` gets the
+  new path. The re-export of `ChunkStatus` ends in `anvil` and in `region_disk`. The re-exports
+  of `RecordCompression` and `SynchronousWrites` end in `region_disk`.
+
+`region_file` has exactly 15 entries, and the three placements carry that count. Determination
+8 of the second text accepts it.
+
+| Pair | Witness | State |
+|---|---|---|
+| `anvil`, `region_file` | `engine_columns`, `engine_block` and `engine_column_streams` build the chunk model and the stored column without the region file | predicted: each names only stored column types of `region_disk` today |
+
+`region_file` also has dependencies of its own: `lz4-java-wrc` and `mcrs_atomic_file`. After the
+cut, the stand-alone trees of the three witnesses hold no `region_disk`, no `region_file` and no
+`lz4-java-wrc`. `vanilla_worldgen` is no witness, because its tree holds `engine_cells`.
+
+The tests: each of the 13 test files and the bench `decode_region` stays in `anvil`. Each file
+that names a region item reads a real chunk through the fixture, so each reads both crates.
+`anvil` gets a dev-dependency on `region_file`. `region_file` gets no dev-dependency on `anvil`,
+so no cycle results. The fixture passes the chunk parser to the region file, as `region_disk`
+does.
+
+The estimate for `shallow-module`: the files of `region_file` hold 57 functions outside trait
+impls, and `region_disk` calls about 10 of them. The files of the chunk model hold 42, and 17
+are public.
 
 ### The profiles
 
@@ -399,7 +658,7 @@ decision of the maintainer.
 
 | Profile | It builds | It refuses |
 |---|---|---|
-| Save editor | `save`, `anvil`, `world_preset` | Bevy, `tokio`, `network`, `protocol_game`, the declaration list `game_registries` |
+| Save editor | `save`, `anvil`, `region_file`, `world_preset` | Bevy, `tokio`, `network`, each protocol packet crate, the declaration list `game_registries` |
 | Status ping | layers 1 to 3 | Bevy, each crate of layer 4 and higher |
 
 The row "Save editor" keeps the cut of `world_preset` true after it merges. The row "Status
@@ -410,11 +669,12 @@ ping" keeps a boundary of today true. Neither row changes a result of this RFD.
 | Directory | Today | After |
 |---|---|---|
 | `crates/data/world` | 15 | 12: five crates leave, `environment_attribute` and `world_preset` come |
-| `crates/data/storage` | new | 7: `chunk`, `volume`, `heightmap`, `anvil`, `save`, `volume_paletted`, `scheduled_tick` |
+| `crates/data/storage` | new | 8: `chunk`, `volume`, `heightmap`, `anvil`, `save`, `volume_paletted`, `scheduled_tick`, `region_file` |
 | `crates/data/registry` | 13 | 14: `registry_fixtures` |
 | `crates/data/item` | 13 | 14: `item_registries` |
 | `crates/data/variant` | 13 | 14: `variant_file` |
-| `crates/data/protocol` | 3 | 4: `protocol_field` |
+| `crates/data/protocol` | 2 | 4: `command_tree` and the three protocol crates; `protocol_game` leaves |
+| `crates/wire` | 13 | 14: `nbt_serde` |
 | `crates/data` | 10 | 11: `storage` |
 
 ## Migration
@@ -458,25 +718,105 @@ prints the stand-alone tree of each witness in the pull request.
    `inventory_server_sync`, so `inventory_server_sync` and `inventory_server_decode` are the
    witnesses of that pair. Remove the allow line. Conflict: step 4 (generator
    files `owners.rs`, `key_fixture.rs`, `catalog.rs`).
-8. **`protocol_game`.** Make `protocol_field`. Entries: 29 to 4 and about 25. Check: the
-   stand-alone trees of `chat_client` and `engine_physics` hold no
-   `mcrs_minecraft_protocol_game`. Add the profile row. Update the 39 manifests and the
-   `sources` entries of `docs-site` that name `table.rs` and `serverbound.rs`. The allow line moves to `protocol_field`. Then measure the pair witnesses
-   of the parts of `protocol_field` and write its cut, or its new design.
-9. **`anvil`, placement.** Move `fixture.rs` out of `src/` and end the feature `bench-helpers`.
-   Entries: 26 to 25. The allow line stays.
-10. **The RFD of `nbt`** and **the RFD of `anvil`**, by step 6 of RFD 26.
+Steps 1 to 7 and step 9 of the first text are done. Step 9 was the placement of `fixture.rs` of
+`anvil`. The steps of the second text follow. They replace steps 8 and 10 of the first text. The
+order is the count "Above" of the second measurement: `nbt`, then `protocol_game`, then `anvil`.
 
-Steps 1 and 9 can run beside another step, because each changes one crate and no manifest of a
-user. Steps 4 and 7 never run together.
+Each step also updates `docs/crates.md`, the lists of `xtask/src/checks.rs` that name a changed
+crate, and the `sources` of `docs-site` that name a moved file. Each step runs `deslop-please`
+on each new crate. A finding `shallow-module` or `module-cycle` stops the step, and the
+implementer reports it to the author of this RFD.
+
+8. **`nbt`, the boundary inside the crate.** One crate: `nbt`. No manifest of a user changes.
+   Apply the table of items of section "`nbt`: two crates": move the four array names to
+   `nbt_tag.rs`, move the probe for a wrapped list element to `nbt_tag.rs`, change
+   `read_array_length`, and make the listed items public. Split `wire.rs` into the binary half
+   and the serde half; the second file gets the name `wire_serde.rs` until step 9. Entries:
+   20 to 21. Check: no file of the tag tree names a file of the serde format; `budget.rs` shows
+   no new item. Conflict: #707 (the manifest of `nbt`), step 9.
+9. **`nbt`, the cut.** A hub step; it runs alone. Make `nbt_serde` in `crates/wire` from the ten
+   files of the serde format, and name `wire_serde.rs` there `wire.rs`. Move `flate2` to its
+   manifest. Move five test files. Add `nbt_serde` to each of about 30 manifests whose crate
+   names an item of the serde format, and remove `nbt` from a manifest whose crate then names no
+   tag item. Remove `nbt` from the manifest of `entity_attribute`. Entries: 21 to 11 and 11.
+   Check: the stand-alone trees of `snbt`, `nbt_path`, `lang` and `creative_report` hold no
+   `mcrs_minecraft_nbt_serde` and no `flate2`. Update three files of `docs-site`. Remove the
+   allow line. Conflict: #707; each later step, through the manifests of `protocol_game`, `anvil`
+   and `region_disk`.
+10. **`protocol_game`, the re-exports and the placement.** A hub step; it runs alone. Apply the
+    placement table of section "`protocol_game`: three crates". `container_click` takes the three
+    `QuickCraft*` types. About 30 user crates change their imports, and some manifests get
+    `text`, `item`, `core` or `mcrs_voxel`. Entries: 29 to 24. No crate is made. Check: a search
+    for `pub use mcrs_` in the `src/` of `protocol_game` gives no line. The allow line stays.
+    Conflict: step 11.
+11. **`protocol_game`, the cut.** A hub step; it runs alone. Make `protocol_field`,
+    `protocol_clientbound` and `protocol_serverbound` in `crates/data/protocol`. Move
+    `RecipeBookType` to its file, and split `table.rs`. Move the tests by the test table, and the
+    helpers with them. Remove `protocol_game`. Update the 39 manifests, the row of
+    `crates/profiles.json` and the four files of `docs-site`, of which one is `status.yml`.
+    Entries: 24 to 11, 13 and 4. Check the three pairs; print the stand-alone trees of
+    `chat_client`, `engine_mob` and `engine_column_streams`. Remove the allow line. Conflict:
+    step 10.
+12. **`anvil`, placement.** Crates: `anvil`, `region_disk` and the users of the three
+    re-exports (`engine_columns`, `engine_server`, `engine_cells`, `vanilla_worldgen`, the example
+    `worldgen_preview`, the tests of `server`). Move the three types into `record_write.rs`.
+    Move the error types to `region_error.rs` and `chunk_error.rs`, as two types. Move
+    `src/fixtures/vanilla` to `tests/fixtures/vanilla` and change the four paths of
+    `tools/fixtures.json`. End the three re-exports. Entries: 25 to 23. The allow line stays.
+    Conflict: steps 13 and 14.
+13. **The stored column.** Crates: `anvil`, `region_disk`, `engine_columns`, `engine_block`,
+    `engine_column_streams`, `engine_cells`, `vanilla_worldgen`. Move `stored_column.rs` and
+    `column_ticks.rs` to `anvil`. Add the constructors and replace each struct literal outside
+    `anvil`. Remove `region_disk` from the manifest of each crate that then names no item of it.
+    Entries of `anvil`: 23 to 25; of `region_disk`: 5 to 3. Check: the stand-alone trees of
+    `engine_columns`, `engine_block` and `engine_column_streams` hold no
+    `mcrs_minecraft_region_disk`. They still hold `lz4-java-wrc`, through `anvil`. Update four
+    files of `docs-site`. Conflict: steps 12 and 14.
+14. **`anvil`, the cut.** Crates: `anvil`, `region_file` (new, in `crates/data/storage`),
+    `region_disk`, `engine_server`, the example `worldgen_preview`. Change `RegionFile` to take
+    the parser, and make `RecordRead`. Move the 14 files of the region file. Change the fixture
+    of the tests to pass the chunk parser; no test file moves. Entries: 25 to 11 and 15. Check: the
+    stand-alone trees of the three witnesses hold no `mcrs_minecraft_region_file` and no
+    `lz4-java-wrc`; the tree of `region_file` holds no `mcrs_minecraft_anvil` and no
+    `mcrs_minecraft_nbt`. Update two files of
+    `docs-site`. Remove the allow line. Conflict: steps 12 and 13.
+
+Steps 8 to 14 run in sequence. Step 12 changes no file of step 8, so the two can run at the same
+time. No other two steps run together.
 
 ## Options not chosen
 
 - **A crate for the gzip functions of `nbt`.** One file of four functions. Step 2 of RFD 26
-  rejects it.
+  rejects it. The functions go to `nbt_serde` with the format that two of them call.
 - **The tag tree of `nbt` with `bedrock_protocol_game` as the witness.** A library that no crate
   uses spares no build.
-- **A cut of `anvil` without a witness.** It lowers the count and changes no build of a user.
+- **"No cut of `nbt` has a witness."** The first text said this. `snbt` names the serde format
+  only in a test module. The second text reverses the result.
+- **A name that the deserializer answers, in place of the read flag of `nbt`.** The first text
+  proposed it. Serde reads a value of an `untagged` enum from its own buffer, and the name does
+  not reach that read. A long of NBT then can become an int.
+- **The stream deserializer of `nbt` in the lower crate.** It keeps the reader methods private.
+  But `serializer.rs` writes through the tag serializer, and the two deserializers share the
+  array access. The cut then runs between a read half and a write half, which is no boundary.
+- **The NBT form of a text component above `text`.** It needs a second model of a text
+  component, and `protocol` reads the NBT form in layer 2.
+- **A crate `region_file` with a store of entity records as the witness.** No such store is
+  planned. It is an invented witness.
+- **A crate `stored_column`.** No crate builds the chunk model without the stored column, so the
+  pair has no witness.
+- **`protocol_game` as packets above one crate of 25 field files.** The first text chose it. It
+  leaves a crate above the limit.
+- **A crate for the chunk codec of `protocol_game`.** Each reader of the codec reads the
+  clientbound packets.
+- **An umbrella `protocol_game` that re-exports the three crates.** A crate does not re-export
+  an item of another crate, and a user of the umbrella pays for both directions.
+- **A fixtures crate for the four functions of `tests/it/common`.** It is a crate for one
+  helper.
+- **The harness of the item tests in `registry_fixtures`.** The harness names `WireLookup`, so
+  `registry_fixtures` then depends on `protocol_field`, and 29 crates get that crate in their
+  test trees.
+- **The region tests of `anvil` in `region_file` with a parser of their own.** Each of them
+  reads a real chunk today. A new parser changes what the tests prove.
 - **The world clocks as a third crate of `environment`.** No crate builds a clock without the
   attributes today.
 - **The three submodule directories of `game_registries`.** They lower the count of files and
@@ -492,23 +832,35 @@ user. Steps 4 and 7 never run together.
    name lists in the catalog. A proxy reads the names without a data pack, and a load reads no
    report file for them.
 2. `volume`: does `SparseVolume` stay? Decided: it stays (section "Determination").
-3. `nbt`: does the NBT form of a text component leave `text`? This decides whether `nbt` has a
-   cut. Does #707 wait for the RFD of `nbt`?
-4. `anvil`: is a store of entity records or of point records planned? It is the witness of the
-   region file.
+3. `nbt`: does the NBT form of a text component leave `text`? Does #707 wait? Decided by the
+   author, determination 1 of the second text: it stays, and #707 waits for step 9.
+4. `anvil`: is a store of entity records or of point records planned? Decided by the author,
+   determination 2 of the second text: no. The witness is on the side of the chunk model.
 5. The profile rows "Save editor" and "Status ping": accepted or refused?
 6. `environment`: `world_clock_plugin.rs` adds a system below layer 5. Which engine crate takes
    it? Decided: `engine_registries`. This crate adds the plugin today. `WorldClockSystems` moves
    with the plugin. A user imports them from `engine_registries`, and `environment` keeps no
    re-export.
 7. `protocol_field` stays above the limit after step 8. Is a first cut that does not close the
-   line accepted, or does the whole crate wait for its own RFD?
+   line accepted? Decided by the author, determination 3 of the second text: no. Steps 10 and 11
+   close the crate.
+8. `protocol_field`: do `byte_angle`, `position_delta` and `entity_data_index` live with their
+   concept in `protocol_field` (proposed), or with their readers in `protocol_clientbound`? The
+   second choice gives that crate 16 entries, and then the chunk codec needs a design of its
+   own. No crate below `protocol_field` holds the indexes of `entity_data_index`.
+
+Open questions 5 and 8 wait for the maintainer. Question 8 blocks step 11 only.
 
 ## What would reopen this
 
 - A stand-alone tree after a step holds a crate that the pair table says it does not hold.
 - A glob import that the script did not read gives a witness a use of the other part.
 - A new user of `SparseVolume`, of a clock type alone, or of a region file alone.
+- A finding `shallow-module` on `nbt` after step 9. The estimate of this RFD is not a
+  measurement.
+- A crate that takes `region_disk` for a disk item and that `engine_columns`, `engine_block` or
+  `engine_column_streams` depends on. Then the pair of `anvil` and `region_file` has no witness.
+- A serverbound packet that names an item of a clientbound file.
 - A change of the profile table of RFD 26.
 
 ## Objections
@@ -536,3 +888,11 @@ exists.
 
 2026-12-09: the maintainer decided open question 6. The world clock plugin moves to
 `engine_registries`. Step 5 is done.
+
+2026-12-10: second text, for `protocol_game`, `nbt` and `anvil`. The author measured the facts at
+commit `3c895b1f8`. The maintainer delegated the design decisions, and the author answered open
+questions 3, 4 and 7. Steps 8 to 14 replace steps 8 and 10 of the first text. The first text said
+that `nbt` and `anvil` have no cut with a witness. The second text reverses both results:
+`snbt`, `nbt_path`, `lang` and `creative_report` are the witnesses of `nbt`, and three engine
+crates are the witnesses of `anvil` after the stored column leaves `region_disk`. Open question
+8 is new, and determinations 5 to 9 of the second text record the other decisions.
