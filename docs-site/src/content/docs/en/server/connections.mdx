@@ -9,9 +9,9 @@ stability: changing
 tracking: [82, 296, 912, 916]
 sources:
   - src/main.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/server_network_plugin.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/login.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/loopback_ops.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/server_network_plugin.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/login.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/loopback_ops.rs
   - crates/app/mcrs_minecraft_server_settings/src/server_settings.rs
   - crates/network/mcrs_minecraft_network/src/forwarding_secret.rs
   - crates/network/mcrs_minecraft_network/src/proxy_header.rs
@@ -22,7 +22,7 @@ sources:
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/proxy_forwarding.rs
   - crates/vanilla/server/mcrs_minecraft_server/tests/it/connection/login_profile.rs
   - crates/network/mcrs_minecraft_network/tests/it/proxy_protocol.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/tests/it/connection_limits.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/tests/it/connection_limits.rs
   - docs/spec/proxy-forwarding.md
   - docs/spec/proxy-protocol.md
   - docs/spec/connection-limits.md
@@ -83,7 +83,7 @@ Nobody has run this feature against a real HAProxy or nginx yet. The tests write
 
 The `join_limits` field of `ServerNetworkPlugin` holds a `JoinLimits` with three limits. The server binary has no variable for them, and `src/main.rs` keeps the defaults.
 
-<Example file="crates/engine/core/mcrs_minecraft_engine_server/src/login.rs" from="impl Default for JoinLimits" title="The default limits" />
+<Example file="crates/engine/host/mcrs_minecraft_engine_server/src/login.rs" from="impl Default for JoinLimits" title="The default limits" />
 
 | Field | Default | What it limits |
 |---|---|---|

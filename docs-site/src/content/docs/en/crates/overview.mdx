@@ -71,7 +71,7 @@ sources:
   - crates/rules/command/mcrs_minecraft_command_argument/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_argument_vanilla/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_coordinate/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_command_engine/Cargo.toml
+  - crates/engine/command/mcrs_minecraft_command_engine/Cargo.toml
   - crates/rules/command/mcrs_minecraft_command_registry/Cargo.toml
   - crates/data/protocol/mcrs_minecraft_command_tree/Cargo.toml
   - crates/vanilla/command/mcrs_minecraft_vanilla_command/Cargo.toml
@@ -96,7 +96,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_engine_physics/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_player_vitals/Cargo.toml
   - crates/engine/core/mcrs_minecraft_engine_registries/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_engine_server/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_server/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_world/Cargo.toml
   - crates/data/entity/mcrs_minecraft_entity/Cargo.toml
   - crates/render/entity/mcrs_minecraft_entity_animation/Cargo.toml
@@ -241,8 +241,8 @@ sources:
   - crates/rules/inventory/mcrs_minecraft_container_gesture/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_block/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_columns/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_engine_edge/Cargo.toml
-  - crates/engine/core/mcrs_minecraft_engine_host/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_edge/Cargo.toml
+  - crates/engine/host/mcrs_minecraft_engine_host/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_player/Cargo.toml
   - crates/engine/core/mcrs_minecraft_engine_shared/Cargo.toml
   - crates/render/gui/mcrs_minecraft_font/Cargo.toml
@@ -262,7 +262,7 @@ sources:
   - docs/rfd/0007-engine-crate-map.md
   - examples/worldgen_preview/README.md
   - crates/data/item/mcrs_minecraft_item/src/lib.rs
-  - crates/engine/core/mcrs_minecraft_engine_server/src/lib.rs
+  - crates/engine/host/mcrs_minecraft_engine_server/src/lib.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/lib.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/flatten.rs
   - crates/wire/mcrs_minecraft_text_flatten/src/plain_text.rs

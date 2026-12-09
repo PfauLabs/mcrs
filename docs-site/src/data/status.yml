@@ -69,7 +69,7 @@
     ru: "Нет online mode и шифрования: игрок, который подключается к серверу напрямую, входит под любым ником. Старый форвардинг BungeeCord не поддерживается. Bedrock в коде не поддерживается."
   state: partial
   issues: [82, 296, 663]
-  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/login_handshake_e2e.rs; crates/engine/core/mcrs_minecraft_engine_server/Cargo.toml"
+  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/login_handshake_e2e.rs; crates/engine/host/mcrs_minecraft_engine_server/Cargo.toml"
   verified: 2026-11-30
 
 - id: persistence
@@ -114,7 +114,7 @@
     ru: "Диалект команд Bedrock не реализован. У команды swing есть спецификация и поддержка в движке, но она не зарегистрирована. У заморозки тиков и чтения данных остались недоработки."
   state: partial
   issues: [285, 667, 1072, 1101]
-  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/attribute_command.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/op_level.rs; crates/engine/core/mcrs_minecraft_command_engine/src/command_tree.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/plugin.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/list.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/tick.rs"
+  evidence: "crates/vanilla/server/mcrs_minecraft_server/tests/it/commands.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/attribute_command.rs; crates/vanilla/server/mcrs_minecraft_server/tests/it/op_level.rs; crates/engine/command/mcrs_minecraft_command_engine/src/command_tree.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/plugin.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/data.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/list.rs; crates/vanilla/command/mcrs_minecraft_vanilla_command/src/world/tick.rs"
   verified: 2026-11-30
 
 - id: entities
