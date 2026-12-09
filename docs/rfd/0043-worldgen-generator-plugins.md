@@ -510,8 +510,12 @@ are merged. Step 5 holds the cut of job 3.
    that names a terrain item stops the step.
 8. **The placers and the families.** No job. RFD 47 answers question 2: the first user
    outside world generation names each placer and no family, so no cut exists.
+9. **The structures and the features of a flat dimension.** Crates: `worldgen_flat`,
+   `vanilla_worldgen_flat`. Implement FLAT-STR and FLAT-FEA of `docs/spec/flat-generator.md`:
+   the fields `structure_overrides`, `features` and `lakes`. The flat generator takes the seams
+   of the structure program and the feature program. Thus this step starts after step 7.
 
-The order is 1, 2, 3, 4, 5, 6, 7. Steps 1 and 2 have no shared file with each other, and step 2
+The order is 1, 2, 3, 4, 5, 6, 7, 9. Steps 1 and 2 have no shared file with each other, and step 2
 can run before step A4.
 
 The checks of each step: `cargo nextest run -p <crate>` for each crate that the step touches;
@@ -565,6 +569,10 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
 7. **Do steps 5 to 7 merge into `main` together?** Before step 7, the pair of
    `worldgen_seed_map` and `worldgen_terrain` has no witness. Open question 8 of RFD 38 gives
    the other choice.
+8. **A flat dimension when the biome registry holds no `minecraft:plains`.** This is a question
+   to the author of `docs/spec/flat-generator.md`. FLAT-SET-003 gives `minecraft:plains` when
+   the field `biome` is absent or unknown. It does not say what occurs when the registry holds
+   no `minecraft:plains`. Step 4 returns the error `NoFallbackBiome`, and the server stops.
 
 ## What would reopen this
 
@@ -650,3 +658,14 @@ FLAT-SET-004 and FLAT-COL-001 to FLAT-COL-002. It does not read `features`, `lak
 `structure_overrides`, so FLAT-STR and FLAT-FEA wait for the seams of the structure program and
 the feature program. A flat setting that fails to decode stops the server when the plans are
 built, not when the registries load.
+
+2026-12-10, second note from step 4: `ColumnBlocks` stays in `worldgen_generator`. The move to
+`chunk` made `chunk` a shallow module by the lint, and the flat generator does not need the
+buffer. `worldgen_flat` builds each section from a `BlockPalette` with `fill_box`, the entry
+point that `chunk` already has. Thus `chunk` keeps 11 entries, and the generator goes from 40
+to 38, not 37. The rows on `column_blocks` in the sections "The crate map" and "The witness of
+each boundary" and the option on `worldgen_column` do not apply any more. The readers of
+`ColumnBlocks` are the terrain files and `stages.rs`, so step 5 places `column_blocks.rs` with
+the terrain or the staging. The step deletes the test that a layer list with an unknown block
+gives the default layers: FLAT-SET-002 makes that list an error, and FLAT-SET-004 gives the
+default layers only to the world preset. FLAT-STR and FLAT-FEA are step 9. Question 8 is new.
