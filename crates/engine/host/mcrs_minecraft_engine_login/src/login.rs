@@ -537,7 +537,11 @@ fn finish_awaiting_logins(
 
 pub(crate) fn handle_login_acknowledged(
     event: On<Received<ServerboundLoginAcknowledged>>,
-    mut query: Query<(&mut ServerSideConnection, &ConnectionState, Option<&LoginState>)>,
+    mut query: Query<(
+        &mut ServerSideConnection,
+        &ConnectionState,
+        Option<&LoginState>,
+    )>,
     mut commands: Commands,
 ) {
     let Ok((mut con, &state, login)) = query.get_mut(event.entity) else {
@@ -548,7 +552,9 @@ pub(crate) fn handle_login_acknowledged(
     }
     if login != Some(&LoginState::Accepted) {
         disconnect(&mut con, state, premature_acknowledgement_reason());
-        commands.entity(event.entity).remove::<ServerSideConnection>();
+        commands
+            .entity(event.entity)
+            .remove::<ServerSideConnection>();
         return;
     }
     con.raw.login_acknowledged();
@@ -561,7 +567,9 @@ pub(crate) fn handle_login_acknowledged(
 fn premature_acknowledgement_reason() -> Text {
     Text::translate(
         "disconnect.genericReason",
-        [Text::text("Internal Exception: unexpected login_acknowledged")],
+        [Text::text(
+            "Internal Exception: unexpected login_acknowledged",
+        )],
     )
 }
 

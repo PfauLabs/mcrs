@@ -6,8 +6,9 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_protocol::{Decode, Encode, VarInt};
 use mcrs_minecraft_protocol_clientbound::PositionFlag;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
-    ClientboundEntityPositionSync, ClientboundMoveEntityPos, ClientboundMoveEntityRot,
-    ClientboundAddEntityMotion, ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath, VecDelta,
+    ClientboundAddEntityMotion, ClientboundEntityPositionSync, ClientboundMoveEntityPos,
+    ClientboundMoveEntityRot, ClientboundSetEntityMotion, ClientboundTeleportEntity, PositionPath,
+    VecDelta,
 };
 use mcrs_minecraft_protocol_field::{ByteAngle, LpVec3};
 

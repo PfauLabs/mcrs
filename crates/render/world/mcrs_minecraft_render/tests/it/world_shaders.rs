@@ -120,7 +120,11 @@ const PIPELINES: [(&str, &[&str], &[RenderPath]); 20] = [
     ("lighting_pass", &["IMPROVED"], BOTH),
     ("lighting_pass", &["IMPROVED", "IMPROVED_FOG"], BOTH),
     ("lighting_pass", &["LIGHT_TINT"], BOTH),
-    ("lighting_pass", &["IMPROVED", "IMPROVED_FOG", "LIGHT_TINT"], FULL),
+    (
+        "lighting_pass",
+        &["IMPROVED", "IMPROVED_FOG", "LIGHT_TINT"],
+        FULL,
+    ),
     ("gbuffer_views", &["SHOW_GRID"], BOTH),
     ("show", &[], BOTH),
     ("show", &["PYRAMID"], BOTH),
