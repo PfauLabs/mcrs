@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_creative_content::SearchQuery;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::{SlotRef, Slots, Stacks};

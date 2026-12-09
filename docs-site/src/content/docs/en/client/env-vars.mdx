@@ -25,7 +25,7 @@ sources:
   - crates/app/mcrs_minecraft_client/src/dev_light_guard.rs
   - crates/app/mcrs_minecraft_client/src/dev_chunk_guard.rs
   - crates/app/mcrs_minecraft_client/Cargo.toml
-  - crates/engine/client/mcrs_minecraft_client_world/src/registries.rs
+  - crates/engine/client/mcrs_minecraft_client_session/src/registries.rs
   - pr:1057
   - crates/app/mcrs_minecraft_client/src/dev_join_menu.rs
   - crates/app/mcrs_minecraft_client/src/dev_play_world.rs
@@ -109,7 +109,7 @@ The client reads these in `crates/app/mcrs_minecraft_client/src/config.rs`, `dev
 
 ## Library configuration
 
-An application that hosts the client configures plugins through their public fields. `ClientRegistriesPlugin` from `mcrs_minecraft_client_world::registries` has `defer_definitions`, which defaults to `false` and loads block definitions synchronously. The native entry point sets it to `true` so its window can open while definitions load on a background task; the browser keeps the synchronous default. Packet delivery and terrain streaming wait for the definitions. This is a plugin field, with no environment variable or options-file key.[^1057]
+An application that hosts the client configures plugins through their public fields. `ClientRegistriesPlugin` from `mcrs_minecraft_client_session` has `defer_definitions`, which defaults to `false` and loads block definitions synchronously. The native entry point sets it to `true` so its window can open while definitions load on a background task; the browser keeps the synchronous default. Packet delivery and terrain streaming wait for the definitions. This is a plugin field, with no environment variable or options-file key.[^1057]
 
 ## Next
 

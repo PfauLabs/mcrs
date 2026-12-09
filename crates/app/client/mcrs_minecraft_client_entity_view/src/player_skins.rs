@@ -2,8 +2,7 @@ use std::collections::HashMap;
 
 use crate::local_player_body::LocalPlayerBody;
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::registries::SessionSet;
-use mcrs_minecraft_client_world::session::session_boundary;
+use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_engine_entity_visual::HostEntity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{PlayerModel, PlayerSkin};

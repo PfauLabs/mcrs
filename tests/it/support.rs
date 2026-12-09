@@ -6,15 +6,13 @@ use bevy_ecs::message::MessageWriter;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Columns;
+use mcrs_minecraft_client_session::{
+    ChunkCacheCenter, ChunkCacheRadius, ClientRegistriesPlugin, CurrentDimension, GAME_CLIENTBOUND,
+    JoinedGame, PendingTeleports, PlayerViewPlugin,
+};
 use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
-use mcrs_minecraft_client_world::joined_game::{CurrentDimension, JoinedGame};
-use mcrs_minecraft_client_world::player_view::{
-    ChunkCacheCenter, ChunkCacheRadius, PendingTeleports, PlayerViewPlugin,
-};
-use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ClientNetworkPlugin, JoinRequest};
@@ -81,14 +79,12 @@ fn add_client_registries(client: &mut App) {
         .add_plugins(TaskPoolPlugin::default())
         .register_asset_source(
             AssetSourceId::Default,
-            mcrs_minecraft_client_world::asset_source::asset_source(
-                &mcrs_minecraft_assets::packs::PackRoots {
-                    assets: assets.clone(),
-                    vanilla: mcrs_minecraft_client_jar::vanilla_dir()
-                        .expect("the vanilla data pack is installed")
-                        .to_owned(),
-                },
-            ),
+            mcrs_minecraft_client_session::asset_source(&mcrs_minecraft_assets::packs::PackRoots {
+                assets: assets.clone(),
+                vanilla: mcrs_minecraft_client_jar::vanilla_dir()
+                    .expect("the vanilla data pack is installed")
+                    .to_owned(),
+            }),
         )
         .add_plugins(AssetPlugin {
             file_path: assets,

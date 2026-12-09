@@ -4,7 +4,7 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_camera::FovOptions;
 use mcrs_minecraft_client_gui::menu_options_systems::MenuOptionsSystems;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
-use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
+use mcrs_minecraft_client_session::RequestedViewDistance;
 use mcrs_minecraft_gui_scene::GuiConfig;
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render::ImprovedTransparency;
@@ -134,7 +134,7 @@ mod tests {
     use bevy::winit::{UpdateMode, WinitSettings};
 
     use mcrs_minecraft_client_camera::{CameraPlugin, PlayerCamera};
-    use mcrs_minecraft_client_world::player_view::ChunkCacheRadius;
+    use mcrs_minecraft_client_session::ChunkCacheRadius;
     use mcrs_minecraft_render::RenderDistance;
 
     use super::*;

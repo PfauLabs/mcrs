@@ -7,9 +7,14 @@ use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_registries::CurrentRegistries;
 
 #[derive(Resource, Debug)]
-pub struct ClientPhysicsTables(pub(crate) Tables);
+pub struct ClientPhysicsTables(Tables);
 
 impl ClientPhysicsTables {
+    #[must_use]
+    pub fn new(tables: Tables) -> Self {
+        Self(tables)
+    }
+
     #[must_use]
     pub fn tables(&self) -> &Tables {
         &self.0

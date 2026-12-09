@@ -3,7 +3,7 @@ use bevy_app::Plugin;
 use bevy_app::Update;
 use bevy_ecs::prelude::*;
 use bevy_log::warn;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickInput;
 use mcrs_minecraft_container_click::Clicked;

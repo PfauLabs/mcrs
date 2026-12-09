@@ -40,13 +40,12 @@ use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
 #[cfg(feature = "scene")]
 use mcrs_minecraft_client_scene_capture::SceneCapturePlugin;
+use mcrs_minecraft_client_session::{ClientRegistriesPlugin, Player, asset_source};
 use mcrs_minecraft_client_sky::SkyPlugin;
-use mcrs_minecraft_client_world::asset_source::asset_source;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
-use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
+use mcrs_minecraft_client_world::local_player;
 #[cfg(feature = "singleplayer")]
 use mcrs_minecraft_client_world::world_list::{WorldList, WorldStoreError};
-use mcrs_minecraft_client_world::{local_player, player};
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
@@ -235,10 +234,8 @@ pub fn run() -> AppExit {
     .init_resource::<mcrs_minecraft_gui_atlas::StitchRequests>()
     .add_systems(
         First,
-        mcrs_minecraft_client::show_world.run_if(
-            any_match_filter::<Added<player::Player>>
-                .or_else(any_component_removed::<player::Player>),
-        ),
+        mcrs_minecraft_client::show_world
+            .run_if(any_match_filter::<Added<Player>>.or_else(any_component_removed::<Player>)),
     )
     .add_systems(
         Update,
@@ -593,7 +590,7 @@ fn log_registry_counts(registries: Res<CurrentRegistries>) {
 }
 
 fn log_spawned_transforms(
-    player: Single<(&Transform, &PhysicsTransform), With<player::Player>>,
+    player: Single<(&Transform, &PhysicsTransform), With<Player>>,
     camera: Single<&GlobalTransform, With<mcrs_minecraft_client_camera::PlayerCamera>>,
 ) {
     let (transform, physics) = player.into_inner();

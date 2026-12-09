@@ -1,8 +1,8 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_widget::EditBoxFrame;
-use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_container_gesture::DragPreview;
 use mcrs_minecraft_engine_inventory_menu::{MenuParts, Menus};
 use mcrs_minecraft_engine_item::Slots;

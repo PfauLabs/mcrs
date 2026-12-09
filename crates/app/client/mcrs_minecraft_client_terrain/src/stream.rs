@@ -18,10 +18,7 @@ use crate::loader::Loader;
 use crate::section_drawn::SectionDrawn;
 use crate::stream_focus::StreamFocus;
 use crate::tint::{self, BiomeTints};
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_client_world::registries::SessionSet;
-use mcrs_minecraft_client_world::session::session_boundary;
+use mcrs_minecraft_client_session::{CurrentDimension, Player, SessionSet, session_boundary};
 use mcrs_minecraft_dimension::CardinalLight;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -378,7 +375,7 @@ fn admit_meshing(
 mod tests {
     use super::*;
     use mcrs_minecraft_biome_file::BiomeFile;
-    use mcrs_minecraft_client_world::registries::LastConfiguration;
+    use mcrs_minecraft_client_session::LastConfiguration;
     use mcrs_minecraft_registry_fixtures::{sent_by, test_registries};
     use mcrs_minecraft_registry_receive::Received;
     use mcrs_minecraft_resource_set::resource_set::ResourceSet;
@@ -389,9 +386,8 @@ mod tests {
             vanilla_known: false,
         };
         edit(&mut configuration.received);
-        let (registries, _) =
-            mcrs_minecraft_client_world::registries::load_registries(&configuration, None)
-                .unwrap_or_else(|error| panic!("{error}"));
+        let (registries, _) = mcrs_minecraft_client_session::load_registries(&configuration, None)
+            .unwrap_or_else(|error| panic!("{error}"));
         CurrentRegistries::new(registries)
     }
 

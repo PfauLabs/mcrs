@@ -614,3 +614,11 @@ author of RFD 49 measured the candidate of section "`client_entity`: no cut". Th
 the model of the motion down lowers no count. The half that moves the drawing inputs has a
 witness, `client_headless`, when the three writes of `entity_visual_frame` leave together. Step 9
 of this RFD does not change. RFD 49 runs its two steps after it.
+
+2026-12-10: two rulings for step 4. First, a struct that another crate builds gets a constructor
+in its own crate. `ClientPhysicsTables::new` is public, and its field stays private. Its user is
+a program that installs its own block set without `ClientRegistriesPlugin`. Second, step 4 adds
+`tools/fixtures/mcrs_minecraft_client_fixtures`. It holds `Server`, the scripted server of the
+client tests, with `assert_next_information`. The test of `player_view` moves to `tests/it` of
+`client_session`. `Joined` and `joined` stay in `test_session.rs`. The crate is a
+dev-dependency only.

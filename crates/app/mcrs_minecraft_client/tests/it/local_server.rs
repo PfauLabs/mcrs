@@ -4,10 +4,10 @@ use bevy::ecs::message::Messages;
 use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
 use mcrs_minecraft_client::test_support::{joined, open, update_until};
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::local_server::{
     LocalServer, LocalServerError, LocalServerStopped,
 };
-use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_engine_item::Selected;
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_item::inventory::slots;

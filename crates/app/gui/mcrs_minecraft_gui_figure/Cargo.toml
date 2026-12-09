@@ -12,6 +12,7 @@ doctest = false
 workspace = true
 
 [dependencies]
+mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_view.workspace = true

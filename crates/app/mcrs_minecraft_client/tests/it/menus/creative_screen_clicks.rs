@@ -10,7 +10,7 @@ use mcrs_minecraft_client_gui::creative_screen_state::CreativeScreenState;
 use mcrs_minecraft_client_gui::creative_tab_content::CreativeTabContent;
 use mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_font::ClientLanguage;

@@ -6,7 +6,7 @@ use bevy::render::render_resource::{
 };
 use bevy::render::{Extract, ExtractSchedule, RenderApp};
 use bevy::transform::TransformSystems;
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
+use mcrs_minecraft_client_session::{CurrentDimension, SessionSet, session_boundary};
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource_id::Id;
 
@@ -20,8 +20,6 @@ use mcrs_minecraft_environment_attribute::MoonPhase;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
 
 use mcrs_minecraft_client_camera::PlayerCamera;
-use mcrs_minecraft_client_world::registries::SessionSet;
-use mcrs_minecraft_client_world::session::session_boundary;
 use mcrs_minecraft_fog::FogInputs;
 use mcrs_minecraft_render::sky::{ExtractedSky, SkyDrawsOnly, SkyEffects, SkyRenderPlugin};
 use mcrs_minecraft_render::{RenderDistance, SkyUniform, WorldFog};

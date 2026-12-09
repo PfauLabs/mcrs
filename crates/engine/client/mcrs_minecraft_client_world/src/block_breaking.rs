@@ -32,9 +32,9 @@ use crate::gui_tick::GuiTick;
 use crate::hotbar_sync::SendSelectedSlot;
 use crate::local_motion::LocalMotion;
 use crate::local_player::LocalPlayerTick;
-use crate::player::Player;
 use crate::scripted_input::ScriptedInput;
 use mcrs_minecraft_client_column::AIR;
+use mcrs_minecraft_client_session::Player;
 
 const BREAK_DELAY: u8 = 5;
 const MISS_COOLDOWN: u32 = 10;

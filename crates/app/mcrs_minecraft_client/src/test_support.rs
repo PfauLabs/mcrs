@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use bevy::platform::cell::SyncCell;
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::joined_game::JoinedGame;
+use mcrs_minecraft_client_session::JoinedGame;
 use mcrs_minecraft_client_world::local_server::LocalWorldOrigin;
 use mcrs_minecraft_client_world::local_server::OpenLocalWorld;
 use mcrs_minecraft_engine_item::ItemCommandsExt;

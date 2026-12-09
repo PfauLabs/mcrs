@@ -538,9 +538,9 @@ fn mouse(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_client_session::JoinedGame;
     use mcrs_minecraft_client_widget::Step;
     use mcrs_minecraft_client_world::chat::{CommandTree, OnlinePlayers};
-    use mcrs_minecraft_client_world::joined_game::JoinedGame;
     use mcrs_minecraft_client_world::screen::ScreenMessage;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_text::IntoText;

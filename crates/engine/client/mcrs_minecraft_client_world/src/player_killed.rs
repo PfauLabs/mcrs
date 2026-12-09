@@ -6,10 +6,9 @@ use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundPlayerCombatKil
 use mcrs_minecraft_registries::Named;
 
 use crate::chat_packets;
-use crate::joined_game::JoinedGame;
-use crate::player::Player;
 use crate::request_respawn::RequestRespawn;
 use crate::respawn_screen::RespawnScreen;
+use mcrs_minecraft_client_session::{JoinedGame, Player};
 
 #[derive(Message, Clone, Debug)]
 pub struct PlayerKilled {
@@ -91,7 +90,7 @@ mod tests {
         );
         app.update();
         let request = loop {
-            let frame = server.next_frame();
+            let frame = server.next_frame().unwrap();
             if frame.id == ServerboundClientCommand::ID {
                 break ServerboundClientCommand::decode(&mut &frame.body[..]).unwrap();
             }

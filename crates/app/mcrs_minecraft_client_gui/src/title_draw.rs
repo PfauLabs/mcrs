@@ -133,7 +133,7 @@ mod tests {
         use mcrs_minecraft_gui_screen::ScreenStack;
 
         use super::super::*;
-        use mcrs_minecraft_client_world::player::Player;
+        use mcrs_minecraft_client_session::Player;
 
         use crate::menu_test_app::{Stacked, advance, game_app, stacked};
 

@@ -4,7 +4,7 @@ use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::dev_knobs::Guard;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_session::Player;
 
 pub struct ChunkGuardPlugin {
     pub level: Guard,

@@ -178,8 +178,8 @@ mod tests {
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
         use time::UtcOffset;
 
+        use mcrs_minecraft_client_session::Player;
         use mcrs_minecraft_client_widget::WidgetId;
-        use mcrs_minecraft_client_world::player::Player;
         use mcrs_minecraft_client_world::screen::ScreenMessage;
 
         use super::super::*;

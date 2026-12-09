@@ -20,9 +20,8 @@ use mcrs_minecraft_protocol_field::entity_data_index::POSE;
 use mcrs_minecraft_resource::ResourceLocation;
 
 use crate::apply_entity_data::apply_entity_data;
-use crate::joined_game::JoinedGame;
 use crate::local_player::{LastSentInput, Sprint};
-use crate::player::Player;
+use mcrs_minecraft_client_session::{JoinedGame, Player};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq)]
 pub struct LocalMotion(pub PlayerState);

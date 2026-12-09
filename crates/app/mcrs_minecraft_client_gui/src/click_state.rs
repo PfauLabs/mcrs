@@ -10,8 +10,8 @@ use bevy::input::mouse::{MouseButtonInput, MouseWheel};
 use bevy::math::DVec2;
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_widget::KeyModifiers;
-use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_container_click::{Clicked, Gesture};
 use mcrs_minecraft_container_gesture::{
     DragPreview, GestureClick, GestureFrame, MenuGesture, Modifiers, PointerMotion,

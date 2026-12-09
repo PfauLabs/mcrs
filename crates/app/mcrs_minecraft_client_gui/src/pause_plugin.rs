@@ -1,6 +1,6 @@
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_gui_scene::{DebugModifier, DebugOverlayToggle, GuiPhase, GuiPointerSystems};
 use mcrs_minecraft_gui_screen::close_top_screen;
 use mcrs_minecraft_gui_screen::despawn_without_entry;

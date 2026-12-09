@@ -1,12 +1,11 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
+use mcrs_minecraft_client_session::{CurrentDimension, Player};
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_resource::{ResourceLocation, rl};
 use mcrs_voxel::{BlockPos, ColumnPos, RegionPos, SectionPos};
 
 use crate::debug_displayer::DebugScreenDisplayer;
-use mcrs_minecraft_client_world::player::Player;
 
 pub const GROUP: ResourceLocation<'static> = rl!("minecraft:position");
 

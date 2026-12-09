@@ -14,13 +14,13 @@ use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::config::{Knobs, TerrainLimits};
 use crate::{ClientPlugins, ClientTerrainPlugin, vanilla};
+use mcrs_minecraft_client_session::{ClientRegistriesPlugin, SessionSet};
 use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_world::registries::{ClientRegistriesPlugin, SessionSet};
 use mcrs_minecraft_client_world::{local_player, player_at};
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 
@@ -148,7 +148,7 @@ pub fn run() {
         Some(server) => {
             app.add_plugins(ClientNetworkPlugin {
                 holds_vanilla_pack: false,
-                play: Some(mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND),
+                play: Some(mcrs_minecraft_client_session::GAME_CLIENTBOUND),
             });
             let join = JoinRequest {
                 server,

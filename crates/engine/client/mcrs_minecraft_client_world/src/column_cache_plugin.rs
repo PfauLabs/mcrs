@@ -8,10 +8,9 @@ use crate::block_prediction::BlockPredictions;
 use crate::client_terrain_set::ClientTerrainSet;
 use crate::column_change::ColumnChange;
 use crate::column_store::ColumnStore;
-use crate::registries::SessionSet;
-use crate::session::session_boundary;
 use crate::settle_columns::{columns_unsettled, settle_columns};
 use mcrs_minecraft_client_column::UnlitColumnLight;
+use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 
 #[derive(Default)]
 pub struct ColumnCachePlugin {

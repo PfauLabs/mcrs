@@ -1,8 +1,7 @@
 use bevy::prelude::*;
 use bevy::render::renderer::RenderDevice;
 use bevy::render::settings::WgpuLimits;
-use mcrs_minecraft_client_world::registries::SessionSet;
-use mcrs_minecraft_client_world::session::session_boundary;
+use mcrs_minecraft_client_session::{SessionSet, session_boundary};
 use mcrs_minecraft_entity_render::EntityRenderPlugin;
 use mcrs_minecraft_entity_view::{EntityAssets, EntityViewPlugin, entity_passes};
 use mcrs_minecraft_registries::CurrentRegistries;

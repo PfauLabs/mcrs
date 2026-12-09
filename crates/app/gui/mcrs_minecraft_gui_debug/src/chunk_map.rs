@@ -5,12 +5,11 @@ use bevy::input::common_conditions::input_just_pressed;
 use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 use bevy::text::{FontSize, LineBreak};
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
+use mcrs_minecraft_client_session::{CurrentDimension, Player};
 use mcrs_minecraft_engine_column_lifecycle::{ColumnSample, ColumnStage, ColumnTraceSink};
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 
 const SPAN: i32 = 33;

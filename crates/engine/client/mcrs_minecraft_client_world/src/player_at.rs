@@ -5,8 +5,8 @@ use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform, Velo
 use mcrs_minecraft_engine_item::Selected;
 
 use crate::local_player::{LastSentMovement, Sprint};
-use crate::player::Player;
 use crate::previous_position::PreviousPosition;
+use mcrs_minecraft_client_session::Player;
 
 pub fn player_at(position: DVec3, yaw: f32, pitch: f32) -> impl Bundle {
     let physics =

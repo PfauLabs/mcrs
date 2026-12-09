@@ -1,9 +1,9 @@
 use bevy_app::prelude::*;
 use bevy_ecs::prelude::*;
 use bevy_input::InputSystems;
+use mcrs_minecraft_client_session::world_ticks_run;
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
-use mcrs_minecraft_client_world::world_ticks_run;
 
 use crate::control;
 use crate::control::Control;

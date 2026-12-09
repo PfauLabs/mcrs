@@ -1,9 +1,10 @@
 use bevy::app::Plugins;
 use bevy::math::DVec3;
 use bevy::prelude::*;
-#[cfg(not(target_family = "wasm"))]
-use bytes::BytesMut;
 use mcrs_minecraft_chunk::PalettedContainer;
+#[cfg(not(target_family = "wasm"))]
+use mcrs_minecraft_client_fixtures::Server;
+use mcrs_minecraft_client_session::{ClientPhysicsTables, GAME_CLIENTBOUND, JoinedGame};
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_dimension_key::dimension_keys::OVERWORLD;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
@@ -16,24 +17,6 @@ use mcrs_minecraft_network::client::{
 use mcrs_minecraft_network::metrics::PacketDispatcher;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_player_motion_state::PlayerState;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::Bounded;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::decode::{PacketDecoder, PacketFrame};
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::packets::configuration::clientbound::ClientboundFinishConfiguration;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::packets::configuration::serverbound::ServerboundClientInformation;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::packets::login::clientbound::{
-    ClientboundLoginFinishedWithOptions, OptionFlags,
-};
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::profile::GameProfile;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::uuid::Uuid;
-#[cfg(not(target_family = "wasm"))]
-use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
@@ -41,11 +24,8 @@ use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{ColumnPos, LocalPos};
-use std::borrow::Cow;
 #[cfg(not(target_family = "wasm"))]
-use std::io::{Read, Write};
-#[cfg(not(target_family = "wasm"))]
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 #[cfg(not(target_family = "wasm"))]
 use std::thread;
 #[cfg(not(target_family = "wasm"))]
@@ -53,12 +33,9 @@ use std::time::Duration;
 
 use crate::client_player_plugin::ClientPlayerPlugin;
 use crate::client_world_plugin::ClientWorldPlugin;
-use crate::collision_tables::ClientPhysicsTables;
 use crate::column_store::ColumnStore;
 use crate::game_mode::GameModePlugin;
-use crate::game_packets::GAME_CLIENTBOUND;
 use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_VITALS};
-use crate::joined_game::JoinedGame;
 use crate::local_motion::LocalMotion;
 use crate::local_player_plugin::LocalPlayerPlugin;
 use crate::movement_input::MovementInput;
@@ -152,7 +129,7 @@ impl TestSession {
         let blocks = TestBlocks::new();
         app.insert_resource(stone_floor(&blocks))
             .insert_resource(CurrentRegistries::new(test_registries().clone()))
-            .insert_resource(ClientPhysicsTables(Tables::new(blocks.table)));
+            .insert_resource(ClientPhysicsTables::new(Tables::new(blocks.table)));
         let player = app
             .world_mut()
             .spawn((
@@ -210,76 +187,6 @@ impl TestSession {
 }
 
 #[cfg(not(target_family = "wasm"))]
-pub(crate) struct Server {
-    stream: TcpStream,
-    decoder: PacketDecoder,
-}
-
-#[cfg(not(target_family = "wasm"))]
-impl Server {
-    pub(crate) fn accept(listener: &TcpListener) -> Self {
-        let (stream, _) = listener.accept().unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(10)))
-            .unwrap();
-        Self {
-            stream,
-            decoder: PacketDecoder::new(),
-        }
-    }
-
-    pub(crate) fn join(listener: &TcpListener) -> (Self, PacketFrame) {
-        let mut server = Self::accept(listener);
-        let _handshake = server.next_frame();
-        let _hello = server.next_frame();
-        server.send(&ClientboundLoginFinishedWithOptions {
-            profile: GameProfile {
-                id: Uuid::nil(),
-                username: Bounded("Steve"),
-                properties: Cow::default(),
-            },
-            session_id: Uuid::nil(),
-            options: OptionFlags::new(),
-        });
-        let _acknowledged = server.next_frame();
-        let _brand = server.next_frame();
-        let _mod_list = server.next_frame();
-        let information = server.next_frame();
-        assert_eq!(
-            information.id,
-            ServerboundClientInformation::ID,
-            "the configuration starts with the client information"
-        );
-        server.send(&ClientboundFinishConfiguration);
-        (server, information)
-    }
-
-    pub(crate) fn next_frame(&mut self) -> PacketFrame {
-        loop {
-            if let Some(frame) = self
-                .decoder
-                .try_next_packet(CompressionThreshold::default())
-                .unwrap()
-            {
-                return frame;
-            }
-            let mut buffer = [0; 1024];
-            let read = self.stream.read(&mut buffer).unwrap();
-            assert_ne!(read, 0, "the client closed the connection");
-            self.decoder.queue_bytes(BytesMut::from(&buffer[..read]));
-        }
-    }
-
-    pub(crate) fn send(&mut self, packet: &(impl Encode + Packet)) {
-        let mut encoder = PacketEncoder::new();
-        encoder
-            .append_packet(packet, CompressionThreshold::default())
-            .unwrap();
-        self.stream.write_all(&encoder.take()).unwrap();
-    }
-}
-
-#[cfg(not(target_family = "wasm"))]
 pub(crate) struct Joined {
     pub(crate) app: App,
     pub(crate) server: Server,
@@ -300,7 +207,7 @@ pub(crate) fn joined(mut app: App) -> Joined {
         view_distance: 8,
     });
     app.update();
-    let (mut server, _information) = Server::join(&listener);
+    let (mut server, _information) = Server::join(&listener).unwrap();
     let connection = (0..1000)
         .find_map(|_| {
             app.update();
@@ -314,7 +221,7 @@ pub(crate) fn joined(mut app: App) -> Joined {
     finish_configuration(app.world_mut().commands(), connection);
     app.world_mut().flush();
     app.update();
-    let _finished = server.next_frame();
+    let _finished = server.next_frame().unwrap();
     app.world_mut().entity_mut(connection).insert(JoinedGame {
         player_id: OWN_PLAYER,
         dimensions: Vec::new(),

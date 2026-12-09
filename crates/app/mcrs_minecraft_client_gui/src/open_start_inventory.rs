@@ -1,5 +1,5 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::player::Player;
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_game_mode::Abilities;
 

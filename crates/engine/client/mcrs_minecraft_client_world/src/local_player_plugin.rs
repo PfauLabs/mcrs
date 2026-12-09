@@ -19,7 +19,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 };
 
 use crate::attribute_packets;
-use crate::collision_tables::ClientPhysicsTables;
 use crate::column_store::ColumnStore;
 use crate::hotbar_sync::SendSelectedSlot;
 use crate::local_motion::{self, LocalMotion};
@@ -28,13 +27,14 @@ use crate::local_player::{
     Sprint,
 };
 use crate::movement_input::MovementInput;
-use crate::player::Player;
 use crate::player_load::PlayerLoad;
 use crate::player_loading;
-use crate::player_view::{PendingTeleports, PlayerViewPlugin, ServerTeleport};
 use crate::previous_position::{PreviousPosition, capture_previous_position};
 use crate::scripted_input::ScriptedInput;
 use crate::walk::walk;
+use mcrs_minecraft_client_session::{
+    ClientPhysicsTables, PendingTeleports, Player, PlayerViewPlugin, ServerTeleport,
+};
 
 pub struct LocalPlayerPlugin;
 

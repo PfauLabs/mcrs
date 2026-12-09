@@ -13,14 +13,13 @@ use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::tick_player;
 
-use crate::collision_tables::ClientPhysicsTables;
 use crate::collision_view::ClientBlocks;
 use crate::column_store::ColumnStore;
 use crate::local_motion::LocalMotion;
 use crate::local_player::Sprint;
 use crate::movement_input::MovementInput;
-use crate::player::Player;
 use crate::scripted_input::ScriptedInput;
+use mcrs_minecraft_client_session::{ClientPhysicsTables, Player};
 
 #[derive(Default)]
 pub(crate) struct WalkBuffers {
@@ -254,7 +253,8 @@ mod tests {
     mod wire {
         use super::*;
         use crate::previous_position::PreviousPosition;
-        use crate::test_session::{Joined, Server, joined, take_column};
+        use crate::test_session::{Joined, joined, take_column};
+        use mcrs_minecraft_client_fixtures::Server;
         use mcrs_minecraft_core::Look;
         use mcrs_minecraft_pose::Pose;
         use mcrs_minecraft_protocol::Packet;
@@ -288,7 +288,7 @@ mod tests {
             let mut sent = Vec::new();
             let mut tick_end = 0;
             while tick_end < tick_ends {
-                let frame = server.next_frame();
+                let frame = server.next_frame().unwrap();
                 if frame.id == ServerboundClientTickEnd::ID {
                     tick_end += 1;
                 } else if ids.contains(&frame.id) {
@@ -466,7 +466,7 @@ mod tests {
             let mut ground_flags = Vec::new();
             let mut tick_ends = 0;
             while tick_ends < ticks {
-                let frame = server.next_frame();
+                let frame = server.next_frame().unwrap();
                 if frame.id == ServerboundMovePlayerPos::ID {
                     let flags = *frame.body.last().unwrap();
                     ground_flags.push(flags & 0x01 != 0);
@@ -519,7 +519,7 @@ mod tests {
                 "the frame draws the player at the teleport target"
             );
             let accepted = (0..16)
-                .map(|_| server.next_frame())
+                .map(|_| server.next_frame().unwrap())
                 .find(|frame| frame.id == ServerboundAcceptTeleportation::ID)
                 .expect("the client accepts the teleport");
             assert_eq!(accepted.body.first(), Some(&7), "the accepted teleport id");

@@ -4,9 +4,9 @@ use crate::health_packets;
 use crate::joined_game_packets;
 use crate::local_motion;
 use crate::movement_input::MovementInput;
-use crate::player::Player;
 use crate::player_load::PlayerLoad;
 use crate::respawn_screen;
+use mcrs_minecraft_client_session::Player;
 
 pub struct ClientPlayerPlugin;
 

@@ -26,8 +26,8 @@ use mcrs_minecraft_registries::{CurrentRegistries, Registries};
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
-use crate::joined_game::CurrentDimension;
 use mcrs_minecraft_client_column::{AIR, Column, ColumnDecodeError, Dimension};
+use mcrs_minecraft_client_session::CurrentDimension;
 use mcrs_minecraft_volume::ColumnLayout;
 
 #[derive(Resource)]

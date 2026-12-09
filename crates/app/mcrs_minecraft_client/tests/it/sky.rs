@@ -1,9 +1,9 @@
 use bevy::prelude::*;
 use mcrs_minecraft_client::vanilla::VanillaAssets;
 use mcrs_minecraft_client_camera::PlayerCamera;
+use mcrs_minecraft_client_session::CurrentDimension;
 use mcrs_minecraft_client_sky::SkyFrame;
 use mcrs_minecraft_client_sky::{SkyEnvironment, SkyPlugin};
-use mcrs_minecraft_client_world::joined_game::CurrentDimension;
 use mcrs_minecraft_dimension_environment::environment::WeatherLevel;
 use mcrs_minecraft_environment::{ClockTime, WorldClock, WorldClocks};
 use mcrs_minecraft_fog::FogRamp;

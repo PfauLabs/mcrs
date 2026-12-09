@@ -1,6 +1,6 @@
 use crate::abilities;
-use crate::joined_game::JoinedGame;
 use bevy::prelude::*;
+use mcrs_minecraft_client_session::{JoinedGame, Player};
 use mcrs_minecraft_game_mode::{PlayerGameMode, PreviousGameMode};
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::{
@@ -8,8 +8,6 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 };
 use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
-
-use crate::player::Player;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PermissionLevel(pub u8);
@@ -133,7 +131,7 @@ mod tests {
         let mut data = Vec::new();
         packet.encode(&mut data).unwrap();
         let trigger = PacketDispatcher::clientbound()
-            .with_play(crate::game_packets::GAME_CLIENTBOUND)
+            .with_play(mcrs_minecraft_client_session::GAME_CLIENTBOUND)
             .dispatch(P::STATE, P::ID, &data)
             .unwrap()
             .unwrap();

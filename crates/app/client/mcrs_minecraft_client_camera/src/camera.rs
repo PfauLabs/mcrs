@@ -8,10 +8,11 @@ use bevy::render::render_resource::TextureUsages;
 use bevy::render::view::Msaa;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
+use mcrs_minecraft_client_session::{
+    ChunkCacheRadius, Player, RequestedViewDistance, look_direction,
+};
 use mcrs_minecraft_client_world::local_motion::{self, LocalMotion};
 use mcrs_minecraft_client_world::local_player::{LocalPlayerTick, Sprint};
-use mcrs_minecraft_client_world::player::{Player, look_direction};
-use mcrs_minecraft_client_world::player_view::{ChunkCacheRadius, RequestedViewDistance};
 use mcrs_minecraft_client_world::previous_position::PreviousPosition;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;

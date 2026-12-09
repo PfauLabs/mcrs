@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_clientbound::game_event::GameEventKind;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
 
 use crate::local_motion::{LocalMotion, flight_after_change};
-use crate::player::Player;
+use mcrs_minecraft_client_session::Player;
 
 #[must_use]
 pub(crate) fn received(abilities: Abilities, packet: ClientboundPlayerAbilities) -> Abilities {

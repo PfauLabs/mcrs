@@ -2,7 +2,7 @@ use bevy::math::DVec3;
 use bevy::prelude::*;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 
-use crate::player::Player;
+use mcrs_minecraft_client_session::Player;
 
 #[derive(Copy, Clone, Debug, PartialEq, Component, Deref)]
 pub struct PreviousPosition(pub(crate) DVec3);

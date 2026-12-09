@@ -355,6 +355,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### client
 
 - `mcrs_minecraft_client_entity`: The packet side of the client entities that the server adds: the packets that add, move and change an entity, and the network id of each entity
+- `mcrs_minecraft_client_session`: The session of a Minecraft client with a server: the registries and the tables built from them, the clock, the dimension of the player, the view that the server sets, and the marker Player
 - `mcrs_minecraft_client_world`: The world state of a Minecraft client without a window or a renderer: session registries, columns, the local player, game mode and chat
 
 ### command
@@ -541,6 +542,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### client
 
+- `mcrs_minecraft_client_fixtures`: A scripted game server on a TCP socket that the client tests join and read packets from
 - `mcrs_minecraft_client_recorder`: Records the client ticks of a vanilla client behind a proxy to the vanilla server, one scripted experiment at a time
 - `mcrs_minecraft_client_ticks`: The text format of the client ticks that the client recorder writes and the physics parity tests read
 

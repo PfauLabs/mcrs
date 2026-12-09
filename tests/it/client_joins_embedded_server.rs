@@ -1,11 +1,10 @@
 use bevy_app::{App, Update};
 use bevy_ecs::prelude::{Local, Res};
 use mcrs_minecraft_client_column::Columns;
-use mcrs_minecraft_client_world::column_store::ColumnStore;
-use mcrs_minecraft_client_world::joined_game::{CurrentDimension, JoinedGame};
-use mcrs_minecraft_client_world::player_view::{
-    ChunkCacheCenter, ChunkCacheRadius, PendingTeleports,
+use mcrs_minecraft_client_session::{
+    ChunkCacheCenter, ChunkCacheRadius, CurrentDimension, JoinedGame, PendingTeleports,
 };
+use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_engine_server::BoundAddress;
 use mcrs_minecraft_network::client::{ServerProfile, offline_player_uuid};
 use mcrs_minecraft_registries::{CurrentRegistries, Registries};

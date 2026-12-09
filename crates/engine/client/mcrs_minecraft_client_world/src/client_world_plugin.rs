@@ -2,9 +2,9 @@ use bevy::prelude::*;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 
 use crate::frame_target::{FrameTarget, FrameTargetSystems, aim_frame};
-use crate::player::Player;
 use crate::player_killed::{self, PlayerKilled};
 use crate::request_respawn::{self, RequestRespawn};
+use mcrs_minecraft_client_session::Player;
 
 pub struct ClientWorldPlugin;
 

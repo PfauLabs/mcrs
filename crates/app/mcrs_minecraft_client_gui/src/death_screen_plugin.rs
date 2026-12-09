@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_widget::WidgetEvent;
-use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::player_killed::PlayerKilled;
 use mcrs_minecraft_client_world::request_respawn::RequestRespawn;
 use mcrs_minecraft_client_world::respawn_screen::RespawnScreen;

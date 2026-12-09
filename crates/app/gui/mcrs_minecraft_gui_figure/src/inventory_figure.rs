@@ -1,7 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_session::{InSession, Player};
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
-use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_client_world::session::InSession;
 use mcrs_minecraft_engine_entity_visual::host_living_entity;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_view::{

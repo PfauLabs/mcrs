@@ -10,7 +10,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, Clientb
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
 use crate::local_player::LocalPlayerTick;
-use crate::player::Player;
+use mcrs_minecraft_client_session::Player;
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SendSelectedSlot;
@@ -123,14 +123,15 @@ mod tests {
     #[cfg(not(target_family = "wasm"))]
     mod wire {
         use super::*;
-        use crate::test_session::{Joined, Server, joined, receive};
+        use crate::test_session::{Joined, joined, receive};
+        use mcrs_minecraft_client_fixtures::Server;
         use mcrs_minecraft_protocol::{Decode, Packet};
         use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundClientTickEnd;
 
         fn carried_items(server: &mut Server, ticks: usize) -> Vec<Vec<u16>> {
             let mut sent = vec![Vec::new()];
             while sent.len() <= ticks {
-                let frame = server.next_frame();
+                let frame = server.next_frame().unwrap();
                 if frame.id == ServerboundSetCarriedItem::ID {
                     let packet = ServerboundSetCarriedItem::decode(&mut &frame.body[..]).unwrap();
                     sent.last_mut().unwrap().push(packet.slot);

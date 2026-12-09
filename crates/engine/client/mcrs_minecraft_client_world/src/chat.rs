@@ -3,7 +3,6 @@ use std::hash::{BuildHasher, Hasher};
 #[cfg(not(target_family = "wasm"))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::joined_game::{CurrentDimension, JoinedGame};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
@@ -12,6 +11,7 @@ use mcrs_minecraft_chat_client::{
     ChatAbilities, ChatLog, ChatScreen, Context, History, Outgoing, Overlay, RequestIds, Signing,
     Tag,
 };
+use mcrs_minecraft_client_session::{CurrentDimension, JoinedGame, Player};
 use mcrs_minecraft_command::{CommandLevel, Lookup, Source};
 use mcrs_minecraft_command_argument::TimeLookup;
 use mcrs_minecraft_command_argument_vanilla::{BlockLookup, ClientGraph};
@@ -32,7 +32,6 @@ use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 
 use crate::GuiTick;
 use crate::game_mode::PermissionLevel;
-use crate::player::Player;
 
 #[derive(Message, Clone, Debug)]
 pub struct SendChat(pub Outgoing);

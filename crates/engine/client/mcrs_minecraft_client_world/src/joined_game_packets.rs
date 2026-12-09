@@ -16,17 +16,14 @@ use crate::hardcore_mode::HardcoreMode;
 use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_VITALS};
 use crate::local_motion::LocalMotion;
 use crate::local_player::LastSentInput;
-use crate::player::Player;
 use crate::player_at::player_at;
 use crate::player_load::{LoadProgress, PlayerLoad};
 use crate::respawn_screen::RespawnScreen;
-use crate::session::InSession;
+use mcrs_minecraft_client_session::{CurrentDimension, InSession, JoinedGame, Player};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_inventory_file::PlayerItems;
 use mcrs_minecraft_player_holders::restore_holders;
-
-use crate::joined_game::{CurrentDimension, JoinedGame};
 
 pub(crate) fn add_observers(app: &mut App) {
     app.world_mut().register_system_cached(restore_holders);
@@ -275,7 +272,7 @@ mod tests {
             let mut data = Vec::new();
             packet.encode(&mut data).unwrap();
             let trigger = PacketDispatcher::clientbound()
-                .with_play(crate::game_packets::GAME_CLIENTBOUND)
+                .with_play(mcrs_minecraft_client_session::GAME_CLIENTBOUND)
                 .dispatch(P::STATE, P::ID, &data)
                 .unwrap()
                 .unwrap();
