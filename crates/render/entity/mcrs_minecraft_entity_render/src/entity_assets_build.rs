@@ -12,10 +12,8 @@ use mcrs_minecraft_resource_pack::{MISSING_SIZE, RgbaImage, missing_pixels, pack
 use serde::Deserialize;
 
 use crate::entity_assets::{EntityAssets, MISSING_TEXTURE, texture_identifier};
-use crate::entity_library::{EntityLibrary, TextureImage};
-use crate::entity_pack::EntityPack;
 use crate::player_skin::{SKIN_SLOTS, skin_identifier, skin_textures};
-use crate::variant_source::VARIANT_REGISTRIES;
+use mcrs_minecraft_entity_library::{EntityLibrary, EntityPack, TextureImage, VARIANT_REGISTRIES};
 
 const MAX_ARRAY_LAYERS: u32 = 2048;
 

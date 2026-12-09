@@ -1,10 +1,11 @@
 use wgpu::util::DeviceExt;
 use wgpu::{Buffer, BufferDescriptor, BufferUsages, CommandEncoder, Device};
 
-use crate::capacities::Capacities;
-use crate::entity_library::{EntityLibrary, MAX_ARRAYS, MAX_DEFINITIONS};
 use crate::frame_uniform::FrameUniform;
-use crate::records::{CullRecord, InputRecord, ScatterEntry, StateRecord, TickRecord};
+use mcrs_minecraft_entity_library::{
+    Capacities, CullRecord, EntityLibrary, InputRecord, MAX_ARRAYS, MAX_DEFINITIONS, ScatterEntry,
+    StateRecord, TickRecord,
+};
 
 pub(crate) const COUNTERS: u64 = 64;
 const BONE_MATRIX_BYTES: u64 = 48;

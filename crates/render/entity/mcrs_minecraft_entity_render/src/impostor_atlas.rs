@@ -13,12 +13,12 @@ use wgpu::{
     CommandEncoder, Device, Queue, RenderPass, RenderPipeline, Texture, TextureView,
 };
 
-use crate::entity_library::{EntityLibrary, VariantRecord};
 use crate::gpu_pipelines::{BAKE_DEPTH_FORMAT, IMPOSTOR_FORMAT, impostor_constants};
-use crate::impostor_frame::{
-    IMPOSTOR_ELEVATIONS, IMPOSTOR_TILE, IMPOSTOR_VIEWS, IMPOSTOR_YAWS, ImpostorFrames, ImpostorView,
+use mcrs_minecraft_entity_library::{
+    EntityLibrary, HIDEABLE_ENTRIES, IMPOSTOR_ELEVATIONS, IMPOSTOR_TILE, IMPOSTOR_VIEWS,
+    IMPOSTOR_YAWS, ImpostorFrames, ImpostorView, STATE_HIDDEN_SHIFT, StateRecord, VariantRecord,
+    f16_up,
 };
-use crate::records::{HIDEABLE_ENTRIES, STATE_HIDDEN_SHIFT, StateRecord, f16_up};
 
 const NO_IMPOSTOR: u32 = u32::MAX;
 const FIRST_LAYERS: u32 = 8;

@@ -7,10 +7,11 @@ use glam::{Affine3A, Mat3, Vec3, Vec4};
 use mcrs_minecraft_entity_animation::{
     EntityAnimation, EntityQuery, Pose, PoseBinding, QuerySource, Rig,
 };
-use mcrs_minecraft_entity_render::{
-    CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityGpu, EntityLibrary, EntityViews,
-    FrameUniform, PackEntity, RigBuffer, SlotArena, StateRecord, TickRecord, f16_up, input_record,
+use mcrs_minecraft_entity_library::{
+    CULL_VALID, Capacities, CullRecord, DefinitionTables, EntityLibrary, PackEntity, StateRecord,
+    TickRecord, f16_up, input_record,
 };
+use mcrs_minecraft_entity_render::{EntityGpu, EntityViews, FrameUniform, RigBuffer, SlotArena};
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;

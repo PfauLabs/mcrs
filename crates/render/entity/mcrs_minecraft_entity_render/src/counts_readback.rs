@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use bevy::log::warn;
 use wgpu::{Buffer, BufferUsages, CommandEncoder, Device};
 
-use crate::entity_library::{MAX_ARRAYS, MAX_DEFINITIONS};
 use crate::gpu_buffers::COUNTERS;
+use mcrs_minecraft_entity_library::{MAX_ARRAYS, MAX_DEFINITIONS};
 
 pub(crate) const COUNTER_VISIBLE: usize = 1;
 pub(crate) const COUNTER_FACES: usize = 17;

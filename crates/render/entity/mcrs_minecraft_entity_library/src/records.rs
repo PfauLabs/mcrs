@@ -30,7 +30,7 @@ pub struct CullRecord {
 
 pub const CULL_VALID: u16 = 1;
 pub const CULL_FULL_RIG_ONLY: u16 = 2;
-pub(crate) const CULL_VIEWS_SHIFT: u16 = 8;
+pub const CULL_VIEWS_SHIFT: u16 = 8;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]

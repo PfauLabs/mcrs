@@ -280,8 +280,9 @@ const STANDALONE_BAKE_FORBIDDEN: [&str; 7] = [
     "tokio",
 ];
 
-const ENTITY_RENDER_PACKAGES: [&str; 3] = [
+const ENTITY_RENDER_PACKAGES: [&str; 4] = [
     "mcrs_minecraft_engine_entity_visual",
+    "mcrs_minecraft_entity_library",
     "mcrs_minecraft_entity_render",
     "mcrs_minecraft_entity_visual",
 ];

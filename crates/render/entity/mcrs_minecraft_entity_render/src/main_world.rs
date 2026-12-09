@@ -11,17 +11,15 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_molang::{Value, string_hash};
 use mcrs_molang_vm::ScalarVm;
 
-use crate::cpu_inputs::input_record;
 use crate::entity_assets::{EntityAssets, texture_identifier};
 use crate::entity_views::EntityViews;
 use crate::frame_posed::FramePosed;
-use crate::frame_queries::{FrameQueries, VariantEntry, pose_name};
 use crate::player_skin::{PlayerModel, SkinSlot, skin_entry};
-use crate::records::{
-    CULL_FULL_RIG_ONLY, CULL_VALID, CullRecord, MAX_LAYERS, STATE_BABY, STATE_DYING,
-    STATE_HIDDEN_SHIFT, TickRecord, f16_up,
-};
 use crate::slot_upload::SlotArena;
+use mcrs_minecraft_entity_library::{
+    CULL_FULL_RIG_ONLY, CULL_VALID, CullRecord, FrameQueries, MAX_LAYERS, STATE_BABY, STATE_DYING,
+    STATE_HIDDEN_SHIFT, TickRecord, VariantEntry, f16_up, input_record, pose_name,
+};
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EntitySlot {
@@ -495,10 +493,11 @@ mod tests {
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 
     use super::*;
-    use crate::records::CULL_VIEWS_SHIFT;
     use crate::slot_upload::SCATTER_FRESH;
     use crate::test_entity::living_entity;
-    use crate::{EntityPack, EntityPasses, EntityRenderPlugin, TextureImage};
+    use crate::{EntityPasses, EntityRenderPlugin};
+    use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
+    use mcrs_minecraft_entity_library::{EntityPack, TextureImage};
 
     #[test]
     fn the_cull_record_holds_the_views_and_a_frame_posed_entity_writes_fresh_ticks() {

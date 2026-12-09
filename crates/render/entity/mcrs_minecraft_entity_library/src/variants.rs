@@ -31,7 +31,7 @@ pub struct VariantKey {
 }
 
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Variants {
+pub struct Variants {
     table: HashMap<VariantKey, VariantInfo>,
     defaults: HashMap<EntityType, u16>,
 }
@@ -46,7 +46,7 @@ impl Variants {
     }
 
     #[must_use]
-    pub(crate) fn get(&self, kind: EntityType, variant: Option<VariantId>) -> Option<&VariantInfo> {
+    pub fn get(&self, kind: EntityType, variant: Option<VariantId>) -> Option<&VariantInfo> {
         let number = match variant {
             Some(id) => id.number(),
             None => *self.defaults.get(&kind)?,

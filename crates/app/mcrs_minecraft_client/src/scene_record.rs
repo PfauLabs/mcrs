@@ -3,7 +3,8 @@ use std::path::Path;
 
 use bevy::prelude::*;
 use mcrs_minecraft_entity_data_key::registry_keys::{FrogVariant, PigVariant};
-use mcrs_minecraft_entity_render::{RecordedClip, RecordedClips, pose_from_name};
+use mcrs_minecraft_entity_library::pose_from_name;
+use mcrs_minecraft_entity_render::{RecordedClip, RecordedClips};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::{
     Age, ClientEntity, Equipment, Living, Motion, Placement, SyncedData, VariantId,

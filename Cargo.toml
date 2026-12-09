@@ -249,6 +249,7 @@ mcrs_molang_gpu = { path = "crates/base/math/mcrs_molang_gpu" }
 mcrs_molang_vm = { path = "crates/base/math/mcrs_molang_vm" }
 mcrs_minecraft_entity_animation = { path = "crates/render/entity/mcrs_minecraft_entity_animation" }
 mcrs_minecraft_render_controller = { path = "crates/render/world/mcrs_minecraft_render_controller" }
+mcrs_minecraft_entity_library = { path = "crates/render/entity/mcrs_minecraft_entity_library" }
 mcrs_minecraft_entity_render = { path = "crates/render/entity/mcrs_minecraft_entity_render" }
 mcrs_minecraft_entity_visual = { path = "crates/rules/entity/mcrs_minecraft_entity_visual" }
 mcrs_minecraft_biome = { path = "crates/data/worldgen/mcrs_minecraft_biome" }

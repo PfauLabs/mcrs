@@ -163,7 +163,7 @@ fn dress_players(
 mod tests {
     use bevy::ecs::system::RunSystemOnce as _;
     use mcrs_minecraft_engine_entity_visual::host_living_entity;
-    use mcrs_minecraft_entity_render::SkinImage;
+    use mcrs_minecraft_entity_library::SkinImage;
     use mcrs_minecraft_entity_visual::Placement;
 
     use super::*;

@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::records::CULL_VIEWS_SHIFT;
+use mcrs_minecraft_entity_library::CULL_VIEWS_SHIFT;
 
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct EntityViews(pub u8);

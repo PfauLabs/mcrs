@@ -1,9 +1,10 @@
 use crate::support;
 use glam::{Mat4, Vec3};
-use mcrs_minecraft_entity_render::{
-    CULL_VALID, Capacities, CullRecord, EntityGpu, EntityLibrary, EntityPack, EntityViews,
-    FigureFrame, FigureTargets, SlotArena, StateRecord, TextureImage, TickRecord, f16_up,
+use mcrs_minecraft_entity_library::{
+    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, StateRecord, TextureImage,
+    TickRecord, f16_up,
 };
+use mcrs_minecraft_entity_render::{EntityGpu, EntityViews, FigureFrame, FigureTargets, SlotArena};
 use wgpu::CommandEncoderDescriptor;
 use wgpu::SamplerDescriptor;
 use wgpu::TextureViewDescriptor;

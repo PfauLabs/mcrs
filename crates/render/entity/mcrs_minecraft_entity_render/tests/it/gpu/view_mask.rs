@@ -1,7 +1,9 @@
 use crate::support;
+use mcrs_minecraft_entity_library::{
+    CULL_VALID, Capacities, CullRecord, EntityLibrary, StateRecord, TickRecord, f16_up,
+};
 use mcrs_minecraft_entity_render::{
-    CULL_VALID, Capacities, CullRecord, EntityFrameCounts, EntityLibrary, EntityViews,
-    FrameUniform, RigBuffer, SlotArena, StateRecord, TickRecord, f16_up,
+    EntityFrameCounts, EntityViews, FrameUniform, RigBuffer, SlotArena,
 };
 use wgpu::CommandEncoderDescriptor;
 

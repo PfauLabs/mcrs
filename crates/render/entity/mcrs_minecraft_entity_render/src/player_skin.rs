@@ -2,9 +2,7 @@ use bevy::prelude::*;
 use mcrs_molang::string_hash;
 
 use crate::entity_assets::EntityAssets;
-use crate::entity_library::TextureImage;
-use crate::frame_queries::VariantEntry;
-use crate::skin_image::{SKIN_SIDE, SkinImage};
+use mcrs_minecraft_entity_library::{SKIN_SIDE, SkinImage, TextureImage, VariantEntry};
 
 pub const SKIN_SLOTS: u16 = 256;
 
@@ -163,7 +161,8 @@ mod tests {
 
     use super::*;
     use crate::test_entity::living_entity;
-    use crate::{EntityPack, EntityPasses, EntityRenderPlugin, EntitySlot, SlotArena};
+    use crate::{EntityPasses, EntityRenderPlugin, EntitySlot, SlotArena};
+    use mcrs_minecraft_entity_library::EntityPack;
 
     fn texture(identifier: &str) -> TextureImage {
         TextureImage {

@@ -6,8 +6,8 @@ use wgpu::{
     ShaderStages,
 };
 
-use crate::entity_library::EntityLibrary;
 use crate::frame_uniform::FrameUniform;
+use mcrs_minecraft_entity_library::EntityLibrary;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Slot {

@@ -404,6 +404,7 @@ Use the crate that owns the item. Do not write a second copy.
 ### entity
 
 - `mcrs_minecraft_entity_animation`: Entity animation on the CPU: clips, keyframes, the play list of a client entity, its scripts and the bone pose of a frame
+- `mcrs_minecraft_entity_library`: The entity pack, the library of GPU records that it gives and the pose program
 - `mcrs_minecraft_entity_model`: Entity geometry files of the Bedrock format: reading, baking to a static model and the GPU model records
 - `mcrs_minecraft_entity_render`: GPU-driven entity rendering: persistent slots, the entity cull, the pose and expand passes and the gbuffer draw of the face records
 

@@ -12,11 +12,9 @@ use mcrs_minecraft_render::{
     Terrain, TerrainShade,
 };
 
-use crate::capacities::Capacities;
 use crate::draw_targets::DrawTargets;
 use crate::entity_assets::EntityAssets;
 use crate::entity_gpu::{EntityGpu, PassQueries};
-use crate::entity_library::EntityLibrary;
 use crate::figure_targets::FigureTargets;
 use crate::figure_view::{FigureFrame, FigureView};
 use crate::frame_uniform::FrameUniform;
@@ -25,6 +23,7 @@ use crate::height_threshold::HeightThreshold;
 use crate::main_world::EntityClock;
 use crate::player_skin::{SkinSlots, SkinUpload};
 use crate::slot_upload::{SCATTER_FRESH, SlotArena, SlotUpload};
+use mcrs_minecraft_entity_library::{Capacities, EntityLibrary};
 
 pub const FULL_RIG_CAP: u32 = 75_000;
 
@@ -318,7 +317,7 @@ pub(crate) fn run_figure_view(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::records::{ScatterEntry, TickRecord};
+    use mcrs_minecraft_entity_library::{ScatterEntry, TickRecord};
 
     fn entry(slot: u32, tick: u32, x: i32) -> ScatterEntry {
         ScatterEntry {

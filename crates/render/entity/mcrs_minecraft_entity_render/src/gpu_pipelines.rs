@@ -10,11 +10,11 @@ use wgpu::{
 
 use crate::draw_tables::DrawTables;
 use crate::draw_targets::DrawTargets;
-use crate::entity_library::{EntityLibrary, MAX_ARRAYS};
 use crate::figure_targets::FigureTargets;
 use crate::gpu_layouts::Layouts;
-use crate::impostor_frame::{
-    IMPOSTOR_ELEVATIONS, IMPOSTOR_SMALL_HEIGHT, IMPOSTOR_TILE, IMPOSTOR_VIEWS, IMPOSTOR_YAWS,
+use mcrs_minecraft_entity_library::{
+    EntityLibrary, IMPOSTOR_ELEVATIONS, IMPOSTOR_SMALL_HEIGHT, IMPOSTOR_TILE, IMPOSTOR_VIEWS,
+    IMPOSTOR_YAWS, MAX_ARRAYS,
 };
 
 const COMMON: &str = include_str!("shaders/common.wgsl");
@@ -532,14 +532,14 @@ mod tests {
     use crate::counts_readback::{
         COUNTER_DROPPED, COUNTER_FACES, COUNTER_IMPOSTORS, COUNTER_VISIBLE,
     };
-    use crate::entity_library::{NO_PALETTE, VariantRecord};
     use crate::frame_uniform::FrameUniform;
     use crate::gpu_layouts as layouts;
-    use crate::records::{
-        CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, InputRecord, STATE_BABY,
-        STATE_DYING, STATE_HIDDEN_SHIFT, ScatterEntry, StateRecord, TickRecord,
-    };
     use crate::slot_upload::SCATTER_FRESH;
+    use mcrs_minecraft_entity_library::{
+        CULL_FULL_RIG_ONLY, CULL_VALID, CULL_VIEWS_SHIFT, CullRecord, EntityPack, InputRecord,
+        NO_PALETTE, STATE_BABY, STATE_DYING, STATE_HIDDEN_SHIFT, ScatterEntry, StateRecord,
+        TextureImage, TickRecord, VariantRecord,
+    };
 
     fn struct_size(module: &Module, name: &str) -> Option<usize> {
         module.types.iter().find_map(|(_, ty)| match &ty.inner {
@@ -682,8 +682,8 @@ mod tests {
 
     #[test]
     fn each_pass_binds_what_its_shader_uses_within_the_limits_of_webgpu() {
-        let pack = crate::EntityPack::repository();
-        let white = crate::TextureImage {
+        let pack = EntityPack::repository();
+        let white = TextureImage {
             identifier: "test:white".into(),
             width: 16,
             height: 16,

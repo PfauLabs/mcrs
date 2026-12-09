@@ -5,9 +5,7 @@ use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::VariantId;
 use mcrs_molang::string_hash;
 
-use crate::entity_library::EntityLibrary;
-use crate::entity_pack::EntityPack;
-use crate::variants::{VariantInfo, Variants};
+use mcrs_minecraft_entity_library::{EntityLibrary, EntityPack, VariantInfo, Variants};
 
 pub(crate) const MISSING_TEXTURE: &str = "mcrs:missing";
 

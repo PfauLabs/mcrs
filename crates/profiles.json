@@ -33,6 +33,15 @@
     "crate": "mcrs_minecraft_vanilla_command",
     "refuses": [
       "mcrs_minecraft_vanilla_access"
+      ]
+    },
+    {
+    "profile": "kernel-caller",
+    "crate": "mcrs_minecraft_entity_library",
+    "refuses": [
+      "bevy*",
+      "wgpu",
+      "tokio"
     ]
   }
 ]

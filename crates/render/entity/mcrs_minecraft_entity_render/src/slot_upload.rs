@@ -1,6 +1,8 @@
 use bevy::prelude::Resource;
 
-use crate::records::{CullRecord, InputRecord, ScatterEntry, StateRecord, TickRecord};
+use mcrs_minecraft_entity_library::{
+    CullRecord, InputRecord, ScatterEntry, StateRecord, TickRecord,
+};
 
 pub const PAGE_SLOTS: u32 = 64;
 pub const SCATTER_FRESH: u32 = 0x8000_0000;

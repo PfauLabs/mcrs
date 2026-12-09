@@ -12,10 +12,12 @@ use glam::camera::rh::view;
 use glam::{Vec2, Vec3};
 use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_entity_animation::EntityQuery;
+use mcrs_minecraft_entity_library::{
+    CULL_VALID, Capacities, CullRecord, EntityLibrary, EntityPack, STATE_BABY, STATE_HIDDEN_SHIFT,
+    StateRecord, TextureImage, TickRecord, f16_up,
+};
 use mcrs_minecraft_entity_render::{
-    CULL_VALID, Capacities, CullRecord, EntityFrameCounts, EntityGpu, EntityLibrary, EntityPack,
-    EntityViews, FrameUniform, RigBuffer, STATE_BABY, STATE_HIDDEN_SHIFT, SlotArena, StateRecord,
-    TextureImage, TickRecord, f16_up,
+    EntityFrameCounts, EntityGpu, EntityViews, FrameUniform, RigBuffer, SlotArena,
 };
 use mcrs_minecraft_render::{CameraOrigin, FrameView};
 use mcrs_minecraft_render_controller::RenderQuery;

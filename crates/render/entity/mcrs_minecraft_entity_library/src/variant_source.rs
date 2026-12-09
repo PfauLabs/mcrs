@@ -46,13 +46,13 @@ impl VariantSource for FrogVariantFile {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct VariantRegistry {
+pub struct VariantRegistry {
     pub(crate) kind: EntityType,
     pub(crate) default: &'static str,
-    pub(crate) add: fn(&Registries, &VariantRegistry, &mut Variants, &mut BTreeSet<String>),
+    pub add: fn(&Registries, &VariantRegistry, &mut Variants, &mut BTreeSet<String>),
 }
 
-pub(crate) const VARIANT_REGISTRIES: [VariantRegistry; 2] = [
+pub const VARIANT_REGISTRIES: [VariantRegistry; 2] = [
     VariantRegistry {
         kind: EntityType::Pig,
         default: "minecraft:temperate",
