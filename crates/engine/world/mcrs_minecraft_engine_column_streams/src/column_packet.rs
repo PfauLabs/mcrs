@@ -3,8 +3,12 @@ use std::borrow::Cow;
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_heightmap::ColumnHeightmapSet;
-use mcrs_minecraft_protocol::Packet;
+use mcrs_minecraft_block_entity::GeneratedBlockEntity;
+use mcrs_minecraft_heightmap::{
+    ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SurfaceHeightmap,
+};
+use mcrs_minecraft_nbt::to_nbt_compound;
+use mcrs_minecraft_protocol::{Packet, VarInt};
 use mcrs_minecraft_protocol_game::ColumnPos;
 use mcrs_minecraft_protocol_game::chunk::{
     ChunkData, ChunkDataBlockEntity, LightChunk, encode_section,
@@ -17,8 +21,6 @@ use mcrs_minecraft_volume_paletted::PalettedSection;
 use mcrs_voxel::BlockStateId;
 use tracing::warn;
 
-use crate::block_entity_packet::packet_entry;
-use crate::heightmap::client_heightmaps;
 use crate::light_codec::{build_fullbright_light_data, build_stored_light_data};
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 
@@ -129,4 +131,84 @@ pub(crate) fn encode_stored_column(
         return None;
     }
     Some(packet.freeze())
+}
+
+pub fn packet_entry(
+    entry: &GeneratedBlockEntity,
+) -> Result<ChunkDataBlockEntity<'static>, mcrs_minecraft_nbt::Error> {
+    let pos = entry.position();
+    Ok(ChunkDataBlockEntity {
+        packed_xz: (((pos.x & 15) << 4) | (pos.z & 15)) as i8,
+        y: pos.y as i16,
+        kind: entry.kind(),
+        data: Cow::Owned(to_nbt_compound(entry)?),
+    })
+}
+
+const WORLD_SURFACE: i32 = 1;
+
+const MOTION_BLOCKING: i32 = 4;
+
+const MOTION_BLOCKING_NO_LEAVES: i32 = 5;
+
+fn client_heightmaps(
+    surface: &SurfaceHeightmap,
+    motion: &MotionHeightmap,
+    no_leaves: &NoLeavesHeightmap,
+) -> Vec<(VarInt, Vec<u64>)> {
+    vec![
+        (VarInt(WORLD_SURFACE), surface.0.raw_longs().to_vec()),
+        (VarInt(MOTION_BLOCKING), motion.0.raw_longs().to_vec()),
+        (
+            VarInt(MOTION_BLOCKING_NO_LEAVES),
+            no_leaves.0.raw_longs().to_vec(),
+        ),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use mcrs_minecraft_chunk::ColumnHeights;
+
+    use super::*;
+
+    #[test]
+    fn the_chunk_packet_carries_the_three_client_heightmaps() {
+        use mcrs_minecraft_protocol::{Decode, Encode};
+        use mcrs_minecraft_protocol_game::chunk::ChunkData;
+        use std::borrow::Cow;
+
+        let mut surface = SurfaceHeightmap(ColumnHeights::new(384, -64));
+        let motion = MotionHeightmap(ColumnHeights::new(384, -64));
+        let no_leaves = NoLeavesHeightmap(ColumnHeights::new(384, -64));
+        surface.0.set(3, 5, 70);
+
+        let maps = client_heightmaps(&surface, &motion, &no_leaves);
+        assert_eq!(
+            maps.iter().map(|(kind, _)| kind.0).collect::<Vec<_>>(),
+            vec![1, 4, 5],
+            "WORLD_SURFACE, MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES"
+        );
+        for (_, data) in &maps {
+            assert_eq!(data.len(), 37);
+        }
+
+        let mut bytes = Vec::new();
+        ChunkData {
+            heightmaps: maps
+                .iter()
+                .map(|(kind, data)| (*kind, Cow::Borrowed(data.as_slice())))
+                .collect(),
+            data: &[],
+            block_entities: Cow::Borrowed(&[]),
+        }
+        .encode(&mut bytes)
+        .expect("the chunk packet encodes");
+
+        let decoded = ChunkData::decode(&mut bytes.as_slice()).expect("and decodes");
+        assert_eq!(decoded.heightmaps.len(), 3);
+        assert_eq!(decoded.heightmaps[0].0.0, 1);
+        assert_eq!(&*decoded.heightmaps[0].1, surface.0.raw_longs());
+        assert_eq!(surface.0.get(3, 5), 70);
+    }
 }

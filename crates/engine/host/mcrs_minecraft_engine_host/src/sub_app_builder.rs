@@ -39,6 +39,7 @@ use mcrs_minecraft_engine_block::{
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnTraceLog, ColumnTraceSink, OwnedColumns, region_partition,
 };
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{
     BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
 };
@@ -235,7 +236,7 @@ fn build_cell_sub_app(
     (rules.0)(&mut sub_app);
     sub_app.add_plugins((BlockBreakPlugin, DimPlayerPlugin));
     sub_app.add_plugins(DimHeightmapPlugin);
-    sub_app.add_plugins(ColumnStorePlugin::new(owned));
+    sub_app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(owned));
 
     copy_host_resources(app.world(), &mut sub_app);
 

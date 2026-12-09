@@ -1,6 +1,6 @@
 [package]
 name = "mcrs_minecraft_engine_columns"
-description = "The column store of a dimension world: cold and stored columns, column streams, the light codec, hot tickets, the column tick exchange and heightmap upkeep"
+description = "The column store of a dimension world: cold and stored columns, column production, column light, the column tick exchange and heightmap upkeep"
 version.workspace = true
 edition.workspace = true
 
@@ -13,40 +13,31 @@ workspace = true
 [dependencies]
 bevy_app.workspace = true
 bevy_ecs.workspace = true
-bevy_tasks.workspace = true
-bytes.workspace = true
 mcrs_engine_cell = { workspace = true, features = ["bevy"] }
 mcrs_engine_store.workspace = true
 mcrs_minecraft_anvil.workspace = true
-mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
-mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_nbt.workspace = true
-mcrs_minecraft_protocol.workspace = true
-mcrs_minecraft_protocol_game.workspace = true
 mcrs_minecraft_region_disk.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_random_tick.workspace = true
-mcrs_minecraft_volume.workspace = true
-mcrs_minecraft_volume_paletted.workspace = true
 mcrs_voxel.workspace = true
 rustc-hash.workspace = true
 tracing.workspace = true
-mcrs_minecraft_engine_tick.workspace = true
-mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_engine_session.workspace = true
 mcrs_minecraft_engine_block_update.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
 
 [dev-dependencies]
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_resource.workspace = true
 
-[features]
-world-access = []

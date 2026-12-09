@@ -16,7 +16,7 @@ use mcrs_voxel::{BlockPos, ColumnPos, LocalPos, SectionPos};
 use rustc_hash::FxHashMap;
 
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
-use mcrs_minecraft_engine_columns::ColumnStreams;
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
 
 #[derive(Resource, Default)]
 pub struct BroadcastMarks {

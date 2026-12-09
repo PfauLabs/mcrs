@@ -14,7 +14,9 @@ use crate::departure::{Carriable, CarriedPlayer};
 use crate::dimension_change::DimensionChangeError;
 use crate::loaded_client::UnloadedClient;
 use crate::player_dimension_change;
-use mcrs_minecraft_engine_columns::{CellCrossing, HotTicket, RemoteTicket, move_remote_ticket};
+use mcrs_minecraft_engine_column_streams::{
+    CellCrossing, HotTicket, RemoteTicket, move_remote_ticket,
+};
 use mcrs_minecraft_engine_shared::{CaptureCause, Replicated};
 
 #[derive(Clone, Debug)]

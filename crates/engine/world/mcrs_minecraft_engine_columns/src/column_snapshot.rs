@@ -42,7 +42,7 @@ type SectionContent = (
 );
 
 #[derive(SystemParam)]
-pub(crate) struct ColumnSnapshots<'w, 's> {
+pub struct ColumnSnapshots<'w, 's> {
     columns: Query<'w, 's, ColumnContent>,
     sections: Query<'w, 's, SectionContent>,
     section_indices: Query<'w, 's, &'static SectionIndex>,
@@ -56,7 +56,7 @@ enum Light {
 }
 
 impl ColumnSnapshots<'_, '_> {
-    pub(crate) fn take(&self, column: Entity) -> Option<StoredColumn> {
+    pub fn take(&self, column: Entity) -> Option<StoredColumn> {
         self.snapshot(column, Light::Keep)
     }
 

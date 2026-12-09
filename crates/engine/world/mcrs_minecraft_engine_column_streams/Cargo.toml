@@ -1,0 +1,47 @@
+[package]
+name = "mcrs_minecraft_engine_column_streams"
+description = "The column streams of a dimension world: the column packets, the light codec, held light and hot tickets"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_app.workspace = true
+bevy_ecs.workspace = true
+bevy_tasks.workspace = true
+bytes.workspace = true
+mcrs_minecraft_biome_file.workspace = true
+mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_block_entity.workspace = true
+mcrs_minecraft_chunk = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_column_lifecycle.workspace = true
+mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_section.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_tick.workspace = true
+mcrs_minecraft_heightmap = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_nbt.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_region_disk.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_volume.workspace = true
+mcrs_minecraft_volume_paletted.workspace = true
+mcrs_voxel.workspace = true
+rustc-hash.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mcrs_engine_store.workspace = true
+mcrs_minecraft_engine_block_update.workspace = true
+
+[features]
+world-access = []

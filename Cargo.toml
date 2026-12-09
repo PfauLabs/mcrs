@@ -112,6 +112,7 @@ mcrs_minecraft_engine_bus = { path = "crates/engine/core/mcrs_minecraft_engine_b
 mcrs_minecraft_engine_access = { path = "crates/engine/core/mcrs_minecraft_engine_access" }
 mcrs_minecraft_engine_dimensions = { path = "crates/engine/core/mcrs_minecraft_engine_dimensions" }
 mcrs_minecraft_engine_columns = { path = "crates/engine/world/mcrs_minecraft_engine_columns" }
+mcrs_minecraft_engine_column_streams = { path = "crates/engine/world/mcrs_minecraft_engine_column_streams" }
 mcrs_minecraft_engine_player = { path = "crates/engine/player/mcrs_minecraft_engine_player" }
 mcrs_minecraft_engine_block = { path = "crates/engine/world/mcrs_minecraft_engine_block" }
 mcrs_minecraft_engine_host = { path = "crates/engine/host/mcrs_minecraft_engine_host" }

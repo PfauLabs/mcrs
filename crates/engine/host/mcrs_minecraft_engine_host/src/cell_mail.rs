@@ -21,9 +21,10 @@ use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_engine_block::{BlockMail, BlockOutbox, BlockSimulation};
 use mcrs_minecraft_engine_bus::PlayerView;
+use mcrs_minecraft_engine_column_streams::{TicketMail, TicketUpdate};
 use mcrs_minecraft_engine_columns::{
     ColdStageLandSet, ColumnProduction, ColumnStoreLink, ColumnStoreMail, ForeignViews,
-    StoredColumnLandSet, TicketMail, TicketUpdate,
+    StoredColumnLandSet,
 };
 use mcrs_minecraft_engine_player::Crossing;
 use mcrs_minecraft_engine_shared::DimInboxDrain;

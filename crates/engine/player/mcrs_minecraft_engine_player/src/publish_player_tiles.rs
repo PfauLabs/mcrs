@@ -23,7 +23,7 @@ use crate::network_id::player_network_id;
 use crate::player_sprinting::PlayerSprinting;
 use crate::publish_pose::pose_entries;
 use crate::shift_key::ShiftKey;
-use mcrs_minecraft_engine_columns::CellCrossing;
+use mcrs_minecraft_engine_column_streams::CellCrossing;
 use mcrs_minecraft_engine_shared::{GameProfile, Replicated, TileEvents, Visibility};
 
 #[derive(Component, Clone, Copy, Debug, Default)]

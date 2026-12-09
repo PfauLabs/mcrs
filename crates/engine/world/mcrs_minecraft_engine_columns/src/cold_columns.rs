@@ -1,6 +1,8 @@
+use std::ops::Range;
+
 use bevy_ecs::change_detection::DetectChanges;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::message::{MessageReader, MessageWriter, Messages};
+use bevy_ecs::message::{Message, MessageReader, MessageWriter, Messages};
 use bevy_ecs::prelude::{Commands, Component, Has, Populated, Query, Ref, Res, ResMut, With};
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
@@ -15,11 +17,33 @@ use mcrs_minecraft_engine_section::{
 use crate::column_asks::{ColumnHold, Hold};
 use crate::column_snapshot::{ColumnSnapshots, section_rows};
 use crate::column_store::ColumnStoreLink;
-use crate::column_ticks_answer::ColumnTicksAnswer;
-use crate::column_ticks_ask::{ColumnTicksAsk, TickHandoff};
 use crate::stored_columns_landing::TakenFromStore;
 use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_random_tick::GameTick;
+use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
+use mcrs_voxel::ColumnPos;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TickHandoff {
+    Copy,
+    Take,
+}
+
+#[derive(Message, Clone, Debug, PartialEq, Eq)]
+pub struct ColumnTicksAsk {
+    pub column: ColumnPos,
+    pub entity: Entity,
+    pub rows: Range<i32>,
+    pub handoff: TickHandoff,
+}
+
+#[derive(Message, Clone, Debug, PartialEq, Eq)]
+pub struct ColumnTicksAnswer {
+    pub entity: Entity,
+    pub column: ColumnPos,
+    pub ticks: ColumnTicks,
+    pub changed: bool,
+}
 
 #[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SaveRequest {

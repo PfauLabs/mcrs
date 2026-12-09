@@ -5,7 +5,7 @@ use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_chunk::{BlockLight, ChunkBlocks, SkyLight};
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_bus::{ColumnChange, PacketPayload};
-use mcrs_minecraft_engine_columns::ColumnStreams;
+use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_entity::{Player, Transform};
 use mcrs_minecraft_engine_host::DimSubAppHandle;

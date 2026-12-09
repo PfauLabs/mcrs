@@ -16,7 +16,6 @@ use crate::column_asks::{
 use crate::column_generation::{
     GenerationAnswer, GenerationOutcome, GenerationPin, GenerationWant,
 };
-use crate::column_store_mail::ColumnStoreMail;
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 
 pub type ColumnStoreInput = StoreInput<ColumnPos, StoredColumn>;
@@ -113,14 +112,14 @@ pub(crate) enum Produced {
     Yes,
 }
 
-pub(crate) struct ViewedColumn {
-    pub(crate) column: ColumnPos,
-    pub(crate) stored: StoredColumn,
-    pub(crate) delivery: Delivery,
+pub struct ViewedColumn {
+    pub column: ColumnPos,
+    pub stored: StoredColumn,
+    pub delivery: Delivery,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Delivery {
+pub enum Delivery {
     Version,
     Light,
 }
@@ -431,7 +430,7 @@ impl ColumnStoreLink {
         true
     }
 
-    pub(crate) fn is_refused(&self, column: ColumnPos) -> bool {
+    pub fn is_refused(&self, column: ColumnPos) -> bool {
         self.refused.contains_key(&column)
     }
 
@@ -488,7 +487,7 @@ impl ColumnStoreLink {
         });
     }
 
-    pub(crate) fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {
+    pub fn take_viewed(&mut self) -> vec::Drain<'_, ViewedColumn> {
         self.viewed.drain(..)
     }
 
@@ -506,6 +505,26 @@ impl ColumnStoreLink {
 
     pub(crate) fn push_fetched(&mut self, column: ColumnPos, answer: FetchedAnswer) {
         self.fetched.push_back(FetchedColumn { column, answer });
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct ColumnStoreMail {
+    pub holds: Vec<ColumnHold>,
+    pub asks: Vec<ColumnAsk>,
+    pub answers: Vec<ColumnAnswer>,
+}
+
+impl ColumnStoreMail {
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.holds.is_empty() && self.asks.is_empty() && self.answers.is_empty()
+    }
+
+    pub fn append(&mut self, other: &mut Self) {
+        self.holds.append(&mut other.holds);
+        self.asks.append(&mut other.asks);
+        self.answers.append(&mut other.answers);
     }
 }
 

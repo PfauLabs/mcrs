@@ -9,6 +9,7 @@ use mcrs_minecraft_engine_section::{
     ColumnIndex, EntityTicking, RandomTickIndex, SectionIndex, SectionStage, SectionStageChanged,
     SectionStages, spawn_block_entities,
 };
+use mcrs_minecraft_region_disk::column_ticks::ColumnTicks;
 use mcrs_voxel::{ColumnPos, SectionPos};
 use rustc_hash::FxHashMap;
 
@@ -16,7 +17,6 @@ use crate::column_asks::ColumnOrigin;
 use crate::column_store::{
     ColumnRead, ColumnStoreLink, ColumnStoreOutput, FetchedAnswer, Produced, ReadFrom,
 };
-use crate::column_ticks::LandedTicks;
 use crate::heightmap::PendingColumnHeightmaps;
 use crate::stored_column::{ColumnRecord, ColumnStructures, RawBlockEntities};
 use mcrs_minecraft_region_disk::stored_column::{StoredColumn, StoredSection};
@@ -355,6 +355,23 @@ fn land_column(
         pending_heightmaps
             .0
             .insert((landing.dim, landing.column), heightmaps);
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LandedColumnTicks {
+    pub column: ColumnPos,
+    pub ticks: ColumnTicks,
+}
+
+#[derive(Resource, Debug, Default)]
+pub struct LandedTicks(pub Vec<LandedColumnTicks>);
+
+impl LandedTicks {
+    pub fn land(&mut self, column: ColumnPos, ticks: ColumnTicks) {
+        if !ticks.is_empty() {
+            self.0.push(LandedColumnTicks { column, ticks });
+        }
     }
 }
 

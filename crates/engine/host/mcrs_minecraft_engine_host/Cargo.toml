@@ -43,6 +43,7 @@ mcrs_minecraft_engine_bus.workspace = true
 mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
+mcrs_minecraft_engine_column_streams.workspace = true
 mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
@@ -74,4 +75,4 @@ mcrs_minecraft_anvil.workspace = true
 mcrs_minecraft_heightmap.workspace = true
 
 [features]
-world-access = ["mcrs_minecraft_engine_columns/world-access", "mcrs_minecraft_engine_block/world-access"]
+world-access = ["mcrs_minecraft_engine_column_streams/world-access", "mcrs_minecraft_engine_block/world-access"]

@@ -1,11 +1,21 @@
-use super::*;
+use bevy_app::App;
+use bevy_ecs::prelude::*;
 use mcrs_minecraft_block::definition::BlockStateFlags;
+use mcrs_minecraft_block::definition::Blocks;
+use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_chunk::{ColumnHeights, VoxelId};
+use mcrs_minecraft_engine_block_update::BlockPlaced;
+use mcrs_minecraft_engine_columns::{
+    BlockHeightmapPredicates, PendingColumnHeightmaps, prime_column_heightmaps,
+    update_column_heightmaps,
+};
+use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_heightmap::*;
 use mcrs_minecraft_volume::SectionBlocksMut;
-use mcrs_voxel::{BlockPos, BlockStateId, LocalPos};
+use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, LocalPos, SectionPos};
 use std::sync::OnceLock;
 
 fn corpus() -> &'static Blocks {
@@ -450,46 +460,6 @@ fn priming_merges_partial_ranges_with_max() {
             .0
             .is_empty()
     );
-}
-
-#[test]
-fn the_chunk_packet_carries_the_three_client_heightmaps() {
-    use mcrs_minecraft_protocol::{Decode, Encode};
-    use mcrs_minecraft_protocol_game::chunk::ChunkData;
-    use std::borrow::Cow;
-
-    let mut surface = SurfaceHeightmap(ColumnHeights::new(384, -64));
-    let motion = MotionHeightmap(ColumnHeights::new(384, -64));
-    let no_leaves = NoLeavesHeightmap(ColumnHeights::new(384, -64));
-    surface.0.set(3, 5, 70);
-
-    let maps = client_heightmaps(&surface, &motion, &no_leaves);
-    assert_eq!(
-        maps.iter().map(|(kind, _)| kind.0).collect::<Vec<_>>(),
-        vec![1, 4, 5],
-        "WORLD_SURFACE, MOTION_BLOCKING, MOTION_BLOCKING_NO_LEAVES"
-    );
-    for (_, data) in &maps {
-        assert_eq!(data.len(), 37);
-    }
-
-    let mut bytes = Vec::new();
-    ChunkData {
-        heightmaps: maps
-            .iter()
-            .map(|(kind, data)| (*kind, Cow::Borrowed(data.as_slice())))
-            .collect(),
-        data: &[],
-        block_entities: Cow::Borrowed(&[]),
-    }
-    .encode(&mut bytes)
-    .expect("the chunk packet encodes");
-
-    let decoded = ChunkData::decode(&mut bytes.as_slice()).expect("and decodes");
-    assert_eq!(decoded.heightmaps.len(), 3);
-    assert_eq!(decoded.heightmaps[0].0.0, 1);
-    assert_eq!(&*decoded.heightmaps[0].1, surface.0.raw_longs());
-    assert_eq!(surface.0.get(3, 5), 70);
 }
 
 fn heightmap_set_get_round_trip() {

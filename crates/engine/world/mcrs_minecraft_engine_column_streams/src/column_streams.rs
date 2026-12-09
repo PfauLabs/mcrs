@@ -6,7 +6,7 @@ use bevy_ecs::prelude::{
     Added, Changed, Component, Has, Local, On, Or, Populated, Query, Resource, Single, With,
     Without, on_message,
 };
-use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition, SystemSet};
+use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use bevy_ecs::system::{Res, ResMut};
 use bevy_tasks::{ComputeTaskPool, ParallelSliceMut};
 use bytes::Bytes;
@@ -15,7 +15,7 @@ use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_column_lifecycle as column_trace;
 use mcrs_minecraft_engine_column_lifecycle::{
     ColumnAwaitsLight, ColumnLightGate, ColumnLightSettled, ColumnLoading, ColumnStage,
-    ColumnTraceLog, LightGated, SectionEntitySet, SectionRelit,
+    ColumnTraceLog, LightGated, SectionRelit,
 };
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, HasSkyLight, InDimension};
 use mcrs_minecraft_engine_entity::Transform;
@@ -35,38 +35,39 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use tracing::warn;
 
 use crate::column_packet::{DirectBits, StoredLight, encode_stored_column};
-use crate::column_production::ColumnProduction;
-use crate::column_snapshot::ColumnSnapshots;
-use crate::column_store::{ColumnStoreLink, Delivery, ViewedColumn};
 use crate::held_light::{HeldLight, RelitSections};
-use crate::hot_ticket::CellCrossing;
+use crate::hot_ticket::{
+    CellCrossing, hot_tickets_stale, raise_hot_ticket, release_hot_ticket, track_hot_tickets,
+};
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
 use mcrs_minecraft_engine_bus::{
     ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView, ViewerPosition,
+};
+use mcrs_minecraft_engine_columns::{
+    ColumnProduction, ColumnProductionSet, ColumnSnapshots, ColumnStoreLink, ColumnStreamSet,
+    Delivery, HeldColumns, ViewedColumn,
 };
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;
 
 pub struct ColumnStreamPlugin;
 
-#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ColumnStreamSet;
-
 impl Plugin for ColumnStreamPlugin {
     fn build(&self, app: &mut App) {
-        app.configure_sets(
+        app.add_systems(
             FixedUpdate,
-            ColumnStreamSet
+            track_hot_tickets
+                .run_if(hot_tickets_stale)
                 .in_set(TickSet::Project)
                 .after(ColumnLifecycleSet)
-                .before(SectionEntitySet),
+                .before(ColumnStreamSet),
         );
         app.add_systems(
             FixedUpdate,
             (
                 (
                     take_column_requests.run_if(column_requests_pending),
-                    report_player_views,
-                    land_viewed_columns,
+                    report_player_views.before(ColumnProductionSet),
+                    land_viewed_columns.after(ColumnProductionSet),
                     requeue_unlit_columns,
                     requeue_unwanted_loaded_columns.run_if(columns_dropped),
                     raise_wanted_columns.run_if(columns_queued),
@@ -102,6 +103,8 @@ impl Plugin for ColumnStreamPlugin {
         app.add_message::<ColumnVersion>();
         app.add_message::<ColumnChange>();
         app.add_observer(close_player_view);
+        app.add_observer(raise_hot_ticket);
+        app.add_observer(release_hot_ticket);
     }
 }
 
@@ -140,10 +143,6 @@ impl ColumnStreams {
     #[must_use]
     pub fn is_subscribed(&self, column: ColumnPos) -> bool {
         self.subscribed.contains(&column)
-    }
-
-    pub(crate) fn holds(&self, column: ColumnPos) -> bool {
-        self.is_subscribed(column) && !self.pending.contains_key(&column)
     }
 
     fn state(&self, column: ColumnPos) -> Option<Pending> {
@@ -190,6 +189,12 @@ impl ColumnStreams {
         self.pending.remove(&column);
         self.relit.remove(&column);
         self.held.insert(column, HeldLight::of(stored));
+    }
+}
+
+impl HeldColumns for ColumnStreams {
+    fn holds(&self, column: ColumnPos) -> bool {
+        self.is_subscribed(column) && !self.pending.contains_key(&column)
     }
 }
 
@@ -680,68 +685,113 @@ fn publish_ready_columns(
 
 #[cfg(test)]
 mod tests {
-    use bevy_ecs::message::MessageRegistry;
-    use bevy_ecs::prelude::World;
+    use bevy_ecs::entity::Entity;
     use bevy_ecs::schedule::Schedule;
-    use mcrs_engine_store::StoreOutput;
+    use bevy_ecs::world::Mut;
+    use mcrs_engine_store::{StoreInput, StoreOutput};
     use mcrs_minecraft_engine_block_update::BlockPlaced;
     use mcrs_minecraft_engine_column_lifecycle::LOADING_RINGS;
+    use mcrs_minecraft_engine_columns::{
+        ColumnStorePlugin, PendingColumnHeightmaps, StoredColumnLandSet,
+    };
     use mcrs_minecraft_engine_dimension::Dimension;
     use mcrs_minecraft_engine_section::{ColumnSections, ColumnSlot};
     use mcrs_minecraft_heightmap::ColumnHeightmapSet;
 
     use super::*;
-    use crate::advance_production::advance_production;
-    use crate::column_production::Lights;
-    use crate::column_store::ReadFrom;
-    use crate::heightmap::PendingColumnHeightmaps;
-    use crate::stored_columns_landing::{PendingColumnFacts, land_stored_columns};
+
+    fn store_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(ColumnStorePlugin::<ColumnStreams>::new(None));
+        app.add_message::<BlockPlaced>();
+        app.add_message::<SectionStageChanged>();
+        app.add_message::<ColumnLightSettled>();
+        app.init_resource::<PendingColumnHeightmaps>();
+        app
+    }
+
+    fn stream_state(app: &App, dim: Entity, column: ColumnPos) -> Option<Pending> {
+        let Some(streams) = app.world().get::<ColumnStreams>(dim) else {
+            panic!("the dimension keeps its streams");
+        };
+        streams.state(column)
+    }
 
     #[test]
     fn a_fetching_column_that_nothing_produces_streams_again_when_the_dimension_loads_it() {
-        let ticket = ColumnPos::new(0, 0);
-        let lit = ColumnPos::new(1, 0);
-        let outer = ColumnPos::new(LOADING_RINGS, 0);
-        let far = ColumnPos::new(40, 0);
-        let mut store = ColumnStoreLink::new(None);
-        let mut production = ColumnProduction::default();
-        let mut streams = ColumnStreams::default();
-        for column in [lit, outer, far] {
-            streams.subscribed.insert(column);
-            streams.set(column, Pending::Fetching);
-            production.want(column, &store);
+        struct Case {
+            column: ColumnPos,
+            state: Pending,
+            wanted: bool,
+            why: &'static str,
         }
-        production.move_wanted(None, &mut store, Lights::No, &mut Vec::new());
-        let mut world = World::new();
-        world.insert_resource(store);
-        world.insert_resource(production);
-        let dim = world.spawn((streams, ColumnLoading::bounded(0..=0))).id();
-        let mut schedule = Schedule::default();
-        schedule.add_systems((requeue_unwanted_loaded_columns, raise_wanted_columns).chain());
-        schedule.run(&mut world);
+        let ticket = ColumnPos::new(0, 0);
+        let cases = [
+            Case {
+                column: ColumnPos::new(1, 0),
+                state: Pending::Awaiting,
+                wanted: false,
+                why: "a column in the lit area waits for the dimension",
+            },
+            Case {
+                column: ColumnPos::new(LOADING_RINGS, 0),
+                state: Pending::Fetching,
+                wanted: true,
+                why: "a loaded column outside the lit area comes from the dimension through production",
+            },
+            Case {
+                column: ColumnPos::new(40, 0),
+                state: Pending::Fetching,
+                wanted: false,
+                why: "a column outside the loaded area stays out of production",
+            },
+        ];
+        for case in cases {
+            let mut app = store_app();
+            let mut streams = ColumnStreams::default();
+            streams.subscribed.insert(case.column);
+            streams.set(case.column, Pending::Fetching);
+            let dim = app
+                .world_mut()
+                .spawn((streams, ColumnLoading::bounded(0..=0)))
+                .id();
+            app.world_mut()
+                .resource_scope(|world, mut production: Mut<ColumnProduction>| {
+                    production.want(case.column, world.resource::<ColumnStoreLink>());
+                });
+            app.world_mut().run_schedule(FixedUpdate);
+            assert!(
+                app.world().resource::<ColumnProduction>().has_dropped(),
+                "a store that does not generate drops the column"
+            );
+            let mut schedule = Schedule::default();
+            schedule.add_systems((requeue_unwanted_loaded_columns, raise_wanted_columns).chain());
+            schedule.run(app.world_mut());
+            assert_eq!(
+                stream_state(&app, dim, case.column),
+                Some(Pending::Fetching)
+            );
+            assert!(app.world().resource::<ColumnProduction>().is_idle());
 
-        let Some(mut loading) = world.get_mut::<ColumnLoading>(dim) else {
-            panic!("the dimension keeps its loading area");
-        };
-        loading.add_ticket(ticket);
-        schedule.run(&mut world);
+            let Some(mut loading) = app.world_mut().get_mut::<ColumnLoading>(dim) else {
+                panic!("the dimension keeps its loading area");
+            };
+            loading.add_ticket(ticket);
+            schedule.run(app.world_mut());
 
-        let Some(streams) = world.get::<ColumnStreams>(dim) else {
-            panic!("the dimension keeps its streams");
-        };
-        let production = world.resource::<ColumnProduction>();
-        assert_eq!(streams.state(lit), Some(Pending::Awaiting));
-        assert!(!production.wants(lit));
-        assert_eq!(streams.state(outer), Some(Pending::Fetching));
-        assert!(
-            production.wants(outer),
-            "a loaded column outside the lit area comes from the dimension through production"
-        );
-        assert_eq!(streams.state(far), Some(Pending::Fetching));
-        assert!(
-            !production.wants(far),
-            "a column outside the loaded area stays out of production"
-        );
+            assert_eq!(
+                stream_state(&app, dim, case.column),
+                Some(case.state),
+                "{}",
+                case.why
+            );
+            assert_eq!(
+                !app.world().resource::<ColumnProduction>().is_idle(),
+                case.wanted,
+                "{}",
+                case.why
+            );
+        }
     }
 
     #[test]
@@ -750,17 +800,13 @@ mod tests {
         let outside: Vec<ColumnPos> = (-1..=1)
             .map(|z| ColumnPos::new(LOADING_RINGS + 1, z))
             .collect();
-        let mut world = World::new();
-        MessageRegistry::register_message::<BlockPlaced>(&mut world);
-        MessageRegistry::register_message::<SectionStageChanged>(&mut world);
-        world.init_resource::<PendingColumnHeightmaps>();
-        world.init_resource::<PendingColumnFacts>();
-        world.insert_resource(LightGated);
-        let mut store = ColumnStoreLink::new(None);
-        store.generate_through_world();
-        world.insert_resource(store);
-        world.insert_resource(ColumnProduction::default());
-        let column = world
+        let mut app = store_app();
+        app.insert_resource(LightGated);
+        app.world_mut()
+            .resource_mut::<ColumnStoreLink>()
+            .generate_through_world();
+        let column = app
+            .world_mut()
             .spawn((ColumnSections::new(0, 0), ColumnHeightmapSet::new(16, 0)))
             .id();
         let mut index = ColumnIndex::default();
@@ -776,41 +822,48 @@ mod tests {
         let mut streams = ColumnStreams::default();
         streams.subscribed.insert(waiting);
         streams.set(waiting, Pending::Queued);
-        world.spawn((
-            Dimension,
-            SectionIndex::new(),
-            index,
-            DimensionTypeConfig::new(0, 16),
-            loading,
-            streams,
-        ));
-        world.spawn(SentChunkView(Some(ChunkTrackingView::new(
-            SectionPos::new(LOADING_RINGS, 0, 0),
-            4,
-            4,
-        ))));
-        let mut schedule = Schedule::default();
-        schedule.add_systems(
+        let dim = app
+            .world_mut()
+            .spawn((
+                Dimension,
+                SectionIndex::new(),
+                index,
+                DimensionTypeConfig::new(0, 16),
+                loading,
+                streams,
+            ))
+            .id();
+        app.world_mut()
+            .spawn(SentChunkView(Some(ChunkTrackingView::new(
+                SectionPos::new(LOADING_RINGS, 0, 0),
+                4,
+                4,
+            ))));
+        app.add_systems(
+            FixedUpdate,
             (
-                land_stored_columns,
                 requeue_unwanted_loaded_columns.run_if(columns_dropped),
                 raise_wanted_columns.run_if(columns_queued),
-                advance_production,
             )
-                .chain(),
+                .chain()
+                .after(StoredColumnLandSet)
+                .before(ColumnProductionSet),
         );
+        let mut sent = Vec::new();
         let mut asks = Vec::new();
         let mut asked: FxHashMap<ColumnPos, usize> = FxHashMap::default();
+        let mut delivered = Vec::new();
+        let mut dropped = Vec::new();
         for _ in 0..12 {
-            schedule.run(&mut world);
-            let mut store = world.resource_mut::<ColumnStoreLink>();
+            app.world_mut().run_schedule(FixedUpdate);
+            let mut store = app.world_mut().resource_mut::<ColumnStoreLink>();
             let mut answers = Vec::new();
-            for &column in &outside {
-                if store
-                    .read_of(column)
-                    .is_some_and(|read| read.from == ReadFrom::Store)
+            store.take_sent(&mut sent);
+            for input in sent.drain(..) {
+                if let StoreInput::Get { key } = input
+                    && outside.contains(&key)
                 {
-                    answers.push(StoreOutput::Missing { key: column });
+                    answers.push(StoreOutput::Missing { key });
                 }
             }
             store.take_generation_asks(&mut asks);
@@ -820,7 +873,19 @@ mod tests {
             }
             store.receive(answers);
         }
+        app.world_mut()
+            .resource_mut::<ColumnProduction>()
+            .release_dropped(|column| {
+                dropped.push(column);
+                false
+            });
 
+        delivered.extend(
+            app.world_mut()
+                .resource_mut::<ColumnStoreLink>()
+                .take_viewed()
+                .map(|viewed| viewed.column),
+        );
         for column in &outside {
             assert_eq!(
                 asked.get(column).copied(),
@@ -828,9 +893,14 @@ mod tests {
                 "a failed neighbour of {column:?} is generated once while a ticket holds the waiting column"
             );
         }
+        assert_eq!(stream_state(&app, dim, waiting), Some(Pending::Fetching));
         assert!(
-            world.resource::<ColumnProduction>().wants(waiting),
+            !delivered.contains(&waiting) && !dropped.contains(&waiting),
             "the waiting column stays unsent"
+        );
+        assert!(
+            !app.world().resource::<ColumnProduction>().is_idle(),
+            "the production keeps the waiting column"
         );
     }
 }
