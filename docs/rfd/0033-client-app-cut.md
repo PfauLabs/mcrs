@@ -1,0 +1,451 @@
+# RFD 33: Cut the client program, the client GUI and the crates below them
+
+- Authors: andreypfau
+- State: prediscussion
+- Labels: crate, client, gui
+
+This RFD gives the cut of seven crates that hold a line of `wide-directory`: `client`,
+`client_gui`, `client_widget`, `menu_geometry`, `chat_client`, `item_tooltip` and `font`. It
+gives the new crates, the witness of each new boundary and the migration steps. Read it before
+you move a file of one of these crates. Names in this RFD drop the prefix `mcrs_minecraft_`.
+
+This RFD holds no code. It applies RFD 14 and RFD 26. It changes RFD 5 in the points that
+section "The changes to RFD 5" lists.
+
+## Problem
+
+The seven crates hold 347 entries in seven `src/` directories. The limit of RFD 14 is 15 for
+each directory. RFD 26 gives a direction for each crate and no file list. RFD 5 gives a map
+for `client_gui`, but three of its crates pass the limit, and its file names are older than
+the tree.
+
+## What is known
+
+The author read the facts at commit `a8f72dfd5`. Each `cargo tree` command ran with
+`CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER=` in the environment, because the command compiles nothing.
+
+### The counts and the users
+
+The entries come from `ls <crate>/src | wc -l`. The users come from
+`cargo tree -i <crate> -e normal --prefix none --workspace | cut -d' ' -f1 | sort -u`. The
+last column is the count of crates in the stand-alone tree of RFD 26.
+
+| Crate | Directory | Entries | Crates above it | Stand-alone tree |
+|---|---|---|---|---|
+| `client_gui` | `crates/app` | 126 | `client` | 517, with `wgpu`, `tokio`, `save` |
+| `client` | `crates/app` | 67 | none | 680, with `wgpu`, `winit`, `server` |
+| `client_widget` | `crates/rules/ui` | 71 | 15: `chat_client`, `menu_geometry`, `gui_scene`, `gui_primitives`, `gui_item_icon`, `gui_render`, `gui_debug`, `gui_figure`, `client_world`, `client_entity`, `client_control`, `client_gui`, `client`, and 2 crates outside `crates/` | 3 |
+| `menu_geometry` | `crates/rules/ui` | 22 | `client_gui`, `client` | 50 |
+| `chat_client` | `crates/rules/ui` | 22 | `client_world`, `client_entity`, `client_control`, `gui_debug`, `gui_figure`, `client_gui`, `client`, and 2 crates outside `crates/` | 135 |
+| `item_tooltip` | `crates/rules/ui` | 20 | `client_gui`, `client` | 51 |
+| `font` | `crates/render/gui` | 19 | `gui_atlas`, `gui_scene`, `gui_primitives`, `gui_item_icon`, `gui_render`, `gui_debug`, `gui_figure`, `client_gui`, `client` | 118 |
+
+The stand-alone trees of the crates that are witnesses below:
+
+| Crate | Tree | It holds | It does not hold |
+|---|---|---|---|
+| `gui_scene` | 274 | `bevy_window`, `client_widget` | `wgpu`, `network`, `client_world` |
+| `gui_primitives` | 275 | `client_widget`, `font` | `wgpu`, `network` |
+| `gui_screen` | 81 | `bevy_ecs`, `bevy_input` | `client_widget`, `font` |
+| `client_world` | 395 | `tokio`, `network`, `chat_client`, `client_widget` | `wgpu`, `bevy_render`, `bevy_window` |
+| `client_control` | 400 | `client_world`, `bevy_window` | `wgpu` |
+
+### Other work on these crates
+
+- **Open pull requests.** `gh pr list --state open` gives one pull request on these crates.
+  Pull request 1217 edits `client_gui/src/chat.rs` and `client_gui/src/hotbar.rs`. Pull
+  request 1158 edits only `docs/rfd/0005-gui-crates.md`.
+- **The generator.** `tools/mcrs_minecraft_update/src/owners.rs` names none of the seven
+  crates. Each move of this RFD is a move of files that a person wrote.
+- **The docs site.** 73 distinct paths under `docs-site/src` name a file of the seven crates:
+  24 files of `client_gui/src`, 26 files of `client/src`, 8 files of `client/tests` and 15
+  paths of the other five crates. The command is
+  `grep -rhoE 'crates/[a-z/_]*mcrs_minecraft_<crate>/[A-Za-z0-9_/.]+' docs-site/src | sort -u`.
+  Each step runs it for the files that it moves, and updates each hit.
+- **The state of RFD 5.** Nine crates of RFD 5 exist: `resource_pack`, `font`,
+  `container_gesture`, `gui_atlas`, `gui_scene`, `gui_primitives`, `gui_item_icon`,
+  `gui_render`, `gui_screen`, and also `gui_debug` and `gui_figure` in `crates/app/gui`. The
+  central modules `next_screen`, `follow_menu_events`, `project_menu` and
+  `menu_screens_plugin` are in `client_gui` today. Thus step 11 of RFD 5 is not done.
+
+### The method of the edge counts
+
+A script read each file of a `src/`, with the test module removed. It listed the `crate::`
+paths, with the `pub use` lines of `lib.rs` resolved, and the workspace crates that the file
+names. A second script listed, for each module of `client_widget` and of `chat_client`, the
+files of the other crates that name one of its items. Each file list of this RFD comes from
+these two lists. The lists show a name, not its position. Thus a placement by determinations 9
+and 17 of RFD 14 is marked "to verify": the implementer checks that the one file uses the type
+as a parameter or as a result.
+
+### Facts about `client_widget`
+
+- `gui_scene` names only `GuiPoint`. `menu_geometry` names `GuiPoint` and `GuiRect`.
+- `gui_primitives` names `GuiExtent`, `GuiRect`, `TooltipRequest`, `TooltipAnchor` and
+  `WidgetId`. It names no widget and no layout item.
+- `chat_client` names the edit box files, `anchor`, `step` and `length_unit`.
+- No file outside `client_gui` names an item of the layout files `child`, `layout_cell`,
+  `padding`, `grid`, `grid_child`, `stack`, `row_fill`, `header_content_footer` and
+  `text_extent`. In `client_gui`, only screen files name them. No file of the menu host names
+  them (`menu`, `menu_draw`, `menu_input`, `leaf_draw`, `scroll_area_draw`, `tab_bar_draw`,
+  `edit_box_draw`, `menu_cursor`).
+- No widget file names a layout file. The layout files name only geometry files and
+  `standard_sizes`.
+- `widget_kind` names each widget kernel. Thus each user of `Widgets` pays for each kernel.
+- The files `widgets_adopt`, `widgets_draw`, `widgets_edit`, `widgets_focus` and
+  `widgets_pointer` each hold one block `impl Widgets` and private helper items. The type
+  `Widgets` is in `widgets.rs`. The six files have 1,569 lines.
+
+### Facts about the other crates
+
+- `menu_geometry`: 12 files have the prefix `creative_`, and `visible_tabs` names only them.
+  They name `grid`, `background_part` and `texture_rect` of the container part. No container
+  file names a creative file.
+- `chat_client`: `client_control` names only `MAX_INPUT`, `normalize`, `Outgoing` and
+  `Signing`. Its tree holds `client_world`, and `client_world` names `chat_screen`,
+  `command_input`, `history`, `log` and `overlay`. Thus `client_control` pays for each file.
+- `item_tooltip`: `client_gui` is the one direct user. No file has a dependency that the
+  other files do not have, except `resource` in `random_painting_part`.
+- `font`: `font_dump_tests` and `inflate_zip` are test modules in `src/`. `font_load_failure`
+  has one namer, `font`. `language_error` has one namer, `language`.
+- `client`: the lint counts 49 of the 67 entries, because `lib.rs` gates 18 modules with a
+  feature or a target. `config` has 9 namers and `block_catalog` has 6. `camera` names
+  `input`. `dev`, `dev_knobs`, `local_server`, `light_volume`, `offscreen`, `scene_capture`
+  and `screenshot` name `config`.
+- `client_gui`: `gesture_input` and `hover` name `creative_clicks` and `creative_grid`.
+  `menu_screen_kind` names `creative_tab_content`. `pause_plugin` names `click_state`.
+  `crosshair` and `health_hud` name `level_loading_screen`. `options_plugin` names
+  `open_start_options`, and that file names `title_screen`. `hud_visibility` has four
+  namers: `chat`, `crosshair`, `health_hud` and `hotbar`.
+
+## Determination
+
+None. The maintainer decides the points of section "Open questions".
+
+## Proposal
+
+Each table gives the files of today. "to" marks a placement of step 1 of RFD 26. A count
+includes `lib.rs`.
+
+### `client_widget`: five crates
+
+The cause of the width is one crate for five things: the geometry, the edit box, the layout,
+the widget kernels and the widget set. Each of the five has a user that takes it without one of
+the others.
+
+| Crate | Files | Entries |
+|---|---|---|
+| `gui_geometry` (new) | `gui_point`, `gui_rect`, `gui_extent`, `axis`, `alignment`, `arithmetic`, `saturate`, `standard_sizes` | 9 |
+| `edit_box` (new) | `edit_box`, `edit_box_frame`, `edit_box_highlight`, `edit_box_hint`, `edit_box_look`, `edit_box_part`, `edit_box_run`, `length_unit`, `step`, `anchor`, `key_modifiers`, `gui_key` | 13 |
+| `gui_layout` (new) | `child`, `layout_cell`, `padding`, `equal_gaps`, `frame`, `grid`, `grid_child`, `header_content_footer`, `row_fill`, `stack`, `text_extent` | 12 |
+| `widget_kernel` (new) | `caption_layout`, `checkbox`, `cycle_button`, `slider`, `tab_bar`, `navigation`, `widget_id`, `widget_event`, `tooltip_request`, `scroll_area`, `scroll_panel`, `selection_list`, `list_frame`, `widget_list`; `tab` to `tab_bar`; `scrollbar` to `scroll_area` after the cut, because `widget` names it today | 15 |
+| `client_widget` (the widget set) | `widget`, `widget_kind`, `widgets`, `widget_value`, `widget_placement`, `widget_sprite`, `button_sprite`, `icon_form`, `overflow`, `gui_input`, `input_device`, `pointer_button`; the five `widgets_*` files to `widgets`; `area_slot` and `tooltip_delay` to `widget`; `widget_push_error`, `pointer_press`, `tab_sprite` and `pointer_shape` to `widgets` | 13 |
+
+The 70 files of today have one home each: 8, 12, 11, 16 and 23. The five crates are in
+`crates/rules/ui`, in layer 4. Each has no Bevy. `gui_geometry` keeps `glam` and `libm`.
+
+The edges go one way: `edit_box`, `gui_layout` and `widget_kernel` take `gui_geometry`.
+`widget_kernel` takes `edit_box` for `KeyModifiers` of `WidgetEvent`. `client_widget` takes
+`widget_kernel` and `edit_box`. `client_widget` does not take `gui_layout`.
+
+The witness for each pair, by determination 15 of RFD 14:
+
+| Pair | Witness | It builds with | It builds without |
+|---|---|---|---|
+| `gui_geometry` and each other part | `gui_scene`, `menu_geometry` | `gui_geometry` | the other four |
+| `edit_box` and `gui_layout` | `chat_client` | `edit_box` | `gui_layout` |
+| `edit_box` and `widget_kernel` | `chat_client` | `edit_box` | `widget_kernel` |
+| `edit_box` and `client_widget` | `chat_client` | `edit_box` | `client_widget` |
+| `widget_kernel` and `gui_layout` | `gui_primitives` | `widget_kernel` | `gui_layout` |
+| `widget_kernel` and `client_widget` | `gui_primitives` | `widget_kernel` | `client_widget` |
+| `gui_layout` and `client_widget` | `gui_menu` of RFD 5 | `client_widget` | `gui_layout` |
+
+The last witness does not exist today. Thus the cut of `gui_layout` comes after the move of
+`gui_menu`. `chat_client` is a witness for the bot: `client_world` takes `chat_client`, and
+its tree then holds `edit_box` and no widget set.
+
+The widget set closes only with reading C of RFD 14 (determination 22): an impl is in the file
+of its type. The result is a file `widgets.rs` of about 1,570 lines. Without that placement the
+widget set has 18 entries, and no user takes a part of `Widgets`. The maintainer decides this
+point (open question 1).
+
+### `menu_geometry`: two crates
+
+| Crate | Files | Entries |
+|---|---|---|
+| `menu_geometry` | `menu_geometry`, `entry_corner`, `entry_layout`, `grid`, `inventory_entries`, `menu_labels`, `title_position`, `background_part`, `texture_rect` | 10 |
+| `creative_geometry` (new, `crates/rules/ui`) | the 12 files `creative_*` and `visible_tabs` | 14 |
+
+`creative_geometry` takes `menu_geometry`. The witness is `gui_container`: it builds with
+`menu_geometry` and without `creative_geometry`. The witness exists after the move of
+`gui_container`, which is the amendment of RFD 5. Thus the cut waits for that move (step 5 of
+RFD 26).
+
+### `chat_client`: placement, then one cut that waits
+
+Placement, to verify: `click_mode`, `input_style`, `outcome` and `style_click` to
+`chat_screen`; `abilities` to `command_input`. The function `normalize` has one caller in the
+crate and one caller outside it, so it keeps its file. The result is 17 entries.
+
+The cut: the outgoing line below the chat screen.
+
+| Crate | Files | Entries |
+|---|---|---|
+| `chat_message` (new, `crates/rules/ui`) | `max_input`, `normalize`, `outgoing`, `signing`, `closed`, `history_change` | 7 |
+| `chat_client` | `chat_screen`, `command_input`, `entries`, `history`, `key`, `log`, `overlay`, `suggestion_menu`, `tab_direction`, `unsent_draft` | 11 |
+
+`chat_message` has the dependency `mcrs_command_reader` only. The remainder has `command`,
+`command_graph`, `item`, `protocol_game` and `edit_box`. The intended witness is
+`client_control`. It is not a witness today, because its tree holds `client_world`. It becomes
+a witness when the chat part of `client_world` is a crate that `client_control` does not take.
+That cut is in the RFD of `client_world`. If that RFD gives no such crate, `chat_client` has no
+cut and gets a new design (step 6 of RFD 26).
+
+### `item_tooltip`: placement only
+
+RFD 26 gives no cut. Placement, to verify: `decimal` to `attribute_parts`; `item_name` to
+`name_part`; `enchantment_entry` and `map_summary` to `tooltip_inputs`; the functions of
+`name_part`, `profile_part` and `random_painting_part` to their one caller,
+`append_tooltip_parts`. The result is 13 entries.
+
+### `font`: placement only
+
+1. `font_dump_tests` moves to `tests/it`. Its helper `inflate_zip` moves with it. `client_gui`
+   holds a second `inflate_zip` with the same body; the one copy that stays is the copy of the
+   crate that reads the jar.
+2. `font_load_failure` to `font`, and `language_error` to `language`, to verify.
+
+The result is 15 entries. The test names `Toggle` of `font_definition` and `ImageSource` of
+`font_glyph`. If one of them is not public, the test stays a unit test in the file of the item
+that it tests, and it does not widen the interface. If one of the two placements fails, the
+crate has 16 entries, and open question 5 applies.
+
+### `client_gui`: the map of RFD 5 with three more cuts
+
+The file lists of RFD 5 are older than the tree. This table is the map for the 126 files of
+today. The crates of layer 7 are in `crates/app/gui`. `gui_menu` and `gui_menu_draw` are in
+`crates/render/gui`.
+
+| Crate | Files | Entries |
+|---|---|---|
+| `gui_menu` | `menu`, `menu_event`, `menu_event_kind`, `menu_input`, `menu_input_systems`, `menu_plugin`, `cursor_grab`, `edit_input`, `search_input`, `lays_out`, `widget_screen`, `widgets_of`, `lay_out_widget_screen`, `option_caption`; `menu_cursor` to `menu_plugin` | 15 |
+| `gui_menu_draw` (new in this RFD) | `menu_draw`, `leaf_draw`, `scroll_area_draw`, `tab_bar_draw`, `edit_box_draw` | 6 |
+| `gui_chat` | `chat`, `chat_input`, `chat_suggestions`, `chat_view` | 5 |
+| `gui_slots` (new in this RFD) | `menu_stacks`, `slot_icon_plugin`, `draw_gate`, `shown_drag_preview` | 5 |
+| `gui_container` | `click_state`, `container_draw`, `container_screen`, `gesture_input`, `hover`, `inventory_clicks`, `item_key_codes`, `menu_background`, `menu_item_tooltip`, `menu_label_text`, `menu_screen`, `menu_screen_kind`, `open_start_inventory`; `close_menu_screen` and `follow_open_menu` to `container_screen`; `wheel_notches` to `click_state` | 14 |
+| `gui_creative` | `creative_clicks`, `creative_grid`, `creative_inventory_clicks`, `creative_item_tooltip`, `creative_screen_draw`, `creative_screen_input`, `creative_screen_plugin`, `creative_screen_state`, `creative_search_edit`, `creative_search_index`, `creative_tab_content`; `creative_screen_edit` and `creative_pointer` to `creative_screen_input`; `creative_target` to `creative_clicks`; `creative_tab_view` to `creative_screen_state`; `creative_stitch_requests` and `creative_screen_open` to `creative_screen_plugin`; `loaded_creative_report` ends (step 17 of RFD 5) | 12 |
+| `gui_hud` | `health_hud`, `game_mode_switcher`, `crosshair`, `attack_indicator`, `aim`, `spectator_blocks`, `hotbar` | 8 |
+| `gui_options` | `options_screen`, `option_screen`, `option_sub_screen`, `accessibility_settings_screen`, `controls_screen`, `mouse_settings_screen`, `video_settings_screen`, `options_plugin`, `follow_option_screen`, `lay_out_option_screen`, `max_gui_scale`; `menu_options_systems` to `options_plugin` | 12 |
+| `gui_session` | `title_screen`, `title_draw`, `title_plugin`, `show_title_screen`, `disconnected_screen`, `level_loading_screen`, `message_screen`, `session_screens`, `session_screens_plugin`, `open_start_options`; `title_screen_state` to `title_screen`; `follow_title_screen` and `lay_out_title_screen` to `title_plugin`; `follow_disconnected_screen` to `session_screens_plugin` | 11 |
+| `gui_in_world` (new in this RFD) | `pause_screen`, `pause_overlay`, `pause_plugin`, `death_screen`, `death_screen_plugin`, `open_start_pause`; `follow_pause_screen`, `follow_pause_overlay` and `open_pause_screen` to `pause_plugin` | 7 |
+| `gui_worlds` | `select_world_screen`, `create_world_screen`, `delete_world_screen`, `world_entry`, `world_rows`, `world_list_error_screen`, `follow_create_world`, `follow_list_answer`, and `worlds_plugin` from `menu_screens_plugin` | 10 |
+| `gui_screen` (exists) | `hud_visibility` | 12 after the move |
+| `client_entity_view` (see `client`) | `sign_text` | |
+| tests of `gui_creative` | `creative_screen_tests`, `creative_screen_view_tests`, `creative_item_tooltip_tests`, `corpus_language` | not in `src/` |
+| end | `next_screen`, `follow_menu_events`, `project_menu`, `screen_bridge`, `menu_screens_plugin` (step 11 of RFD 5); `menu_test_app` (each crate gets the builder that its tests use); `inflate_zip`; `lib` | |
+
+`crates/app/gui` then holds 11 crates, and `crates/render/gui` holds 10.
+
+**The cuts that RFD 5 does not have.** RFD 5 gives `gui_menu` 17 files, and `gui_container`
+and `gui_creative` 16 files each. Its `gui_session` has 24 files with the files of today.
+
+| New crate | The cut | Witness |
+|---|---|---|
+| `gui_menu_draw` | The draw of a menu, apart from its state, its input and its plugin. It takes `gui_menu`. `menu_plugin` names no draw file. | `gui_container` and `gui_hud` build with `gui_menu` and without `gui_menu_draw`. They name `cursor_grab` and `menu_input` only. |
+| `gui_slots` | The stacks of the open menu, the slot icons and their draw gate, below the container screens. This is the shape of the plugin rule of RFD 26: the state is the lower part. | `gui_hud` builds with `gui_slots` and without `gui_container`. `hotbar` names `menu_stacks` and `draw_gate` only. |
+| `gui_in_world` | The pause and the death screens, apart from the title and the session flow. No edge exists between the two sets. | `gui_worlds` builds with `gui_session` and without `gui_in_world`. It names `title_screen`, `show_title_screen`, `disconnected_screen` and `session_screens`. |
+
+The hotbar moves from `gui_container` of RFD 5 to `gui_hud`, because it draws over a world
+with no screen.
+
+**The edges that a step must remove before its move.** Each is a change of design, not a move.
+
+- `gesture_input`, `hover` and `menu_screen_kind` name creative files. Step 20 of RFD 5
+  removes these edges.
+- `pause_plugin` names `click_state`. The fact that it reads moves to `gui_screen`, or the
+  pause reads the screen stack.
+- `HudVisibility` moves to `gui_screen`. It is a fact of the screen stack with four readers
+  in three crates. The session flow writes it for the level loading screen. `crosshair` and
+  `health_hud` then name no session file.
+- `open_start_options` moves to `gui_session`, and `options_plugin` names it no more. The
+  session plugin orders it.
+- The three test files of the creative screen move to `tests/it` of `gui_creative`. They use
+  the public plugin and the public state. A test that needs a private item stays a unit test
+  in the file of that item.
+
+### `client`: the program and ten library crates
+
+The program keeps `main`, the assembly for the native target and for the web, the window, the
+input devices and the process options (leaf rule 1 of RFD 26). The ten crates are in a new
+sub-group directory `crates/app/client`, so that `crates/app` holds 6 members.
+
+| Crate | Files | Entries | Criterion and witness |
+|---|---|---|---|
+| `client` (the program) | `main`, `native`, `web`, `app_nap`, `config`, `game_directory`, `options`, `window_options`, `input`, `hand_keys_plugin`, `control`, `client_terrain_plugin`, `show_world`, `vanilla` | 15 | Leaf rule 1 |
+| `client_headless` | `headless`, `client_core_plugins` | 3 | Step 4, profile "Bot". A new row of `crates/profiles.json` refuses `wgpu`, `bevy_render`, `bevy_window` and `winit` for this crate. |
+| `client_dev` | the 13 files `dev` and `dev_*` | 14 | Step 2, feature `dev`. The build with the feature off does not hold the crate or its 7 dependencies. |
+| `client_local_server` | `local_server`, `world_list`, `test_support` | 4 | Step 2, feature `singleplayer`. The build with the feature off does not hold `server`. |
+| `client_scene_capture` | `scene_capture`, `scene_record` | 3 | Step 2, feature `scene` |
+| `client_capture` | `screenshot`, `offscreen`, `settle` | 4 | The web build does not take it. `client_scene_capture` takes it. |
+| `client_terrain` | `block_catalog`, `cave`, `column_tints`, `loader`, `mesh_queue`, `section_drawn`, `sections`, `stream`, `stream_focus`, `streaming`, `tint`, `terrain_debug_entry`, `title`; `loader_tests` to `tests/it` | 14 | RFD 26, the row of `client`: the terrain stream. `client_dev` and `client_entity_view` take it. |
+| `client_light` | `light_volume`, `light_color_plugin` | 3 | Own dependencies `light_engine`, `light_render`, `light_color`, `chunk` |
+| `client_sky` | `sky`, `sky_state`, `frozen_clocks` | 4 | RFD 26, the row of `client`: the sky. Own dependencies `environment`, `fog`, `dimension` |
+| `client_entity_view` | `entities`, `local_player_body`, `player_skins`, `skin_download`, `name_tag`, `glyph_page`, `sign_text`, and `sign_text` of `client_gui` as `sign_text_layout` | 9 | RFD 26, the row of `client`: the entity and name view. Own dependencies `entity_render`, `skin_textures`, `pose` |
+| `client_camera` | `camera`, `camera_distance` | 3 | `client_sky`, `client_capture` and `client_entity_view` take it without `client_terrain`. |
+| `client_options` (exists, `crates/rules/ui`) | `options_file` | | Step 3. The file uses Bevy today, so the move needs a change first. |
+
+The 66 files of today have one home each. Three feature parts lower no count of the lint,
+because the lint does not see a gated module. They lower the full count, which is the target.
+
+**The edges that a step must remove before its move.**
+
+- `config` has 9 namers, and seven of them leave the program. A library crate cannot name
+  the program. `AGENTS.md` says that configuration comes through the plugin. Thus each
+  library plugin gets its settings as fields, and the program maps the process options to
+  those fields. `Knobs` and `MAX_VIEW_DISTANCE` are two of the names. This is a change of
+  design in the program, and it comes first.
+- `camera` names `input`. The value that the camera reads becomes a resource of
+  `client_camera`, and `input` writes it.
+- `sky` and `stream` name `vanilla`. The items that they read move to the crate that owns
+  the concept, or the program gives them through the plugin.
+- `block_catalog` names `client_gui`. That name moves to a GUI crate of the table above.
+
+**The pairs.** RFD 26 names the terrain stream, the sky, the entity and name view and the
+headless group as parts, and the three feature parts. This RFD adds `client_light`,
+`client_camera` and `client_capture`. `client_camera` has three users that do not take
+`client_terrain`. `client_light`, `client_sky`, `client_entity_view` and `client_capture` have
+one user each: the program. Thus the pairs between them have no production witness. Leaf rule
+1 is the only criterion for them: the program holds no plugin that a second program can use.
+The maintainer decides whether leaf rule 1 is enough for the three additions (open question 2).
+
+**The profiles.** The profile "Bot" gives `client_headless`. The profiles "Model and structure
+viewer" and "Online world map" give no cut in this scope. Each file of the terrain stream
+names `client_world` or a Bevy resource of the program, and these profiles refuse layer 5.
+`font` and `gui_geometry` have no Bevy and no `network`, so both profiles can take them today.
+One row of the profile check keeps that true for `font`: the root crate `font` refuses
+`bevy_render`, `bevy_window`, `network` and `tokio`.
+
+### The changes to RFD 5
+
+RFD 5 is in the state prediscussion. Its pull request 1158 is open. The author of RFD 5 makes
+these changes in that pull request, with this RFD as the reason.
+
+- The crate table gets `gui_menu_draw`, `gui_slots` and `gui_in_world`. The total is 21.
+- The hotbar is a file of `gui_hud`. `slot_icon_plugin`, `menu_stacks` and `draw_gate` are
+  files of `gui_slots`.
+- `sign_text` moves to `client_entity_view`, not to `client` (determination 8).
+- The sentence "15 is a guide, not a rule" of section "Objections" ends, and so does the
+  sentence about a finding that a new crate keeps. Determination 12 of RFD 5 already says so.
+- The amendment "No cut into two crates" of `menu_geometry` gets the name of the crate,
+  `creative_geometry`.
+
+## Migration
+
+Each step is one job of one implementer and one commit. Each step updates `docs/crates.md`,
+the workspace manifest and the hits of the docs site. Each step that removes the last entry
+above 15 of a crate removes its line of `.deslop-please.allow`. A step that changes a crate
+`*client*` or `*gui*` runs the skill `run-client`.
+
+Pull request 1217 edits `chat.rs` and `hotbar.rs`. Steps 3 and 13 edit the `use` lines of one
+of the two files, and steps 17 and 18 move them. These four steps come after the merge of pull
+request 1217. Each other step edits neither file. Thus steps 1, 2, 5, 6 and 8 to 12 can start
+now.
+
+| Step | Crates | Content | Entries before and after | Witness to check | Conflicts |
+|---|---|---|---|---|---|
+| 1 | `client_widget` | Placement: the five `widgets_*` files, the six small types of the widget set, and `tab`. No other crate changes. | 71 to 59 | none | 2, 3, 4, 16 |
+| 2 | `client_widget`, `gui_geometry`, and the `use` lines of 9 crates | Move the geometry. The hub step; it goes alone. | 59 to 51; new 9 | `cargo tree -i mcrs_minecraft_client_widget` does not list `gui_scene` and `menu_geometry` | each step that edits a GUI file |
+| 3 | `client_widget`, `edit_box`, `chat_client`, `client_gui` | Move the edit box. It edits the `use` lines of `chat.rs`. | 51 to 39; new 13 | the tree of `chat_client` holds `edit_box` and no `client_widget` | 2, 4, 1217 |
+| 4 | `client_widget`, `widget_kernel`, `gui_primitives`, `client_gui` | Move the kernels. `scrollbar` goes into `scroll_area`. The step comes after step 3, because `widget_kernel` takes `edit_box`. | 39 to 24; new 15 | the tree of `gui_primitives` holds `widget_kernel` and no `client_widget` | 2, 3 |
+| 5 | `font` | The test leaves `src/`; two placements. | 19 to 15 | none | none |
+| 6 | `item_tooltip` | Placement. | 20 to 13 | none | none |
+| 7 | `chat_client` | Placement. | 22 to 17 | none | 3 |
+| 8 | `client` | The settings of each plugin as fields; `config` loses its seven namers outside the program. `camera` reads its own resource. | 67 to 67 | none | 9 to 12 |
+| 9 | `client`, `client_headless`, `xtask` | The headless group and its profile row. | 67 to 65; new 3 | the profile check | 8 |
+| 10 | `client`, `client_camera`, `client_terrain`, `client_light`, `client_sky` | In this order, one commit for each crate. `loader_tests` leaves `src/`. | 65 to 44 | the tree of `client_sky` holds `client_camera` and no `client_terrain` | 8, 11, 12 |
+| 11 | `client`, `client_entity_view`, `client_capture`, `client_scene_capture` | The entity and name view; the capture tools. | 44 to 32 | the tree of `client` without the feature `scene` holds no `client_scene_capture` | 10, 22 |
+| 12 | `client`, `client_dev`, `client_local_server`, `client_options` | The two feature parts and `options_file`. | 32 to 15 | the tree of `client` with `--no-default-features` holds no `client_local_server`, no `server` and no `client_dev` | 10, 11 |
+| 13 | `client_gui`, `gui_screen` | `HudVisibility` to `gui_screen`; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 125 | none | 1217, 17, 18 |
+| 14 | `client_gui`, `client_world`, `client` | Step 11 of RFD 5: the world screens as entities; the central modules end. | 125 to about 121 | none | 20, 21 |
+| 15 | `gui_menu`, `gui_menu_draw`, `client_gui` | Step 16 of RFD 5, as two crates. | new 15 and 6 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step |
+| 16 | `client_widget`, `gui_layout`, `client_gui` | Move the layout. | 24 to 13; new 12 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
+| 17 | `gui_chat` | Step 18 of RFD 5. It moves `chat.rs`. | new 5 | none new | 1217 |
+| 18 | `gui_slots`, `gui_hud` | The slot state; then the HUD with the hotbar. It moves `hotbar.rs`. | new 5 and 8 | the tree of `gui_hud` holds `gui_slots` and no `gui_container` | 1217, 19 |
+| 19 | `gui_container`, then `gui_creative` | Steps 17, 20 and 21 of RFD 5. The creative tests leave `src/`. | new 14 and 12 | the tree of `gui_container` holds no `gui_creative` | 18, 23 |
+| 20 | `gui_options`, `gui_session`, `gui_in_world` | Step 23 of RFD 5, with the pause and the death screens apart. | new 12, 11 and 7 | the tree of `gui_session` holds no `gui_in_world` | 13, 14 |
+| 21 | `gui_worlds`, `client`, workspace | The world screens; `client_gui` ends. | 126 to 0; new 10 | the tree of `gui_worlds` holds `gui_session` and no `gui_in_world` | 20 |
+| 22 | `client_entity_view` | `sign_text` of `client_gui` arrives. It can come at each point after step 11. | 8 to 9 | none | 11 |
+| 23 | `menu_geometry`, `creative_geometry`, `gui_creative` | The creative geometry. | 22 to 10; new 14 | the tree of `gui_container` holds `menu_geometry` and no `creative_geometry` | 19 |
+| 24 | `chat_client`, `chat_message`, `client_control` | The outgoing line. It waits for the RFD of `client_world`. | 17 to 11; new 7 | the tree of `client_control` holds `chat_message` and no `chat_client` | 7 |
+
+Steps 1 to 4 are the hub steps, and each goes alone. Steps 5, 6 and 7 are independent of each
+other and of the hub steps, except step 7 after step 3. The client group (8 to 12) and the GUI
+group (13 to 21) touch different crates, except the assembly files `native` and `web`. Thus one
+step of each group can run at the same time. `AGENTS.md` allows three open migrations. The
+three are: the widget cut, the client cut and the GUI cut.
+
+## Options not chosen
+
+- **Keep the layout in the widget set.** Refused. The remainder then has 24 entries.
+- **A crate for the scroll kernels apart from the other kernels.** Refused. No crate takes
+  one of the two without the other.
+- **A crate for `TooltipRequest` and `WidgetId` alone.** Refused. It is a crate for one
+  helper. The two items are kernels, and `gui_primitives` takes the kernel crate.
+- **The key and pointer vocabulary as a crate.** Refused. Each crate that takes
+  `key_modifiers` without the edit box also takes `gui_menu`, so no witness exists.
+- **Cut `client_gui` at each plugin.** Refused by the plugin rule of RFD 26.
+- **Cut `chat_client` into the log and the input.** Refused. `client_world` and the chat
+  screen take both, and the profile "Bot" refuses no cost of the input.
+- **A cut of `item_tooltip`.** Refused. It has one user and no part with a refused cost.
+- **A feature in a new client crate for the files of the feature `scene`.** Refused. A gated
+  module is a blind spot of the lint. The feature of the program becomes an optional
+  dependency on a crate.
+
+## Open questions
+
+1. `Widgets` in one file of about 1,570 lines, by reading C of RFD 14: is that the design?
+   The other design makes each interaction a kernel that takes a view of the set, and it has
+   no witness today.
+2. Is leaf rule 1 enough for `client_light`, `client_camera` and `client_capture`, which RFD
+   26 does not name? Without them the program has 22 entries.
+3. The names: `edit_box`, `widget_kernel`, `gui_geometry`, `gui_layout`, `gui_in_world`,
+   `gui_slots`, `client_entity_view`. `AGENTS.md` keeps the prefix `mcrs_minecraft_` for
+   each.
+4. `crates/app/client` as a sub-group directory. Without it `crates/app` holds 15 members
+   after the end of `client_gui`, which is the limit.
+5. `font` at exactly 15 entries. If a placement fails, the candidate cut is the language
+   (`language`, `language_error`) apart from the font. The author did not measure a witness.
+6. `title.rs` of the client is in `client_terrain`, because it names `block_catalog`. RFD 26
+   moves the panorama of `render` to `gui_render`. The RFD of `render` decides the home of
+   this file.
+
+## What would reopen this
+
+- A placement marked "to verify" fails, and a crate stays above 15 entries.
+- The RFD of `client_world` gives no chat crate. Then `chat_client` goes to step 6 of RFD 26.
+- A test of the creative screen needs a private item after its move.
+- The settings as plugin fields need more than the nine namers of `config`.
+- `gui_container` takes `gui_menu_draw` or `gui_creative` after its move. Then two witnesses
+  of this RFD are false.
+
+## Objections
+
+The review pass of RFD 1 did not run. No objection is recorded.
+
+## References
+
+- RFD 5: Split the client GUI into crates by screen. `docs/rfd/0005-gui-crates.md`.
+- RFD 14: The crate rule and the sub-group directories of a layer.
+  `docs/rfd/0014-crate-rule-and-layer-groups.md`.
+- RFD 26: The cut criteria for a crate that has no witness.
+  `docs/rfd/0026-crate-cut-criteria.md`.
+- `AGENTS.md`, sections "Layers", "ECS" and "Working discipline".
+- `.agents/rules/rendering.md`.
+- `crates/profiles.json` and the profile check of `xtask`.
+
+## Status
+
+2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
+exists. The file lists come from a script over the `use` lines, and each placement is marked
+"to verify". The author did not read `.agents/rules/rendering.md` against each move, and did
+not build a crate.
