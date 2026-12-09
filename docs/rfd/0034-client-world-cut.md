@@ -533,8 +533,9 @@ crate.
    and the aim state waits for a witness: a crate that takes one and not the other. The chat
    screen crate of RFD 5 is the first candidate. Does the maintainer accept the remainder until
    then?
-2. **`client_entity` stays at 20 entries.** The maintainer decides: an own RFD with the candidate
-   of section "`client_entity`: no cut", or an order after the cut of `client`.
+2. **`client_entity` stays at 20 entries.** Answered by RFD 49. The crate gives its drawing
+   inputs to `client_entity_view`, and two more items move by the placement rule. Its allow line
+   goes in step 2 of RFD 49, after step 9 of this RFD.
 3. **The fixtures.** Closed. A fixture follows its tests. The tests read private items, so the
    fixture and its tests stay in `client_world` until the crate that owns those items is cut.
    Step 2 keeps the two fixture files in `src/`.
@@ -607,3 +608,9 @@ answer it.
 `client_column`. Only the tests of `client_world` read them, and no item becomes public only for a
 test. The fixture of `client_world` builds each value through the public API of `Column` and
 `Section`.
+
+2026-12-10: open question 2 is answered by RFD 49, `docs/rfd/0049-client-entity-cut.md`. The
+author of RFD 49 measured the candidate of section "`client_entity`: no cut". The half that moves
+the model of the motion down lowers no count. The half that moves the drawing inputs has a
+witness, `client_headless`, when the three writes of `entity_visual_frame` leave together. Step 9
+of this RFD does not change. RFD 49 runs its two steps after it.
