@@ -4,11 +4,6 @@ use mcrs_minecraft_reports::registries;
 
 use crate::constant_name;
 
-const UNNAMED_ENTRIES: [(&str, &str); 2] = [
-    ("minecraft:loot_table", "minecraft:blocks/"),
-    ("minecraft:loot_table", "minecraft:entities/"),
-];
-
 const NAMED_ENTRIES: [(&str, &str); 2] = [
     ("minecraft:sound_event", "minecraft:ambient."),
     ("minecraft:sound_event", "minecraft:music."),
@@ -21,33 +16,6 @@ const TYPED_READERS: [&str; 2] = [
 
 pub fn has_typed_reader(registry: &str) -> bool {
     TYPED_READERS.contains(&registry)
-}
-
-pub fn definition_text(
-    out: &mut String,
-    registry: &str,
-    key: &str,
-    value: Option<&str>,
-    marker: Option<&str>,
-) {
-    if let Some(value) = value {
-        if !out.is_empty() {
-            out.push('\n');
-        }
-        if let Some(marker) = marker {
-            out.push_str(&format!("pub enum {marker} {{}}\n\n"));
-        }
-        out.push_str(&format!(
-            "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n\
-             impl Registered for {value} {{\n    \
-                 const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
-             }}\n"
-        ));
-    } else {
-        out.push_str(&format!(
-            "pub const {key}: ResourceLocation<'static> = rl!(\"{registry}\");\n"
-        ));
-    }
 }
 
 fn by_protocol_id<'r>(
@@ -149,18 +117,6 @@ pub fn reported_keys(
     named_constants(registry, value, "ResourceKey", &named).map(Some)
 }
 
-pub fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {
-    entries
-        .iter()
-        .filter(|name| {
-            !UNNAMED_ENTRIES
-                .iter()
-                .any(|&(unnamed, prefix)| unnamed == registry && name.starts_with(prefix))
-        })
-        .cloned()
-        .collect()
-}
-
 pub fn named_constants(
     registry: &str,
     value: &str,
@@ -184,6 +140,7 @@ mod tests {
         BLOCK, CATALOG_LIB, CATALOG_MANIFEST, Data, Statics, assert_refused, constants, dirs,
         food_owns, generated, in_food_crate, in_keys_crate, reports,
     };
+    use crate::key_writer;
     use crate::keys::{Files, generate};
     use crate::owner::{Constants, Crates};
 
@@ -308,6 +265,7 @@ mod tests {
             &Crates::default(),
             &dirs(),
         )
+        .and_then(|mut files| key_writer::format(&mut files).map(|()| files))
         .map(in_keys_crate)
         .map(in_food_crate)
     }

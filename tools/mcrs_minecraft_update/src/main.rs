@@ -12,6 +12,7 @@
     expect(clippy::disallowed_macros, reason = "test input is written as JSON")
 )]
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -20,10 +21,12 @@ use mcrs_minecraft_client_jar::{RELEASE, get, official_dir};
 use mcrs_minecraft_reports::{Datapack, Names, registries};
 
 use crate::crate_dirs::CrateDirs;
+use crate::owner::Owner;
+use crate::shape_file::{SHAPES, ShapeFile};
+use crate::target::CATALOG_CRATE;
 
 mod block_entity_assets;
 mod blocks;
-mod catalog;
 mod constant_name;
 mod corpus;
 mod crate_dirs;
@@ -44,7 +47,6 @@ mod owners;
 mod potions;
 mod registry_diff;
 mod release;
-mod rustfmt;
 mod shape_file;
 mod shapes_file;
 mod target;
@@ -338,7 +340,7 @@ fn keys_files(root: &Path, names: Option<&Names>, dirs: &CrateDirs) -> Result<ke
     };
     let registries = registries::read(&stored.join("registries.json"))?;
     let crates = owner::Crates {
-        above_catalog: catalog::above_catalog(root, owners::OWNERS, dirs)?,
+        above_catalog: above_catalog(root, owners::OWNERS, dirs)?,
         own_lists: owners::OWN_LISTS
             .iter()
             .map(|krate| (*krate).to_owned())
@@ -356,7 +358,7 @@ fn keys_files(root: &Path, names: Option<&Names>, dirs: &CrateDirs) -> Result<ke
         &crates,
         dirs,
     )?;
-    item_shapes::add_key_files(&mut files, &item_shapes::read(root)?, &registries, dirs)?;
+    item_shapes::add_key_files(&mut files, &self::read(root)?, &registries, dirs)?;
     let appended = [
         AppendedImpl {
             registry: potions::POTION,
@@ -377,7 +379,6 @@ fn keys_files(root: &Path, names: Option<&Names>, dirs: &CrateDirs) -> Result<ke
             .get_mut(appended.enum_file)
             .ok_or_else(|| format!("{}: not generated", appended.enum_file))?;
         source.push_str(&(appended.implementation)(&json)?);
-        *source = rustfmt::rustfmt(appended.enum_file, source)?;
     }
     let json = definitions_json(
         root,
@@ -385,12 +386,36 @@ fn keys_files(root: &Path, names: Option<&Names>, dirs: &CrateDirs) -> Result<ke
         game_rules::REGISTRY,
         game_rules::DEFINITIONS,
     )?;
-    let definition_file = rustfmt::rustfmt(
-        game_rules::DEFINITION_FILE,
-        &game_rules::definition_impl(&json)?,
-    )?;
-    files.insert(game_rules::DEFINITION_FILE.to_owned(), definition_file);
+    files.insert(
+        game_rules::DEFINITION_FILE.to_owned(),
+        game_rules::definition_impl(&json)?,
+    );
     Ok(files)
+}
+
+fn above_catalog(
+    root: &Path,
+    owners: &[Owner],
+    dirs: &CrateDirs,
+) -> Result<BTreeSet<String>, String> {
+    let mut above = BTreeSet::new();
+    for owner in owners {
+        let manifest = root.join(dirs.file(owner.krate, "Cargo.toml")?);
+        let text = fs::read_to_string(&manifest).map_err(|error| corpus::io(&manifest, error))?;
+        if text
+            .lines()
+            .any(|line| line.trim_start().starts_with(CATALOG_CRATE))
+        {
+            above.insert(owner.krate.to_owned());
+        }
+    }
+    Ok(above)
+}
+
+fn read(root: &Path) -> Result<ShapeFile, String> {
+    let path = root.join(SHAPES);
+    let text = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
+    shape_file::parse(&text).map_err(|error| format!("{SHAPES}: {error}"))
 }
 
 fn definitions_json(
@@ -414,7 +439,9 @@ struct AppendedImpl {
 
 fn write_keys(root: &Path, names: Option<&Names>) -> Result<(), String> {
     let dirs = CrateDirs::read(root)?;
-    key_writer::write(root, &keys_files(root, names, &dirs)?, &dirs)
+    let mut files = keys_files(root, names, &dirs)?;
+    key_writer::format(&mut files)?;
+    key_writer::write(root, &files, &dirs)
 }
 
 fn with_gradle_output(

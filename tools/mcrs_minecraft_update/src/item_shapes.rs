@@ -1,14 +1,10 @@
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::Path;
 
 use mcrs_minecraft_reports::registries::{self, Report, ordered};
 
 use crate::constant_name;
-use crate::corpus;
 use crate::crate_dirs::CrateDirs;
 use crate::keys::Files;
-use crate::rustfmt;
 use crate::shape_file::{
     self, COMPONENT_TYPE, KeyedValue, Node, NodeId, PREDICATE_TYPE, SHAPES, Saved, ShapeFile,
     SwapAnimation,
@@ -24,12 +20,6 @@ const COMPONENT_TYPE_MODULE: &str = "component_type";
 
 const COMPONENT_TYPE_FILE: &str = "#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
      pub struct ComponentType(pub u16);\n";
-
-pub fn read(root: &Path) -> Result<ShapeFile, String> {
-    let path = root.join(SHAPES);
-    let text = fs::read_to_string(&path).map_err(|error| corpus::io(&path, error))?;
-    shape_file::parse(&text).map_err(|error| format!("{SHAPES}: {error}"))
-}
 
 pub fn add_key_files(
     files: &mut Files,
@@ -55,7 +45,6 @@ pub fn add_key_files(
             shapes_file(file, registries)?,
         ),
     ] {
-        let text = rustfmt::rustfmt(&path, &text)?;
         files.insert(path, text);
     }
     Ok(())

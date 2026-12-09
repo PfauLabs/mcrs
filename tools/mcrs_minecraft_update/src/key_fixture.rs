@@ -4,6 +4,7 @@ use mcrs_minecraft_reports::{Datapack, Names, registries};
 use serde_json::{Map, Value, json};
 
 use crate::crate_dirs::CrateDirs;
+use crate::key_writer;
 use crate::keys::{Files, generate};
 use crate::owner::{Constants, Crates, Owner, ValueType};
 
@@ -140,6 +141,7 @@ pub fn owned(statics: Statics, data: Data, owners: &[Owner]) -> Result<Files, St
         &Crates::default(),
         &dirs(),
     )
+    .and_then(|mut files| key_writer::format(&mut files).map(|()| files))
     .map(in_keys_crate)
 }
 

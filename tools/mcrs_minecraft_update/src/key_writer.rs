@@ -1,13 +1,21 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::process::{Command, Stdio};
 
-use crate::catalog::CATALOG_CRATE;
 use crate::corpus;
 use crate::crate_dirs::CrateDirs;
 use crate::keys::Files;
-use crate::rustfmt;
-use crate::target::KEYS_CRATE;
+use crate::target::{CATALOG_CRATE, KEYS_CRATE};
+
+pub fn format(files: &mut Files) -> Result<(), String> {
+    for (path, text) in files {
+        if path.ends_with(".rs") {
+            *text = rustfmt(path, text)?;
+        }
+    }
+    Ok(())
+}
 
 pub fn write(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<(), String> {
     let mut written = 0;
@@ -75,7 +83,7 @@ fn holds(root: &Path, path: &str, text: &str) -> bool {
     if !path.ends_with(".rs") {
         return false;
     }
-    rustfmt::rustfmt(path, &unskipped(&held)).is_ok_and(|formatted| formatted == unskipped(text))
+    rustfmt(path, &unskipped(&held)).is_ok_and(|formatted| formatted == unskipped(text))
 }
 
 fn unskipped(text: &str) -> String {
@@ -112,6 +120,38 @@ fn stale(root: &Path, files: &Files, dirs: &CrateDirs) -> Result<Vec<String>, St
     on_disk.sort();
     on_disk.dedup();
     Ok(on_disk)
+}
+
+fn rustfmt(path: &str, text: &str) -> Result<String, String> {
+    use std::io::Write;
+
+    let mut child = Command::new("rustfmt")
+        .args(["--edition", "2024", "--emit", "stdout"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|error| format!("{path}: rustfmt: {error}"))?;
+    let written = child
+        .stdin
+        .take()
+        .ok_or_else(|| format!("{path}: rustfmt has no stdin"))
+        .and_then(|mut stdin| {
+            stdin
+                .write_all(text.as_bytes())
+                .map_err(|error| format!("{path}: rustfmt: {error}"))
+        });
+    let output = child
+        .wait_with_output()
+        .map_err(|error| format!("{path}: rustfmt: {error}"))?;
+    written?;
+    if !output.status.success() {
+        return Err(format!(
+            "{path}: rustfmt failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    }
+    String::from_utf8(output.stdout).map_err(|error| format!("{path}: rustfmt: {error}"))
 }
 
 #[cfg(test)]
@@ -165,7 +205,7 @@ mod tests {
         fs::write(owner.join("registry_keys.rs"), "").unwrap();
         fs::write(owner.join("gone_keys.rs"), "").unwrap();
         let (registries, datapack, names) = reports(&[("minecraft:creative_mode_tab", BLOCK)], &[]);
-        let files = generate(
+        let mut files = generate(
             &registries,
             &datapack,
             &names,
@@ -174,6 +214,7 @@ mod tests {
             &dirs(),
         )
         .unwrap();
+        format(&mut files).unwrap();
         let tabs = "crates/data/registry/mcrs_minecraft_keys/src/creative_mode_tab.rs";
         let unformatted = files[tabs].replace("&[AIR, STONE]", "&[\n    AIR,\n    STONE,\n]");
         let unformatted = format!("#[rustfmt::skip]\n{unformatted}");

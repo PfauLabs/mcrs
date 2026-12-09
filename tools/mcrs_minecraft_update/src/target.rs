@@ -2,6 +2,8 @@ use crate::crate_dirs::CrateDirs;
 
 pub const KEYS_CRATE: &str = "mcrs_minecraft_keys";
 
+pub const CATALOG_CRATE: &str = "mcrs_minecraft_registry_catalog";
+
 pub const REGISTRY_KEYS: &str = "registry_keys";
 
 pub struct Target {

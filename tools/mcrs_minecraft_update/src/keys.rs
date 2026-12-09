@@ -2,13 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use mcrs_minecraft_reports::{Datapack, Names, registries};
 
-use crate::catalog::{self, CATALOG_CRATE};
 use crate::constant_name;
 use crate::crate_dirs::CrateDirs;
 use crate::key_module;
 use crate::owner::{Constants, Crates, Owner, ValueType};
-use crate::rustfmt;
-use crate::target::{self, KEYS_CRATE, REGISTRY_KEYS, Target};
+use crate::target::{self, CATALOG_CRATE, KEYS_CRATE, REGISTRY_KEYS, Target};
 
 pub type Files = BTreeMap<String, String>;
 
@@ -17,6 +15,11 @@ pub const NO_CONSTANTS: [&str; 2] = ["minecraft:recipe", "minecraft:advancement"
 const ENUM_MACRO: &str = "mcrs_minecraft_registries::static_registry!";
 
 const KEY_CRATE_ENUM_MACRO: &str = "mcrs_minecraft_static_registry::static_registry!";
+
+const UNNAMED_ENTRIES: [(&str, &str); 2] = [
+    ("minecraft:loot_table", "minecraft:blocks/"),
+    ("minecraft:loot_table", "minecraft:entities/"),
+];
 
 const NO_STD_ENUM_MACRO: &str = "#[cfg(feature = \"std\")]\n\
      use mcrs_minecraft_static_registry::static_registry;\n\
@@ -153,7 +156,7 @@ pub fn generate(
             .or_insert_with(|| Target::new(krate, key_crate));
         let key = module.to_ascii_uppercase();
         if owner.is_some() || report.is_some() {
-            key_module::definition_text(&mut target.definitions, registry, &key, value, marker);
+            definition_text(&mut target.definitions, registry, &key, value, marker);
         }
 
         let text = match (report, entries, value) {
@@ -171,7 +174,7 @@ pub fn generate(
             (None, Some(entries), Some(value))
                 if wanted.keys() && !NO_CONSTANTS.contains(&registry.as_str()) =>
             {
-                let named = key_module::nameable(registry, entries);
+                let named = nameable(registry, entries);
                 if named.is_empty() {
                     None
                 } else {
@@ -222,7 +225,7 @@ pub fn generate(
                         list
                     }
                 };
-                let names = catalog::names(reported, &entries);
+                let names = self::names(reported, &entries);
                 let location = if target.owned() {
                     format!("{}.location()", target.key_path(&key))
                 } else {
@@ -282,18 +285,112 @@ pub fn generate(
     let statics: Vec<String> = statics.into_iter().map(|(_, line)| line).collect();
     files.insert(
         dirs.source(CATALOG_CRATE, "lib")?,
-        catalog::catalog_file(&statics, &lists),
+        catalog_file(&statics, &lists),
     );
     files.insert(
         dirs.file(CATALOG_CRATE, "Cargo.toml")?,
-        catalog::catalog_manifest(&static_owners),
+        catalog_manifest(&static_owners),
     );
-    for (path, text) in &mut files {
-        if path.ends_with(".rs") {
-            *text = rustfmt::rustfmt(path, text)?;
-        }
-    }
     Ok(files)
+}
+
+fn definition_text(
+    out: &mut String,
+    registry: &str,
+    key: &str,
+    value: Option<&str>,
+    marker: Option<&str>,
+) {
+    if let Some(value) = value {
+        if !out.is_empty() {
+            out.push('\n');
+        }
+        if let Some(marker) = marker {
+            out.push_str(&format!("pub enum {marker} {{}}\n\n"));
+        }
+        out.push_str(&format!(
+            "pub const {key}: RegistryKey<{value}> = <{value} as Registered>::REGISTRY;\n\
+             impl Registered for {value} {{\n    \
+                 const REGISTRY: RegistryKey<Self> = RegistryKey::new(rl!(\"{registry}\"));\n\
+             }}\n"
+        ));
+    } else {
+        out.push_str(&format!(
+            "pub const {key}: ResourceLocation<'static> = rl!(\"{registry}\");\n"
+        ));
+    }
+}
+
+fn nameable(registry: &str, entries: &BTreeSet<String>) -> BTreeSet<String> {
+    entries
+        .iter()
+        .filter(|name| {
+            !UNNAMED_ENTRIES
+                .iter()
+                .any(|&(unnamed, prefix)| unnamed == registry && name.starts_with(prefix))
+        })
+        .cloned()
+        .collect()
+}
+
+fn names(reported: bool, entries: &str) -> String {
+    if reported {
+        "Names::Reported".to_owned()
+    } else {
+        format!("Names::Listed({entries})")
+    }
+}
+
+fn catalog_file(statics: &[String], lists: &[String]) -> String {
+    let imports = if lists.is_empty() {
+        "ResourceLocation"
+    } else {
+        "{ResourceLocation, rl}"
+    };
+    let mut out = format!(
+        "use mcrs_minecraft_resource::{imports};\n\
+         \n\
+         #[derive(Clone, Copy, Debug)]\n\
+         pub enum Names {{\n    \
+             Listed(&'static [ResourceLocation<'static>]),\n    \
+             Reported,\n\
+         }}\n\
+         \n\
+         pub const STATIC_REGISTRIES: &[(ResourceLocation<'static>, Names)] = &[\n",
+    );
+    for line in statics {
+        out.push_str(line);
+    }
+    out.push_str("];\n");
+    for list in lists {
+        out.push('\n');
+        out.push_str(list);
+    }
+    out
+}
+
+fn catalog_manifest(static_owners: &BTreeSet<String>) -> String {
+    let mut out = format!(
+        "[package]\n\
+         name = \"{CATALOG_CRATE}\"\n\
+         description = \"The STATIC_REGISTRIES table: the entry locations of every static registry\"\n\
+         version.workspace = true\n\
+         edition.workspace = true\n\
+         \n\
+         [lib]\n\
+         test = false\n\
+         doctest = false\n\
+         \n\
+         [lints]\n\
+         workspace = true\n\
+         \n\
+         [dependencies]\n\
+         mcrs_minecraft_resource.workspace = true\n"
+    );
+    for krate in static_owners {
+        out.push_str(&format!("{krate}.workspace = true\n"));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -813,6 +910,103 @@ mod tests {
                 ],
             ),
             &["minecraft:worldgen/biome"],
+        );
+    }
+
+    #[test]
+    fn the_catalog_lists_static_registries_in_the_order_of_the_registry_table() {
+        let statics: Statics = &[("minecraft:sound_event", BLOCK), ("minecraft:block", BLOCK)];
+
+        let files = generated(statics, &[]).unwrap();
+        let catalog = &files[CATALOG_LIB];
+        let sound_event = catalog.find("mcrs_minecraft_keys::SOUND_EVENT").unwrap();
+        let block = catalog.find("mcrs_minecraft_keys::BLOCK").unwrap();
+        assert!(sound_event < block, "{catalog}");
+    }
+
+    #[test]
+    fn a_static_registry_without_entries_is_listed_and_has_no_module() {
+        let files = generated(&[("minecraft:none", &[]), ("minecraft:block", BLOCK)], &[]).unwrap();
+
+        assert!(
+            files[CATALOG_LIB].contains("    (mcrs_minecraft_keys::NONE, Names::Listed(&[])),\n")
+        );
+        assert!(
+            files[CATALOG_LIB]
+                .contains("    (mcrs_minecraft_keys::BLOCK, Names::Listed(BLOCK_ENTRIES)),\n")
+        );
+        assert!(!files.contains_key("src/none.rs"));
+        assert!(!files.contains_key("src/block.rs"));
+    }
+
+    #[test]
+    fn an_owner_that_depends_on_the_catalog_is_left_out_of_it() {
+        let (registries, datapack, names) = reports(
+            &[("minecraft:block", BLOCK)],
+            &[("minecraft:chat_type", &["minecraft:chat"])],
+        );
+        let owner = |registry, value| Owner {
+            registry,
+            krate: "mcrs_minecraft_game_registries",
+            value,
+            constants: Constants::Both,
+        };
+        let crates = Crates {
+            above_catalog: BTreeSet::from(["mcrs_minecraft_game_registries".to_owned()]),
+            ..Crates::default()
+        };
+
+        let files = generate(
+            &registries,
+            &datapack,
+            &names,
+            &[owner("minecraft:chat_type", ValueType::Marker("ChatType"))],
+            &crates,
+            &dirs(),
+        )
+        .unwrap();
+        assert!(files.contains_key(
+            "crates/data/registry/mcrs_minecraft_game_registries/src/registry_keys.rs"
+        ));
+        assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_game_registries"));
+        assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_game_registries"));
+
+        assert_refused(
+            generate(
+                &registries,
+                &datapack,
+                &names,
+                &[owner("minecraft:block", ValueType::Enum("Block"))],
+                &crates,
+                &dirs(),
+            ),
+            &["minecraft:block", "mcrs_minecraft_game_registries"],
+        );
+    }
+
+    #[test]
+    fn an_owner_that_lists_its_own_static_registries_is_left_out_of_the_catalog() {
+        let (registries, datapack, names) = reports(&[("minecraft:block", BLOCK)], &[]);
+        let owner = Owner {
+            registry: "minecraft:block",
+            krate: "mcrs_minecraft_worldgen_block",
+            value: ValueType::Enum("Block"),
+            constants: Constants::Both,
+        };
+        let crates = Crates {
+            own_lists: BTreeSet::from(["mcrs_minecraft_worldgen_block".to_owned()]),
+            ..Crates::default()
+        };
+
+        let mut files =
+            generate(&registries, &datapack, &names, &[owner], &crates, &dirs()).unwrap();
+        key_writer::format(&mut files).unwrap();
+        assert!(!files[CATALOG_LIB].contains("mcrs_minecraft_worldgen_block"));
+        assert!(!files[CATALOG_MANIFEST].contains("mcrs_minecraft_worldgen_block"));
+        let module = &files["crates/mcrs_minecraft_worldgen_block/src/registry_keys.rs"];
+        assert!(
+            module.contains("&[(BLOCK.location(), crate::block_keys::Block::ENTRIES)]"),
+            "{module}"
         );
     }
 }
