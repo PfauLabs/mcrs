@@ -85,6 +85,35 @@ pub struct Field {
     pub held: Held,
 }
 
+impl Field {
+    #[must_use]
+    pub const fn new(name: &'static str, shape: NodeId, default: FieldDefault) -> Self {
+        Self {
+            name,
+            shape,
+            default,
+            write: Write::Default,
+            held: Held::Yes,
+        }
+    }
+
+    #[must_use]
+    pub const fn written_always(self) -> Self {
+        Self {
+            write: Write::Always,
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub const fn not_held(self) -> Self {
+        Self {
+            held: Held::No,
+            ..self
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FieldDefault {
     Absent,

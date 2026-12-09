@@ -469,11 +469,18 @@ enum Readers {
     WireOnly,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Levels {
+    OfTheShape,
+    OfAnNbt,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Component {
     kind: &'static str,
     wire: &'static str,
     saved: &'static str,
+    levels: Levels,
 }
 
 #[derive(Debug)]
@@ -561,16 +568,18 @@ fn read_json(json: &str) -> Result<ItemTemplate, SavedError> {
 const TEXT_WITH_LIST: Component = Component {
     kind: "custom_name",
     wire: "0a 08 0004 74657874 0001 63 09 0005 6578747261 08 00000001 0001 64 00",
+    levels: Levels::OfAnNbt,
     saved: r#"{"text":"c","extra":["d"]}"#,
 };
 
 const TEXT_WITH_WRAPPER: Component = Component {
     kind: "custom_name",
     wire: "0a 08 0004 74657874 0001 61 09 0005 6578747261 0a 00000002 08 0000 0001 62 00 08 0004 74657874 0001 63 01 0004 626f6c64 01 00 00",
+    levels: Levels::OfAnNbt,
     saved: r#"{"text":"a","extra":["b",{"text":"c","bold":true}]}"#,
 };
 
-fn depth_rows() -> [Row; 12] {
+fn depth_rows() -> [Row; 13] {
     let row = |nesting, levels, innermost, readers, expect| Row {
         chain: Chain {
             nesting,
@@ -583,21 +592,31 @@ fn depth_rows() -> [Row; 12] {
     let max_stack_size = Component {
         kind: "max_stack_size",
         wire: "40",
+        levels: Levels::OfTheShape,
         saved: "64",
+    };
+    let unbreakable = Component {
+        kind: "unbreakable",
+        wire: "",
+        levels: Levels::OfTheShape,
+        saved: "{}",
     };
     let lore = Component {
         kind: "lore",
         wire: "00",
+        levels: Levels::OfTheShape,
         saved: "[]",
     };
     let custom_data = Component {
         kind: "custom_data",
         wire: "0a 0a 0001 61 00 00",
+        levels: Levels::OfAnNbt,
         saved: r#"{"a":{}}"#,
     };
     let mixed_list = Component {
         kind: "custom_data",
         wire: "0a 09 0001 61 0a 00000002 03 0000 000186a0 00 08 0000 0001 78 00 00",
+        levels: Levels::OfAnNbt,
         saved: r#"{"a":[100000,"x"]}"#,
     };
     [
@@ -613,6 +632,13 @@ fn depth_rows() -> [Row; 12] {
             Nesting::Bundle,
             170,
             Some(lore),
+            Readers::All,
+            Expect::TooDeep,
+        ),
+        row(
+            Nesting::Bundle,
+            170,
+            Some(unbreakable),
             Readers::All,
             Expect::TooDeep,
         ),
@@ -682,13 +708,15 @@ fn each_reader_refuses_a_stack_deeper_than_512_nbt_levels() {
         let from_saved =
             (readers == Readers::All).then(|| read_saved(&chain.saved(), &IndexedNames));
         let from_json = (readers == Readers::All).then(|| read_json(&chain.json()));
-        let frame_expect = match (expect, chain.innermost) {
-            (Expect::TooDeep, None) => Err(WireError::TooDeep),
-            _ => Ok(()),
+        let counted_by_the_frame = chain
+            .innermost
+            .is_none_or(|component| component.levels == Levels::OfTheShape);
+        let frame_expect = if expect == Expect::TooDeep && counted_by_the_frame {
+            Err(WireError::TooDeep)
+        } else {
+            Ok(())
         };
-        if chain.innermost.is_none() || expect == Expect::Valid {
-            assert_eq!(from_frame, frame_expect, "{label}");
-        }
+        assert_eq!(from_frame, frame_expect, "{label}");
         if expect == Expect::TooDeep {
             assert_eq!(from_bare, Err(WireError::TooDeep), "{label}");
             assert_eq!(from_prefixed, Err(WireError::TooDeep), "{label}");

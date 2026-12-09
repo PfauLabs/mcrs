@@ -9,7 +9,8 @@ use crate::keys::Files;
 use crate::registries::{self, Report, ordered};
 use crate::rustfmt;
 use crate::shape_file::{
-    self, COMPONENT_TYPE, KeyedValue, Node, PREDICATE_TYPE, SHAPES, Saved, ShapeFile, SwapAnimation,
+    self, COMPONENT_TYPE, KeyedValue, Node, NodeId, PREDICATE_TYPE, SHAPES, Saved, ShapeFile,
+    SwapAnimation,
 };
 use crate::shapes_file::shapes_file;
 use crate::target;
@@ -76,19 +77,19 @@ pub fn check_keys(file: &ShapeFile, registries: &Report) -> Result<(), String> {
         registries,
         COMPONENT_TYPE,
         &format!("{SHAPES}: types"),
-        file.types.keys(),
+        file.component_names(),
     )?;
     registries::check_keys(
         registries,
         PREDICATE_TYPE,
         &format!("{SHAPES}: predicates"),
-        file.predicates.keys(),
+        file.predicate_names(),
     )
 }
 
 struct Flag {
     set: &'static str,
-    holds: fn(&ShapeFile, &shape_file::Root) -> Result<bool, String>,
+    holds: fn(&ShapeFile, shape_file::Root) -> Result<bool, String>,
 }
 
 const FLAGS: [Flag; 5] = [
@@ -98,10 +99,10 @@ const FLAGS: [Flag; 5] = [
     },
     Flag {
         set: "UNIT",
-        holds: |_, root| {
-            Ok(match &root.node {
+        holds: |file, root| {
+            Ok(match file.node(root.node)? {
                 Node::Unit => true,
-                Node::SavedNbt(node) => matches!(**node, Node::Unit),
+                Node::SavedNbt(node) => matches!(file.node(*node)?, Node::Unit),
                 _ => false,
             })
         },
@@ -112,11 +113,16 @@ const FLAGS: [Flag; 5] = [
     },
     Flag {
         set: "NESTED",
-        holds: |file, root| reaches_stack(file, &root.node, &mut BTreeSet::new()),
+        holds: |file, root| reaches_stack(file, root.node, &mut BTreeSet::new()),
     },
     Flag {
         set: "NBT_WIRE",
-        holds: |_, root| Ok(matches!(root.node, Node::Nbt(_) | Node::SavedNbt(_))),
+        holds: |file, root| {
+            Ok(matches!(
+                file.node(root.node)?,
+                Node::Nbt(_) | Node::SavedNbt(_)
+            ))
+        },
     },
 ];
 
@@ -166,11 +172,7 @@ fn flags_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
     for flag in &FLAGS {
         out.push_str(&format!("const {}: &[DataComponentType] = &[\n", flag.set));
         for name in ordered(registries, COMPONENT_TYPE)? {
-            let root = file
-                .types
-                .get(name)
-                .ok_or_else(|| format!("{SHAPES}: {name}: no shape"))?;
-            if (flag.holds)(file, root)? {
+            if (flag.holds)(file, file.component(name)?)? {
                 let variant =
                     constant_name::variant(&constant_name::constant(COMPONENT_TYPE, name)?);
                 out.push_str(&format!("    DataComponentType::{variant},\n"));
@@ -182,65 +184,26 @@ fn flags_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
     Ok(out)
 }
 
-fn reaches_stack<'f>(
-    file: &'f ShapeFile,
-    node: &'f Node,
-    visited: &mut BTreeSet<&'f str>,
+fn reaches_stack(
+    file: &ShapeFile,
+    node: NodeId,
+    visited: &mut BTreeSet<NodeId>,
 ) -> Result<bool, String> {
-    let any = |nodes: &[&'f Node], visited: &mut BTreeSet<&'f str>| {
-        for node in nodes {
-            if reaches_stack(file, node, visited)? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    };
-    match node {
+    if !visited.insert(node) {
+        return Ok(false);
+    }
+    match file.node(node)? {
         Node::Stack | Node::Slots(_) => Ok(true),
         Node::KeyedMap(map) => Ok(map.value == KeyedValue::Own),
-        Node::Use(name) => {
-            if visited.insert(name.as_str()) {
-                reaches_stack(file, file.named(name)?, visited)
-            } else {
-                Ok(false)
+        Node::Use(name) => reaches_stack(file, file.named(name)?, visited),
+        other => {
+            for child in other.children() {
+                if reaches_stack(file, child.node, visited)? {
+                    return Ok(true);
+                }
             }
+            Ok(false)
         }
-        Node::Optional(item) | Node::SavedNbt(item) => any(&[&**item], visited),
-        Node::List(list) => any(&[&list.item], visited),
-        Node::Repeat(repeat) => any(&[&repeat.item], visited),
-        Node::Set(item) => any(&[&**item], visited),
-        Node::Multimap(multimap) => any(&[&multimap.item], visited),
-        Node::Map { key, value } => any(&[&**key, &**value], visited),
-        Node::Record { fields, .. } => {
-            let fields: Vec<&Node> = fields.iter().map(|field| &field.shape).collect();
-            any(&fields, visited)
-        }
-        Node::Choice(choice) => {
-            let cases: Vec<&Node> = choice.cases.iter().collect();
-            any(&cases, visited)
-        }
-        Node::EntryOrInline(entry) => match &entry.inline {
-            Some(inline) => any(&[inline], visited),
-            None => Ok(false),
-        },
-        Node::Unit
-        | Node::Bool
-        | Node::Byte(_)
-        | Node::Int(_)
-        | Node::FixedInt(_)
-        | Node::Long
-        | Node::Float(_)
-        | Node::Double
-        | Node::String(_)
-        | Node::Name
-        | Node::Entry(_)
-        | Node::Word(_)
-        | Node::Text
-        | Node::Nbt(_)
-        | Node::Position
-        | Node::Bounds(_)
-        | Node::EntrySet(_)
-        | Node::TypedNbt(_) => Ok(false),
     }
 }
 
@@ -280,6 +243,31 @@ mod tests {
             let file = shape_file::parse(text).unwrap();
             let error = check_keys(&file, &report()).unwrap_err();
             assert!(error.ends_with(expected), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_node_that_reaches_itself_with_no_level_between_stops_generation() {
+        let cases = [
+            (r#"{"a": {"optional": {"use": "a"}}}"#, Some("a")),
+            (
+                r#"{"a": {"choice": {"tag": "bool", "cases": ["unit", {"use": "b"}]}},
+                    "b": {"list": {"item": {"use": "a"}, "single": "bare"}}}"#,
+                Some("a, b"),
+            ),
+            (
+                r#"{"a": {"entry_or_inline": {"registry": "r", "inline": {"use": "b"}}},
+                    "b": {"record": [{"name": "x", "shape": {"optional": {"use": "a"}}}]}}"#,
+                None,
+            ),
+        ];
+        for (nodes, cycle) in cases {
+            let text = format!(r#"{{"types": {{}}, "predicates": {{}}, "nodes": {nodes}}}"#);
+            let checked = shape_file::parse(&text).unwrap().check_levels();
+            let expected = cycle.map(|path| {
+                format!("{SHAPES}: nodes: {path}: the node reaches itself with no level between")
+            });
+            assert_eq!(checked.err(), expected, "{nodes}");
         }
     }
 }

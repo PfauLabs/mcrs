@@ -1,7 +1,9 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 
 use mcrs_minecraft_fixtures::fixture;
 use mcrs_minecraft_item::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_stack::WireError;
 use mcrs_minecraft_item_stack::WireStack;
 use mcrs_minecraft_item_stack::WireStackWithLength;
 use mcrs_minecraft_protocol::{Decode, Encode, ErrorKind, VarInt};
@@ -173,19 +175,61 @@ fn stack_with(kind: DataComponentType, value: &[u8]) -> Vec<u8> {
     bytes
 }
 
-fn agrees_with_the_old_decoder(case: &Case) -> bool {
+const OUT_OF_LIST_ID: &str = "STK-SHP-005";
+const INLINE_PAINTING: &str = "STK-SHP-062";
+
+const REFUSED_BY_THE_SPECIFICATION: [(DataComponentType, usize, &str); 14] = [
+    (DataComponentType::Rarity, 2, OUT_OF_LIST_ID),
+    (DataComponentType::AttackAnimation, 1, OUT_OF_LIST_ID),
+    (DataComponentType::Dye, 2, OUT_OF_LIST_ID),
+    (DataComponentType::MapPostProcessing, 2, OUT_OF_LIST_ID),
+    (DataComponentType::FoxVariant, 2, OUT_OF_LIST_ID),
+    (DataComponentType::SalmonSize, 2, OUT_OF_LIST_ID),
+    (DataComponentType::ParrotVariant, 2, OUT_OF_LIST_ID),
+    (DataComponentType::TropicalFishPattern, 3, OUT_OF_LIST_ID),
+    (DataComponentType::MooshroomVariant, 2, OUT_OF_LIST_ID),
+    (DataComponentType::RabbitVariant, 3, OUT_OF_LIST_ID),
+    (DataComponentType::HorseVariant, 4, OUT_OF_LIST_ID),
+    (DataComponentType::PaintingVariant, 2, INLINE_PAINTING),
+    (DataComponentType::LlamaVariant, 2, OUT_OF_LIST_ID),
+    (DataComponentType::AxolotlVariant, 2, OUT_OF_LIST_ID),
+];
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Bounds {
+    OldDecoderRefuses,
+    Same,
+    FrameRefusesTheShape,
+}
+
+fn refuses_the_shape_of(error: &mcrs_minecraft_protocol::Error, kind: DataComponentType) -> bool {
+    let ErrorKind::Other(other) = error.kind() else {
+        return false;
+    };
+    matches!(
+        other.downcast_ref::<WireError>(),
+        Some(WireError::BadShape(component)) if component.0 == kind.id().number()
+    )
+}
+
+fn bounds_against_the_old_decoder(case: &Case) -> Bounds {
     let bytes = stack_with(case.kind, &case.value);
     let mut old = &bytes[..];
     if ProtoStack::<Wire>::decode(&mut old).is_err() {
-        return false;
+        return Bounds::OldDecoderRefuses;
     }
     let mut new = &bytes[..];
-    let frame = WireStack::decode(&mut new).unwrap_or_else(|error| {
-        panic!(
-            "{:?}: the frame refuses {bytes:02x?} that the old decoder reads: {error}",
-            case.kind
-        )
-    });
+    let frame = match WireStack::decode(&mut new) {
+        Ok(frame) => frame,
+        Err(error) => {
+            assert!(
+                refuses_the_shape_of(&error, case.kind),
+                "{:?}: the frame refuses {bytes:02x?} that the old decoder reads: {error}",
+                case.kind
+            );
+            return Bounds::FrameRefusesTheShape;
+        }
+    };
     assert_eq!(new.len(), old.len(), "{:?}: end of {bytes:02x?}", case.kind);
     let mut encoded = Vec::new();
     frame.encode(&mut encoded).unwrap();
@@ -203,27 +247,36 @@ fn agrees_with_the_old_decoder(case: &Case) -> bool {
     let frame = WireStackWithLength::decode(&mut input).unwrap();
     assert!(input.is_empty(), "{:?}: end of {delimited:02x?}", case.kind);
     assert_eq!(frame.bytes(), delimited, "{:?}", case.kind);
-    true
-}
-
-fn covered(cases: &[Case]) -> BTreeSet<DataComponentType> {
-    cases
-        .iter()
-        .filter(|case| agrees_with_the_old_decoder(case))
-        .map(|case| case.kind)
-        .collect()
+    Bounds::Same
 }
 
 #[test]
 fn the_frame_finds_the_bounds_that_the_old_decoder_finds_for_every_component_type() {
-    let from_fixtures = covered(&fixture_cases());
-    let from_samples = covered(&sample_cases());
+    let mut covered = BTreeSet::new();
+    let mut refused: BTreeMap<DataComponentType, usize> = BTreeMap::new();
+    for case in fixture_cases().iter().chain(&sample_cases()) {
+        match bounds_against_the_old_decoder(case) {
+            Bounds::OldDecoderRefuses => {}
+            Bounds::Same => {
+                covered.insert(case.kind);
+            }
+            Bounds::FrameRefusesTheShape => *refused.entry(case.kind).or_default() += 1,
+        }
+    }
     let uncovered: Vec<DataComponentType> = DataComponentType::ALL
         .iter()
         .copied()
-        .filter(|kind| !from_fixtures.contains(kind) && !from_samples.contains(kind))
+        .filter(|kind| !covered.contains(kind))
         .collect();
     assert_eq!(uncovered, [], "component types that no case covers");
+    let by_the_specification: BTreeMap<DataComponentType, usize> = REFUSED_BY_THE_SPECIFICATION
+        .iter()
+        .map(|(kind, cases, _)| (*kind, *cases))
+        .collect();
+    assert_eq!(
+        refused, by_the_specification,
+        "the cases that the old decoder reads and the specification refuses: {REFUSED_BY_THE_SPECIFICATION:?}"
+    );
 }
 
 #[derive(Clone, Copy)]
@@ -317,7 +370,7 @@ fn the_frame_refuses_a_stack_nested_past_the_depth_limit() {
     let rows = [
         (Nesting::ContainerSlot, DataComponentType::Container, 127),
         (Nesting::BundleList, DataComponentType::BundleContents, 170),
-        (Nesting::BlockPredicate, DataComponentType::CanPlaceOn, 511),
+        (Nesting::BlockPredicate, DataComponentType::CanPlaceOn, 255),
     ];
     for (nesting, kind, limit) in rows {
         let id = var_int(i32::from(kind.id().number()));

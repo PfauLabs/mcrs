@@ -5,6 +5,7 @@ use mcrs_minecraft_wire::ErrorKind;
 use mcrs_minecraft_wire::VarInt;
 
 use crate::shape::ArrayForm;
+use crate::shape::Field;
 use crate::shape::NodeId;
 use crate::shape::OutOfRange;
 use crate::shape::Roots;
@@ -57,148 +58,28 @@ impl<'t> WireCheck<'t> {
         input: &mut &[u8],
         level: u32,
     ) -> Result<(), ShapeError> {
-        let shape = *self.nodes.get(usize::from(node.0)).ok_or(self.bad())?;
+        let shape = self.nodes.get(usize::from(node.0)).ok_or(self.bad())?;
         match shape {
-            Shape::Unit => Ok(()),
-            Shape::Bool => self.boolean(input).map(drop),
-            Shape::Byte(form) => {
-                let byte = self.var_int(input)?;
-                match form {
-                    OutOfRange::Error if !(0..=255).contains(&byte) => Err(self.bad()),
-                    OutOfRange::Error | OutOfRange::Clamp => Ok(()),
-                }
-            }
-            Shape::Int { .. } => self.var_int(input).map(drop),
-            Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4),
-            Shape::Long | Shape::Double | Shape::Position => self.bytes(input, 8),
-            Shape::String { max, .. } => self.string(input, max),
-            Shape::Name => self.string(input, NAME_MAX),
-            Shape::Entry(_) => self.count(input).map(drop),
-            Shape::Word(ids) => {
-                let id = self.var_int(input)?;
-                if ids.contains(&id) {
-                    Ok(())
-                } else {
-                    Err(self.bad())
-                }
-            }
-            Shape::Text | Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input),
-            Shape::TypedNbt(_) => {
-                self.count(input)?;
-                self.nbt(input)
-            }
-            Shape::Bounds(_) => Err(self.bad()),
-            Shape::Optional(item) => {
-                if self.boolean(input)? {
-                    self.value(item, input, level)?;
-                }
-                Ok(())
-            }
-            Shape::EntryOrInline { inline, .. } => self.entry_or_inline(inline, input, level),
-            Shape::EntrySet(_) => match self.var_int(input)? {
-                0 => self.string(input, NAME_MAX),
-                size if size > 0 => {
-                    for _ in 1..size {
-                        self.var_int(input)?;
-                    }
-                    Ok(())
-                }
-                _ => Err(self.bad()),
-            },
-            Shape::Choice { tag, cases, .. } => {
-                let index = match tag {
-                    Tag::Bool => usize::from(self.boolean(input)?),
-                    Tag::Entry { .. } | Tag::Word { .. } => {
-                        usize::try_from(self.count(input)?).map_err(|_| self.bad())?
-                    }
-                };
-                let case = cases.get(index).ok_or(self.bad())?;
-                self.value(*case, input, level)
-            }
+            Shape::Optional(item) => self.optional(*item, input, level),
+            Shape::EntryOrInline { inline, .. } => self.entry_or_inline(*inline, input, level),
+            Shape::Choice { tag, cases, .. } => self.choice(*tag, cases, input, level),
             Shape::Stack => self.stack(input, level),
-            Shape::List { .. }
-            | Shape::Repeat { .. }
-            | Shape::Record { .. }
-            | Shape::Set { .. }
-            | Shape::Multimap { .. }
-            | Shape::Map { .. }
-            | Shape::KeyedMap { .. }
-            | Shape::Slots { .. } => self.collection(shape, input, level),
-        }
-    }
-
-    fn collection(self, shape: Shape, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
-        match shape {
             Shape::List {
                 item, max, single, ..
-            } => {
-                let count = self.count(input)?;
-                if count > max {
-                    return Err(self.bad());
-                }
-                let items = match single {
-                    Single::Bare if count == 1 => level,
-                    Single::Bare | Single::List => enter(level)?,
-                };
-                self.repeat(item, count, input, items)
-            }
+            } => self.list(*item, *max, *single, input, level),
             Shape::Repeat { item, count, saved } => {
                 let items = match saved {
                     ArrayForm::IntArray => level,
                     ArrayForm::List => enter(level)?,
                 };
-                self.repeat(item, count, input, items)
+                self.repeat(*item, *count, input, items)
             }
-            Shape::Record { fields, .. } => {
-                let inner = enter(level)?;
-                for field in fields {
-                    self.value(field.shape, input, inner)?;
-                }
-                Ok(())
-            }
-            Shape::Set { item } => {
-                let count = self.count(input)?;
-                self.repeat(item, count, input, enter(level)?)
-            }
-            Shape::Multimap { item, max, .. } => {
-                let count = self.count(input)?;
-                if count > max {
-                    return Err(self.bad());
-                }
-                self.repeat(item, count, input, enter(level)?)
-            }
-            Shape::Map { key, value } => {
-                let inner = enter(level)?;
-                for _ in 0..self.count(input)? {
-                    self.value(key, input, inner)?;
-                    self.value(value, input, inner)?;
-                }
-                Ok(())
-            }
-            Shape::KeyedMap { roots, max } => {
-                let count = self.count(input)?;
-                if count > max {
-                    return Err(self.bad());
-                }
-                let inner = enter(level)?;
-                match roots {
-                    Roots::Component => self.components(count, input, inner),
-                    Roots::Predicate => self.predicates(count, input),
-                }
-            }
-            Shape::Slots { max } => {
-                let count = self.count(input)?;
-                if count > max {
-                    return Err(self.bad());
-                }
-                let stack = enter(enter(level)?)?;
-                for _ in 0..count {
-                    if self.boolean(input)? {
-                        self.stack(input, stack)?;
-                    }
-                }
-                Ok(())
-            }
+            Shape::Record { fields, .. } => self.record(fields, input, level),
+            Shape::Set { item } => self.list(*item, u32::MAX, Single::List, input, level),
+            Shape::Multimap { item, max, .. } => self.list(*item, *max, Single::List, input, level),
+            Shape::Map { key, value } => self.map(*key, *value, input, level),
+            Shape::KeyedMap { roots, max } => self.keyed_map(*roots, *max, input, level),
+            Shape::Slots { max } => self.slots(*max, input, level),
             Shape::Unit
             | Shape::Bool
             | Shape::Byte(_)
@@ -215,14 +96,164 @@ impl<'t> WireCheck<'t> {
             | Shape::Nbt(_)
             | Shape::Position
             | Shape::Bounds(_)
-            | Shape::Optional(_)
-            | Shape::EntryOrInline { .. }
             | Shape::EntrySet(_)
+            | Shape::TypedNbt(_)
+            | Shape::SavedNbt(_) => self.leaf(shape, input, level),
+        }
+    }
+
+    fn leaf(self, shape: &Shape, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        match shape {
+            Shape::Unit => enter(level).map(drop),
+            Shape::Bool => self.boolean(input).map(drop),
+            Shape::Byte(form) => {
+                let byte = self.var_int(input)?;
+                match form {
+                    OutOfRange::Error if !(0..=255).contains(&byte) => Err(self.bad()),
+                    OutOfRange::Error | OutOfRange::Clamp => Ok(()),
+                }
+            }
+            Shape::Int { .. } => self.var_int(input).map(drop),
+            Shape::FixedInt(_) | Shape::Float(_) => self.bytes(input, 4),
+            Shape::Long | Shape::Double | Shape::Position => self.bytes(input, 8),
+            Shape::String { max, .. } => self.string(input, *max),
+            Shape::Name => self.string(input, NAME_MAX),
+            Shape::Entry(_) => self.count(input).map(drop),
+            Shape::Word(ids) => {
+                let id = self.var_int(input)?;
+                if ids.contains(&id) {
+                    Ok(())
+                } else {
+                    Err(self.bad())
+                }
+            }
+            Shape::Text | Shape::Nbt(_) | Shape::SavedNbt(_) => self.nbt(input),
+            Shape::TypedNbt(_) => {
+                self.count(input)?;
+                self.nbt(input)
+            }
+            Shape::EntrySet(_) => match self.var_int(input)? {
+                0 => self.string(input, NAME_MAX),
+                size if size > 0 => {
+                    for _ in 1..size {
+                        self.var_int(input)?;
+                    }
+                    Ok(())
+                }
+                _ => Err(self.bad()),
+            },
+            Shape::Bounds(_)
+            | Shape::Optional(_)
+            | Shape::List { .. }
+            | Shape::Repeat { .. }
+            | Shape::Record { .. }
+            | Shape::Set { .. }
+            | Shape::Map { .. }
+            | Shape::Multimap { .. }
+            | Shape::KeyedMap { .. }
+            | Shape::EntryOrInline { .. }
             | Shape::Choice { .. }
             | Shape::Stack
-            | Shape::TypedNbt(_)
-            | Shape::SavedNbt(_) => Err(self.bad()),
+            | Shape::Slots { .. } => Err(self.bad()),
         }
+    }
+
+    fn optional(self, item: NodeId, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        if self.boolean(input)? {
+            self.value(item, input, level)?;
+        }
+        Ok(())
+    }
+
+    fn choice(
+        self,
+        tag: Tag,
+        cases: &[NodeId],
+        input: &mut &[u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let index = match tag {
+            Tag::Bool => usize::from(self.boolean(input)?),
+            Tag::Entry { .. } | Tag::Word { .. } => {
+                usize::try_from(self.count(input)?).map_err(|_| self.bad())?
+            }
+        };
+        let case = cases.get(index).ok_or(self.bad())?;
+        self.value(*case, input, level)
+    }
+
+    fn list(
+        self,
+        item: NodeId,
+        max: u32,
+        single: Single,
+        input: &mut &[u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let count = self.count(input)?;
+        if count > max {
+            return Err(self.bad());
+        }
+        let items = match single {
+            Single::Bare if count == 1 => level,
+            Single::Bare | Single::List => enter(level)?,
+        };
+        self.repeat(item, count, input, items)
+    }
+
+    fn record(self, fields: &[Field], input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        let inner = enter(level)?;
+        for field in fields {
+            self.value(field.shape, input, inner)?;
+        }
+        Ok(())
+    }
+
+    fn map(
+        self,
+        key: NodeId,
+        value: NodeId,
+        input: &mut &[u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let inner = enter(level)?;
+        for _ in 0..self.count(input)? {
+            self.value(key, input, inner)?;
+            self.value(value, input, inner)?;
+        }
+        Ok(())
+    }
+
+    fn keyed_map(
+        self,
+        roots: Roots,
+        max: u32,
+        input: &mut &[u8],
+        level: u32,
+    ) -> Result<(), ShapeError> {
+        let count = self.count(input)?;
+        if count > max {
+            return Err(self.bad());
+        }
+        let inner = enter(level)?;
+        match roots {
+            Roots::Component => self.components(count, input, inner),
+            Roots::Predicate => self.predicates(count, input),
+        }
+    }
+
+    fn slots(self, max: u32, input: &mut &[u8], level: u32) -> Result<(), ShapeError> {
+        let count = self.count(input)?;
+        if count > max {
+            return Err(self.bad());
+        }
+        let stack = enter(enter(level)?)?;
+        for _ in 0..count {
+            if self.boolean(input)? {
+                self.stack(input, stack)?;
+            }
+        }
+        Ok(())
     }
 
     fn repeat(
@@ -282,13 +313,17 @@ impl<'t> WireCheck<'t> {
         frame_var_int(input)?;
         let values = frame_count(input)?;
         let removals = frame_count(input)?;
-        if values > 0 {
-            let value_level = enter(components)?;
-            for _ in 0..values {
-                let component = self.component_type(input)?;
-                let root = self.root(component).ok_or(self.bad())?;
-                self.of(component).value(root, input, value_level)?;
-            }
+        if values == 0 && removals == 0 {
+            return Ok(());
+        }
+        let value_level = enter(components)?;
+        for _ in 0..values {
+            let component = self.component_type(input)?;
+            let root = self.root(component).ok_or(self.bad())?;
+            self.of(component).value(root, input, value_level)?;
+        }
+        if removals > 0 {
+            enter(value_level)?;
         }
         for _ in 0..removals {
             self.component_type(input)?;

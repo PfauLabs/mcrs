@@ -4,8 +4,8 @@ use std::fmt::Write as _;
 use crate::registries::{Report, ordered};
 use crate::shape_file::{
     ArrayForm, COMPONENT_TYPE, ChoiceShape, Field, FieldDefault, FloatRange, Held, InlineForm,
-    IntForm, KeyedMapShape, KeyedValue, NbtForm, Node, Number, OutOfRange, PREDICATE_TYPE, SHAPES,
-    ShapeFile, Single, Tag, Write,
+    IntForm, KeyedMapShape, KeyedValue, NbtForm, Node, NodeId, Number, OutOfRange, PREDICATE_TYPE,
+    SHAPES, ShapeFile, Single, Tag, Write,
 };
 
 const COMPONENT_KEY: &str = "data_component_type";
@@ -16,6 +16,7 @@ struct Lowering<'f> {
     file: &'f ShapeFile,
     nodes: Vec<String>,
     named: BTreeMap<&'f str, usize>,
+    interned: BTreeMap<String, usize>,
 }
 
 pub fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, String> {
@@ -23,37 +24,30 @@ pub fn shapes_file(file: &ShapeFile, registries: &Report) -> Result<String, Stri
         file,
         nodes: Vec::new(),
         named: BTreeMap::new(),
+        interned: BTreeMap::new(),
     };
-    for name in file.nodes.keys() {
-        let id = lowering.reserve();
-        lowering.named.insert(name, id);
+    file.check_levels()?;
+    for (name, _) in file.named_nodes() {
+        let slot = lowering.reserve();
+        lowering.named.insert(name, slot);
     }
-    for (name, node) in &file.nodes {
-        let id = lowering.named[name.as_str()];
+    for (name, node) in file.named_nodes() {
         let text = lowering
             .shape(node)
             .map_err(|error| format!("{SHAPES}: nodes: {name}: {error}"))?;
-        lowering.nodes[id] = text;
+        lowering.fill(lowering.named.get(name).copied(), text)?;
     }
     let mut components = Vec::new();
     for name in ordered(registries, COMPONENT_TYPE)? {
-        let root = file
-            .types
-            .get(name)
-            .ok_or_else(|| format!("{SHAPES}: types: {name}: no shape"))?;
         let id = lowering
-            .lower(&root.node)
+            .lower(file.component(name)?.node)
             .map_err(|error| format!("{SHAPES}: types: {name}: {error}"))?;
         components.push(id);
     }
     let mut predicates = Vec::new();
     for name in ordered(registries, PREDICATE_TYPE)? {
-        let node = file
-            .predicates
-            .get(name)
-            .ok_or_else(|| format!("{SHAPES}: predicates: {name}: no shape"))?;
         let id = lowering
-            .lower(node)
+            .lower(file.predicate(name)?)
             .map_err(|error| format!("{SHAPES}: predicates: {name}: {error}"))?;
         predicates.push(id);
     }
@@ -64,11 +58,10 @@ fn render(nodes: &[String], components: &[usize], predicates: &[usize]) -> Strin
     let mut out = String::from(
         "use mcrs_minecraft_item_component_key::data_component_predicate_type_keys::DataComponentPredicateType;\n\
          use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;\n\n\
-         use crate::shape::{ArrayForm, CharRange, Field, FieldDefault, FloatRange, Held, InlineForm, IntForm, \
-         NbtForm, NodeId, Number, OutOfRange, Roots, Shape, Single, Tag, Write};\n\
+         use crate::shape::{ArrayForm, CharRange, Field, FieldDefault, FloatRange, InlineForm, IntForm, \
+         NbtForm, NodeId, Number, OutOfRange, Roots, Shape, Single, Tag};\n\
          use crate::shape_table::ShapeTable;\n\n",
     );
-    out.push_str("#[rustfmt::skip]\n");
     let _ = writeln!(out, "static NODES: [Shape; {}] = [", nodes.len());
     for node in nodes {
         let _ = writeln!(out, "    {node},");
@@ -100,33 +93,45 @@ impl<'f> Lowering<'f> {
         self.nodes.len() - 1
     }
 
-    fn lower(&mut self, node: &'f Node) -> Result<usize, String> {
-        if let Node::Use(name) = node {
+    fn fill(&mut self, slot: Option<usize>, text: String) -> Result<(), String> {
+        let slot = slot
+            .and_then(|slot| self.nodes.get_mut(slot))
+            .ok_or("a node without a slot")?;
+        *slot = text;
+        Ok(())
+    }
+
+    fn lower(&mut self, node: NodeId) -> Result<usize, String> {
+        if let Node::Use(name) = self.file.node(node)? {
             return self
                 .named
                 .get(name.as_str())
                 .copied()
                 .ok_or_else(|| format!("{name}: no such node"));
         }
-        let id = self.reserve();
         let text = self.shape(node)?;
-        self.nodes[id] = text;
-        Ok(id)
+        if let Some(slot) = self.interned.get(&text) {
+            return Ok(*slot);
+        }
+        let slot = self.reserve();
+        self.fill(Some(slot), text.clone())?;
+        self.interned.insert(text, slot);
+        Ok(slot)
     }
 
-    fn id(&mut self, node: &'f Node) -> Result<String, String> {
+    fn id(&mut self, node: NodeId) -> Result<String, String> {
         Ok(format!("NodeId({})", self.lower(node)?))
     }
 
-    fn resolve(&self, node: &'f Node) -> Result<&'f Node, String> {
-        match node {
+    fn resolve(&self, node: NodeId) -> Result<&'f Node, String> {
+        match self.file.node(node)? {
             Node::Use(name) => self.resolve(self.file.named(name)?),
             other => Ok(other),
         }
     }
 
-    fn shape(&mut self, node: &'f Node) -> Result<String, String> {
-        Ok(match node {
+    fn shape(&mut self, node: NodeId) -> Result<String, String> {
+        Ok(match self.file.node(node)? {
             Node::Unit => "Shape::Unit".to_owned(),
             Node::Bool => "Shape::Bool".to_owned(),
             Node::Byte(form) => format!("Shape::Byte(OutOfRange::{})", out_of_range(*form)),
@@ -155,10 +160,10 @@ impl<'f> Lowering<'f> {
             Node::Nbt(form) => format!("Shape::Nbt(NbtForm::{})", nbt_form(*form)),
             Node::Position => "Shape::Position".to_owned(),
             Node::Bounds(number) => format!("Shape::Bounds(Number::{})", number_word(*number)),
-            Node::Optional(item) => format!("Shape::Optional({})", self.id(item)?),
+            Node::Optional(item) => format!("Shape::Optional({})", self.id(*item)?),
             Node::List(list) => format!(
                 "Shape::List {{ item: {}, min: {}, max: {}, single: Single::{} }}",
-                self.id(&list.item)?,
+                self.id(list.item)?,
                 list.min.unwrap_or(0),
                 list.max.unwrap_or(u32::MAX),
                 match list.single {
@@ -168,7 +173,7 @@ impl<'f> Lowering<'f> {
             ),
             Node::Repeat(repeat) => format!(
                 "Shape::Repeat {{ item: {}, count: {}, saved: ArrayForm::{} }}",
-                self.id(&repeat.item)?,
+                self.id(repeat.item)?,
                 repeat.count,
                 match repeat.saved {
                     ArrayForm::List => "List",
@@ -176,20 +181,20 @@ impl<'f> Lowering<'f> {
                 }
             ),
             Node::Record { fields, bare } => self.record(fields, bare.as_deref())?,
-            Node::Set(item) => format!("Shape::Set {{ item: {} }}", self.id(item)?),
+            Node::Set(item) => format!("Shape::Set {{ item: {} }}", self.id(*item)?),
             Node::Map { key, value } => format!(
                 "Shape::Map {{ key: {}, value: {} }}",
-                self.id(key)?,
-                self.id(value)?
+                self.id(*key)?,
+                self.id(*value)?
             ),
             Node::Multimap(multimap) => {
-                let Node::Record { fields, .. } = self.resolve(&multimap.item)? else {
+                let Node::Record { fields, .. } = self.resolve(multimap.item)? else {
                     return Err("the item of a multimap is not a record".to_owned());
                 };
                 let key = field_index(fields, &multimap.key)?;
                 format!(
                     "Shape::Multimap {{ item: {}, key: {key}, max: {} }}",
-                    self.id(&multimap.item)?,
+                    self.id(multimap.item)?,
                     multimap.max
                 )
             }
@@ -198,7 +203,7 @@ impl<'f> Lowering<'f> {
                 "Shape::EntryOrInline {{ registry: {:?}, inline: {}, saved: InlineForm::{} }}",
                 entry.registry,
                 match &entry.inline {
-                    Some(inline) => format!("Some({})", self.id(inline)?),
+                    Some(inline) => format!("Some({})", self.id(*inline)?),
                     None => "None".to_owned(),
                 },
                 match entry.saved {
@@ -211,7 +216,7 @@ impl<'f> Lowering<'f> {
             Node::Stack => "Shape::Stack".to_owned(),
             Node::Slots(slots) => format!("Shape::Slots {{ max: {} }}", slots.max),
             Node::TypedNbt(registry) => format!("Shape::TypedNbt({registry:?})"),
-            Node::SavedNbt(item) => format!("Shape::SavedNbt({})", self.id(item)?),
+            Node::SavedNbt(item) => format!("Shape::SavedNbt({})", self.id(*item)?),
             Node::Use(name) => return Err(format!("a named node is a use of {name}")),
         })
     }
@@ -228,16 +233,16 @@ impl<'f> Lowering<'f> {
             };
             let _ = write!(
                 fields,
-                "Field {{ name: {:?}, shape: {}, default: {default}, write: Write::{}, held: Held::{} }}, ",
+                "Field::new({:?}, {}, {default}){}{}, ",
                 field.name,
-                self.id(&field.shape)?,
+                self.id(field.shape)?,
                 match field.write {
-                    Write::Default => "Default",
-                    Write::Always => "Always",
+                    Write::Default => "",
+                    Write::Always => ".written_always()",
                 },
                 match field.held {
-                    Held::Yes => "Yes",
-                    Held::No => "No",
+                    Held::Yes => "",
+                    Held::No => ".not_held()",
                 }
             );
         }
@@ -287,7 +292,7 @@ impl<'f> Lowering<'f> {
         };
         let mut ids = Vec::new();
         for case in &choice.cases {
-            ids.push(self.id(case)?);
+            ids.push(self.id(*case)?);
         }
         Ok(format!(
             "Shape::Choice {{ tag: {tag}, order: {order}, cases: &[{}] }}",
