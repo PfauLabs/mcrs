@@ -567,3 +567,8 @@ Determinations 1 to 8 record the answers. The state is published. The first text
 `bedrock_wire`, which the baseline holds with 18 entries; this text adds it. Measurement 9 shows
 that the profile "Proxy" gives no cut of a Bedrock crate. Thus the three Bedrock crates and
 `inventory_server` go to step 6. The totals change from 49 to 46 new crates.
+
+2026-12-09, note from RFD 34: the row of `client_world` and item 5 of section "The order" change.
+`gui_debug` and `gui_figure` exist and are witnesses, so the cut of `client_world` does not wait
+for the cut of `client_gui`. `column.rs` uses no Bevy derive now, so the column model passes the
+layer test. `inventory_client` was not in the list of this RFD; RFD 34 gives its cut.
