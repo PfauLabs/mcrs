@@ -470,6 +470,7 @@ fn land_mesh(loader: &mut Loader, at: [i32; 3], drawn: &mut Messages<SectionDraw
         slot,
         &StreamFocus::default(),
         drawn,
+        None,
     );
     slot
 }

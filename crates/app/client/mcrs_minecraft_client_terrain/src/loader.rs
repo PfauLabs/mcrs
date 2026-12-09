@@ -1,11 +1,11 @@
 use std::collections::BinaryHeap;
 
 use bevy::platform::collections::HashSet;
+use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::tasks::{Task, futures::check_ready};
 use mcrs_minecraft_client_column::{Column, Columns};
 use mcrs_minecraft_client_column_cache::{ColumnChange, ColumnStore};
-#[cfg(feature = "dev")]
 use mcrs_minecraft_engine_column_lifecycle::{ColumnStage, TraceEvent};
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_volume::ColumnLayout;
@@ -53,7 +53,6 @@ pub struct Loader {
     models: Arena,
     faces: Arena,
     groups: Arena,
-    #[cfg(feature = "dev")]
     trace: Vec<TraceEvent>,
 }
 
@@ -93,24 +92,31 @@ impl Loader {
             models: Arena::new(budget.models),
             faces: Arena::new(budget.faces),
             groups: Arena::new(budget.groups),
-            #[cfg(feature = "dev")]
             trace: Vec::new(),
         }
     }
 
-    #[cfg(feature = "dev")]
     pub fn drain_traces(&mut self) -> impl Iterator<Item = TraceEvent> + '_ {
         self.trace.drain(..)
     }
 
-    #[cfg(feature = "dev")]
     pub fn has_traces(&self) -> bool {
         !self.trace.is_empty()
     }
 
-    #[cfg(feature = "dev")]
     pub fn clear_traces(&mut self) {
         self.trace.clear();
+    }
+
+    pub(crate) fn trace_change(&mut self, change: &ColumnChange, at: Instant) {
+        match *change {
+            ColumnChange::Departed(pos, _) => self.trace.push(TraceEvent::Forget(pos)),
+            ColumnChange::Arrived(pos, _) => {
+                self.trace
+                    .push(TraceEvent::mark(pos, ColumnStage::Received, at));
+            }
+            _ => {}
+        }
     }
 
     pub(crate) fn status(&self, uploads_waiting: usize) -> Status {
@@ -152,6 +158,7 @@ impl Loader {
         store: &ColumnStore,
         focus: &StreamFocus,
         drawn: &mut Messages<SectionDrawn>,
+        trace_at: Option<Instant>,
     ) {
         let mut landed = std::mem::take(&mut self.landed);
         self.meshing
@@ -167,7 +174,7 @@ impl Loader {
             if self.discard_orphan(at, slot, store, focus) {
                 continue;
             }
-            self.land(mesh, slot, focus, drawn);
+            self.land(mesh, slot, focus, drawn, trace_at);
         }
         self.landed = landed;
         self.remesh_stale(store, focus, drawn);
@@ -451,16 +458,11 @@ impl Loader {
         for change in changes {
             match change {
                 &ColumnChange::Departed(pos, ref column) => {
-                    #[cfg(feature = "dev")]
-                    self.trace.push(TraceEvent::Forget(pos));
                     self.columns -= 1;
                     tints.forget(pos);
                     self.depart_column(pos, column, drawn);
                 }
                 &ColumnChange::Arrived(pos, ref column) => {
-                    #[cfg(feature = "dev")]
-                    self.trace
-                        .push(TraceEvent::mark(pos, ColumnStage::Received));
                     self.columns += 1;
                     tints.owe(pos);
                     self.count_sections(column, catalog);
@@ -630,11 +632,6 @@ impl Loader {
             slot,
             connectivity: mesh.connectivity,
         });
-        #[cfg(feature = "dev")]
-        self.trace.push(TraceEvent::mark(
-            ColumnPos::new(section[0], section[2]),
-            ColumnStage::Meshed,
-        ));
         self.settle(
             section,
             Resident {
@@ -747,6 +744,7 @@ impl Loader {
         slot: u32,
         focus: &StreamFocus,
         drawn: &mut Messages<SectionDrawn>,
+        trace_at: Option<Instant>,
     ) {
         let at = mesh.section;
         let here = distance_from(focus.eye(), at);
@@ -755,6 +753,13 @@ impl Loader {
             let back = match self.place(pending, slot, drawn) {
                 Ok(()) => {
                     self.placed(at);
+                    if let Some(trace_at) = trace_at {
+                        self.trace.push(TraceEvent::mark(
+                            ColumnPos::new(at[0], at[2]),
+                            ColumnStage::Meshed,
+                            trace_at,
+                        ));
+                    }
                     return;
                 }
                 Err(back) => back,

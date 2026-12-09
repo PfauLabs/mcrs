@@ -40,6 +40,7 @@ pub use trace::ColumnStage;
 pub use trace::ColumnTraceLog;
 pub use trace::ColumnTraceSink;
 pub use trace::ColumnTraces;
+pub use trace::ColumnTracing;
 pub use trace::STAGES;
 pub use trace::TraceEvent;
 pub use trace::forget;

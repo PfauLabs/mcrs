@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use bevy::platform::time::Instant;
 use bevy::prelude::*;
 use bevy::tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_block::definition::Blocks;
@@ -20,6 +21,7 @@ use crate::tint::{self, BiomeTints};
 use mcrs_minecraft_client_session::{CurrentDimension, Player, SessionSet, session_boundary};
 use mcrs_minecraft_dimension::CardinalLight;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
 use mcrs_minecraft_mesh_block::smooth_light::SmoothLight;
 use mcrs_minecraft_render::{Budget, Uploads};
@@ -66,6 +68,7 @@ impl<S: States> Plugin for StreamPlugin<S> {
     fn build(&self, app: &mut App) {
         app.insert_resource(Loader::new(&self.budget))
             .init_resource::<StreamFocus>()
+            .init_resource::<ColumnTracing>()
             .add_message::<SectionDrawn>()
             .insert_resource(BlockCatalog::new())
             .insert_resource(ColumnTints::new(self.budget.tint_size))
@@ -125,6 +128,16 @@ impl<S: States> Plugin for StreamPlugin<S> {
                     .in_set(ClientTerrainSet::Build)
                     .after(remesh_on_light_options)
                     .before(bake_catalog)
+                    .run_if(resource_exists::<Blocks>)
+                    .run_if(resource_exists::<ColumnStore>),
+            )
+            .add_systems(
+                Update,
+                trace_column_changes
+                    .in_set(ClientTerrainSet::Build)
+                    .before(adopt_columns)
+                    .run_if(resource_equals(ColumnTracing::On))
+                    .run_if(resource_exists::<Time<Real>>)
                     .run_if(resource_exists::<Blocks>)
                     .run_if(resource_exists::<ColumnStore>),
             );
@@ -197,6 +210,21 @@ fn adopt_columns(
     );
 }
 
+fn trace_column_changes(
+    mut changes: MessageReader<ColumnChange>,
+    mut loader: ResMut<Loader>,
+    time: Res<Time<Real>>,
+) {
+    let at = frame_start(&time);
+    for change in changes.read() {
+        loader.trace_change(change, at);
+    }
+}
+
+fn frame_start(time: &Time<Real>) -> Instant {
+    time.last_update().unwrap_or(time.startup())
+}
+
 #[cfg_attr(
     mcrs_lint,
     expect(
@@ -262,9 +290,15 @@ fn place_meshes(
     mut drawn: ResMut<Messages<SectionDrawn>>,
     focus: Res<StreamFocus>,
     store: Res<ColumnStore>,
+    tracing: Res<ColumnTracing>,
+    time: Option<Res<Time<Real>>>,
 ) {
     let _placing = info_span!("stream place").entered();
-    loader.place_ready(&store, &focus, &mut drawn);
+    let trace_at = match (*tracing, time) {
+        (ColumnTracing::On, Some(time)) => Some(frame_start(&time)),
+        _ => None,
+    };
+    loader.place_ready(&store, &focus, &mut drawn, trace_at);
 }
 
 fn project_camera_section_ready(

@@ -11,6 +11,7 @@ use mcrs_minecraft_client_terrain::loader::Loader;
 use mcrs_minecraft_client_terrain::stream;
 use mcrs_minecraft_client_terrain::terrain_debug_entry;
 use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
+use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_gui_debug::{
     DebugScreenSet, collecting, display_fps, display_system_specs, display_version,
 };
@@ -84,29 +85,30 @@ impl Plugin for DevPlugin {
             app.init_resource::<crate::dev_tracy_preview::Preview>()
                 .add_systems(Update, crate::dev_tracy_preview::request);
         }
-        app.add_systems(
-            Update,
-            dev_traces::record_traces
-                .in_set(ClientTerrainSet::Build)
-                .after(stream::flush_streams)
-                .run_if(stream::can_stream)
-                .run_if(dev_traces::traces_pending),
-        )
-        .insert_resource(dev_entry_frame::UploadBudget(knobs.upload_budget))
-        .add_systems(
-            Update,
-            (
-                dev_entry_frame::display
-                    .after(display_fps)
-                    .before(display_version),
-                dev_entry_frame::display_triangles
-                    .after(display_system_specs)
-                    .before(terrain_debug_entry::display)
-                    .run_if(resource_exists::<Loader>),
+        app.insert_resource(ColumnTracing::On)
+            .add_systems(
+                Update,
+                dev_traces::record_traces
+                    .in_set(ClientTerrainSet::Build)
+                    .after(stream::flush_streams)
+                    .run_if(stream::can_stream)
+                    .run_if(dev_traces::traces_pending),
             )
-                .in_set(DebugScreenSet::Collect)
-                .run_if(collecting),
-        );
+            .insert_resource(dev_entry_frame::UploadBudget(knobs.upload_budget))
+            .add_systems(
+                Update,
+                (
+                    dev_entry_frame::display
+                        .after(display_fps)
+                        .before(display_version),
+                    dev_entry_frame::display_triangles
+                        .after(display_system_specs)
+                        .before(terrain_debug_entry::display)
+                        .run_if(resource_exists::<Loader>),
+                )
+                    .in_set(DebugScreenSet::Collect)
+                    .run_if(collecting),
+            );
     }
 }
 

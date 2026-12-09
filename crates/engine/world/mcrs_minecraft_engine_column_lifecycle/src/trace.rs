@@ -102,13 +102,16 @@ pub enum TraceEvent {
 }
 
 impl TraceEvent {
-    pub fn mark(pos: ColumnPos, stage: ColumnStage) -> Self {
-        Self::Mark {
-            pos,
-            stage,
-            at: Instant::now(),
-        }
+    pub fn mark(pos: ColumnPos, stage: ColumnStage, at: Instant) -> Self {
+        Self::Mark { pos, stage, at }
     }
+}
+
+#[derive(Resource, Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum ColumnTracing {
+    #[default]
+    Off,
+    On,
 }
 
 const CAPACITY: usize = 1 << 16;
@@ -198,7 +201,7 @@ impl ColumnTraceLog {
 
 pub fn mark(log: Option<&ColumnTraceLog>, pos: ColumnPos, stage: ColumnStage) {
     if let Some(log) = log {
-        log.record(TraceEvent::mark(pos, stage));
+        log.record(TraceEvent::mark(pos, stage, Instant::now()));
     }
 }
 
@@ -293,7 +296,7 @@ mod tests {
         let pos = ColumnPos::new(0, 0);
         sink.record(
             "minecraft:overworld",
-            [TraceEvent::mark(pos, ColumnStage::Sent)],
+            [TraceEvent::mark(pos, ColumnStage::Sent, Instant::now())],
         );
 
         let mut out = Vec::new();

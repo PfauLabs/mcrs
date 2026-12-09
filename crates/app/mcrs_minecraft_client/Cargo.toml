@@ -141,7 +141,7 @@ web-sys = { version = "0.3", features = ["Window", "Location", "UrlSearchParams"
 default = ["singleplayer"]
 pbr = ["bevy/bevy_pbr"]
 singleplayer = ["dep:mcrs_minecraft_client_local_server", "dep:mcrs_minecraft_server_settings"]
-dev = ["mcrs_minecraft_client_terrain/dev", "dep:mcrs_minecraft_engine_inventory_menu", "dep:mcrs_minecraft_inventory_menu", "dep:mcrs_minecraft_menu_key", "dep:mcrs_minecraft_text", "dep:mcrs_minecraft_item_component", "dep:mcrs_minecraft_item_shape", "dep:mcrs_minecraft_item_stack", "dep:mcrs_minecraft_item_table"]
+dev = ["dep:mcrs_minecraft_engine_inventory_menu", "dep:mcrs_minecraft_inventory_menu", "dep:mcrs_minecraft_menu_key", "dep:mcrs_minecraft_text", "dep:mcrs_minecraft_item_component", "dep:mcrs_minecraft_item_shape", "dep:mcrs_minecraft_item_stack", "dep:mcrs_minecraft_item_table"]
 webgpu = ["bevy/webgpu"]
 webgl2 = ["bevy/webgl2"]
 scene = ["dep:mcrs_minecraft_client_scene_capture"]
