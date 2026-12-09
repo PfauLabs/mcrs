@@ -1,8 +1,8 @@
 use std::sync::LazyLock;
 
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_resource_pack::PackFiles;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use serde::{Deserialize, Serialize};
 
 use crate::inflate_zip::inflate_zip;

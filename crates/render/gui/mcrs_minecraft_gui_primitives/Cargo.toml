@@ -17,7 +17,8 @@ test-support = [
     "dep:mcrs_minecraft_game_registries",
     "dep:mcrs_minecraft_item_table",
     "mcrs_minecraft_game_registries/test-support",
-    "mcrs_minecraft_model/test-support",
+    "dep:mcrs_minecraft_model",
+    "mcrs_minecraft_resource_set/test-support",
 ]
 
 [dependencies]
@@ -30,6 +31,7 @@ mcrs_minecraft_gui_atlas.workspace = true
 mcrs_minecraft_gui_scene.workspace = true
 mcrs_minecraft_item_table = { workspace = true, optional = true }
 mcrs_minecraft_model = { workspace = true, optional = true }
+mcrs_minecraft_resource_set = { workspace = true, optional = true }
 bevy = { version = "0.20.1", default-features = false, features = ["std"] }
 
 [dev-dependencies]

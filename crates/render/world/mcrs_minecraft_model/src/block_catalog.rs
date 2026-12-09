@@ -1,13 +1,13 @@
-use crate::atlas::SpriteRegistry;
 use crate::bake::BlockModels;
 use crate::block_build::build_one;
 use crate::catalog_failure::CatalogFailure;
-use crate::resource_set::ResourceSet;
 use mcrs_minecraft_block::definition::BlockDefinitions;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_mesh_block::block::BlockInfo;
 use mcrs_minecraft_mesh_format::pack::MAX_SPRITES;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
+use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_voxel::BlockStateId;
 
 use crate::block_state_key::state_key;

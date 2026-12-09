@@ -24,9 +24,9 @@ use crate::vanilla::VanillaAssets;
 use mcrs_minecraft_client_world::registries::SessionSet;
 use mcrs_minecraft_client_world::session::session_boundary;
 use mcrs_minecraft_fog::FogInputs;
-use mcrs_minecraft_model::vanilla_source;
 use mcrs_minecraft_render::sky::{ExtractedSky, SkyDrawsOnly, SkyEffects, SkyRenderPlugin};
 use mcrs_minecraft_render::{RenderDistance, SkyUniform, WorldFog};
+use mcrs_minecraft_resource_set::vanilla_source;
 
 const SUN: &str = "minecraft/textures/environment/celestial/sun.png";
 
@@ -604,7 +604,7 @@ mod tests {
         fn every_layer_path_names_a_file_in_the_corpus() {
             for path in celestial_paths().chain(CLOUD_LAYERS.iter().map(|p| (*p).to_owned())) {
                 assert!(
-                    mcrs_minecraft_model::resource_set::ResourceSet::corpus()
+                    mcrs_minecraft_resource_set::resource_set::ResourceSet::corpus()
                         .get(&path)
                         .is_some(),
                     "{path} is missing"

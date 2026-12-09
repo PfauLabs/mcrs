@@ -27,4 +27,4 @@ bevy = { version = "0.20.1", default-features = false, features = [
 
 [dev-dependencies]
 mcrs_minecraft_client_jar.workspace = true
-mcrs_minecraft_model = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }

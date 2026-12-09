@@ -181,7 +181,7 @@ mod tests {
             LocalServer, LocalServerPhase, LocalWorldOrigin,
         };
         use mcrs_minecraft_gui_geometry::GuiRect;
-        use mcrs_minecraft_model::resource_set::ResourceSet;
+        use mcrs_minecraft_resource_set::resource_set::ResourceSet;
         use time::UtcOffset;
 
         use mcrs_minecraft_client_widget::WidgetId;

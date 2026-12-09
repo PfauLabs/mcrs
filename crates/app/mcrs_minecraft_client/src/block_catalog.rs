@@ -7,13 +7,13 @@ use mcrs_minecraft_client_gui::inflate_zip::inflate_zip;
 use mcrs_minecraft_font::{ClientLanguage, Font, FontOptions};
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_mesh_block::block::BlockInfo;
-use mcrs_minecraft_model::atlas::SpriteMark;
 use mcrs_minecraft_model::block_catalog::{self, Catalog};
 use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all as bake_items};
-use mcrs_minecraft_model::resource_set::{LoadedResourceSet, PackLoadError, ResourceSet};
 use mcrs_minecraft_render::{
     Animation, AtlasUpdate, STILL, SpriteEntry, SpriteUpload, Upload, Uploads,
 };
+use mcrs_minecraft_resource_set::atlas::SpriteMark;
+use mcrs_minecraft_resource_set::resource_set::{LoadedResourceSet, PackLoadError, ResourceSet};
 
 #[derive(Resource)]
 pub struct BlockCatalog {

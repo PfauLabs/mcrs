@@ -5,8 +5,6 @@ use bevy::math::{DVec3, Mat3, Mat4, Vec3};
 use bevy::prelude::Resource;
 use mcrs_minecraft_core::Direction;
 
-use crate::atlas::{MISSING_SPRITE, SpriteRegistry};
-use crate::colormap::load_colormap;
 use crate::item_model_asset::{
     ClientItem, ConditionProperty, RangeProperty, SelectSwitch, SpecialModel, TintSource,
     UnbakedItemModel,
@@ -14,12 +12,14 @@ use crate::item_model_asset::{
 use crate::item_model_generator;
 use crate::item_model_transform::compose;
 use crate::model_id::ModelId;
-use crate::resource_set::ResourceSet;
 use mcrs_minecraft_model_file::face_bake::{self, VariantTransform};
 use mcrs_minecraft_model_file::model_file::{
     DisplayContext, DisplayTransform, FaceEntry, GuiLight,
 };
 use mcrs_minecraft_model_file::model_resolver::{MergedModel, ModelResolver};
+use mcrs_minecraft_resource_set::atlas::{MISSING_SPRITE, SpriteRegistry};
+use mcrs_minecraft_resource_set::colormap::load_colormap;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::item_quad::{ItemQuad, element_quads, plain_element};
 
@@ -444,7 +444,7 @@ fn missing_model(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::sprite_atlas::SpriteAtlas;
+    use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
     #[test]
     fn an_id_out_of_range_names_no_model() {

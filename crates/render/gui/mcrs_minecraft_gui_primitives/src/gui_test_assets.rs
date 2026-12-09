@@ -12,9 +12,9 @@ use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_atlas::{GuiAtlasParts, build_gui_atlas};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::atlas::SpriteRegistry;
 use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all};
-use mcrs_minecraft_model::resource_set::ResourceSet;
+use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 pub static ATLAS: LazyLock<GuiAtlasParts> = LazyLock::new(|| gui_atlas(&StitchRequests::default()));
 

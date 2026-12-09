@@ -5,8 +5,8 @@ use bevy::render::render_resource::{
     Extent3d, TextureDimension, TextureViewDescriptor, TextureViewDimension,
 };
 use bevy::tasks::{AsyncComputeTaskPool, Task, futures::check_ready};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_render::{CUBE_FACES, PanoramaImages, PanoramaPlugin};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::block_catalog::BlockCatalog;
 

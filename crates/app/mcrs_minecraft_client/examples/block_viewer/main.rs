@@ -35,10 +35,10 @@ use mcrs_minecraft_core::CardinalLight;
 use mcrs_minecraft_mesh_block::smooth_light::{self, CellLight, LightState, Sample};
 use mcrs_minecraft_mesh_format::face_shade::FaceShade;
 use mcrs_minecraft_model::bake::BlockModels;
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_pack::{RgbaImage, pack_path};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 const DEFAULT_TARGET: &str = "minecraft:oak_log[axis=y]";
 

@@ -16,12 +16,12 @@ use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::atlas::SpriteRegistry;
 use mcrs_minecraft_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_model::item_model_bake::{ItemModels, bake_all};
 use mcrs_minecraft_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 const CREATIVE_REPORT: &str = concat!(
     env!("MCRS_WORKSPACE_ROOT"),

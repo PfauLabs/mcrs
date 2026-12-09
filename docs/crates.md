@@ -456,7 +456,8 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_font`: The fonts, glyphs, text layout and client translations of a resource pack, on bevy_math without the Bevy app
 - `mcrs_minecraft_item_icon`: The icon of an item stack as a value, and the GUI-posed shaded meshes of the item models it draws
 - `mcrs_minecraft_light_render`: Coloured block light for the lighting pass: a paged light volume propagated on the GPU
-- `mcrs_minecraft_model`: Block and item models baked from a Minecraft resource pack: the pack, model files, sprite atlas, block catalog and item model trees
+- `mcrs_minecraft_model`: Block and item models baked from a Minecraft resource pack: the model files, the block catalog and the item model trees
+- `mcrs_minecraft_resource_set`: The loaded Minecraft resource pack: its files, the sprite atlas, the colormaps and the geometry of the block entities
 
 ## app
 

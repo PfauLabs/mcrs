@@ -16,13 +16,13 @@ use mcrs_minecraft_item_stack::NameLookup;
 use mcrs_minecraft_item_stack::NameTable;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
-use mcrs_minecraft_model::colormap::load_colormap;
 use mcrs_minecraft_model::item_model_asset::{
     ConditionProperty, DisplayContext, RangeProperty, TintSource,
 };
 use mcrs_minecraft_model::item_model_context::ItemModelContext;
 use mcrs_minecraft_model::item_model_eval::Evaluator;
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_set::colormap::load_colormap;
 
 use crate::client_pack::client_pack;
 

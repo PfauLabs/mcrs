@@ -13,9 +13,9 @@ use mcrs_voxel::{BlockPos, SectionPos};
 use mcrs_minecraft_biome::GrassColorModifier;
 use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_codec::HexRgb;
-use mcrs_minecraft_model::colormap::{load_colormap, sample_colormap};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_registries::Registries;
+use mcrs_minecraft_resource_set::colormap::{load_colormap, sample_colormap};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use mcrs_minecraft_mesh_format::tint::BIOME_TINTS;
 

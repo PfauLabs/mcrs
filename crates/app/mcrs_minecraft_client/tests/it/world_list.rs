@@ -11,9 +11,9 @@ use mcrs_minecraft_client_world::world_list::{
     WorldStoreFailed, WorldTypes,
 };
 use mcrs_minecraft_lang::{EN_US, Language};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_save::{
     NewWorld, NewWorldMode, SaveLock, WorldSummary, read_level_dat, write_level_dat,
 };

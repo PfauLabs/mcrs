@@ -4,8 +4,8 @@ use bevy::math::DVec3;
 use mcrs_minecraft_core::Direction;
 
 use crate::item_quad::{ItemQuad, element_quads, plain_element};
-use crate::sprite_atlas::SpriteAtlas;
 use mcrs_minecraft_model_file::model_file::FaceEntry;
+use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 const MIN_Z: f32 = 7.5;
 const MAX_Z: f32 = 8.5;

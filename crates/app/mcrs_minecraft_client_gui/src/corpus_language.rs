@@ -1,6 +1,6 @@
 use mcrs_minecraft_font::ClientLanguage;
 
-use mcrs_minecraft_model::resource_set::ResourceSet;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 pub(crate) fn corpus_language() -> &'static ClientLanguage {
     static LANGUAGE: std::sync::LazyLock<ClientLanguage> =

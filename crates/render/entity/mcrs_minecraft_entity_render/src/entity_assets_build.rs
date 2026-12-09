@@ -5,10 +5,10 @@ use bevy::log::warn;
 use glam::Vec3;
 use mcrs_minecraft_entity::EntityTypeData;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_registries::Registries;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_pack::{MISSING_SIZE, RgbaImage, missing_pixels, pack_path};
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use serde::Deserialize;
 
 use crate::entity_assets::{EntityAssets, MISSING_TEXTURE, texture_identifier};

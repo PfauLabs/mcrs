@@ -14,9 +14,9 @@ use mcrs_minecraft_client_gui::inflate_zip::inflate_zip;
 use mcrs_minecraft_font::{Font, FontOptions, ImageSource, Span};
 use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::GuiQuad;
-use mcrs_minecraft_model::is_resource::is_resource;
-use mcrs_minecraft_model::resource_set::ResourceSet;
-use mcrs_minecraft_model::vanilla_source::{fill, register_source};
+use mcrs_minecraft_resource_set::is_resource::is_resource;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
+use mcrs_minecraft_resource_set::vanilla_source::{fill, register_source};
 
 const BAR_WIDTH: f32 = 400.0;
 const TEXT_SCALE: f32 = 2.0;

@@ -181,6 +181,7 @@ sources:
   - crates/engine/entity/mcrs_minecraft_replication/Cargo.toml
   - crates/engine/entity/mcrs_minecraft_replication_codec/Cargo.toml
   - crates/base/vocab/mcrs_minecraft_resource/Cargo.toml
+  - crates/render/model/mcrs_minecraft_resource_set/Cargo.toml
   - crates/data/storage/mcrs_minecraft_save/Cargo.toml
   - crates/vanilla/server/mcrs_minecraft_server/Cargo.toml
   - crates/app/mcrs_minecraft_server_settings/Cargo.toml
@@ -580,12 +581,13 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_item_icon` | The icon of an item stack as a value, and the GUI-posed shaded meshes of the item models it draws | - | - | - |
 | `mcrs_minecraft_light_render` | Coloured block light for the lighting pass: a paged light volume propagated on the GPU | - | - | - |
 | `mcrs_minecraft_mesh` | Section meshing: greedy cube faces, fluids, block models, the packed quad layout and the buffer arena | yes | - | - |
-| `mcrs_minecraft_model` | Block and item models baked from a Minecraft resource pack: the pack, model files, sprite atlas, block catalog and item model trees | - | - | - |
+| `mcrs_minecraft_model` | Block and item models baked from a Minecraft resource pack: the model files, the block catalog and the item model trees | - | - | - |
 | `mcrs_minecraft_model_file` | Block model files, block state files and the face bake of a resource pack, with no Bevy | yes | - | - |
 | `mcrs_minecraft_pack_file` | Files of an entity pack: lenient JSON, the client entity file, load diagnostics and the compile of Molang fields | yes | - | - |
 | `mcrs_minecraft_render` | Deferred terrain and sky renderer: a G-buffer, one fullscreen lighting pass and forward translucents, drawn in ordered world pass stages | - | - | - |
 | `mcrs_minecraft_render_controller` | Render controllers of a client entity: the layers, their geometry, texture and visible bones in a frame | yes | - | - |
 | `mcrs_minecraft_render_probe` | GPU pass timings, CPU stage timings, draw counters and GPU warm-up for the terrain renderer | - | - | - |
+| `mcrs_minecraft_resource_set` | The loaded Minecraft resource pack: its files, the sprite atlas, the colormaps and the geometry of the block entities | - | - | - |
 
 ### Layer 7: Applications
 

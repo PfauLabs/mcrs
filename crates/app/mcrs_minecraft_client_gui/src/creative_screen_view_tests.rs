@@ -19,9 +19,9 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_model::item_model_asset::DisplayContext;
 use mcrs_minecraft_model::item_model_context::ItemModelContext;
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_player_holders::{PlayerHolders, PlayerHoldersPlugin, restore_holders};
 use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::creative_screen_draw::{
     CreativeLayer, CreativeTextTooltip, draw_creative_screen, rebuild_creative_text,

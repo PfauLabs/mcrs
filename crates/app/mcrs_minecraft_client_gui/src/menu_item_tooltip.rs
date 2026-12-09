@@ -364,9 +364,9 @@ mod tests {
     use mcrs_minecraft_item_component::{Count, CustomName, Kind};
     use mcrs_minecraft_item_stack::{NameLookup, NameTable};
     use mcrs_minecraft_menu_key::menu_keys::MenuType;
-    use mcrs_minecraft_model::resource_set::ResourceSet;
     use mcrs_minecraft_player_holders::{PlayerHoldersPlugin, restore_holders};
     use mcrs_minecraft_resource::ResourceLocation;
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
     use mcrs_test_alloc::CountingAllocator;
 
     use super::*;

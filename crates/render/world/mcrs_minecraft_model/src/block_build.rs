@@ -1,9 +1,5 @@
-use crate::atlas::{Opacity, SpriteRegistry};
 use crate::bake::{BakedBlock, BakedFace, BlockModels};
-use crate::bake_error::BakeError;
-use crate::block_entity_model::Surface;
 use crate::block_state_key::BlockStateKey;
-use crate::resource_set::ResourceSet;
 use bevy::math::Vec3;
 use mcrs_minecraft_block::definition::{BlockStateData, BlockStateFlags};
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -21,6 +17,10 @@ use mcrs_minecraft_mesh_format::pass::Pass;
 use mcrs_minecraft_mesh_format::tint::Tint;
 use mcrs_minecraft_model_file::block_state_file::Variant;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
+use mcrs_minecraft_resource_set::atlas::{Opacity, SpriteRegistry};
+use mcrs_minecraft_resource_set::bake_error::BakeError;
+use mcrs_minecraft_resource_set::block_entity_model::Surface;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_voxel_shape::Aabb;
 
 fn cube_corners(dir: Direction) -> [Vec3; 4] {
@@ -722,12 +722,12 @@ mod tests {
         Block, BlockModels, BlockStateKey, PropertyTable, ResourceSet, cube_corners, face_group,
         split_cube,
     };
-    use crate::atlas::SpriteRegistry;
     use crate::bake::{self, BakedBlock};
     use bevy::math::Vec3;
     use mcrs_minecraft_core::Direction;
     use mcrs_minecraft_mesh_block::state_variants::VariantShapes;
     use mcrs_minecraft_mesh_block::uv_orientation::UvOrientation;
+    use mcrs_minecraft_resource_set::atlas::SpriteRegistry;
 
     fn baked(name: &str, props: &[(&str, &str)]) -> BakedBlock {
         let corpus = crate::block_catalog::corpus();

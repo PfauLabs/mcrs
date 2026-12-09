@@ -15,12 +15,12 @@ use mcrs_minecraft_item_component_key::registry_keys::TRIM_MATERIAL;
 use mcrs_minecraft_mob_effect_key::mob_effect_keys::MobEffect;
 use mcrs_minecraft_potion::potion_keys::Potion;
 
-use crate::colormap::colormap_rgba;
 use crate::item_model_context::ItemModelContext;
 use crate::model_stack_ext::ModelStackExt;
 use mcrs_minecraft_item_stack::StackView;
 use mcrs_minecraft_item_stack::StackWithTable;
 use mcrs_minecraft_item_table::ItemTable;
+use mcrs_minecraft_resource_set::colormap::colormap_rgba;
 
 fn opaque(color: i32) -> u32 {
     color as u32 | 0xFF00_0000

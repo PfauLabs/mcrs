@@ -382,8 +382,8 @@ mod tests {
     use mcrs_minecraft_biome_file::BiomeFile;
     use mcrs_minecraft_client_world::registries::LastConfiguration;
     use mcrs_minecraft_game_registries::registry_load::{sent_by, test_registries};
-    use mcrs_minecraft_model::resource_set::ResourceSet;
     use mcrs_minecraft_registry_receive::Received;
+    use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
     fn session(edit: impl FnOnce(&mut Received)) -> CurrentRegistries {
         let mut configuration = LastConfiguration {

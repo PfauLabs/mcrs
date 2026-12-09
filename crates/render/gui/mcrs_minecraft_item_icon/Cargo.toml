@@ -18,6 +18,7 @@ mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_item_table.workspace = true
 mcrs_minecraft_model.workspace = true
+mcrs_minecraft_resource_set.workspace = true
 mcrs_minecraft_model_file.workspace = true
 mcrs_minecraft_registries.workspace = true
 mcrs_minecraft_resource.workspace = true
@@ -26,7 +27,7 @@ mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_creative_content.workspace = true
 mcrs_minecraft_creative_report.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
-mcrs_minecraft_model = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 mcrs_test_alloc.workspace = true
 
 [features]

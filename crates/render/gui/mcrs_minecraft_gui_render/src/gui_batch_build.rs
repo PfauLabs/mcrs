@@ -18,7 +18,7 @@ use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::GuiFade;
 use mcrs_minecraft_gui_screen::ScreenStack;
 use mcrs_minecraft_item_icon::{GuiVertex, IconLayer, IconMeshes, ItemIcon, Overlays};
-use mcrs_minecraft_model::atlas::rgba;
+use mcrs_minecraft_resource_set::atlas::rgba;
 
 pub(crate) fn push_quad(vertices: &mut Vec<GuiVertex>, quad: AtlasQuad, sprite: u32) {
     let AtlasQuad { rect, uv, colors } = quad;

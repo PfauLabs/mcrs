@@ -29,9 +29,9 @@ use mcrs_minecraft_menu_geometry::CreativeGeometry;
 use mcrs_minecraft_menu_geometry::CreativeTab;
 use mcrs_minecraft_menu_geometry::CreativeTabKind;
 use mcrs_minecraft_menu_geometry::VisibleTabs;
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::rl;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::corpus_language::corpus_language;
 use crate::creative_screen_plugin::CreativeScreenPlugin;

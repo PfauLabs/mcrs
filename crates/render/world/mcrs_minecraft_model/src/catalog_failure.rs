@@ -3,7 +3,7 @@ use std::fmt;
 
 use mcrs_minecraft_model_file::content_error::ContentError;
 
-use crate::bake_error::BakeError;
+use mcrs_minecraft_resource_set::bake_error::BakeError;
 
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]

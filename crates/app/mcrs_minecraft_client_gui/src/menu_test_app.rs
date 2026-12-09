@@ -12,9 +12,9 @@ use mcrs_minecraft_client_widget::WidgetId;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_client_world::world_list::{ReadWorldList, WorldList};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_render::PanoramaView;
 use mcrs_minecraft_resource::ResourceLocationBuf;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 use mcrs_minecraft_save::{ListedLevel, WorldSummary};
 use time::UtcOffset;
 

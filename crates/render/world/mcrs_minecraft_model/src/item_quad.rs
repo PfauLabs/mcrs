@@ -3,7 +3,7 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_model_file::face_bake::{self, VariantTransform};
 use mcrs_minecraft_model_file::model_file::{Element, FaceEntry};
 
-use crate::sprite_atlas::SpriteAtlas;
+use mcrs_minecraft_resource_set::sprite_atlas::SpriteAtlas;
 
 #[derive(Debug, Clone)]
 pub struct ItemQuad {

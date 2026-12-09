@@ -5,8 +5,6 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_mesh_block::variant_pick::{PartSource, VariantPick};
 use mcrs_minecraft_mesh_format::pass::Pass;
 
-use crate::bake_error::BakeError;
-use crate::resource_set::ResourceSet;
 use mcrs_minecraft_model_file::block_state_file::{BlockStateFile, Selection, Variant};
 use mcrs_minecraft_model_file::content_error::{ContentError, ContentErrorKind};
 use mcrs_minecraft_model_file::face_bake::{self, ElementFace, VariantTransform};
@@ -14,6 +12,8 @@ use mcrs_minecraft_model_file::model_resolver::ModelResolver;
 use mcrs_minecraft_model_file::property_table::PropertyTable;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_resource_pack::pack_path;
+use mcrs_minecraft_resource_set::bake_error::BakeError;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BakedFace {

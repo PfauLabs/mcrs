@@ -24,12 +24,12 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{NameLookup, NameTable, write_wire};
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_menu_geometry::{CreativeGeometry, CreativeHit, CreativeTab, VisibleTabs};
-use mcrs_minecraft_model::resource_set::ResourceSet;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol::{Decode, Encode};
 use mcrs_minecraft_protocol_game::ProtoStack;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetCursorItem;
 use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_resource_set::resource_set::ResourceSet;
 
 use crate::local_world::{self, InventoryScreen, LocalWorld};
 use crate::stacks::{self, AGREED, Entry, Item, Stack};

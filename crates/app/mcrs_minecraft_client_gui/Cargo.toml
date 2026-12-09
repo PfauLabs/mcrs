@@ -103,7 +103,7 @@ mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] 
 mcrs_minecraft_gui_render.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_inventory_file.workspace = true
-mcrs_minecraft_model = { workspace = true, features = ["test-support"] }
+mcrs_minecraft_resource_set = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_render.workspace = true
 mcrs_test_alloc.workspace = true
 serde.workspace = true

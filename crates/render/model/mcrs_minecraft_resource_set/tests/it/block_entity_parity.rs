@@ -3,7 +3,7 @@ use std::path::Path;
 
 use bevy::math::{DMat3, DMat4, DVec3, Vec3};
 use mcrs_minecraft_fixtures::fixture;
-use mcrs_minecraft_model::block_entity_model::{
+use mcrs_minecraft_resource_set::block_entity_model::{
     BlockEntityModels, DATA_DIRECTORY, GEOMETRY_DIRECTORY, LoadedBlockEntityModels, ShapeQuad,
 };
 

@@ -9,6 +9,7 @@ paths:
   - "crates/render/mesh/mcrs_minecraft_mesh_block/**"
   - "crates/render/mesh/mcrs_minecraft_mesh_format/**"
   - "crates/render/world/mcrs_minecraft_model/**"
+  - "crates/render/model/mcrs_minecraft_resource_set/**"
   - "crates/app/mcrs_minecraft_client/**"
   - "crates/app/mcrs_minecraft_client_gui/**"
   - "crates/base/math/mcrs_molang_gpu/**"
