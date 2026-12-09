@@ -284,7 +284,7 @@ Experiment: `SWG-E7`; `tools/mcrs_minecraft_probe/traces/arm_swing.json` (`drop_
 ### SWG-SRC-004: serverbound `minecraft:attack`
 
 `attack` alone must emit no `swing_animation`. Vanilla clients send a companion `punch` packet when a
-swing plays. An enchanted hit still sends `animate` (`2`), not `swing_animation`.
+swing plays. An enchanted hit still sends `animate` (`3`), not `swing_animation`.
 
 Provenance: `black_box_confirmed`. Kind: `semantic`. Confidence: `high`.
 Experiment: `SWG-E8`; `tools/mcrs_minecraft_probe/traces/arm_swing.json`
@@ -665,7 +665,7 @@ All experiments below ran in `tools/mcrs_minecraft_probe/scenarios/arm_swing.jso
      (`setup_pig_for_combat`).
   2. Send `attack` from `Alice` against that `pig` (`attack_pig_sharpness_no_swing_emits_animate`).
   - Result (`attack_pig_sharpness_no_swing_emits_animate`): `Alice`, `Bob`, and `Charlie` receive
-    `animate` (`2`) for `minecraft:pig` and zero `swing_animation` packets.
+    `animate` (`3`) for `minecraft:pig` and zero `swing_animation` packets.
 
 ---
 

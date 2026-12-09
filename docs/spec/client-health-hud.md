@@ -119,7 +119,7 @@ Out of scope:
 
 ### CHH-SRC-001: The health value
 
-- **Inputs:** a `set_health` packet (play clientbound 106); a `set_entity_data` packet (play
+- **Inputs:** a `set_health` packet (play clientbound 107); a `set_entity_data` packet (play
   clientbound 101) for the entity id of the local player with the index 9.
 - **Behavior:**
   1. A new local player has the health value 20 until the first of these packets.
@@ -162,7 +162,7 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 ### CHH-SRC-004: The hardcore flag
 
-- **Inputs:** the `login` packet (play clientbound 50).
+- **Inputs:** the `login` packet (play clientbound 51).
 - **Behavior:**
   1. The hardcore flag is the Boolean field of the `login` packet that follows the entity id.
   2. A `respawn` packet does not change the hardcore flag. The flag stays until the next `login`
@@ -173,7 +173,7 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 ### CHH-SRC-005: The effects and the freeze state
 
-- **Inputs:** `update_mob_effect` (play clientbound 135) and `remove_mob_effect` (play clientbound
+- **Inputs:** `update_mob_effect` (play clientbound 136) and `remove_mob_effect` (play clientbound
   79) for the local player; the index 7 of `set_entity_data` for the local player.
 - **Behavior:**
   1. The local player has an effect from the `update_mob_effect` of that effect until the
@@ -359,7 +359,7 @@ Provenance: `source_suggested`. Kind: layout. Confidence: medium.
 
 ### CHH-BLK-001: The hurt cooldown
 
-- **Inputs:** `damage_event` (play clientbound 25), `set_health` and the index 9 of
+- **Inputs:** `damage_event` (play clientbound 26), `set_health` and the index 9 of
   `set_entity_data` for the local player.
 - **Behavior:**
   1. A new local player has `K = 0`.

@@ -143,7 +143,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 ### CHR-SRC-002: The reduced debug state
 
 - **Inputs:** the option `options.reducedDebugInfo`, "Reduced Debug Info"; the `login` packet
-  (play clientbound 50); the `entity_event` packet (play clientbound 34) for the entity id of the
+  (play clientbound 51); the `entity_event` packet (play clientbound 35) for the entity id of the
   local player.
 - **Behavior:** the reduced debug state is on when one of these conditions is true:
   1. The option "Reduced Debug Info" is on. Its key in `options.txt` is `reducedDebugInfo`, and its

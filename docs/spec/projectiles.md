@@ -74,9 +74,9 @@ tridents, eggs and fireballs, and every other projectile type.
 ### 0.5 Artefacts cited
 
 - `assets/mcrs/reports/packets.json`: the packet ids of section 8. These are the play clientbound
-  packets: `add_entity` 1, `damage_event` 25, `entity_event` 34, `entity_position_sync` 35,
-  `game_event` 39, `move_entity_pos_rot` 55, `remove_entities` 78, `set_entity_data` 101,
-  `set_entity_motion` 103, `sound` 119 and `take_item_entity` 127.
+  packets: `add_entity` 1, `damage_event` 26, `entity_event` 35, `entity_position_sync` 36,
+  `game_event` 40, `move_entity_pos_rot` 56, `remove_entities` 79, `set_entity_data` 102,
+  `set_entity_motion` 104, `sound` 120 and `take_item_entity` 128.
 - `assets/mcrs/reports/registries.json`: the wire ids of the entity types.
 - The data pack: the damage types `arrow` and `thrown`. Both have `exhaustion` 0.1 and `scaling`
   `when_caused_by_living_non_player`. Both are in the damage tag `is_projectile`. Neither is in
@@ -539,7 +539,7 @@ of section 2. It uses the packets to correct the state. Thus a server must use t
 section 2, or the client shows a visible jump at each update.
 
 **PRJ-NET-006** (`source_suggested`, wire, confidence: medium). A hit that an arrow gives to a
-player that the owner player shot sends `game_event` (play clientbound 39) to the owner. The
+player that the owner player shot sends `game_event` (play clientbound 40) to the owner. The
 packet has the event id 6 and the value 0. The vanilla client plays the high-pitch arrow hit sound for this event.
 The server sends no such packet when the target is the owner, or not a player, or when the arrow
 is silent.
@@ -560,7 +560,7 @@ with `sound` packets, at the position of the projectile:
 Here `r` is uniform in the range from 0 to less than 1. A snowball makes no hit sound (PRJ-SNW-004). The shot
 and throw sounds are in PRJ-LCH-007 and PRJ-LCH-008.
 
-**PRJ-NET-009** (`source_suggested`, wire, confidence: high). `entity_event` (play clientbound 34)
+**PRJ-NET-009** (`source_suggested`, wire, confidence: high). `entity_event` (play clientbound 35)
 has the entity id as a 32-bit integer and the event as a byte. The event 3 on a snowball makes the
 client show 8 particles of the item of the snowball at its position, with no velocity.
 

@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser ids | `block_predicate` 13; the related type `block_state` 12 (`commands-packet.md`, CMDP-ARG-001) |
+| Parser ids | `block_predicate` 2; the related type `block_state` 3 (`commands-packet.md`, CMDP-ARG-001) |
 
 This document states the argument type `minecraft:block_predicate`. It states the text that the
 type accepts, the errors and their positions, the suggestions, and the test that the value
@@ -522,7 +522,7 @@ vanilla client shows them in numeric order (`command-parser.md`, CMD-DEV-010).
 
 ### ARG-BLK-017: Parser id, properties and suggestion type
 
-- **Behavior:** the type `minecraft:block_predicate` has the parser id 13. It has no
+- **Behavior:** the type `minecraft:block_predicate` has the parser id 2. It has no
   properties. A node of this type has no suggestion type: the client makes its suggestions
   itself (`commands-packet.md`, CMDP-ARG-002).
 - **Postconditions:** the client resolves blocks from its block registry, and tags from the
@@ -532,7 +532,7 @@ vanilla client shows them in numeric order (`command-parser.md`, CMD-DEV-010).
 Provenance: `black_box_confirmed` (`assets/mcrs/reports/registries.json`) for the id.
 `source_suggested` for the properties. Kind: wire. Confidence: medium. Experiment: decode the
 `execute` tree of a captured `commands` packet. The node `block` under `if block <pos>` has the
-parser id 13, no property bytes, and no flag `0x10`.
+parser id 2, no property bytes, and no flag `0x10`.
 
 ---
 
@@ -540,7 +540,7 @@ parser id 13, no property bytes, and no flag `0x10`.
 
 ### ARG-BLK-018: What `block_state` changes
 
-`minecraft:block_state` (parser id 12, no properties) reads with the rules of the block form.
+`minecraft:block_state` (parser id 3, no properties) reads with the rules of the block form.
 This rule lists only the differences. A later specification of that type can cite
 ARG-BLK-001, ARG-BLK-002, ARG-BLK-004, ARG-BLK-005 and ARG-BLK-007.
 

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `brigadier:bool` 0, `brigadier:integer` 3 |
+| Parser ids | `minecraft:bool` 4, `minecraft:integer` 24 |
 
 Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.
@@ -54,15 +54,15 @@ command tree. Confidence: high.
 ```
 gamerule                                          require command_level gamemasters
 ├── <short name>                                  executable
-│   └── <value: brigadier:bool | brigadier:integer>   executable
+│   └── <value: minecraft:bool | minecraft:integer>   executable
 └── <identifier>                                  executable
-    └── <value: brigadier:bool | brigadier:integer>   executable
+    └── <value: minecraft:bool | minecraft:integer>   executable
 ```
 
 - For each game rule whose required features are enabled, the node has two literal children: the
   short name and the full identifier, for example `spawn_mobs` and `minecraft:spawn_mobs`. Both
   lead to the same rule.
-- `<value>` is `brigadier:bool` for a rule of the type bool. It is `brigadier:integer` with the
+- `<value>` is `minecraft:bool` for a rule of the type bool. It is `minecraft:integer` with the
   minimum and the maximum of the rule for a rule of the type int.
 - The permission is PERM-LEVEL-001, level `gamemasters`.
 

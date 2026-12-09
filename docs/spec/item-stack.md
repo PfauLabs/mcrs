@@ -1311,7 +1311,7 @@ Each identifier in the table has the namespace `minecraft`.
 | 42 | `additional_trade_cost` | no | own | no | The added price of a trade result. |
 | 43 | `block_transformer` | yes | own | no | The set of block changes that a use of the item on a block applies. |
 | 44 | `villager_food` | yes | own | no | The food value of the item for a villager. |
-| 45 | `dispense_behavior` | yes | NBT | no | The behaviour list of a dispenser that holds the item (STK-SHP-074). |
+| 45 | `dispense_behavior` | yes | NBT | no | The behaviour list of a dispenser that holds the item (STK-SHP-084, DSP-DAT-005 of `dispenser.md`). |
 | 46 | `stored_enchantments` | yes | own | no | The enchantments that an enchanted book holds. |
 | 47 | `dye` | yes | own | no | The dye colour that the item supplies. |
 | 48 | `dyed_color` | yes | own | no | The colour of a dyed item. |
@@ -3534,12 +3534,14 @@ tag `0.0f`. A read of that NBT gives the default. For example, the saved form in
 |-------|------------|-------|--------|-----------|
 | `(value)` | a key of the registry `minecraft:dispense_behavior`, or a list of dispense behaviours | a registered key, or a list that REG-FLD-334 allows | necessary | the saved form as one network NBT (STK-TYP-003) |
 
-The list form is the inline form of one entry of that registry. REG-FLD-134 and REG-FLD-647
-(`registry-fields.md`) state the element form and the order of the behaviours. A dispenser that
-holds the item tries the behaviours in list order. The component has no field `type` of its own.
-Limits: none. Equality: two keys are equal when they are the same key, and two lists are equal when
-they have equal elements in the same order. U8 states the case of a key and a list. Prototypes: each
-prototype has this component. Most of them have the key `minecraft:default`.
+The list form is the inline form of one entry of that registry. DSP-DAT-003 to DSP-DAT-005 of
+`dispenser.md` state the element form, the default value and the order of the behaviours. The
+component has no field `type` of its own. A clientbound stack carries the component as every other
+component of the wire form does (STK-TYP-003). Limits: none. Equality: two keys are equal when
+they are the same key, and two lists are equal when they have equal elements in the same order. A
+key and a list are never equal, also when the list has the elements of the entry that the key
+names. Thus two stacks that differ in this form do not stack. Prototypes: each prototype has this
+component. Most of them have the key `minecraft:default`.
 
 ## 9. Intentional deviations
 

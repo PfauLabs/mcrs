@@ -175,7 +175,7 @@ measured close times were 30.002 s, 30.002 s and 50.007 s.
 
 ### STATUS-SEQ-005: Protocol version of the handshake
 
-- **Behavior:** for the protocol versions `5` and `1073742166` in the
+- **Behavior:** for the protocol version `5` and for the protocol version of the server in the
   handshake, the server answers the status exchange.
 - **Behavior:** for both versions, the response document is the same.
   `version.protocol` is the version of the server, not the version of the
@@ -189,7 +189,7 @@ for these two versions. No experiment used other versions (section 6).
 ### STATUS-JSON-001: Top-level shape
 
 ```json
-{"description":"A Minecraft Server","players":{"max":20,"online":0},"version":{"name":"26.4 Snapshot 4","protocol":1073742166}}
+{"description":"A Minecraft Server","players":{"max":20,"online":0},"version":{"name":"26.4","protocol":778}}
 ```
 
 | Key | Type | Present |
@@ -285,8 +285,8 @@ the start positions 0, 1, 2 and 3 with the counts 3, 5, 2 and 2.
 
 | Key | Type | Value |
 |-----|------|-------|
-| `name` | string | the name of the game version: `26.4 Snapshot 4` |
-| `protocol` | integer | the protocol version of the server: `1073742166` |
+| `name` | string | the name of the game version: `26.4` |
+| `protocol` | integer | the protocol version of the server: `778` |
 
 - **Behavior:** both values are the `name` and `protocol_version` of
   `assets/minecraft/version.json`.
@@ -382,7 +382,7 @@ close comes after the handshake or after that packet (section 6).
   the response document. Proposed experiment: set a `motd` of 40000 characters
   and repeat E1.
 - **Other protocol versions.** E7 used only the version `5`. Proposed
-  experiment: repeat E7 with `0`, a negative version and `1073742167`.
+  experiment: repeat E7 with `0`, a negative version and the protocol version of the server plus 1.
 - **Join order after a leave.** No experiment made a player leave from the
   middle of the join order and then read the sample.
 - **Secure chat.** All experiments had `online-mode=false` and

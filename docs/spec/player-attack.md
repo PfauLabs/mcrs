@@ -371,7 +371,7 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium.
 
 **ATK-KB-004** When the target is a player, the server computes its knockback from its own copy of
 the velocity of that player (`entity-physics.md`, PHY-SRV-004). After a full hit, it sends the new
-velocity to the target player in `set_entity_motion` (play 103), as an external impulse
+velocity to the target player in `set_entity_motion` (play 104), as an external impulse
 (PHY-SRV-007). The packet carries the default knockback and the extra knockback together. Then
 the server sets its copy back to the velocity before the hit. Issue #93 states how
 the server brackets the packet and learns that the client applied it.
@@ -386,11 +386,11 @@ A partial hit gives the target player no velocity change (ATK-DEV-002).
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
-**ATK-KB-005** When the target is not a player, the knockback changes the velocity that the server
-simulates. The hit applies when the server handles the attack packet, in the packet phase, before
+**ATK-KB-005** When the target is not a player and has no controlling player, the knockback
+changes the velocity that the server simulates. The hit applies when the server handles the attack packet, in the packet phase, before
 the entity pass (ATK-ORD-002). The target then does its tick of the same server tick with the new
 velocity. The update after the
-entity pass sends the velocity in `set_entity_motion` (play 103) to the tracking players
+entity pass sends the velocity in `set_entity_motion` (play 104) to the tracking players
 (DMG-NET-004). The packet carries the velocity after the tick of the target:
 
 - A mob with AI does its travel step (PHY-ORD-004). The travel step moves the mob by the knockback
@@ -418,6 +418,14 @@ tick of the packet (ATK-ORD-002). Kind: semantic; the number of packets is unspe
 Confidence: high. Experiment: ATK-E1, ATK-E9. ATK-E9 step 7 shows the values of the first row on
 the `x` axis, after one tick. The experiments read the velocity of the server with `data get`,
 not from the packet.
+
+**ATK-KB-006** When the target has a controlling passenger that is a player, the target is a
+vehicle. After a full hit, the server sends `set_entity_motion` (play 104) with the network id of
+the target to that player, as ATK-KB-004 does for a target that is a player. Then the server sets
+the velocity of the target back to the velocity before the hit. The tracking players receive no
+velocity of the target from that hit. A target with no controlling player follows ATK-KB-005.
+
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## 6. The sweep attack
 
@@ -518,7 +526,7 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
 ## 8. What a client receives
 
-**ATK-NET-001** The server sends these sounds as `sound` packets (play 119), at the position of the
+**ATK-NET-001** The server sends these sounds as `sound` packets (play 120), at the position of the
 attacker. The source is `player`. The volume is 1.0 and the pitch is 1.0. Each player within the
 range of DMG-NET-007 receives them, the attacker included.
 
@@ -537,7 +545,7 @@ less plays no sound.
 Provenance: `source_suggested_black_box_confirmed`. Kind: semantic. Confidence: high. Experiment:
 ATK-E1, ATK-E2, ATK-E5, ATK-E7; `tools/mcrs_minecraft_probe/traces/player_attack.json`.
 
-**ATK-NET-002** After an accepted hit of a critical attack, the server sends `animate` (play 2). It
+**ATK-NET-002** After an accepted hit of a critical attack, the server sends `animate` (play 3). It
 holds the network id of the target and the action 1. The players that track the attacker and the
 attacker receive it. The action 2 marks an enchantment bonus; it is out of scope (section 11).
 
@@ -549,7 +557,7 @@ the network id of the attacker plus 1. The packet has no source position.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
-**ATK-NET-004** An attack sends `hurt_animation` (play 43) as DMG-NET-006 of `entity-damage.md`
+**ATK-NET-004** An attack sends `hurt_animation` (play 44) as DMG-NET-006 of `entity-damage.md`
 states. The fields are:
 
 | Field | Type | Value |
@@ -565,7 +573,7 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium.
 
 **ATK-NET-005** This rule applies after an accepted hit on a living target. Let `d` be the health
 of the target before the hit minus its health after the hit, in f32. When `d > 2.0F`, the server sends
-`level_particles` (play 48) with the particle `damage_indicator`. The players within 32 blocks
+`level_particles` (play 49) with the particle `damage_indicator`. The players within 32 blocks
 receive it. The fields are:
 
 - the position: the `x` and `z` of the target, and the `y` of the target plus half its height;
@@ -577,7 +585,7 @@ Absorption does not count in `d`. The hits of a sweep send no such particles.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 
-**ATK-NET-006** A sweep attack sends `level_particles` (play 48) with the particle `sweep_attack`
+**ATK-NET-006** A sweep attack sends `level_particles` (play 49) with the particle `sweep_attack`
 to the players within 32 blocks. Let `(dx, dz) = (-sin(r), cos(r))`, widened to f64. The fields are:
 
 - the position: `(x + dx, y + h / 2, z + dz)`, with `(x, y, z)` the position of the attacker and

@@ -326,7 +326,7 @@ player that joins again has no open menu, and the join closes no menu. See PLD-D
 ## 2. The death screen
 
 **PLD-SCR-001** (`source_suggested`, wire, confidence: high). The server sends `player_combat_kill`
-(play clientbound 69) one time to the dying player. The fields are:
+(play clientbound 70) one time to the dying player. The fields are:
 
 | Field | Type | Value |
 |-------|------|-------|
@@ -350,7 +350,7 @@ controls the death screen. The server tells the client in two ways:
 
 - The `login` packet has the Boolean "enable respawn screen". Its value is the negation of the
   rule at the moment of the login.
-- When the rule changes, the server sends `game_event` (play clientbound 39) to each player. The
+- When the rule changes, the server sends `game_event` (play clientbound 40) to each player. The
   event is 11 (immediate respawn). The value is 1.0 when the rule is now true, and 0.0 when it
   is now false.
 
@@ -512,8 +512,8 @@ time passed since the last entry:
 - 100 ticks, otherwise.
 
 A player is in combat from a hit whose source has a living causing entity or direct entity. The
-combat state ends when the record clears. The packets `player_combat_enter` (play clientbound 68)
-and `player_combat_end` (play clientbound 67) are out of scope. The server composes the death
+combat state ends when the record clears. The packets `player_combat_enter` (play clientbound 69)
+and `player_combat_end` (play clientbound 68) are out of scope. The server composes the death
 message before it clears the record for the death.
 
 **PLD-MSG-006** (`source_suggested`, semantic, confidence: medium). When `show_death_messages` is
@@ -900,7 +900,7 @@ dimension change sends 3 (DIM-CHG-004). DIM-CHG-004 states the fields of the pac
 
 **PLD-NET-003** (`source_suggested`, wire, confidence: medium). The respawned player can keep a
 respawn point. If the block of that point is a respawn anchor, the server sends one `sound`
-packet (play clientbound 119). The packet goes to that player. The sound is `block.respawn_anchor.deplete`. The
+packet (play clientbound 120). The packet goes to that player. The sound is `block.respawn_anchor.deplete`. The
 source is `blocks`. The position is the block position of the anchor, as whole block
 coordinates. The volume and the pitch are 1.0. The server sends it in the same case when the
 flag `forced` is true and the anchor has no charge.

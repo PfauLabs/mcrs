@@ -1772,7 +1772,8 @@ Provenance: `design`. Kind: durability. Confidence: high.
 A shutdown request does these steps:
 
 1. It marks the server for shutdown. It disconnects each connection, also the connections that
-   arrive later.
+   arrive later. The disconnect text is the translation key `multiplayer.disconnect.server_shutdown`,
+   "Server closed".
 2. It asks the dimension coordinator for a save-all.
 3. It waits until no connection and no player that departs is left, and until the data layer has
    flushed every dimension. This includes each dimension that closed earlier and whose flush is

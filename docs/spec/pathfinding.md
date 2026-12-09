@@ -137,7 +137,7 @@ These subjects are out of scope:
 - The data pack: the block tags `pathfinding/open`, `pathfinding/drop_down`,
   `pathfinding/powder_snow`, `pathfinding/rails`, `pathfinding/damaging`, `pathfinding/leaves`,
   `pathfinding/sticky`, `pathfinding/avoid_in_air`, `pathfinding/damage_cautious`, `fire`,
-  `campfires`, `fences`, `walls`, `doors`, `cauldrons` and `air`. In `26.4-snapshot-7`,
+  `campfires`, `fences`, `walls`, `doors`, `cauldrons` and `air`. In `26.4`,
   `pathfinding/drop_down` holds `#trapdoors`, `lily_pad` and `big_dripleaf`.
 ## 1. Path types
 

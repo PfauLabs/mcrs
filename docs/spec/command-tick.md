@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Argument types | `minecraft:float`, `minecraft:time` |
-| Packets | PLAY, clientbound: `ticking_state` 130, `ticking_step` 131 |
+| Packets | PLAY, clientbound: `ticking_state` 131, `ticking_step` 132 |
 
 Version: see `assets/minecraft/version.json`. Source of the argument type names: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`. Source of the packet ids: `assets/mcrs/reports/packets.json`.

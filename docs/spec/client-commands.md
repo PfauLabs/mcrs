@@ -104,7 +104,7 @@ player at level `gamemasters`, type `/tell @`. The suggestion list shows the sel
     The client sends a command input when the client parse fails
     (`client-chat.md`, CHAT-SEND-002).
 - **Edge cases:** an implementation can lack the grammar of a parser id. Then the client
-  must read the argument as `brigadier:string` in the mode `greedy`, with the suggestion
+  must read the argument as `minecraft:greedy_string`, with the suggestion
   type `minecraft:ask_server`. The client must still send the input.
 
 Provenance: `source_suggested`. Kind: unspecified for the edge case; client agreement for the

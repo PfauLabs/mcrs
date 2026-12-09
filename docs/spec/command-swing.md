@@ -4,7 +4,7 @@
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
 | Permission requirement | `gamemasters` (`command-permissions.md`, `PERM-CMD-001`) |
-| Parser ids | `minecraft:entity` 6, `minecraft:time` 43, `minecraft:swing_animation` 60 |
+| Parser ids | `minecraft:entity` 12, `minecraft:time` 58, `minecraft:swing_animation` 52 |
 
 Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`.
@@ -68,12 +68,12 @@ swing                                               require command_level gamema
   `PERM-CMD-001`).
 - Only `swing` sets the `restricted` bit (`0x20`) on operator trees (`commands-packet.md`,
   `CMDP-PKT-001`). Every child node clears that bit.
-- `<targets>` uses parser `minecraft:entity` (`6`) with the wire byte `0x00` (`single` false and
+- `<targets>` uses parser `minecraft:entity` (`12`) with the wire byte `0x00` (`single` false and
   `players_only` false).
 - Child literals under `<targets>` appear in order `mainhand`, then `offhand`.
-- Under both literals, `<animation>` uses parser `minecraft:swing_animation` (`60`) with no
+- Under both literals, `<animation>` uses parser `minecraft:swing_animation` (`52`) with no
   properties and no custom suggestion type.
-- `<duration>` uses parser `minecraft:time` (`43`) with the 4-byte wire `Int` minimum `1`
+- `<duration>` uses parser `minecraft:time` (`58`) with the 4-byte wire `Int` minimum `1`
   (`commands-packet.md`, `CMDP-ARG-001`; `command-time.md`, `CMD-TIME-003`).
 - A non-operator or a permission-level-`1` operator sees no `swing` subtree. If that player sends
   `swing`, the parse fails with `command.unknown.command` and `command.context.here`

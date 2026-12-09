@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Protocol version | `1073742169` |
+| Protocol version | `778` |
 
 Source of these values: `assets/minecraft/version.json`.
 

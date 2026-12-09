@@ -107,8 +107,9 @@ of compounds. An empty list is valid.
 
 Each id is in the namespace `minecraft`. A data pack cannot add a type.
 
-**DSP-DAT-003** (`source_suggested`, layout, confidence: high). A behaviour is an object with the key
-`type`. The value of `type` is an id of DSP-DAT-002. The other keys depend on the type. An unknown
+**DSP-DAT-003** (`source_suggested`, layout, confidence: high). This rule and DSP-DAT-004 own the layout
+of a behaviour. REG-FLD-334 and REG-FLD-335 of `registry-fields.md` cite them. A behaviour is an
+object with the key `type`. The value of `type` is an id of DSP-DAT-002. The other keys depend on the type. An unknown
 type, a missing required key or a value that is out of range makes the entry invalid. The loader
 reports the error as for each other registry (`registry.md`). A key that the type does not use has
 no effect.
@@ -116,7 +117,7 @@ no effect.
 | Type | Keys |
 |------|------|
 | `shoot_projectile` | `offset` (required), `scale` (required), `uncertainty` (required), `power` (required), `sound` (optional). DSP-DAT-004 |
-| `transform_block` | `transformer` (required). The id of an entry of the registry `block_transformer`, or an inline block transformer |
+| `transform_block` | `transformer` (required). The id of an entry of the registry `block_transformer`. An inline block transformer is an error |
 | each other type | none |
 
 **DSP-DAT-004** (`source_suggested`, layout, confidence: high). The keys of `shoot_projectile` have these
@@ -136,8 +137,9 @@ The key `sound.sound` is a sound event: an id or an inline sound event. The keys
 
 **DSP-DAT-005** (`source_suggested`, layout, confidence: high). The item component
 `minecraft:dispense_behavior` holds one list. Its value is the id of an entry of the registry
-`dispense_behavior`, or an inline list. The component is not synchronised: the stack form of the
-clientbound packets does not carry it, and the client never reads it. A save and a command write it.
+`dispense_behavior`, or an inline list. A save, a command and the clientbound stack form write it.
+The stack form carries it as one network NBT (STK-SHP-073 of `item-stack.md`). The client never
+reads it.
 The default value of each item is the entry `minecraft:default`, except for the items of DSP-ITM-001.
 An item stack with no component has the empty list, for example after the removal `!` of the
 component in a command. An id that names no entry is invalid.

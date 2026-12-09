@@ -2914,7 +2914,7 @@ Out of scope:
 - **Numeric semantics:** the delay is 30 to 39, uniform. Steps 5 to 9 use the age `a` that the tick read, not `a'`. The extinguish chance is f32 arithmetic: `0.2F + (0.03F × a)`.
 - **Postconditions:** after step 1, a fire tick at P is pending. This is also true when the tick then removes the fire. The later tick then is consumed with no effect.
 - **Edge cases:**
-  - When the spread gate is closed, the tick only reschedules. The age does not change, the fire does not go out, and nothing burns. A save that turned off fire ticks before world version 5127 has the gate closed everywhere (SIM-FIRE-002). The fires of such a save keep one pending tick each, for all time.
+  - When the spread gate is closed, the tick only reschedules. The age does not change, the fire does not go out, and nothing burns. A save that turned off fire ticks before world version 4658 has the gate closed everywhere (SIM-FIRE-002). The fires of such a save keep one pending tick each, for all time.
   - Steps 3 to 7 read the state F, not the state at P after a removal. A fire that cannot survive has no sturdy top below and is not next to fuel. Thus step 7.1 ends the tick. Before that, step 6 can set P to fire again, and SIM-FIRE-009 then removes it again. When `inf` is true, step 7 does not run, and steps 8 and 9 run for the fire that step 3 removed. With the vanilla tags, each infiniburn block has a sturdy top, so only a data pack can give this case.
   - Step 6 uses flags 260, which do not have *sync-clients*. A client does not see the new age until a later change at P, or until it gets the column again.
   - The set of step 6 runs the placement side effect of fire (SIM-FIRE-009). That side effect schedules (P, `minecraft:fire`) again. The queue discards this tick as a duplicate of step 1 (SIM-SCH-004), but the side effect makes its draw.
@@ -2944,7 +2944,7 @@ Provenance: `source_suggested_black_box_confirmed`. E-F3 and E-F5 agree: the clo
 - **Postconditions:** none.
 - **Edge cases:**
   - When `R = 0`, the gate is closed at each position, with or without players.
-  - Before world version 5127, two boolean game rules gave this behavior: `doFireTick` and `allowFireTicksAwayFromPlayer`. When vanilla upgrades a save from such a version, it writes `R` from them:
+  - Before world version 4658, two boolean game rules gave this behavior: `doFireTick` and `allowFireTicksAwayFromPlayer`. When vanilla upgrades a save from such a version, it writes `R` from them:
 
     | `doFireTick` | `allowFireTicksAwayFromPlayer` | `R` |
     |--------------|--------------------------------|-----|

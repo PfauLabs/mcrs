@@ -309,7 +309,7 @@ summon                                       require command_level gamemasters
 ```
 
 The argument types are CMD-TIME-004 (`minecraft:resource`), ARG-COORD-003 (`minecraft:vec3`) and
-SNBT-ARG-002 (`minecraft:nbt_compound_tag`, parser id 21, no properties). `VanillaArgument` has
+SNBT-ARG-002 (`minecraft:nbt_compound_tag`, parser id 34, no properties). `VanillaArgument` has
 no variant for `nbt_compound_tag` yet; G1 adds one, with the read of SNBT-ARG-002. The permission
 is PERM-LEVEL-001, level `gamemasters`. The client makes the suggestions of
 `minecraft:summonable_entities` itself (CMDP-ARG-002), so the server answers no suggestion request

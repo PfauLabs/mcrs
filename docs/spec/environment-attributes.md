@@ -560,7 +560,8 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: high.
 - **Inputs:** an attribute and a position `p` (three doubles).
 - **Behavior:** the trace is a list of rows and a final value. A row has a kind, a value, a flag
   "disabled", and optionally an index and a modifier text.
-  1. The first row has the kind `Base value`, no index and no modifier text. Its value is the
+  1. When the attribute has at least one layer, the first row has the kind `Base value`, no index and
+     no modifier text. Its value is the
      default of ENVA-TYPE-006. Each layer of ENVA-LAYER-001 that is a dimension entry and that
      precedes all other layers has no row of its own. The base value includes these layers.
   2. Each other layer of ENVA-LAYER-001 gives one row, in the order of ENVA-LAYER-001. The index
@@ -844,8 +845,9 @@ Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
   3. Run `environmentattribute minecraft:gameplay/can_start_raid get` at the same positions.
 - **Postconditions:** the trace of the sky colour has the `Base value` row, then a `Biome` row, then
   at least one `Timeline` row, and a `Time-based` row while it rains. The `Biome` row names the
-  biome of the position. The trace of the raid attribute has the `Base value` row and no other
-  row, and its final value is the same at both positions.
+  biome of the position. No layer of the overworld sets the raid attribute (ENVA-LAYER-009, item 7).
+  Its trace thus has no row, not even a `Base value` row. Its final value is `true` at both
+  positions.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium.
 

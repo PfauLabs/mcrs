@@ -509,9 +509,9 @@ break and for a `level_event` from the server:
 for a break of one block (BRK-BRK-004). The client effect of CBK-EFF-001 is the only effect. For a
 block with two parts, the server sends the type 2001 at the main part to the breaker (BRK-PRT-002).
 When the player hits the main part, the client thus shows the effect two times at that position.
-For fire, the server also sends the type 1009 (BRK-BRK-009). The client plays the sound
-`block.fire.extinguish` for the type 1009, at the volume 0.5 and the pitch `2.6 + (r1 − r2) × 0.8`.
-`r1` and `r2` are two random values in [0, 1). The data field does not change the sound.
+For fire, the server sends no type 1009 (BRK-BRK-009). The break of fire follows
+CBK-EFF-001 as the break of each other block does. The client plays the break sound of the sound
+type of the fire.
 
 **CBK-EFF-003** (`source_suggested`, semantic). The client shows the break of a block by another
 player only from `level_event` with the type 2001 (BRK-BRK-003). It shows the arm swing of another

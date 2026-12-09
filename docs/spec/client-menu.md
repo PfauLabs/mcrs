@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Protocol version | `1073742169` |
+| Protocol version | `778` |
 | Packets | CONFIGURATION, serverbound: `client_information` 0. PLAY, serverbound: `chunk_batch_received` 11, `client_information` 14. PLAY, clientbound: `chunk_batch_finished` 12, `chunk_batch_start` 13, `forget_level_chunk` 39, `level_chunk_with_light` 47, `login` 51, `set_chunk_cache_center` 97, `set_chunk_cache_radius` 98, `set_simulation_distance` 114 |
 
 Source of these values: `assets/minecraft/version.json`, and `assets/mcrs/reports/packets.json`

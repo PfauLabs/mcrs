@@ -530,5 +530,5 @@ the deviation D1.
 ### 9.3 Unresolved
 
 - **U1**: ED1. The time limit of a falling block in Bedrock Edition.
-- **U3**: FBK-SPN-002 and FBK-NET-002. The order of the packets rests on captures of
-  an earlier snapshot.
+- **U3**: FBK-SPN-002 and FBK-NET-002. The order of the packets rests on the code of the game
+  of version 26.4. No capture of a client of that version confirms it.

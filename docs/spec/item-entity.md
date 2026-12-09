@@ -152,6 +152,7 @@ absent. The age and the health start at their defaults, except where the table s
 | loot of a mob death, drop of a mob | default form at the feet | 10 | no value | no value |
 | drop of a block (`block_drops` true) | PHY-CMP-025 | 10 | no value | no value |
 | contents of a destroyed container block | IEN-SPN-005 | 0 | no value | no value |
+| item of a dispenser or a dropper that drops it (DSP-BHV-004 of `dispenser.md`) | DSP-BHV-004 | 0 | no value | no value |
 | contents of a destroyed item entity (IEN-DMG-005) | default form at the item entity | 0 | no value | no value |
 | `summon item` | the command position, velocity 0 | 0 | no value | no value |
 

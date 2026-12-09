@@ -4,7 +4,7 @@
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
 | Argument types | `minecraft:float`, `minecraft:resource_location`, `minecraft:time`, `minecraft:resource` |
-| Packet | PLAY, clientbound, `set_time`, id 115 |
+| Packet | PLAY, clientbound, `set_time`, id 116 |
 
 Source of the argument type names:
 `assets/mcrs/reports/registries.json`, registry `minecraft:command_argument_type`. Source of the

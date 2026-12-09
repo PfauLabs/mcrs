@@ -157,6 +157,7 @@ test above, read from the crash summary of a vanilla dedicated server.
 - **Edge cases:**
   - An entry that is gated behind a disabled feature keeps its id. The report lists all entries.
   - A file placed under `data/<ns>/<static registry path>/` is not read as an entry (REG-PACK-001).
+  - The registries `dispense_behavior_type` and `command_suggestion_type` are static registries of this rule. DSP-DAT-002 of `dispenser.md` states the first one, and CMDP-ARG-002 of `commands-packet.md` states the second one.
 - **Invariants:** these ids appear on the wire wherever a static registry entry is encoded by id, and in the update tags packet (REG-NET-008).
 - **Conformance tests:**
   - **Initial state:** the report.
@@ -1006,7 +1007,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: on a
   4. One `minecraft:registry_data` (clientbound 7) per synced registry, in the order of REG-NET-004.
   5. `minecraft:update_tags` (clientbound 14).
 
-  Later configuration packets, and finally `minecraft:finish_configuration`, follow. Other packets that do not concern registries can come before step 2, for example the brand and server links.
+  Later configuration packets, and finally `minecraft:finish_configuration`, follow. Other packets that do not concern registries can come before step 2, for example the brand and server links. A server can also send a `commands` packet in this state (CMDP-PKT-003 of `commands-packet.md`).
 - **Ordering constraints:**
   - No registry data is sent before the client answers. The server cannot know which entries to leave out until then.
   - All registry data packets come before the update tags packet. This is the order the game's server sends; the vanilla client itself only collects both until `finish_configuration` (REG-NET-007), so it does not depend on this order.

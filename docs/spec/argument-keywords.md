@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser ids | `entity_anchor` 38, `gamemode` 42, `heightmap` 51 (`commands-packet.md`, CMDP-ARG-001) |
+| Parser ids | `entity_anchor` 13, `gamemode` 19, `heightmap` 21 (`commands-packet.md`, CMDP-ARG-001) |
 
 This document states three argument types that read one word from a fixed set:
 `minecraft:gamemode`, `minecraft:entity_anchor` and `minecraft:heightmap`. Each has no properties

@@ -943,8 +943,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 - **Write form notes:**
   - The network form is the same as the file form.
   - The top-level value of an entry is a list of dispense behaviours (REG-FLD-334), not an object. The write always writes a list, also for one element.
-  - The list has no length limit. An unknown `type` in an element is an error.
-  - A dispenser tries the elements in list order. The first element that stops the search decides the result. Its success or failure plays the sound and the animation of that element. A list in which no element stops the search gives the default failure sound and the default animation.
+  - `dispenser.md` owns the layout of the list and of each behaviour (DSP-DAT-001, DSP-DAT-003) and the order of the walk (DSP-WLK-002).
 - **Nested types:** dispense behavior (REG-FLD-334).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
@@ -1896,8 +1895,7 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 
 - **Fields left out on write:** none at this level.
 - **Write form notes:**
-  - The object has the field `type` and the fields of that type. The fields are in the same object as `type`.
-  - These types have no other field. Their object is `{ "type": "<id>" }`: `brush_armadillo`, `charge_respawn_anchor`, `convert_to_mud`, `drop_item`, `empty_bucket`, `equip`, `equip_chest`, `equip_sulfur_cube`, `fill_bottle`, `fill_bucket`, `grow_plant`, `ignite`, `insert_into_container`, `place_armor_stand`, `place_boat`, `place_minecart`, `place_block`, `shear`, `spawn_golem_from_carved_pumpkin`, `spawn_mob`, `spawn_tnt`, `spawn_wither_from_wither_skeleton_skull`.
+  - `dispenser.md` owns the layout of a behaviour (DSP-DAT-003): the field `type` and the fields of that type are in one object.
   - The type `transform_block` has the required field `transformer`. It is the key of a block transformer. An inline block transformer is an error.
   - The type `shoot_projectile` has the fields of REG-FLD-335.
 - **Nested types:** shoot projectile dispense behavior (REG-FLD-335).
@@ -1920,10 +1918,8 @@ Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
 | `sound` | absent | no |
 
 - **Write form notes:**
-  - `offset` is a required list of three doubles. `scale` is a required double.
-  - `uncertainty` and `power` are required floats. Each is in the range 0.0 to 128.0. A reader rejects a value outside the range.
-  - `sound` is an optional object with the required fields `sound`, `volume` and `pitch`. `sound` is a sound event (REG-FLD-302). `volume` and `pitch` are float providers (REG-FLD-224).
-  - When `sound` is absent, the behaviour plays the sound `block.dispenser.launch` with volume 1.0 and pitch 1.2.
+  - `dispenser.md` owns the types, the ranges and the required fields of the keys (DSP-DAT-004), and the sound that an absent `sound` gives (DSP-BHV-019).
+  - `sound` is a sound event (REG-FLD-302). `volume` and `pitch` are float providers (REG-FLD-224).
 - **Nested types:** sound event (REG-FLD-302), float provider (REG-FLD-224).
 
 Provenance: `source_suggested`. Confidence: medium. Experiment: REG-FLD-009.
