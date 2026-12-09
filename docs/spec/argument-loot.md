@@ -303,13 +303,17 @@ the end of `{}`.
     collects the values of the whole function, then checks them. A function with a validation
     problem fails to load (`command-execute.md`, CMD-EX-060).
   - The client does not run the check (ARG-LOOT-004).
-- **Edge cases:** `execute if predicate {type:"minecraft:entity_properties",entity:"attacker",predicate:{}}`
-  fails. The key set `command_predicate` has no attacking entity. With `entity:"this"` the
-  command reads without an error.
+- **Edge cases:** `item modify block 0 0 0 container.0 {type:"minecraft:copy_name",source:"attacker"}`
+  fails. The key set `command_modifier` has no attacking entity. With `source:"this"` the
+  command reads without a validation error. `execute if predicate {type:"minecraft:entity_properties",entity:"attacker",predicate:{}}`
+  also fails, because LOOT-CTX-013 refuses it (ARG-LOOT-DEV-002).
 
-Provenance: `design`. Kind: deviation (ARG-LOOT-DEV-002). Reason: LOOT-CTX-013 refuses a part
-that reads a parameter that the key set does not allow, and this rule applies it to the command
-line.
+Provenance: `source_suggested`. Kind: semantic. Confidence: medium. For the parts that LOOT-CTX-013
+checks and the reference does not, the provenance is `design` (ARG-LOOT-DEV-002). Experiment: as an
+operator, send `execute if entity @e[type=minecraft:pig,limit=1] run item modify block 0 0 0 container.0 {type:"minecraft:copy_name",source:"attacker"}`
+in a world without a pig. The chain stops at `if entity`, and the reply is still
+`argument.resource.validation_failed`. Send the same command with `source:"this"`. The reply has
+no validation error.
 
 ---
 
@@ -360,9 +364,8 @@ Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: deco
 The errors of the SNBT read (`snbt.md`) apply when both forms fail (ARG-LOOT-001).
 
 Provenance: `source_suggested`. Kind: wire for the keys and their arguments. Confidence: medium.
-Experiment: as an operator, send `execute if predicate minecraft:nope` and `execute if predicate {}`.
-The replies have the first two keys of the table, in this order. The third key follows from
-ARG-LOOT-005, which is a deviation.
+Experiment: as an operator, send `execute if predicate minecraft:nope`, `execute if predicate {}`
+and the command of ARG-LOOT-005. The replies have the three keys of the table, in this order.
 
 ---
 
@@ -384,10 +387,11 @@ ARG-LOOT-005, which is a deviation.
 ### ARG-LOOT-DEV-002: A part that reads a parameter of the context is checked
 
 - **Rule**: ARG-LOOT-005.
-- **Reference**: the check finds no problem for some parts that read a parameter that the key set
-  does not allow. The condition `entity_properties` with `entity:"attacker"` and the condition
-  `killed_by_player` read without an error, and the command runs with an absent parameter.
-  LOOT-DEV-100 records the same difference for tables.
+- **Reference**: the check finds a problem for an item modifier such as `copy_name` with
+  `source:"attacker"` in the key set `command_modifier`. It finds no problem for each condition
+  that reads a parameter that the key set does not allow. The condition `entity_properties` with
+  `entity:"attacker"` and the condition `killed_by_player` read without an error, and the command
+  runs with an absent parameter. LOOT-DEV-100 records the same difference for tables.
 - **Reason**: a part that can never see its parameter is a fault of the text. mcrs reports it as
   `argument.resource.validation_failed`.
 - **Visible to the client**: no. The client runs no check (ARG-LOOT-004).
