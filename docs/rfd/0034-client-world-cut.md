@@ -134,7 +134,66 @@ The author searched `crates/` for a second type of each name below. The search i
 | `MovementInput`, `AttackInput`, `ScriptedInput`, `Screen`, `GuiTick` | interface state | Client only. |
 | `Fuse`, `ItemEntityStack` | fact that the server sends | No second type of these names found. |
 | `ClientTables` | derived state | Duplicate of `ClientPhysicsTables`. Step 9 removes it. |
-| `Column`, `Section`, `Extent`, `Dimension` | not classified | `chunk` holds the sections of the server. The author did not compare the two models. See open question 6. |
+| `Column`, `Section`, `Dimension` | received state | The server holds no type for them to share. Section "The column models" gives the comparison. |
+| `Extent` | value type | Duplicate of `ColumnLayout` of `volume`. Step 3 removes it. |
+
+### The column models
+
+The author compared the models at commit `5b8561e4d` and repeated the trees and the counts at
+commit `151dcb4f7`. Each tree is the stand-alone tree of RFD 26.
+
+`chunk` holds no column and no section. It holds the storage vocabulary: `PalettedContainer`,
+`VoxelPalette`, `SharedVoxelPalette`, `LightStorage`, `BlockLight`, `SkyLight`,
+`SectionNibbles` and `ColumnHeights`. A column model of the server exists in two places.
+
+| Fact | `Column` of `client_world` (layer 5) | `StoredColumn` of `anvil` (layer 4) | The section entities of the server (layer 5) |
+|---|---|---|---|
+| Blocks | a dense array of 4096 `BlockStateId` and the list of the states, for each section | `ChunkBlocks` of `chunk` | `ChunkBlocks` as a component, `engine_section` |
+| Biomes | `PalettedContainer<u8>` of `chunk` | `BiomePalette` of `chunk` | not measured |
+| Light | one byte for each cell, two nibbles, and one row below and above the sections | `BlockLight` and `SkyLight` of `chunk` | `BlockLight` and `SkyLight` as components, `engine_column_streams` |
+| Heightmaps | none | `ColumnHeightmapSet` | components of `engine_columns` |
+| Block entities | the signs only | each block entity, and the unknown ones as NBT | not measured |
+| Other facts | none | status, ticks, structures, post-processing, upgrade data, blending data | the section stage |
+| Source | the chunk packet and the light packet | the region file | the generator and the region file |
+| Writer | the block, light and sign packets | the save | the simulation |
+
+- `StoredColumn` is the save record of one column at each generation status. It holds facts
+  that the server never sends.
+- `Column` is the state of one full column that a chunk packet gives and the later packets
+  change. It holds only facts that the packets carry.
+- The readers of the blocks share one interface, the trait `BlockVolume` of `volume`.
+  `DimensionView` of `engine_section` and `Snapshot` of `volume_paletted` are hosts on the
+  server. They give the section view `PalettedSection`. The macro of `columns.rs` makes
+  `ColumnStore` and `Neighbourhood` hosts on the client. They give the section view
+  `DenseSection`. The macro also implements `LightVolume` and `BiomeVolume`.
+
+The author did not measure the speed of the dense array against the palette.
+
+The readers of `Column`, `Columns`, `Section`, `Extent`, `Dimension` and `SignEntity` outside
+`client_world` are `client_terrain`, `client_light`, `client_entity` and `client`.
+
+The cost of `Column` in `chunk`, from the stand-alone tree:
+
+| Crate | Crates in its tree | Holds `chunk` |
+|---|---|---|
+| `chunk` | 16 | yes |
+| `protocol_clientbound` | 123 | yes |
+| `block_entity` | 105 | no |
+| `protocol` | 43 | no |
+| `volume` | 24 | no |
+
+- `Column::decode` takes `ChunkData`, `LightData` and `ColumnLight` of `protocol_clientbound`.
+  `protocol_clientbound` depends on `chunk`, so the decode in `chunk` makes a cycle.
+- `SignEntity` holds `SignTexts` of `block_entity`. The tree of `chunk` then goes from 16 crates
+  to more than 105. 26 of the 27 direct users of `chunk` hold `block_entity` today, so the cost
+  falls mostly on `chunk` itself and on one user.
+- `chunk` has 11 entries. The ten files of the set give 21.
+- `Extent` holds `min_section_y: i32` and `sections: usize`. `ColumnLayout` of `volume` holds
+  `min_section_y: i32` and `sections: u32`. 12 files of `client_world` and 6 files outside it
+  name `Extent`.
+- `Dimension` of `client_world` holds the name, the extent and the sky light of the current
+  dimension. `Dimension` of the crate `dimension` holds the id of a dimension type. The two
+  types have one name and no common field.
 
 ## Proposal
 
@@ -178,7 +237,7 @@ plugins. Thus `fixture.rs` has one copy.
 
 | Crate | Layer, directory | Files | Entries |
 |---|---|---|---|
-| `client_column` | 4, `crates/data/protocol` | `column`, `columns`, `section`, `extent`, `dimension`, `column_decode_error`, `section_light`, `section_light_change`, `unlit_column_light`, `light_check`, `lib` | 11 |
+| `client_column` | 4, `crates/data/protocol` | `column`, `columns`, `section`, `dimension`, `column_decode_error`, `section_light`, `section_light_change`, `unlit_column_light`, `light_check`, `lib` | 10 |
 | `client_session` | 5 | `session`, `registries`, `received`, `receive_error`, `collision_tables`, `clock_sync`, `pong`, `game_packets`, `asset_source`, `joined_game`, `player`, `local_world_pause`, `player_view`, `lib` | 14 |
 | `client_column_cache` | 5 | `column_store`, `column_cache_plugin`, `arrivals`, `settle_columns`, `client_light`, `collision_view`, `neighbourhood`, `block_prediction`, `column_change`, `client_terrain_set`, `dimension_switch`, `camera_section_ready`, `sign`, `lib` | 14 |
 | `client_player` | 5 | `joined_game_packets`, `local_motion`, `local_player`, `movement_input`, `previous_position`, `player_at`, `player_load`, `apply_entity_data`, `game_mode`, `abilities`, `hardcore_mode`, `health_packets`, `respawn_screen`, `client_player_plugin`, `lib` | 15 |
@@ -189,9 +248,24 @@ plugins. Thus `fixture.rs` has one copy.
 Each crate of layer 5 goes to `crates/engine/client`.
 
 **`client_column`.** The column of a client: the decode of a chunk packet into sections, light
-and signs, and the trait `Columns`. Its entry point is the decode of `Column`. It holds one
-model and no Bevy. The cut is the layer test of step 3 of RFD 26. `sign_entity.rs` moves into
-`column.rs`, the one file that names it. `column.rs` takes `IVec3` from `glam`.
+and signs, the changes that the later packets apply, and the trait `Columns`. Its entry point is
+the decode of `Column`. It holds one model and no Bevy. The cut is the layer test of step 3 of
+RFD 26. `sign_entity.rs` moves into `column.rs`, the one file that names it. `column.rs` takes
+`IVec3` from `glam`.
+
+- **The owner.** No existing crate owns the concept, so condition 5 of the layer test makes a new
+  crate. `chunk` owns the storage vocabulary that `Column` uses, and no column. `anvil` owns the
+  save record. `protocol_clientbound` owns the packets, and `Column` is the state that the
+  packets change. Section "The column models" gives the facts.
+- **No second model.** `Column` and `StoredColumn` hold different facts from different sources.
+  The readers of the blocks of both read through the traits of `volume`. Thus no pull request
+  deletes a first model.
+- **`Extent` ends.** Each user takes `ColumnLayout` of `volume`. The field names stay.
+  `column_bounds` uses `ColumnLayout::min_y` and `ColumnLayout::height`.
+- **The macro `column_volume`.** It implements the traits of `volume` for a store of columns.
+  Its two users, `column_store.rs` and `neighbourhood.rs`, stay in `client_world` until step 6.
+  The macro becomes `#[macro_export]`, and `column_bounds` becomes public. No test module of the
+  moved files uses `column_fixtures.rs` or `test_session.rs`.
 
 **`client_session`.** The session with a server: the registries, the tables that come from
 them, the clock, the dimension of the player, the view that the server sets, and the marker
@@ -284,8 +358,8 @@ These are the 21 pairs of seven parts. The pair of the last row has no productio
 witness is the layer rule of step 3 of RFD 26, and this row of `crates/profiles.json` keeps it
 true:
 
-- profile `online-map`, crate `mcrs_minecraft_client_column`, refuses `bevy*`, `tokio` and
-  `mcrs_minecraft_network`.
+- profile `online-world-map`, crate `mcrs_minecraft_client_column`, refuses `bevy*`, `tokio`,
+  `mcrs_minecraft_network` and `mcrs_minecraft_client_world`.
 
 The online world map decodes chunk packets into columns and gives them to a mesher through
 `Columns`. The profile "Bot" gives no cut: no file of the three crates holds a cost that the bot
@@ -319,7 +393,7 @@ passes.
 
 | Crate | Start | Reason |
 |---|---|---|
-| `client_column` | not measured | It starts as `#![no_std]` with `alloc` when `protocol_game`, `chunk` and `block_entity` build without `std`. Step 3 measures this and names the dependency that forbids it. |
+| `client_column` | `std` | `chunk`, `protocol_clientbound`, `block_entity`, `volume` and `protocol` have no `#![no_std]`. The commit message names `chunk`. |
 | each crate of layer 5 | `std` | Bevy with the feature `std`, and `network` with `tokio`. |
 
 ### The items that become public
@@ -329,7 +403,7 @@ the exact list in its pull request.
 
 | Crate | Items | Upper crates |
 |---|---|---|
-| `client_column` | `SectionLight`, `SectionLightChange`, `LightCheck`, `SectionSlot`, `OPEN_SKY`, `Section::air` | `client_column_cache` |
+| `client_column` | `SectionLight`, `SectionLightChange`, `LightCheck`, `SectionSlot`, `OPEN_SKY`, `Section::air`, `column_bounds`, the macro `column_volume`, and the methods `arrives_unlit`, `relight`, `light_row`, `block_state`, `set_block_state`, `holds_section`, `has_sign`, `set_sign`, `remove_sign`, `section_light`, `set_section_light` and `light` of `Column` | `client_world`, then `client_column_cache` |
 | `inventory_client` | `LocalInventory`, `StackNames`, `clear_first_slot`, `leave_container_menu` | `inventory_predict` |
 | `client_player` | the methods of `LoadProgress`, `LastSentMovement` and `LastSentInput`; `MovePacket`; `write_motion_inputs`; `capture_previous_position` | `client_local_player` |
 | `client_world` | `LastSentHotbarSlot` stays private. `chat_packets::server_text` stays private. | none |
@@ -365,7 +439,7 @@ after step 4.
 |---|---|---|---|
 | 1 | Cut `inventory_client`. Add `inventory_input` and `inventory_predict`. Split the plugin. `ClientRegistriesPlugin` adds only the receive plugin; `client` and `inventory_bot_click` add `InventoryPredictPlugin`. Move `tests/it` to `inventory_predict`. Remove the allow line. | 32 to 14, 6 and 14 | step 2 (`registries.rs`) |
 | 2 | Prepare `client_world`. Apply the three changes of design. Apply the placement of `sign_entity`, `item_table_cache`, `refused_chunk`, `food_level` and `last_sent_hotbar_slot`. Add `local_server.rs`, `client_player_plugin.rs` and `client_world_plugin.rs`. Change `IVec3` in `column.rs`. The two fixture files stay in `src/`, as section "The fixtures" says. | 77 to 75 | each later step |
-| 3 | Move the 10 files of `client_column` to `crates/data/protocol`. Add the profile row. Measure `no_std`. | 73 to 63; new crate 11 | steps 4 to 8 |
+| 3 | Move 9 files of `client_column` to `crates/data/protocol`. Remove `extent.rs`; each user takes `ColumnLayout`. Export `column_volume`. Add the profile row. | 73 to 63; new crate 10 | steps 4 to 8 |
 | 4 | Move the 13 files of `client_session`. | 63 to 50; new crate 14 | steps 5 to 9 |
 | 5 | Move the 3 files of `client_local_world`. | 50 to 47; new crate 4 | steps 6 to 8 |
 | 6 | Move the 13 files of `client_column_cache`. | 47 to 34; new crate 14 | steps 7 to 9 |
@@ -406,13 +480,19 @@ crate. The implementer stops and reports the test.
   and not in the list of the second crate.
 - Step 1: the stand-alone tree of `client_gui` does not hold `inventory_predict`.
 - Step 3: `cargo run -p xtask -- profiles` passes with the new row.
+- Step 3: the stand-alone tree of `client_column` holds none of `bevy_ecs`, `tokio`, `network`
+  and `client_world`.
+- Step 3: `git grep -nw Extent -- crates` prints nothing.
+- Step 3: `cargo nextest run` for `client_column`, `client_world`, `client_terrain`,
+  `client_light`, `client_entity` and `client`, the users of the moved items.
 - Step 5: the stand-alone tree of `gui_debug` does not hold `client_local_world`.
 - `git grep -n '<old path of the file>' -- docs-site .agents docs ':!docs/rfd'` prints nothing
   for each file that the step moves.
 - Step 8: the stand-alone tree of `client_control` does not hold `client_local_player`.
 - Steps 2 to 8 change `*client*` crates, so each needs a run of the skill `run-client`.
 
-`crates/engine/client` ends with 10 crates. `crates/data/protocol` ends with 4. `tools/` gets one
+`crates/engine/client` ends with 10 crates. `crates/data/protocol` holds 4 crates at commit
+`151dcb4f7` and ends with 5. `tools/` gets one
 crate.
 
 ## Options not chosen
@@ -421,6 +501,19 @@ crate.
   give a witness for 20 pairs today.
 - **The chat as a crate now.** The pair of the chat and the aim state has no witness. A crate of
   RFD 5 that does not exist is an invented witness.
+- **`Column` in `chunk`.** The decode makes a cycle with `protocol_clientbound`. The signs add
+  `block_entity` to each of the 33 users of `chunk`. `chunk` goes from 11 to 21 entries.
+- **The model without the decode and the signs in `chunk`.** It adds no dependency. It still
+  gives `chunk` more than 15 entries, and it puts the model in one crate and its entry point in
+  another crate.
+- **`Column` in `protocol_clientbound`.** The crate holds the packets. `Column` is the state that
+  the packets change.
+- **The macro `column_volume` stays in `client_world` with its two users.** It is one file more in
+  `client_world`, and it goes to `client_column_cache` in step 6. That crate then has 15 entries
+  and no margin.
+- **A wrapper type in place of the macro `column_volume`.** The orphan rule forbids an `impl` of a
+  trait of `volume` for each type that implements `Columns`. A wrapper changes the type that each
+  caller gives as a volume, which is a change outside the cut.
 - **`collision_view` and `neighbourhood` in `client_column`.** The first makes a data crate
   depend on a rules crate. The second puts an `Arc` in a new crate of layer 4.
 - **`client_column` in `crates/data/world`.** The directory holds 15 crates.
@@ -450,11 +543,17 @@ crate.
 5. **`sign.rs`.** It reads the family and the mount of a sign from a block. The owner of that
    concept can be the crate `block`. The author did not measure it.
 
-6. **The owner of the column model.** `client_column` is a second column model of layer 4 beside
-   `chunk`. `AGENTS.md` asks an RFD that adds a second model to name the pull request that
-   deletes the first. Step 3 of RFD 26 sends a set first to the crate that owns its concept. The
-   model exists today in layer 5, and this RFD moves it and adds none. The author did not
-   measure whether `chunk` can own `Column`. Step 3 of the migration waits for this answer.
+6. **The owner of the column model.** Closed. `chunk` holds no column, so `client_column` is
+   not a second model beside it. `Column` and `StoredColumn` of `anvil` hold different facts
+   from different sources, and the readers of both use the traits of `volume`. `chunk` cannot
+   own `Column`: the decode makes a cycle with `protocol_clientbound`, and the signs add
+   `block_entity` to each user of `chunk`. `Extent` is a duplicate of `ColumnLayout`, and step 3
+   removes it. Section "The column models" gives the facts.
+7. **The storage of the client.** `Column` stores dense blocks and packed light. The server
+   stores `ChunkBlocks`, `BlockLight` and `SkyLight` of `chunk`. A change of the client store to
+   the types of `chunk` is a change of design, not a cut. It needs a measurement of the mesh
+   reads and the light reads. Does the maintainer want an RFD for it? Step 3 does not wait for
+   this answer.
 
 ## What would reopen this
 
@@ -463,6 +562,9 @@ crate.
 - A dependency from `client_control` to `client_local_player` or to `client_local_world`.
 - A plugin of the session that adds `InventoryPredictPlugin` again.
 - A new file in `client_player`. It has 15 entries and no margin.
+- A fact in `Column` that the server also holds in a component of `chunk`, other than the blocks,
+  the biomes and the light. That fact is then one component in the shared crate.
+- A crate of layer 4 that owns a column of received state. `Column` then goes to that crate.
 - A finding of `shallow-module` or `module-cycle` on a new crate.
 - A production crate that reads client entities without the client binary. It is the first
   witness for a cut of `client_entity`.
@@ -490,3 +592,8 @@ exists. Six questions are open.
 
 2026-12-10: open question 3 is closed. The lead decided it for the maintainer: the two fixture
 files stay in `src/` until their tests leave `client_world`. Step 2 goes from 77 to 75 entries.
+
+2026-12-10: open question 6 is closed. The author measured the facts at commit `5b8561e4d` and
+repeated the trees at `151dcb4f7`. `chunk` holds no
+column. `client_column` keeps its place, and step 3 removes `Extent` and exports the macro
+`column_volume`. Open question 7 is new.
