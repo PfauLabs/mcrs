@@ -15,6 +15,7 @@ use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_block_key::block_keys::Block;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_collision_table::collision_table;
 use mcrs_minecraft_engine_block::BlockSimulationPlugin;
@@ -29,7 +30,7 @@ use mcrs_minecraft_engine_item::ItemSet;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::MobPublish;
 use mcrs_minecraft_engine_physics::PhysicsTables;
-use mcrs_minecraft_engine_section::{ChunkBlocks, SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
 use mcrs_minecraft_engine_shared::{ColumnChange, GameTime, PacketPayload};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_falling_block::CONCRETE_PAIRS_PATH;
@@ -50,10 +51,7 @@ use mcrs_minecraft_vanilla_item_entity::ItemEntityPlugin;
 use mcrs_minecraft_vanilla_item_entity::ItemEntitySet;
 use mcrs_minecraft_volume::SectionBlocks;
 use mcrs_minecraft_volume::SectionBlocksMut;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::LocalPos;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BlockPos, BlockStateId, LocalPos, SectionPos};
 
 static PAIRS: LazyLock<ConcretePairsFile> = LazyLock::new(|| {
     let path = format!(

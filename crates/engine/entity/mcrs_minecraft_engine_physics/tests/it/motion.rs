@@ -8,6 +8,7 @@ use bevy_ecs::world::World;
 use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_block_update::BlockPlaced;
 use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
@@ -17,7 +18,7 @@ use mcrs_minecraft_engine_entity_motion::MotionState;
 use mcrs_minecraft_engine_entity_motion::StepOutcome;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::PhysicsTables;
-use mcrs_minecraft_engine_section::{ChunkBlocks, SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_entity_key::EntityUuid;
 use mcrs_minecraft_entity_tick::EntityState;
@@ -26,9 +27,7 @@ use mcrs_minecraft_motion_state::Body;
 use mcrs_minecraft_motion_state::MotionRow;
 use mcrs_minecraft_physics_fixtures::TestBlocks;
 use mcrs_minecraft_simulation::BlockUpdateFlags;
-use mcrs_voxel::BlockPos;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BlockPos, BlockStateId, SectionPos};
 
 fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);

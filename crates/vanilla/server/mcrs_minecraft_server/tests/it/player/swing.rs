@@ -12,7 +12,6 @@ use mcrs_minecraft_engine_item::{ItemCommandsExt, StackCommandsExt};
 use mcrs_minecraft_engine_player::TeleportState;
 use mcrs_minecraft_engine_player::{Effect, PlayerFileState};
 use mcrs_minecraft_engine_registries::install_item_table;
-use mcrs_minecraft_engine_section::ColumnPos;
 use mcrs_minecraft_engine_shared::{ColumnVersion, PacketPayload};
 use mcrs_minecraft_environment::{AdvanceTime, WorldClockPlugin};
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
@@ -41,7 +40,7 @@ use mcrs_minecraft_server::{
 };
 use mcrs_minecraft_vanilla_command::VanillaCommandsPlugin;
 use mcrs_minecraft_vanilla_command_set::VanillaCommands;
-use mcrs_voxel::BlockPos;
+use mcrs_voxel::{BlockPos, ColumnPos};
 
 use crate::command::commands::load_stone_column;
 use crate::host_app::{self, PlayServer, label_of, replicated, sent_to};

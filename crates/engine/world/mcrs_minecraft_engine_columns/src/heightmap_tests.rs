@@ -1,6 +1,8 @@
 use super::*;
 use mcrs_minecraft_block::definition::BlockStateFlags;
-use mcrs_minecraft_engine_section::{BiomePalette, BlockPalette, ChunkBlocks, section_states};
+use mcrs_minecraft_chunk::ChunkBlocks;
+use mcrs_minecraft_chunk::palette::{BiomePalette, BlockPalette};
+use mcrs_minecraft_engine_section::section_states;
 use mcrs_minecraft_heightmap::*;
 use mcrs_minecraft_volume::SectionBlocksMut;
 use mcrs_voxel::{BlockPos, BlockStateId, LocalPos};

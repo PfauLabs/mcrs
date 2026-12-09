@@ -16,13 +16,13 @@ use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_world::player::Player;
-use mcrs_minecraft_engine_section::ColumnPos;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
 use mcrs_minecraft_entity_visual::ClientEntity;
 use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_protocol::Bounded;
 use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
+use mcrs_voxel::ColumnPos;
 
 use crate::local_world::LocalWorld;
 

@@ -53,3 +53,4 @@ mcrs_minecraft_collision_table.workspace = true
 mcrs_minecraft_engine_physics.workspace = true
 mcrs_minecraft_game_registries = { workspace = true, features = ["test-support"] }
 serde_json.workspace = true
+mcrs_minecraft_chunk.workspace = true

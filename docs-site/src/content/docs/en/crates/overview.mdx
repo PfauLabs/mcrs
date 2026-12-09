@@ -243,6 +243,13 @@ sources:
   - crates/rules/inventory/mcrs_minecraft_container_gesture/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_block/Cargo.toml
   - crates/engine/world/mcrs_minecraft_engine_columns/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_tick/Cargo.toml
+  - crates/engine/entity/mcrs_minecraft_engine_entity/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_dimension/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_session/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_section/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_block_update/Cargo.toml
+  - crates/engine/world/mcrs_minecraft_engine_column_lifecycle/Cargo.toml
   - crates/engine/host/mcrs_minecraft_engine_edge/Cargo.toml
   - crates/engine/host/mcrs_minecraft_engine_host/Cargo.toml
   - crates/engine/player/mcrs_minecraft_engine_player/Cargo.toml
@@ -486,10 +493,14 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_command_engine` | The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world | - | - | - |
 | `mcrs_minecraft_dimension_environment` | Dimension types and the environment attribute layers of a dimension | yes | - | - |
 | `mcrs_minecraft_engine_block` | The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels | - | - | - |
+| `mcrs_minecraft_engine_block_update` | The block set request, the voxel update and the block drops | - | - | - |
 | `mcrs_minecraft_engine_brain` | The AI stage of the mobs of a dimension world: the snapshot of the mob entities, the stage run per tile beside the entity pass, the decisions applied through the mob controls | - | - | - |
+| `mcrs_minecraft_engine_column_lifecycle` | The loading, the tickets, the simulation area, the light gate and the trace of a column | - | - | - |
 | `mcrs_minecraft_engine_columns` | The column store of a dimension world: cold and stored columns, column streams, the light codec, hot tickets, the column tick exchange and heightmap upkeep | - | - | - |
 | `mcrs_minecraft_engine_damage` | The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry | - | - | - |
+| `mcrs_minecraft_engine_dimension` | The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app | - | - | - |
 | `mcrs_minecraft_engine_edge` | The network edge of the host: the bridge between the connections and the dimension worlds, sessions, dimension inputs and outputs, entity replication and column views | - | - | - |
+| `mcrs_minecraft_engine_entity` | The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request | - | - | - |
 | `mcrs_minecraft_engine_entity_motion` | The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel | - | - | - |
 | `mcrs_minecraft_engine_entity_motion_replication` | The replication of the moving entities, such as mobs, items and falling blocks: their network ids and their tile events for the muxer | - | - | - |
 | `mcrs_minecraft_engine_host` | The host of the dimension worlds: dimension cells, the sub-app builder, the roster, join placement, world state, autosave and the host plugins of the shared lists | - | - | - |
@@ -501,8 +512,11 @@ For a GUI of your own, `CreativeContent::build` in `mcrs_minecraft_creative_cont
 | `mcrs_minecraft_engine_player` | The player flow of a dimension world: spawn and despawn, persistence, movement, teleport, dimension transfer and player tiles | - | - | - |
 | `mcrs_minecraft_engine_player_vitals` | The health state of the players of a dimension world: each player gets its vitals, hit record and defence when it spawns | - | - | - |
 | `mcrs_minecraft_engine_registries` | The RegistryLoadPlugin: loads the registries and items from the pack files, walks the app to playing, and hands the snapshot to each dimension world | - | - | - |
+| `mcrs_minecraft_engine_section` | The storage of sections and columns, and the world views | - | - | - |
 | `mcrs_minecraft_engine_server` | The server plugins of the engine without vanilla behaviour: the core, the dimension worlds, the listener with login, configuration, keep-alive and status, and the server loop | - | - | - |
+| `mcrs_minecraft_engine_session` | The session of a player, its chunk view and the area of interest | - | - | - |
 | `mcrs_minecraft_engine_shared` | The vocabulary of the engine crates: the packet bus messages, the player values that the host and the dimensions share, the ban, op and whitelist files, the persisted component registry, game time and the running dimensions | - | - | - |
+| `mcrs_minecraft_engine_tick` | The tick sets, the tick pace, the game pause and the birth clock | - | - | - |
 | `mcrs_minecraft_engine_world` | The dimension plugin, bundle and builders, and the server loop | - | - | - |
 | `mcrs_minecraft_region_disk` | The region disk layer: a column of the data layer as the anvil files under one dimension, with quarantine of damaged regions | - | - | - |
 | `mcrs_minecraft_replication` | The Minecraft side of entity replication: the muxer codec for players and mobs, mob trackers, delta bases for moves, spawn bundles, profile entries and the player list policy, as encoded packets | yes | - | - |

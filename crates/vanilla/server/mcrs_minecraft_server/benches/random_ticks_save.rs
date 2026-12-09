@@ -16,14 +16,13 @@ use bevy_tasks::{TaskPool, TaskPoolBuilder};
 use criterion::{Criterion, criterion_group, criterion_main};
 use mcrs_minecraft_anvil::{Chunk, ChunkStatus, PaletteLookup, Properties, RegionFile};
 use mcrs_minecraft_block::definition::{BlockDefinitions, BlockEntry};
-use mcrs_minecraft_chunk::VoxelPalette;
+use mcrs_minecraft_chunk::{ChunkBlocks, VoxelPalette};
 use mcrs_minecraft_engine_block::CellVolume;
 use mcrs_minecraft_engine_block::PoolSpread;
 use mcrs_minecraft_engine_column_lifecycle::BlockTicking;
 use mcrs_minecraft_engine_dimension::{DimensionTypeConfig, InDimension};
 use mcrs_minecraft_engine_section::{
-    ChunkBlocks, RandomListing, RandomTickIndex, SectionBundle, SectionIndex, WorldViewMut,
-    section_states,
+    RandomListing, RandomTickIndex, SectionBundle, SectionIndex, WorldViewMut, section_states,
 };
 use mcrs_minecraft_game_registries::test_corpus::test_corpus;
 use mcrs_minecraft_random::legacy::LegacyRandom;

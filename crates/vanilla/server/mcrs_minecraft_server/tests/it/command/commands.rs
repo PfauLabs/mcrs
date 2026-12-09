@@ -155,15 +155,15 @@ pub(crate) fn load_stone_column(server: &mut PlayServer) {
 }
 
 pub(crate) fn load_stone_column_at(server: &mut PlayServer, column_x: i32, column_z: i32) {
+    use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_engine_dimension::{Dimension, DimensionTypeConfig};
     use mcrs_minecraft_engine_section::{
-        ChunkBlocks, ColumnIndex, ColumnPos, ColumnSections, ColumnSlot, SectionIndex,
-        SectionStage, SectionStates,
+        ColumnIndex, ColumnSections, ColumnSlot, SectionIndex, SectionStage, SectionStates,
     };
     use mcrs_minecraft_heightmap::{
         MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,
     };
-    use mcrs_voxel::SectionPos;
+    use mcrs_voxel::{ColumnPos, SectionPos};
     let stone = crate::support::standalone_corpus()
         .0
         .default_state("minecraft:stone")

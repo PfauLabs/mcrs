@@ -9,6 +9,7 @@ use bevy_tasks::ComputeTaskPool;
 use bevy_tasks::TaskPool;
 use glam::DVec3;
 use mcrs_engine_tile_delta::EntityEvent;
+use mcrs_minecraft_chunk::ChunkBlocks;
 use mcrs_minecraft_collision_query::Tables;
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, Dimension, DimensionTypeConfig, EntityIdRange,
@@ -22,7 +23,7 @@ use mcrs_minecraft_engine_entity_motion_replication::EntityMotionReplicationPlug
 use mcrs_minecraft_engine_entity_motion_replication::MotionId;
 use mcrs_minecraft_engine_physics::EntityMotionPlugin;
 use mcrs_minecraft_engine_physics::PhysicsTables;
-use mcrs_minecraft_engine_section::{ChunkBlocks, SectionIndex, SectionStates};
+use mcrs_minecraft_engine_section::{SectionIndex, SectionStates};
 use mcrs_minecraft_engine_shared::TileEvents;
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_entity::EntityTypeData;
@@ -36,8 +37,7 @@ use mcrs_minecraft_protocol_game::entity::MobLooks;
 use mcrs_minecraft_replication::MobReport;
 use mcrs_minecraft_replication::ReplicationData;
 use mcrs_minecraft_replication::SpawnLook;
-use mcrs_voxel::BlockStateId;
-use mcrs_voxel::SectionPos;
+use mcrs_voxel::{BlockStateId, SectionPos};
 
 fn app(floor: fn(&TestBlocks) -> BlockStateId) -> App {
     ComputeTaskPool::get_or_init(TaskPool::default);

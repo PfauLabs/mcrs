@@ -60,6 +60,7 @@ mcrs_minecraft_physics_fixtures.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 mcrs_minecraft_volume_paletted.workspace = true
+mcrs_minecraft_chunk.workspace = true
 
 [[bench]]
 name = "entity_pass"

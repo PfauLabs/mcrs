@@ -3,11 +3,11 @@ use std::ops::Range;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::prelude::Query;
 use bevy_ecs::system::SystemParam;
+use mcrs_minecraft_chunk::palette::BiomePalette;
 use mcrs_minecraft_chunk::{BlockLight, SkyLight};
 use mcrs_minecraft_engine_dimension::InDimension;
 use mcrs_minecraft_engine_section::{
-    BiomePalette, BlockEntity, ColumnSections, SectionBlockEntities, SectionIndex, SectionLookup,
-    SectionStage,
+    BlockEntity, ColumnSections, SectionBlockEntities, SectionIndex, SectionLookup, SectionStage,
 };
 use mcrs_minecraft_heightmap::{
     ColumnHeightmapSet, MotionHeightmap, NoLeavesHeightmap, SolidHeightmap, SurfaceHeightmap,

@@ -11,7 +11,7 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::SectionPos;
 use rustc_hash::FxHashMap;
 
-pub use mcrs_voxel::ColumnPos;
+use mcrs_voxel::ColumnPos;
 
 #[derive(Component, Debug, Default)]
 #[component(storage = "SparseSet")]

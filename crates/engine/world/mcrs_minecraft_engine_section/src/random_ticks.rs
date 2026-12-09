@@ -160,7 +160,8 @@ fn stop_random_ticks(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::palette::{ChunkBlocks, SectionStates, air_section};
+    use crate::palette::{SectionStates, air_section};
+    use mcrs_minecraft_chunk::ChunkBlocks;
     use mcrs_minecraft_simulation::{
         GameTick, PRECIPITATION_TILE, RandomTicks, Serial, StreamSeed,
     };

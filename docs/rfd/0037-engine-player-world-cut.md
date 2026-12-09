@@ -394,7 +394,7 @@ crate.
 
 | Directory | Today | After |
 |---|---|---|
-| `crates/engine/world` | 4 | 11 |
+| `crates/engine/world` | 4 | 10 |
 | `crates/engine/entity` | 8 | 11 |
 | `crates/engine/player` | 7 | 9 |
 | `crates/vanilla/player` | 7 | 9 |

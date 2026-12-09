@@ -399,10 +399,10 @@ pub(crate) mod tests {
     fn column_facts_live_once_on_the_column_and_survive_the_snapshot() {
         use crate::column_snapshot::ColumnSnapshots;
         use mcrs_minecraft_anvil::{ChunkStructures, RetroGen};
+        use mcrs_minecraft_chunk::ChunkBlocks;
+        use mcrs_minecraft_chunk::palette::BiomePalette;
         use mcrs_minecraft_engine_dimension::DimensionTypeConfig;
-        use mcrs_minecraft_engine_section::{
-            BiomePalette, ChunkBlocks, SectionStates, reconcile_columns,
-        };
+        use mcrs_minecraft_engine_section::{SectionStates, reconcile_columns};
         use mcrs_voxel::BlockStateId;
 
         const ROWS: i32 = 3;
@@ -512,7 +512,7 @@ pub(crate) mod tests {
         let mut stored = empty_column();
         stored.sections = (0..2)
             .map(|_| StoredSection {
-                blocks: mcrs_minecraft_engine_section::ChunkBlocks::new(
+                blocks: mcrs_minecraft_chunk::ChunkBlocks::new(
                     mcrs_minecraft_engine_section::SectionStates::homogeneous(
                         mcrs_voxel::BlockStateId::AIR,
                     ),
@@ -694,7 +694,7 @@ pub(crate) mod tests {
         world.insert_resource(store);
         let mut stored = empty_column();
         stored.sections = vec![StoredSection {
-            blocks: mcrs_minecraft_engine_section::ChunkBlocks::new(
+            blocks: mcrs_minecraft_chunk::ChunkBlocks::new(
                 mcrs_minecraft_engine_section::SectionStates::homogeneous(
                     mcrs_voxel::BlockStateId::AIR,
                 ),
