@@ -10,8 +10,9 @@ and for `pathfind`. It finds no cut with a witness for the three crates of the l
 states the change of architecture that gives them a witness. Read this RFD before you split one
 of the five crates or move one of their files.
 
-The state is prediscussion. No determination exists. Section "Open questions" lists the four
-decisions of the maintainer. Names in this RFD drop the prefix `mcrs_minecraft_`.
+The state is prediscussion. Section "Determination" holds the rulings on step 2, which the
+maintainer delegated. Section "Open questions" lists the four decisions that stay open. Names in
+this RFD drop the prefix `mcrs_minecraft_`.
 
 ## Problem
 
@@ -91,6 +92,36 @@ crates holds Bevy, `tokio`, a crate `vanilla_*`, or a worldgen crate other than 
   `VanillaBlocks` in `vanilla_blocks.rs` of `server`. It implements the contract for
   `WorldKinds`, a type of `engine_block`.
 
+### The facts of step 2, at commit `68ce534dc`
+
+The author of the second text read these facts after step 1 merged. The first text read the
+facts of this section at `a8f72dfd5`, and three of them were wrong or not measured.
+
+- `simulation` holds 21 entries, and `random_tick` holds 11.
+- The production users of `simulation` are `engine_block` and `server`. `engine_section` and
+  `server` also name it in a bench and in tests.
+- `server` names the contract, `ChainLimit` and `KernelConfig`. `engine_block` names items of each
+  group of kernel files: the queues, the messages, the output, the shard, the two steps and the
+  volume traits.
+- `BlockDrops` is a trait of `engine_block_update`. The first text gave `engine_world`.
+- A crate implements a trait of a second crate only for a type of its own. Thus `server` cannot
+  implement `BlockDrops` for a type of a third crate.
+- `VanillaBlocks` holds six fields. `update_shape` reads `support`, `air` and `void_air`. `drops`
+  reads `loot`, `item_count` and `blocks`. No field serves both functions.
+- `update_shape` of `VanillaBlocks` is its only function of `BlockBehaviour`. It names no item of
+  the kind set.
+- `BlockSimulationPlugin` takes one value that implements the two traits. Its system for broken
+  blocks has the bound `BlockDrops` only. Its system for the random tick index has the bound
+  `BlockBehaviour` only.
+- `block_support` holds 3 entries. Its manifest says that it holds "the shape function that
+  removes a block without support". Its users are `server` and `vanilla_block_place`. Its tree
+  holds 77 crates and not `simulation`. The tree of `vanilla_block_place` holds `simulation`.
+- `block_key` is a crate of the key generator (`KEY_CRATES` in `owners.rs` of the update tool).
+  The generator deletes a file there that it did not write.
+- Each of the 15 crates of `crates/vanilla` names Bevy in its manifest. No behaviour crate
+  without Bevy exists in layer 6. The rules of a vanilla block are crates of layer 4:
+  `block_support`, `falling_block`, `block_break`.
+
 ### `pathfind`: pull request #1205 gives the first user
 
 RFD 26 lists `pathfind` as a library that no crate uses, and it asks for a wiring into the brain
@@ -167,7 +198,17 @@ Placement closes no crate of the scope.
 
 ## Determination
 
-None. The state is prediscussion.
+The maintainer delegated the rulings on step 2. The author of the second text decided these
+points on 2026-12-09. No other point of this RFD has a determination.
+
+1. **The contract crate is `block_behaviour`, and its witness is `block_support`.** No crate of
+   layer 6 is added. This settles open question 1.
+2. **`BlockSupport` implements `BlockBehaviour` for each kind set.** `WorldKinds` stays in
+   `engine_block`.
+3. **`BlockSimulationPlugin` takes two values: the behaviour and the drops.** A behaviour and a
+   drop rule are two types, because they have different data and different readers.
+4. **`BlockFacts` moves with `BlockBehaviour`.** The crate holds the block side of the kernel:
+   what a block state is and what a block does.
 
 ## Proposal
 
@@ -176,8 +217,8 @@ None. The state is prediscussion.
 | Old crate | New crates | Entries | Witness |
 |---|---|---|---|
 | `simulation` (30) | `random_tick` | 11 | `engine_world` |
-| | `block_behaviour` | 6 | a crate of the vanilla block behaviour; open question 1 |
-| | `simulation` | 16 | |
+| | `block_behaviour` | 6 | `block_support` |
+| | `simulation` | 16 | the line stays; see "The kernel after step 2" |
 | `pathfind` (23) | `path` | 3 | `mob_control`, after #1205 |
 | | `pathfind` | 15 | |
 | `predicate` (40) | no cut today | 35 after placement | none |
@@ -231,34 +272,128 @@ now keys its map by `LocalPos`, and the helper stays private. `tile_task.rs` nam
 `overlay.rs` only as a field and as a local value. Determinations 9 and 17 count only parameters
 and results, so `overlay.rs` stays.
 
-No other production crate takes a part of the kernel alone: `engine_block` and `server` take
-the queues, the shard and the step together. Thus the last cut needs a new witness.
+No other production crate takes a part of the kernel alone. `engine_block` takes the queues, the
+shard and the step together. `server` names only the contract, `ChainLimit` and `KernelConfig`.
+Thus the last cut needs a new witness.
 
 ### `block_behaviour`
 
-The crate holds what the kernel asks of a block: `BlockBehaviour`, `BlockFacts` and the four
-world aspects `StepBlocks`, `StepWrites`, `StepSchedule` and `StepUpdates`. Its entries are
-`lib`, `behaviour`, `step_blocks`, `step_schedule`, `step_updates` and `step_writes`.
+The crate holds the block side of the kernel: `BlockBehaviour`, `BlockFacts` and the four world
+aspects `StepBlocks`, `StepWrites`, `StepSchedule` and `StepUpdates`. Its entries are `lib`,
+`behaviour`, `step_blocks`, `step_schedule`, `step_updates` and `step_writes`. It is `no_std`.
 
-- Dependencies: `random_tick`, `volume`, `core`, `random`, `mcrs_voxel`.
-- `simulation` then holds 16 entries. This is one entry above the limit, and this RFD gives no
-  further cut.
-- No production crate takes the contract without the kernel today. `VanillaBlocks` lives in
-  `server`, and it needs `WorldKinds` of `engine_block`.
+- Dependencies: `random_tick`, `scheduled_tick`, `volume`, `core`, `random`, `mcrs_voxel`. The
+  first text did not list `scheduled_tick`, which holds `Kinds` and `TickUrgency`.
+- Its tree holds 39 crates. The tree of `simulation` holds 43.
+- `simulation` gives no re-export of the six items. Each user names `block_behaviour`.
+- `simulation` then holds 16 entries.
 
-`AGENTS.md` puts "what a block does" in a behaviour crate without Bevy, and puts the plugin that
-wires it beside that crate. `vanilla_blocks.rs` holds both in one file of `server`. The change of
-architecture is:
+The witness is `block_support`.
 
-1. `WorldKinds` moves below `engine_block`, to the data crate that owns the block kind and the
-   fluid kind. It is a unit type that binds two kinds.
-2. The type `VanillaBlocks` and its implementation of `BlockBehaviour` move to a crate of layer
-   6 without Bevy. `server` keeps the plugin and the implementation of `BlockDrops`, a trait of
-   `engine_world`.
-3. That crate is the witness: its tree holds `block_behaviour` and does not hold `simulation`.
+- `BlockSupport` implements `BlockBehaviour<K>` for each kind set `K`. The function
+  `update_shape` removes a block that does not stay after the update. It keeps the block when a
+  read is not available.
+- `BlockSupport` gets the fields `air` and `void_air`. `bake` reads them from the block
+  definitions. The type loses its derive of `Default`, because a block state has no default and
+  no code calls it.
+- The tree of `block_support` holds `block_behaviour` and does not hold `simulation`. It holds
+  81 crates: the 77 crates of before, and `block_behaviour`, `random_tick`, `scheduled_tick` and
+  `volume`.
+- `block_support` does not pay for `simulation`, `chunk` and `volume_paletted`.
+- `vanilla_block_place` reads `can_stay` of `block_support`. Its tree holds `simulation` today
+  through `engine_block`, so it pays no new cost.
 
-The author did not measure step 1. This cut is open question 1. Without it the line of
-`simulation` stays, because no other cut has a witness.
+`BlockFacts` moves by placement, not by the witness. Today `engine_block` implements it with
+`WorldFacts`, `block_support` implements `BlockBehaviour`, and only the kernel reads the two.
+`block_support` does not name `BlockFacts`, and the trait adds no dependency to its tree. The
+reason for the move is the meaning of the two traits. The facts say what a block state is, and
+the behaviour says what a block does. The two are the parameters of the kernel that a set of
+blocks gives, and neither names an item of the kernel. No crate gives the two together today,
+so this is a reason and not a witness. The count is not the reason: the line of `simulation`
+stays with each choice.
+
+The drops are not part of the contract. `BlockSimulationPlugin` takes a behaviour `B` and a drop
+rule `D`.
+
+| Item | Before | After |
+|---|---|---|
+| `BlockSimulationPlugin` | one parameter with the two traits | `BlockSimulationPlugin<B, D>`, `new(rules, drops)` |
+| The resources of `engine_block` | `BlockRules<B>` | `BlockRules<B>` and `BlockDropRules<D>`, both private to the crate |
+| The type of `server` | `VanillaBlocks`, six fields, two traits | `VanillaBlockDrops`: `loot`, `item_count`, `blocks`; it implements `BlockDrops` |
+| The vanilla behaviour | `VanillaBlocks` | `BlockSupport` |
+| `InertBlocks` | implements the two traits | no change; it is the default of each parameter |
+
+`engine_block` keeps each system and registers it, as before. A user that replaces the drops
+can now keep the vanilla behaviour. `docs-site` said that a user replaces the two together, so
+step 2 changes that text.
+
+### Why the first design of step 2 did not fit
+
+The first text moved `VanillaBlocks` to a new crate of layer 6 without Bevy, moved `WorldKinds`
+below `engine_block`, and left the implementation of `BlockDrops` in `server`. An implementer
+stopped before the first change. The design failed at four points.
+
+1. **`server` cannot implement `BlockDrops` for `VanillaBlocks`.** After the move, the type
+   belongs to the new crate and the trait belongs to `engine_block_update`. The new crate cannot
+   implement the trait, because the trait needs Bevy.
+2. **`WorldKinds` has no owner below `engine_block`.** `block_key` is a crate of the generator.
+   With the type in `scheduled_tick`, that crate gets `block_key` as a new dependency. The trees
+   of `random_tick` and `simulation` do not hold `block_key` today, so each user of the random
+   tick draw pays for it.
+3. **The new crate fails determination 24 of RFD 14.** It holds one type and one function of 25
+   lines, and one crate uses it. A crate with little code passes only when two crates share it.
+4. **The witness was made for the cut.** No crate needed the new crate before the cut.
+
+The cause is one wrong assumption: that `VanillaBlocks` is one item. It is two items in one
+type. The data show it: the fields of the behaviour and the fields of the drops do not overlap.
+A split by the trait rule alone (a wrapper type in `server`, or the trait `BlockDrops` moved
+down) hides this. The split of this text follows the meaning: a behaviour changes the world, and
+a drop rule gives the items of a block that the world lost.
+
+With the split, each of the four points ends. The behaviour has an owner that exists:
+`block_support` holds the rule, and its manifest names the shape function. The behaviour names
+no kind, so `WorldKinds` does not move. No new crate of layer 6 is necessary.
+
+### The kernel after step 2: no cut has a witness
+
+`simulation` then holds 16 entries: `lib`, `access`, `chain`, `cx`, `event_queue`, `message`,
+`output`, `overlay`, `policy`, `random_step`, `region`, `section`, `shard`, `step`, `tick_queue`
+and `tile_task`. The author tested each cut and each move. Each fails for a fact.
+
+| Candidate | Files | The fact that refuses it |
+|---|---|---|
+| The queues, below the kernel | `tick_queue`, `event_queue`, `section`, `policy` | Only `engine_block` names `TickQueue` and `EventQueue`, and it calls `step`. No crate takes the queues alone (RFD 14, determination 13). |
+| The random tick step, above the kernel | `random_step`, `tile_task`, `overlay`, `region` | Only `overlay.rs` names `volume_paletted`, so the part has a dependency of its own. No crate takes `step` without `random_step`, so determination 16 of RFD 14 refuses it. The part also needs the private type `Cx` as a public item. |
+| The messages and the output | `message`, `output` | `engine_block` holds the mail of the kernels, and `engine_host` reads it through `engine_block`. The tree of each holds the step. |
+| `Region` into `random_tick` | `region` | Each reader is a file of the kernel. `engine_section` holds no copy of the tile bounds or of the tile colour. The type becomes public and gets no reader. |
+| `TileTask` into `random_step.rs` | `tile_task` | `random_step.rs` names `TileTask` in a field and in a body only. Determination 17 does not count them. The move only lowers the count. |
+| The helpers of `section.rs` into their callers | `section` | Three files name `SectionOrder`, and each function has two or three caller files. Determinations 9 and 22 keep the file. |
+| The section order into `mcrs_voxel` | `section` | One crate reads the order. It is the order of a queue, and the file stays for the two size helpers. |
+| `access.rs` into `block_behaviour` | `access` | It holds what the kernel asks of a volume, not of a block. `block_support` reads no item of it. |
+| A profile of RFD 26 | each | The profile "Kernel caller" refuses Bevy and `tokio`. No tree of the kernel holds one. |
+
+The cause is one fact: the kernel has one user, and that user takes each part. RFD 26, step 5,
+says that such a crate waits for the cut of its user. `engine_block` holds 14 entries and gets
+no cut by the count. Thus RFD 14, determination 3, and RFD 26, step 6, apply: the kernel gets a
+new design in its own RFD, and it gets no allowance.
+
+**The condition that removes the line:** a production crate whose stand-alone tree holds one
+part of the kernel and does not hold `step`. The candidates below are not cuts. The author
+measured no one of them.
+
+| Candidate reader | It takes | It does not take | What is not known |
+|---|---|---|---|
+| The crate that moves the scheduled ticks between a column and the queue | the queues | the two steps | The code is about 180 lines of `block_simulation.rs`, and it reads the resource that holds the shard. The shard owns the queues. |
+| The crate that saves a column | the saved form of a tick | the queues and the steps | `region_disk` holds `StoredTick`, and `tick_queue.rs` holds `SavedTick` with the same four members and a sequence. One type can replace the two. Its owner can be `scheduled_tick`, and then it gives no witness. |
+| A driver of the scheduled ticks without the random ticks | `step` | `random_step` | One system of `engine_block` runs the two steps in one loop over the phases. No user asks for one of them alone. |
+
+Two facts of the kernel are not correct today, and they do not change the count.
+
+- `tile_task.rs` and `random_step.rs` each hold an `impl` block of `Cx`. Determination 22 of
+  RFD 14 puts them into `cx.rs`, as step 1 did for `cx_update.rs`. This is a placement job of
+  its own, and step 2 does not do it.
+- `EventQueue::heap_bytes` and `CollectScratch::heap_bytes` have no reader. `TickQueue::heap_bytes`
+  has one reader, a test. The two size helpers of `section.rs` serve only these functions.
 
 ### `path`
 
@@ -372,7 +507,7 @@ RFD 26 is published. This RFD proposes these changes, each with its reason.
 Each step is one pull request of the type `refactor`, and one implementer job. No step changes
 behaviour. No step leaves a re-export of a moved item. Each step updates `docs/crates.md`.
 
-1. **`random_tick`. Alone, first.** `simulation` is a hub.
+1. **`random_tick`. Alone, first. Done.** `simulation` is a hub.
    - Crates: `simulation`, the new `random_tick`, `engine_section`, `engine_block_update`,
      `engine_columns`, `engine_block`, `vanilla_command`, `server`, `engine_physics`,
      `engine_physics_fixtures`.
@@ -383,13 +518,35 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
    - Entries: `simulation` 30 to 21; `random_tick` 11.
    - Witness: the tree of `engine_world` holds `random_tick` and not `simulation`.
    - Conflicts: each open change of `simulation` or of the manifest of a user. Step 2.
-2. **`block_behaviour`.** It needs open question 1.
-   - Crates: `simulation`, the new `block_behaviour`, the new crate of the vanilla block
-     behaviour, `engine_block`, `engine_world`, `server`.
-   - Files: move the 5 files. Move `WorldKinds`. Move `VanillaBlocks` out of `server`.
-   - Entries: `simulation` to 16; `block_behaviour` 6. The line of `simulation` stays.
-   - Witness: the tree of the new behaviour crate holds `block_behaviour` and not `simulation`.
-   - Conflicts: step 1; each change of `vanilla_blocks.rs`; step 7, which reads the same file.
+2. **`block_behaviour`.** After step 1. The author built this step at `68ce534dc`.
+   - Crates: `simulation`, the new `block_behaviour`, `block_support`, `engine_block`, `server`.
+     Through a bench or a test fixture only: `engine_section`, `vanilla_falling_block`.
+   - Files: move `behaviour.rs` and the four files `step_*.rs`. Remove their `mod` and `pub use`
+     lines from `simulation`, and add no re-export. Each user names `block_behaviour`.
+   - `block_support.rs`: add `air` and `void_air`, read them in `bake`, add the implementation
+     of `BlockBehaviour<K>`, remove the derive of `Default`.
+   - `block_simulation.rs`: add the parameter `D` and the resource `BlockDropRules<D>`. The
+     system for broken blocks and the drops of a destroyed block read that resource.
+   - `vanilla_blocks.rs`: `VanillaBlocks` becomes `VanillaBlockDrops` with three fields. The
+     function passes the `BlockSupport` and the drops to the plugin.
+   - Tests: the five rule types of `world_cells.rs` name the contract from `block_behaviour`.
+     Four of them pass `InertBlocks` as the drops and lose their empty implementation of
+     `BlockDrops`. The fifth is the behaviour and the drops. No test is removed or made weaker.
+   - Test placement: the tests of `stays_after_update` are in `block_support`, and they stay.
+     The tests of the support cascade run the plugin and the kernel, so they stay in `server`.
+     The step adds no test, because the moved function keeps its body.
+   - Entries: `simulation` 21 to 16; `block_behaviour` 6; `block_support` 3; `engine_block` 14;
+     `server` 11. The line of `simulation` stays, and the baseline keeps its 42 lines.
+   - Witness: the tree of `block_support` holds `block_behaviour` and not `simulation`.
+   - Texts: `plugins/blocks.mdx` of `docs-site`, in English and in Russian, where it says that
+     one value holds the two traits. Add `block_support.rs` to the `sources` of the English
+     page. `docs/crates.md` through the command `crate-map`.
+   - The result of the author: `cargo check --workspace --all-targets` passes. The tests of
+     `block_support`, `simulation`, `engine_block`, `vanilla_falling_block` and
+     `vanilla_block_place` pass (111). The tests of `server` for the cells, the support, the
+     break and the fall pass (71). The commit check and the lint baseline pass.
+   - Conflicts: each change of `block_simulation.rs`, `vanilla_blocks.rs` or `world_cells.rs`;
+     step 7, which reads `vanilla_blocks.rs`.
 3. **Placement of `pathfind`.** It waits for nothing.
    - Crates: `pathfind`. Files: the six moves of section "The remainder of `pathfind`", and the
      `GroundEvaluator` block of `region_world.rs` into `ground_evaluator.rs`: seven moves, and the count stays 17, because `probe.rs` calls `collides` and the six moves alone make a cycle (determination 22).
@@ -410,6 +567,9 @@ behaviour. No step leaves a re-export of a moved item. Each step updates `docs/c
      `condition_file.rs`.
 7. **The readers of the loot chain.** Each reader is its own issue and its own cut RFD. This
    step has no implementer job before open questions 2 and 3.
+8. **The kernel of `simulation`.** It gets its own RFD (RFD 26, step 6). This step has no
+   implementer job before one candidate reader of section "The kernel after step 2" is measured.
+   The line of `simulation` stays until then.
 
 Steps 1, 3, 5 and 6 touch different crates and can run at the same time. The three lines of the
 loot chain stay after step 6. This is an order of work, as determination 12 of RFD 14 is.
@@ -429,6 +589,17 @@ The checks of each step:
   No witness exists.
 - **The queues of `simulation` as a crate.** Only `engine_block` names `TickQueue` and
   `EventQueue`, and it takes the step. No witness exists.
+- **A crate of layer 6 without Bevy for the vanilla block behaviour.** It is the first design of
+  step 2. Section "Why the first design of step 2 did not fit" gives the four points.
+- **`WorldKinds` in `scheduled_tick` or in `block_key`.** The behaviour names no kind, so no
+  crate below `engine_block` needs the type. `block_key` is a crate of the generator.
+- **A wrapper type in `server` around the type of the behaviour crate, or `BlockDrops` moved
+  below Bevy.** Each satisfies the trait rule and keeps one value with two meanings.
+- **`VanillaBlocks` stays in `server` and `block_behaviour` has no witness.** RFD 14 refuses a
+  part without a user of its own.
+- **A merge of `tile_task.rs` into `random_step.rs`, or of `section.rs` into `tick_queue.rs`.**
+  Each gives 15 entries. No determination of RFD 14 asks for one of them, so each is a merge for
+  the count.
 - **Cut `predicate` into its four groups now.** `loot_condition` takes each group, and each user
   of the chain holds `loot_condition`. The cut spares no build.
 - **Cut `loot_condition` into the file form, the bake and the evaluation.** No reader takes one
@@ -442,9 +613,8 @@ The checks of each step:
 
 ## Open questions
 
-1. **The behaviour contract.** Does the vanilla block behaviour become a crate of layer 6
-   without Bevy, with `WorldKinds` below `engine_block`? It is the only witness of
-   `block_behaviour`. Without it `simulation` stays at 21 entries.
+1. **The behaviour contract.** Settled by determinations 1 to 4. The answer is no: the witness
+   is `block_support`, and `WorldKinds` does not move.
 2. **The loot chain.** Does the maintainer accept that the three lines stay until a second
    reader exists? Which reader is first: `lock`, `can_break` and `can_place_on`,
    `execute if predicate`, or the item modifier command?
@@ -454,9 +624,19 @@ The checks of each step:
    `Kinds` and `TickUrgency`. If `scheduled_tick` owns the three items, they move there and need
    no witness. `random_tick` then has 9 entries.
 
+5. **The line of `simulation`.** After step 2 the crate holds 16 entries, and no cut of the
+   kernel has a witness. Is step 8 the next work, and which candidate reader does its author
+   measure first? This is a question of order. It is not an allowance: RFD 14, determination 3,
+   gives none, and the crate ends with no line.
+
 Open points that the author did not measure:
 
-- After step 2, `simulation` holds 16 entries. No step of this RFD removes its line.
+- After step 2, `simulation` holds 16 entries. Step 8 names the RFD that removes its line. No
+  candidate reader of the kernel is measured.
+- Two of the three functions `heap_bytes` have no reader, and the third has one test as its
+  reader. A later job decides if they stay.
+- `WorldFacts` of `engine_block` names the rails, the redstone wire and the comparator. It can
+  belong to the crate that owns those blocks. The move of `BlockFacts` makes that possible.
 - `property_order.rs` evaluates a type of `block_predicate`. It can belong to that crate.
 - `nbt_path.rs` and `level_based.rs` of `loot_condition` are serde forms of types of `nbt_path`
   and `enchantment`.
@@ -471,6 +651,11 @@ Open points that the author did not measure:
 - A reader of the loot chain exists and takes each part. Then it is not a witness.
 - RFD 30 changes its steps 10 and 11, or the item group of `predicate` leaves that crate.
 - A check of determination 17 refuses one of the six moves of `pathfind`. Then the count is 16.
+- A second behaviour of a vanilla block needs a kind of `WorldKinds`. Then its implementation
+  takes the bound `K: Kinds<Block = Id<Block>>`, and `WorldKinds` still does not move.
+- A second crate implements `BlockBehaviour` for the vanilla blocks. Then a type that joins the
+  behaviours needs an owner, and determination 1 is read again.
+- A production crate takes one part of the kernel without `step`. Then step 8 has its witness.
 
 ## Objections
 
@@ -495,3 +680,9 @@ The review pass of RFD 1 did not run. No objection is recorded.
 
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists. Two crates get a cut with a witness. Three crates get no cut, and the reason is stated.
+
+2026-12-09: second text, for step 2 only. Step 1 is done. The first design of step 2 did not
+build, and section "Why the first design of step 2 did not fit" gives the reason. The witness of
+`block_behaviour` is `block_support`, and the plugin takes the behaviour and the drops as two
+values. The author built the step at `68ce534dc`. `simulation` holds 16 entries after it. No cut
+of the kernel has a witness, so its line stays and step 8 names the next RFD.
