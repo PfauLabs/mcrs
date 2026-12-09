@@ -6,6 +6,8 @@
     )
 )]
 
+use core::fmt;
+
 use mcrs_minecraft_nbt_serde::ArrayKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -73,6 +75,15 @@ impl NodeHash {
             }
         }
         checksum.finish()
+    }
+
+    pub(crate) fn display<T: fmt::Display + ?Sized>(value: &T) -> Result<Self, fmt::Error> {
+        let mut units = Utf16Units(0);
+        fmt::write(&mut units, format_args!("{value}"))?;
+        let units = u32::try_from(units.0).unwrap_or(u32::MAX);
+        let mut checksum = Utf16Checksum(Checksum::tagged(0x0C).push(&units.to_le_bytes()));
+        fmt::write(&mut checksum, format_args!("{value}"))?;
+        Ok(checksum.0.finish())
     }
 
     #[must_use]
@@ -190,6 +201,26 @@ impl ArrayHash {
 
 #[derive(Clone, Copy)]
 struct Checksum(u32);
+
+struct Utf16Units(usize);
+
+impl fmt::Write for Utf16Units {
+    fn write_str(&mut self, part: &str) -> fmt::Result {
+        self.0 = self.0.saturating_add(part.encode_utf16().count());
+        Ok(())
+    }
+}
+
+struct Utf16Checksum(Checksum);
+
+impl fmt::Write for Utf16Checksum {
+    fn write_str(&mut self, part: &str) -> fmt::Result {
+        for unit in part.encode_utf16() {
+            self.0 = self.0.push(&unit.to_le_bytes());
+        }
+        Ok(())
+    }
+}
 
 impl Checksum {
     const REFLECTED_POLYNOMIAL: u32 = 0x82F6_3B78;

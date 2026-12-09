@@ -5,6 +5,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
+use serde::Serialize;
 
 use crate::HashError;
 use crate::HashScratch;
@@ -95,6 +96,10 @@ impl SavedSink for HashSink<'_> {
 
     fn compound(&mut self, compound: &NbtCompound) -> Option<NodeHash> {
         hash_of(compound, &mut self.scratch.entries).ok()
+    }
+
+    fn shaped<T: Serialize>(&mut self, value: &T) -> Option<NodeHash> {
+        hash_of(value, &mut self.scratch.entries).ok()
     }
 
     fn tag(&mut self, tag: &NbtTag) -> Option<NodeHash> {

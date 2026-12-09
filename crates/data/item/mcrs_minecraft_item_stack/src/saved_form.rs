@@ -61,6 +61,7 @@ use mcrs_minecraft_item_component::ToolRule;
 use mcrs_minecraft_item_component::TooltipDisplay;
 use mcrs_minecraft_item_component::Trim;
 use mcrs_minecraft_item_component::Unbreakable;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 
@@ -83,6 +84,7 @@ use crate::value_range::POSITIVE;
 use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 pub(crate) const DISPLAY_DEFAULT: &str = "default";
@@ -935,13 +937,24 @@ fn flat_patch_entry<'entry, S: SavedSink, L: NameLookup>(
             value: sink.fields([]),
         },
         PatchEntry::UndecodedWire(value) => {
-            return Err(match unsaved {
-                Fault::BadValue(component) => Fault::WireValueOnly {
-                    component,
-                    component_type: value.component(),
+            let component = value.component();
+            let refused = match unsaved {
+                Fault::BadValue(builtin) => Fault::WireValueOnly {
+                    component: builtin,
+                    component_type: component,
                 },
                 other => other,
-            });
+            };
+            let kind = DataComponentType::ALL
+                .get(usize::from(component.0))
+                .ok_or(refused)?;
+            let saved = SHAPES
+                .saved(component, value.bytes(), names)
+                .ok_or(refused)?;
+            KeyedEntry {
+                key: MapKey::Name(kind.location()),
+                value: sink.shaped(&saved).ok_or(refused)?,
+            }
         }
         PatchEntry::Custom(_) => return Err(unsaved),
     })
@@ -965,7 +978,12 @@ fn template_fields<S: SavedSink>(
 fn is_saved(entry: &PatchEntry, wire_only: WireOnly) -> bool {
     match entry {
         PatchEntry::Custom(_) => false,
-        PatchEntry::UndecodedWire(_) => wire_only == WireOnly::Refuse,
+        PatchEntry::UndecodedWire(value) => {
+            wire_only == WireOnly::Refuse
+                && DataComponentType::ALL
+                    .get(usize::from(value.component().0))
+                    .is_none_or(|kind| kind.is_persistent())
+        }
         PatchEntry::Value(_)
         | PatchEntry::Removal(_)
         | PatchEntry::Undecoded(_)

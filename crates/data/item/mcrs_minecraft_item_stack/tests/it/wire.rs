@@ -940,9 +940,15 @@ fn each_error_names_the_rule_that_the_input_breaks() {
     let wire_only = read_all(&unhex("01 01 01 00 3c 03 0b 0a00"), read_wire_with_length)
         .expect("entity data with a length prefix")
         .expect("a stone");
+    let mut entity = NbtCompound::new();
+    entity.put("id", NbtTag::String("minecraft:bee".into()));
+    let saved = write_saved(&wire_only, &IndexedNames).expect("entity data has a saved form");
+    let Some(NbtTag::Compound(components)) = saved.get("components") else {
+        panic!("the stack saves its components");
+    };
     assert_eq!(
-        write_saved(&wire_only, &IndexedNames),
-        Err(SavedError::WireValueOnly(ComponentType(60)))
+        components.get("minecraft:entity_data"),
+        Some(&NbtTag::Compound(entity))
     );
 }
 

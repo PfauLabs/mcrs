@@ -97,9 +97,11 @@ use mcrs_minecraft_item_component::TrimPatternId;
 use mcrs_minecraft_item_component::Unbreakable;
 use mcrs_minecraft_item_component::UndecodedValue;
 use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::from_tag;
+use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::{DEFAULT_NAMESPACE, ResourceLocation};
 use mcrs_minecraft_snbt::parse_compound;
 use mcrs_minecraft_sound::{SoundEventValue, SoundRange};
@@ -138,6 +140,7 @@ use crate::value_range::STACK_SIZE;
 use mcrs_minecraft_attribute_key::ModifierOperation;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_nbt::MAX_DEPTH;
 
 const ID: &str = "id";
@@ -337,7 +340,20 @@ fn write_entry<L: NameLookup>(
             patch.put(&key, NbtTag::Compound(NbtCompound::new()));
         }
         PatchEntry::UndecodedWire(value) => {
-            return Err(SavedError::WireValueOnly(value.component()));
+            let component = value.component();
+            let refused = SavedError::WireValueOnly(component);
+            let kind = DataComponentType::ALL
+                .get(usize::from(component.0))
+                .ok_or(refused)?;
+            if kind.is_persistent() {
+                let saved = SHAPES
+                    .saved(component, value.bytes(), names)
+                    .ok_or(refused)?;
+                patch.put(
+                    kind.as_static_str(),
+                    to_nbt_tag(&saved).map_err(|_| refused)?,
+                );
+            }
         }
         PatchEntry::Custom(_) => {}
     }

@@ -6,6 +6,10 @@ use std::io::Cursor;
 
 use criterion::Criterion;
 use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_shape::SHAPES;
 use mcrs_minecraft_item_stack::HashScratch;
 use mcrs_minecraft_item_stack::hash_stack;
 use mcrs_minecraft_item_stack::read_saved;
@@ -23,6 +27,8 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_test_alloc::CountingAllocator;
 use mcrs_test_alloc::allocations;
 
+const VALUE_LEVEL: u32 = 3;
+
 #[global_allocator]
 static GLOBAL: CountingAllocator = CountingAllocator;
 
@@ -30,6 +36,7 @@ struct Recorded {
     wire: Vec<u8>,
     saved: NbtCompound,
     stack: ItemTemplate,
+    shaped: ItemTemplate,
 }
 
 #[derive(Debug)]
@@ -65,9 +72,39 @@ fn recorded() -> Result<Vec<Recorded>, BenchError> {
         saved.put("id", NbtTag::String("minecraft:stone".into()));
         saved.put("components", NbtTag::Compound(patch));
         let stack = read_saved(&saved, &Names).map_err(|error| failed("saved read", error))?;
-        cases.push(Recorded { wire, saved, stack });
+        let shaped = shaped(&stack, ComponentType(u16::from(type_id)))?;
+        cases.push(Recorded {
+            wire,
+            saved,
+            stack,
+            shaped,
+        });
     }
     Ok(cases)
+}
+
+fn shaped(stack: &ItemTemplate, component: ComponentType) -> Result<ItemTemplate, BenchError> {
+    let mut frame = Vec::new();
+    write_wire(Some(stack), &Names, &mut frame).map_err(|error| failed("wire write", error))?;
+    let head = [
+        0x01,
+        0x01,
+        0x01,
+        0x00,
+        u8::try_from(component.0).unwrap_or(u8::MAX),
+    ];
+    let mut input = frame
+        .strip_prefix(head.as_slice())
+        .ok_or_else(|| failed("frame head", component.0))?;
+    let mut value = Vec::new();
+    SHAPES
+        .read_wire(component, &mut input, VALUE_LEVEL, &Names, &mut value)
+        .map_err(|error| failed("shape read", error))?;
+    let mut shaped = ItemTemplate::new(stack.kind, stack.count);
+    shaped.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        component, None, value,
+    )));
+    Ok(shaped)
 }
 
 fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
@@ -80,8 +117,20 @@ fn validate(cases: &[Recorded]) -> Result<(), BenchError> {
             .map_err(|error| failed("wire write", error))?;
         read_saved(&case.saved, &Names).map_err(|error| failed("saved read", error))?;
         write_saved(&case.stack, &Names).map_err(|error| failed("saved write", error))?;
-        hash_stack(Some(&case.stack), &Names, &mut scratch)
+        let typed = hash_stack(Some(&case.stack), &Names, &mut scratch)
             .map_err(|error| failed("hash", error))?;
+        let saved =
+            write_saved(&case.stack, &Names).map_err(|error| failed("saved write", error))?;
+        let walked = write_saved(&case.shaped, &Names)
+            .map_err(|error| failed("saved write by shape", error))?;
+        if walked != saved {
+            return Err(failed("saved write by shape", &case.saved));
+        }
+        let by_shape = hash_stack(Some(&case.shaped), &Names, &mut scratch)
+            .map_err(|error| failed("hash by shape", error))?;
+        if by_shape != typed {
+            return Err(failed("hash by shape", &case.saved));
+        }
     }
     Ok(())
 }
@@ -137,10 +186,22 @@ fn report(cases: &[Recorded]) {
                 sink(hash_stack(Some(&case.stack), &Names, &mut scratch));
             }),
         ),
+        (
+            "saved write by shape",
+            per_stack(cases, |case| {
+                sink(write_saved(&case.shaped, &Names));
+            }),
+        ),
+        (
+            "hash by shape",
+            per_stack(cases, |case| {
+                sink(hash_stack(Some(&case.shaped), &Names, &mut scratch));
+            }),
+        ),
     ];
     println!("allocations per stack over {} recorded stacks", cases.len());
     for (operation, allocated) in rows {
-        println!("{operation:>12}: {allocated:.2}");
+        println!("{operation:>20}: {allocated:.2}");
     }
 }
 
@@ -182,6 +243,21 @@ fn codecs(criterion: &mut Criterion, cases: &[Recorded]) {
         bench.iter(|| {
             for case in cases {
                 sink(hash_stack(Some(&case.stack), &Names, &mut scratch));
+            }
+        });
+    });
+    group.bench_function("saved_write_by_shape", |bench| {
+        bench.iter(|| {
+            for case in cases {
+                sink(write_saved(&case.shaped, &Names));
+            }
+        });
+    });
+    group.bench_function("hash_by_shape", |bench| {
+        let mut scratch = HashScratch::default();
+        bench.iter(|| {
+            for case in cases {
+                sink(hash_stack(Some(&case.shaped), &Names, &mut scratch));
             }
         });
     });

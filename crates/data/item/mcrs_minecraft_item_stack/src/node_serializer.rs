@@ -1,4 +1,5 @@
 use alloc::vec::Vec;
+use core::fmt;
 
 use mcrs_minecraft_nbt::NBT_ARRAY_TAG;
 use serde::Serialize;
@@ -91,6 +92,10 @@ impl<'scratch> ser::Serializer for NodeSerializer<'scratch> {
 
     fn serialize_str(self, value: &str) -> Result<Node, Unhashable> {
         Ok(Some(NodeHash::string(value)))
+    }
+
+    fn collect_str<T: fmt::Display + ?Sized>(self, value: &T) -> Result<Node, Unhashable> {
+        NodeHash::display(value).map(Some).map_err(|_| Unhashable)
     }
 
     fn serialize_bytes(self, _value: &[u8]) -> Result<Node, Unhashable> {

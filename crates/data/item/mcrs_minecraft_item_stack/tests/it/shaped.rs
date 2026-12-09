@@ -1,0 +1,281 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::Cursor;
+use std::path::Path;
+
+use mcrs_minecraft_item_component::BuiltinKey;
+use mcrs_minecraft_item_component::ItemTemplate;
+use mcrs_minecraft_item_component::PatchEntry;
+use mcrs_minecraft_item_component::UndecodedWireValue;
+use mcrs_minecraft_item_component_key::component_type::ComponentType;
+use mcrs_minecraft_item_component_key::data_component_type_keys::DataComponentType;
+use mcrs_minecraft_item_shape::NameLookup;
+use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::SHAPES;
+use mcrs_minecraft_item_stack::HashScratch;
+use mcrs_minecraft_item_stack::HashedComponent;
+use mcrs_minecraft_item_stack::hash_stack;
+use mcrs_minecraft_item_stack::read_saved_component;
+use mcrs_minecraft_item_stack::write_saved;
+use mcrs_minecraft_item_stack::write_wire;
+use mcrs_minecraft_item_stack_fixtures::GoldenSet;
+use mcrs_minecraft_item_stack_fixtures::ReportNames;
+use mcrs_minecraft_item_stack_fixtures::report_names;
+use mcrs_minecraft_nbt::nbt_read_helper::NbtReadHelper;
+use mcrs_minecraft_nbt::nbt_tag::NbtTag;
+use mcrs_minecraft_resource::ResourceLocation;
+use mcrs_minecraft_wire::Decode;
+use mcrs_minecraft_wire::VarInt;
+use serde::Deserialize;
+
+use crate::common::golden_cases;
+use crate::common::same;
+use crate::common::unhex;
+
+const VALUE_LEVEL: u32 = 3;
+const STONE: &str = "minecraft:stone";
+const NO_SAVED_FORM: [&str; 7] = [
+    "minecraft:additional_trade_cost",
+    "minecraft:creative_slot_lock",
+    "minecraft:debug_stick_state",
+    "minecraft:intangible_projectile",
+    "minecraft:lock",
+    "minecraft:map_post_processing",
+    "minecraft:recipes",
+];
+const SAVED_BY_TYPE: [&str; 2] = ["minecraft:container_loot", "minecraft:map_decorations"];
+
+#[derive(Deserialize)]
+struct SampleFile {
+    samples: BTreeMap<String, Vec<Sample>>,
+}
+
+#[derive(Deserialize)]
+struct Sample {
+    json: Option<String>,
+    nbt: Option<String>,
+    hash: Option<i32>,
+    wire: String,
+}
+
+#[derive(Deserialize)]
+struct DefinitionFile {
+    #[serde(rename = "minecraft:item")]
+    item: Definition,
+}
+
+#[derive(Deserialize)]
+struct Definition {
+    components: BTreeMap<String, NbtTag>,
+}
+
+fn workspace(path: &str) -> std::path::PathBuf {
+    Path::new(env!("MCRS_WORKSPACE_ROOT")).join(path)
+}
+
+fn names() -> &'static ReportNames {
+    report_names().expect("the report names load")
+}
+
+fn component(name: &str) -> ComponentType {
+    let location = ResourceLocation::read(name).expect("the type name is valid");
+    let kind = DataComponentType::ALL
+        .iter()
+        .find(|kind| kind.location() == location)
+        .unwrap_or_else(|| panic!("{name} is a component type"));
+    ComponentType(kind.id().number())
+}
+
+fn network_nbt(hex: &str) -> NbtTag {
+    NbtTag::deserialize(&mut NbtReadHelper::new(Cursor::new(unhex(hex))))
+        .expect("the sample holds network NBT")
+}
+
+fn stone() -> ItemTemplate {
+    let kind = names()
+        .id(
+            NameTable::Item,
+            ResourceLocation::read(STONE).expect("the name is valid"),
+        )
+        .expect("stone is an item");
+    crate::common::stack(kind, 1)
+}
+
+fn shaped_stack(component: ComponentType, value: Vec<u8>) -> ItemTemplate {
+    let mut stack = stone();
+    stack.put_entry(PatchEntry::UndecodedWire(UndecodedWireValue::new(
+        component, None, value,
+    )));
+    stack
+}
+
+fn saved_value(stack: &ItemTemplate, name: &str) -> NbtTag {
+    let saved = write_saved(stack, names()).expect("the stack has a saved form");
+    let Some(NbtTag::Compound(components)) = saved.get("components") else {
+        panic!("{name} has a saved component");
+    };
+    components
+        .get(name)
+        .unwrap_or_else(|| panic!("{name} is saved"))
+        .clone()
+}
+
+fn hash(stack: &ItemTemplate, scratch: &mut HashScratch) -> Vec<HashedComponent> {
+    hash_stack(Some(stack), names(), scratch)
+        .expect("the stack has a hash")
+        .expect("the stack is not empty")
+        .values
+}
+
+#[test]
+fn the_walk_writes_the_recorded_saved_form_and_hash_of_each_shaped_sample() {
+    let file: SampleFile = serde_json::from_str(
+        &fs::read_to_string(workspace("docs/spec/fixtures/item-component-samples.json"))
+            .expect("the fixture exists"),
+    )
+    .expect("the fixture has its schema");
+    let mut scratch = HashScratch::default();
+    let mut shaped = 0;
+    let mut refused = Vec::new();
+    for (name, samples) in &file.samples {
+        let location = ResourceLocation::read(name).expect("the type name is valid");
+        if BuiltinKey::from_location(location).is_some() {
+            continue;
+        }
+        let component = component(name);
+        for sample in samples {
+            let wire = unhex(&sample.wire);
+            let mut value = Vec::new();
+            SHAPES
+                .read_wire(
+                    component,
+                    &mut wire.as_slice(),
+                    VALUE_LEVEL,
+                    names(),
+                    &mut value,
+                )
+                .unwrap_or_else(|error| panic!("{name} {}: {error:?}", sample.wire));
+            let Some(saved) = SHAPES.saved(component, &value, names()) else {
+                refused.push(name.as_str());
+                continue;
+            };
+            let json = serde_json::to_string(&saved).expect("the walk writes JSON");
+            let json: NbtTag = serde_json::from_str(&json).expect("the walk JSON parses");
+            let expected: NbtTag =
+                serde_json::from_str(sample.json.as_deref().expect("a saved sample has JSON"))
+                    .expect("the sample JSON parses");
+            assert!(same(&json, &expected), "{name} {}: {json:?}", sample.wire);
+            let stack = shaped_stack(component, value);
+            let nbt = saved_value(&stack, name);
+            let recorded = network_nbt(sample.nbt.as_deref().expect("a saved sample has NBT"));
+            assert!(same(&nbt, &recorded), "{name} {}: {nbt:?}", sample.wire);
+            if let Some(expected) = sample.hash {
+                assert_eq!(
+                    hash(&stack, &mut scratch),
+                    [HashedComponent {
+                        component,
+                        hash: expected,
+                    }],
+                    "{name} {}",
+                    sample.wire
+                );
+            }
+            shaped += 1;
+        }
+    }
+    refused.sort_unstable();
+    refused.dedup();
+    assert_eq!(refused, NO_SAVED_FORM);
+    assert!(shaped >= 74, "each of the 74 types has a sample: {shaped}");
+}
+
+fn saved_sources() -> Vec<(String, String, NbtTag)> {
+    let mut sources: Vec<(String, String, NbtTag)> = golden_cases(GoldenSet::All)
+        .into_iter()
+        .map(|golden| {
+            (
+                golden.case.to_owned(),
+                format!("minecraft:{}", golden.kind),
+                network_nbt(&golden.nbt),
+            )
+        })
+        .collect();
+    let mut files: Vec<_> = fs::read_dir(workspace("assets/mcrs/item_definition"))
+        .expect("the definitions exist")
+        .map(|entry| entry.expect("the directory reads").path())
+        .collect();
+    files.sort();
+    for path in files {
+        let file: DefinitionFile =
+            serde_json::from_str(&fs::read_to_string(&path).expect("the definition reads"))
+                .expect("the definition has its schema");
+        let item = path.display().to_string();
+        sources.extend(
+            file.item
+                .components
+                .into_iter()
+                .map(|(name, value)| (item.clone(), name, value)),
+        );
+    }
+    sources
+}
+
+fn value_bytes(stack: &ItemTemplate, component: ComponentType) -> Vec<u8> {
+    let mut frame = Vec::new();
+    write_wire(Some(stack), names(), &mut frame).expect("the typed stack has a wire form");
+    let mut input = frame.as_slice();
+    let head: Vec<i32> = (0..5)
+        .map(|_| {
+            VarInt::decode(&mut input)
+                .expect("the frame has its head")
+                .0
+        })
+        .collect();
+    assert_eq!(head[2..], [1, 0, i32::from(component.0)]);
+    let mut value = Vec::new();
+    SHAPES
+        .read_wire(component, &mut input, VALUE_LEVEL, names(), &mut value)
+        .expect("the shape reads the typed wire value");
+    assert!(input.is_empty());
+    value
+}
+
+#[test]
+fn the_walk_and_the_typed_writer_give_the_same_saved_form_and_hash() {
+    let mut scratch = HashScratch::default();
+    let mut compared = 0;
+    for (source, name, tag) in saved_sources() {
+        let location = ResourceLocation::read(&name).expect("the type name is valid");
+        let Some(builtin) = read_saved_component(location, &tag, names())
+            .unwrap_or_else(|error| panic!("{source} {name}: {error:?}"))
+        else {
+            continue;
+        };
+        let component = component(&name);
+        let mut typed = stone();
+        typed.put_entry(PatchEntry::Value(builtin));
+        let bytes = value_bytes(&typed, component);
+        if SHAPES.saved(component, &bytes, names()).is_none() {
+            assert!(
+                SAVED_BY_TYPE.contains(&name.as_str()),
+                "only a type with a saved NBT root has no walk: {name}"
+            );
+            continue;
+        }
+        let walked = shaped_stack(component, bytes);
+        let label = format!("{source} {name}");
+        let typed_nbt = saved_value(&typed, &name);
+        let walked_nbt = saved_value(&walked, &name);
+        assert!(
+            same(&typed_nbt, &walked_nbt),
+            "{label}\n{typed_nbt:?}\n{walked_nbt:?}"
+        );
+        assert_eq!(
+            hash(&typed, &mut scratch),
+            hash(&walked, &mut scratch),
+            "{label}"
+        );
+        compared += 1;
+    }
+    assert!(compared > 0, "the sources hold typed values");
+}

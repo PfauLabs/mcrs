@@ -4,6 +4,7 @@ extern crate alloc;
 
 mod name_lookup;
 mod name_table;
+mod saved;
 mod shape;
 mod shape_error;
 mod shape_table;
@@ -15,6 +16,7 @@ mod wire_writer;
 pub use name_lookup::NameLookup;
 pub use name_lookup::NoNames;
 pub use name_table::NameTable;
+pub use saved::Saved;
 pub use shape::*;
 pub use shape_error::ShapeError;
 pub use shape_table::ShapeTable;

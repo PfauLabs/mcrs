@@ -10,6 +10,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_nbt_serde::to_nbt_tag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
+use serde::Serialize;
 
 use crate::fault::Fault;
 use crate::saved_key::REMOVAL_MARKER;
@@ -54,6 +55,10 @@ impl SavedSink for TagSink {
 
     fn compound(&mut self, compound: &NbtCompound) -> Option<NbtTag> {
         Some(NbtTag::Compound(compound.clone()))
+    }
+
+    fn shaped<T: Serialize>(&mut self, value: &T) -> Option<NbtTag> {
+        to_nbt_tag(value).ok()
     }
 
     fn tag(&mut self, tag: &NbtTag) -> Option<NbtTag> {

@@ -19,11 +19,13 @@ use crate::HashedComponent;
 use crate::WireError;
 use crate::component_hash::component_hash;
 use crate::is_air::is_air;
+use crate::node_serializer::hash_of;
 use crate::var_int::read_var_int;
 use crate::wire::present;
 use crate::wire_frame::codec_error;
 use mcrs_minecraft_item_shape::NameLookup;
 use mcrs_minecraft_item_shape::NameTable;
+use mcrs_minecraft_item_shape::SHAPES;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct HashedStack {
@@ -142,7 +144,17 @@ fn hashed_entry<L: NameLookup>(
             value.name.as_location(),
             names,
         )?)),
-        PatchEntry::UndecodedWire(value) => Err(HashError::UndecodedComponent(value.component())),
+        PatchEntry::UndecodedWire(value) => {
+            let component = value.component();
+            let hash = SHAPES
+                .saved(component, value.bytes(), names)
+                .and_then(|saved| hash_of(&saved, &mut scratch.entries).ok())
+                .ok_or(HashError::UndecodedComponent(component))?;
+            Ok(HashedEntry::Value(HashedComponent {
+                component,
+                hash: hash.as_i32(),
+            }))
+        }
         PatchEntry::Custom(_) => Ok(HashedEntry::Skipped),
     }
 }

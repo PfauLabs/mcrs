@@ -3,6 +3,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
+use serde::Serialize;
 
 use crate::fault::Fault;
 
@@ -77,6 +78,10 @@ pub(crate) trait SavedSink {
     fn compound(&mut self, compound: &NbtCompound) -> Option<Self::Node>;
 
     fn tag(&mut self, tag: &NbtTag) -> Option<Self::Node>;
+
+    fn shaped<T: Serialize>(&mut self, _value: &T) -> Option<Self::Node> {
+        None
+    }
 
     fn entity_data(
         &mut self,
