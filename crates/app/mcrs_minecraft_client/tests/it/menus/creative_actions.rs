@@ -1,9 +1,9 @@
 use bevy::prelude::*;
-use mcrs_minecraft_client::test_support::ServerAnswers;
-use mcrs_minecraft_client::test_support::player_slot;
-use mcrs_minecraft_client::test_support::received_creative_slots;
-use mcrs_minecraft_client::test_support::record_creative_slots;
-use mcrs_minecraft_client::test_support::round_trip;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::player_slot;
+use mcrs_minecraft_client_local_server::test_support::received_creative_slots;
+use mcrs_minecraft_client_local_server::test_support::record_creative_slots;
+use mcrs_minecraft_client_local_server::test_support::round_trip;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;

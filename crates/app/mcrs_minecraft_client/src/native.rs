@@ -306,7 +306,7 @@ pub fn run() -> AppExit {
         let extend_server = knobs.join_menu_server().unwrap_or(|_| {});
         #[cfg(not(feature = "dev"))]
         let extend_server: fn(&mut App) = |_| {};
-        let server = mcrs_minecraft_client::local_server::LocalServerPlugin {
+        let server = mcrs_minecraft_client_local_server::LocalServerPlugin {
             asset_path: assets.clone(),
             data_pack: data_pack.clone(),
             ops_file: game_directory.as_ref().map(GameDirectory::ops_file),
@@ -317,7 +317,7 @@ pub fn run() -> AppExit {
             extend_server,
         };
         if let Some(game_directory) = &game_directory {
-            app.add_plugins(mcrs_minecraft_client::world_list::WorldListPlugin {
+            app.add_plugins(mcrs_minecraft_client_local_server::WorldListPlugin {
                 saves: game_directory.saves(),
                 server: server.clone(),
             });

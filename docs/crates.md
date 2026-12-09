@@ -524,6 +524,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_gui`: The GUI of a Minecraft client: hotbar, inventory and chat screens, game mode switcher and slot item models
 - `mcrs_minecraft_client_headless`: The core plugins of a Minecraft client without a window or a renderer, and the headless client that runs them
 - `mcrs_minecraft_client_light`: The coloured light of a Minecraft client: the light colour tables and the light volume fed from the loaded columns
+- `mcrs_minecraft_client_local_server`: The local server of a Minecraft client: the integrated server thread for a singleplayer world and the world list on disk
 - `mcrs_minecraft_client_scene_capture`: The scene capture of a Minecraft client: scene frames on request from a file, and the entities of a scene record
 - `mcrs_minecraft_client_sky`: The sky of a Minecraft client: the sky environment of the dimension, its frame values, the celestial and cloud textures and the frozen clocks
 - `mcrs_minecraft_client_terrain`: The terrain stream of a Minecraft client: the block catalog, the section loader and its arena, the mesh queue, the biome tints, the cave culling and the title panorama

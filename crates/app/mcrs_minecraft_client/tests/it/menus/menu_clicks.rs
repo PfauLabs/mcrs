@@ -1,4 +1,4 @@
-use mcrs_minecraft_client::test_support::ServerAnswers;
+use mcrs_minecraft_client_local_server::test_support::ServerAnswers;
 use mcrs_minecraft_container_click::Click;
 use mcrs_minecraft_container_click::ClickKind;
 use mcrs_minecraft_container_click::Clicked;

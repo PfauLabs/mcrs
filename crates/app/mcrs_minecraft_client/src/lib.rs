@@ -46,21 +46,15 @@ mod dev_tracy_preview;
 pub mod game_directory;
 pub mod hand_keys_plugin;
 pub mod input;
-#[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
-pub mod local_server;
 pub mod options;
 #[cfg(not(target_family = "wasm"))]
 mod options_file;
 mod show_world;
-#[cfg(all(feature = "test-support", not(target_family = "wasm")))]
-pub mod test_support;
 pub mod vanilla;
 #[cfg(target_family = "wasm")]
 pub mod web;
 #[cfg(not(target_family = "wasm"))]
 pub mod window_options;
-#[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
-pub mod world_list;
 
 pub use client_terrain_plugin::ClientTerrainPlugin;
 pub use show_world::show_world;

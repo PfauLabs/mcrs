@@ -3,8 +3,8 @@ use std::time::{Duration, Instant};
 
 use bevy::ecs::message::Messages;
 use bevy::prelude::*;
-use mcrs_minecraft_client::local_server::LocalServerPlugin;
-use mcrs_minecraft_client::world_list::WorldListPlugin;
+use mcrs_minecraft_client_local_server::LocalServerPlugin;
+use mcrs_minecraft_client_local_server::WorldListPlugin;
 use mcrs_minecraft_client_world::local_server::{LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_world::world_list::{
     CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreError,

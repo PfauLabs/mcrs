@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use bevy::ecs::message::Messages;
 use bevy::ecs::resource::IsResource;
 use bevy::prelude::*;
-use mcrs_minecraft_client::test_support::{joined, open, update_until};
+use mcrs_minecraft_client_local_server::test_support::{joined, open, update_until};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::local_server::{
     LocalServer, LocalServerError, LocalServerStopped,
