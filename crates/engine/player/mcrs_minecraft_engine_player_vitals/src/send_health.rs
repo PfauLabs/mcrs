@@ -5,10 +5,10 @@ use bevy_ecs::message::MessageWriter;
 use bevy_ecs::query::{Changed, Or, With};
 use bevy_ecs::system::{Commands, Populated};
 use mcrs_minecraft_damage::Vitals;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::PlayerFileState;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload};
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetHealth;
 
@@ -62,7 +62,7 @@ pub(crate) fn send_health(
                 commands.entity(player).insert(current);
             }
         }
-        writer.write(mcrs_minecraft_engine_shared::to(
+        writer.write(mcrs_minecraft_engine_bus::to(
             session,
             PacketPayload::SetHealth(ClientboundSetHealth {
                 health: vitals.health,

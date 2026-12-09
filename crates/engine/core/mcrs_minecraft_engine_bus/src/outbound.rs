@@ -1,11 +1,10 @@
-use crate::persisted_registry::PersistedSnapshot;
+use alloc::string::String;
+use alloc::vec::Vec;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::{Message, MessageWriter};
 use bytes::{BufMut, Bytes, BytesMut};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_game_mode::GameMode;
-use mcrs_minecraft_network::Instant;
-use mcrs_minecraft_network::event::Trigger;
 use mcrs_minecraft_protocol::uuid::Uuid;
 use mcrs_minecraft_protocol::{Encode, Packet, PacketKind};
 use mcrs_minecraft_protocol_game::clientbound::{
@@ -21,11 +20,9 @@ use mcrs_minecraft_protocol_game::clientbound::{
     ClientboundSetHealth, ClientboundSetHeldSlot, ClientboundSetTime, ClientboundSystemChatPacket,
     ClientboundTabList, ClientboundTickingState, ClientboundTickingStep,
 };
-use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_text::Text;
 use mcrs_voxel::ColumnPos;
 use smallvec::SmallVec;
-use std::sync::Arc;
 
 #[derive(Message, Clone, Debug)]
 pub struct OutboundPlayerPacket {
@@ -33,38 +30,6 @@ pub struct OutboundPlayerPacket {
     pub data: PacketPayload,
     pub session: PlayerSession,
     pub epoch: u32,
-}
-
-#[derive(Message, Clone, Debug)]
-pub struct InboundPlayerPacket {
-    pub session: PlayerSession,
-    pub id: i32,
-    pub data: Bytes,
-    pub trigger: Option<Trigger>,
-    pub acknowledged_tick: u64,
-    pub arrival: Instant,
-}
-
-#[derive(Message, Clone, Debug)]
-pub struct InboundPlayerSpawn {
-    pub session: PlayerSession,
-    pub snapshot: PersistedSnapshot,
-    pub dimensions: Arc<[ResourceKeyBuf<mcrs_minecraft_dimension_key::registry_keys::Dimension>]>,
-}
-
-#[derive(Message, Clone, Debug)]
-pub struct OutboundPlayerAttached {
-    pub session: PlayerSession,
-}
-
-#[derive(Message, Clone, Debug)]
-pub struct InboundPlayerDespawn {
-    pub session: PlayerSession,
-}
-
-#[derive(Message, Clone, Debug)]
-pub struct OutboundPlayerReleased {
-    pub session: PlayerSession,
 }
 
 #[derive(Clone, Debug)]

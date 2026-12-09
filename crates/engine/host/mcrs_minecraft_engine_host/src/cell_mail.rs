@@ -20,12 +20,13 @@ use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_voxel::ColumnPos;
 
 use mcrs_minecraft_engine_block::{BlockMail, BlockOutbox, BlockSimulation};
+use mcrs_minecraft_engine_bus::PlayerView;
 use mcrs_minecraft_engine_columns::{
     ColdStageLandSet, ColumnProduction, ColumnStoreLink, ColumnStoreMail, ForeignViews,
     StoredColumnLandSet, TicketMail, TicketUpdate,
 };
 use mcrs_minecraft_engine_player::Crossing;
-use mcrs_minecraft_engine_shared::{DimInboxDrain, PlayerView};
+use mcrs_minecraft_engine_shared::DimInboxDrain;
 
 #[derive(Debug, Default)]
 pub struct CellMail {

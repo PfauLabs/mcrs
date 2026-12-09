@@ -22,7 +22,7 @@ use crate::session::{HostAnchorRef, SessionConnection};
 use crate::tick_wake::TickWake;
 #[cfg(feature = "world-access")]
 use crate::tile_delta_log::{LoggedDeltas, TileDeltaLog};
-use mcrs_minecraft_engine_shared::{PacketPayload, to};
+use mcrs_minecraft_engine_bus::{PacketPayload, to};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Answers {

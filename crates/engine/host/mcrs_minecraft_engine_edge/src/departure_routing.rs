@@ -4,13 +4,13 @@ use crate::muxer_link::{self, Answers};
 use crate::packet_delivery;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_engine_host::{Destination, RoutedDeparture, ToDim};
 use mcrs_minecraft_engine_player::abilities;
 use mcrs_minecraft_engine_player::enter_level_packets;
 use mcrs_minecraft_engine_player::{Departure, PlayerTransfer};
 use mcrs_minecraft_engine_player::{KeptPlayerData, respawn_packet};
 use mcrs_minecraft_engine_session::{Place, PlayerSession, SessionAnchors, SessionPlacement};
-use mcrs_minecraft_engine_shared::PacketPayload;
 use mcrs_minecraft_engine_tick::TickPace;
 
 fn placed_anchor(host: &World, session: PlayerSession, source: Entity) -> Option<Entity> {
@@ -67,7 +67,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
     let teleport_id = carried.send_teleport(departure.arrival.transform);
     packet_delivery::deliver(
         host,
-        mcrs_minecraft_engine_shared::to(
+        mcrs_minecraft_engine_bus::to(
             session,
             respawn_packet(
                 destination.dimension_type,
@@ -88,7 +88,7 @@ fn announce(host: &mut World, anchor: Entity, destination: Destination, departur
     if let Some(look_at) = departure.arrival.look_at.clone() {
         packet_delivery::deliver(
             host,
-            mcrs_minecraft_engine_shared::to(session, PacketPayload::PlayerLookAt(look_at)),
+            mcrs_minecraft_engine_bus::to(session, PacketPayload::PlayerLookAt(look_at)),
         );
     }
 }

@@ -4,10 +4,10 @@ use bevy_app::Plugin;
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::any_with_component;
 use bevy_ecs::schedule::common_conditions::on_message;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_inventory_click::MenuClickPlugin;
 use mcrs_minecraft_engine_inventory_menu::MenuPlugin;
 use mcrs_minecraft_engine_item::InventorySet;
-use mcrs_minecraft_engine_shared::OutboundPlayerPacket;
 use mcrs_minecraft_engine_tick::{BirthClock, TickSet};
 use mcrs_minecraft_player_holders::PlayerInventoryAction;
 

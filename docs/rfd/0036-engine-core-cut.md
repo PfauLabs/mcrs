@@ -453,6 +453,8 @@ time, as `AGENTS.md` says.
 
 1. **`PacketKind` in `protocol`.** The type has five variants for the telemetry of the bridge.
    Is `protocol` its owner? Without this move the hub cut pays less (see "Options not chosen").
+   Determination: yes. The delegate of the maintainer settled this question. `protocol` owns
+   `PacketKind`.
 2. **A witness that saves a sibling crate only.** Seven boundaries remove no external
    dependency: `engine_access`, `engine_dimensions`, `engine_cells` against `engine_host`,
    `replication_codec`, `engine_login`, and the two boundaries of `command_engine`. Each passes RFD 14. Does the
@@ -503,3 +505,9 @@ The review pass of RFD 1 did not run. No objection is recorded.
 
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists.
+
+2026-12-09: the delegate of the maintainer settled open question 1. `protocol` owns
+`PacketKind`. Step 2 moved the type, and step 3 cut the hub.
+`vanilla_access` now holds the plugins and the commands of the ban list and the whitelist. It
+uses the list types and does not own them. `engine_host` also names the list types, and it
+cannot depend on a vanilla crate. Thus `engine_access` keeps the three files of the proposal.

@@ -1,7 +1,8 @@
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::{Commands, Entity, On, Query, Res, ResMut};
+use mcrs_minecraft_engine_access::{EditWhitelist, EnforceWhitelist, Whitelist};
 use mcrs_minecraft_engine_server::{LoginState, client_protocol, disconnect};
-use mcrs_minecraft_engine_shared::{EditWhitelist, EnforceWhitelist, GameProfile, Whitelist};
+use mcrs_minecraft_engine_shared::GameProfile;
 use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 
 use crate::check_access_lists::not_whitelisted_reason;

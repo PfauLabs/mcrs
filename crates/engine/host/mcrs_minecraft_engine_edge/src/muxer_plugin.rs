@@ -17,9 +17,8 @@ use crate::forward_latency;
 use crate::game_packets;
 use crate::muxer_link;
 use crate::online_count;
-use mcrs_minecraft_engine_shared::{
-    InboundPlayerPacket, OutboundPlayerAttached, OutboundPlayerPacket,
-};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerAttached};
 
 pub struct MuxerPlugin;
 

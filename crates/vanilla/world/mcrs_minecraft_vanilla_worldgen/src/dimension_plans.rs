@@ -6,7 +6,7 @@ use bevy_ecs::prelude::{Commands, Local, MessageWriter, Res, Resource};
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_engine_columns::BlockHeightmapPredicates;
 use mcrs_minecraft_engine_dimension::{DimensionList, WorldSeed};
-use mcrs_minecraft_engine_shared::DimensionGenerators;
+use mcrs_minecraft_engine_dimensions::DimensionGenerators;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_worldgen_density_router::RouterBuild;

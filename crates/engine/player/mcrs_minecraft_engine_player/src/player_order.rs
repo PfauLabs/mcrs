@@ -15,7 +15,7 @@ use mcrs_minecraft_resource::ResourceKeyBuf;
 use crate::dimension_change::{Arrival, DimensionChangeError};
 use crate::swing::{PlayerSwing, SwingPlayer};
 use crate::teleport::TeleportState;
-use mcrs_minecraft_engine_shared::{GameTime, PacketPayload};
+use mcrs_minecraft_engine_bus::{GameTime, PacketPayload};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlayerOrder {
@@ -144,12 +144,12 @@ pub fn teleport(
         .map(|mut state| state.sent(arrival.transform, now))
         .ok_or(DimensionChangeError::NoArrivalState)?;
     let position = arrival.position_packet(teleport_id);
-    world.write_message(mcrs_minecraft_engine_shared::to(
+    world.write_message(mcrs_minecraft_engine_bus::to(
         session,
         PacketPayload::PlayerPosition(position),
     ));
     if let Some(look_at) = arrival.look_at {
-        world.write_message(mcrs_minecraft_engine_shared::to(
+        world.write_message(mcrs_minecraft_engine_bus::to(
             session,
             PacketPayload::PlayerLookAt(look_at),
         ));

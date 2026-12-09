@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_game::clientbound::{ClientboundTickingState, Clientb
 
 use mcrs_minecraft_engine_dimension::GameRules;
 
-use crate::bus::PacketPayload;
+use mcrs_minecraft_engine_bus::PacketPayload;
 
 #[derive(Event, Clone, Copy, Debug, PartialEq)]
 pub enum ServerEdit {

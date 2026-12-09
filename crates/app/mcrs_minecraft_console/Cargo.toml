@@ -14,7 +14,8 @@ workspace = true
 [dependencies]
 mcrs_minecraft_engine_edge.workspace = true
 mcrs_minecraft_engine_host.workspace = true
-mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_text.workspace = true
 mcrs_minecraft_text_flatten.workspace = true

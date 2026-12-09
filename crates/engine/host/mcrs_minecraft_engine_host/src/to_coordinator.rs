@@ -10,7 +10,8 @@ use mcrs_minecraft_protocol_game::serverbound::{
 };
 
 use crate::channel_types::ToDim;
-use mcrs_minecraft_engine_shared::{ColumnRequest, InboundPlayerPacket, PersistedSnapshot};
+use mcrs_minecraft_engine_bus::ColumnRequest;
+use mcrs_minecraft_engine_shared::{InboundPlayerPacket, PersistedSnapshot};
 
 #[derive(Message)]
 pub struct RoutedInput {

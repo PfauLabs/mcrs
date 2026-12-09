@@ -1,7 +1,7 @@
 use mcrs_command::Limits;
 use mcrs_minecraft_command_tree::CommandNodeKind;
+use mcrs_minecraft_engine_bus::{GameTime, PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{GameTime, PacketPayload, PacketTarget};
 use mcrs_minecraft_protocol::{Bounded, VarInt};
 use mcrs_minecraft_protocol_game::serverbound::ServerboundChatCommand;
 use mcrs_minecraft_protocol_game::text::Text;
@@ -495,7 +495,7 @@ fn the_time_tree_and_its_server_suggestions_follow_the_clock() {
 }
 
 fn seen_by(
-    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
+    packets: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
     session: PlayerSession,
 ) -> Vec<PacketPayload> {
     packets

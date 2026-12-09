@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_engine_dimension::DimensionList;

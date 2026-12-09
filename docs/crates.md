@@ -339,13 +339,16 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_engine_muxer`: Fans the changes of a world out to its viewers: tiles and tile streams for entities, version streams for chunks, and bytes encoded once and shared
 - `mcrs_engine_store`: The data layer: versioned chunks by key in an in-memory cache over a disk store that the game supplies, reached as a stage on a link
 - `mcrs_engine_tile_delta`: The changes that enter the muxer and the codec that encodes them: tile deltas, entity events, tiers, tile blobs and the bytes of a viewer
+- `mcrs_minecraft_engine_access`: The ban list and the whitelist of the server, their files and the messages that edit and enforce them
 - `mcrs_minecraft_engine_block`: The block simulation of a dimension world: block updates, scheduled and random ticks, block break, digs and the mail of the block kernels
 - `mcrs_minecraft_engine_block_update`: The block set request, the voxel update and the block drops
 - `mcrs_minecraft_engine_brain`: The AI stage of the mobs of a dimension world: the snapshot of the mob entities, the stage run per tile beside the entity pass, the decisions applied through the mob controls
+- `mcrs_minecraft_engine_bus`: The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time
 - `mcrs_minecraft_engine_column_lifecycle`: The loading, the tickets, the simulation area, the light gate and the trace of a column
 - `mcrs_minecraft_engine_columns`: The column store of a dimension world: cold and stored columns, column streams, the light codec, hot tickets, the column tick exchange and heightmap upkeep
 - `mcrs_minecraft_engine_damage`: The hit pipeline of a dimension world in Bevy: the queue of hit requests, the sorted apply step, the counters of the health state and the damage type rules from the registry
 - `mcrs_minecraft_engine_dimension`: The facts of one dimension that a system reads: the dimension components, the list of dimensions, the world seed and save, the game rules, the entity ids and births, and the labels and queues of the dimension sub-app
+- `mcrs_minecraft_engine_dimensions`: The running dimensions in their vanilla order and the chunk generator of each dimension
 - `mcrs_minecraft_engine_edge`: The network edge of the host: the bridge between the connections and the dimension worlds, sessions, dimension inputs and outputs, entity replication and column views
 - `mcrs_minecraft_engine_entity`: The components that the server and the client both hold for an entity: transform, rotation, velocity, the player marker and the dimension change request
 - `mcrs_minecraft_engine_entity_motion`: The motion of the moving entities that are not living, such as items and falling blocks, as Bevy components: one parallel pass with the physics kernel
@@ -364,7 +367,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_engine_section`: The storage of sections and columns, and the world views
 - `mcrs_minecraft_engine_server`: The server plugins of the engine without vanilla behaviour: the core, the dimension worlds, the listener with login, configuration, keep-alive and status, and the server loop
 - `mcrs_minecraft_engine_session`: The session of a player, its chunk view and the area of interest
-- `mcrs_minecraft_engine_shared`: The vocabulary of the engine crates: the packet bus messages, the player values that the host and the dimensions share, the ban, op and whitelist files, the persisted component registry, game time and the running dimensions
+- `mcrs_minecraft_engine_shared`: The vocabulary that the host and the dimensions share: the inbound player messages, the player values, the op list, the persisted component registry, the background writer and the server edits
 - `mcrs_minecraft_engine_tick`: The tick sets, the tick pace, the game pause and the birth clock
 - `mcrs_minecraft_engine_world`: The dimension plugin, bundle and builders, and the server loop
 

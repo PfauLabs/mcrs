@@ -5,7 +5,7 @@ use mcrs_minecraft_network::{ConnectionState, ServerSideConnection};
 use mcrs_minecraft_text::Text;
 
 use crate::session::SessionConnection;
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, PacketTarget};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, PacketTarget};
 
 pub fn deliver(world: &mut World, mut packet: OutboundPlayerPacket) {
     Stamp::of(world, &packet.target).apply(&mut packet);

@@ -20,7 +20,7 @@ mcrs_minecraft_block_entity.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_engine_host.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
-mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_region_disk.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load = { workspace = true, features = ["bevy"] }

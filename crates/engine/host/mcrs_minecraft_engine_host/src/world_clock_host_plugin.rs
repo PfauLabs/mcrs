@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol::{VarInt, VarLong};
 use mcrs_minecraft_protocol_game::clientbound::{ClientboundSetTime, ClockUpdate};
 use mcrs_minecraft_resource_id::Id;
 
-use mcrs_minecraft_engine_shared::{
+use mcrs_minecraft_engine_bus::{
     EditClock, GameTime, OutboundPlayerPacket, PacketPayload, PacketTarget, to_target,
 };
 

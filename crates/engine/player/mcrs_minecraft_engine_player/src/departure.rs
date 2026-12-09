@@ -14,8 +14,9 @@ use crate::dimension_change::{Arrival, DimensionChangeError};
 use crate::persistence::{self, PersistedSnapshotExt, UnreadablePlayerDat};
 use crate::swing::PlayerSwing;
 use crate::teleport::TeleportState;
+use mcrs_minecraft_engine_bus::GameTime;
 use mcrs_minecraft_engine_shared::{
-    CaptureCause, GameTime, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
+    CaptureCause, PersistedRegistry, PersistedSnapshot, PlayerFlying, PlayerOpLevel,
 };
 
 #[derive(Clone, Debug)]

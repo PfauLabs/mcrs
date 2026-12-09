@@ -8,7 +8,7 @@ use bevy_ecs::system::InRef;
 use mcrs_command::ParseScratch;
 use mcrs_command_syntax::{Suggestion, SuggestionList};
 use mcrs_minecraft_command::CommandLevel;
-use mcrs_minecraft_engine_shared::PacketPayload;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_protocol_game::CommandSuggestion;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundCommandSuggestions;
@@ -74,7 +74,7 @@ pub(crate) fn answer_suggestion<S: CommandSet>(
             })
             .collect(),
     };
-    outbox.packets.push(mcrs_minecraft_engine_shared::to(
+    outbox.packets.push(mcrs_minecraft_engine_bus::to(
         *player,
         PacketPayload::CommandSuggestions(packet),
     ));

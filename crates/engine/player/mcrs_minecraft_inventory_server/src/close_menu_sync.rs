@@ -1,11 +1,11 @@
 use bevy_ecs::message::MessageWriter;
 use bevy_ecs::observer::On;
 use bevy_ecs::system::Query;
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_engine_inventory_menu::MenuClosed;
 use mcrs_minecraft_engine_inventory_menu::MenuParts;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_session::Owner;
-use mcrs_minecraft_engine_shared::{OutboundPlayerPacket, PacketPayload, to};
 use mcrs_minecraft_inventory_client_view::SlotView;
 use mcrs_minecraft_inventory_client_view::ViewSlot;
 use mcrs_minecraft_inventory_menu::MenuLayout;

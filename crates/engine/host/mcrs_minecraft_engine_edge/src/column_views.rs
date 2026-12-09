@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use smallvec::SmallVec;
 
 use crate::batch_pacing::BatchPacing;
-use mcrs_minecraft_engine_shared::{
+use mcrs_minecraft_engine_bus::{
     BlockActionAck, ColumnChange, ColumnRequest, ColumnVersion, OutboundPlayerPacket,
     PacketPayload, PacketTarget, PlayerView, ViewerPosition, to,
 };

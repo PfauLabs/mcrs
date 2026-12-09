@@ -14,7 +14,8 @@ use std::path::PathBuf;
 use tracing::error;
 
 use crate::autosave::{AutosavePlugin, advance_autosave_cadence, autosave_due};
-use mcrs_minecraft_engine_shared::{BackgroundWriter, GameTime, SavedSpawn, Weather, WriteJob};
+use mcrs_minecraft_engine_bus::GameTime;
+use mcrs_minecraft_engine_shared::{BackgroundWriter, SavedSpawn, Weather, WriteJob};
 
 pub struct WorldStatePlugin;
 

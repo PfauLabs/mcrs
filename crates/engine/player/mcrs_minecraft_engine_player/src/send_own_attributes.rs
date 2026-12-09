@@ -13,9 +13,8 @@ use mcrs_minecraft_protocol_game::clientbound::ClientboundUpdateAttributes;
 use mcrs_minecraft_replication::{AttributeState, PlayerData};
 
 use crate::network_id::player_network_id;
-use mcrs_minecraft_engine_shared::{
-    OpLevelAnnounced, OutboundPlayerPacket, Replicated, TileEvents, send_own_entity_state,
-};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
+use mcrs_minecraft_engine_shared::{OpLevelAnnounced, Replicated, TileEvents};
 
 #[derive(SystemSet, Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct OwnAttributesSet;

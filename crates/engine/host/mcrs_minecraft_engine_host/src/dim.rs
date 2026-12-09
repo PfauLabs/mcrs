@@ -15,7 +15,7 @@ use crate::dim_tick::DimOutput;
 use crate::entity_id_ranges::EntityIdRanges;
 use crate::roster::PlayerRoster;
 use crate::to_muxer::{Destination, DimClosed, DimDelivered, RoutedDeparture};
-use mcrs_minecraft_engine_shared::RunningDimensions;
+use mcrs_minecraft_engine_dimensions::RunningDimensions;
 
 pub fn take_dim_outputs(world: &mut World) {
     let taken = world

@@ -5,7 +5,7 @@ use mcrs_minecraft_protocol_game::player::PlayerSpawnInfo;
 use mcrs_minecraft_resource::ResourceKeyBuf;
 use mcrs_minecraft_resource_id::Id;
 
-use mcrs_minecraft_engine_shared::PacketPayload;
+use mcrs_minecraft_engine_bus::PacketPayload;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeptPlayerData {

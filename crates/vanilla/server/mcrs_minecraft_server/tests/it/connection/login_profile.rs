@@ -2,6 +2,9 @@ use bevy_app::App;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::{IntoSystem, System};
 use bytes::BytesMut;
+use mcrs_minecraft_engine_access::{
+    BanEntry, BanList, EditBans, EditWhitelist, Whitelist, WhitelistEntry,
+};
 use mcrs_minecraft_engine_edge::{
     DimInputs, DisconnectProtocolPlugin, HostAnchorRef, forget_departures,
 };
@@ -14,8 +17,7 @@ use mcrs_minecraft_engine_server::{
 };
 use mcrs_minecraft_engine_session::{Place, Session, SessionPlacement};
 use mcrs_minecraft_engine_shared::{
-    BanEntry, BanList, EditBans, EditWhitelist, GameProfile, InboundPlayerDespawn, OpList,
-    OpListEntry, OutboundPlayerAttached, Whitelist, WhitelistEntry,
+    GameProfile, InboundPlayerDespawn, OpList, OpListEntry, OutboundPlayerAttached,
 };
 use mcrs_minecraft_network::OutboundReceiver;
 use mcrs_minecraft_network::event::run_event_loop;

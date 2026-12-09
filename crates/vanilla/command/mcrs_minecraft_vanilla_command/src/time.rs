@@ -8,7 +8,7 @@ use mcrs_minecraft_command_engine::{
     Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
 };
 use mcrs_minecraft_command_registry::DimensionClock;
-use mcrs_minecraft_engine_shared::{EditClock, GameTime};
+use mcrs_minecraft_engine_bus::{EditClock, GameTime};
 use mcrs_minecraft_environment::{ClockEdit, ClockTime, ClockTimeMarker, WorldClocks};
 use mcrs_minecraft_environment_key::registry_keys::{WORLD_CLOCK, WorldClock};
 use mcrs_minecraft_resource::ResourceLocation;

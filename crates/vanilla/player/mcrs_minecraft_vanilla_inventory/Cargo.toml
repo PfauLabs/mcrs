@@ -62,6 +62,7 @@ mcrs_test_alloc.workspace = true
 mcrs_voxel.workspace = true
 mcrs_minecraft_dimension_key.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_engine_bus.workspace = true
 
 [[bench]]
 name = "sync_menus"

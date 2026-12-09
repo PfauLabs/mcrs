@@ -1,0 +1,28 @@
+[package]
+name = "mcrs_minecraft_engine_bus"
+description = "The messages that a dimension writes for the edge: the outbound packets and their payload, the column changes and requests, the player views, the block action acknowledgements and the game time"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+bevy_math.workspace = true
+bytes.workspace = true
+mcrs_minecraft_engine_session.workspace = true
+mcrs_minecraft_environment.workspace = true
+mcrs_minecraft_environment_key.workspace = true
+mcrs_minecraft_game_mode.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_game.workspace = true
+mcrs_minecraft_resource_id.workspace = true
+mcrs_minecraft_text.workspace = true
+mcrs_voxel.workspace = true
+serde.workspace = true
+smallvec.workspace = true
+tracing.workspace = true

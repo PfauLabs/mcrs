@@ -41,7 +41,7 @@ use crate::column_store::{ColumnStoreLink, Delivery, ViewedColumn};
 use crate::held_light::{HeldLight, RelitSections};
 use crate::hot_ticket::CellCrossing;
 use crate::light_codec::{build_delta_light_data, build_stored_light_data};
-use mcrs_minecraft_engine_shared::{
+use mcrs_minecraft_engine_bus::{
     ColumnChange, ColumnRequest, ColumnVersion, PacketPayload, PlayerView, ViewerPosition,
 };
 use mcrs_minecraft_region_disk::stored_column::StoredColumn;

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use bevy_ecs::resource::Resource;
 use mcrs_minecraft_engine_session::{ChunkTrackingView, PlayerSession};
 
-use mcrs_minecraft_engine_shared::PlayerView;
+use mcrs_minecraft_engine_bus::PlayerView;
 
 #[derive(Resource, Debug, Default)]
 pub struct ForeignViews(BTreeMap<u64, ChunkTrackingView>);

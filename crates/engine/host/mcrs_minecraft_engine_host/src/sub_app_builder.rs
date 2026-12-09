@@ -21,14 +21,14 @@ use crate::player_roster::{ForeignPlayers, OwnPlayers, report_own_players};
 use crate::synchronous_chunk_writes::SynchronousChunkWrites;
 use crate::to_muxer::DimOpened;
 use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_dimension::{
     CellEntityIds, DimSpawnQueue, DimSpawnRequest, DimensionPlugins, DimensionTypeConfig,
     DimensionTypeId, HasSkyLight, HasWeather, WorldSave,
 };
+use mcrs_minecraft_engine_dimensions::{RunningDimension, RunningDimensions};
 use mcrs_minecraft_engine_player::{DepartureRequests, OrderedPlayer};
-use mcrs_minecraft_engine_shared::{
-    DimInboxDrain, InboundPlayerSpawn, OutboundPlayerPacket, RunningDimension, RunningDimensions,
-};
+use mcrs_minecraft_engine_shared::{DimInboxDrain, InboundPlayerSpawn};
 
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
@@ -428,7 +428,7 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .unwrap_or_default(),
     );
     sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_shared::GameTime>()
+        host.get_resource::<mcrs_minecraft_engine_bus::GameTime>()
             .copied()
             .unwrap_or_default(),
     );
@@ -438,12 +438,12 @@ fn copy_host_resources(host: &World, sub_app: &mut SubApp) {
             .unwrap_or_default(),
     );
     sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_shared::Whitelist>()
+        host.get_resource::<mcrs_minecraft_engine_access::Whitelist>()
             .cloned()
             .unwrap_or_default(),
     );
     sub_app.insert_resource(
-        host.get_resource::<mcrs_minecraft_engine_shared::BanList>()
+        host.get_resource::<mcrs_minecraft_engine_access::BanList>()
             .cloned()
             .unwrap_or_default(),
     );

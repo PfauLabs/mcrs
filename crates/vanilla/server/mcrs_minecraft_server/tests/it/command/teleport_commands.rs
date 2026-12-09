@@ -2,7 +2,7 @@ use bevy_ecs::entity::Entity;
 use bevy_math::DVec3;
 use mcrs_command::Limits;
 use mcrs_minecraft_core::LookAnchor;
-use mcrs_minecraft_engine_shared::PacketPayload;
+use mcrs_minecraft_engine_bus::PacketPayload;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::text::{IntoText, Text};
 

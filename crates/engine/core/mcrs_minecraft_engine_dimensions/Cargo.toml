@@ -1,0 +1,19 @@
+[package]
+name = "mcrs_minecraft_engine_dimensions"
+description = "The running dimensions in their vanilla order and the chunk generator of each dimension"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_engine_dimension.workspace = true
+mcrs_minecraft_game_registries.workspace = true
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_resource_id.workspace = true

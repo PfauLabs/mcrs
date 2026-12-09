@@ -16,9 +16,8 @@ use mcrs_minecraft_replication::{PlayerData, PlayerEntries};
 use crate::network_id::player_network_id;
 use crate::player_sprinting::PlayerSprinting;
 use crate::shift_key::ShiftKey;
-use mcrs_minecraft_engine_shared::{
-    OutboundPlayerPacket, Replicated, TileEvents, send_own_entity_state,
-};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, send_own_entity_state};
+use mcrs_minecraft_engine_shared::{Replicated, TileEvents};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct OwnPoseEntries(PlayerEntries);

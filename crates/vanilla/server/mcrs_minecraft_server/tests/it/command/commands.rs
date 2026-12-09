@@ -12,10 +12,10 @@ use mcrs_minecraft_command_engine::{
 };
 use mcrs_minecraft_command_tree::CommandNodeKind;
 use mcrs_minecraft_core::LookAnchor;
+use mcrs_minecraft_engine_bus::{PacketPayload, PacketTarget};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_entity::Transform;
 use mcrs_minecraft_engine_session::PlayerSession;
-use mcrs_minecraft_engine_shared::{PacketPayload, PacketTarget};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_item::ItemHoverMap;
 use mcrs_minecraft_lang::Language;
@@ -1146,7 +1146,7 @@ fn mode_in(server: &mut PlayServer, dim: Entity, anchor: Entity) -> GameMode {
 }
 
 fn told(
-    packets: &[mcrs_minecraft_engine_shared::OutboundPlayerPacket],
+    packets: &[mcrs_minecraft_engine_bus::OutboundPlayerPacket],
     session: PlayerSession,
 ) -> Vec<Text> {
     packets

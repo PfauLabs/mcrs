@@ -22,6 +22,7 @@ mcrs_minecraft_engine_block.workspace = true
 mcrs_minecraft_engine_player.workspace = true
 mcrs_minecraft_engine_columns.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 mcrs_minecraft_engine_damage.workspace = true
 mcrs_minecraft_engine_mob.workspace = true
 mcrs_minecraft_entity_key.workspace = true

@@ -8,7 +8,7 @@ use mcrs_minecraft_protocol_game::PositionFlags;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundPlayerPosition;
 
 use crate::transform_serde;
-use mcrs_minecraft_engine_shared::GameTime;
+use mcrs_minecraft_engine_bus::GameTime;
 
 pub const MAX_XZ_BLOCKS: i32 = 30_000_000;
 pub const MAX_XZ: f64 = MAX_XZ_BLOCKS as f64;

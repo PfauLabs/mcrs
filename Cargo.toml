@@ -108,6 +108,9 @@ mcrs_minecraft_engine_block_update = { path = "crates/engine/world/mcrs_minecraf
 mcrs_minecraft_engine_column_lifecycle = { path = "crates/engine/world/mcrs_minecraft_engine_column_lifecycle" }
 mcrs_minecraft_engine_entity = { path = "crates/engine/entity/mcrs_minecraft_engine_entity" }
 mcrs_minecraft_engine_shared = { path = "crates/engine/core/mcrs_minecraft_engine_shared" }
+mcrs_minecraft_engine_bus = { path = "crates/engine/core/mcrs_minecraft_engine_bus" }
+mcrs_minecraft_engine_access = { path = "crates/engine/core/mcrs_minecraft_engine_access" }
+mcrs_minecraft_engine_dimensions = { path = "crates/engine/core/mcrs_minecraft_engine_dimensions" }
 mcrs_minecraft_engine_columns = { path = "crates/engine/world/mcrs_minecraft_engine_columns" }
 mcrs_minecraft_engine_player = { path = "crates/engine/player/mcrs_minecraft_engine_player" }
 mcrs_minecraft_engine_block = { path = "crates/engine/world/mcrs_minecraft_engine_block" }
@@ -423,6 +426,7 @@ mcrs_minecraft_lang.workspace = true
 mcrs_minecraft_server_settings.workspace = true
 mcrs_minecraft_engine_server.workspace = true
 mcrs_minecraft_engine_shared.workspace = true
+mcrs_minecraft_engine_access.workspace = true
 mcrs_minecraft_engine_dimension.workspace = true
 mcrs_minecraft_vanilla_light.workspace = true
 mcrs_minecraft_vanilla_worldgen.workspace = true
@@ -449,6 +453,7 @@ mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_dimension_environment.workspace = true
 mcrs_minecraft_client_jar = { workspace = true, features = ["test-support"] }
 mcrs_minecraft_registries.workspace = true
+mcrs_minecraft_engine_dimensions.workspace = true
 
 [features]
 telemetry = ["telemetry-tracy", "telemetry-diagnostics"]

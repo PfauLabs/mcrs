@@ -8,11 +8,12 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{IntoSystem, RunSystemOnce, System};
 use bevy_ecs::world::World;
 use bytes::BytesMut;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_edge::{
     DimInputs, HostAnchorRef, OutboundQueue, SessionBundle, bridge_inbound,
 };
 use mcrs_minecraft_engine_session::{Place, PlayerSessionCounter, Session, SessionPlacement};
-use mcrs_minecraft_engine_shared::{InboundPlayerPacket, OutboundPlayerPacket};
+use mcrs_minecraft_engine_shared::InboundPlayerPacket;
 use mcrs_minecraft_nbt::NbtBudget;
 use mcrs_minecraft_network::event::{Received, run_event_loop};
 use mcrs_minecraft_network::inbound_rate::{InboundPacketRate, InboundRateLimit};

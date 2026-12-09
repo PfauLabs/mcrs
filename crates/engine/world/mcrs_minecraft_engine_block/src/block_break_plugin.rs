@@ -9,9 +9,9 @@ use bevy_app::{App, FixedPostUpdate, FixedUpdate, Plugin};
 use bevy_ecs::schedule::common_conditions::on_message;
 use bevy_ecs::schedule::{IntoScheduleConfigs, SystemCondition};
 use mcrs_minecraft_engine_block_update::{BlockBroken, VoxelUpdateSet};
+use mcrs_minecraft_engine_bus::BlockActionAck;
 use mcrs_minecraft_engine_entity::Player;
 use mcrs_minecraft_engine_player::process_movement;
-use mcrs_minecraft_engine_shared::BlockActionAck;
 use mcrs_minecraft_engine_tick::TickSet;
 
 pub struct BlockBreakPlugin;
