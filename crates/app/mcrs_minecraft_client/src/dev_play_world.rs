@@ -1,7 +1,7 @@
 use std::mem;
 
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::world_list::{PlayWorld, ReadWorldList, WorldList};
+use mcrs_minecraft_client_local_world::{PlayWorld, ReadWorldList, WorldList};
 
 #[derive(Resource)]
 pub struct PlayAtStart {

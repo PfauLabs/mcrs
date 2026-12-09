@@ -1,7 +1,7 @@
 use bevy::ecs::system::SystemParamItem;
 use bevy::prelude::*;
+use mcrs_minecraft_client_local_world::LocalServer;
 use mcrs_minecraft_client_widget::{Overflow, Widget, WidgetId, WidgetKind};
-use mcrs_minecraft_client_world::local_server::LocalServer;
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{Child, Grid, LayoutCell, Padding, RowFill, text_line_extent};
 

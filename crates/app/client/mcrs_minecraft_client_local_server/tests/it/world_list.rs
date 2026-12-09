@@ -5,10 +5,9 @@ use bevy::ecs::message::Messages;
 use bevy::prelude::*;
 use mcrs_minecraft_client_local_server::LocalServerPlugin;
 use mcrs_minecraft_client_local_server::WorldListPlugin;
-use mcrs_minecraft_client_world::local_server::{LocalWorldOrigin, OpenLocalWorld};
-use mcrs_minecraft_client_world::world_list::{
-    CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreError,
-    WorldStoreFailed, WorldTypes,
+use mcrs_minecraft_client_local_world::{
+    CreateWorld, DeleteWorld, LocalWorldOrigin, OpenLocalWorld, PlayWorld, ReadWorldList,
+    WorldList, WorldStoreError, WorldStoreFailed, WorldTypes,
 };
 use mcrs_minecraft_lang::{EN_US, Language};
 use mcrs_minecraft_protocol::uuid::Uuid;

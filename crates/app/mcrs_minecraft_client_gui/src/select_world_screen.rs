@@ -1,7 +1,7 @@
+use mcrs_minecraft_client_local_world::WorldList;
 use mcrs_minecraft_client_widget::{
     EditBox, Overflow, SelectionList, Widget, WidgetId, WidgetKind, WidgetValue, Widgets,
 };
-use mcrs_minecraft_client_world::world_list::WorldList;
 use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_gui_layout::{
     Child, Grid, GridChild, HeaderContentFooter, LayoutCell, Padding, Stack, text_line_extent,

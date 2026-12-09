@@ -38,14 +38,14 @@ use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
+#[cfg(feature = "singleplayer")]
+use mcrs_minecraft_client_local_world::{WorldList, WorldStoreError};
 #[cfg(feature = "scene")]
 use mcrs_minecraft_client_scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, Player, asset_source};
 use mcrs_minecraft_client_sky::SkyPlugin;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
 use mcrs_minecraft_client_world::local_player;
-#[cfg(feature = "singleplayer")]
-use mcrs_minecraft_client_world::world_list::{WorldList, WorldStoreError};
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
@@ -328,7 +328,7 @@ pub fn run() -> AppExit {
         }
         app.add_plugins(server);
     }
-    app.init_resource::<mcrs_minecraft_client_world::screen::Screen>();
+    app.init_resource::<mcrs_minecraft_client_local_world::Screen>();
     app.add_plugins(game_mode_switcher::GameModeSwitcherPlugin);
     app.add_plugins(mcrs_minecraft_client_gui::hud_visibility::HudVisibilityPlugin);
     app.add_plugins(mcrs_minecraft_client_gui::crosshair::CrosshairPlugin);

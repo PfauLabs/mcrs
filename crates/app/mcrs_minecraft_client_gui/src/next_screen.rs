@@ -1,5 +1,5 @@
+use mcrs_minecraft_client_local_world::{CreateWorldParent, Screen};
 use mcrs_minecraft_client_widget::{WidgetEvent, WidgetId};
-use mcrs_minecraft_client_world::screen::{CreateWorldParent, Screen};
 
 use crate::create_world_screen;
 use crate::delete_world_screen;

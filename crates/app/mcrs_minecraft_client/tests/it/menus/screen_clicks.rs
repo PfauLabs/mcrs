@@ -9,7 +9,7 @@ use mcrs_minecraft_client::hand_keys_plugin::HandKeysPlugin;
 use mcrs_minecraft_client_gui::inventory_clicks::InventoryClicksPlugin;
 use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_client_local_server::test_support::{self, ServerAnswers};
-use mcrs_minecraft_client_world::screen::Screen;
+use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};

@@ -1,7 +1,6 @@
 use bevy::prelude::*;
 use bevy::time::Real;
-use mcrs_minecraft_client_world::screen::{CreateWorldParent, Screen};
-use mcrs_minecraft_client_world::world_list::WorldList;
+use mcrs_minecraft_client_local_world::{CreateWorldParent, Screen, WorldList};
 
 use crate::create_world_screen::NewWorldForm;
 pub(crate) fn follow_list_answer(
@@ -25,8 +24,8 @@ pub(crate) fn follow_list_answer(
 #[cfg(test)]
 mod tests {
     mod jar {
+        use mcrs_minecraft_client_local_world::{ReadWorldList, WorldStoreError};
         use mcrs_minecraft_client_widget::WidgetKind;
-        use mcrs_minecraft_client_world::world_list::{ReadWorldList, WorldStoreError};
 
         use super::super::*;
         use crate::menu_test_app::{

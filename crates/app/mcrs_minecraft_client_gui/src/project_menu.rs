@@ -1,10 +1,9 @@
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
+use mcrs_minecraft_client_local_world::{Screen, WorldList, WorldTypes};
 use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent, WidgetId};
-use mcrs_minecraft_client_world::screen::Screen;
-use mcrs_minecraft_client_world::world_list::{WorldList, WorldTypes};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
 use crate::create_world_screen::{self, NewWorldForm, create_world_menu};

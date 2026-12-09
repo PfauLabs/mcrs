@@ -1,7 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_local_world::{ReadWorldList, Screen};
 use mcrs_minecraft_client_widget::WidgetEvent;
-use mcrs_minecraft_client_world::screen::Screen;
-use mcrs_minecraft_client_world::world_list::ReadWorldList;
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::options_screen::OptionsScreen;

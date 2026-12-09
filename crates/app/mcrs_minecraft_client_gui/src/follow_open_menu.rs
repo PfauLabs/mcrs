@@ -1,8 +1,8 @@
 use bevy::prelude::*;
 use bevy::window::CursorOptions;
 use bevy::window::PrimaryWindow;
+use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_screen::ScreenStack;

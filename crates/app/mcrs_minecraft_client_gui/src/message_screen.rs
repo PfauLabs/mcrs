@@ -1,7 +1,6 @@
 use bevy::math::Vec2;
 use bevy::prelude::*;
-use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
-use mcrs_minecraft_client_world::world_list::WorldTypes;
+use mcrs_minecraft_client_local_world::{Screen, ScreenMessage, WorldTypes};
 use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
 
 use mcrs_minecraft_font::{ClientLanguage, Font};

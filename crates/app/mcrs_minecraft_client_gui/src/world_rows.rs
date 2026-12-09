@@ -1,8 +1,8 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use bevy::time::Real;
+use mcrs_minecraft_client_local_world::WorldList;
 use mcrs_minecraft_client_widget::{Widget, WidgetKind, Widgets};
-use mcrs_minecraft_client_world::world_list::WorldList;
 use mcrs_minecraft_save::WorldSummary;
 
 use crate::select_world_screen::{DELETE, LIST, PLAY, search_query, shown_worlds};

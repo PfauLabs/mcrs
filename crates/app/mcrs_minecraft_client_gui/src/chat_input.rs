@@ -27,9 +27,9 @@ use mcrs_minecraft_registries::Named;
 
 use crate::chat_suggestions;
 use crate::chat_view::{self, ChatFocus};
+use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_world::chat::{Chat, ClientLookup, CommandWorld, SendChat};
 use mcrs_minecraft_client_world::chat_history::CommandHistoryFile;
-use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_font::{
     ClientLanguage, Font, Span, SpanEvents, Wrap, text_spans_with_events, wrap,
 };
@@ -538,10 +538,10 @@ fn mouse(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use mcrs_minecraft_client_local_world::ScreenMessage;
     use mcrs_minecraft_client_session::JoinedGame;
     use mcrs_minecraft_client_widget::Step;
     use mcrs_minecraft_client_world::chat::{CommandTree, OnlinePlayers};
-    use mcrs_minecraft_client_world::screen::ScreenMessage;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
     use mcrs_minecraft_text::IntoText;
 

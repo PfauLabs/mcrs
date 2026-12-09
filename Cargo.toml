@@ -337,6 +337,7 @@ mcrs_minecraft_server = { path = "crates/vanilla/server/mcrs_minecraft_server" }
 mcrs_minecraft_client = { path = "crates/app/mcrs_minecraft_client", default-features = false }
 mcrs_minecraft_client_world = { path = "crates/engine/client/mcrs_minecraft_client_world" }
 mcrs_minecraft_client_session = { path = "crates/engine/client/mcrs_minecraft_client_session" }
+mcrs_minecraft_client_local_world = { path = "crates/engine/client/mcrs_minecraft_client_local_world" }
 mcrs_minecraft_client_control = { path = "crates/app/mcrs_minecraft_client_control" }
 mcrs_minecraft_client_entity = { path = "crates/engine/client/mcrs_minecraft_client_entity" }
 mcrs_minecraft_client_gui = { path = "crates/app/mcrs_minecraft_client_gui" }

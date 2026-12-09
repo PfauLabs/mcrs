@@ -1,8 +1,7 @@
 use bevy::prelude::*;
 use bevy::time::Real;
+use mcrs_minecraft_client_local_world::{CreateWorld, Screen, ScreenMessage, WorldTypes};
 use mcrs_minecraft_client_widget::WidgetEvent;
-use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
-use mcrs_minecraft_client_world::world_list::{CreateWorld, WorldTypes};
 
 use crate::create_world_screen::{self, NewWorldForm, edit_text, show_tab};
 use crate::disconnected_screen::DisconnectedScreen;
@@ -83,9 +82,8 @@ pub(crate) fn follow_create_world(
 #[cfg(test)]
 mod tests {
     mod jar {
-        use mcrs_minecraft_client_world::screen::CreateWorldParent;
-        use mcrs_minecraft_client_world::world_list::{
-            ReadWorldList, WorldList, WorldStoreError, WorldStoreFailed,
+        use mcrs_minecraft_client_local_world::{
+            CreateWorldParent, ReadWorldList, WorldList, WorldStoreError, WorldStoreFailed,
         };
         use mcrs_minecraft_resource::ResourceLocationBuf;
         use mcrs_minecraft_save::{NewWorld, NewWorldMode};

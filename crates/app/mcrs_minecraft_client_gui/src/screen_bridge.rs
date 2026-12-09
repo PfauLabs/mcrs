@@ -1,6 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_widget::WidgetKind;
-use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::BackdropInset;
 use mcrs_minecraft_gui_screen::EscapeRule;
@@ -74,8 +74,7 @@ pub(crate) fn project_bridge_backdrop(
 #[cfg(test)]
 mod tests {
     mod jar {
-        use mcrs_minecraft_client_world::screen::CreateWorldParent;
-        use mcrs_minecraft_client_world::world_list::WorldTypes;
+        use mcrs_minecraft_client_local_world::{CreateWorldParent, WorldTypes};
 
         use super::super::*;
         use crate::menu_test_app::{advance, title_app, world_types};

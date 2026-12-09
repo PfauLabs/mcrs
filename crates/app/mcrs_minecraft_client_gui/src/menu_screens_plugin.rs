@@ -1,11 +1,10 @@
 use bevy::input::InputSystems;
 use bevy::prelude::*;
-use mcrs_minecraft_client_options::ClientOptions;
-use mcrs_minecraft_client_world::local_server::{LocalServerStopped, OpenLocalWorld};
-use mcrs_minecraft_client_world::screen::Screen;
-use mcrs_minecraft_client_world::world_list::{
-    CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreFailed, WorldTypes,
+use mcrs_minecraft_client_local_world::{
+    CreateWorld, DeleteWorld, LocalServerStopped, OpenLocalWorld, PlayWorld, ReadWorldList, Screen,
+    WorldList, WorldStoreFailed, WorldTypes,
 };
+use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_network::client::{ConnectionEnded, LeaveRequest};
 use time::UtcOffset;
 
@@ -170,17 +169,16 @@ mod tests {
         use bevy::input::{ButtonState, InputPlugin};
         use bevy::time::Real;
         use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
-        use mcrs_minecraft_client_widget::{Widget, WidgetValue};
-        use mcrs_minecraft_client_world::local_server::{
-            LocalServer, LocalServerPhase, LocalWorldOrigin,
+        use mcrs_minecraft_client_local_world::{
+            LocalServer, LocalServerPhase, LocalWorldOrigin, ScreenMessage,
         };
+        use mcrs_minecraft_client_widget::{Widget, WidgetValue};
         use mcrs_minecraft_gui_geometry::GuiRect;
         use mcrs_minecraft_resource_set::resource_set::ResourceSet;
         use time::UtcOffset;
 
         use mcrs_minecraft_client_session::Player;
         use mcrs_minecraft_client_widget::WidgetId;
-        use mcrs_minecraft_client_world::screen::ScreenMessage;
 
         use super::super::*;
         use crate::accessibility_settings_screen::{self, accessibility_settings_screen};
