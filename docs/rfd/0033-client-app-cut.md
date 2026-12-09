@@ -264,7 +264,7 @@ today. The crates of layer 7 are in `crates/app/gui`. `gui_menu` and `gui_menu_d
 | Crate | Files | Entries |
 |---|---|---|
 | `gui_menu` | `menu`, `menu_event`, `menu_event_kind`, `menu_input`, `menu_input_systems`, `menu_plugin`, `cursor_grab`, `edit_input`, `search_input`, `lays_out`, `widget_screen`, `widgets_of`, `lay_out_widget_screen`, `option_caption`; `menu_cursor` to `menu_plugin` | 15 |
-| `gui_menu_draw` (new in this RFD) | `menu_draw`, `leaf_draw`, `scroll_area_draw`, `tab_bar_draw`, `edit_box_draw` | 6 |
+| `gui_menu_draw` (new in this RFD) | `menu_draw`, `leaf_draw`, `scroll_area_draw`, `tab_bar_draw`, `edit_box_draw`, `menu_draw_plugin` (new), `menu_draw_systems` (new) | 8 |
 | `gui_chat` | `chat`, `chat_input`, `chat_suggestions`, `chat_view` | 5 |
 | `gui_slots` (new in this RFD) | `menu_stacks`, `slot_icon_plugin`, `draw_gate`, `shown_drag_preview` | 5 |
 | `gui_container` | `click_state`, `container_draw`, `container_screen`, `gesture_input`, `hover`, `inventory_clicks`, `item_key_codes`, `menu_background`, `menu_item_tooltip`, `menu_label_text`, `menu_screen`, `menu_screen_kind`, `open_start_inventory`; `close_menu_screen` and `follow_open_menu` to `container_screen`; `wheel_notches` to `click_state` | 14 |
@@ -292,6 +292,58 @@ and `gui_creative` 16 files each. Its `gui_session` has 24 files with the files 
 
 The hotbar moves from `gui_container` of RFD 5 to `gui_hud`, because it draws over a world
 with no screen.
+
+**The plugin of `gui_menu_draw`.** A crate registers its own systems in its own plugin. Today
+`MenuScreensPlugin` of `client_gui` registers the draw system of `menu_draw`. Step 15 moves
+that registration.
+
+- `menu_draw_systems` holds the public set `MenuDrawSystems`. It follows `menu_input_systems`
+  of `gui_menu`: one set, one file.
+- `menu_draw_plugin` holds the public plugin `MenuDrawPlugin`. The plugin adds the draw system
+  to `PostUpdate`, in `GuiPhase::Draw` and in `MenuDrawSystems`. The run condition of today
+  moves with the system, without a change.
+- The draw system stays `pub(crate)`. No crate above names it.
+- The crate that registers the message draw and the title draw keeps their chain and adds
+  `.after(MenuDrawSystems)`. That crate is `client_gui` today and `gui_session` after step 20.
+  Each of them names `MenuLayer` of `gui_menu_draw` already, so the order adds no edge.
+- The three draw systems write three different layer entities. The order carries no data. It
+  only keeps the schedule the same in each run, as the chain of today does.
+- The program adds `MenuDrawPlugin` beside `MenuPlugin` in `native.rs` of `client`. The two
+  test apps of `client_gui` that add `MenuPlugin` add `MenuDrawPlugin` too.
+- `gui_menu_draw` then has 8 entries: five draw files, the plugin, the set and `lib`.
+
+**The tests of the menu cut.** A test stays in the file of the item that it reads. A fixture
+goes to the lowest crate that sees each item that it reads. No interface becomes wider for a
+test. Neither new crate gets a file `menu_test_app` and neither gets a directory `tests/it`.
+
+| Test | Home | Fixture after the move |
+|---|---|---|
+| The clipboard test of `menu_input` | Test module of `menu_input` in `gui_menu` | No change. It builds no app. |
+| The five tests of `menu_plugin` | Test module of `menu_plugin` in `gui_menu` | The test spawns `ScreenEntry { replace: ScreenReplace::All }`, `EscapeRule::Refuse` and `Menu`. These are the parts of `ScreenBridge` that the input reads. The test reads its menu with a query for `Menu`. It names no `ScreenBridge` and no `shown_menu`. |
+| The draw tests of `menu_draw`, `scroll_area_draw` and `tab_bar_draw` | Test module of the same file in `gui_menu_draw` | `ATLAS` of `gui_test_assets` in `gui_primitives`. |
+| The caret test of `menu_draw` | Test module of `menu_draw_plugin` in `gui_menu_draw` | A private function of that test module builds the app. See below. |
+
+- **The atlas.** `ATLAS` of `gui_test_assets` is the atlas with no stitch request. A stitch
+  request only adds a region. Each widget sprite and each texture of `GuiTextureId` loads
+  without a request. The draw tests read only those. Thus no new fixture atlas is necessary.
+  The dev-dependency is `gui_primitives` with `test-support`, as in RFD 5.
+- **The caret test.** It shows that the caret blinks with no input. The cause is the run
+  condition of the plugin, so the test is a test of `menu_draw_plugin`. Its app has
+  `GuiScreenPlugin` and `MenuDrawPlugin`, the atlas layout and the font of `gui_test_assets`,
+  `GuiSize`, `WorldShown::Hidden` and the real-time clock. The test spawns one entity with
+  `ScreenEntry`, `MenuLayer` and a `Menu` with one edit box, and it sets the focus with
+  `Widgets::focus_initial`. Then it steps the clock by 300 ms two times and compares the quads
+  of the layer, as today. It names no `title_app`, no `Screen` and no item of `client_world`.
+- **The builders of `client_gui`.** `menu_test_app` of `client_gui` stays whole: `ATLAS` with
+  the stitch requests of the container and creative plugins, `game_app`, `title_app`,
+  `shown_menu` and the rest. The tests that stay in `client_gui` use them. `shown_menu` reads
+  only public items of `gui_menu`, so it needs no wider interface.
+- **No dev-dependency cycle.** `gui_menu` has no dev-dependency of its own. `gui_menu_draw`
+  has one, `gui_primitives` with `test-support`, and `gui_primitives` is below both crates.
+- **The interface.** The five draw files name only `Menu` of `gui_menu`, and each field of
+  `Menu` is public today. The items of the 14 files that the screen crates name become `pub`,
+  as RFD 5 lists them. No item becomes `pub` for a test only.
+- **The counts.** `gui_menu` has 15 entries: 14 files and `lib`. `gui_menu_draw` has 8.
 
 **The edges that a step must remove before its move.** Each is a change of design, not a move.
 
@@ -366,6 +418,10 @@ RFD 5 is in the state prediscussion. Its pull request 1158 is open. The author o
 these changes in that pull request, with this RFD as the reason.
 
 - The crate table gets `gui_menu_draw`, `gui_slots` and `gui_in_world`. The total is 21.
+- Step 16 of RFD 5 gives `gui_menu` a test module `menu_test_app` with the builder `menu_app`
+  for the caret test. That module ends. The caret test is a test of the draw plugin, which is
+  in `gui_menu_draw`, and `gui_menu` has no free entry. The builder has one user, so it is a
+  private function of that test module. `gui_menu` has 14 files, not 17.
 - The hotbar is a file of `gui_hud`. `slot_icon_plugin`, `menu_stacks` and `draw_gate` are
   files of `gui_slots`.
 - `sign_text` moves to `client_entity_view`, not to `client` (determination 8).
@@ -383,8 +439,10 @@ above 15 of a crate removes its line of `.deslop-please.allow`. A step that chan
 
 Pull request 1217 edits `chat.rs` and `hotbar.rs`. Steps 3 and 13 edit the `use` lines of one
 of the two files, and steps 17 and 18 move them. These four steps come after the merge of pull
-request 1217. Each other step edits neither file. Thus steps 1, 2, 5, 6 and 8 to 12 can start
-now.
+request 1217. Step 15 edits one `use` line of `chat.rs`, because `chat` names `edit_box_draw`,
+which moves to `gui_menu_draw`. The lead accepts this conflict: the rebase of that one line is
+trivial, so step 15 does not wait for pull request 1217. Each other step edits neither file.
+Thus steps 1, 2, 5, 6 and 8 to 12 can start now.
 
 | Step | Crates | Content | Entries before and after | Witness to check | Conflicts |
 |---|---|---|---|---|---|
@@ -402,7 +460,7 @@ now.
 | 12 | `client`, `client_dev`, `client_local_server`, `client_options` | The two feature parts and `options_file`. | 32 to 15 | the tree of `client` with `--no-default-features` holds no `client_local_server`, no `server` and no `client_dev` | 10, 11 |
 | 13 | `client_gui`, `gui_screen` | `HudVisibility` to `gui_screen`; the fact that `pause_plugin` reads; `open_start_options`. | 126 to 125 | none | 1217, 17, 18 |
 | 14 | `client_gui`, `client_world`, `client` | Step 11 of RFD 5: the world screens as entities; the central modules end. | 125 to about 121 | none | 20, 21 |
-| 15 | `gui_menu`, `gui_menu_draw`, `client_gui` | Step 16 of RFD 5, as two crates. | new 15 and 6 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step |
+| 15 | `gui_menu`, `gui_menu_draw`, `client_gui`, `client` | Step 16 of RFD 5, as two crates. 14 files go to `gui_menu`, and `menu_cursor` goes into `menu_plugin`. Five draw files go to `gui_menu_draw`, with the new `menu_draw_plugin` and `menu_draw_systems`. `MenuScreensPlugin` loses the menu draw and orders the message and title draw after `MenuDrawSystems`. `native.rs` adds `MenuDrawPlugin`. The tests move as the section "The tests of the menu cut" says. The step edits one `use` line of `chat.rs`. | 20 files leave `client_gui`; new 15 and 8 | the tree of `gui_menu` holds no `gui_menu_draw` | each later GUI step; 8 to 12 by `native.rs`; 1217 by one line of `chat.rs` |
 | 16 | `client_widget`, `gui_layout`, `client_gui` | Move the layout and `arithmetic`. | 25 to 13; new 13 | the tree of `gui_menu` holds `client_widget` and no `gui_layout` | 15 |
 | 17 | `gui_chat` | Step 18 of RFD 5. It moves `chat.rs`. | new 5 | none new | 1217 |
 | 18 | `gui_slots`, `gui_hud` | The slot state; then the HUD with the hotbar. It moves `hotbar.rs`. | new 5 and 8 | the tree of `gui_hud` holds `gui_slots` and no `gui_container` | 1217, 19 |
