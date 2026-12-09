@@ -15,6 +15,7 @@ use crate::dim::DimSubAppHandle;
 use crate::dim_cells::{ColumnDisk, DimCells};
 use crate::dim_tick::{DimInbox, drain_dim_inbox, inbox_holds_messages};
 use crate::entity_id_ranges::EntityIdRanges;
+use crate::generation_claim::GenerationClaim;
 use crate::own_players::{OwnPlayers, report_own_players};
 use crate::synchronous_chunk_writes::SynchronousChunkWrites;
 use mcrs_minecraft_engine_block_update::{BlockPlaced, BlockSetRequest};
@@ -39,7 +40,7 @@ use mcrs_minecraft_engine_column_lifecycle::{
 };
 use mcrs_minecraft_engine_column_streams::ColumnStreams;
 use mcrs_minecraft_engine_columns::{
-    BlockHeightmapPredicates, ColumnStorePlugin, DimHeightmapPlugin,
+    BlockHeightmapPredicates, ColumnStoreLink, ColumnStorePlugin, DimHeightmapPlugin,
 };
 use mcrs_minecraft_engine_player::DimPlayerPlugin;
 use mcrs_minecraft_engine_player::PlayerTrackerPlugin;
@@ -256,11 +257,33 @@ fn build_cell_sub_app(
             host(app.world_mut(), label_entity, &build, sub_app.world());
         }
     }
+    switch_generation(app.world(), request, label_entity, index, &mut sub_app);
     if let Some(plugins) = app.world().get_resource::<DimensionPlugins>() {
         plugins.build(&request.dimension, &mut sub_app);
     }
 
     sub_app
+}
+
+fn switch_generation(
+    host: &World,
+    request: &DimSpawnRequest,
+    label: Entity,
+    index: CellIndex,
+    sub_app: &mut SubApp,
+) {
+    if host.get::<GenerationClaim>(label).is_none() {
+        if index == CellIndex(0) {
+            error!(
+                dimension = request.dimension.as_str(),
+                "no generator claims this dimension; it generates no column"
+            );
+        }
+        return;
+    }
+    if let Some(mut store) = sub_app.world_mut().get_resource_mut::<ColumnStoreLink>() {
+        store.generate_through_world();
+    }
 }
 
 fn land_cell_sub_app(

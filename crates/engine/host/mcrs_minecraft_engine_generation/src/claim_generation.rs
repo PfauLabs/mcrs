@@ -2,6 +2,7 @@ use core::error::Error;
 use core::fmt;
 
 use bevy_ecs::world::EntityWorldMut;
+use mcrs_minecraft_engine_cells::GenerationClaim;
 
 use crate::column_answers::ColumnAnswers;
 use crate::column_requests::ColumnRequests;
@@ -18,9 +19,13 @@ impl fmt::Display for GeneratorClaimed {
 impl Error for GeneratorClaimed {}
 
 pub fn claim_generation(label: &mut EntityWorldMut<'_>) -> Result<(), GeneratorClaimed> {
-    if label.contains::<ColumnRequests>() || label.contains::<ColumnAnswers>() {
+    if label.contains::<GenerationClaim>() {
         return Err(GeneratorClaimed);
     }
-    label.insert((ColumnRequests::default(), ColumnAnswers::default()));
+    label.insert((
+        GenerationClaim,
+        ColumnRequests::default(),
+        ColumnAnswers::default(),
+    ));
     Ok(())
 }

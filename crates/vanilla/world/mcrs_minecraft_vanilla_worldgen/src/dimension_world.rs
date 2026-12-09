@@ -4,7 +4,7 @@ use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::world::World;
 use mcrs_engine_cell::CellIndex;
 use mcrs_minecraft_engine_column_lifecycle::OwnedColumns;
-use mcrs_minecraft_engine_columns::{ColumnStoreLink, PendingColumnFacts, StoredColumnLandSet};
+use mcrs_minecraft_engine_columns::{PendingColumnFacts, StoredColumnLandSet};
 use mcrs_minecraft_engine_tick::TickSet;
 use mcrs_minecraft_engine_world::DimensionBuild;
 use tracing::warn;
@@ -23,9 +23,6 @@ pub(crate) fn build_dimension_world(
         .is_none_or(|owned| owned.index() == CellIndex(0));
     if first_cell {
         insert_fill_context(host, build, sub_app);
-    }
-    if let Some(mut store) = sub_app.world_mut().get_resource_mut::<ColumnStoreLink>() {
-        store.generate_through_world();
     }
     sub_app.add_systems(
         FixedUpdate,
