@@ -30,7 +30,6 @@ wide-directory crates/render/entity/mcrs_minecraft_entity_render/src/
 wide-directory crates/render/world/mcrs_minecraft_model/src/
 wide-directory crates/render/world/mcrs_minecraft_render/src/
 wide-directory crates/rules/entity/mcrs_minecraft_entity_visual/src/
-wide-directory crates/rules/inventory/mcrs_minecraft_inventory_click/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_loot_condition/src/
 wide-directory crates/rules/inventory/mcrs_minecraft_loot_table/src/
 wide-directory crates/rules/mob/mcrs_minecraft_pathfind/src/

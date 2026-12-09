@@ -1,4 +1,4 @@
-use mcrs_minecraft_inventory_drag::DragKind;
+use crate::DragKind;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Drag {
@@ -24,22 +24,22 @@ impl Drag {
         (0..u128::BITS as u16).filter(|index| self.contains(*index))
     }
 
-    pub(crate) fn len(&self) -> u32 {
+    pub fn len(&self) -> u32 {
         self.entries.count_ones()
     }
 
-    pub(crate) fn open(&mut self, kind: DragKind) {
+    pub fn open(&mut self, kind: DragKind) {
         *self = Self {
             kind: Some(kind),
             entries: 0,
         };
     }
 
-    pub(crate) fn reset(&mut self) {
+    pub fn reset(&mut self) {
         *self = Self::new();
     }
 
-    pub(crate) fn insert(&mut self, index: u16) {
+    pub fn insert(&mut self, index: u16) {
         self.entries |= bit(index);
     }
 
