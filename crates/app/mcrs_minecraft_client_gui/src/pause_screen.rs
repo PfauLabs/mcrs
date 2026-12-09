@@ -4,7 +4,7 @@ use mcrs_minecraft_client_widget::{
     Child, Grid, LayoutCell, Overflow, Padding, RowFill, Widget, WidgetId, WidgetKind,
     text_line_extent,
 };
-use mcrs_minecraft_client_world::session::LocalServer;
+use mcrs_minecraft_client_world::local_server::LocalServer;
 use mcrs_minecraft_gui_geometry::{Alignment, BUTTON_HEIGHT, GuiExtent, GuiRect};
 
 use mcrs_minecraft_font::ClientLanguage;

@@ -106,14 +106,14 @@ mod tests {
     use mcrs_minecraft_protocol::uuid::Uuid;
 
     use super::*;
-    use crate::block_breaking::BlockBreakingPlugin;
     use crate::block_target::EntityHit;
+    use crate::client_world_plugin::ClientWorldPlugin;
 
     #[test]
     fn a_host_entity_at_the_eye_is_never_the_target() {
         let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
         let mut app = App::new();
-        app.add_plugins(BlockBreakingPlugin)
+        app.add_plugins(ClientWorldPlugin)
             .insert_resource(Blocks(Arc::new(definitions)))
             .init_resource::<ColumnStore>();
         let player = app
@@ -139,7 +139,7 @@ mod tests {
     fn chr_show_001_the_frame_target_follows_the_view_in_each_frame() {
         let (definitions, _) = build_block_definitions::<&str>(&[], Vec::new()).unwrap();
         let mut app = App::new();
-        app.add_plugins(BlockBreakingPlugin)
+        app.add_plugins(ClientWorldPlugin)
             .insert_resource(Blocks(Arc::new(definitions)))
             .init_resource::<ColumnStore>();
         let player = app

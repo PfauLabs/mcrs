@@ -1,6 +1,6 @@
 use std::hash::Hash;
 
-use bevy::math::IVec3;
+use glam::IVec3;
 use mcrs_minecraft_block_entity::{SignTexts, SignUpdate};
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_chunk::section::Biomes;
@@ -16,7 +16,6 @@ use crate::extent::Extent;
 use crate::section::{AIR, Section};
 use crate::section_light::SectionLight;
 use crate::section_light_change::SectionLightChange;
-use crate::sign_entity::SignEntity;
 use crate::unlit_column_light::UnlitColumnLight;
 
 pub(crate) const OPEN_SKY: u8 = 0x0f;
@@ -25,6 +24,12 @@ pub(crate) const OPEN_SKY: u8 = 0x0f;
 pub(crate) enum SectionSlot {
     Filled,
     Held,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct SignEntity {
+    pub pos: BlockPos,
+    pub texts: SignTexts,
 }
 
 #[derive(Clone)]

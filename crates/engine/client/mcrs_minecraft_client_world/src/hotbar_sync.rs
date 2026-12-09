@@ -9,18 +9,21 @@ use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundSetHeldSlot};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
-use crate::last_sent_hotbar_slot::LastSentHotbarSlot;
 use crate::local_player::LocalPlayerTick;
 use crate::player::Player;
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SendSelectedSlot;
 
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct LastSentHotbarSlot(pub(crate) u8);
+
 pub struct HotbarSyncPlugin;
 
 impl Plugin for HotbarSyncPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(on_login)
+        app.register_required_components::<Player, LastSentHotbarSlot>()
+            .add_observer(on_login)
             .add_observer(on_set_held_slot)
             .add_systems(
                 FixedUpdate,
@@ -100,8 +103,7 @@ mod tests {
 
     #[test]
     fn set_held_slot_selects_a_hotbar_slot_and_a_login_resets_both_slots() {
-        let mut session = TestSession::new(DVec3::ZERO);
-        session.app.add_plugins(HotbarSyncPlugin);
+        let mut session = TestSession::with_plugins(DVec3::ZERO, HotbarSyncPlugin);
         session.receive(login(GameMode::Survival));
         for (value, selected) in [(4, 4), (9, 4), (-1, 4), (100, 4), (8, 8), (0, 0), (6, 6)] {
             session.receive(ClientboundSetHeldSlot {
@@ -142,8 +144,7 @@ mod tests {
 
         #[test]
         fn a_slot_from_the_server_goes_back_once() {
-            let mut app = TestSession::new(DVec3::ZERO).app;
-            app.add_plugins(HotbarSyncPlugin);
+            let app = TestSession::with_plugins(DVec3::ZERO, HotbarSyncPlugin).app;
             let Joined {
                 mut app,
                 mut server,

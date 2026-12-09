@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::fmt;
 use std::time::Duration;
 
 use bevy::ecs::prelude::{On, Res, ResMut, Resource};
@@ -12,7 +13,7 @@ use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_network::Instant;
 use mcrs_minecraft_network::event::Received;
-use mcrs_minecraft_protocol::Decode;
+use mcrs_minecraft_protocol::{Decode, Error};
 use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundBlockChangedAck, ClientboundBlockEntityData, ClientboundBlockUpdate,
     ClientboundChunkBatchFinished, ClientboundChunkBatchStart, ClientboundForgetLevelChunk,
@@ -26,10 +27,10 @@ use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{BlockPos, BlockStateId, ColumnPos, SectionPos};
 
 use crate::column::Column;
+use crate::column_decode_error::ColumnDecodeError;
 use crate::dimension::Dimension;
 use crate::extent::Extent;
 use crate::joined_game::CurrentDimension;
-use crate::refused_chunk::RefusedChunk;
 use crate::section::AIR;
 
 #[derive(Resource)]
@@ -49,6 +50,26 @@ impl Default for Arrivals {
             batch_started_at: None,
             nanos_per_column: START_NANOS_PER_COLUMN,
             old_samples_weight: 1,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum RefusedChunk {
+    Packet(Error),
+    TrailingBytes(usize),
+    Column {
+        pos: ColumnPos,
+        error: ColumnDecodeError,
+    },
+}
+
+impl fmt::Display for RefusedChunk {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            RefusedChunk::Packet(error) => write!(f, "chunk packet: {error:?}"),
+            RefusedChunk::TrailingBytes(left) => write!(f, "chunk packet: {left} bytes left over"),
+            RefusedChunk::Column { pos, error } => write!(f, "column {pos:?}: {error}"),
         }
     }
 }

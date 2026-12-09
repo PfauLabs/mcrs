@@ -7,11 +7,11 @@ use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_client_world::camera_section_ready::CameraSectionReady;
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
-use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
-use mcrs_minecraft_client_world::session::{
-    LevelChunksLoadStarted, LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped,
-    LocalWorldOrigin,
+use mcrs_minecraft_client_world::local_server::{
+    LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldOrigin,
 };
+use mcrs_minecraft_client_world::screen::{Screen, ScreenMessage};
+use mcrs_minecraft_client_world::session::LevelChunksLoadStarted;
 use mcrs_minecraft_client_world::world_list::{WorldStoreError, WorldStoreFailed};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_network::client::{ConnectionEnd, ConnectionEnded};

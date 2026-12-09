@@ -412,6 +412,8 @@ mod tests {
             .world_mut()
             .spawn((
                 Player,
+                FrameTarget::default(),
+                AttackCounter::default(),
                 PlayerGameMode(GameMode::Survival),
                 PhysicsTransform::from_translation(DVec3::ZERO),
                 attributes,

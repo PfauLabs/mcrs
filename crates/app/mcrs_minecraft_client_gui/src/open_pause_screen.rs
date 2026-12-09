@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
+use mcrs_minecraft_client_world::local_server::LocalServer;
 use mcrs_minecraft_client_world::screen::Screen;
-use mcrs_minecraft_client_world::session::LocalServer;
 use mcrs_minecraft_gui_scene::DebugModifier;
 use mcrs_minecraft_gui_screen::ScreenStack;
 

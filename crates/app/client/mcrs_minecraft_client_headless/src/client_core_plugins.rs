@@ -5,6 +5,8 @@ use mcrs_minecraft_client_entity::ClientEntityPlugin;
 use mcrs_minecraft_client_world::GuiTickPlugin;
 use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
+use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
+use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
@@ -28,6 +30,7 @@ impl PluginGroup for ClientCorePlugins {
                 play: Some(GAME_CLIENTBOUND),
             })
             .add(ClientRegistriesPlugin::default())
+            .add(ClientPlayerPlugin)
             .add(InventoryPredictPlugin)
             .add(ColumnCachePlugin::default())
             .add(GameModePlugin)
@@ -37,6 +40,7 @@ impl PluginGroup for ClientCorePlugins {
                 command_history: None,
             })
             .add(LocalPlayerPlugin)
+            .add(ClientWorldPlugin)
             .add(BlockBreakingPlugin)
             .add(HotbarSyncPlugin)
             .add(ClientTickPlugin { join: self.join })

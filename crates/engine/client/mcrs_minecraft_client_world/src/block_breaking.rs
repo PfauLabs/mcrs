@@ -26,7 +26,7 @@ use crate::attack_input::AttackInput;
 use crate::block_prediction::BlockPredictions;
 use crate::block_target::{BlockHit, Reach, Target};
 use crate::column_store::ColumnStore;
-use crate::frame_target::{FrameTargetSystems, Pickable, Targets, aim_frame, pick};
+use crate::frame_target::{Pickable, Targets, pick};
 use crate::game_mode::PermissionLevel;
 use crate::gui_tick::GuiTick;
 use crate::hotbar_sync::SendSelectedSlot;
@@ -63,8 +63,7 @@ impl Plugin for BlockBreakingPlugin {
             .add_systems(
                 FixedUpdate,
                 attack.after(SendSelectedSlot).before(LocalPlayerTick),
-            )
-            .add_systems(PostUpdate, aim_frame.in_set(FrameTargetSystems));
+            );
     }
 }
 

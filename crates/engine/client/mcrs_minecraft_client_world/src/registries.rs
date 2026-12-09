@@ -36,9 +36,7 @@ use mcrs_minecraft_registry_receive::{Received, receive};
 
 use crate::clock_sync;
 use crate::collision_tables::{ClientPhysicsTables, build_collision_tables};
-use crate::item_table_cache::{BakedItemTable, ItemTableCache};
 use crate::joined_game::CurrentDimension;
-use crate::joined_game_packets;
 use crate::receive_error::ReceiveError;
 use crate::received::{received, received_tags};
 use crate::session::session_boundary;
@@ -67,6 +65,14 @@ pub struct LastConfiguration {
 pub enum SessionSet {
     Clear,
     Derive,
+}
+
+#[derive(Resource, Default)]
+pub(crate) struct ItemTableCache(pub(crate) Option<BakedItemTable>);
+
+pub(crate) struct BakedItemTable {
+    pub(crate) inputs: ItemTableInputs,
+    pub(crate) table: ItemTable,
 }
 
 #[derive(Default)]
@@ -124,7 +130,6 @@ impl Plugin for ClientRegistriesPlugin {
                 Update,
                 ClientNetworkSystems::Deliver.run_if(resource_exists::<Blocks>),
             );
-        joined_game_packets::add_observers(app);
         crate::session::add_observers(app);
         crate::clock_sync::add_systems(app);
         app.add_systems(
@@ -377,8 +382,7 @@ mod tests {
     use mcrs_minecraft_registries::{Diagnostics, Registries};
     use mcrs_minecraft_registry_fixtures::{load_received, sent_by, test_registries};
 
-    use super::{ClientRegistriesPlugin, REPORTS, install};
-    use crate::item_table_cache::ItemTableCache;
+    use super::{ClientRegistriesPlugin, ItemTableCache, REPORTS, install};
 
     static WITHOUT_ONE_BLOCK_TAG: LazyLock<Registries> = LazyLock::new(|| {
         let mut received = sent_by(test_registries(), false);

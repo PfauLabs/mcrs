@@ -7,9 +7,14 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
 use mcrs_minecraft_protocol_field::entity::MetaDataValue;
 use mcrs_minecraft_protocol_field::entity_data_index::HEALTH;
 
-use crate::food_level::FoodLevel;
 use crate::joined_game::JoinedGame;
 use crate::player::Player;
+
+#[derive(Component, Clone, Copy, Debug, PartialEq)]
+pub struct FoodLevel {
+    pub food: i32,
+    pub saturation: f32,
+}
 
 pub(crate) const NEW_PLAYER_VITALS: Vitals = Vitals::new(20.0);
 pub(crate) const NEW_PLAYER_FOOD: FoodLevel = FoodLevel {
@@ -100,7 +105,7 @@ mod tests {
     };
     use mcrs_minecraft_protocol_field::entity::{MetaDataValue, Metadata, MetadataEntry};
 
-    use crate::food_level::FoodLevel;
+    use super::FoodLevel;
     use crate::test_session::{OWN_PLAYER, TestSession, spawn_info};
 
     fn set_health(health: f32, food: i32, saturation: f32) -> ClientboundSetHealth {

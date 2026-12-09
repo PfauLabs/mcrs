@@ -9,6 +9,7 @@ use mcrs_minecraft_client_gui::container_screen::ContainerScreen;
 use mcrs_minecraft_client_gui::menu_screen_kind::MenuScreenKind;
 use mcrs_minecraft_client_world::GuiTickPlugin;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
+use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::column_cache_plugin::ColumnCachePlugin;
 use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::game_packets::GAME_CLIENTBOUND;
@@ -39,6 +40,7 @@ fn local_client(extend_server: fn(&mut App), extra: impl FnOnce(&mut App)) -> Ap
                 play: Some(GAME_CLIENTBOUND),
             },
             ColumnCachePlugin::default(),
+            ClientPlayerPlugin,
             GameModePlugin,
             ClientEntityPlugin,
             GuiTickPlugin,

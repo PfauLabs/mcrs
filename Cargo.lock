@@ -5140,6 +5140,7 @@ dependencies = [
  "bevy",
  "bytes",
  "getrandom 0.4.1",
+ "glam",
  "mcrs_minecraft_assets",
  "mcrs_minecraft_attack_cooldown",
  "mcrs_minecraft_attribute_key",

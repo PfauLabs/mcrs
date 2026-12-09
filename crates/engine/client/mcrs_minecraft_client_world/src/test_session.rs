@@ -1,3 +1,4 @@
+use bevy::app::Plugins;
 use bevy::math::DVec3;
 use bevy::prelude::*;
 #[cfg(not(target_family = "wasm"))]
@@ -36,6 +37,8 @@ use mcrs_minecraft_protocol::{CompressionThreshold, PacketEncoder};
 use mcrs_minecraft_protocol::{Encode, Packet, VarInt};
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundLogin;
 use mcrs_minecraft_protocol_field::player::PlayerSpawnInfo;
+use mcrs_minecraft_registries::CurrentRegistries;
+use mcrs_minecraft_registry_fixtures::test_registries;
 use mcrs_minecraft_resource_id::Id;
 use mcrs_voxel::{ColumnPos, LocalPos};
 use std::borrow::Cow;
@@ -48,6 +51,8 @@ use std::thread;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Duration;
 
+use crate::client_player_plugin::ClientPlayerPlugin;
+use crate::client_world_plugin::ClientWorldPlugin;
 use crate::collision_tables::ClientPhysicsTables;
 use crate::column::Column;
 use crate::column_store::ColumnStore;
@@ -133,10 +138,21 @@ pub(crate) struct TestSession {
 
 impl TestSession {
     pub(crate) fn new(position: DVec3) -> Self {
+        Self::with_plugins(position, ())
+    }
+
+    pub(crate) fn with_plugins<M>(position: DVec3, plugins: impl Plugins<M>) -> Self {
         let mut app = App::new();
-        app.add_plugins((GameModePlugin, LocalPlayerPlugin));
+        app.add_plugins((
+            GameModePlugin,
+            ClientPlayerPlugin,
+            LocalPlayerPlugin,
+            ClientWorldPlugin,
+            plugins,
+        ));
         let blocks = TestBlocks::new();
         app.insert_resource(stone_floor(&blocks))
+            .insert_resource(CurrentRegistries::new(test_registries().clone()))
             .insert_resource(ClientPhysicsTables(Tables::new(blocks.table)));
         let player = app
             .world_mut()

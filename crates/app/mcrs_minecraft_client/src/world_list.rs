@@ -4,7 +4,7 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use bevy::prelude::*;
 use bevy::tasks::{IoTaskPool, Task, futures::check_ready};
-use mcrs_minecraft_client_world::session::{LocalWorldOrigin, OpenLocalWorld};
+use mcrs_minecraft_client_world::local_server::{LocalWorldOrigin, OpenLocalWorld};
 use mcrs_minecraft_client_world::world_list::{
     CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreError,
     WorldStoreFailed, WorldTypes,

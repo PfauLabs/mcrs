@@ -364,7 +364,7 @@ after step 4.
 | Step | Work | Entries before and after | Conflicts with |
 |---|---|---|---|
 | 1 | Cut `inventory_client`. Add `inventory_input` and `inventory_predict`. Split the plugin. `ClientRegistriesPlugin` adds only the receive plugin; `client` and `inventory_bot_click` add `InventoryPredictPlugin`. Move `tests/it` to `inventory_predict`. Remove the allow line. | 32 to 14, 6 and 14 | step 2 (`registries.rs`) |
-| 2 | Prepare `client_world`. Apply the three changes of design. Apply the placement of `sign_entity`, `item_table_cache`, `refused_chunk`, `food_level` and `last_sent_hotbar_slot`. Add `local_server.rs`, `client_player_plugin.rs` and `client_world_plugin.rs`. Change `IVec3` in `column.rs`. Move each test fixture as section "The fixtures" says. | 77 to 73 | each later step |
+| 2 | Prepare `client_world`. Apply the three changes of design. Apply the placement of `sign_entity`, `item_table_cache`, `refused_chunk`, `food_level` and `last_sent_hotbar_slot`. Add `local_server.rs`, `client_player_plugin.rs` and `client_world_plugin.rs`. Change `IVec3` in `column.rs`. The two fixture files stay in `src/`, as section "The fixtures" says. | 77 to 75 | each later step |
 | 3 | Move the 10 files of `client_column` to `crates/data/protocol`. Add the profile row. Measure `no_std`. | 73 to 63; new crate 11 | steps 4 to 8 |
 | 4 | Move the 13 files of `client_session`. | 63 to 50; new crate 14 | steps 5 to 9 |
 | 5 | Move the 3 files of `client_local_world`. | 50 to 47; new crate 4 | steps 6 to 8 |
@@ -373,13 +373,20 @@ after step 4.
 | 8 | Move the 6 files of `client_local_player`. Remove the allow line of `client_world`. | 20 to 14; new crate 7 | step 9 |
 | 9 | `client_entity`: remove `client_tables.rs`, move `simulated_motion`. The allow line stays. | 22 to 20 | none after step 8 |
 
-The counts of step 2 include the two fixture files when they leave `src/`.
+The counts of steps 3 to 8 do not include the two fixture files. Each count is 2 higher while
+`test_session.rs` and `column_fixtures.rs` stay in `src/` of `client_world`.
 
 ### The fixtures
 
 Determination 19 of RFD 14 moves a fixture out of `src/`. The unit tests that use the two
 fixtures read private items, so a move of those tests to `tests/it` makes private items public.
-The maintainer forbids that. Step 2 uses this rule.
+The maintainer forbids that.
+
+A fixture follows its tests. The tests of `test_session.rs` and `column_fixtures.rs` read private
+items, so each fixture file stays in `src/` as a `#[cfg(test)]` module. It leaves `src/` in the
+step that moves its tests out of `client_world`, when the crate that owns those items is cut.
+A step does not copy a fixture into a test module and does not make an item public for a test.
+The rule is the same as for `loader_tests` in step 10 of RFD 33.
 
 1. A fixture function that names only public items of a lower crate goes to a new fixtures crate
    `tools/mcrs_minecraft_client_fixtures`. It takes the plugins of the crate under test as a
@@ -435,8 +442,9 @@ crate.
    then?
 2. **`client_entity` stays at 20 entries.** The maintainer decides: an own RFD with the candidate
    of section "`client_entity`: no cut", or an order after the cut of `client`.
-3. **The fixtures.** Rule 3 of section "The fixtures" keeps a test setup in `src/`, inside a test
-   module. Does the maintainer accept it as the reading of determination 19?
+3. **The fixtures.** Closed. A fixture follows its tests. The tests read private items, so the
+   fixture and its tests stay in `client_world` until the crate that owns those items is cut.
+   Step 2 keeps the two fixture files in `src/`.
 4. **The installer of the prediction.** Step 1 makes `client` and the example add
    `InventoryPredictPlugin`. Does the maintainer accept that a program adds it?
 5. **`sign.rs`.** It reads the family and the mount of a sign from a block. The owner of that
@@ -479,3 +487,6 @@ design against them.
 
 2026-12-09: first text. The author measured the facts at commit `a8f72dfd5`. No determination
 exists. Six questions are open.
+
+2026-12-10: open question 3 is closed. The lead decided it for the maintainer: the two fixture
+files stay in `src/` until their tests leave `client_world`. Step 2 goes from 77 to 75 entries.

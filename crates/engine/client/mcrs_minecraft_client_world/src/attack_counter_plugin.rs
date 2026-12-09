@@ -19,7 +19,9 @@ pub struct AttackCounterPlugin;
 
 impl Plugin for AttackCounterPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<HandInput>()
+        app.register_required_components::<Player, AttackCounter>()
+            .register_required_components::<Player, LastMainHandKind>()
+            .add_message::<HandInput>()
             .add_observer(start_counting)
             .add_systems(
                 FixedUpdate,

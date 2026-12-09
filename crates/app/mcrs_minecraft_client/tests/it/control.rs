@@ -12,6 +12,7 @@ use mcrs_minecraft_client_control::Reply;
 use mcrs_minecraft_client_control::Target;
 use mcrs_minecraft_client_entity::EntityDamaged;
 use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
+use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::local_motion::LocalMotion;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
@@ -136,10 +137,15 @@ fn a_look_and_an_attack_through_the_control_socket_hit_the_pig_on_the_server() {
         "control-attack",
         |_| {},
         move |app| {
-            app.add_plugins((LocalPlayerPlugin, BlockBreakingPlugin, ControlPlugin))
-                .insert_resource(Control::bind(&plugin_address).unwrap())
-                .init_resource::<Damaged>()
-                .add_systems(Update, record_damage);
+            app.add_plugins((
+                LocalPlayerPlugin,
+                ClientWorldPlugin,
+                BlockBreakingPlugin,
+                ControlPlugin,
+            ))
+            .insert_resource(Control::bind(&plugin_address).unwrap())
+            .init_resource::<Damaged>()
+            .add_systems(Update, record_damage);
         },
     );
     let mut closing = Controller::connect(&address);

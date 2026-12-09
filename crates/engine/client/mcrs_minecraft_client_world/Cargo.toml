@@ -20,6 +20,7 @@ mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
 anyhow.workspace = true
+glam.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }

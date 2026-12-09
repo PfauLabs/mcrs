@@ -8,11 +8,11 @@ use bevy::prelude::*;
 use bevy::tasks::AsyncComputeTaskPool;
 use mcrs_minecraft_client_options::VIEW_DISTANCE_DEFAULT;
 use mcrs_minecraft_client_world::joined_game::JoinedGame;
-use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
-use mcrs_minecraft_client_world::session::{
+use mcrs_minecraft_client_world::local_server::{
     LocalServer, LocalServerError, LocalServerPhase, LocalServerStopped, LocalWorldError,
     OpenLocalWorld,
 };
+use mcrs_minecraft_client_world::player_view::RequestedViewDistance;
 use mcrs_minecraft_client_world::world_list::WorldStoreError;
 use mcrs_minecraft_client_world::{LocalWorldPause, world_ticks_run};
 use mcrs_minecraft_datapack::DirectoryPacks;

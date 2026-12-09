@@ -1,8 +1,8 @@
 use bevy::input::InputSystems;
 use bevy::prelude::*;
 use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_client_world::local_server::{LocalServerStopped, OpenLocalWorld};
 use mcrs_minecraft_client_world::screen::Screen;
-use mcrs_minecraft_client_world::session::{LocalServerStopped, OpenLocalWorld};
 use mcrs_minecraft_client_world::world_list::{
     CreateWorld, DeleteWorld, PlayWorld, ReadWorldList, WorldList, WorldStoreFailed, WorldTypes,
 };
@@ -177,7 +177,7 @@ mod tests {
         use bevy::time::Real;
         use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
         use mcrs_minecraft_client_widget::{Widget, WidgetValue};
-        use mcrs_minecraft_client_world::session::{
+        use mcrs_minecraft_client_world::local_server::{
             LocalServer, LocalServerPhase, LocalWorldOrigin,
         };
         use mcrs_minecraft_gui_geometry::GuiRect;

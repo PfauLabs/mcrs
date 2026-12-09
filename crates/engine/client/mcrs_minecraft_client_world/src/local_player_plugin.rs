@@ -21,7 +21,6 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 use crate::attribute_packets;
 use crate::collision_tables::ClientPhysicsTables;
 use crate::column_store::ColumnStore;
-use crate::health_packets;
 use crate::hotbar_sync::SendSelectedSlot;
 use crate::local_motion::{self, LocalMotion};
 use crate::local_player::{
@@ -30,13 +29,10 @@ use crate::local_player::{
 };
 use crate::movement_input::MovementInput;
 use crate::player::Player;
-use crate::player_killed::{self, PlayerKilled};
 use crate::player_load::PlayerLoad;
 use crate::player_loading;
 use crate::player_view::{PendingTeleports, PlayerViewPlugin, ServerTeleport};
 use crate::previous_position::{PreviousPosition, capture_previous_position};
-use crate::request_respawn::{self, RequestRespawn};
-use crate::respawn_screen;
 use crate::scripted_input::ScriptedInput;
 use crate::walk::walk;
 
@@ -49,19 +45,9 @@ impl Plugin for LocalPlayerPlugin {
         }
         app.init_resource::<MovementInput>()
             .init_resource::<ScriptedInput>()
-            .add_message::<PlayerKilled>()
-            .add_message::<RequestRespawn>()
             .add_observer(attribute_packets::on_login)
             .add_observer(attribute_packets::on_respawn)
             .add_observer(attribute_packets::on_update_attributes)
-            .add_observer(health_packets::on_set_health)
-            .add_observer(player_killed::on_player_combat_kill)
-            .add_observer(health_packets::on_set_entity_data)
-            .add_observer(health_packets::on_respawn)
-            .add_observer(respawn_screen::on_game_event)
-            .add_observer(local_motion::on_login)
-            .add_observer(local_motion::on_respawn)
-            .add_observer(local_motion::on_set_entity_data)
             .add_observer(player_loading::start_load::<ClientboundLogin>)
             .add_observer(player_loading::start_load::<ClientboundRespawn>)
             .add_observer(player_loading::on_game_event)
@@ -90,11 +76,7 @@ impl Plugin for LocalPlayerPlugin {
             )
             .add_systems(
                 Update,
-                (
-                    accept_teleports,
-                    request_respawn::send_respawn_requests
-                        .run_if(on_message::<request_respawn::RequestRespawn>),
-                )
+                accept_teleports
                     .after(ClientNetworkSystems::Receive)
                     .before(ClientNetworkSystems::Flush),
             );
