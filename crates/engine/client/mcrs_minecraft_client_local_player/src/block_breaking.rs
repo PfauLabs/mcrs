@@ -7,9 +7,13 @@ use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_block_key::fluid_keys::Fluid;
 use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
+use mcrs_minecraft_engine_item::Stacks;
+use mcrs_minecraft_engine_slots::{Selected, Slots};
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
+use mcrs_minecraft_entity_visual::SyncedData;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};
+use mcrs_minecraft_item_shape::Holds;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ClientConnection;
 use mcrs_minecraft_player_motion_state::PlayerState;
@@ -32,6 +36,7 @@ use mcrs_minecraft_client_world::block_target::{BlockHit, Reach, Target};
 use mcrs_minecraft_client_world::frame_target::{Pickable, Targets, pick};
 use mcrs_minecraft_client_world::hotbar_sync::SendSelectedSlot;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
+use mcrs_minecraft_item_equipment::PiercingWeapon;
 
 const BREAK_DELAY: u8 = 5;
 const MISS_COOLDOWN: u32 = 10;
@@ -73,6 +78,7 @@ pub enum Outgoing {
     },
     Attack(Entity),
     Punch,
+    Stab,
 }
 
 pub trait BreakWorld {
@@ -81,6 +87,14 @@ pub trait BreakWorld {
     fn predict_break(&mut self, pos: BlockPos) -> i32;
 
     fn send(&mut self, packet: Outgoing);
+
+    fn holds_piercing_weapon(&self) -> bool {
+        false
+    }
+
+    fn uses_item(&self) -> bool {
+        false
+    }
 }
 
 #[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -124,6 +138,10 @@ impl Attack {
         if self.miss_cooldown > 0 || mode == GameMode::Spectator {
             return false;
         }
+        if world.holds_piercing_weapon() {
+            world.send(Outgoing::Stab);
+            return false;
+        }
         let mut broke_at_once = false;
         match target {
             Some(Target::Entity(hit)) => world.send(Outgoing::Attack(hit.entity)),
@@ -144,6 +162,9 @@ impl Attack {
         let Some(Target::Block(hit)) = target else {
             return;
         };
+        if world.uses_item() || world.holds_piercing_weapon() {
+            return;
+        }
         if mode != GameMode::Creative || world.is_air(hit.pos) {
             return;
         }
@@ -202,6 +223,8 @@ struct ClientWorld<'a, 'w, 's> {
     blocks: &'a BlockDefinitions,
     connection: &'a mut ClientConnection,
     permission: PermissionLevel,
+    piercing: bool,
+    using_item: bool,
 }
 
 impl BreakWorld for ClientWorld<'_, '_, '_> {
@@ -225,6 +248,14 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
         sequence
     }
 
+    fn holds_piercing_weapon(&self) -> bool {
+        self.piercing
+    }
+
+    fn uses_item(&self) -> bool {
+        self.using_item
+    }
+
     fn send(&mut self, packet: Outgoing) {
         match packet {
             Outgoing::Start {
@@ -236,6 +267,12 @@ impl BreakWorld for ClientWorld<'_, '_, '_> {
                 pos,
                 direction: face,
                 sequence: VarInt(sequence),
+            }),
+            Outgoing::Stab => self.connection.write_packet(&ServerboundPlayerAction {
+                action: PlayerAction::Stab,
+                pos: BlockPos::new(0, 0, 0),
+                direction: Direction::Down,
+                sequence: VarInt(0),
             }),
             Outgoing::Attack(entity) => {
                 let Ok((_, target, ..)) = self.targets.get(entity) else {
@@ -279,9 +316,13 @@ fn attack(
             Option<&PlayerGameMode>,
             Option<&PermissionLevel>,
             Option<&mut AttackCounter>,
+            Option<&Slots>,
+            Option<&Selected>,
+            Option<&SyncedData>,
         ),
         With<Player>,
     >,
+    stacks: Option<Stacks>,
     tick: Option<Res<GuiTick>>,
     connection: Option<Single<(&mut ClientConnection, &ConnectionState)>>,
     blocks: Option<Res<Blocks>>,
@@ -290,7 +331,8 @@ fn attack(
     targets: Query<Targets, Pickable>,
 ) {
     let input = input.take().with(scripted.attack);
-    let (transform, motion, instances, mode, permission, counter) = player.into_inner();
+    let (transform, motion, instances, mode, permission, counter, slots, selected, synced) =
+        player.into_inner();
     let (
         Some(reach),
         Some(connection),
@@ -335,6 +377,15 @@ fn attack(
         blocks: &blocks,
         connection: &mut connection,
         permission: permission.copied().unwrap_or_default(),
+        piercing: slots
+            .zip(selected)
+            .and_then(|(slots, selected)| slots.get(usize::from(selected.0)))
+            .and_then(|stack| stacks.as_ref()?.view(stack))
+            .is_some_and(|view| {
+                let piercing: Option<PiercingWeapon> = view.get();
+                piercing.is_some()
+            }),
+        using_item: synced.is_some_and(SyncedData::is_using_item),
     };
     attack.tick(input, target, mode.0, &mut world);
 }
@@ -352,6 +403,7 @@ mod tests {
     struct Fake {
         solid: HashSet<BlockPos>,
         stays: bool,
+        piercing: bool,
         sequence: i32,
         sent: Vec<Outgoing>,
     }
@@ -371,6 +423,10 @@ mod tests {
 
         fn send(&mut self, packet: Outgoing) {
             self.sent.push(packet);
+        }
+
+        fn holds_piercing_weapon(&self) -> bool {
+            self.piercing
         }
     }
 
@@ -462,6 +518,17 @@ mod tests {
             [start(STONE, 1), Outgoing::Punch, Outgoing::Punch],
             "the hold of the same tick swings again"
         );
+    }
+
+    #[test]
+    fn cbk_inp_005_a_piercing_weapon_stabs_and_neither_breaks_nor_punches() {
+        let mut world = Fake::with(&[STONE], false);
+        world.piercing = true;
+        let mut attack = Attack::default();
+        attack.tick(press(), hit(STONE), GameMode::Creative, &mut world);
+        attack.tick(hold(), hit(STONE), GameMode::Creative, &mut world);
+        assert_eq!(world.take(), vec![Outgoing::Stab]);
+        assert!(!world.is_air(STONE));
     }
 
     #[test]

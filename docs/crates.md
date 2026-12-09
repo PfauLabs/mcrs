@@ -130,7 +130,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_item`: Item definitions and the item table, and the item values that text, dialogs and hover events carry
 - `mcrs_minecraft_item_component_key`: The keys of the dialog, consume effect, instrument, painting variant, trim and component predicate registries
-- `mcrs_minecraft_item_equipment`: The slot of a worn item and the view of its equippable component
+- `mcrs_minecraft_item_equipment`: The slot of a worn item and the views of its equippable and piercing weapon components
 - `mcrs_minecraft_item_key`: The keys of the item registry and of its tags
 - `mcrs_minecraft_item_predicate`: The item predicate and the data component predicates, baked from their saved form and matched against an item stack
 - `mcrs_minecraft_item_registries`: The item table load from the registries: item definition files, the registry names an item names and the loaded item table
