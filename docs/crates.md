@@ -46,6 +46,7 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### Other
 
+- `mcrs_minecraft_cipher`: The AES-128 CFB8 stream cipher of the connection and the key and initial vector of one direction
 - `mcrs_minecraft_codec`: Serde helpers for the data pack and NBT: bounded numbers, compact lists, colours, flags, lenient readers and the default checks
 - `mcrs_minecraft_core`: Directions and axes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
