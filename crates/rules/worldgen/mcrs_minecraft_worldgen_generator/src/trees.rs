@@ -37,7 +37,7 @@ use mcrs_minecraft_worldgen_feature_place::tree::root::{AboveRootPlacement, Mang
 use mcrs_minecraft_worldgen_feature_place::tree::survive::{SurviveFamily, SurviveRule, family_of};
 use mcrs_minecraft_worldgen_feature_place::tree::trunk::{TreeStates, Trunk};
 use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, LeafDistances, TreeTables};
-use mcrs_minecraft_worldgen_template_place::template::block_mask;
+use mcrs_minecraft_worldgen_template_place::block_mask;
 use mcrs_voxel::BlockStateId;
 
 use crate::resolver::{

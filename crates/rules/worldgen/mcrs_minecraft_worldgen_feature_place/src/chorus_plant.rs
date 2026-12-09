@@ -4,7 +4,6 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 const MAX_HORIZONTAL_SPREAD: i32 = 8;
@@ -115,7 +114,8 @@ fn connect<W: WorldGenVolume>(cfg: &CompiledChorusPlant, volume: &mut W, pos: Bl
         volume.holds(&cfg.plant_or_flower, BlockPos::new(x, y, z))
     };
     let below = volume.get(pos - IVec3::Y);
-    let down = holds(&cfg.plant_or_flower, below) || holds(&cfg.supports, below);
+    let down =
+        cfg.plant_or_flower.contains(below.0 as usize) || cfg.supports.contains(below.0 as usize);
     let index = connection_index(
         down,
         joins(volume, pos.x, pos.y + 1, pos.z),

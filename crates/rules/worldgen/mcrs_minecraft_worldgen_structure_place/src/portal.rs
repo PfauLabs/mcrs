@@ -16,8 +16,8 @@ use mcrs_minecraft_worldgen_structure::RuinedPortalSetup;
 use mcrs_minecraft_worldgen_structure::hardcoded::ruined_portal::heightmap;
 use mcrs_minecraft_worldgen_structure::piece::{PortalProperties, RuinedPortalPiece};
 use mcrs_minecraft_worldgen_structure::{PortalPlacement, PortalPlacement::OnOceanFloor};
-use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_template_place::template::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{block_mask, place_positional, state};

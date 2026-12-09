@@ -6,7 +6,6 @@ use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_random::shuffle;
-use mcrs_minecraft_worldgen_template_place::placer_math::random_horizontal;
 
 pub fn place_coral_tree<W>(
     volume: &mut W,
@@ -61,7 +60,10 @@ where
     if !place_block(volume, rng, origin) {
         return false;
     }
-    let claw = random_horizontal(rng);
+    let claw = Direction::HORIZONTAL
+        .get(rng.next_i32_bound(4) as usize)
+        .copied()
+        .unwrap_or(Direction::North);
     let branches = rng.next_i32_bound(2) + 2;
     let mut directions = [
         claw,

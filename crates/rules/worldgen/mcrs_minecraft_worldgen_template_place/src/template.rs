@@ -25,7 +25,6 @@ use mcrs_minecraft_worldgen_feature::template::{FrozenTemplate, JigsawBlock, tra
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::entity::GeneratedEntity;
-use crate::placer_math::{dist_manhattan, random_horizontal};
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
 use mcrs_minecraft_block_key::block_entity_type_keys::BlockEntityType;
 use mcrs_minecraft_block_key::block_keys::Block;
@@ -205,7 +204,7 @@ pub struct PosRule {
 impl PosRule {
     fn test<R: Random>(&self, world_pos: IVec3, reference: IVec3, rng: &mut R) -> bool {
         let dist = match self.axis {
-            None => dist_manhattan(world_pos, reference),
+            None => (world_pos - reference).abs().element_sum(),
             Some(axis) => (world_pos - reference).abs()[axis as usize],
         };
         let l = &self.linear;
@@ -354,7 +353,10 @@ impl BlockAgeTables {
 }
 
 fn random_facing_stairs<R: Random>(world: &WorldStates, stairs: VoxelId, rng: &mut R) -> VoxelId {
-    let facing = random_horizontal(rng);
+    let facing = Direction::HORIZONTAL
+        .get(rng.next_i32_bound(4) as usize)
+        .copied()
+        .unwrap_or(Direction::North);
     let half = if rng.next_i32_bound(2) == 0 {
         "top"
     } else {

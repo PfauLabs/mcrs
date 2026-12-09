@@ -9,7 +9,6 @@ use mcrs_minecraft_worldgen_feature::tree::FoliagePlacer;
 use mcrs_voxel::BlockPos;
 
 use super::trunk::{Axis, FoliageAttachment, TreeContext};
-use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 
 #[derive(Clone, Debug)]
 pub struct Foliage(pub FoliagePlacer);
@@ -590,7 +589,7 @@ impl Foliage {
         log_pos: BlockPos,
         at: BlockPos,
     ) -> bool {
-        if dist_manhattan(*at, *log_pos) >= 7 {
+        if (*at - *log_pos).abs().element_sum() >= 7 {
             return false;
         }
         if rng.next_f32() > chance {

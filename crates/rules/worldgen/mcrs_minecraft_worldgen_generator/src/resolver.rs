@@ -34,7 +34,7 @@ use mcrs_minecraft_worldgen_feature_place::tables::{
 use mcrs_minecraft_worldgen_feature_place::terrain_skin::BiomeClimate;
 use mcrs_minecraft_worldgen_feature_place::tree::TreeTables;
 use mcrs_minecraft_worldgen_key::registry_keys::Biome;
-use mcrs_minecraft_worldgen_template_place::template::block_mask;
+use mcrs_minecraft_worldgen_template_place::block_mask;
 use mcrs_voxel::BlockStateId;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;

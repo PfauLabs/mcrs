@@ -9,8 +9,8 @@ use mcrs_minecraft_worldgen_feature::compile::{BlockResolver, FeatureCompileErro
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldStates};
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, world_pos};
-use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_template_place::reorient::reorient;
+use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::reorient;
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{Oriented, block_mask, state};

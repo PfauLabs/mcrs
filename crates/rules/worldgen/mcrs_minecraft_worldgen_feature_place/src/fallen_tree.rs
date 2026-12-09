@@ -11,7 +11,6 @@ use std::sync::Arc;
 use crate::tree::TreeTables;
 use crate::tree::decorator::{CompiledTreeDecorator, DecoratorContext, TreeSink};
 use crate::tree::provider::StateProvider;
-use mcrs_minecraft_worldgen_template_place::placer_math::random_horizontal;
 
 const MAX_FALL_HEIGHT: i32 = 6;
 const MAX_GROUND_GAP: i32 = 2;
@@ -35,7 +34,10 @@ pub fn place_fallen_tree<W: WorldGenVolume>(
     let stump = place_log(tree, volume, rng, origin, None);
     decorate(tree, &tree.stump_decorators, volume, rng, sink, &[stump]);
 
-    let direction = random_horizontal(rng);
+    let direction = Direction::HORIZONTAL
+        .get(rng.next_i32_bound(4) as usize)
+        .copied()
+        .unwrap_or(Direction::North);
     let log_length = tree.log_length.sample(rng) - 2;
     let mut start = origin + direction.normal() * (2 + rng.next_i32_bound(2));
 

@@ -8,7 +8,7 @@ use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::{Orientation, world_pos};
 use mcrs_minecraft_worldgen_structure::piece::DesertPyramidPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::{SpawnContext, VariantTables};
-use mcrs_minecraft_worldgen_template_place::entity;
+use mcrs_minecraft_worldgen_template_place::{cat, witch};
 use mcrs_voxel::BlockPos;
 
 use crate::canvas::{ChestStates, PieceCanvas, replaceable_by_structures};
@@ -645,11 +645,11 @@ pub fn paint_swamp_hut<W: WorldGenVolume>(
     if !c.clip.is_inside(at) {
         return;
     }
-    c.spawns.push(entity::witch(at, rng));
+    c.spawns.push(witch(at, rng));
     let ctx = SpawnContext {
         structure: Some(structure),
         biome: c.volume.biome(at),
         moon_brightness: 1.0,
     };
-    c.spawns.push(entity::cat(at, &ctx, variants, rng));
+    c.spawns.push(cat(at, &ctx, variants, rng));
 }

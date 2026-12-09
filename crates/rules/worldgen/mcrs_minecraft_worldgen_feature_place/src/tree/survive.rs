@@ -2,7 +2,6 @@ use fixedbitset::FixedBitSet;
 use glam::IVec3;
 use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_core::Direction;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -97,36 +96,41 @@ impl SurviveRule {
                 .is_some_and(|facing| {
                     sturdy
                         .get(*facing as usize)
-                        .is_some_and(|mask| holds(mask, get(p - facing.normal())))
+                        .is_some_and(|mask| mask.contains(get(p - facing.normal()).0 as usize))
                 }),
             SurviveRule::SupportedBy { offset_y, supports } => {
-                holds(supports, get(p + IVec3::Y * *offset_y))
+                supports.contains(get(p + IVec3::Y * *offset_y).0 as usize)
             }
             SurviveRule::SupportedByUnless {
                 offset_y,
                 supports,
                 blocked,
-            } => holds(supports, get(p + IVec3::Y * *offset_y)) && !holds(blocked, get(p)),
+            } => {
+                supports.contains(get(p + IVec3::Y * *offset_y).0 as usize)
+                    && !blocked.contains(get(p).0 as usize)
+            }
             SurviveRule::SugarCane {
                 sugar_cane,
                 supports,
                 adjacent,
             } => {
                 let below = get(p - IVec3::Y);
-                if holds(sugar_cane, below) {
+                if sugar_cane.contains(below.0 as usize) {
                     return true;
                 }
-                holds(supports, below) && any_horizontal(p - IVec3::Y, |q| holds(adjacent, get(q)))
+                supports.contains(below.0 as usize)
+                    && any_horizontal(p - IVec3::Y, |q| adjacent.contains(get(q).0 as usize))
             }
             SurviveRule::Cactus {
                 supports,
                 blocked,
                 liquid,
             } => {
-                if any_horizontal(p, |q| holds(blocked, get(q))) {
+                if any_horizontal(p, |q| blocked.contains(get(q).0 as usize)) {
                     return false;
                 }
-                holds(supports, get(p - IVec3::Y)) && !holds(liquid, get(p + IVec3::Y))
+                supports.contains(get(p - IVec3::Y).0 as usize)
+                    && !liquid.contains(get(p + IVec3::Y).0 as usize)
             }
             SurviveRule::SmallDripleaf {
                 supports,
@@ -134,7 +138,9 @@ impl SurviveRule {
                 water,
             } => {
                 let below = get(p - IVec3::Y);
-                holds(supports, below) || (holds(water, get(p)) && holds(wet_supports, below))
+                supports.contains(below.0 as usize)
+                    || (water.contains(get(p).0 as usize)
+                        && wet_supports.contains(below.0 as usize))
             }
         }
     }

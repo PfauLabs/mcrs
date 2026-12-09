@@ -3,8 +3,6 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 
-use crate::placer_math::holds;
-
 pub fn reorient<W: WorldGenVolume>(
     chest_facing: &[VoxelId; 4],
     chest_states: &StateMask,
@@ -16,10 +14,10 @@ pub fn reorient<W: WorldGenVolume>(
     let mut only_solid = None;
     for (index, side) in Direction::HORIZONTAL.iter().enumerate() {
         let state = volume.get(pos + side.normal());
-        if holds(chest_states, state) {
+        if chest_states.contains(state.0 as usize) {
             return north;
         }
-        if holds(&volume.world().solid_render, state) {
+        if volume.world().solid_render.contains(state.0 as usize) {
             if only_solid.is_some() {
                 only_solid = None;
                 break;

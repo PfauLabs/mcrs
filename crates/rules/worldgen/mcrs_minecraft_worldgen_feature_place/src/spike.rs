@@ -3,7 +3,6 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug)]
@@ -74,7 +73,7 @@ pub fn place_spike<W: WorldGenVolume>(
             };
             while cursor.y > ROOT_FLOOR {
                 let state = volume.get(cursor);
-                if !holds(&volume.world().air_states, state)
+                if !volume.world().air_states.contains(state.0 as usize)
                     && !cfg.can_replace.test(volume, cursor)
                     && state != cfg.state
                 {

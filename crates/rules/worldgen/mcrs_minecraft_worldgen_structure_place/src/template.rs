@@ -17,8 +17,8 @@ use mcrs_minecraft_worldgen_structure::OceanTemperature;
 use mcrs_minecraft_worldgen_structure::frozen::{FrozenStructures, OceanRuinConfig, StructureId};
 use mcrs_minecraft_worldgen_structure::piece::OceanRuinPiece;
 use mcrs_minecraft_worldgen_structure::spawn_condition::SpawnContext;
-use mcrs_minecraft_worldgen_template_place::entity::{GeneratedEntity, drowned};
-use mcrs_minecraft_worldgen_template_place::template::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_template_place::{GeneratedEntity, drowned};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{place_positional, state};

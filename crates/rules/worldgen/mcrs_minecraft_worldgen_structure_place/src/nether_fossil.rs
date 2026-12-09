@@ -10,8 +10,8 @@ use mcrs_minecraft_worldgen_feature::template::FrozenTemplate;
 use mcrs_minecraft_worldgen_structure::PieceBox;
 use mcrs_minecraft_worldgen_structure::orient::random_rotation;
 use mcrs_minecraft_worldgen_structure::piece::NetherFossilPiece;
-use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_template_place::template::{CompiledChain, rotate_state};
+use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::{CompiledChain, rotate_state};
 use mcrs_voxel::{BlockPos, BoundingBox};
 
 use crate::{ignore_blocks, place_positional, state};

@@ -5,11 +5,10 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::reorient::reorient;
+use mcrs_minecraft_worldgen_template_place::reorient;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_block_entity::GeneratedBlockEntity;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Debug)]
 pub struct CompiledMonsterRoom {
@@ -76,8 +75,8 @@ pub fn place_monster_room<W: WorldGenVolume>(
                 let state = volume.get(pos);
                 if dx == min_x || dy == -1 || dz == min_z || dx == max_x || dy == 4 || dz == max_z {
                     place_room_wall(config, volume, rng, pos, state, dy, min_y);
-                } else if !holds(&config.chest_states, state)
-                    && !holds(&config.spawner_states, state)
+                } else if !config.chest_states.contains(state.0 as usize)
+                    && !config.spawner_states.contains(state.0 as usize)
                 {
                     volume.set_unless(&config.cannot_replace, pos, volume.world().cave_air);
                 }
@@ -148,8 +147,8 @@ pub fn place_bonus_chest<W: WorldGenVolume>(
             let y = volume.height(HeightmapName::MotionBlockingNoLeaves, x, z);
             let pos = BlockPos::new(x, y, z);
             let state = volume.get(pos);
-            if !holds(&volume.world().air_states, state)
-                && !holds(&volume.world().empty_collision, state)
+            if !volume.world().air_states.contains(state.0 as usize)
+                && !volume.world().empty_collision.contains(state.0 as usize)
             {
                 continue;
             }
@@ -182,7 +181,9 @@ fn place_room_wall<W: WorldGenVolume>(
 ) {
     if pos.y >= min_y && !volume.holds(&volume.world().solid, pos + IVec3::NEG_Y) {
         volume.set(pos, volume.world().cave_air);
-    } else if holds(&volume.world().solid, state) && !holds(&config.chest_states, state) {
+    } else if volume.world().solid.contains(state.0 as usize)
+        && !config.chest_states.contains(state.0 as usize)
+    {
         let state = if dy == -1 && rng.next_i32_bound(4) != 0 {
             config.mossy_cobblestone
         } else {

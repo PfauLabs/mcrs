@@ -2,7 +2,6 @@ use glam::IVec3;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 use crate::tree::provider::StateProvider;
@@ -54,10 +53,10 @@ fn try_place<W: WorldGenVolume>(
         return;
     }
     let below = volume.get(pos - IVec3::Y);
-    let may_place = if holds(&cfg.dirt_path, below) {
+    let may_place = if cfg.dirt_path.contains(below.0 as usize) {
         rng.next_bool()
     } else {
-        holds(&volume.world().sturdy_up, below)
+        volume.world().sturdy_up.contains(below.0 as usize)
     };
     if !may_place {
         return;

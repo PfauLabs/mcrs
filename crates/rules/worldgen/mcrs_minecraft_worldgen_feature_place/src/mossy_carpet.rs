@@ -7,8 +7,6 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_voxel::BlockPos;
 use rustc_hash::FxHashMap as HashMap;
 
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WallSide {
     #[default]
@@ -142,7 +140,7 @@ fn topper<W: WorldGenVolume>(
     let carpet_above = previous_shape.is_some();
 
     let takes_a_topper = !previous_shape.is_some_and(|shape| shape.base)
-        && (carpet_above || holds(&volume.world().replaceable, previous));
+        && (carpet_above || volume.world().replaceable.contains(previous.0 as usize));
     if !takes_a_topper {
         return None;
     }

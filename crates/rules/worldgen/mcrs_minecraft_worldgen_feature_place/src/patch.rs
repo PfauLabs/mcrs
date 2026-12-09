@@ -11,7 +11,6 @@ use std::sync::Arc;
 use crate::tables::BlockTables;
 use crate::tree::decorator::java_set_order;
 use crate::tree::provider::StateProvider;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Debug)]
 pub struct CompiledVegetationPatch {
@@ -145,7 +144,7 @@ where
         if volume.world().block_of(to_place) == volume.world().block_of(current) {
             continue;
         }
-        if !holds(&config.replaceable, current) {
+        if !config.replaceable.contains(current.0 as usize) {
             return placed != 0;
         }
         volume.set(at, to_place);

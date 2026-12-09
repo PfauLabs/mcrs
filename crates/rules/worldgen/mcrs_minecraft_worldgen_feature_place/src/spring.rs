@@ -4,7 +4,6 @@ use mcrs_minecraft_chunk::VoxelId;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 const SIDES: [IVec3; 5] = [
@@ -37,7 +36,9 @@ pub fn place_spring<W: WorldGenVolume>(
         return false;
     }
     let current = volume.get(at);
-    if !holds(&volume.world().air_states, current) && !holds(&config.valid_blocks, current) {
+    if !volume.world().air_states.contains(current.0 as usize)
+        && !config.valid_blocks.contains(current.0 as usize)
+    {
         return false;
     }
 
@@ -54,9 +55,9 @@ pub fn place_spring<W: WorldGenVolume>(
     }
     volume.set(at, config.state);
     let world = volume.world();
-    let fluid = if holds(&world.water_fluid, config.state) {
+    let fluid = if world.water_fluid.contains(config.state.0 as usize) {
         Some(Fluid::Water)
-    } else if holds(&world.lava_fluid, config.state) {
+    } else if world.lava_fluid.contains(config.state.0 as usize) {
         Some(Fluid::Lava)
     } else {
         None

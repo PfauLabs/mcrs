@@ -14,7 +14,6 @@ use mcrs_minecraft_worldgen_feature::proto::SpeleothemPlacementMode;
 use mcrs_voxel::BlockPos;
 
 use mcrs_minecraft_worldgen_feature::column::scan_column;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 fn speleothem_profile(
     xz_distance_from_center: f64,
@@ -130,7 +129,7 @@ impl CompiledSpeleothemCluster {
         if self.allow_water_placement {
             world.is_empty_or_water(state)
         } else {
-            holds(&world.air_states, state)
+            world.air_states.contains(state.0 as usize)
         }
     }
 
@@ -223,7 +222,10 @@ fn place_cluster_column<W: WorldGenVolume>(
         pos,
         config.floor_to_ceiling_search_range,
         |state| config.can_place(world, state),
-        |state| !holds(&world.air_states, state) && !holds(&world.water_states, state),
+        |state| {
+            !world.air_states.contains(state.0 as usize)
+                && !world.water_states.contains(state.0 as usize)
+        },
     ) else {
         return;
     };
@@ -607,7 +609,7 @@ pub fn place_large_speleothem<W: WorldGenVolume>(
         origin,
         config.floor_to_ceiling_search_range,
         |state| volume.world().is_empty_or_water(state),
-        |state| holds(&config.column_edge, state),
+        |state| config.column_edge.contains(state.0 as usize),
     ) else {
         return false;
     };

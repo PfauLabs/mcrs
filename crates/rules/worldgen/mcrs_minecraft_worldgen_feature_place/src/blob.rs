@@ -5,7 +5,6 @@ use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use mcrs_voxel::BlockPos;
 
 fn manhattan_ordered(reach: IVec3, max_depth: i32, mut visit: impl FnMut(IVec3)) {
@@ -173,7 +172,9 @@ pub fn place_delta<W: WorldGenVolume>(
 
 fn is_clear<W: WorldGenVolume>(cfg: &CompiledDelta, volume: &W, pos: BlockPos) -> bool {
     let state = volume.get(pos);
-    if holds(&cfg.contents_block, state) || holds(&cfg.cannot_replace, state) {
+    if cfg.contents_block.contains(state.0 as usize)
+        || cfg.cannot_replace.contains(state.0 as usize)
+    {
         return false;
     }
     Direction::ALL

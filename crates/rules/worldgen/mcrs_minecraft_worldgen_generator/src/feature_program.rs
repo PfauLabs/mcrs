@@ -34,7 +34,7 @@ use mcrs_minecraft_worldgen_structure_place::template_piece::{
     IglooBlocks, ignore_structure_and_air,
 };
 use mcrs_minecraft_worldgen_structure_place::woodland_mansion::WoodlandMansionBlocks;
-use mcrs_minecraft_worldgen_template_place::template::{ChainKind, CompiledChain, compile_chain};
+use mcrs_minecraft_worldgen_template_place::{ChainKind, CompiledChain, compile_chain};
 use mcrs_voxel::BlockPos;
 use std::ops::Range;
 use std::sync::Arc;

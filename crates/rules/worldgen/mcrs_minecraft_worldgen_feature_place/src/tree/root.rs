@@ -8,7 +8,6 @@ use mcrs_voxel::BlockPos;
 
 use super::provider::StateProvider;
 use super::trunk::TreeContext;
-use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 
 #[derive(Clone, Debug)]
 pub struct AboveRootPlacement {
@@ -117,7 +116,7 @@ impl MangroveRoots {
     ) -> [Option<BlockPos>; 2] {
         let below = pos - IVec3::Y;
         let next_to = pos + direction.normal();
-        let width = dist_manhattan(*pos, *root_origin);
+        let width = (*pos - *root_origin).abs().element_sum();
         if width > self.max_root_width - 3 && width <= self.max_root_width {
             if rng.next_f32() < self.random_skew_chance {
                 [Some(below), Some(next_to - IVec3::Y)]

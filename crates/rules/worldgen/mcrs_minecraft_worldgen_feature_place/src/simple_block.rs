@@ -1,5 +1,3 @@
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
-
 use glam::IVec3;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_scheduled_tick::{PendingTick, TickUrgency};
@@ -70,15 +68,15 @@ fn place_state<W: WorldGenVolume>(
     let above = at + IVec3::Y;
     let above_state = volume.get(above);
     let world = volume.world();
-    if !holds(&world.air_states, above_state)
+    if !world.air_states.contains(above_state.0 as usize)
         && (world.fluid_state_of(state) != world.fluid_state_of(above_state)
-            || !holds(&world.replaceable, above_state))
+            || !world.replaceable.contains(above_state.0 as usize))
     {
         return false;
     }
 
-    let lower_wet = holds(&world.water_fluid, volume.get(at));
-    let upper_wet = holds(&world.water_fluid, above_state);
+    let lower_wet = world.water_fluid.contains(volume.get(at).0 as usize);
+    let upper_wet = world.water_fluid.contains(above_state.0 as usize);
     volume.set(at, halves.half(false, lower_wet));
     volume.set(above, halves.half(true, upper_wet));
     true

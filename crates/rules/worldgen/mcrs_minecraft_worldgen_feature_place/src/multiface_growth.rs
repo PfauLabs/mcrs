@@ -1,6 +1,5 @@
 use crate::face_bit;
 use mcrs_minecraft_random::{shuffle, shuffled};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 use rustc_hash::FxHashMap as HashMap;
 
 use mcrs_minecraft_chunk::VoxelId;
@@ -51,9 +50,10 @@ impl MultifaceStates {
         if !volume.holds(&volume.world().sturdy_up, pos + direction.normal()) {
             return None;
         }
-        let (faces, waterlogged) = self
-            .faces_of(old_state)
-            .unwrap_or((0, holds(&volume.world().water_source, old_state)));
+        let (faces, waterlogged) = self.faces_of(old_state).unwrap_or((
+            0,
+            volume.world().water_source.contains(old_state.0 as usize),
+        ));
         self.with_face(faces, waterlogged, direction)
     }
 }
@@ -118,7 +118,7 @@ pub fn place_multiface_growth<W: WorldGenVolume>(
 
 fn is_air_or_water<W: WorldGenVolume>(volume: &W, state: VoxelId) -> bool {
     let world = volume.world();
-    holds(&world.air_states, state) || holds(&world.water_states, state)
+    world.air_states.contains(state.0 as usize) || world.water_states.contains(state.0 as usize)
 }
 
 fn place_growth_if_possible<W: WorldGenVolume>(
@@ -194,7 +194,7 @@ fn spread_toward<W: WorldGenVolume>(
 
     for (target, face) in spread_positions(pos, spread, from_face) {
         let existing = volume.get(target);
-        let replaceable = holds(&volume.world().air_states, existing)
+        let replaceable = volume.world().air_states.contains(existing.0 as usize)
             || cfg.states.faces_of(existing).is_some()
             || existing == volume.world().water;
         if !replaceable {

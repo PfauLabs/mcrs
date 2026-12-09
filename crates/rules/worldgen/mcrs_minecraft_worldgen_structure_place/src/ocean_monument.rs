@@ -6,7 +6,7 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume, WorldSt
 use mcrs_minecraft_worldgen_structure::piece::{
     MonumentRoom, MonumentRoomKind, OceanMonumentPiece,
 };
-use mcrs_minecraft_worldgen_template_place::entity::elder_guardian;
+use mcrs_minecraft_worldgen_template_place::elder_guardian;
 
 use crate::canvas::{PieceCanvas, replaceable_by_structures};
 use crate::{Oriented, block_mask};

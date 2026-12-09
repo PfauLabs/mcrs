@@ -17,7 +17,6 @@ use super::provider::StateProvider;
 use mcrs_minecraft_block_entity::BEE_MIN_TICKS_IN_HIVE;
 use mcrs_minecraft_block_entity::{BeeOccupant, GeneratedBlockEntity};
 use mcrs_minecraft_random::{shuffle, shuffled};
-use mcrs_minecraft_worldgen_template_place::placer_math::random_horizontal;
 
 const HIVE_SIDES: [Direction; 3] = [Direction::East, Direction::South, Direction::West];
 
@@ -593,7 +592,10 @@ impl<W: WorldGenVolume, S: TreeSink<W>> DecoratorContext<'_, W, S> {
     }
 
     fn place_mushrooms_on_standing_tree(&mut self, rng: &mut WorldgenRandom, base_y: i32) {
-        let first = random_horizontal(rng);
+        let first = Direction::HORIZONTAL
+            .get(rng.next_i32_bound(4) as usize)
+            .copied()
+            .unwrap_or(Direction::North);
         let sides = [first, Rotation::Clockwise90.rotate(first)];
         for index in 0..self.logs.len() {
             let Some(&log) = self.logs.get(index) else {

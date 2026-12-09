@@ -6,7 +6,7 @@ use mcrs_minecraft_random::{Random, block_pos_seed};
 use mcrs_minecraft_worldgen_feature::placer::WorldGenVolume;
 use mcrs_minecraft_worldgen_feature::pool::LiquidSettings;
 use mcrs_minecraft_worldgen_structure::hardcoded::mineshaft::decorates_first;
-use mcrs_minecraft_worldgen_template_place::template::{Placement, SettingsRandom, place_template};
+use mcrs_minecraft_worldgen_template_place::{Placement, SettingsRandom, place_template};
 use mcrs_voxel::{BlockPos, BoundingBox, ColumnPos, SectionPos};
 
 use crate::feature_program::{CompiledElement, CompiledStructure, FeatureProgram};

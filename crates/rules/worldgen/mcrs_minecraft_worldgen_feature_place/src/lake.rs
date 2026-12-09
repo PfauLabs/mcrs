@@ -6,7 +6,6 @@ use mcrs_minecraft_worldgen_feature::placer::{BiomeMask, Predicate, WorldGenVolu
 use mcrs_voxel::BlockPos;
 
 use crate::tree::provider::StateProvider;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 const WIDTH: usize = 16;
 const DEPTH: usize = 8;
@@ -32,7 +31,7 @@ fn cell(grid: &[bool], x: usize, z: usize, y: usize) -> bool {
 
 fn is_liquid<W: WorldGenVolume>(volume: &W, state: VoxelId) -> bool {
     let world = volume.world();
-    holds(&world.water_states, state) || holds(&world.lava_states, state)
+    world.water_states.contains(state.0 as usize) || world.lava_states.contains(state.0 as usize)
 }
 
 fn on_shell(grid: &[bool], x: usize, z: usize, y: usize) -> bool {
@@ -72,7 +71,7 @@ pub fn place_lake<W: WorldGenVolume>(
                 if y >= 4 && is_liquid(volume, state) {
                     return false;
                 }
-                if y < 4 && !holds(&volume.world().solid, state) && state != fluid {
+                if y < 4 && !volume.world().solid.contains(state.0 as usize) && state != fluid {
                     return false;
                 }
                 if !config.can_place_feature.test(volume, pos) {
@@ -102,7 +101,7 @@ pub fn place_lake<W: WorldGenVolume>(
     }
 
     let barrier = config.barrier.state(volume, rng, origin);
-    if !holds(&volume.world().air_states, barrier) {
+    if !volume.world().air_states.contains(barrier.0 as usize) {
         for x in 0..WIDTH {
             for z in 0..WIDTH {
                 for y in 0..DEPTH {
@@ -123,7 +122,7 @@ pub fn place_lake<W: WorldGenVolume>(
         }
     }
 
-    if holds(&volume.world().water_states, fluid) {
+    if volume.world().water_states.contains(fluid.0 as usize) {
         for x in 0..WIDTH {
             for z in 0..WIDTH {
                 let pos = origin + IVec3::new(x as i32, 4, z as i32);

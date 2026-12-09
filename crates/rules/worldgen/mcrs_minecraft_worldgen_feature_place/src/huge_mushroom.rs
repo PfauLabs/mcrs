@@ -9,7 +9,6 @@ use mcrs_voxel::BlockPos;
 
 use crate::tables::BlockTables;
 use crate::tree::provider::StateProvider;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MushroomCap {
@@ -92,7 +91,9 @@ fn valid_position<W: WorldGenVolume>(
         for dx in -radius..=radius {
             for dz in -radius..=radius {
                 let state = volume.get(at + IVec3::new(dx, dy, dz));
-                if !holds(&volume.world().air_states, state) && !holds(&cfg.leaves, state) {
+                if !volume.world().air_states.contains(state.0 as usize)
+                    && !cfg.leaves.contains(state.0 as usize)
+                {
                     return false;
                 }
             }
@@ -175,7 +176,9 @@ fn place_block<W: WorldGenVolume>(
     state: VoxelId,
 ) {
     let current = volume.get(pos);
-    if holds(&volume.world().air_states, current) || holds(&cfg.replaceable_by_mushrooms, current) {
+    if volume.world().air_states.contains(current.0 as usize)
+        || cfg.replaceable_by_mushrooms.contains(current.0 as usize)
+    {
         volume.set(pos, state);
     }
 }

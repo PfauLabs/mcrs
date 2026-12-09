@@ -88,8 +88,8 @@ use mcrs_minecraft_worldgen_feature_place::tree::decorator::TreeSink;
 use mcrs_minecraft_worldgen_feature_place::tree::{CompiledTree, place_tree};
 use mcrs_minecraft_worldgen_feature_place::vines::place_vines;
 use mcrs_minecraft_worldgen_structure::PieceBox;
-use mcrs_minecraft_worldgen_template_place::entity::GeneratedEntity;
-use mcrs_minecraft_worldgen_template_place::template::{
+use mcrs_minecraft_worldgen_template_place::GeneratedEntity;
+use mcrs_minecraft_worldgen_template_place::{
     CompiledChain, Placement, SettingsRandom, place_template,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};

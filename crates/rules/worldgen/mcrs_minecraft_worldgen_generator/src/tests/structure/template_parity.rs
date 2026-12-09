@@ -29,7 +29,7 @@ use mcrs_minecraft_worldgen_feature::proto::{
 };
 use mcrs_minecraft_worldgen_feature::rule_test::RuleTest;
 use mcrs_minecraft_worldgen_fixtures::dump_string;
-use mcrs_minecraft_worldgen_template_place::template::{
+use mcrs_minecraft_worldgen_template_place::{
     ChainKind, Placement, SettingsRandom, compile_chain, mirror_state, place_template, rotate_state,
 };
 use mcrs_voxel::{BlockPos, BoundingBox};

@@ -13,7 +13,6 @@ use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
 use mcrs_minecraft_worldgen_feature::tree::{TrunkPlacer, UniformIntRange};
 
 use super::provider::StateProvider;
-use mcrs_minecraft_worldgen_template_place::placer_math::{dist_manhattan, random_horizontal};
 
 pub use mcrs_minecraft_core::Axis;
 use mcrs_voxel::BlockPos;
@@ -482,7 +481,10 @@ impl Trunk {
     ) -> Vec<FoliageAttachment> {
         cx.place_below_trunk_block(rng, origin - IVec3::Y);
         let mut attachments = Vec::new();
-        let lean_direction = random_horizontal(rng);
+        let lean_direction = Direction::HORIZONTAL
+            .get(rng.next_i32_bound(4) as usize)
+            .copied()
+            .unwrap_or(Direction::North);
         let lean_height = tree_height - rng.next_i32_bound(4) - 1;
         let mut lean_steps = 3 - rng.next_i32_bound(3);
         let (mut tx, mut tz) = (origin.x, origin.z);
@@ -507,7 +509,10 @@ impl Trunk {
 
         tx = origin.x;
         tz = origin.z;
-        let branch_direction = random_horizontal(rng);
+        let branch_direction = Direction::HORIZONTAL
+            .get(rng.next_i32_bound(4) as usize)
+            .copied()
+            .unwrap_or(Direction::North);
         if branch_direction != lean_direction {
             let mut yo = lean_height - rng.next_i32_bound(2) - 1;
             let mut branch_steps = 1 + rng.next_i32_bound(3);
@@ -611,7 +616,10 @@ impl Trunk {
         cx.place_below_trunk_block(rng, below + IVec3::Z);
         cx.place_below_trunk_block(rng, below + IVec3::X + IVec3::Z);
 
-        let lean_direction = random_horizontal(rng);
+        let lean_direction = Direction::HORIZONTAL
+            .get(rng.next_i32_bound(4) as usize)
+            .copied()
+            .unwrap_or(Direction::North);
         let lean_height = tree_height - rng.next_i32_bound(4);
         let mut lean_steps = 2 - rng.next_i32_bound(3);
         let (mut tx, mut tz) = (origin.x, origin.z);
@@ -774,7 +782,10 @@ impl Trunk {
         min_height_for_leaves: &Bounded<1, { i32::MAX }, 1>,
         bend_length: &IntProvider,
     ) -> Vec<FoliageAttachment> {
-        let direction = random_horizontal(rng);
+        let direction = Direction::HORIZONTAL
+            .get(rng.next_i32_bound(4) as usize)
+            .copied()
+            .unwrap_or(Direction::North);
         let log_height = tree_height - 1;
         let mut at = origin;
         cx.place_below_trunk_block(rng, at - IVec3::Y);
@@ -827,7 +838,10 @@ impl Trunk {
                 && height_pos < tree_height - 1
                 && rng.next_f32() < place_branch_per_log_probability.0 as f32
             {
-                let branch_dir = random_horizontal(rng);
+                let branch_dir = Direction::HORIZONTAL
+                    .get(rng.next_i32_bound(4) as usize)
+                    .copied()
+                    .unwrap_or(Direction::North);
                 let branch_len = extra_branch_length.sample(rng);
                 let branch_pos = 0.max(branch_len - extra_branch_length.sample(rng) - 1);
                 let branch_steps = extra_branch_steps.sample(rng);
@@ -948,7 +962,10 @@ impl Trunk {
             ));
         }
 
-        let tree_direction = random_horizontal(rng);
+        let tree_direction = Direction::HORIZONTAL
+            .get(rng.next_i32_bound(4) as usize)
+            .copied()
+            .unwrap_or(Direction::North);
         let sideways = tree_direction.axis();
         let first = CherrySide {
             sideways_axis: sideways,
@@ -1011,7 +1028,7 @@ impl Trunk {
         };
 
         loop {
-            let distance = dist_manhattan(*log_pos, *branch_end_pos);
+            let distance = (*log_pos - *branch_end_pos).abs().element_sum();
             if distance == 0 {
                 return FoliageAttachment::new(branch_end_pos + IVec3::Y, 0, false);
             }

@@ -5,7 +5,6 @@ use mcrs_minecraft_value_provider::IntProvider;
 use mcrs_minecraft_worldgen_feature::placer::{Predicate, StateMask, WorldGenVolume};
 
 use crate::tree::provider::StateProvider;
-use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 use mcrs_voxel::BlockPos;
 
 #[derive(Clone, Debug)]
@@ -43,7 +42,7 @@ where
         let y = origin.y + rng.next_i32_bound(1);
         let z = origin.z - cluster_reach + rng.next_i32_bound(span);
         let center = BlockPos::new(x, y, z);
-        let height = column_height - dist_manhattan(center.as_ivec3(), origin.as_ivec3());
+        let height = column_height - (center.as_ivec3() - origin.as_ivec3()).abs().element_sum();
         if height >= 0 {
             let reach = config.column_reach.sample(rng);
             placed |= place_column(config, volume, rng, center, height, reach);
@@ -67,7 +66,7 @@ where
     for dz in -reach..=reach {
         for dx in -reach..=reach {
             let at = center + IVec3::new(dx, 0, dz);
-            let step_limit = dist_manhattan(at.as_ivec3(), center.as_ivec3());
+            let step_limit = (at.as_ivec3() - center.as_ivec3()).abs().element_sum();
             let start = if config.can_replace.test(volume, at) {
                 find_surface(config, volume, at, step_limit)
             } else {
@@ -234,7 +233,7 @@ mod tests {
             let x = AT.x - 2 + replay.next_i32_bound(5);
             let y = AT.y + replay.next_i32_bound(1);
             let z = AT.z - 2 + replay.next_i32_bound(5);
-            if 5 - dist_manhattan(IVec3::new(x, y, z), AT.as_ivec3()) >= 0 {
+            if 5 - (IVec3::new(x, y, z) - AT.as_ivec3()).abs().element_sum() >= 0 {
                 replay.next_i32_bound(2);
             }
         }

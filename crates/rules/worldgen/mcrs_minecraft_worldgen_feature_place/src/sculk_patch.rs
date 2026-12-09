@@ -5,11 +5,9 @@ use mcrs_minecraft_core::Direction;
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::worldgen::WorldgenRandom;
 use mcrs_minecraft_worldgen_feature::placer::{StateMask, WorldGenVolume};
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 use crate::multiface_growth::{MultifaceStates, spread_positions};
 use crate::tree::trunk::all_shuffled;
-use mcrs_minecraft_worldgen_template_place::placer_math::dist_manhattan;
 use mcrs_voxel::BlockPos;
 
 const GROWTH_SPAWN_COST: i32 = 50;
@@ -69,7 +67,7 @@ impl CompiledSculkPatch {
     fn behaviour(&self, state: VoxelId) -> Behaviour {
         if self.vein.faces_of(state).is_some() {
             Behaviour::Vein
-        } else if holds(&self.sculk_states, state) {
+        } else if self.sculk_states.contains(state.0 as usize) {
             Behaviour::Sculk
         } else {
             Behaviour::Default
@@ -109,14 +107,14 @@ fn can_spread_from<W: WorldGenVolume>(
     if config.behaviour(state) != Behaviour::Default {
         return true;
     }
-    if !holds(&volume.world().air_states, state) && state != volume.world().water {
+    if !volume.world().air_states.contains(state.0 as usize) && state != volume.world().water {
         return false;
     }
     Direction::ALL.into_iter().any(|direction| {
-        holds(
-            &volume.world().sturdy_up,
-            volume.get(origin + direction.normal()),
-        )
+        volume
+            .world()
+            .sturdy_up
+            .contains(volume.get(origin + direction.normal()).0 as usize)
     })
 }
 
@@ -232,8 +230,8 @@ fn attempt_spread_vein<W: WorldGenVolume>(
             None => spread_all(config, volume, state, pos, SAME_SPACE_ORDER),
             Some(0) => spread_all(config, volume, state, pos, DEFAULT_SPREAD_ORDER),
             Some(faces) => {
-                (holds(&volume.world().air_states, state)
-                    || holds(&volume.world().water_source, state))
+                (volume.world().air_states.contains(state.0 as usize)
+                    || volume.world().water_source.contains(state.0 as usize))
                     && regrow(config, volume, pos, state, faces)
             }
         },
@@ -250,10 +248,10 @@ fn regrow<W: WorldGenVolume>(
     let mut grown = 0u8;
     for direction in Direction::ALL {
         if faces & face_bit(direction) != 0
-            && holds(
-                &volume.world().sturdy_up,
-                volume.get(pos + direction.normal()),
-            )
+            && volume
+                .world()
+                .sturdy_up
+                .contains(volume.get(pos + direction.normal()).0 as usize)
         {
             grown |= face_bit(direction);
         }
@@ -261,7 +259,7 @@ fn regrow<W: WorldGenVolume>(
     if grown == 0 {
         return false;
     }
-    let waterlogged = holds(&volume.world().any_fluid, existing);
+    let waterlogged = volume.world().any_fluid.contains(existing.0 as usize);
     let Some(vein) = config.vein_state(grown, waterlogged) else {
         return false;
     };
@@ -341,24 +339,25 @@ fn can_spread_into<W: WorldGenVolume>(
     if volume.holds(&config.blocks_vein, target + face.normal()) {
         return false;
     }
-    if dist_manhattan(source.as_ivec3(), target.as_ivec3()) == 2
-        && holds(
-            &volume.world().sturdy_up,
-            volume.get(source + face.opposite().normal()),
-        )
+    if (source.as_ivec3() - target.as_ivec3()).abs().element_sum() == 2
+        && volume
+            .world()
+            .sturdy_up
+            .contains(volume.get(source + face.opposite().normal()).0 as usize)
     {
         return false;
     }
     let existing = volume.get(target);
-    if holds(&volume.world().any_fluid, existing) && !holds(&volume.world().water_source, existing)
+    if volume.world().any_fluid.contains(existing.0 as usize)
+        && !volume.world().water_source.contains(existing.0 as usize)
     {
         return false;
     }
-    if holds(&config.fire, existing) {
+    if config.fire.contains(existing.0 as usize) {
         return false;
     }
-    let replaceable = holds(&volume.world().replaceable, existing)
-        || holds(&volume.world().air_states, existing)
+    let replaceable = volume.world().replaceable.contains(existing.0 as usize)
+        || volume.world().air_states.contains(existing.0 as usize)
         || config.vein.faces_of(existing).is_some()
         || existing == volume.world().water;
     replaceable
@@ -504,7 +503,7 @@ fn can_place_growth<W: WorldGenVolume>(
     pos: BlockPos,
 ) -> bool {
     let above = volume.get(pos + IVec3::Y);
-    if !holds(&volume.world().air_states, above) && above != volume.world().water {
+    if !volume.world().air_states.contains(above.0 as usize) && above != volume.world().water {
         return false;
     }
     let mut found = 0;
@@ -626,7 +625,7 @@ fn has_substrate_access<W: WorldGenVolume>(
 }
 
 fn movement_unobstructed<W: WorldGenVolume>(volume: &W, from: BlockPos, to: BlockPos) -> bool {
-    if dist_manhattan(from.as_ivec3(), to.as_ivec3()) == 1 {
+    if (from.as_ivec3() - to.as_ivec3()).abs().element_sum() == 1 {
         return true;
     }
     let delta = to - from;

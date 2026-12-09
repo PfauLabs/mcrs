@@ -18,7 +18,6 @@ use mcrs_voxel::BlockPos;
 use crate::tables::BlockTables;
 use crate::tree::provider::StateProvider;
 use mcrs_minecraft_worldgen_feature::column::scan_column;
-use mcrs_minecraft_worldgen_template_place::placer_math::holds;
 
 #[derive(Clone, Debug)]
 pub struct CompiledDisk {
@@ -168,8 +167,8 @@ fn water_floor<W: WorldGenVolume>(
         volume,
         at,
         cfg.floor_search_range,
-        |s| holds(water, s),
-        |s| !holds(water, s),
+        |s| water.contains(s.0 as usize),
+        |s| !water.contains(s.0 as usize),
     )
     .and_then(|column| column.floor)
 }
