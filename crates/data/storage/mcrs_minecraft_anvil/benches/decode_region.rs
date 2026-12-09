@@ -1,9 +1,11 @@
 use std::hint::black_box;
 
 use criterion::{Criterion, Throughput, criterion_group, criterion_main};
-use mcrs_minecraft_anvil::fixture;
 use mcrs_minecraft_anvil::{PaletteLookup, Properties, parse_chunk};
 use mcrs_minecraft_chunk::VoxelId;
+
+#[path = "../tests/it/region_chunks.rs"]
+mod region_chunks;
 
 struct Names;
 
@@ -36,10 +38,12 @@ impl PaletteLookup<u8> for Names {
     reason = "the workspace fixture must parse; a broken fixture invalidates every measurement"
 )]
 fn bench_decode(c: &mut Criterion) {
-    let chunks: Vec<_> = fixture::region_chunks().collect();
+    let chunks: Vec<_> = region_chunks::region_chunks().collect();
 
     let mut group = c.benchmark_group("anvil_decode");
-    group.throughput(Throughput::Elements(fixture::cell_count()));
+    group.throughput(Throughput::Elements(
+        (region_chunks::CHUNKS * region_chunks::SECTIONS_PER_CHUNK * 4096) as u64,
+    ));
     group.sample_size(20);
 
     group.bench_function("parse_region", |b| {

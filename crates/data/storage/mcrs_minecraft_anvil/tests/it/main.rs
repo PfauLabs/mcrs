@@ -6,6 +6,7 @@ mod external_file;
 mod fixture;
 mod light;
 mod record;
+mod region_chunks;
 mod retrogen;
 mod sections;
 mod slots;

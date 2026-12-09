@@ -4296,7 +4296,6 @@ dependencies = [
  "flate2",
  "lz4-java-wrc",
  "mcrs_atomic_file",
- "mcrs_minecraft_anvil",
  "mcrs_minecraft_block_key",
  "mcrs_minecraft_chunk",
  "mcrs_minecraft_chunk_key",

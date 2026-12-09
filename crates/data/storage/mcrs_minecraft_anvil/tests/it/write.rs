@@ -20,7 +20,7 @@ use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_voxel::{BlockPos, ColumnPos};
 
-use mcrs_minecraft_anvil::fixture::region_chunks;
+use crate::region_chunks::region_chunks;
 
 pub(crate) struct Named {
     pub(crate) chunk: Chunk,
@@ -200,7 +200,7 @@ fn a_region_read_and_written_back_reads_equal() {
 mod exhaustive {
     #[test]
     fn a_region_read_and_written_back_reads_equal() {
-        super::reads_equal_after_a_round_trip("write_all", mcrs_minecraft_anvil::fixture::CHUNKS);
+        super::reads_equal_after_a_round_trip("write_all", crate::region_chunks::CHUNKS);
     }
 }
 

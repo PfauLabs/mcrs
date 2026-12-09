@@ -27,14 +27,9 @@ lz4-java-wrc = "0.2.0"
 mcrs_minecraft_chunk_key.workspace = true
 
 [dev-dependencies]
-mcrs_minecraft_anvil = { workspace = true, features = ["bench-helpers"] }
 criterion = { workspace = true }
 mcrs_minecraft_fixtures.workspace = true
-
-[features]
-bench-helpers = []
 
 [[bench]]
 name = "decode_region"
 harness = false
-required-features = ["bench-helpers"]

@@ -10,18 +10,14 @@ use mcrs_minecraft_core::VERSION;
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 
-use crate::LIGHT_BYTES;
+use mcrs_minecraft_anvil::LIGHT_BYTES;
 
-pub const CHUNKS: usize = 1024;
-pub const SECTIONS_PER_CHUNK: usize = 24;
+pub(crate) const CHUNKS: usize = 1024;
+pub(crate) const SECTIONS_PER_CHUNK: usize = 24;
 
-pub fn region_chunks() -> impl Iterator<Item = Vec<u8>> {
+pub(crate) fn region_chunks() -> impl Iterator<Item = Vec<u8>> {
     let mut rng = Rng(0x2545_f491_4f6c_dd1d);
     (0..CHUNKS).map(move |i| chunk(i as i32 % 32, i as i32 / 32, &mut rng))
-}
-
-pub fn cell_count() -> u64 {
-    (CHUNKS * SECTIONS_PER_CHUNK * 4096) as u64
 }
 
 struct Rng(u64);

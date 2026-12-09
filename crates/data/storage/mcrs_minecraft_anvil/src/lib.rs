@@ -1,8 +1,6 @@
 mod chunk;
 mod chunk_read;
 mod directory_entry;
-#[cfg(any(test, feature = "bench-helpers"))]
-pub mod fixture;
 mod held_header;
 mod method_recovery;
 mod palette;
