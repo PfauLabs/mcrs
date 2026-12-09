@@ -5844,6 +5844,7 @@ version = "0.5.8"
 dependencies = [
  "mcrs_minecraft_keys",
  "mcrs_minecraft_resource",
+ "mcrs_minecraft_text",
  "mcrs_minecraft_wire",
 ]
 

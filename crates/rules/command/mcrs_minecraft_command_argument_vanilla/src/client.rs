@@ -6,8 +6,11 @@ use mcrs_command::{ArgumentSet, ContextView};
 use mcrs_command_graph::{BuildError, Graph, GraphBuilder, NodeId};
 use mcrs_command_syntax::SuggestionBuilder;
 use mcrs_minecraft_command::{Lookup, Source, identifier_matches};
-use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
+use mcrs_minecraft_command_tree::{
+    ArgumentParser, CommandNode, CommandNodeKind, SuggestionType as WireSuggestionType,
+};
 use mcrs_minecraft_keys::command_argument_type as parser;
+use mcrs_minecraft_keys::command_suggestion_type;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
 use std::collections::VecDeque;
@@ -26,7 +29,7 @@ pub enum SuggestionType {
 
 impl From<ResourceLocation<'_>> for SuggestionType {
     fn from(name: ResourceLocation<'_>) -> Self {
-        if name == mcrs_minecraft_resource::rl!("minecraft:available_sounds") {
+        if name == command_suggestion_type::AVAILABLE_SOUNDS {
             SuggestionType::AvailableSounds
         } else {
             SuggestionType::AskServer
@@ -250,9 +253,11 @@ pub fn client_tree(
                     parser,
                     suggestions,
                 } => {
-                    let suggestions = suggestions
-                        .as_ref()
-                        .map_or(SuggestionType::OfType, |name| SuggestionType::from(*name));
+                    let suggestions = match suggestions {
+                        None => SuggestionType::OfType,
+                        Some(WireSuggestionType::Key(name)) => SuggestionType::from(*name),
+                        Some(WireSuggestionType::Literal(_)) => SuggestionType::AskServer,
+                    };
                     builder
                         .argument(parent, name, argument(parser, suggestions, registries), ())?
                         .node()

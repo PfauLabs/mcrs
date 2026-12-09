@@ -35,7 +35,12 @@ fn tp() -> ClientGraph {
     );
     let location = t.add(
         tp,
-        Wire::Argument("location", parser::VEC3, ParserProperties::None, None),
+        Wire::Argument(
+            "location",
+            parser::VEC3,
+            ParserProperties::Center(true),
+            None,
+        ),
         true,
     );
     t.add(
@@ -118,7 +123,7 @@ fn arguments_of_the_last_context_take_the_colour_cycle_and_trailing_text_is_red(
         item,
         Wire::Argument(
             "count",
-            parser::BRIGADIER_INTEGER,
+            parser::INTEGER,
             ParserProperties::Integer(mcrs_minecraft_command_tree::NumberRange {
                 min: None,
                 max: None,
@@ -187,8 +192,8 @@ fn ask_server_tree() -> ClientGraph {
         x,
         Wire::Argument(
             "rest",
-            parser::BRIGADIER_STRING,
-            greedy(),
+            parser::GREEDY_STRING,
+            ParserProperties::None,
             Some("minecraft:ask_server"),
         ),
         true,

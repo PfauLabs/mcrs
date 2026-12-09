@@ -2,7 +2,7 @@ use crate::permission::PermissionCheck;
 use crate::source::Source;
 use mcrs_command_graph::{Graph, NodeId, NodeKind};
 use mcrs_command_syntax::SuggestionList;
-use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind};
+use mcrs_minecraft_command_tree::{ArgumentParser, CommandNode, CommandNodeKind, SuggestionType};
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_text::Text;
 use mcrs_minecraft_wire::{VarInt, utf16_position};
@@ -86,7 +86,7 @@ pub fn player_tree<'a, A: WireArgument, H, L>(
             NodeKind::Argument { name, argument } => CommandNodeKind::Argument {
                 name: Cow::Borrowed(name),
                 parser: argument.wire()?,
-                suggestions: argument.suggestion_type(),
+                suggestions: argument.suggestion_type().map(SuggestionType::Key),
             },
         };
         nodes.push(CommandNode {

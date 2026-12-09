@@ -23,7 +23,7 @@ use mcrs_minecraft_command_argument::{TimeArgument, TimeMarkerArgument, Timeline
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
 };
-use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties, StringMode};
+use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties};
 use mcrs_minecraft_keys::command_argument_type as parser;
 use mcrs_minecraft_resource::ResourceLocation;
 use mcrs_minecraft_wire::VarInt;
@@ -218,8 +218,7 @@ fn limits<T: Copy>(range: &NumberRange<T>, any: (T, T)) -> (T, T) {
     (range.min.unwrap_or(any.0), range.max.unwrap_or(any.1))
 }
 
-const UNIT_ARGUMENTS: [VanillaArgument; 14] = [
-    VanillaArgument::Vec3(Vec3Argument),
+const UNIT_ARGUMENTS: [VanillaArgument; 13] = [
     VanillaArgument::Rotation(RotationArgument),
     VanillaArgument::ResourceLocationBuf(ResourceLocationArgument),
     VanillaArgument::EntityAnchor(EntityAnchorArgument),
@@ -277,32 +276,32 @@ impl VanillaArgument {
             .and_then(|index| parser::ENTRIES.get(index))
             .copied()?;
         let argument = match (key, &parser.properties) {
-            (key, ParserProperties::None) if key == parser::BRIGADIER_BOOL => BoolArgument.into(),
-            (key, ParserProperties::Integer(range)) if key == parser::BRIGADIER_INTEGER => {
+            (key, ParserProperties::None) if key == parser::BOOL => BoolArgument.into(),
+            (key, ParserProperties::Integer(range)) if key == parser::INTEGER => {
                 let (min, max) =
                     limits(range, (IntegerArgument::ANY.min, IntegerArgument::ANY.max));
                 IntegerArgument { min, max }.into()
             }
-            (key, ParserProperties::Long(range)) if key == parser::BRIGADIER_LONG => {
+            (key, ParserProperties::Long(range)) if key == parser::LONG => {
                 let (min, max) = limits(range, (LongArgument::ANY.min, LongArgument::ANY.max));
                 LongArgument { min, max }.into()
             }
-            (key, ParserProperties::Float(range)) if key == parser::BRIGADIER_FLOAT => {
+            (key, ParserProperties::Float(range)) if key == parser::FLOAT => {
                 let (min, max) = limits(range, (FloatArgument::ANY.min, FloatArgument::ANY.max));
                 FloatArgument { min, max }.into()
             }
-            (key, ParserProperties::Double(range)) if key == parser::BRIGADIER_DOUBLE => {
+            (key, ParserProperties::Double(range)) if key == parser::DOUBLE => {
                 let (min, max) = limits(range, (DoubleArgument::ANY.min, DoubleArgument::ANY.max));
                 DoubleArgument { min, max }.into()
             }
-            (key, ParserProperties::String(mode)) if key == parser::BRIGADIER_STRING => {
-                match mode {
-                    StringMode::Word => StringArgument::Word,
-                    StringMode::Phrase => StringArgument::Phrase,
-                    StringMode::Greedy => StringArgument::Greedy,
-                }
-                .into()
+            (key, ParserProperties::None) if key == parser::WORD => StringArgument::Word.into(),
+            (key, ParserProperties::None) if key == parser::QUOTED_STRING => {
+                StringArgument::Phrase.into()
             }
+            (key, ParserProperties::None) if key == parser::GREEDY_STRING => {
+                StringArgument::Greedy.into()
+            }
+            (key, ParserProperties::Center(_)) if key == parser::VEC3 => Vec3Argument.into(),
             (
                 key,
                 &ParserProperties::Entity {
@@ -314,12 +313,10 @@ impl VanillaArgument {
                 players_only,
             }
             .into(),
-            (key, ParserProperties::Registry(name))
-                if key == parser::RESOURCE_OR_TAG || key == parser::RESOURCE_OR_TAG_KEY =>
-            {
+            (key, ParserProperties::Registry(name)) if key == parser::RESOURCE_OR_TAG => {
                 ResourceOrTagArgument {
                     registry: registry(*name)?,
-                    must_exist: key == parser::RESOURCE_OR_TAG,
+                    must_exist: true,
                 }
                 .into()
             }
@@ -329,9 +326,10 @@ impl VanillaArgument {
                 }
                 .into()
             }
-            (key, &ParserProperties::Time(min)) if key == parser::TIME => {
-                TimeArgument { min }.into()
+            (key, ParserProperties::Time(range)) if key == parser::TIME => TimeArgument {
+                min: range.min.unwrap_or(i32::MIN),
             }
+            .into(),
             (_, ParserProperties::None) => UNIT_ARGUMENTS
                 .into_iter()
                 .find(|argument| argument.wire().is_ok_and(|wire| wire.id == parser.id))?,
@@ -357,30 +355,30 @@ impl WireArgument for VanillaArgument {
     fn wire(&self) -> Result<ArgumentParser<'static>, UnknownParser> {
         let registry = |registry: ResourceLocation<'static>| ParserProperties::Registry(registry);
         let (key, properties) = match *self {
-            VanillaArgument::Bool(_) => (parser::BRIGADIER_BOOL, ParserProperties::None),
+            VanillaArgument::Bool(_) => (parser::BOOL, ParserProperties::None),
             VanillaArgument::Integer(argument) => (
-                parser::BRIGADIER_INTEGER,
+                parser::INTEGER,
                 ParserProperties::Integer(range(argument.limits())),
             ),
             VanillaArgument::Long(argument) => (
-                parser::BRIGADIER_LONG,
+                parser::LONG,
                 ParserProperties::Long(range(argument.limits())),
             ),
             VanillaArgument::Float(argument) => (
-                parser::BRIGADIER_FLOAT,
+                parser::FLOAT,
                 ParserProperties::Float(range(argument.limits())),
             ),
             VanillaArgument::Double(argument) => (
-                parser::BRIGADIER_DOUBLE,
+                parser::DOUBLE,
                 ParserProperties::Double(range(argument.limits())),
             ),
             VanillaArgument::String(mode) => (
-                parser::BRIGADIER_STRING,
-                ParserProperties::String(match mode {
-                    StringArgument::Word => StringMode::Word,
-                    StringArgument::Phrase => StringMode::Phrase,
-                    StringArgument::Greedy => StringMode::Greedy,
-                }),
+                match mode {
+                    StringArgument::Word => parser::WORD,
+                    StringArgument::Phrase => parser::QUOTED_STRING,
+                    StringArgument::Greedy => parser::GREEDY_STRING,
+                },
+                ParserProperties::None,
             ),
             VanillaArgument::Entity(argument) => (
                 parser::ENTITY,
@@ -389,7 +387,7 @@ impl WireArgument for VanillaArgument {
                     players_only: argument.players_only,
                 },
             ),
-            VanillaArgument::Vec3(_) => (parser::VEC3, ParserProperties::None),
+            VanillaArgument::Vec3(_) => (parser::VEC3, ParserProperties::Center(true)),
             VanillaArgument::Rotation(_) => (parser::ROTATION, ParserProperties::None),
             VanillaArgument::ResourceLocationBuf(_) => {
                 (parser::RESOURCE_LOCATION, ParserProperties::None)
@@ -397,31 +395,29 @@ impl WireArgument for VanillaArgument {
             VanillaArgument::EntityAnchor(_) => (parser::ENTITY_ANCHOR, ParserProperties::None),
             VanillaArgument::Dimension(_) => (parser::DIMENSION, ParserProperties::None),
             VanillaArgument::GameMode(_) => (parser::GAMEMODE, ParserProperties::None),
-            VanillaArgument::ResourceOrTag(argument) => (
-                if argument.must_exist {
-                    parser::RESOURCE_OR_TAG
-                } else {
-                    parser::RESOURCE_OR_TAG_KEY
-                },
-                registry(argument.registry),
-            ),
+            VanillaArgument::ResourceOrTag(argument) => {
+                (parser::RESOURCE_OR_TAG, registry(argument.registry))
+            }
             VanillaArgument::BlockPos(_) => (parser::BLOCK_POS, ParserProperties::None),
             VanillaArgument::ColumnPos(_) => (parser::COLUMN_POS, ParserProperties::None),
             VanillaArgument::BlockState(_) => (parser::BLOCK_STATE, ParserProperties::None),
             VanillaArgument::Swizzle(_) => (parser::SWIZZLE, ParserProperties::None),
             VanillaArgument::Heightmap(_) => (parser::HEIGHTMAP, ParserProperties::None),
             VanillaArgument::BlockPredicate(_) => (parser::BLOCK_PREDICATE, ParserProperties::None),
-            VanillaArgument::Time(argument) => (parser::TIME, ParserProperties::Time(argument.min)),
+            VanillaArgument::Time(argument) => (
+                parser::TIME,
+                ParserProperties::Time(NumberRange {
+                    min: (argument.min != i32::MIN).then_some(argument.min),
+                    max: None,
+                }),
+            ),
             VanillaArgument::Resource(argument) => (parser::RESOURCE, registry(argument.registry)),
             VanillaArgument::TimeMarker(_) => (parser::RESOURCE_LOCATION, ParserProperties::None),
             VanillaArgument::Timeline(_) => (
                 parser::RESOURCE,
                 registry(TimelineArgument::RESOURCE.registry),
             ),
-            VanillaArgument::PlayerName(_) => (
-                parser::BRIGADIER_STRING,
-                ParserProperties::String(StringMode::Word),
-            ),
+            VanillaArgument::PlayerName(_) => (parser::WORD, ParserProperties::None),
             VanillaArgument::NbtCompound(_) => (parser::NBT_COMPOUND_TAG, ParserProperties::None),
             VanillaArgument::NbtPath(_) => (parser::NBT_PATH, ParserProperties::None),
         };
@@ -445,10 +441,9 @@ mod tests {
         let argument = VanillaArgument::from(PlayerNameArgument::Banned);
 
         assert_eq!(argument.suggestion_type(), Some(ASK_SERVER));
-        assert_eq!(
-            argument.wire().unwrap().properties,
-            ParserProperties::String(StringMode::Word)
-        );
+        let wire = argument.wire().unwrap();
+        assert_eq!(wire.id, parser_id(parser::WORD).unwrap());
+        assert_eq!(wire.properties, ParserProperties::None);
     }
 
     #[derive(Deserialize)]
@@ -499,14 +494,14 @@ mod tests {
     fn every_argument_the_server_sends_reads_back_as_itself() {
         let reported = reported();
         let mut arguments: Vec<(VanillaArgument, &str)> = vec![
-            (BoolArgument.into(), "brigadier:bool"),
+            (BoolArgument.into(), "minecraft:bool"),
             (
                 IntegerArgument {
                     min: 0,
                     max: IntegerArgument::ANY.max,
                 }
                 .into(),
-                "brigadier:integer",
+                "minecraft:integer",
             ),
             (
                 LongArgument {
@@ -514,7 +509,7 @@ mod tests {
                     max: 7,
                 }
                 .into(),
-                "brigadier:long",
+                "minecraft:long",
             ),
             (
                 FloatArgument {
@@ -522,12 +517,12 @@ mod tests {
                     max: 2.5,
                 }
                 .into(),
-                "brigadier:float",
+                "minecraft:float",
             ),
-            (DoubleArgument::ANY.into(), "brigadier:double"),
-            (StringArgument::Word.into(), "brigadier:string"),
-            (StringArgument::Phrase.into(), "brigadier:string"),
-            (StringArgument::Greedy.into(), "brigadier:string"),
+            (DoubleArgument::ANY.into(), "minecraft:double"),
+            (StringArgument::Word.into(), "minecraft:word"),
+            (StringArgument::Phrase.into(), "minecraft:quoted_string"),
+            (StringArgument::Greedy.into(), "minecraft:greedy_string"),
             (
                 EntityArgument {
                     single: true,
@@ -545,21 +540,14 @@ mod tests {
                 "minecraft:resource_or_tag",
             ),
             (
-                ResourceOrTagArgument {
-                    registry: ITEM,
-                    must_exist: false,
-                }
-                .into(),
-                "minecraft:resource_or_tag_key",
-            ),
-            (
                 ResourceArgument { registry: ITEM }.into(),
                 "minecraft:resource",
             ),
             (TimeArgument { min: 1 }.into(), "minecraft:time"),
+            (TimeArgument { min: i32::MIN }.into(), "minecraft:time"),
+            (Vec3Argument.into(), "minecraft:vec3"),
         ];
         let unit_names = [
-            "minecraft:vec3",
             "minecraft:rotation",
             "minecraft:resource_location",
             "minecraft:entity_anchor",
