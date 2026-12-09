@@ -21,7 +21,8 @@ use mcrs_minecraft_command_argument::{
 };
 use mcrs_minecraft_command_argument::{TimeArgument, TimeMarkerArgument, TimelineArgument};
 use mcrs_minecraft_command_coordinate::{
-    BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
+    BlockPosArgument, ColumnPosArgument, RotationArgument, SwizzleArgument, Vec2Argument,
+    Vec3Argument,
 };
 use mcrs_minecraft_command_tree::{ArgumentParser, NumberRange, ParserProperties};
 use mcrs_minecraft_keys::command_argument_type as parser;
@@ -40,6 +41,7 @@ pub enum VanillaArgument {
     Double(DoubleArgument),
     String(StringArgument),
     Entity(EntityArgument),
+    Vec2(Vec2Argument),
     Vec3(Vec3Argument),
     Rotation(RotationArgument),
     ResourceLocationBuf(ResourceLocationArgument),
@@ -91,6 +93,7 @@ variant_conversions! {
     Double(DoubleArgument)
     String(StringArgument)
     Entity(EntityArgument)
+    Vec2(Vec2Argument)
     Vec3(Vec3Argument)
     Rotation(RotationArgument)
     ResourceLocationBuf(ResourceLocationArgument)
@@ -147,6 +150,7 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
             VanillaArgument::Double(argument) => check(argument, input, start, source),
             VanillaArgument::String(argument) => check(argument, input, start, source),
             VanillaArgument::Entity(argument) => check(argument, input, start, source),
+            VanillaArgument::Vec2(argument) => check(argument, input, start, source),
             VanillaArgument::Vec3(argument) => check(argument, input, start, source),
             VanillaArgument::Rotation(argument) => check(argument, input, start, source),
             VanillaArgument::ResourceLocationBuf(argument) => check(argument, input, start, source),
@@ -179,6 +183,7 @@ impl<L: VanillaLookup> ArgumentSet<Source<'_, L>> for VanillaArgument {
         match self {
             VanillaArgument::Bool(_) => BoolArgument::suggest(builder),
             VanillaArgument::Entity(argument) => argument.suggest(source, builder),
+            VanillaArgument::Vec2(argument) => argument.suggest(builder),
             VanillaArgument::Vec3(argument) => argument.suggest(builder),
             VanillaArgument::EntityAnchor(_) => EntityAnchorArgument::suggest(builder),
             VanillaArgument::Dimension(_) => DimensionArgument::suggest(source, builder),
@@ -301,6 +306,9 @@ impl VanillaArgument {
             (key, ParserProperties::None) if key == parser::GREEDY_STRING => {
                 StringArgument::Greedy.into()
             }
+            (key, ParserProperties::Center(center)) if key == parser::VEC2 => {
+                Vec2Argument { center: *center }.into()
+            }
             (key, ParserProperties::Center(center)) if key == parser::VEC3 => {
                 Vec3Argument { center: *center }.into()
             }
@@ -389,6 +397,9 @@ impl WireArgument for VanillaArgument {
                     players_only: argument.players_only,
                 },
             ),
+            VanillaArgument::Vec2(argument) => {
+                (parser::VEC2, ParserProperties::Center(argument.center))
+            }
             VanillaArgument::Vec3(argument) => {
                 (parser::VEC3, ParserProperties::Center(argument.center))
             }
@@ -559,6 +570,8 @@ mod tests {
                 .into(),
                 "minecraft:time",
             ),
+            (Vec2Argument::CENTERED.into(), "minecraft:vec2"),
+            (Vec2Argument::EXACT.into(), "minecraft:vec2"),
             (Vec3Argument::CENTERED.into(), "minecraft:vec3"),
             (Vec3Argument::EXACT.into(), "minecraft:vec3"),
         ];

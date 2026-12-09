@@ -92,32 +92,34 @@ pub(crate) fn separator(
     }
 }
 
-pub(crate) fn read_axes<T: Copy>(
+pub(crate) fn read_axes<T: Copy, const AXES: usize>(
     reader: &mut Reader<'_>,
     completeness: Completeness,
+    incomplete: CoordinatesError,
     unread: T,
     mut read_axis: impl FnMut(&mut Reader<'_>, usize) -> Result<T, SyntaxError<CoordinatesError>>,
-) -> Result<[T; 3], SyntaxError<CoordinatesError>> {
+) -> Result<[T; AXES], SyntaxError<CoordinatesError>> {
     let start = reader.cursor();
-    let mut values = [unread; 3];
+    let mut values = [unread; AXES];
     for (axis, value) in values.iter_mut().enumerate() {
         if axis > 0 {
             if completeness == Completeness::Partial && reader.peek().is_none() {
                 break;
             }
-            separator(reader, start, CoordinatesError::Pos3dIncomplete)?;
+            separator(reader, start, incomplete)?;
         }
         *value = read_axis(reader, axis)?;
     }
     Ok(values)
 }
 
-pub(crate) fn read_local(
+pub(crate) fn read_local<const AXES: usize>(
     reader: &mut Reader<'_>,
     completeness: Completeness,
-) -> Result<[f64; 3], SyntaxError<CoordinatesError>> {
+    incomplete: CoordinatesError,
+) -> Result<[f64; AXES], SyntaxError<CoordinatesError>> {
     let start = reader.cursor();
-    read_axes(reader, completeness, 0.0, |reader, _| {
+    read_axes(reader, completeness, incomplete, 0.0, |reader, _| {
         if reader.peek().is_none() {
             return Err(SyntaxError::argument(
                 CoordinatesError::PosMissingDouble,
@@ -142,13 +144,21 @@ pub(crate) fn read_coordinates(
     axis: impl FnMut(&mut Reader<'_>, usize) -> Result<WorldCoordinate, SyntaxError<CoordinatesError>>,
 ) -> Result<Coordinates, SyntaxError<CoordinatesError>> {
     if reader.peek() == Some('^') {
-        return read_local(reader, completeness).map(Coordinates::Local);
+        return read_local(reader, completeness, CoordinatesError::Pos3dIncomplete)
+            .map(Coordinates::Local);
     }
     let unread = WorldCoordinate {
         value: 0.0,
         relative: true,
     };
-    read_axes(reader, completeness, unread, axis).map(Coordinates::World)
+    read_axes(
+        reader,
+        completeness,
+        CoordinatesError::Pos3dIncomplete,
+        unread,
+        axis,
+    )
+    .map(Coordinates::World)
 }
 
 pub(crate) fn suggest_coordinates<T>(
@@ -176,6 +186,30 @@ pub(crate) fn suggest_coordinates<T>(
             builder.suggest(SuggestionText::concat(trimmed, three), None);
         }
         2 => builder.suggest(SuggestionText::concat(trimmed, two), None),
+        _ => {}
+    }
+}
+
+pub(crate) fn suggest_plane<T>(
+    builder: &mut SuggestionBuilder<'_, '_, T>,
+    reads: impl Fn(&mut Reader<'_>) -> bool,
+) {
+    let remaining = builder.remaining();
+    let trimmed = remaining.strip_suffix(SEPARATOR).unwrap_or(remaining);
+    if !trimmed.is_empty() && !reads(&mut Reader::at(trimmed, 0)) {
+        return;
+    }
+    let [one, two] = if remaining.starts_with('^') {
+        ["^", " ^"]
+    } else {
+        ["~", " ~"]
+    };
+    match trimmed.split(SEPARATOR).count() {
+        _ if trimmed.is_empty() => {
+            builder.suggest(SuggestionText::new(one), None);
+            builder.suggest(SuggestionText::concat(one, two), None);
+        }
+        1 => builder.suggest(SuggestionText::concat(trimmed, two), None),
         _ => {}
     }
 }
