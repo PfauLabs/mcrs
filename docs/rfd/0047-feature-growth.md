@@ -524,3 +524,13 @@ and one hook of the block contract, and six steps. It removes no line of
 2026-12-10, note on the base: the branch moved to `976f80c23` (step 3 of RFD 43, the crate
 `engine_generation`), and then to `8f0185d02`. The allow file lost one line of another crate. No count of this RFD changed: `worldgen_generator/src/` has 40 entries,
 `simulation/src/` 16, `engine_block/src/` 14.
+
+2026-12-10, determination: the coordinator ruled on five questions.
+Question 1: the design of section "Proposal" is accepted, and no step removes one of the three
+lines. Question 3: the names `growth`, `vanilla_growth` and `worldgen_feature_run`, and layer 6
+for `growth`, are accepted. Question 4: the block contract gets the specific hook `fertilize`.
+Question 5: step 4 waits for step 6 of RFD 43. Question 6: a tree that reaches a column of
+another partition fails, the growth puts the removed blocks back, and the report counts the
+failure. Question 2 goes to RFD 48 (`docs/rfd/0048-worldgen-placer-cut.md`), which measures
+direction (a) and gives the verdict of step 6 of RFD 26 for the three lines. The state does not
+change in this note.
