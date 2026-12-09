@@ -224,7 +224,7 @@ gives the cause. This text replaces it.
   item. It names the fixtures crate only for a value whose type is of a crate below the
   generator. `collision_table` does the same with `physics_fixtures`.
 
-No case is in a third class. A unit case cannot take a generator type from the fixtures crate:
+A unit case cannot take a generator type from the fixtures crate:
 the fixtures crate links the generator as a library, and the unit case is in a second build of
 the generator, so the two types differ (`E0308`).
 
@@ -248,18 +248,25 @@ copy of a helper.
 - `Corpus::structures` of the fixtures crate becomes a public field. A fixtures crate is test
   code, so this is not a change of a library.
 
-*The items that become public.* Each item below completes a public item that a caller outside
-the crate can name today and cannot use. No item becomes public only for a test.
+*The items that become public.* The rulings are not equally strong. They are in three tiers.
+
+Tier 1 has a production caller in this step. Tier 2 completes a public item that a caller
+outside the crate can name today and cannot use. The table holds the two tiers.
 
 | Item | The public item that it completes | A user outside the tests |
 |---|---|---|
-| `resolver::world_states` | `FeatureProgram::build` takes `&WorldStates`, and no public function makes the value | A tool that builds a feature program for one dimension |
-| `generator::decoration_seed` | `Generator::place` takes a random source, and the seed of a chunk has no public function | A minigame world that runs one generator on the seed chain of the game |
-| `modern_carvers::carve_sources` | `PlanCarving::Windows` gives `ColumnCarving::Window`, and only the legacy carver can read the window | A map that draws the caves of a column |
-| `ColumnRegion::add_entities` (new) | The region takes blocks, block entities and ticks through public traits. It takes entities only through a private field | A decoration of a server that places a mob |
+| `resolver::world_states` (tier 1) | `FeatureProgram::build` takes `&WorldStates`, and no public function makes the value | A tool that builds a feature program for one dimension |
+| `generator::decoration_seed` (tier 2) | `Generator::place` takes a random source, and the seed of a chunk has no public function | A minigame world that runs one generator on the seed chain of the game |
+| `modern_carvers::carve_sources` (tier 2) | `PlanCarving::Windows` gives `ColumnCarving::Window`, and only the legacy carver can read the window | A map that draws the caves of a column |
+| `ColumnRegion::set_entities` (new, tier 1) | The region takes blocks, block entities and ticks through public traits. It takes entities only through a private field | A decoration of a server that places a mob |
 
-`ColumnRegion::run` calls `add_entities` in place of the write to the field, so production
-code is the first caller. Steps 5 and 6 of RFD 43 put the region and the run into two crates,
+`ColumnRegion::run` calls `set_entities` in place of the write to the field, so production
+code is the first caller. The method replaces the list, as the write does today, so the step
+changes no behaviour. `dimension_plan.rs` calls `world_states` today. The library builds with
+the four items public and the six gates removed; the author ran `cargo check` for that.
+
+Tier 3 is the six items that lose their gate, in the next table. Only tests call them, and
+their user is a kind of program, not a crate of this repository. Open question 6 holds them. Steps 5 and 6 of RFD 43 put the region and the run into two crates,
 and they need the same method then.
 
 *The feature `test-support`.* The first text kept the feature for 10 items. A feature that
@@ -271,7 +278,7 @@ feature.
 | `pub mod tests` | It is deleted with `src/tests/`. |
 | `plan_alone`, `starts_alone` | They move to the fixtures crate. Their bodies name only public items. |
 | `ColumnProgram::modern` | It is deleted. One function of the fixtures crate holds the struct literal. |
-| `ModernCarverBlockIds::for_test` | It is deleted. The callers call `ModernCarverBlockIds::resolve`. An empty list gives the same value. The other callers give the one state of bedrock, and `resolve` with the block gives that state. |
+| `ModernCarverBlockIds::for_test` | It is deleted. The callers call `ModernCarverBlockIds::resolve`. An empty list gives the same value. The other callers give the default state of bedrock. The implementer checks that `resolve` with the block gives the same list. If it does not, the step stops. |
 | `starts_reaching`, `starts_reaching_each`, `gated_chunks`, `GatedChunk` | The gate is removed. They are the query "which structure starts reach these columns" of the structure index. A world map with structures is its user. Step A5 moves them to `worldgen_seed_map`. |
 | `Generator::places_something`, `Nested::places_something` | The gate is removed. It is a property of a public enum. A tool that checks a data pack is its user. |
 
@@ -285,7 +292,7 @@ item and also a generator type from a helper. Each has a ruling, and no case is 
 |---|---|---|
 | 5 of `carving_regions` | the field `column` of `GenerationScratch`; `carve_sources` | The case makes the column with `ColumnBlocks::from_sections` from the snapshot that `fill_pooled` returns. `carve_sources` is public. |
 | 1 of `corpus_ores` | `decoration_seed` | The item is public. |
-| 1 of `stages.rs` | the field `entities` of `ColumnRegion` | The case calls `add_entities`. |
+| 1 of `stages.rs` | the field `entities` of `ColumnRegion` | The case calls `set_entities`. |
 | 1 of `end_columns` | `require_id` | The case gives `EndBiomes::from_lookup` a lookup in the registry. The diagnostics were only the text of a panic. |
 | 4 of `surface` | `descend_strip`, `Visit`, `Descent`, `set_block` | They stay unit cases in `surface.rs`. Their one helper was `fill`, and they call `fill_strip`. |
 
@@ -316,9 +323,11 @@ case in `tests/it`. Thus the crate has 161 cases after the step, and the count o
 not change.
 
 13 unit cases are in `src/` today and stay. The 8 cases of the test module of `stages.rs` go
-to `tests/it/stages.rs`: 7 read only public items, and the last calls `add_entities`. Thus
-`src/` holds 44 cases and `tests/it` holds 117. The counts come from the compiler errors and a
-search. The implementer closes them against the list of 160 cases and 543 asserts.
+to `tests/it/stages.rs`: 7 read only public items, and the last calls `set_entities`. Thus
+`src/` holds 44 cases and `tests/it` holds 117. The private reads come from the compiler. The
+use of a helper with a generator type comes from a search, and that search missed the list of
+five checks one time. The implementer closes the counts against the list of 160 cases and 543
+asserts.
 
 *The layout.* `tests/it` has 12 entries: `main.rs`, `stages.rs`, `surface.rs`,
 `corpus_generators.rs`, `corpus_ores.rs`, `support.rs`, and the six directories that
@@ -381,8 +390,10 @@ The implementer of the first text stopped. The causes are five.
    cases through a helper that two test files share.
 2. **The two ways out are not allowed.** A copy of the helper in `src/` is a second copy. An
    item that becomes public only for the case is an interface for a test.
-3. **The text kept the feature `test-support` for 10 items.** The fixtures crate then needs
-   the feature, and a new crate stands on a gate that hides code.
+3. **The text kept the feature `test-support` of the generator for 10 items.** The fixtures
+   crate then needs that feature, and a new crate stands on a gate that hides code. The
+   features with the same name in `game_registries` and `worldgen_feature` are not in the scope
+   of this step.
 4. **The text did not test each helper.** One helper is a copy of a public method. Some
    helpers wrap one constructor. Four private items complete a public item that no outside
    caller can use without them. With these facts, no case is in both classes.
@@ -480,11 +491,17 @@ so two steps do not run at the same time.
       `ColumnProgram::modern` and `for_test`.
    3. Move each case to its class. Delete the feature `test-support` from the manifest of the
       generator, and its name from the manifests of `vanilla_worldgen` and
-      `mcrs_minecraft_server`.
+      `mcrs_minecraft_server`. The feature also turned on `bevy_app`, `block/bevy` and the
+      features `test-support` of `game_registries` and `worldgen_feature`. Each crate that
+      needs one of them names it in its own manifest. The dependency of the generator on
+      itself for tests keeps only the feature `bevy`.
    4. Compare the list of cases and the count of asserts with the list before the step.
+   Stop rule: a case that needs a private item and a helper with a generator type, and that
+   the tables of A4 do not hold, stops the step. The implementer reports the case and makes no
+   copy and no public item for it.
    Change the `sources` line of `docs-site/src/content/docs/en/index.mdx` and the capture
    procedure files that name `src/tests/fixtures`. Checks: `cargo nextest run` for the
-   generator, the fixtures crate and `vanilla_worldgen`; the lint gives no new finding.
+   generator, the fixtures crate, `vanilla_worldgen` and `mcrs_minecraft_server`; the lint gives no new finding.
    Conflict: step 5, by `lib.rs` of the generator.
 5. **A5, the seed map.** Crates: `worldgen_generator`, `worldgen_seed_map` (new),
    `worldgen_feature_place` and `biome` (three items of `terrain_skin.rs` go down to `biome`),
@@ -555,6 +572,14 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up.
    takes `worldgen_structure` out of that list by determination 10 of RFD 14. Without A1,
    `worldgen_structure` ends stage A with 17 entries, and no line leaves the baseline. The
    author did not read the code path of `own_lists` in the generator.
+6. **Does the maintainer accept tier 3 of step A4?** `starts_reaching`, `starts_reaching_each`,
+   `gated_chunks`, `GatedChunk` and the two `places_something` lose their gate, and only tests
+   call them. Their users are a world map and a data pack check, and no crate proves those
+   users. This RFD refuses such a user for a crate cut. The author accepts it for a public
+   method, because a gate that hides code is the other choice. If the answer is no, the cases
+   of `structure_index` and `cell_fill`, the fixture `ladder` and one case of
+   `corpus_generators` have no place that the rules allow, and step A4 needs a new design for
+   them.
 
 ## What would reopen this
 
@@ -597,8 +622,8 @@ placers and the two family sets get no cut from the plugin crates; question 2 of
 them.
 
 2026-12-09, step A4 written again: the implementer of the first text stopped, and the maintainer
-delegated the rulings to the author of this change. Four items become public, each because it
-completes a public item. The feature `test-support` of the generator is deleted. Each of the 160
+delegated the rulings to the author of this change. Four items become public: two have a production caller in the step, and two complete a
+public item. Six items lose their gate, and open question 6 holds them. The feature `test-support` of the generator is deleted. Each of the 160
 cases has one class and one place, and each helper has one copy. The step still takes one entry
 of `src/`; steps A5 and 4 and 5 of RFD 43 take the others. The author measured the private reads
 with the compiler in the work tree of the implementer, at commit `5d4515045`.
