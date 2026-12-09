@@ -6,7 +6,7 @@ use mcrs_minecraft_dimension_key::registry_keys::DimensionType;
 use mcrs_minecraft_environment::Timeline;
 use mcrs_minecraft_environment::WorldClock;
 use mcrs_minecraft_environment_key::registry_keys::WorldClock as WorldClockKey;
-use mcrs_minecraft_registries::{Names, Registries};
+use mcrs_minecraft_registries::{Holding, Names, Registries};
 use mcrs_minecraft_resource::{ResourceLocation, ResourceLocationBuf};
 use mcrs_minecraft_resource_id::Id;
 
@@ -27,6 +27,15 @@ impl<'a> RegistryLookup<'a> {
     pub fn has_registry(&self, registry: ResourceLocation<'static>) -> bool {
         self.registries
             .is_some_and(|registries| registries.names_of(registry).is_some())
+    }
+
+    pub fn has_registry_on_client(&self, registry: ResourceLocation<'static>) -> bool {
+        self.registries.is_some_and(|registries| {
+            matches!(
+                registries.holding_of(registry),
+                Some(Holding::Static | Holding::SyncedData)
+            )
+        })
     }
 
     pub fn names(&self, registry: ResourceLocation<'static>) -> Option<&'a Names> {
