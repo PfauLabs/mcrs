@@ -107,6 +107,10 @@ impl Lookup for ClientLookup<'_> {
         self.registries.has_registry(registry)
     }
 
+    fn skips_existence_check(&self, registry: ResourceLocation<'static>) -> bool {
+        !self.registries.has_registry(registry)
+    }
+
     fn tag_contains(
         &self,
         registry: ResourceLocation<'static>,

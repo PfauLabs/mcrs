@@ -96,7 +96,7 @@ impl<L: Lookup> Argument<Source<'_, L>> for ResourceOrTagArgument {
         } else {
             ResourceOrTag::Entry(identifier)
         };
-        if !source.lookup.has_registry(self.registry) {
+        if source.lookup.skips_existence_check(self.registry) {
             return Ok(value);
         }
         let registry = self.registry;
@@ -143,7 +143,9 @@ impl<L: Lookup> Argument<Source<'_, L>> for ResourceArgument {
         source: &Source<'_, L>,
     ) -> Result<ResourceLocation<'a>, SyntaxError<ResourceError>> {
         let SpannedIdentifier { identifier, span } = read_identifier(reader)?;
-        if source.lookup.has_entry(self.registry, identifier) {
+        if source.lookup.skips_existence_check(self.registry)
+            || source.lookup.has_entry(self.registry, identifier)
+        {
             Ok(identifier)
         } else {
             Err(SyntaxError::argument(
