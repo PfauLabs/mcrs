@@ -3,11 +3,11 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser ids | `resource_location` 36, `dimension` 41, `resource_or_tag` 44, `resource_or_tag_key` 45 (`commands-packet.md`, CMDP-ARG-001) |
+| Argument types | `minecraft:resource_location`, `minecraft:dimension`, `minecraft:resource`, `minecraft:resource_or_tag` (`commands-packet.md`, CMDP-ARG-001) |
 
 This document states four argument types that read an identifier. The first two are a plain
-identifier and a dimension. The third reads an entry or a tag of a registry and checks it at
-parse time. The fourth reads an entry key or a tag key and does not check it.
+identifier and a dimension. The third reads an entry of a registry and checks it at parse time.
+The fourth reads an entry or a tag of a registry and checks it at parse time.
 
 ## 0. Conventions
 
@@ -100,27 +100,6 @@ Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Expe
 operator, send `execute in minecraft:nope run say x`. The reply has `argument.dimension.invalid`
 with `minecraft:nope`. Then send `execute in the_nether run say x`: the command runs.
 
-### ARG-RES-005: `resource_or_tag_key`
-
-- **Properties:** the registry, an Identifier on the wire.
-- **Read:**
-  - If next is `#`: note the position of `#`. Skip it and read an identifier. The result is a
-    tag key of the registry. If the identifier read fails, the error has the position after
-    `#` (ARG-RES-001 sets the cursor back to there).
-  - Otherwise read an identifier. The result is an entry key of the registry.
-- **Postconditions:** the read does not check that the entry or the tag exists. The command
-  checks it when it runs.
-- **Suggest:** the tags of the registry with the prefix `#`, then the entries of the registry,
-  with ARG-RES-002. The source finds the registry as ARG-RES-007 states.
-- **Examples:** `foo`, `foo:bar`, `012`, `#skeletons`, `#minecraft:skeletons`.
-- **Text of the value:** an entry prints as its identifier. A tag prints as `#` and its
-  identifier.
-
-Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
-operator, send `locate structure #minecraft:village` and `locate structure minecraft:nope`. The
-first finds a village. The second reply is an error of the `locate` command, not
-`argument.resource.not_found`, because the read does not check the entry.
-
 ### ARG-RES-006: `resource_or_tag`
 
 - **Properties:** the registry, an Identifier on the wire.
@@ -133,7 +112,9 @@ first finds a village. The second reply is an error of the `locate` command, not
     cursor after the identifier. The result is the entry.
 - **Postconditions:** the read needs the registry contents of the source. The client uses the
   registries that the server synchronized. The server uses its own registries.
-- **Suggest:** as ARG-RES-005, with the registry lookup of ARG-RES-007.
+- **Suggest:** the tags of the registry with the prefix `#`, then the entries of the registry,
+  with ARG-RES-002. The source finds the registry as ARG-RES-007 states.
+- **Examples:** `foo`, `foo:bar`, `012`, `#skeletons`, `#minecraft:skeletons`.
 - **Text of the value:** an entry prints as its identifier. A tag prints as `#` and its
   identifier.
 
@@ -150,14 +131,34 @@ operator, send `locate biome minecraft:nope`. The reply has `argument.resource.n
     suggestion request with the command line up to its cursor to the server
     (`commands-packet.md`, CMDP-SUG-001). The reply of the server gives the suggestions
     (CMDP-SUG-002).
-  - The server looks in its registries. When it does not find the registry there, it looks in
-    its reloadable registries, for example loot tables and predicates. When it does not find the
-    registry in either, it suggests nothing.
+  - The server looks in the registries of the source, which include the reloadable registries,
+    for example loot tables and predicates. When it does not find the registry, it suggests
+    nothing. For a registry of feature-controlled elements, such as blocks, items and entity
+    types, it suggests only the elements that the features of the level of the player enable.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: in the client,
 type `/locate structure vill`. The client has no structure registry, so it sends a suggestion
 request. Capture the serverbound packet, and read the suggestions of the reply. They include
 every `minecraft:village_*` structure.
+
+### ARG-RES-008: `resource`
+
+- **Properties:** the registry, an Identifier on the wire.
+- **Read:**
+  1. Read an identifier (ARG-RES-001).
+  2. If the registry has no entry with that identifier, fail with `argument.resource.not_found`,
+     with the identifier and the registry identifier. The error position is the cursor after
+     the identifier.
+  3. The value is the entry.
+- **Postconditions:** the read needs the registry contents of the source. The client uses the
+  registries that the server synchronized. The server uses its own registries.
+- **Suggest:** the entries of the registry, with ARG-RES-002, and no tags. The source finds the
+  registry as ARG-RES-007 states. A node with its own suggestion source uses that source.
+- **Text of the value:** the identifier of the entry.
+
+Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
+operator, send `time of minecraft:nope query time`. The reply has `argument.resource.not_found`
+with `minecraft:nope` and `minecraft:world_clock`.
 
 ---
 

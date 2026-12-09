@@ -2,10 +2,10 @@
 
 | Field | Value |
 |-------|-------|
-| Parser ids | `brigadier:float` 1, `minecraft:time` 43 |
+| Argument types | `minecraft:float`, `minecraft:time` |
 | Packets | PLAY, clientbound: `ticking_state` 130, `ticking_step` 131 |
 
-Version: see `assets/minecraft/version.json`. Source of the parser ids: `assets/mcrs/reports/registries.json`, registry
+Version: see `assets/minecraft/version.json`. Source of the argument type names: `assets/mcrs/reports/registries.json`, registry
 `minecraft:command_argument_type`. Source of the packet ids: `assets/mcrs/reports/packets.json`.
 
 This document states all forms of the `tick` command: `query`, `rate`, `freeze`, `unfreeze`,
@@ -45,19 +45,32 @@ tell the clients the tick state. It does not prescribe an architecture.
 tick                                         require command_level admins
 ├── query                                    executable
 ├── rate
-│   └── <rate: brigadier:float>              executable; min 1, max 10000
+│   └── <rate: minecraft:float>              executable; min 1, max 10000; suggestion literal
 ├── step                                     executable
 │   ├── stop                                 executable
-│   └── <time: minecraft:time>               executable; min 1
+│   └── <time: minecraft:time>               executable; min 1; suggestion literal
 ├── sprint
 │   ├── stop                                 executable
-│   └── <time: minecraft:time>               executable; min 1
+│   └── <time: minecraft:time>               executable; min 1; suggestion literal
 ├── unfreeze                                 executable
 └── freeze                                   executable
 ```
 
 The permission is PERM-LEVEL-001, level `admins`. The server console has this level.
 `command-time.md`, CMD-TIME-003, states `minecraft:time`.
+
+Each of the three arguments has the suggestion type `minecraft:literal`
+(`commands-packet.md`, CMDP-ARG-002). The client makes the suggestions from the strings that the
+node carries:
+
+| Argument | Strings, in order |
+|----------|-------------------|
+| `<rate>` | `20` |
+| `<time>` under `step` | `1t`, `1s` |
+| `<time>` under `sprint` | `60s`, `1d`, `3d` |
+
+The wire properties of `<time>` are the flags `0x01`, then the Int `1`. The wire properties of
+`<rate>` are the flags `0x03`, then the binary32 values `1.0` and `10000.0`.
 
 Provenance: `source_suggested`. Kind: wire. Confidence: high. Experiment: run `dumpReports`
 (`tools/vanilla-oracle`), and compare the node `tick` in `commands.json` with the tree above.
@@ -124,15 +137,19 @@ difference is 200 plus the ticks between the commands and the report.
 
 - **Behavior:** at the end of a sprint, let `c` be the number of ticks that the sprint ran, and
   `m = max(1, s) / 10^6`, with `s` the sprint time in nanoseconds, in f64.
-  1. Send `commands.tick.sprint.report` from the server source, with the broadcast flag set. The
-     arguments are, in order:
+  1. Send `commands.tick.sprint.report` with the broadcast flag set. The sender is the source
+     of the command that ends the sprint, which is `tick sprint stop` or `tick freeze`
+     (CMD-TICK-005, CMD-TICK-008). When the sprint ends because its ticks ran out, the sender is
+     the server source. The arguments are, in order:
      - `trunc(1000 × c / m)`, the ticks in one second, as an int primitive;
      - the milliseconds per tick as a text with two digits after the decimal point: `m / c`, or
        the target tick time when `c` is 0.
   2. Set the frozen state to the frozen state after the sprint (CMD-TICK-003, step 2, and
      CMD-TICK-009).
-- **Postconditions:** the server source writes the report to the server log. The broadcast sends
-  it to each operator (`commands-packet.md`, CMDP-EXEC-004).
+- **Postconditions:** a sender that is the source of a command gives the report to that source
+  and to the server log, and the broadcast sends it to each other operator
+  (`commands-packet.md`, CMDP-EXEC-004). The server source writes the report to the server log,
+  and the broadcast sends it to each operator.
 
 Provenance: `source_suggested`. Kind: semantic; the key and the argument order are wire.
 Confidence: high.

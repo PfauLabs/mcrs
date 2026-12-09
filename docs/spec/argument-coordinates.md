@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser ids | `minecraft:block_pos` 8, `minecraft:vec3` 10, `minecraft:rotation` 29, `minecraft:swizzle` 32 (`commands-packet.md`, CMDP-ARG-001) |
+| Argument types | `minecraft:block_pos`, `minecraft:vec3`, `minecraft:rotation`, `minecraft:swizzle` (`commands-packet.md`, CMDP-ARG-001) |
 
 This document states four argument types: a position in three axes (`vec3`), a block position
 (`block_pos`), a rotation in two axes (`rotation`), and a set of axes (`swizzle`). It states the
@@ -104,10 +104,9 @@ the first `^`. Then send `teleport ^1 ^ ^`: the player moves one block to the le
   - Otherwise read three world coordinates. x and z use the flag `center` of the argument. y
     has `center` clear. Between two coordinates: if next is a separator, skip it. Otherwise
     set the cursor back to the start, and fail with `argument.pos3d.incomplete`.
-- **Postconditions:** `vec3` on the wire has no properties (`commands-packet.md`,
-  CMDP-ARG-001). Thus the client always reads a `vec3` with `center` set. Center correction is
-  a property of the server command, not of the wire. The server applies the flag of its own
-  command. A value that is a size, not a position, has `center` clear: vanilla does this for the
+- **Postconditions:** `vec3` on the wire has the property `center`, a Boolean
+  (`commands-packet.md`, CMDP-ARG-001). The client reads a `vec3` with the flag that the wire
+  gives. A value that is a size, not a position, has `center` clear: vanilla does this for the
   `delta` argument of `particle`. The flag never changes whether a text is valid, so the client
   and the server agree on errors. The client uses no value of a `vec3`.
 - **Edge cases:**

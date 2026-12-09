@@ -3,10 +3,10 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser ids | `brigadier:float` 1, `minecraft:resource_location` 36, `minecraft:time` 43, `minecraft:resource` 46 |
+| Argument types | `minecraft:float`, `minecraft:resource_location`, `minecraft:time`, `minecraft:resource` |
 | Packet | PLAY, clientbound, `set_time`, id 115 |
 
-Source of the parser ids:
+Source of the argument type names:
 `assets/mcrs/reports/registries.json`, registry `minecraft:command_argument_type`. Source of the
 packet id: `assets/mcrs/reports/packets.json`.
 
@@ -50,7 +50,7 @@ not prescribe an architecture.
 ### 0.2 Provenance and confidence
 
 The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of `README.md`,
-section "Semantics, not accidents". None of the experiments has been run.
+section "Semantics, not accidents".
 
 ### 0.3 ID prefixes
 
@@ -78,11 +78,11 @@ clock subtree:
 │   ├── <time: minecraft:time>                          executable; min 0
 │   └── <timemarker: minecraft:resource_location>       executable; suggestion type minecraft:ask_server
 ├── add
-│   └── <time: minecraft:time>                          executable; min -2147483648
+│   └── <time: minecraft:time>                          executable; no bound
 ├── pause                                               executable
 ├── resume                                              executable
 ├── rate
-│   └── <rate: brigadier:float>                         executable; min 1.0E-5, max 1000
+│   └── <rate: minecraft:float>                         executable; min 1.0E-5, max 1000
 └── query
     ├── time                                            executable
     └── <timeline: minecraft:resource>                  executable; registry minecraft:timeline; suggestion type minecraft:ask_server
@@ -96,14 +96,14 @@ clock subtree:
 - The clock subtree under `<clock>` is a second copy of the nodes, not a redirect.
 - Only the node `time` has a requirement. Every other node has none.
 - The two arguments with the suggestion type `minecraft:ask_server` have their own suggestion
-  source on the server (CMD-TIME-012, CMD-TIME-017). Each other argument has no suggestion type.
+  source on the server (CMD-TIME-011, CMD-TIME-016). Each other argument has no suggestion type.
 
 Properties on the wire (`commands-packet.md`, CMDP-ARG-001):
 
 | Argument | Properties |
 |----------|------------|
-| `<time>` under `set` | Int, 4 bytes, big-endian: `0` |
-| `<time>` under `add` | Int, 4 bytes, big-endian: `-2147483648` |
+| `<time>` under `set` | flags `0x01`, then the Int `0` |
+| `<time>` under `add` | flags `0x00` |
 | `<rate>` | flags `0x03`, then the binary32 value nearest to `1.0E-5`, then `1000.0` |
 | `<clock>` | Identifier: `minecraft:world_clock` |
 | `<timeline>` | Identifier: `minecraft:timeline` |
@@ -152,7 +152,8 @@ operator in the overworld, send `time set 5x` and `time set -1`. Both replies ar
 
 ### CMD-TIME-003: `minecraft:time`
 
-- **Properties:** a minimum, a signed 32-bit integer.
+- **Properties:** bounds, with an optional minimum and an optional maximum, each a signed
+  32-bit integer. An absent minimum is -2147483648. An absent maximum is 2147483647.
 - **Units:**
 
 | Unit | Ticks for one unit |
@@ -163,19 +164,20 @@ operator in the overworld, send `time set 5x` and `time set -1`. Both replies ar
 | no unit | 1 |
 
 - **Read:**
-  1. Read a float (`command-parser.md`, CMD-RD-005). Its errors are the errors of the read.
+  1. Read a double (`command-parser.md`, CMD-RD-004). Its errors are the errors of the read.
   2. Read an unquoted string (CMD-RD-006). This is the unit. The unit is case-sensitive.
   3. If the unit is not in the table, fail with `argument.time.invalid_unit`. The error
      position is the cursor after the unit.
-  4. Multiply the float by the ticks for one unit, in binary32 arithmetic.
+  4. Multiply the double by the ticks for one unit, in binary64 arithmetic.
   5. Round the product to the nearest integer. A product with a fraction of exactly 0.5 rounds
-     up, toward positive infinity. A product outside the signed 32-bit range becomes the
-     nearest bound of that range.
-  6. If the result is less than the minimum, fail with `argument.time.tick_count_too_low`,
-     with the minimum and the result, in that order. The error position is the cursor after
-     the unit.
+     up, toward positive infinity. The result has 64 bits. A product outside the signed 64-bit
+     range becomes the nearest bound of that range.
+  6. If the result is less than the minimum, fail with `argument.time.tick_count_too_low`, with
+     the minimum and the result, in that order. If the result is more than the maximum, fail
+     with `argument.time.tick_count_too_high`, with the maximum and the result, in that order.
+     The error position is the cursor after the unit.
   7. The value is the result, a number of ticks.
-- **Suggest:** read a float from the remaining input. If the read fails, suggest nothing.
+- **Suggest:** read a float (CMD-RD-005) from the remaining input. If the read fails, suggest nothing.
   Otherwise make a builder at the position after the float. Suggest `d`, `s` and `t` there,
   with the filter of `command-parser.md`, CMD-SUG-008, for text candidates. The unit without a
   text adds no suggestion.
@@ -189,32 +191,23 @@ operator in the overworld, send `time set 5x` and `time set -1`. Both replies ar
 | `0.1d` | 0 | 2400 |
 | `0.5` | 0 | 1 |
 | `-0.5` | -2147483648 | 0 |
-| `100000d` | 0 | 2147483647 |
+| `100000d` | 0 | `argument.time.tick_count_too_high` with `2147483647` and `2400000000` |
+| `89478d` | 0 | 2147472000 |
 | `1D` | 0 | `argument.time.invalid_unit` |
-| `1e3` | 0 | `argument.time.invalid_unit`: the float is `1`, the unit is `e3` |
+| `1e3` | 0 | `argument.time.invalid_unit`: the number is `1`, the unit is `e3` |
 | `-1` | 0 | `argument.time.tick_count_too_low` with `0` and `-1` |
-| `d` | 0 | `reader_expected_float` |
+| `d` | 0 | `reader_expected_double` |
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
 operator, send `time add 1D`. The reply has `argument.time.invalid_unit`, with the context after
-`1D`. Then send `time set 100000d` and `time query time`. The total ticks are 2147483647.
+`1D`. Then send `time set 100000d`. The reply has `argument.time.tick_count_too_high`, and the
+clock does not change.
 
 ### CMD-TIME-004: `minecraft:resource`
 
-- **Properties:** the registry, an Identifier on the wire.
-- **Read:**
-  1. Read an identifier (`argument-resource.md`, ARG-RES-001).
-  2. If the registry has no entry with that identifier, fail with
-     `argument.resource.not_found`, with the identifier and the registry identifier. The error
-     position is the cursor after the identifier.
-  3. The value is the entry.
-- **Postconditions:** the read needs the registry contents of the source. The client uses the
-  registries that the server synchronized. The server uses its own registries. The registries
-  `minecraft:world_clock` and `minecraft:timeline` are synchronized, so the client checks a
-  clock and a timeline when it parses.
-- **Suggest:** the entries of the registry, with ARG-RES-002, and no tags. The source finds the
-  registry as ARG-RES-007 states. A node with its own suggestion source uses that source.
-- **Text of the value:** the identifier of the entry.
+`argument-resource.md`, ARG-RES-008, states this type. The registries `minecraft:world_clock`
+and `minecraft:timeline` are synchronized, so the client checks a clock and a timeline when it
+parses. The node `<timeline>` has its own suggestion source (CMD-TIME-016).
 
 Provenance: `source_suggested`. Kind: client agreement. Confidence: medium. Experiment: as an
 operator, type `/time of minecraft:nope query time` in the client. The client underlines
@@ -516,7 +509,8 @@ The other receives `chat.type.admin` with `commands.time.rate`, and the text is
 | Translation key | Arguments, in order | Rule |
 |-----------------|---------------------|------|
 | `argument.time.invalid_unit` | none | CMD-TIME-003 |
-| `argument.time.tick_count_too_low` | minimum (int), result (int) | CMD-TIME-003 |
+| `argument.time.tick_count_too_low` | minimum (int), result (64-bit integer) | CMD-TIME-003 |
+| `argument.time.tick_count_too_high` | maximum (int), result (64-bit integer) | CMD-TIME-003 |
 | `argument.resource.not_found` | identifier, registry identifier | CMD-TIME-004 |
 | `commands.time.no_default_clock` | dimension type identifier | CMD-TIME-008 |
 | `commands.time.set.already_at_time` | clock name, `v` (int) | CMD-TIME-010 |

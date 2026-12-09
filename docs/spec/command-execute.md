@@ -3,9 +3,9 @@
 | Field | Value |
 |-------|-------|
 | Version | see `assets/minecraft/version.json` |
-| Parser ids | `brigadier:double` 2, `minecraft:entity` 6, `minecraft:block_pos` 8, `minecraft:vec3` 10, `minecraft:block_predicate` 13, `minecraft:item_predicate` 15, `minecraft:nbt_path` 23, `minecraft:objective` 24, `minecraft:rotation` 29, `minecraft:score_holder` 31, `minecraft:swizzle` 32, `minecraft:resource_location` 36, `minecraft:function` 37, `minecraft:entity_anchor` 38, `minecraft:int_range` 39, `minecraft:float_range` 40, `minecraft:dimension` 41, `minecraft:resource_or_tag` 44, `minecraft:resource` 46, `minecraft:heightmap` 51, `minecraft:loot_predicate` 53, `minecraft:slot_source` 57 |
+| Argument types | `minecraft:double`, `minecraft:entity`, `minecraft:block_pos`, `minecraft:vec3`, `minecraft:block_predicate`, `minecraft:item_predicate`, `minecraft:nbt_path`, `minecraft:objective`, `minecraft:rotation`, `minecraft:score_holder`, `minecraft:swizzle`, `minecraft:resource_location`, `minecraft:function`, `minecraft:entity_anchor`, `minecraft:int_range`, `minecraft:float_range`, `minecraft:dimension`, `minecraft:resource_or_tag`, `minecraft:resource`, `minecraft:heightmap`, `minecraft:loot_predicate`, `minecraft:slot_source` |
 
-Source of the parser ids:
+Source of the argument type names:
 `assets/mcrs/reports/registries.json`, registry `minecraft:command_argument_type`.
 
 This document states the tree of the `execute` command, how each branch changes or tests the
@@ -60,7 +60,7 @@ messages and the errors.
 ### 0.2 Provenance and confidence
 
 The labels of `registry.md`, section 0.3, apply. The kinds of rule are those of `README.md`,
-section "Semantics, not accidents". None of the experiments has been run.
+section "Semantics, not accidents".
 
 ### 0.3 ID prefixes
 
@@ -237,21 +237,18 @@ The nodes `result` and `success` each have their own copy of these nodes, in thi
 
 type list:
 ├── int
-│   └── <scale: brigadier:double>                        single
+│   └── <scale: minecraft:double>                        single
 ├── float
-│   └── <scale: brigadier:double>                        single
+│   └── <scale: minecraft:double>                        single
 ├── short
-│   └── <scale: brigadier:double>                        single
+│   └── <scale: minecraft:double>                        single
 ├── long
-│   └── <scale: brigadier:double>                        single
+│   └── <scale: minecraft:double>                        single
 ├── double
-│   └── <scale: brigadier:double>                        single
+│   └── <scale: minecraft:double>                        single
 └── byte
-    └── <scale: brigadier:double>                        single
+    └── <scale: minecraft:double>                        single
 ```
-
-The vanilla server gives some of these nodes one node number (`commands-packet.md`,
-CMDP-DEV-001).
 
 Provenance: `source_suggested`. Kind: wire. Confidence: medium. Experiment: as CMD-EX-001, for
 the nodes `result` and `success`.
@@ -283,7 +280,10 @@ of CMD-EX-032 decide the kind of each node.
 | `minecraft:score_holder`, many | Byte `0x01` |
 | `minecraft:resource` of `summon` | Identifier: `minecraft:entity_type` |
 | `minecraft:resource_or_tag` of `biome` | Identifier: `minecraft:worldgen/biome` |
-| `brigadier:double` of `<scale>` | flags `0x00`: no bound |
+| `minecraft:double` of `<scale>` | flags `0x00`: no bound |
+| `minecraft:vec3`, `minecraft:vec2` | Boolean `true` |
+| `minecraft:loot_predicate` | Registry id of the entry `minecraft:command_predicate` of `minecraft:context_key_set` |
+| `minecraft:slot_source` | Registry id of the entry `minecraft:command_slot_source` of `minecraft:context_key_set` |
 | each other argument of this document | none |
 
 - An argument with a suggestion type in CMD-EX-001 to CMD-EX-003 has the flag `0x10`. Each other
@@ -983,7 +983,11 @@ passes. `execute unless score C o = A o` passes, because `C` has no score.
 ### CMD-EX-060: `predicate <predicate>`
 
 The condition is true when the loot predicate passes. The loot context has the source position
-as `origin` and the source entity, if any, as `this`. Its parameter set is `minecraft:command`.
+as `origin` and the source entity, if any, as `this`. Its parameter set is `minecraft:command_predicate`.
+When the loot predicate has a problem for that parameter set, the command fails with
+`argument.resource.validation_failed`, with no position and no arguments. The first use of the
+predicate by a command that a player or the console runs does this check. A function that
+names such a predicate fails to load when the check finds an error.
 
 Provenance: `source_suggested`. Kind: semantic. Confidence: medium. Experiment: with a predicate
 `t:p` of the condition `minecraft:random_chance` with the chance 1, run
@@ -1089,6 +1093,7 @@ The errors of this document have no position (`command-parser.md`, CMD-ERR-001).
 | `argument.pos.unloaded` | none | CMD-EX-015, CMD-EX-050 |
 | `argument.pos.outofworld` | none | CMD-EX-050 |
 | `argument.dimension.invalid` | the identifier | CMD-EX-021, CMD-EX-054 |
+| `argument.resource.validation_failed` | none | CMD-EX-060 |
 | `entity.not_summonable` | the identifier of the type | CMD-EX-022 |
 | `commands.summon.invalidPosition` | none | CMD-EX-022 |
 | `commands.summon.failed.peaceful` | none | CMD-EX-022 |
