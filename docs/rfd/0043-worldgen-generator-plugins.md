@@ -325,9 +325,9 @@ structure index goes to `SeedMap`. `terrain_scratch` holds the terrain fields of
 The terrain has 13 entries by this estimate. Thus step 5 has a margin of two entries for an item
 of `lib.rs` or `stages.rs` that the author did not place.
 
-`column_blocks.rs` moves to `chunk`, which owns the section palettes that it packs. `chunk` then
-has 12 entries. It is not a new crate: the flat kernel and the terrain kernel both name it, and
-no crate for one buffer is necessary.
+`column_blocks.rs` stays in the generator until step 5, and the terrain or the staging takes it.
+The flat kernel does not name it: `worldgen_flat` builds each section from a `BlockPalette` with
+`fill_box`, which `chunk` already has. Thus `chunk` keeps 11 entries.
 
 `crates/rules/worldgen` then has 11 crates: 7 after stage A, plus 5, minus 1.
 
@@ -368,7 +368,6 @@ the crate that holds the items they build, and the crate gets the name
 | `worldgen_seed_map` below the terrain | determination 13 | `worldgen_structure_program` and `vanilla_worldgen_structures`, after step 7. `structures/place.rs` names the index and no terrain file (measured). The structure arm of the plan is an estimate. | the stand-alone tree of `vanilla_worldgen_structures` holds `worldgen_seed_map` and no `worldgen_terrain` |
 | `worldgen_seed_map` below the structure program | determination 13 | `vanilla_worldgen_noise` takes the terrain and the seed map without the feature program | its stand-alone tree holds `worldgen_seed_map` and no `worldgen_feature_place` |
 | `worldgen_seed_map` and `worldgen_staging`; no edge | determination 14 | `worldgen_decoration` and `vanilla_worldgen_features` take the staging without the seed map | the stand-alone tree of `vanilla_worldgen_features` holds no `worldgen_seed_map` |
-| `column_blocks` in `chunk` | step 3 of RFD 26, condition 5 | no new crate | `ls` of `chunk/src` |
 
 The author measured the lower crates of the flat part: the stand-alone trees of `chunk` and
 `heightmap` hold no worldgen crate, and those of `biome_file`, `region_disk` and `engine_host`
@@ -460,10 +459,10 @@ are merged. Step 5 holds the cut of job 3.
    (`dim_cells.rs`, `sub_app_builder.rs`, the directory of `engine_host`). This step runs after
    step 5 of RFD 36, and the method goes to the crate that holds `DimCells` then.
 4. **The flat generator.** Crates: `worldgen_flat` (new), `vanilla_worldgen_flat` (new),
-   `chunk` (`column_blocks.rs`), `worldgen_generator`, `vanilla_worldgen`,
+   `worldgen_generator`, `vanilla_worldgen`,
    `mcrs_minecraft_server`, `client`. The variant `ColumnGenerator::Flat`, `GeneratorSetup::Flat`
-   and the flat arm of `DimensionPlan` are deleted. Entries: generator 40 to 37; new crates 4
-   and 4; `chunk` 11 to 12. Add the row to `crates/profiles.json` and change the row of RFD 26.
+   and the flat arm of `DimensionPlan` are deleted. Entries: generator 40 to 38; new crates 5
+   and 5. Add the row to `crates/profiles.json` and change the row of RFD 26.
    Check: `cargo run -p xtask -- profiles`; a flat world in the server. Run the skill
    `run-client`, because the manifest of `client` changes. Conflict: step 5, by `stages.rs`.
 5. **The staging and the terrain.** Crates: `worldgen_staging` (new), `worldgen_terrain` (new),
@@ -533,7 +532,9 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
   it apart from the noise generator.
 - **`dyn Decoration` in the scheduler.** `AGENTS.md` forbids a trait object. The type parameter
   has the cost that `mcrs_minecraft_server` names the full type.
-- **A crate `worldgen_column` for `ColumnBlocks`.** `chunk` owns the concept.
+- **`ColumnBlocks` in `chunk` or in a crate `worldgen_column`.** In `chunk`, the type makes a
+  shallow module by the lint, and the flat kernel has no use for it. A crate for one buffer has
+  no user of its own.
 - **A profile row for a server with the noise generator and no structures.** The table of RFD
   26 has no such user. The option `generate_structures` of a world is a value at run time, and
   it changes no build.
@@ -663,9 +664,19 @@ built, not when the registries load.
 `chunk` made `chunk` a shallow module by the lint, and the flat generator does not need the
 buffer. `worldgen_flat` builds each section from a `BlockPalette` with `fill_box`, the entry
 point that `chunk` already has. Thus `chunk` keeps 11 entries, and the generator goes from 40
-to 38, not 37. The rows on `column_blocks` in the sections "The crate map" and "The witness of
-each boundary" and the option on `worldgen_column` do not apply any more. The readers of
+to 38, not 37. The sections "The crate map" and "The witness of each boundary", step 4 and the
+option on `ColumnBlocks` show this change. The readers of
 `ColumnBlocks` are the terrain files and `stages.rs`, so step 5 places `column_blocks.rs` with
 the terrain or the staging. The step deletes the test that a layer list with an unknown block
 gives the default layers: FLAT-SET-002 makes that list an error, and FLAT-SET-004 gives the
 default layers only to the world preset. FLAT-STR and FLAT-FEA are step 9. Question 8 is new.
+
+2026-12-10, third note from step 4: the composer orders the generators. Bevy treats two queries
+as disjoint only when one has `With<X>` and the other has `Without<X>`. A query with
+`With<FlatGeneration>` and a query with `With<WorldGeneration>` are not disjoint by that test,
+because one entity can have the two components. Thus the two generator plugins conflict on
+`ColumnRequests` and `ColumnAnswers`, and the ambiguity test fails. Each generator plugin puts
+its systems in its own public set with the members `Collect` and `Request`: `FlatGenerationSet`
+and `WorldGenerationSet`. `GeneratorOrderPlugin` of `mcrs_minecraft_server` puts each flat member
+before the noise member of the same name. The crate that composes the generators gives their
+order, and no system is marked ambiguous.
