@@ -104,22 +104,23 @@ const ES_310_BUILTINS: [&str; 6] = [
 const BOTH: &[RenderPath] = &[RenderPath::Full, RenderPath::Minimal];
 const FULL: &[RenderPath] = &[RenderPath::Full];
 
-const PIPELINES: [(&str, &[&str], &[RenderPath]); 19] = [
+const PIPELINES: [(&str, &[&str], &[RenderPath]); 20] = [
     ("greedy", &[], BOTH),
     ("greedy", &["SOLID"], BOTH),
     ("greedy", &["SOLID", "WIREFRAME"], BOTH),
     ("greedy", &["WIREFRAME"], BOTH),
-    ("greedy", &["IMPROVED"], BOTH),
+    ("greedy", &["IMPROVED_FOG"], BOTH),
     ("model", &[], BOTH),
     ("model", &["SOLID"], BOTH),
     ("model", &["SOLID", "WIREFRAME"], BOTH),
     ("model", &["WIREFRAME"], BOTH),
-    ("model", &["IMPROVED"], BOTH),
+    ("model", &["IMPROVED_FOG"], BOTH),
     ("lighting_pass", &[], BOTH),
     ("lighting_pass", &["LIGHTING_TERM"], BOTH),
     ("lighting_pass", &["IMPROVED"], BOTH),
+    ("lighting_pass", &["IMPROVED", "IMPROVED_FOG"], BOTH),
     ("lighting_pass", &["LIGHT_TINT"], BOTH),
-    ("lighting_pass", &["IMPROVED", "LIGHT_TINT"], FULL),
+    ("lighting_pass", &["IMPROVED", "IMPROVED_FOG", "LIGHT_TINT"], FULL),
     ("gbuffer_views", &["SHOW_GRID"], BOTH),
     ("show", &[], BOTH),
     ("show", &["PYRAMID"], BOTH),
