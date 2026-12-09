@@ -1,7 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_player::{LocalPlayerTick, PreviousPosition};
 use mcrs_minecraft_client_session::{InSession, Player};
-use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
-use mcrs_minecraft_client_world::previous_position::PreviousPosition;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::{CameraEntity, CameraMode, host_living_entity};
 use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
@@ -133,7 +132,7 @@ mod tests {
     use super::*;
     use bevy::math::DVec3;
     use mcrs_minecraft_client_column_cache::ColumnStore;
-    use mcrs_minecraft_client_world::player_at::player_at;
+    use mcrs_minecraft_client_player::player_at;
     use mcrs_minecraft_engine_entity_visual::EntityTickPlugin;
     use mcrs_minecraft_protocol::uuid::Uuid;
 

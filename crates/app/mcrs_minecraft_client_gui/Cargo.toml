@@ -26,6 +26,7 @@ mcrs_minecraft_client_options = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_widget.workspace = true
 mcrs_minecraft_gui_geometry.workspace = true
 mcrs_minecraft_gui_layout.workspace = true
+mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_local_world.workspace = true

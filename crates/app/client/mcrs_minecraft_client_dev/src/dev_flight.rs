@@ -1,8 +1,6 @@
 use bevy::prelude::*;
+use mcrs_minecraft_client_player::{LocalMotion, MovementInput, PlayerLoad};
 use mcrs_minecraft_client_session::Player;
-use mcrs_minecraft_client_world::local_motion::LocalMotion;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
-use mcrs_minecraft_client_world::player_load::PlayerLoad;
 use mcrs_minecraft_engine_entity::{Rotation, Transform as PhysicsTransform};
 use mcrs_minecraft_game_mode::Abilities;
 

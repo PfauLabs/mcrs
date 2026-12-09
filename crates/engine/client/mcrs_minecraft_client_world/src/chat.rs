@@ -31,7 +31,7 @@ use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_resource::{ResourceKeyBuf, ResourceLocation};
 
 use crate::GuiTick;
-use crate::game_mode::PermissionLevel;
+use mcrs_minecraft_client_player::PermissionLevel;
 
 #[derive(Message, Clone, Debug)]
 pub struct SendChat(pub Outgoing);

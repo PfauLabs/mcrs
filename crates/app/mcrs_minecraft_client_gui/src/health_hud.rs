@@ -1,10 +1,9 @@
 use bevy::math::IVec2;
 use bevy::prelude::*;
 use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
+use mcrs_minecraft_client_player::{FoodLevel, HardcoreMode};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::GuiTick;
-use mcrs_minecraft_client_world::hardcore_mode::HardcoreMode;
-use mcrs_minecraft_client_world::health_packets::FoodLevel;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
 use mcrs_minecraft_game_mode::{GameMode, PlayerGameMode};

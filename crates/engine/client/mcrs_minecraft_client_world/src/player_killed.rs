@@ -7,7 +7,7 @@ use mcrs_minecraft_registries::Named;
 
 use crate::chat_packets;
 use crate::request_respawn::RequestRespawn;
-use crate::respawn_screen::RespawnScreen;
+use mcrs_minecraft_client_player::RespawnScreen;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 
 #[derive(Message, Clone, Debug)]
@@ -64,8 +64,8 @@ mod tests {
     };
     use mcrs_minecraft_text::RawText;
 
-    use crate::respawn_screen::RespawnScreen;
     use crate::test_session::{Joined, OWN_PLAYER, TestSession, joined, login, receive};
+    use mcrs_minecraft_client_player::RespawnScreen;
 
     #[test]
     fn a_kill_of_the_own_player_without_the_screen_requests_a_respawn_at_once() {

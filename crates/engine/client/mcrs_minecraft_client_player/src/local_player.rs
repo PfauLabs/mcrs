@@ -12,7 +12,7 @@ pub struct Sprint {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum MovePacket {
+pub enum MovePacket {
     PosRot,
     Pos,
     Rot,
@@ -25,7 +25,8 @@ pub struct LastSentMovement(Option<SentMovement>);
 pub struct LastSentInput(Option<MovementInput>);
 
 impl LastSentInput {
-    pub(crate) fn sent(input: MovementInput) -> Self {
+    #[must_use]
+    pub fn sent(input: MovementInput) -> Self {
         Self(Some(input))
     }
 }
@@ -37,11 +38,11 @@ struct SentMovement {
 }
 
 impl LastSentMovement {
-    pub(crate) fn place(&mut self, position: DVec3, rotation: Rotation) {
+    pub fn place(&mut self, position: DVec3, rotation: Rotation) {
         self.0 = Some(SentMovement { position, rotation });
     }
 
-    pub(crate) fn tick(&mut self, position: DVec3, rotation: Rotation) -> Option<MovePacket> {
+    pub fn tick(&mut self, position: DVec3, rotation: Rotation) -> Option<MovePacket> {
         let last = self.0.as_mut()?;
         let moved = position != last.position;
         let turned = rotation != last.rotation;

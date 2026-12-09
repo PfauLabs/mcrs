@@ -3,15 +3,13 @@ use bevy::prelude::*;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_column_cache::ColumnCachePlugin;
 use mcrs_minecraft_client_entity::ClientEntityPlugin;
+use mcrs_minecraft_client_player::{ClientPlayerPlugin, GameModePlugin, TICKS_PER_SECOND};
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, GAME_CLIENTBOUND};
 use mcrs_minecraft_client_world::GuiTickPlugin;
 use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
-use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
-use mcrs_minecraft_client_world::local_player;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::client::ClientNetworkPlugin;
@@ -52,7 +50,7 @@ struct ClientTickPlugin {
 
 impl Plugin for ClientTickPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(Time::<Fixed>::from_hz(local_player::TICKS_PER_SECOND));
+        app.insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND));
         if let Some(join) = self.join.clone() {
             app.add_systems(
                 Update,

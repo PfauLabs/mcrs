@@ -7,11 +7,11 @@ use mcrs_minecraft_biome_file::BiomeFile;
 use mcrs_minecraft_block_key::block_keys::Block;
 use mcrs_minecraft_client_column::Columns;
 use mcrs_minecraft_client_column_cache::{ColumnCachePlugin, ColumnStore};
+use mcrs_minecraft_client_player::ClientPlayerPlugin;
 use mcrs_minecraft_client_session::{
     ChunkCacheCenter, ChunkCacheRadius, ClientRegistriesPlugin, CurrentDimension, GAME_CLIENTBOUND,
     JoinedGame, PendingTeleports, PlayerViewPlugin,
 };
-use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::{ClientNetworkPlugin, JoinRequest};

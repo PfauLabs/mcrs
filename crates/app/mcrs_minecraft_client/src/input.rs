@@ -14,10 +14,9 @@ use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::wheel_notches;
 use mcrs_minecraft_client_local_world::Screen;
 use mcrs_minecraft_client_options::ClientOptions;
+use mcrs_minecraft_client_player::{LocalPlayerTick, MovementInput};
 use mcrs_minecraft_client_session::Player;
 use mcrs_minecraft_client_world::attack_input::AttackInput;
-use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_gui_screen::ScreenStack;
 

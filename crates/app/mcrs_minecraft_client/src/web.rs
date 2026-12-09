@@ -14,14 +14,14 @@ use mcrs_minecraft_registries::CurrentRegistries;
 
 use crate::config::{Knobs, TerrainLimits};
 use crate::{ClientPlugins, ClientTerrainPlugin, vanilla};
+use mcrs_minecraft_client_player::{
+    ClientPlayerPlugin, GameModePlugin, TICKS_PER_SECOND, player_at,
+};
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, SessionSet};
 use mcrs_minecraft_client_world::block_breaking::BlockBreakingPlugin;
-use mcrs_minecraft_client_world::client_player_plugin::ClientPlayerPlugin;
 use mcrs_minecraft_client_world::client_world_plugin::ClientWorldPlugin;
-use mcrs_minecraft_client_world::game_mode::GameModePlugin;
 use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
-use mcrs_minecraft_client_world::{local_player, player_at};
 use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 
 pub const CANVAS: &str = "#mcrs";
@@ -123,7 +123,7 @@ pub fn run() {
         ClientRegistriesPlugin::default(),
         InventoryPredictPlugin,
     ))
-    .insert_resource(Time::<Fixed>::from_hz(local_player::TICKS_PER_SECOND))
+    .insert_resource(Time::<Fixed>::from_hz(TICKS_PER_SECOND))
     .insert_resource(WorldClocks::default())
     .insert_resource(AdvanceTime(frozen_at.is_none()))
     .insert_resource(WeatherLevel::default());
@@ -168,8 +168,7 @@ pub fn run() {
                  The server logs both at startup."
             );
             let (yaw, pitch) = knobs.look_override().unwrap_or((0.0, 0.0));
-            app.world_mut()
-                .spawn(player_at::player_at(SPAWN, yaw, pitch));
+            app.world_mut().spawn(player_at(SPAWN, yaw, pitch));
         }
     }
     app.run();

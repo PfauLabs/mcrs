@@ -358,6 +358,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_column_cache`: The store of the loaded columns of a Minecraft client, the arrival and the settle passes of the chunk packets, and the light
 - `mcrs_minecraft_client_entity`: The packet side of the client entities that the server adds: the packets that add, move and change an entity, and the network id of each entity
 - `mcrs_minecraft_client_local_world`: The world list and the state of the local server of a Minecraft client
+- `mcrs_minecraft_client_player`: The state of the local player of a Minecraft client that the packets of the server write, and the login that spawns the player
 - `mcrs_minecraft_client_session`: The session of a Minecraft client with a server: the registries and the tables built from them, the clock, the dimension of the player, the view that the server sets, and the marker Player
 - `mcrs_minecraft_client_world`: The world state of a Minecraft client without a window or a renderer: session registries, columns, the local player, game mode and chat
 

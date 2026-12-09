@@ -10,9 +10,9 @@ use mcrs_minecraft_entity_visual::{ClientEntity, Motion, SyncedData};
 use mcrs_minecraft_volume::BlockVolume;
 
 use crate::block_target::{EntityBox, Reach, Target, target};
-use crate::local_motion::{self, LocalMotion};
 use mcrs_minecraft_client_column::AIR;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::{LocalMotion, eye_height};
 use mcrs_minecraft_client_session::{Player, look_direction};
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
@@ -39,7 +39,7 @@ pub fn pick(
     store: &ColumnStore,
     targets: &Query<Targets, Pickable>,
 ) -> Option<Target> {
-    let eye = transform.translation + DVec3::Y * f64::from(local_motion::eye_height(motion));
+    let eye = transform.translation + DVec3::Y * f64::from(eye_height(motion));
     let rotation = transform.rotation;
     let direction = look_direction(rotation.yaw(), rotation.pitch())
         .as_dvec3()

@@ -13,11 +13,9 @@ use mcrs_minecraft_player_tick::PlayerFacts;
 use mcrs_minecraft_player_tick::PlayerInput;
 use mcrs_minecraft_player_tick::tick_player;
 
-use crate::local_motion::LocalMotion;
-use crate::local_player::Sprint;
-use crate::movement_input::MovementInput;
 use crate::scripted_input::ScriptedInput;
 use mcrs_minecraft_client_column_cache::{ClientBlocks, ColumnStore};
+use mcrs_minecraft_client_player::{LocalMotion, MovementInput, Sprint};
 use mcrs_minecraft_client_session::{ClientPhysicsTables, Player};
 
 #[derive(Default)]
@@ -251,9 +249,9 @@ mod tests {
     #[cfg(not(target_family = "wasm"))]
     mod wire {
         use super::*;
-        use crate::previous_position::PreviousPosition;
         use crate::test_session::{Joined, joined, take_column};
         use mcrs_minecraft_client_fixtures::Server;
+        use mcrs_minecraft_client_player::PreviousPosition;
         use mcrs_minecraft_core::Look;
         use mcrs_minecraft_pose::Pose;
         use mcrs_minecraft_protocol::Packet;
@@ -513,7 +511,7 @@ mod tests {
                 "the teleport lands in the frame of its packet"
             );
             assert_eq!(
-                app.world().get::<PreviousPosition>(player).unwrap().0,
+                **app.world().get::<PreviousPosition>(player).unwrap(),
                 target,
                 "the frame draws the player at the teleport target"
             );
@@ -556,7 +554,7 @@ mod tests {
                 let world = app.world();
                 (
                     world.get::<PhysicsTransform>(player).unwrap().translation,
-                    world.get::<PreviousPosition>(player).unwrap().0,
+                    **world.get::<PreviousPosition>(player).unwrap(),
                 )
             };
 

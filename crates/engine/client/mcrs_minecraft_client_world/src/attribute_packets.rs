@@ -6,7 +6,7 @@ use mcrs_minecraft_protocol_clientbound::clientbound::{
     ClientboundLogin, ClientboundRespawn, ClientboundUpdateAttributes,
 };
 
-use crate::local_player::Sprint;
+use mcrs_minecraft_client_player::Sprint;
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 
 pub(crate) fn on_login(

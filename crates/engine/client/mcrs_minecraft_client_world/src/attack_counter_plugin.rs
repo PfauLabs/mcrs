@@ -9,7 +9,7 @@ use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_player_holders::HandAction;
 
 use crate::gui_tick::GuiTick;
-use crate::local_player::LocalPlayerTick;
+use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::Player;
 
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]

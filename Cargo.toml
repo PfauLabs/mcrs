@@ -339,6 +339,7 @@ mcrs_minecraft_client_world = { path = "crates/engine/client/mcrs_minecraft_clie
 mcrs_minecraft_client_session = { path = "crates/engine/client/mcrs_minecraft_client_session" }
 mcrs_minecraft_client_local_world = { path = "crates/engine/client/mcrs_minecraft_client_local_world" }
 mcrs_minecraft_client_column_cache = { path = "crates/engine/client/mcrs_minecraft_client_column_cache" }
+mcrs_minecraft_client_player = { path = "crates/engine/client/mcrs_minecraft_client_player" }
 mcrs_minecraft_client_control = { path = "crates/app/mcrs_minecraft_client_control" }
 mcrs_minecraft_client_entity = { path = "crates/engine/client/mcrs_minecraft_client_entity" }
 mcrs_minecraft_client_gui = { path = "crates/app/mcrs_minecraft_client_gui" }
@@ -504,7 +505,7 @@ mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_save.workspace = true
 mcrs_minecraft_worldgen_generator = { workspace = true, features = ["bevy"] }
 bevy_state.workspace = true
-mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_column.workspace = true
 mcrs_minecraft_client_session.workspace = true

@@ -19,7 +19,7 @@ mcrs_minecraft_client_column_cache.workspace = true
 mcrs_minecraft_client_local_world.workspace = true
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_terrain.workspace = true
-mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_engine_column_lifecycle.workspace = true
 mcrs_minecraft_engine_entity.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }

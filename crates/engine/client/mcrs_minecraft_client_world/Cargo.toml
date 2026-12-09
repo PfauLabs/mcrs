@@ -13,15 +13,14 @@ workspace = true
 [dependencies]
 mcrs_minecraft_client_session.workspace = true
 mcrs_minecraft_client_column_cache.workspace = true
+mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_motion_state.workspace = true
 mcrs_minecraft_attribute_key.workspace = true
-mcrs_minecraft_entity_data_key.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true
 mcrs_minecraft_item_component.workspace = true
 mcrs_minecraft_protocol_field.workspace = true
 mcrs_minecraft_protocol_clientbound.workspace = true
 mcrs_minecraft_protocol_serverbound.workspace = true
-anyhow.workspace = true
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_chat_client = { workspace = true, features = ["bevy"] }
@@ -33,7 +32,6 @@ mcrs_minecraft_command_registry.workspace = true
 mcrs_minecraft_core = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_attack_cooldown = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_datapack.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_entity.workspace = true
 mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
@@ -42,7 +40,6 @@ mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_inventory_input.workspace = true
-mcrs_minecraft_inventory_file.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_keys.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
@@ -52,10 +49,8 @@ mcrs_minecraft_player_tick.workspace = true
 mcrs_minecraft_entity_tick.workspace = true
 mcrs_minecraft_player_motion_state.workspace = true
 mcrs_minecraft_player_holders.workspace = true
-mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_protocol.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_registry_receive.workspace = true
 mcrs_minecraft_resource.workspace = true
 mcrs_minecraft_resource_id.workspace = true
 mcrs_minecraft_client_column.workspace = true
@@ -85,5 +80,6 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 mcrs_minecraft_client_fixtures.workspace = true
 mcrs_minecraft_item_stack.workspace = true
 mcrs_minecraft_physics_fixtures.workspace = true
+mcrs_minecraft_pose.workspace = true
 mcrs_minecraft_registry_fixtures.workspace = true
 bytes.workspace = true

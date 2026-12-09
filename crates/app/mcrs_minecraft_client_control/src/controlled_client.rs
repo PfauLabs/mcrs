@@ -15,6 +15,7 @@ use mcrs_minecraft_chat_client::MAX_INPUT;
 use mcrs_minecraft_chat_client::Outgoing;
 use mcrs_minecraft_chat_client::Signing;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::{FoodLevel, LocalMotion, MovementInput, PlayerLoad, eye_height};
 use mcrs_minecraft_client_session::{JoinedGame, Player};
 use mcrs_minecraft_client_world::attack_input::AttackInput;
 use mcrs_minecraft_client_world::block_target;
@@ -22,11 +23,6 @@ use mcrs_minecraft_client_world::block_target::Reach;
 use mcrs_minecraft_client_world::chat::SendChat;
 use mcrs_minecraft_client_world::frame_target;
 use mcrs_minecraft_client_world::frame_target::{Pickable, Targets};
-use mcrs_minecraft_client_world::health_packets::FoodLevel;
-use mcrs_minecraft_client_world::local_motion;
-use mcrs_minecraft_client_world::local_motion::LocalMotion;
-use mcrs_minecraft_client_world::movement_input::MovementInput;
-use mcrs_minecraft_client_world::player_load::PlayerLoad;
 use mcrs_minecraft_client_world::scripted_input::ScriptedInput;
 use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_engine_entity::{Rotation, Transform};
@@ -250,8 +246,7 @@ impl ControlledClient<'_, '_> {
 
     pub(crate) fn look_at(&mut self, point: DVec3) -> Result<(), Missing> {
         let player = self.player.single().map_err(|_| Missing::Player)?;
-        let eye = player.transform.translation
-            + DVec3::Y * f64::from(local_motion::eye_height(player.motion));
+        let eye = player.transform.translation + DVec3::Y * f64::from(eye_height(player.motion));
         let to = point - eye;
         let yaw = (-to.x).atan2(to.z).to_degrees() as f32;
         let pitch = (-to.y).atan2(to.x.hypot(to.z)).to_degrees() as f32;

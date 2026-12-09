@@ -31,17 +31,15 @@ use std::thread;
 #[cfg(not(target_family = "wasm"))]
 use std::time::Duration;
 
-use crate::client_player_plugin::ClientPlayerPlugin;
 use crate::client_world_plugin::ClientWorldPlugin;
-use crate::game_mode::GameModePlugin;
-use crate::health_packets::{NEW_PLAYER_FOOD, NEW_PLAYER_VITALS};
-use crate::local_motion::LocalMotion;
 use crate::local_player_plugin::LocalPlayerPlugin;
-use crate::movement_input::MovementInput;
-use crate::player_at::player_at;
-use crate::player_load::PlayerLoad;
 use mcrs_minecraft_client_column::{AIR, Column, Section};
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::{
+    ClientPlayerPlugin, FoodLevel, GameModePlugin, LocalMotion, MovementInput, PlayerLoad,
+    player_at,
+};
+use mcrs_minecraft_damage::Vitals;
 use mcrs_minecraft_volume::ColumnLayout;
 
 pub(crate) const FLOOR_TOP: f64 = 16.0;
@@ -134,8 +132,11 @@ impl TestSession {
             .world_mut()
             .spawn((
                 player_at(position, 0.0, 0.0),
-                NEW_PLAYER_VITALS,
-                NEW_PLAYER_FOOD,
+                Vitals::new(20.0),
+                FoodLevel {
+                    food: 20,
+                    saturation: 5.0,
+                },
             ))
             .id();
         let connection = app

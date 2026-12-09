@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 mcrs_minecraft_client_session.workspace = true
-mcrs_minecraft_client_world.workspace = true
+mcrs_minecraft_client_player.workspace = true
 mcrs_minecraft_engine_entity_visual.workspace = true
 mcrs_minecraft_entity_view.workspace = true
 mcrs_minecraft_entity_type_key.workspace = true

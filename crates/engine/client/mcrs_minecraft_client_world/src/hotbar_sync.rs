@@ -9,7 +9,7 @@ use mcrs_minecraft_protocol::WritePacket;
 use mcrs_minecraft_protocol_clientbound::clientbound::{ClientboundLogin, ClientboundSetHeldSlot};
 use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundSetCarriedItem;
 
-use crate::local_player::LocalPlayerTick;
+use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_session::Player;
 
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]

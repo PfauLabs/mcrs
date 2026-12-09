@@ -40,12 +40,12 @@ use mcrs_minecraft_client_headless::ClientCorePlugins;
 use mcrs_minecraft_client_headless::HeadlessClientPlugin;
 #[cfg(feature = "singleplayer")]
 use mcrs_minecraft_client_local_world::{WorldList, WorldStoreError};
+use mcrs_minecraft_client_player::{LookOverride, PositionOverride};
 #[cfg(feature = "scene")]
 use mcrs_minecraft_client_scene_capture::SceneCapturePlugin;
 use mcrs_minecraft_client_session::{ClientRegistriesPlugin, Player, asset_source};
 use mcrs_minecraft_client_sky::SkyPlugin;
 use mcrs_minecraft_client_world::client_chat_plugin::ClientChatPlugin;
-use mcrs_minecraft_client_world::local_player;
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
@@ -383,10 +383,10 @@ pub fn run() -> AppExit {
     app.add_systems(Last, frame_mark);
 
     if let Some((yaw, pitch)) = knobs.look_override() {
-        app.insert_resource(local_player::LookOverride { yaw, pitch });
+        app.insert_resource(LookOverride { yaw, pitch });
     }
     if let Some(position) = knobs.position_override() {
-        app.insert_resource(local_player::PositionOverride(position));
+        app.insert_resource(PositionOverride(position));
     }
     #[cfg(feature = "dev")]
     mcrs_minecraft_client_dev::script_flight(&mut app, knobs.scripted_flight());

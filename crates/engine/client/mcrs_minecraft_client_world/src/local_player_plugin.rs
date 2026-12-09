@@ -20,18 +20,15 @@ use mcrs_minecraft_protocol_serverbound::serverbound::{
 
 use crate::attribute_packets;
 use crate::hotbar_sync::SendSelectedSlot;
-use crate::local_motion::{self, LocalMotion};
-use crate::local_player::{
-    LastSentInput, LastSentMovement, LocalPlayerTick, LookOverride, MovePacket, PositionOverride,
-    Sprint,
-};
-use crate::movement_input::MovementInput;
-use crate::player_load::PlayerLoad;
 use crate::player_loading;
-use crate::previous_position::{PreviousPosition, capture_previous_position};
 use crate::scripted_input::ScriptedInput;
 use crate::walk::walk;
 use mcrs_minecraft_client_column_cache::ColumnStore;
+use mcrs_minecraft_client_player::{
+    LastSentInput, LastSentMovement, LocalMotion, LocalPlayerTick, LookOverride, MovePacket,
+    MovementInput, PlayerLoad, PositionOverride, PreviousPosition, Sprint,
+    capture_previous_position, write_motion_inputs,
+};
 use mcrs_minecraft_client_session::{
     ClientPhysicsTables, PendingTeleports, Player, PlayerViewPlugin, ServerTeleport,
 };
@@ -61,7 +58,7 @@ impl Plugin for LocalPlayerPlugin {
                     (
                         capture_previous_position,
                         (
-                            local_motion::write_motion_inputs,
+                            write_motion_inputs,
                             walk.run_if(resource_exists::<ColumnStore>)
                                 .run_if(resource_exists::<ClientPhysicsTables>),
                             give_sprint_modifier,
@@ -153,7 +150,7 @@ fn accept_teleports(
         });
         last_sent.place(transform.translation, transform.rotation);
     }
-    previous.set_if_neq(PreviousPosition(transform.translation));
+    previous.set_if_neq(PreviousPosition::new(transform.translation));
 }
 
 fn send_movement(
@@ -241,14 +238,19 @@ fn give_sprint_modifier(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_session::{FLOOR_TOP, TestSession, login, spawn_info};
+    use crate::test_session::{FLOOR_TOP, OWN_PLAYER, TestSession, login, spawn_info};
     use bevy::math::DVec3;
+    use mcrs_minecraft_attribute_key::AttributeModifier;
     use mcrs_minecraft_core::Look;
     use mcrs_minecraft_entity_attribute::AttributeSnapshot;
     use mcrs_minecraft_entity_type_key::entity_type_keys::EntityType;
     use mcrs_minecraft_game_mode::GameMode;
+    use mcrs_minecraft_motion_state::MotionAttributes;
+    use mcrs_minecraft_protocol::VarInt;
     use mcrs_minecraft_protocol_clientbound::PositionFlag;
-    use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundRespawn;
+    use mcrs_minecraft_protocol_clientbound::clientbound::{
+        ClientboundPlayerAbilities, ClientboundRespawn, ClientboundUpdateAttributes,
+    };
 
     #[test]
     fn no_move_is_sent_before_the_first_accepted_teleport() {
@@ -447,5 +449,177 @@ mod tests {
             "{:?}",
             velocity.0
         );
+    }
+
+    fn movement_speed(base: f64, sprinting: bool) -> AttributeSnapshot<'static> {
+        AttributeSnapshot {
+            attribute: Attribute::MovementSpeed.into(),
+            base,
+            modifiers: if sprinting {
+                vec![SPRINT_MODIFIER]
+            } else {
+                Vec::new()
+            },
+        }
+    }
+
+    fn entry(attribute: Attribute, base: f64) -> AttributeSnapshot<'static> {
+        AttributeSnapshot {
+            attribute: attribute.into(),
+            base,
+            modifiers: Vec::new(),
+        }
+    }
+
+    fn after_two_ticks(
+        input: MovementInput,
+        entries: &[AttributeSnapshot<'static>],
+        abilities: Option<ClientboundPlayerAbilities>,
+        respawn: Option<ClientboundRespawn>,
+    ) -> PlayerState {
+        let mut session = TestSession::new(DVec3::new(8.5, FLOOR_TOP + 4.0, 8.5));
+        session.receive(login(GameMode::Survival));
+        session.end_load();
+        session.ticks(input, 1);
+        session.receive(ClientboundUpdateAttributes {
+            entity_id: VarInt(OWN_PLAYER),
+            attributes: entries.to_vec(),
+        });
+        if let Some(abilities) = abilities {
+            session.receive(abilities);
+        }
+        if let Some(respawn) = respawn {
+            session.receive(respawn);
+            session.end_load();
+        }
+        session.ticks(input, 1);
+        session.motion()
+    }
+
+    struct Case {
+        name: &'static str,
+        input: MovementInput,
+        entries: Vec<AttributeSnapshot<'static>>,
+        abilities: Option<ClientboundPlayerAbilities>,
+        respawn: Option<ClientboundRespawn>,
+        attributes: MotionAttributes,
+        sprint_speed: f64,
+        may_fly: bool,
+        flight_speed: f32,
+        flight0: bool,
+    }
+
+    fn cases() -> [Case; 6] {
+        let walking = f64::from(0.1_f32);
+        let with_sprint = |speed: f64| speed * (1.0 + f64::from(0.3_f32));
+        let sprinting = MovementInput {
+            forward: true,
+            sprint: true,
+            ..MovementInput::EMPTY
+        };
+        let attributes = |movement_speed: f64| MotionAttributes {
+            movement_speed,
+            ..MotionAttributes::default()
+        };
+        let base = || Case {
+            name: "a new player",
+            input: MovementInput::EMPTY,
+            entries: Vec::new(),
+            abilities: None,
+            respawn: None,
+            attributes: attributes(walking),
+            sprint_speed: with_sprint(walking),
+            may_fly: false,
+            flight_speed: 0.05_f32,
+            flight0: false,
+        };
+        [
+            Case {
+                name: "an entry drops the modifier of a sprinting player",
+                input: sprinting,
+                entries: vec![movement_speed(walking, false)],
+                sprint_speed: walking,
+                ..base()
+            },
+            Case {
+                name: "an entry gives the modifier to a player that does not sprint",
+                entries: vec![movement_speed(walking, true)],
+                attributes: attributes(with_sprint(walking)),
+                sprint_speed: with_sprint(walking),
+                ..base()
+            },
+            Case {
+                name: "the sprint speed of a player that does not sprint replaces a sprint modifier \
+                       of another amount",
+                entries: vec![AttributeSnapshot {
+                    modifiers: vec![AttributeModifier {
+                        amount: 0.5,
+                        ..SPRINT_MODIFIER
+                    }],
+                    ..movement_speed(walking, false)
+                }],
+                attributes: attributes(walking * 1.5),
+                sprint_speed: with_sprint(walking),
+                ..base()
+            },
+            Case {
+                name: "gravity and step height",
+                entries: vec![
+                    entry(Attribute::Gravity, 0.05),
+                    entry(Attribute::StepHeight, 1.0),
+                ],
+                attributes: MotionAttributes {
+                    gravity: 0.05,
+                    step_height: 1.0,
+                    ..attributes(walking)
+                },
+                ..base()
+            },
+            Case {
+                name: "player_abilities",
+                abilities: Some(ClientboundPlayerAbilities {
+                    invulnerable: true,
+                    flying: true,
+                    may_fly: true,
+                    instant_build: true,
+                    flying_speed: 0.1_f32,
+                    walking_speed: 0.2_f32,
+                }),
+                may_fly: true,
+                flight_speed: 0.1_f32,
+                flight0: true,
+                ..base()
+            },
+            Case {
+                name: "a base of 0.2 before a respawn",
+                entries: vec![movement_speed(0.2, false)],
+                respawn: Some(ClientboundRespawn {
+                    player_spawn_info: spawn_info(GameMode::Survival),
+                    data_to_keep: 0,
+                }),
+                attributes: attributes(0.2),
+                sprint_speed: with_sprint(0.2),
+                ..base()
+            },
+        ]
+    }
+
+    #[test]
+    fn attribute_entries_the_sprint_state_and_abilities_reach_the_kernel_state() {
+        for case in cases() {
+            let state = after_two_ticks(case.input, &case.entries, case.abilities, case.respawn);
+            let name = case.name;
+            assert_eq!(state.attributes, case.attributes, "{name}");
+            assert_eq!(
+                state.sprint_speed.0.to_bits(),
+                case.sprint_speed.to_bits(),
+                "{name}"
+            );
+            assert_eq!(
+                (state.may_fly, state.flight_speed.to_bits(), state.flight0),
+                (case.may_fly, case.flight_speed.to_bits(), case.flight0),
+                "{name}"
+            );
+        }
     }
 }

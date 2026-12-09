@@ -1,0 +1,58 @@
+[package]
+name = "mcrs_minecraft_client_player"
+description = "The state of the local player of a Minecraft client that the packets of the server write, and the login that spawns the player"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+mcrs_minecraft_attribute_key.workspace = true
+mcrs_minecraft_client_session.workspace = true
+mcrs_minecraft_damage = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_engine_entity.workspace = true
+mcrs_minecraft_engine_item.workspace = true
+mcrs_minecraft_entity.workspace = true
+mcrs_minecraft_entity_attribute = { workspace = true, features = ["bevy", "wire"] }
+mcrs_minecraft_entity_type_key.workspace = true
+mcrs_minecraft_entity_visual = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_inventory_file.workspace = true
+mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_motion_state.workspace = true
+mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_player_holders.workspace = true
+mcrs_minecraft_player_motion_state.workspace = true
+mcrs_minecraft_pose.workspace = true
+mcrs_minecraft_protocol.workspace = true
+mcrs_minecraft_protocol_clientbound.workspace = true
+mcrs_minecraft_protocol_field.workspace = true
+mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_resource.workspace = true
+mcrs_minecraft_text.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = [
+    "std",
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["multi_threaded"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+bevy = { version = "0.20.1", default-features = false, features = ["web"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[dev-dependencies]
+mcrs_minecraft_datapack.workspace = true
+mcrs_minecraft_dimension_key.workspace = true
+mcrs_minecraft_entity_data_key.workspace = true
+mcrs_minecraft_registry_fixtures.workspace = true
+mcrs_minecraft_registry_receive.workspace = true
+mcrs_minecraft_resource_id.workspace = true

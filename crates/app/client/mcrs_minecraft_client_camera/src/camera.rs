@@ -8,12 +8,12 @@ use bevy::render::render_resource::TextureUsages;
 use bevy::render::view::Msaa;
 use mcrs_minecraft_block::definition::Blocks;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
+use mcrs_minecraft_client_player::{
+    LocalMotion, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
+};
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, Player, RequestedViewDistance, look_direction,
 };
-use mcrs_minecraft_client_world::local_motion::{self, LocalMotion};
-use mcrs_minecraft_client_world::local_player::{LocalPlayerTick, Sprint};
-use mcrs_minecraft_client_world::previous_position::PreviousPosition;
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
@@ -314,7 +314,7 @@ fn tick_camera(
     mut filters: Single<&mut CameraFilters, With<PlayerCamera>>,
 ) {
     let (motion, abilities, sprint) = *player;
-    let eye = local_motion::eye_height(motion);
+    let eye = eye_height(motion);
     let flight = Motion {
         flying: flies(motion),
         sprinting: sprint.active,
@@ -352,7 +352,7 @@ fn place_camera(
         sprinting: sprint.active,
     };
     let filters = *filters.get_or_settle(
-        local_motion::eye_height(motion),
+        eye_height(motion),
         target_zoom(flight, walking_speed(abilities), options.effect_scale),
     );
     let partial_tick = time.overstep_fraction();
@@ -417,11 +417,11 @@ mod tests {
         assert!((start - 1.1).abs() < 1e-6, "flying alone is {start}");
         let target = target_zoom(sprinting, walking_speed, options.effect_scale);
         let mut filters = ViewFilters {
-            eye: Smoothed::settled(local_motion::eye_height(None)),
+            eye: Smoothed::settled(eye_height(None)),
             zoom: Smoothed::settled(start),
         };
         for expected in [82.775, 85.6625, 87.10625, 87.828125, 88.18906] {
-            filters.tick(local_motion::eye_height(None), target);
+            filters.tick(eye_height(None), target);
             let fov = f32::from(options.fov) * filters.zoom.current;
             assert!((fov - expected).abs() < 1e-4, "{fov} != {expected}");
         }
@@ -435,9 +435,9 @@ mod tests {
     #[test]
     fn the_eye_filter_moves_half_of_the_way_to_the_eye_height_of_a_crouch() {
         let mut state = PlayerState::default();
-        let standing = local_motion::eye_height(Some(&LocalMotion(state)));
+        let standing = eye_height(Some(&LocalMotion(state)));
         state.pose = Pose::Crouching;
-        let crouching = local_motion::eye_height(Some(&LocalMotion(state)));
+        let crouching = eye_height(Some(&LocalMotion(state)));
         let mut eye = Smoothed::settled(standing);
         for expected in [0.175, 0.0875, 0.04375] {
             eye.approach(crouching);
@@ -445,7 +445,7 @@ mod tests {
             assert!((step - expected).abs() < 1e-5, "{step} != {expected}");
         }
         state.attributes.scale = 2.0;
-        assert_eq!(local_motion::eye_height(Some(&LocalMotion(state))), 2.54);
+        assert_eq!(eye_height(Some(&LocalMotion(state))), 2.54);
     }
 
     #[test]

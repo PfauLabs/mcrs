@@ -8,10 +8,10 @@ use crate::dev_knobs::{DevKnobs, Flight};
 use crate::dev_play_world::{PlayAtStart, play_at_start, read_world_list};
 use crate::{dev_census, dev_entry_frame, dev_flight, dev_raster, dev_traces};
 use mcrs_minecraft_client_column_cache::ClientTerrainSet;
+use mcrs_minecraft_client_player::LocalPlayerTick;
 use mcrs_minecraft_client_terrain::loader::Loader;
 use mcrs_minecraft_client_terrain::stream;
 use mcrs_minecraft_client_terrain::terrain_debug_entry;
-use mcrs_minecraft_client_world::local_player::LocalPlayerTick;
 use mcrs_minecraft_engine_column_lifecycle::ColumnTracing;
 use mcrs_minecraft_gui_debug::{
     DebugScreenSet, collecting, display_fps, display_system_specs, display_version,
