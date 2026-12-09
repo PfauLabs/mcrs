@@ -35,7 +35,7 @@ const WASM32_PACKAGES: [&str; 18] = [
     "mcrs_minecraft_biome_file",
 ];
 
-const NO_STD_PACKAGES: [&str; 35] = [
+const NO_STD_PACKAGES: [&str; 36] = [
     "mcrs_command",
     "mcrs_command_graph",
     "mcrs_command_reader",
@@ -61,6 +61,7 @@ const NO_STD_PACKAGES: [&str; 35] = [
     "mcrs_minecraft_inventory_drag",
     "mcrs_minecraft_inventory_player",
     "mcrs_minecraft_inventory_transaction",
+    "mcrs_minecraft_login_x25519",
     "mcrs_minecraft_mob_view",
     "mcrs_minecraft_motion_state",
     "mcrs_minecraft_path",
@@ -73,7 +74,7 @@ const NO_STD_PACKAGES: [&str; 35] = [
     "mcrs_voxel",
 ];
 
-const NO_BEVY_PACKAGES: [&str; 238] = [
+const NO_BEVY_PACKAGES: [&str; 239] = [
     "mcrs_atomic_file",
     "mcrs_command",
     "mcrs_command_graph",
@@ -198,6 +199,7 @@ const NO_BEVY_PACKAGES: [&str; 238] = [
     "mcrs_minecraft_lang",
     "mcrs_minecraft_light_color",
     "mcrs_minecraft_light_engine",
+    "mcrs_minecraft_login_x25519",
     "mcrs_minecraft_loot",
     "mcrs_minecraft_loot_condition",
     "mcrs_minecraft_loot_condition_bake",

@@ -51,6 +51,7 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_core`: Directions and axes, rotation and mirror, heightmap names, codec helpers such as is_default, and the game version
 - `mcrs_minecraft_fixtures`: Oracle fixtures by name, checked against the corpus version
 - `mcrs_minecraft_lang`: A language file of the game: translation patterns by key, and the strict parser of their placeholders
+- `mcrs_minecraft_login_x25519`: The key exchange of the X25519 login form: key agreement, derivation, signature and authentication digest
 - `mcrs_minecraft_move_report`: The movement that a client reports: the values of the serverbound movement packets
 - `mcrs_minecraft_profile`: Game profiles, their properties and the resolvable profile of a player head
 - `mcrs_minecraft_protocol`: Protocol library for Minecraft: Java Edition: framing, compression, and the handshake, status, login and configuration packets
