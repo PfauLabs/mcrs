@@ -106,19 +106,16 @@ impl DeltaBase {
         bytes: &mut BytesMut,
     ) -> Result<()> {
         let next = Self::new(pose, tick);
-        all_or_nothing(bytes, |bytes| {
-            write_record(
-                bytes,
-                &ClientboundEntityPositionSync {
-                    entity_id: id,
-                    position: PositionPath::Linear(next.position),
-                    look: pose.look,
-                    head_yaw: pose.look.yaw,
-                    on_ground: true,
-                },
-            )?;
-            self.write_head(id, next.yaw, bytes)
-        })?;
+        write_record(
+            bytes,
+            &ClientboundEntityPositionSync {
+                entity_id: id,
+                position: PositionPath::Linear(next.position),
+                look: pose.look,
+                head_yaw: pose.look.yaw,
+                on_ground: true,
+            },
+        )?;
         *self = next;
         Ok(())
     }

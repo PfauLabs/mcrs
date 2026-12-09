@@ -373,6 +373,7 @@ impl MobTracker {
         self.sent.position = state.position;
         self.sent.yaw = ByteAngle::from_degrees(state.yaw);
         self.sent.pitch = ByteAngle::from_degrees(state.pitch);
+        self.sent.head_yaw = ByteAngle::from_degrees(state.head_yaw);
         if resync == Resync::Due {
             self.sent.on_ground = state.on_ground;
             self.since_sync = 0;
@@ -537,6 +538,55 @@ mod tests {
             Some(&(60, moved(step(3, 0), true))),
             "a mob at rest sends a zero step each 60 tracker ticks"
         );
+    }
+
+    #[test]
+    fn trk_upd_008_a_sync_carries_the_head_yaw_and_no_rotate_head_follows() {
+        let mut states = fall(70);
+        let landing = states.iter().position(|state| state.on_ground).unwrap();
+        let landing = landing.div_ceil(3) * 3;
+        for state in &mut states[landing - 2..] {
+            state.head_yaw = 90.0;
+        }
+        let mut tracker = MobTracker::new(
+            states[0],
+            Entries::Living(LivingEntries::of(&states[0])),
+            &EntityTypeData::ZOMBIFIED_PIGLIN,
+            0,
+        );
+        let mut found = false;
+        for (tick, state) in (0..).zip(&states) {
+            tracker.record(*state);
+            let mut out = BytesMut::new();
+            tracker
+                .tick(ID, tick, &mut SubjectAttributes::default(), &mut out)
+                .unwrap();
+            let rotate = record(&ClientboundRotateHead {
+                entity_id: ID,
+                y_head_rot: ByteAngle::from_degrees(90.0),
+            })
+            .unwrap();
+            let sync_head = record(&ClientboundEntityPositionSync {
+                entity_id: ID,
+                position: PositionPath::Stepped {
+                    steps: vec![PositionStep {
+                        position: DVec3::new(0.5, FLOOR, 4.5),
+                        tick_offset: VarInt(3),
+                    }],
+                    start_immediately: false,
+                },
+                look: Look::default(),
+                head_yaw: 90.0,
+                on_ground: true,
+            })
+            .unwrap();
+            let has = |needle: &Bytes| out.windows(needle.len()).any(|window| window == &needle[..]);
+            if has(&sync_head) {
+                found = true;
+                assert!(!has(&rotate), "the sync already carries the head yaw");
+            }
+        }
+        assert!(found, "the landing update sends a sync with the head yaw");
     }
 
     fn sync(position: DVec3, on_ground: bool) -> Bytes {
