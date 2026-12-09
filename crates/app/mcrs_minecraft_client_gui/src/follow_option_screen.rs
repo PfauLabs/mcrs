@@ -4,11 +4,11 @@ use mcrs_minecraft_client_widget::WidgetEvent;
 use mcrs_minecraft_gui_scene::GuiSize;
 
 use crate::max_gui_scale::max_gui_scale;
-use crate::menu::Menu;
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
-use crate::menu_input::modifiers;
 use crate::option_screen::{OptionInput, OptionScreen};
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
+use mcrs_minecraft_gui_menu::modifiers;
 
 pub(crate) fn follow_option_screen<K: OptionScreen>(
     mut events: MessageReader<MenuEvent>,
@@ -42,6 +42,7 @@ pub(crate) fn follow_option_screen<K: OptionScreen>(
             }
             MenuEventKind::CloseRequested => true,
             MenuEventKind::Widget(_) | MenuEventKind::Confirmed => false,
+            _ => false,
         };
         if leaves {
             menu.widgets.apply_deferred(u64::MAX, &mut changes);

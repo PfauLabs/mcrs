@@ -28,7 +28,7 @@ const BUTTONS: [(MouseButton, PointerButton); 3] = [
 
 const CAPTURE_EXEMPT: [KeyCode; 3] = [KeyCode::Escape, KeyCode::F2, KeyCode::F11];
 
-pub(crate) fn text_width(font: Option<&Font>) -> impl Fn(&str) -> i32 + '_ {
+pub fn text_width(font: Option<&Font>) -> impl Fn(&str) -> i32 + '_ {
     move |text| font.map_or(0, |font| font.str_width(text))
 }
 
@@ -183,7 +183,7 @@ pub(crate) fn menu_keys(
     }
 }
 
-pub(crate) fn capture_key(keys: &mut ButtonInput<KeyCode>, code: KeyCode) {
+pub fn capture_key(keys: &mut ButtonInput<KeyCode>, code: KeyCode) {
     if !CAPTURE_EXEMPT.contains(&code) {
         keys.clear_just_pressed(code);
     }
@@ -261,7 +261,7 @@ pub(crate) fn menu_deferred(
     }));
 }
 
-pub(crate) fn modifiers(keys: &ButtonInput<KeyCode>) -> KeyModifiers {
+pub fn modifiers(keys: &ButtonInput<KeyCode>) -> KeyModifiers {
     let mut modifiers = KeyModifiers::NONE;
     modifiers.shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     modifiers.control = keys.any_pressed([
@@ -274,7 +274,7 @@ pub(crate) fn modifiers(keys: &ButtonInput<KeyCode>) -> KeyModifiers {
     modifiers
 }
 
-pub(crate) fn gui_key(code: KeyCode) -> Option<GuiKey> {
+pub fn gui_key(code: KeyCode) -> Option<GuiKey> {
     Some(match code {
         KeyCode::Tab => GuiKey::Tab,
         KeyCode::Enter => GuiKey::Enter,

@@ -8,13 +8,13 @@ use mcrs_minecraft_gui_screen::despawn_without_entry;
 use crate::click_state::InventoryClickSystems;
 use crate::follow_pause_overlay::follow_pause_overlay;
 use crate::follow_pause_screen::follow_pause_screen;
-use crate::lay_out_widget_screen::lay_out_widget_screen;
-use crate::lays_out::{lays_out, spawned_without_menu};
-use crate::menu_event::MenuEvent;
-use crate::menu_input_systems::MenuInputSystems;
 use crate::open_pause_screen::open_pause_screen;
 use crate::pause_overlay::PauseOverlay;
 use crate::pause_screen::PauseScreen;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuInputSystems;
+use mcrs_minecraft_gui_menu::lay_out_widget_screen;
+use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 
 pub(crate) struct PausePlugin;
 

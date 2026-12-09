@@ -1,0 +1,25 @@
+[package]
+name = "mcrs_minecraft_gui_menu_draw"
+description = "The draw of a client GUI menu: its widgets, scroll areas, tab bars and edit boxes as quads of the menu layer"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcrs_minecraft_client_widget.workspace = true
+mcrs_minecraft_font = { workspace = true, features = ["bevy"] }
+mcrs_minecraft_gui_atlas.workspace = true
+mcrs_minecraft_gui_geometry.workspace = true
+mcrs_minecraft_gui_menu.workspace = true
+mcrs_minecraft_gui_primitives.workspace = true
+mcrs_minecraft_gui_scene.workspace = true
+mcrs_minecraft_gui_screen.workspace = true
+bevy = { version = "0.20.1", default-features = false, features = ["std"] }
+
+[dev-dependencies]
+mcrs_minecraft_gui_primitives = { workspace = true, features = ["test-support"] }

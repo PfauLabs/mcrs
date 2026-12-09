@@ -8,6 +8,7 @@ use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_creative_content::OperatorCondition;
 use mcrs_minecraft_creative_report::CreativeReport;
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_gui_menu::capture_key;
 use mcrs_minecraft_gui_screen::FigurePlacementSystems;
 use mcrs_minecraft_gui_screen::ShowsFigure;
 use mcrs_minecraft_gui_screen::TopScreen;
@@ -31,7 +32,6 @@ use crate::creative_tab_content::CreativeInputs;
 use crate::creative_tab_content::CreativeTabContent;
 use crate::draw_gate::slot_view_changed;
 use crate::loaded_creative_report::LoadedCreativeReport;
-use crate::menu_input;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::StitchRequests;
 use mcrs_minecraft_gui_scene::GuiPhase;
@@ -212,7 +212,7 @@ fn capture_search_keys(
     }
     for key in keyboard.read() {
         if key.state == ButtonState::Pressed {
-            menu_input::capture_key(&mut keys, key.key_code);
+            capture_key(&mut keys, key.key_code);
         }
     }
 }

@@ -5,9 +5,9 @@ use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_gui_scene::DebugModifier;
 use mcrs_minecraft_gui_screen::ScreenStack;
 
-use crate::cursor_grab::grab;
 use crate::pause_overlay::PauseOverlay;
 use crate::pause_screen::PauseScreen;
+use mcrs_minecraft_gui_menu::grab;
 
 pub(crate) fn open_pause_screen(
     screen: Res<Screen>,

@@ -13,6 +13,8 @@ paths:
   - "crates/render/model/mcrs_minecraft_item_model/**"
   - "crates/app/mcrs_minecraft_client/**"
   - "crates/app/mcrs_minecraft_client_gui/**"
+  - "crates/render/gui/mcrs_minecraft_gui_menu/**"
+  - "crates/render/gui/mcrs_minecraft_gui_menu_draw/**"
   - "crates/base/math/mcrs_molang_gpu/**"
 ---
 

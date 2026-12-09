@@ -12,8 +12,8 @@ use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
 
-use crate::menu_draw::MenuLayer;
-use crate::widget_screen::WidgetScreen;
+use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
 pub(crate) const BACK_TO_GAME: WidgetId = WidgetId(1);

@@ -6,9 +6,9 @@ use mcrs_minecraft_client_widget::{GuiInput, WidgetEvent};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
 use crate::max_gui_scale::max_gui_scale;
-use crate::menu::Menu;
 use crate::option_screen::{OptionLayout, OptionScreen};
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;

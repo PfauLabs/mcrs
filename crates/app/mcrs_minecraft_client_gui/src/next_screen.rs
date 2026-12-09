@@ -3,9 +3,9 @@ use mcrs_minecraft_client_world::screen::{CreateWorldParent, Screen};
 
 use crate::create_world_screen;
 use crate::delete_world_screen;
-use crate::menu_event_kind::MenuEventKind;
 use crate::select_world_screen;
 use crate::world_list_error_screen;
+use mcrs_minecraft_gui_menu::MenuEventKind;
 
 fn parent(screen: Screen) -> Screen {
     match screen {
@@ -47,5 +47,6 @@ pub(crate) fn next_screen(shown: Screen, event: MenuEventKind) -> Option<Screen>
         MenuEventKind::CloseRequested => Some(parent(shown)),
         MenuEventKind::Widget(WidgetEvent::Activated { widget, .. }) => target(shown, widget),
         MenuEventKind::Widget(_) | MenuEventKind::Confirmed => None,
+        _ => None,
     }
 }

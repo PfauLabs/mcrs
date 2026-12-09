@@ -1,7 +1,7 @@
 use mcrs_minecraft_client_widget::{GuiInput, Widget, Widgets};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
-pub(crate) fn widgets_of(
+pub fn widgets_of(
     extent: GuiExtent,
     input: GuiInput,
     list: impl IntoIterator<Item = Widget>,

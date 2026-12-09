@@ -7,14 +7,14 @@ use mcrs_minecraft_client_world::world_list::{DeleteWorld, PlayWorld, ReadWorldL
 
 use crate::create_world_screen::NewWorldForm;
 use crate::delete_world_screen;
-use crate::menu::Menu;
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
 use crate::next_screen::next_screen;
 use crate::screen_bridge::ScreenBridge;
 use crate::select_world_screen::{self, selected_row, selected_world, world_at};
 use crate::show_title_screen::spawn_title_screen;
 use crate::title_screen::{self, TitleScreen};
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
 #[derive(Resource, Default, PartialEq)]
 pub(crate) struct DeleteTarget(pub(crate) Option<String>);
 

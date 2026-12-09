@@ -11,9 +11,9 @@ use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 use mcrs_minecraft_save::{NewWorld, NewWorldMode};
 
-use crate::menu::{Menu, MenuSeparators, WidgetHint, WidgetTooltip};
-use crate::option_caption::option_caption;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_gui_menu::option_caption;
+use mcrs_minecraft_gui_menu::{Menu, MenuSeparators, WidgetHint, WidgetTooltip};
 use mcrs_minecraft_gui_scene::WHITE;
 
 pub(crate) const TABS: WidgetId = WidgetId(0);

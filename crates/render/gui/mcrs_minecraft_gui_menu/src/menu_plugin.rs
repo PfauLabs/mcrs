@@ -1,8 +1,9 @@
 use bevy::input::InputSystems;
 use bevy::prelude::*;
+use bevy::window::{CursorIcon, PrimaryWindow, SystemCursorIcon};
+use mcrs_minecraft_client_widget::PointerShape;
 
 use crate::menu::Menu;
-use crate::menu_cursor::{reset_pointer_shape, show_pointer_shape};
 use crate::menu_event::MenuEvent;
 use crate::menu_input::{menu_deferred, menu_keys, menu_pointer};
 use crate::menu_input_systems::MenuInputSystems;
@@ -34,6 +35,42 @@ impl Plugin for MenuPlugin {
     }
 }
 
+type WindowIcon<'w, 's> =
+    Single<'w, 's, (Entity, Option<&'static mut CursorIcon>), With<PrimaryWindow>>;
+
+fn show_pointer_shape(
+    menu: Single<&Menu, With<TopScreen>>,
+    window: WindowIcon,
+    commands: Commands,
+) {
+    let icon = match menu.widgets.pointer_shape() {
+        PointerShape::Hand => SystemCursorIcon::Pointer,
+        PointerShape::ResizeHorizontal => SystemCursorIcon::EwResize,
+        PointerShape::ResizeVertical => SystemCursorIcon::NsResize,
+        PointerShape::NotAllowed => SystemCursorIcon::NotAllowed,
+        PointerShape::Text => SystemCursorIcon::Text,
+        _ => SystemCursorIcon::Default,
+    };
+    set_icon(window, icon, commands);
+}
+
+fn reset_pointer_shape(window: WindowIcon, commands: Commands) {
+    set_icon(window, SystemCursorIcon::Default, commands);
+}
+
+fn set_icon(window: WindowIcon, icon: SystemCursorIcon, mut commands: Commands) {
+    let (entity, current) = window.into_inner();
+    let icon = CursorIcon::System(icon);
+    match current {
+        Some(mut current) => {
+            current.set_if_neq(icon);
+        }
+        None => {
+            commands.entity(entity).insert(icon);
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use bevy::ecs::system::ScheduleSystem;
@@ -50,12 +87,13 @@ mod tests {
 
     use super::*;
     use crate::menu_event_kind::MenuEventKind;
-    use crate::menu_test_app::shown_menu;
-    use crate::screen_bridge::ScreenBridge;
     use mcrs_minecraft_gui_scene::GuiConfig;
     use mcrs_minecraft_gui_scene::GuiPointer;
     use mcrs_minecraft_gui_scene::GuiSize;
+    use mcrs_minecraft_gui_screen::EscapeRule;
     use mcrs_minecraft_gui_screen::GuiScreenPlugin;
+    use mcrs_minecraft_gui_screen::ScreenEntry;
+    use mcrs_minecraft_gui_screen::ScreenReplace;
 
     #[derive(Resource, Default)]
     struct Seen(Vec<MenuEvent>);
@@ -74,7 +112,21 @@ mod tests {
                 ))
                 .unwrap();
         }
-        commands.spawn((ScreenBridge, Menu::new(widgets)));
+        commands.spawn(menu_screen(Menu::new(widgets)));
+    }
+
+    fn menu_screen(menu: Menu) -> impl Bundle {
+        (
+            ScreenEntry {
+                replace: ScreenReplace::All,
+            },
+            EscapeRule::Refuse,
+            menu,
+        )
+    }
+
+    fn shown_menu(world: &World) -> Option<&Menu> {
+        world.try_query::<&Menu>()?.single(world).ok()
     }
 
     fn read_events(mut events: MessageReader<MenuEvent>, mut seen: ResMut<Seen>) {
@@ -114,7 +166,7 @@ mod tests {
                 Widget::new(id, rect, String::new(), kind).in_area(AreaSlot { area: LIST, row });
             widgets.push(widget).unwrap();
         }
-        commands.spawn((ScreenBridge, Menu::new(widgets)));
+        commands.spawn(menu_screen(Menu::new(widgets)));
     }
 
     fn open_tab_bar(mut commands: Commands) {
@@ -130,7 +182,7 @@ mod tests {
         widgets
             .push(Widget::new(LIST, rect, String::new(), kind))
             .unwrap();
-        commands.spawn((ScreenBridge, Menu::new(widgets)));
+        commands.spawn(menu_screen(Menu::new(widgets)));
     }
 
     const EDIT: WidgetId = WidgetId(1);
@@ -144,13 +196,13 @@ mod tests {
             .push(Widget::new(EDIT, rect, String::new(), kind))
             .unwrap();
         widgets.focus_initial(Some(EDIT), 0, &mut Vec::new());
-        commands.spawn((ScreenBridge, Menu::new(widgets)));
+        commands.spawn(menu_screen(Menu::new(widgets)));
     }
 
     fn shown(app: &mut App, kind: MenuEventKind) -> MenuEvent {
         let screen = app
             .world_mut()
-            .query_filtered::<Entity, With<ScreenBridge>>()
+            .query_filtered::<Entity, With<Menu>>()
             .single(app.world())
             .unwrap();
         MenuEvent { screen, kind }

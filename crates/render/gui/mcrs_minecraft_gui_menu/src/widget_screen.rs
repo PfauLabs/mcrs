@@ -4,7 +4,7 @@ use mcrs_minecraft_client_widget::Widget;
 use mcrs_minecraft_font::{ClientLanguage, Font};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
-pub(crate) trait WidgetScreen: Component {
+pub trait WidgetScreen: Component {
     type Source: SystemParam;
 
     fn build_widgets(

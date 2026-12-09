@@ -1,10 +1,10 @@
 use bevy::prelude::*;
 use bevy::window::CursorOptions;
 use bevy::window::PrimaryWindow;
+use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_clientbound::clientbound::ClientboundContainerClose;
 
-use crate::cursor_grab;
 use crate::menu_screen_kind::MenuScreenKind;
 use crate::menu_screen_kind::MenuScreens;
 
@@ -21,6 +21,6 @@ pub(crate) fn close_menu_screen(
         MenuScreenKind::close(commands.entity(screen));
     }
     if let Ok(mut cursor) = cursor.single_mut() {
-        cursor_grab::grab(&mut cursor, true);
+        grab(&mut cursor, true);
     }
 }

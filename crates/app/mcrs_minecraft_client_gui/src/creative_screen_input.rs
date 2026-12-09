@@ -1,4 +1,5 @@
 use core::time::Duration;
+use mcrs_minecraft_gui_menu::gui_key;
 
 use mcrs_minecraft_client_widget::{Anchor, DOUBLE_CLICK_MS, GuiKey};
 use mcrs_minecraft_container_gesture::Modifiers;
@@ -7,8 +8,7 @@ use mcrs_minecraft_menu_geometry::CreativeHit;
 use crate::gesture_input::GestureInput;
 use crate::hover::Hover;
 use crate::item_key_codes;
-use crate::menu_input;
-use crate::search_input::SearchInput;
+use mcrs_minecraft_gui_menu::SearchInput;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum ScrollDrag {
@@ -61,7 +61,7 @@ pub(crate) fn swaps_from_search(
     let SearchInput::Key { input, .. } = input else {
         return false;
     };
-    if !matches!(menu_input::gui_key(input.key_code), Some(GuiKey::Digit(_))) {
+    if !matches!(gui_key(input.key_code), Some(GuiKey::Digit(_))) {
         return false;
     }
     let Some(gesture) = item_key_codes::key_gesture(input.key_code) else {

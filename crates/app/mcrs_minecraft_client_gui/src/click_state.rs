@@ -1,5 +1,6 @@
 use core::mem;
 use core::time::Duration;
+use mcrs_minecraft_gui_menu::{grab, modifiers};
 use std::collections::VecDeque;
 
 use bevy::ecs::system::SystemParam;
@@ -25,11 +26,9 @@ use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_player_holders::PlayerHolders;
 
-use crate::cursor_grab;
 use crate::gesture_input::{self, GestureInput, MenuStacksView};
 use crate::hover::Hover;
 use crate::item_key_codes;
-use crate::menu_input;
 use crate::menu_screen;
 use crate::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use crate::menu_stacks::MenuStacks;
@@ -116,7 +115,7 @@ pub(crate) struct Gestures<'w, 's> {
 
 impl Gestures<'_, '_> {
     pub(crate) fn key_modifiers(&self) -> KeyModifiers {
-        menu_input::modifiers(&self.keys)
+        modifiers(&self.keys)
     }
 
     pub(crate) fn wheel_notches(&mut self, pointer: &ScreenPointer) -> f64 {
@@ -447,7 +446,7 @@ impl<E: ScreenInput> ClickState<E> {
                 }
                 stacks.close_screens(outputs.commands.reborrow());
                 if let Ok(mut cursor) = outputs.cursor.single_mut() {
-                    cursor_grab::grab(&mut cursor, true);
+                    grab(&mut cursor, true);
                 }
                 self.gesture = MenuGesture::default();
                 None

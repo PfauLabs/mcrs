@@ -4,10 +4,10 @@ use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_client_world::world_list::ReadWorldList;
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
 use crate::options_screen::OptionsScreen;
 use crate::title_screen::{self, TitleScreen};
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
 
 pub(crate) fn follow_title_screen(
     mut events: MessageReader<MenuEvent>,

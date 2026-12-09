@@ -6,10 +6,10 @@ use mcrs_minecraft_client_world::world_list::{CreateWorld, WorldTypes};
 
 use crate::create_world_screen::{self, NewWorldForm, edit_text, show_tab};
 use crate::disconnected_screen::DisconnectedScreen;
-use crate::menu::Menu;
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
 use crate::session_screens::{DisconnectReason, Reason};
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
 use mcrs_minecraft_gui_screen::TopScreen;
 pub(crate) fn on_create_world(screen: Res<Screen>) -> bool {
     matches!(*screen, Screen::CreateWorld(_))

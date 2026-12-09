@@ -1,4 +1,5 @@
 use core::convert::Infallible;
+use mcrs_minecraft_gui_menu::grab;
 
 use bevy::input::common_conditions::input_just_pressed;
 use bevy::prelude::*;
@@ -21,7 +22,6 @@ use crate::click_state::{
 use crate::close_menu_screen::close_menu_screen;
 use crate::container_draw::{ContainerLayer, container_draw};
 use crate::container_screen::{ContainerScreen, place_container_figure};
-use crate::cursor_grab;
 use crate::draw_gate::slot_view_changed;
 use crate::follow_open_menu::follow_open_menu;
 use crate::gesture_input::{GestureInput, MenuStacksView};
@@ -157,7 +157,7 @@ fn open_inventory(
         return;
     };
     MenuScreenKind::of(menus, abilities).open(commands.entity(menu));
-    cursor_grab::grab(&mut cursor, false);
+    grab(&mut cursor, false);
 }
 
 fn follow_game_mode(

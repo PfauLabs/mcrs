@@ -2,10 +2,10 @@ use bevy::prelude::*;
 use bevy::window::{CursorOptions, PrimaryWindow};
 use mcrs_minecraft_gui_scene::DebugModifier;
 
-use crate::cursor_grab::grab;
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
 use crate::pause_overlay::PauseOverlay;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
+use mcrs_minecraft_gui_menu::grab;
 
 pub(crate) fn follow_pause_overlay(
     mut events: MessageReader<MenuEvent>,

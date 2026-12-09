@@ -2,16 +2,15 @@ use bevy::clipboard::Clipboard;
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::time::Real;
+use mcrs_minecraft_gui_menu::{clipboard_text, copy_text, text_width};
 use mcrs_minecraft_menu_geometry::{CreativeTab, CreativeTabKind};
 
 use crate::creative_pointer::CreativePointer;
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_search_edit;
 use crate::creative_tab_content::CreativeTabContent;
-use crate::edit_input;
-use crate::menu_input;
-use crate::search_input::SearchInput;
 use mcrs_minecraft_font::Font;
+use mcrs_minecraft_gui_menu::SearchInput;
 use mcrs_minecraft_gui_scene::gui_clock;
 
 #[derive(SystemParam)]
@@ -58,7 +57,7 @@ impl CreativeScreenEdit<'_> {
             return;
         };
         let mut clipboard = self.clipboard.as_deref_mut();
-        let width = menu_input::text_width(self.font.as_deref());
+        let width = text_width(self.font.as_deref());
         let search_box = screen.geometry(at.size, content).search_box();
         let mut copied = None;
         screen.edit_search(content, |edit| {
@@ -68,11 +67,11 @@ impl CreativeScreenEdit<'_> {
                 search_box,
                 at.mouse.x,
                 &width,
-                || edit_input::clipboard_text(clipboard.as_deref_mut()),
+                || clipboard_text(clipboard.as_deref_mut()),
             );
         });
         if let Some(text) = copied {
-            edit_input::copy_text(clipboard, &text);
+            copy_text(clipboard, &text);
         }
     }
 }

@@ -11,7 +11,7 @@ use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
-use crate::menu_draw::MenuLayer;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
 pub(crate) const REASON: WidgetId = WidgetId(1);

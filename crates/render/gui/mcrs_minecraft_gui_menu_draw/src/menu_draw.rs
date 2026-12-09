@@ -5,11 +5,11 @@ use mcrs_minecraft_client_widget::{Widget, WidgetPlacement};
 use mcrs_minecraft_gui_geometry::TOOLTIP_WRAP_WIDTH;
 
 use crate::leaf_draw::draw_leaf;
-use crate::menu::Menu;
 use crate::scroll_area_draw::draw_scroll_area;
 use mcrs_minecraft_font::{Font, Wrap, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_primitives::tile_texture;
 use mcrs_minecraft_gui_primitives::{LineGap, Tooltip};
 use mcrs_minecraft_gui_scene::GuiBand;
@@ -160,7 +160,6 @@ fn draw_separators(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::menu::WidgetTooltip;
     use mcrs_minecraft_client_widget::{
         EditBox, EditBoxLook, GuiInput, GuiKey, KeyModifiers, Overflow, Slider,
         TooltipDelay as Delay, WidgetId, WidgetKind, Widgets,
@@ -168,6 +167,7 @@ mod tests {
     use mcrs_minecraft_font::Span;
     use mcrs_minecraft_gui_atlas::GuiSpriteId;
     use mcrs_minecraft_gui_geometry::{GuiExtent, GuiPoint, GuiRect};
+    use mcrs_minecraft_gui_menu::WidgetTooltip;
     use mcrs_minecraft_gui_primitives::draw_sprite;
     use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
     use mcrs_minecraft_gui_primitives::shadow_color;
@@ -191,7 +191,7 @@ mod tests {
 
     mod jar {
 
-        use crate::menu_test_app::ATLAS;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
 
         use super::*;
 
@@ -475,34 +475,6 @@ mod tests {
                 tooltip.lines().is_some()
             });
             assert_eq!(shown, [false, false, true]);
-        }
-
-        #[test]
-        fn the_caret_of_a_focused_edit_box_blinks_without_any_input() {
-            use crate::menu_test_app::{advance, title_app};
-            use mcrs_minecraft_client_world::screen::{CreateWorldParent, Screen};
-            use mcrs_minecraft_client_world::world_list::WorldTypes;
-
-            let mut app = title_app();
-            app.insert_resource(WorldTypes::Ready(crate::menu_test_app::world_types()));
-            *app.world_mut().resource_mut::<Screen>() =
-                Screen::CreateWorld(CreateWorldParent::Title);
-            advance(&mut app, 0);
-            let quads = |app: &mut App| {
-                app.world_mut()
-                    .query_filtered::<&GuiLayer, With<MenuLayer>>()
-                    .single(app.world())
-                    .unwrap()
-                    .quads()
-                    .to_vec()
-            };
-            let first = quads(&mut app);
-            advance(&mut app, 300);
-            let second = quads(&mut app);
-            advance(&mut app, 300);
-            let third = quads(&mut app);
-            assert_ne!(first, second, "the caret goes off after 300 ms");
-            assert_eq!(first, third, "the caret is on again after 600 ms");
         }
     }
 }

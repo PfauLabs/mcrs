@@ -12,13 +12,13 @@ use mcrs_minecraft_gui_screen::WorldPause;
 
 use crate::accessibility_settings_screen::AccessibilitySettingsScreen;
 use crate::controls_screen::ControlsScreen;
-use crate::menu::Menu;
-use crate::menu_draw::MenuLayer;
-use crate::option_caption::option_caption;
 use crate::option_screen::{OptionInput, OptionLayout, OptionScreen};
 use crate::video_settings_screen::VideoSettingsScreen;
-use crate::widgets_of::widgets_of;
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::option_caption;
+use mcrs_minecraft_gui_menu::widgets_of;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
 pub(crate) const FOV: WidgetId = WidgetId(1);

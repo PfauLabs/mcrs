@@ -4,10 +4,10 @@ use bevy::window::PrimaryWindow;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_engine_inventory_menu::Menus;
+use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_screen::ScreenStack;
 
 use crate::container_screen::ContainerScreen;
-use crate::cursor_grab;
 use crate::menu_screen_kind::MenuScreenKind;
 use crate::menu_screen_kind::MenuScreens;
 
@@ -36,6 +36,6 @@ pub(crate) fn follow_open_menu(
         return;
     }
     if let Ok(mut cursor) = cursor.single_mut() {
-        cursor_grab::grab(&mut cursor, !shows_container);
+        grab(&mut cursor, !shows_container);
     }
 }

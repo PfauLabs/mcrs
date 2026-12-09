@@ -4,13 +4,13 @@ use mcrs_minecraft_gui_geometry::{BUTTON_HEIGHT, DONE_BUTTON_WIDTH, GuiExtent, G
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::WorldPause;
 
-use crate::menu::Menu;
-use crate::menu_draw::MenuLayer;
 use crate::mouse_settings_screen::MouseSettingsScreen;
 use crate::option_screen::{OptionLayout, OptionScreen};
 use crate::option_sub_screen::{self, OptionList, option_sub_screen};
-use crate::widgets_of::widgets_of;
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::widgets_of;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 pub(crate) const MOUSE_SETTINGS: WidgetId = WidgetId(3);
 

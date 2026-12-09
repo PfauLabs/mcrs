@@ -12,7 +12,7 @@ use crate::menu::Menu;
 use crate::widget_screen::WidgetScreen;
 use crate::widgets_of::widgets_of;
 
-pub(crate) fn lay_out_widget_screen<K: WidgetScreen>(
+pub fn lay_out_widget_screen<K: WidgetScreen>(
     screens: Query<(Entity, &K, Option<&Menu>)>,
     (size, pointer, time): (Res<GuiSize>, Res<GuiPointer>, Res<Time<Real>>),
     (language, font): (Res<ClientLanguage>, Res<Font>),

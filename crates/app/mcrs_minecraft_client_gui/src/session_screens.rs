@@ -16,12 +16,12 @@ use mcrs_minecraft_client_world::world_list::{WorldStoreError, WorldStoreFailed}
 use mcrs_minecraft_gui_geometry::GuiExtent;
 use mcrs_minecraft_network::client::{ConnectionEnd, ConnectionEnded};
 
-use crate::cursor_grab::grab;
 use crate::disconnected_screen::{DisconnectedScreen, disconnected_screen};
 use crate::level_loading_screen::LevelLoadingScreen;
 use crate::title_screen::TitleScreen;
-use crate::widget_screen::WidgetScreen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_scene::WHITE;
 use mcrs_minecraft_gui_screen::{ScreenEntry, ScreenStack, TopScreen};
 

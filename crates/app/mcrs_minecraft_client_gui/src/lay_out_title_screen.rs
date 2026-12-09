@@ -8,10 +8,10 @@ use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_screen::TopScreen;
 
-use crate::menu::Menu;
 use crate::project_menu::SingleplayerActive;
 use crate::title_screen::{self, TitleScreen, accessibility_tooltip, title_screen};
-use crate::widgets_of::widgets_of;
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::widgets_of;
 
 #[cfg_attr(mcrs_lint, mcrs::alloc_sites(2))]
 pub(crate) fn lay_out_title_screen(

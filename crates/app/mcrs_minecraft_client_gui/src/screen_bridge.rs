@@ -7,8 +7,8 @@ use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
-use crate::menu::Menu;
-use crate::menu_draw::MenuLayer;
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 const ERROR_GRADIENT_TOP: u32 = 0xFF40_2020;
 const ERROR_GRADIENT_BOTTOM: u32 = 0xFF50_1010;

@@ -1,11 +1,11 @@
 use bevy::math::{IRect, IVec2};
 use mcrs_minecraft_client_widget::{TabBar, TabSprite, Widget, WidgetKind};
 
-use crate::menu::Menu;
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::draw_str;
@@ -141,8 +141,8 @@ mod tests {
 
         use super::*;
         use crate::menu_draw::draw_menu;
-        use crate::menu_test_app::ATLAS;
         use bevy::math::UVec2;
+        use mcrs_minecraft_gui_primitives::gui_test_assets::ATLAS;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
         use mcrs_minecraft_gui_scene::GuiSize;
         use mcrs_minecraft_gui_screen::WorldShown;

@@ -6,8 +6,8 @@ use mcrs_minecraft_client_world::world_list::WorldList;
 use mcrs_minecraft_gui_geometry::{Alignment, GuiExtent, GuiRect};
 use mcrs_minecraft_save::WorldSummary;
 
-use crate::menu::WidgetHint;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
+use mcrs_minecraft_gui_menu::WidgetHint;
 
 pub(crate) const TITLE: WidgetId = WidgetId(0);
 pub(crate) const SEARCH: WidgetId = WidgetId(1);
@@ -192,9 +192,9 @@ mod tests {
         use crate::create_world_screen::{NewWorldForm, create_world_menu};
         use crate::delete_world_screen::delete_world_screen;
         use crate::menu_test_app::{world, world_types};
-        use crate::widgets_of::widgets_of;
         use crate::world_entry::world_entry;
         use crate::world_list_error_screen::world_list_error_screen;
+        use mcrs_minecraft_gui_menu::widgets_of;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
 

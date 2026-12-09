@@ -25,8 +25,6 @@ use crate::death_screen::DeathScreen;
 use crate::disconnected_screen::DisconnectedScreen;
 use crate::inventory_clicks::InventoryClicksPlugin;
 use crate::level_loading_screen::LevelLoadingScreen;
-use crate::menu::Menu;
-use crate::menu_plugin::MenuPlugin;
 use crate::menu_screens_plugin::MenuScreensPlugin;
 use crate::mouse_settings_screen::MouseSettingsScreen;
 use crate::options_screen::OptionsScreen;
@@ -38,6 +36,9 @@ use crate::video_settings_screen::VideoSettingsScreen;
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasParts;
 use mcrs_minecraft_gui_atlas::StitchRequests;
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::MenuPlugin;
+use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_gui_primitives::gui_test_assets::{GUI, corpus_font, gui_atlas};
 use mcrs_minecraft_gui_render::{BackdropLayer, project_backdrop};
 use mcrs_minecraft_gui_scene::GuiConfig;
@@ -72,6 +73,7 @@ pub(crate) fn game_app() -> App {
         InputPlugin,
         GuiScreenPlugin,
         MenuPlugin,
+        MenuDrawPlugin,
         MenuScreensPlugin {
             preselected_world: None,
             utc_offset: UtcOffset::UTC,

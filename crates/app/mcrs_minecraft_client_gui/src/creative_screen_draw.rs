@@ -16,7 +16,6 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 
 use crate::creative_screen_state::CreativeScreenState;
 use crate::creative_tab_content::CreativeTabContent;
-use crate::edit_box_draw;
 use crate::menu_label_text::LABEL_COLOR;
 use crate::menu_screen;
 use crate::menu_screen_kind::{MenuScreenKind, MenuScreens};
@@ -26,6 +25,7 @@ use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_item_icon::ItemIcons;
 use mcrs_minecraft_gui_item_icon::SlotIcon;
+use mcrs_minecraft_gui_menu_draw::draw_edit_box_part;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::draw_str;
@@ -204,7 +204,7 @@ fn creative_screen(
         state.draw_search(
             EditBoxFrame::new(geometry.search_box(), frame.now_ms),
             &|text| frame.font.str_width(text),
-            &mut |part| edit_box_draw::draw_edit_box_part(frame.atlas, frame.font, part, &mut out),
+            &mut |part| draw_edit_box_part(frame.atlas, frame.font, part, &mut out),
         );
     }
     if let Some(thumb) = state.thumb() {

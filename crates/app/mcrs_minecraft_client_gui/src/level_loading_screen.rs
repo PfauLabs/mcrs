@@ -10,8 +10,8 @@ use mcrs_minecraft_gui_screen::EscapeRule;
 use mcrs_minecraft_gui_screen::ScreenEntry;
 use mcrs_minecraft_gui_screen::ScreenReplace;
 
-use crate::menu_draw::MenuLayer;
-use crate::widget_screen::WidgetScreen;
+use mcrs_minecraft_gui_menu::WidgetScreen;
+use mcrs_minecraft_gui_menu_draw::MenuLayer;
 
 const TEXT: WidgetId = WidgetId(0);
 const TEXT_ABOVE_CENTRE: i32 = 50;

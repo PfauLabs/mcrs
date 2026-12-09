@@ -5,11 +5,11 @@ use bevy::prelude::*;
 use bevy::time::Real;
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
-use crate::menu::Menu;
 use crate::title_screen::{TitleScreen, TitleText, notice_lines, version_text};
 use mcrs_minecraft_font::Font;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_str;
 use mcrs_minecraft_gui_scene::GuiBand;

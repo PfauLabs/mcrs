@@ -17,13 +17,13 @@ use mcrs_minecraft_protocol_serverbound::serverbound::ServerboundChangeGameMode;
 use mcrs_minecraft_registries::Named;
 use mcrs_minecraft_text::{Color, IntoText};
 
-use crate::cursor_grab::grab;
 use mcrs_minecraft_client_world::chat::ChatMessage;
 use mcrs_minecraft_client_world::game_mode::PermissionLevel;
 use mcrs_minecraft_client_world::player::Player;
 use mcrs_minecraft_client_world::screen::Screen;
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_item_icon::ItemIcons;
+use mcrs_minecraft_gui_menu::grab;
 use mcrs_minecraft_gui_primitives::draw_centered_text;
 use mcrs_minecraft_gui_scene::GuiBand;
 use mcrs_minecraft_gui_scene::GuiLayer;

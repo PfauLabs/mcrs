@@ -14,14 +14,14 @@ use mcrs_minecraft_gui_screen::despawn_without_entry;
 use mcrs_minecraft_item::Text;
 use mcrs_minecraft_network::client::LeaveRequest;
 
-use crate::cursor_grab::grab;
 use crate::death_screen::{self, DeathScreen};
-use crate::lay_out_widget_screen::lay_out_widget_screen;
-use crate::lays_out::{lays_out, spawned_without_menu};
-use crate::menu::Menu;
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
-use crate::menu_input_systems::MenuInputSystems;
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
+use mcrs_minecraft_gui_menu::MenuInputSystems;
+use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_menu::lay_out_widget_screen;
+use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 
 pub struct DeathScreenPlugin;
 

@@ -2,8 +2,8 @@ use bevy::prelude::*;
 use mcrs_minecraft_client_widget::WidgetEvent;
 
 use crate::disconnected_screen::{self, DisconnectedScreen};
-use crate::menu_event::MenuEvent;
-use crate::menu_event_kind::MenuEventKind;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuEventKind;
 
 pub(crate) fn follow_disconnected_screen(
     mut events: MessageReader<MenuEvent>,

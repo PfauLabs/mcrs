@@ -461,6 +461,8 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_gui_atlas`: The GUI atlas of a resource pack: the sprites, the textures and the font pages stitched into one Bevy image, with the stitch requests and the image handles
 - `mcrs_minecraft_gui_item_icon`: Item icons in the GUI: the icon of a slot, the icon draw into a GUI layer, and the count and durability decorations
+- `mcrs_minecraft_gui_menu`: The menu of a client GUI screen: its widgets, its input systems, its events and the layout of a widget screen
+- `mcrs_minecraft_gui_menu_draw`: The draw of a client GUI menu: its widgets, scroll areas, tab bars and edit boxes as quads of the menu layer
 - `mcrs_minecraft_gui_primitives`: The draw primitives of the GUI: text, sprites, tiled textures, outlined boxes and tooltips
 - `mcrs_minecraft_gui_render`: The render side of the GUI: the batch of all layers, the GUI pass and its shader, the extract, the glint and the panorama spin
 - `mcrs_minecraft_gui_scene`: The frame of the GUI: the layers of quads and item icons, the GUI size and pointer, the draw phases, the draw gates and the F3 chord state

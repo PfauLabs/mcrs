@@ -3,8 +3,8 @@ use mcrs_minecraft_client_options::ClientOptions;
 use mcrs_minecraft_client_widget::{GuiInput, KeyModifiers, Widget, WidgetId};
 use mcrs_minecraft_gui_geometry::GuiExtent;
 
-use crate::menu::Menu;
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_menu::Menu;
 
 #[derive(Clone, Copy)]
 pub(crate) struct OptionLayout<'a> {

@@ -1,6 +1,6 @@
 use mcrs_minecraft_font::{ClientLanguage, Span};
 
-pub(crate) fn option_caption(
+pub fn option_caption(
     language: &ClientLanguage,
     pattern_key: &str,
     name_key: &str,

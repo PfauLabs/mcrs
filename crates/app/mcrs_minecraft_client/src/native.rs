@@ -36,7 +36,6 @@ use mcrs_minecraft_client::{
     game_directory::{GameDirectory, Platform},
     offscreen, vanilla, window_options,
 };
-use mcrs_minecraft_client_gui::menu_plugin::MenuPlugin;
 use mcrs_minecraft_client_gui::menu_screens_plugin::MenuScreensPlugin;
 use mcrs_minecraft_client_gui::{chat_input, death_screen_plugin, game_mode_switcher, health_hud};
 use mcrs_minecraft_client_headless::ClientCorePlugins;
@@ -51,6 +50,8 @@ use mcrs_minecraft_client_world::{local_player, player};
 #[cfg(all(feature = "singleplayer", feature = "dev"))]
 use mcrs_minecraft_engine_column_lifecycle::ColumnTraceSink;
 use mcrs_minecraft_environment::WorldClock;
+use mcrs_minecraft_gui_menu::MenuPlugin;
+use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
 use mcrs_minecraft_mesh_format::pack::SECTION_SIZE;
 use mcrs_minecraft_network::client::JoinRequest;
 
@@ -362,6 +363,7 @@ pub fn run() -> AppExit {
         .and_then(|world| preselected_world(world, game_directory.as_ref()));
     app.add_plugins((
         MenuPlugin,
+        MenuDrawPlugin,
         MenuScreensPlugin {
             preselected_world: preselected.clone(),
             utc_offset,

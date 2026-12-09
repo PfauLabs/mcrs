@@ -6,7 +6,7 @@ use mcrs_minecraft_gui_screen::TopScreen;
 
 use crate::menu::Menu;
 
-pub(crate) fn lays_out<K: Component>() -> impl SystemCondition<()> {
+pub fn lays_out<K: Component>() -> impl SystemCondition<()> {
     resource_exists::<GuiAtlasLayout>
         .and_then(resource_exists::<ClientLanguage>)
         .and_then(
@@ -16,7 +16,7 @@ pub(crate) fn lays_out<K: Component>() -> impl SystemCondition<()> {
         )
 }
 
-pub(crate) fn spawned_without_menu<K: Component>() -> impl SystemCondition<()> {
+pub fn spawned_without_menu<K: Component>() -> impl SystemCondition<()> {
     resource_exists::<GuiAtlasLayout>
         .and_then(resource_exists::<ClientLanguage>)
         .and_then(any_match_filter::<(Added<K>, Without<Menu>)>)

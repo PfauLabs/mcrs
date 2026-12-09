@@ -2,9 +2,9 @@ use bevy::input::keyboard::KeyboardInput;
 use mcrs_minecraft_chat_client::Key;
 use mcrs_minecraft_client_widget::{EditBox, KeyModifiers};
 use mcrs_minecraft_gui_geometry::GuiRect;
+use mcrs_minecraft_gui_menu::{pastes, screen_key};
 
-use crate::edit_input;
-use crate::search_input::SearchInput;
+use mcrs_minecraft_gui_menu::SearchInput;
 
 pub(crate) fn apply_search(
     edit: &mut EditBox,
@@ -43,8 +43,8 @@ fn type_key(
     modifiers: KeyModifiers,
     paste: impl FnOnce() -> Option<String>,
 ) -> Option<String> {
-    let Some(key) = edit_input::screen_key(input.key_code, modifiers) else {
-        if edit_input::pastes(input.key_code, modifiers) {
+    let Some(key) = screen_key(input.key_code, modifiers) else {
+        if pastes(input.key_code, modifiers) {
             if let Some(text) = paste() {
                 edit.insert(&text);
             }

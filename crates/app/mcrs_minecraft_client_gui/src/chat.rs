@@ -10,12 +10,12 @@ use crate::chat_suggestions;
 use crate::chat_view::{
     BOTTOM, CHAT_WIDTH, ChatFocus, GRAY, LINE, RED, input_bounds, per_page, text_origin, text_under,
 };
-use crate::edit_box_draw;
 use crate::hud_visibility::{HudVisibility, hud_hidden};
 use mcrs_minecraft_client_world::GuiTick;
 use mcrs_minecraft_client_world::chat::Chat;
 use mcrs_minecraft_font::{ClientLanguage, Font, Hover, Span, SpanEvents, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_menu_draw::draw_edit_box_part;
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_primitives::{draw_centered_text, draw_tinted_text};
 use mcrs_minecraft_gui_scene::GuiBand;
@@ -265,7 +265,7 @@ fn input_box(
         },
         &|text| font.str_width(text),
         runs,
-        &mut |part| edit_box_draw::draw_edit_box_part(atlas, font, part, out),
+        &mut |part| draw_edit_box_part(atlas, font, part, out),
     );
 }
 

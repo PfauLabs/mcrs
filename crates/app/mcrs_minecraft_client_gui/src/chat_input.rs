@@ -15,6 +15,7 @@ use mcrs_minecraft_chat_client::{
 use mcrs_minecraft_client_widget::{Anchor, DOUBLE_CLICK_MS, KeyModifiers};
 use mcrs_minecraft_command::Source;
 use mcrs_minecraft_gui_geometry::GuiPoint;
+use mcrs_minecraft_gui_menu::{modifiers, text_width};
 use mcrs_minecraft_gui_screen::Backdrop;
 use mcrs_minecraft_gui_screen::CHAT_KEY;
 use mcrs_minecraft_gui_screen::EscapeRule;
@@ -26,9 +27,6 @@ use mcrs_minecraft_registries::Named;
 
 use crate::chat_suggestions;
 use crate::chat_view::{self, ChatFocus};
-use crate::cursor_grab::grab;
-use crate::edit_input::{clipboard_text, copy_text, pastes, screen_key};
-use crate::menu_input;
 use mcrs_minecraft_client_world::chat::{Chat, ClientLookup, CommandWorld, SendChat};
 use mcrs_minecraft_client_world::chat_history::CommandHistoryFile;
 use mcrs_minecraft_client_world::screen::Screen;
@@ -36,6 +34,8 @@ use mcrs_minecraft_font::{
     ClientLanguage, Font, Span, SpanEvents, Wrap, text_spans_with_events, wrap,
 };
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_menu::grab;
+use mcrs_minecraft_gui_menu::{clipboard_text, copy_text, pastes, screen_key};
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
@@ -270,7 +270,7 @@ fn chat_keys(
     let lookup = world.lookup();
     let source = Source::new(world.level(), &lookup);
     let cx = world.context(&source, chat.abilities, chat.options, &chat.completions);
-    let width = menu_input::text_width(font.as_deref());
+    let width = text_width(font.as_deref());
     let rect = chat_view::input_bounds(*keys.size);
     if let Some((initial, style)) = opened {
         let mut screen = ChatScreen::default();
@@ -287,7 +287,7 @@ fn chat_keys(
     let Some((entity, mut screen)) = open else {
         return;
     };
-    let modifiers = menu_input::modifiers(&keys.keys);
+    let modifiers = modifiers(&keys.keys);
     let screen = &mut *screen;
     let typed = type_keys(
         &mut keys,
@@ -482,7 +482,7 @@ fn mouse(
     cx: &Context<'_, ClientLookup<'_>>,
     request_ids: &mut RequestIds,
 ) -> bool {
-    let shift = menu_input::modifiers(&keys.keys).shift;
+    let shift = modifiers(&keys.keys).shift;
     let (size, cursor) = (*keys.size, keys.pointer.point().ivec2());
     let left = keys.buttons.just_pressed(MouseButton::Left) && !*keys.input_dragging;
     let rows = chat_suggestions::list_rows(size, font, screen);
@@ -668,10 +668,10 @@ mod tests {
         capture_keys(&mut keys);
 
         keys.press(KeyCode::KeyA);
-        let modifiers = menu_input::modifiers(&keys);
-        assert_eq!(screen_key(KeyCode::KeyA, modifiers), Some(Key::SelectAll));
+        let held = modifiers(&keys);
+        assert_eq!(screen_key(KeyCode::KeyA, held), Some(Key::SelectAll));
         assert_eq!(
-            screen_key(KeyCode::Backspace, modifiers),
+            screen_key(KeyCode::Backspace, held),
             Some(Key::Backspace { step: Step::Word })
         );
         capture_keys(&mut keys);
@@ -689,7 +689,7 @@ mod tests {
         keys.press(KeyCode::ShiftLeft);
         capture_keys(&mut keys);
         assert_eq!(
-            screen_key(KeyCode::ArrowLeft, menu_input::modifiers(&keys)),
+            screen_key(KeyCode::ArrowLeft, modifiers(&keys)),
             Some(Key::Left {
                 step: Step::Char,
                 anchor: Anchor::Keep

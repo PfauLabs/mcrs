@@ -5,10 +5,10 @@ use mcrs_minecraft_client_widget::{Widget, WidgetKind, Widgets};
 use mcrs_minecraft_client_world::world_list::WorldList;
 use mcrs_minecraft_save::WorldSummary;
 
-use crate::menu::{Menu, RowContent};
 use crate::select_world_screen::{DELETE, LIST, PLAY, search_query, shown_worlds};
 use crate::world_entry::{DOTS_FRAME_MS, LocalOffset, loading_entry, world_entry};
 use mcrs_minecraft_font::{ClientLanguage, Font};
+use mcrs_minecraft_gui_menu::{Menu, RowContent};
 use mcrs_minecraft_gui_scene::gui_clock;
 use mcrs_minecraft_gui_screen::TopScreen;
 

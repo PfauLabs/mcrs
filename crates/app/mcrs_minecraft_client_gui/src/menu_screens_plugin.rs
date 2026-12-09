@@ -13,9 +13,6 @@ use crate::create_world_screen::NewWorldForm;
 use crate::follow_create_world::{follow_create_world, on_create_world};
 use crate::follow_list_answer::follow_list_answer;
 use crate::follow_menu_events::{DeleteTarget, follow_menu_events};
-use crate::menu::Menu;
-use crate::menu_draw::MenuLayer;
-use crate::menu_input_systems::MenuInputSystems;
 use crate::message_screen::MessageLayer;
 use crate::options_plugin::OptionsPlugin;
 use crate::pause_plugin::PausePlugin;
@@ -30,6 +27,9 @@ use crate::world_entry::LocalOffset;
 use crate::world_rows::{PreselectedWorld, project_world_rows};
 use mcrs_minecraft_font::ClientLanguage;
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
+use mcrs_minecraft_gui_menu::Menu;
+use mcrs_minecraft_gui_menu::MenuInputSystems;
+use mcrs_minecraft_gui_menu_draw::MenuDrawSystems;
 use mcrs_minecraft_gui_scene::GuiPhase;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::layer_stale;
@@ -139,13 +139,6 @@ fn add_screen_draws(app: &mut App) {
         PostUpdate,
         (
             (
-                crate::menu_draw::draw.run_if(
-                    layer_stale::<MenuLayer>()
-                        .or_else(any_match_filter::<Changed<Menu>>)
-                        .or_else(any_component_removed::<Menu>)
-                        .or_else(any_match_filter::<Added<TopScreen>>)
-                        .or_else(resource_changed::<WorldShown>),
-                ),
                 crate::message_screen::draw.run_if(
                     layer_stale::<MessageLayer>()
                         .or_else(resource_changed::<Screen>)
@@ -155,6 +148,7 @@ fn add_screen_draws(app: &mut App) {
                 crate::title_draw::draw.run_if(layer_stale::<TitleLayer>()),
             )
                 .chain()
+                .after(MenuDrawSystems)
                 .in_set(GuiPhase::Draw),
             crate::title_draw::project_title_fade
                 .in_set(GuiPhase::Draw)
@@ -193,7 +187,6 @@ mod tests {
         use crate::controls_screen::controls_screen;
         use crate::corpus_language::corpus_language;
         use crate::game_mode_switcher::GameModeSwitcher;
-        use crate::menu_plugin::MenuPlugin;
         use crate::menu_test_app::{
             Stacked, caption, click, game_app, grab_mode, insert_gui_assets, screen, shown_menu,
             stacked, tap_escape,
@@ -204,6 +197,8 @@ mod tests {
         use crate::pause_screen::pause_screen;
         use crate::video_settings_screen::{self, video_settings_screen};
         use mcrs_minecraft_game_mode::GameMode;
+        use mcrs_minecraft_gui_menu::MenuPlugin;
+        use mcrs_minecraft_gui_menu_draw::MenuDrawPlugin;
         use mcrs_minecraft_gui_primitives::gui_test_assets::GUI;
         use mcrs_minecraft_gui_primitives::gui_test_assets::corpus_font;
         use mcrs_minecraft_gui_scene::GuiConfig;
@@ -279,6 +274,7 @@ mod tests {
                 InputPlugin,
                 GuiScreenPlugin,
                 MenuPlugin,
+                MenuDrawPlugin,
                 MenuScreensPlugin {
                     preselected_world: None,
                     utc_offset: UtcOffset::UTC,

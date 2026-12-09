@@ -5,9 +5,9 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_save::{ListedLevel, WorldSummary};
 use time::{OffsetDateTime, UtcOffset};
 
-use crate::menu::{RowContent, RowLine};
 use mcrs_minecraft_font::{ClientLanguage, Font, Span};
 use mcrs_minecraft_gui_atlas::GuiTextureId;
+use mcrs_minecraft_gui_menu::{RowContent, RowLine};
 use mcrs_minecraft_gui_scene::WHITE;
 
 const TEXT_X: i32 = 35;

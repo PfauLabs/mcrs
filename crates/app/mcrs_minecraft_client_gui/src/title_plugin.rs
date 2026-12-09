@@ -7,12 +7,12 @@ use mcrs_minecraft_gui_screen::despawn_without_entry;
 use crate::follow_menu_events::follow_menu_events;
 use crate::follow_title_screen::follow_title_screen;
 use crate::lay_out_title_screen::lay_out_title_screen;
-use crate::lays_out::{lays_out, spawned_without_menu};
-use crate::menu_event::MenuEvent;
-use crate::menu_input_systems::MenuInputSystems;
 use crate::screen_bridge::close_screen_bridge;
 use crate::show_title_screen::show_title_screen;
 use crate::title_screen::TitleScreen;
+use mcrs_minecraft_gui_menu::MenuEvent;
+use mcrs_minecraft_gui_menu::MenuInputSystems;
+use mcrs_minecraft_gui_menu::{lays_out, spawned_without_menu};
 
 pub(crate) struct TitlePlugin;
 

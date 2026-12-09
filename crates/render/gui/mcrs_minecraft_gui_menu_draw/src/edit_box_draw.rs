@@ -2,10 +2,10 @@ use bevy::math::IRect;
 use mcrs_minecraft_client_widget::{EditBox, EditBoxFrame, EditBoxHighlight, EditBoxPart, Widget};
 use mcrs_minecraft_gui_geometry::GuiPoint;
 
-use crate::menu::Menu;
 use mcrs_minecraft_font::{Font, Span};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_atlas::GuiSpriteId;
+use mcrs_minecraft_gui_menu::Menu;
 use mcrs_minecraft_gui_primitives::Shadow;
 use mcrs_minecraft_gui_primitives::draw_sprite;
 use mcrs_minecraft_gui_primitives::{draw_str, draw_text};
@@ -53,7 +53,7 @@ pub(crate) fn draw_edit_box_in(
     });
 }
 
-pub(crate) fn draw_edit_box_part(
+pub fn draw_edit_box_part(
     atlas: &GuiAtlasLayout,
     font: &Font,
     part: EditBoxPart<'_, &[Span]>,
