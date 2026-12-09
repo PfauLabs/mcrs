@@ -39,6 +39,20 @@ This document states only what a client, a server or a packet capture can see.
 - **Session server**: the public web service that authenticates a player's
   session. The client calls it to join a server. The server calls it to check
   that join.
+- **Embedder**: the program or the person that starts a client or a server and gives it
+  its inputs.
+- **Account**: the name, the profile id and the access token of the player of a client
+  (LOGIN-SES-010).
+- **Access token**: an opaque text that the session server accepts as proof of an account.
+  The embedder gives it to the client.
+- **Server hash**: the text that identifies one login to the session server (LOGIN-SES-002).
+- **Join request**: the HTTP request in which the client tells the session server that it
+  joins a server (LOGIN-SES-003).
+- **Has-joined request**: the HTTP request in which the server asks the session server
+  whether the client joined (LOGIN-SES-005).
+- **Client address**: as `connection-limits.md`, section 0.1, defines it.
+- **LAN world**: a world that the client found in a LAN announcement and shows in its
+  server list as a LAN world.
 - **In-process connection**: a connection between a client and a server in one
   process. It has no socket. The integrated server of single-player uses it for
   the host player.
@@ -140,6 +154,7 @@ This document uses the provenance labels of `registry.md`, section 0.3.
 | `LOGIN-SW` | the switch points of compression and the cipher layer |
 | `LOGIN-OTH` | disconnect, custom queries, cookies, timeouts |
 | `LOGIN-ERR` | errors and edge cases |
+| `LOGIN-SES` | the HTTP calls to the session server, and the account of the client |
 
 ### 0.6 Scope
 
@@ -149,12 +164,16 @@ In scope:
 - all LOGIN packets in both directions;
 - the login sequences and the switch points;
 - the server inputs that change them;
-- the key exchange of both key forms, with the keys, the digests and the failures.
+- the key exchange of both key forms, with the keys, the digests and the failures;
+- the join request and the has-joined request, and the source of the access token.
 
 Out of scope:
 
 - the STATUS state, and the CONFIGURATION state after its first frame;
-- the HTTP form of the session server calls;
+- the way in which an embedder gets or renews an access token, for example the launcher
+  sign-in;
+- the other calls to the session server and to the web services of the game, for example the
+  lookup of a profile by id;
 - the content of a custom query.
 
 ### 0.7 Names that appear in this document
@@ -167,7 +186,10 @@ The document names data, never code. It uses these names of the game:
 - names of public algorithms and their standards, for example X25519 (RFC 7748),
   HKDF (RFC 5869), HMAC-SHA256 and AES in CFB8 mode;
 - translation keys of disconnect reasons, for example
-  `multiplayer.disconnect.slow_login`.
+  `multiplayer.disconnect.slow_login`;
+- the names of the HTTP interface of the session server: the members of the JSON bodies, the
+  keys of the query, the header names and the values of the member `error`, for example
+  `serverId` and `ForbiddenOperationException`.
 
 ---
 
@@ -1137,7 +1159,259 @@ LOGIN-KEY-002 to LOGIN-KEY-006.
 
 ---
 
-## 10. Unresolved
+## 10. Calls to the session server
+
+These rules state the two HTTP requests of an online login. The key form does not change
+them. Only the server hash differs (LOGIN-SES-002). The sequence and the frame states are in
+LOGIN-SEQ-004, LOGIN-SEQ-005 and LOGIN-SEQ-006.
+
+### LOGIN-SES-001: Endpoints
+
+- **Inputs:** two URLs, the join URL and the has-joined URL.
+- **Behavior:** the defaults are:
+  - join URL: `https://sessionserver.mojang.com/session/minecraft/join`;
+  - has-joined URL: `https://sessionserver.mojang.com/session/minecraft/hasJoined`.
+- **Behavior:** the embedder can replace each URL, for example to use a private session
+  service.
+- **Behavior:** for a URL with the scheme `https`, a request verifies the certificate chain
+  and the host name of the remote server.
+- **Note:** the vanilla game does not hold the two URLs. It reads them from a discovery
+  document at `https://discovery.minecraftservices.com/minecraft/client`. The members
+  `join` and `verify` of the group `session` hold them. Their values are the defaults above.
+- **Behavior:** an implementation can read the discovery document or can use the defaults. A
+  player cannot see the difference while the two values are the same.
+
+Provenance: `documentation`, `design` for the replacement and for the certificate check.
+Reason for the design: a private session service needs its own URLs. A request that sends an
+access token over an unverified connection can give the token to any host on the path. Kind:
+unspecified for the source of the defaults, wire for their values. Confidence: high.
+Experiment: send a GET request to the discovery URL. The group `session` names both URLs.
+
+### LOGIN-SES-002: Server hash
+
+- **Inputs:** the key form of the connection (LOGIN-VER-003) and its key material.
+- **Behavior:** the server hash is a text. The client and the server compute it with the same
+  rule, and they send the same text to the session server:
+
+| Key form | Server hash | Rule |
+|----------|-------------|------|
+| RSA form | the SHA-1 text of the server id, the shared secret and the public key | LOGIN-SEQ-005 |
+| X25519 form | the authentication digest | LOGIN-KEY-005 |
+
+- **Behavior:** the SHA-1 text is the digest as a signed two's complement integer, in
+  lower-case hexadecimal. It has no zero at its start. A negative value has a `-` sign. The
+  text has at most 41 characters.
+- **Behavior:** the authentication digest has 40 characters. They are the digits and the
+  upper-case letters `A` to `V`.
+- **Behavior:** a request carries the server hash without a change. The characters of a server
+  hash need no escape in a URL.
+- **Behavior:** the server id of the SHA-1 text is the empty text, as LOGIN-SEQ-005 states.
+
+The SHA-1 text of these ASCII texts shows the form of the text:
+
+| Input text | SHA-1 text |
+|------------|------------|
+| `Notch` | `4ed1f46bbe04bc756bcb17c0c7ce3e4632f06a48` |
+| `jeb_` | `-7c9d5b0044c130109a5d7b5fb5c317c02b4e28c1` |
+| `simon` | `88e16a1019277b15d58faf0541e11910eb756f6` |
+
+The text of `simon` has 39 characters, because the first digit of its digest is zero.
+
+Provenance: `documentation`, `source_suggested`. Kind: wire. Confidence: high. The authentication
+digest has its worked example in LOGIN-KEY-008.
+
+### LOGIN-SES-003: Join request
+
+- **Inputs:** the account (LOGIN-SES-010), the server hash and the join URL.
+- **Behavior:** the client sends the join request when `authenticate` is true. It sends the
+  request before the serverbound `key` (LOGIN-SEQ-005, LOGIN-KEY-005).
+- **Behavior:** the request is an HTTP POST to the join URL with these parts:
+  - the header `Content-Type` with the value `application/json; charset=utf-8`;
+  - the header `X-Client-Version` with the version id of the game (the member `id` of
+    `assets/minecraft/version.json`, for example `26.4`);
+  - a body that is one JSON object with three members. Each member is a JSON string.
+- **Behavior:** the members of the body are:
+
+| Member | Value |
+|--------|-------|
+| `accessToken` | the access token |
+| `selectedProfile` | the profile id: 32 lower-case hexadecimal digits, with no dash |
+| `serverId` | the server hash |
+
+- **Behavior:** the request has no header `Authorization`. The access token is in the body
+  only.
+- **Postconditions:** the join succeeds when the status of the answer is less than 400. The
+  client ignores the body of the answer. The normal answer has the status 204 and no body.
+- **Edge cases:** when the join succeeds, the client sends the serverbound `key`.
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3. Kind: wire. Confidence:
+medium. Experiment, not run: point the client at a local HTTP server as the join URL, and
+record the request that arrives.
+
+### LOGIN-SES-004: Join failure
+
+- **Inputs:** the answer to the join request, or the failure of the request.
+- **Behavior:** the client puts the failure in the first row of this table that matches. The
+  comparison of the value of `error` ignores ASCII case. The body of an error answer is a
+  JSON object. It can have the members `error` and `errorMessage`.
+
+| # | Condition | Argument of `disconnect.loginFailedInfo` |
+|---|-----------|------------------------------------------|
+| 1 | `error` is `ForbiddenOperationException` | `disconnect.loginFailedInfo.invalidSession` |
+| 2 | `error` is `multiplayer.access.banned` or `FORCED_USERNAME_CHANGE` | `disconnect.loginFailedInfo.userBanned` |
+| 3 | `error` is `InsufficientPrivilegesException` | `disconnect.loginFailedInfo.insufficientPrivileges` |
+| 4 | the status is 401 | `disconnect.loginFailedInfo.invalidSession` |
+| 5 | the status is 500 or more | `disconnect.loginFailedInfo.serversUnavailable` |
+| 6 | the request did not complete (LOGIN-SES-007) | `disconnect.loginFailedInfo.serversUnavailable` |
+| 7 | all other failures | a text that describes the failure |
+
+- **Behavior:** the argument of row 7 is not specified. It does not hold the access token
+  (LOGIN-SES-011).
+- **Behavior:** when the server is not a LAN world, the client closes the connection. It shows
+  the reason `disconnect.loginFailedInfo` with the argument of the table. It sends no `key`.
+- **Behavior:** when the server is a LAN world, the client writes a message to its log. Then it
+  sends the serverbound `key`, as LOGIN-SEQ-005 states.
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3. Kind: semantic. Confidence:
+medium. Experiment, not run: answer the join request of the client from a local HTTP server.
+Use each condition of the table. Record the reason that the client shows.
+
+### LOGIN-SES-005: Has-joined request
+
+- **Inputs:** the name from `hello`, the server hash, the client address and the property
+  `prevent-proxy-connections`.
+- **Behavior:** the server sends the has-joined request after it checks the key data of the
+  client (LOGIN-SEQ-004, LOGIN-SEQ-006). It sends the request only in online mode
+  (LOGIN-CFG-002).
+- **Behavior:** the request is an HTTP GET to the has-joined URL, with the header
+  `X-Client-Version` and with this query. The value of the header is the version id of the
+  server game, as LOGIN-SES-003 states:
+
+| Key | Value | Present |
+|-----|-------|---------|
+| `username` | the name from `hello` | always |
+| `serverId` | the server hash | always |
+| `ip` | the IP address of the client address, with no port | only when `prevent-proxy-connections` is true |
+
+- **Behavior:** the server writes the name as the client sent it. It does not change its case.
+  The session server decides how it compares names.
+- **Behavior:** the query uses the escape form of an HTML form, in UTF-8. The characters `A`
+  to `Z`, `a` to `z`, `0` to `9`, `.`, `-`, `*` and `_` stay as they are. A space is `+`. Each
+  other byte is a `%` and two upper-case hexadecimal digits.
+- **Behavior:** the request has no header `Authorization`.
+- **Edge cases:** the text form of an IPv6 address in `ip` is not decided (LQ-04).
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3. Kind: wire. Confidence:
+medium. Experiment, not run: point the server at a local HTTP server as the has-joined URL,
+and record the request that arrives.
+
+### LOGIN-SES-006: Result of the has-joined request
+
+- **Behavior:** the server puts the result in one of three classes. It uses the first row of
+  this table that matches. The comparison of the value of `error` ignores ASCII case:
+
+| # | Condition | Class |
+|---|-----------|-------|
+| 1 | the status is less than 400, and the body is a JSON object with a member `id` that is a UUID text | verified |
+| 2 | the status is less than 400, the body has such an `id`, and the profile exceeds a limit of LOGIN-PKT-003 | not verified |
+| 3 | the status is less than 400, and the body is empty or has no such `id` | not verified |
+| 4 | `error` is one of the four values of LOGIN-SES-004, rows 1 to 3 | not verified |
+| 5 | the status is 500 or more | unavailable |
+| 6 | the request did not complete (LOGIN-SES-007) | unavailable |
+| 7 | all other failures | not verified |
+
+- **Behavior:** the member `id` is a UUID of 32 hexadecimal digits with no dash. The server
+  also accepts the form with dashes. The answer for a join that did not occur has the status
+  204 and no body.
+- **Behavior:** when the class is verified, the profile of the player is:
+  - the id is the `id` of the body;
+  - the name is the name from `hello`, as the client sent it. The server does not take a name
+    from the body;
+  - the properties are the elements of the array `properties` of the body. Each element has
+    the members `name` and `value`, and it can have the member `signature`. When the array is
+    absent, the profile has no property.
+- **Behavior:** the server ignores each other member of the body.
+- **Behavior:** row 2 applies in two cases. The array `properties` has more than 16 elements,
+  or a name or a value is longer than the limit of its field in `login_finished`. The server
+  does not cut a property and does not drop one. A profile that the server cannot send to every
+  client is not a verified profile. This follows `proxy-forwarding.md`, FWD-CHK-001 row 5, which
+  rejects the same profile from a proxy.
+- **Behavior:** the class has these results:
+  - verified: the login continues with the profile. In 26.4 the server sends `apply_options`
+    (LOGIN-SEQ-006). In 26.3 it continues with LOGIN-SEQ-002;
+  - not verified: the reason is `multiplayer.disconnect.unverified_username`;
+  - unavailable: the reason is `multiplayer.disconnect.authservers_down`.
+- **Behavior:** an integrated server does not reject the last two classes (LOGIN-ERR-005).
+
+Provenance: `source_suggested` for 26.4, `documentation` for 26.3, `design` for row 2. Reason for
+row 2: a cut or a dropped property changes what the player is, and `login_finished` cannot
+carry such a profile. Kind: semantic. Confidence: medium.
+
+### LOGIN-SES-007: Limits of a request
+
+- **Behavior:** a request has a limit of 5 seconds to connect. After the connection, it has a
+  limit of 5 seconds for each wait for bytes of the answer. When a limit ends, the request did
+  not complete.
+- **Behavior:** a request also did not complete in each of these cases:
+  - the side cannot resolve the host name, connect or finish the TLS handshake;
+  - the connection resets or closes before the answer ends;
+  - the side cannot use the endpoint URL.
+- **Behavior:** a side sends each request one time in one login. It does not repeat a request
+  that did not complete.
+- **Behavior:** while a request is open, the server and the client continue their other work.
+  The ticks of the server do not wait for the answer. The login timeout of LOGIN-OTH-004
+  counts the time of an open request.
+- **Behavior:** when the connection closes while a has-joined request is open, the server drops
+  the answer. It sends no packet and it does not continue the login. An answer that comes after
+  the login timeout has the same result.
+
+Provenance: `source_suggested` for the limits, `design` for the other lines. Reason for the
+design: a session server that does not answer must not hold a tick or a login slot. An
+answer for a closed connection must not have an effect. Kind: semantic. Confidence: medium.
+
+## 11. The account of the client
+
+### LOGIN-SES-010: Account input
+
+- **Inputs:** the name, the profile id and the access token. The embedder gives them to the
+  client before a connection starts.
+- **Behavior:** the client uses the account in these places:
+  - the name is the name of `hello` (LOGIN-SEQ-001) and the name of side B (LOGIN-KEY-003);
+  - the profile id is the profile id of `hello`;
+  - the profile id and the access token are in the join request (LOGIN-SES-003).
+- **Behavior:** the client does not read an account from an environment variable. It does not
+  read one from a file in the working directory or from the network.
+- **Behavior:** the client does not sign in. It does not renew the access token.
+- **Behavior:** the client does not check the form of the access token. A token that the session
+  server does not accept gives the failure of LOGIN-SES-004.
+- **Behavior:** when the embedder gives no profile id, the client uses the offline profile id
+  of LOGIN-SEQ-001 for the name.
+- **Behavior:** the embedder can give a new account before each connection. A connection keeps
+  the account that it had when it sent `hello`.
+- **Edge cases:** when the embedder gives no access token and the server asks for
+  authentication, the client sends no join request. It treats this case as row 1 of
+  LOGIN-SES-004.
+- **Edge cases:** a server in offline mode needs the name and the profile id only. The client
+  does not use the access token in that case.
+
+Provenance: `source_suggested` for the use of the fields, `design` for the other lines. Reason
+for the design: the game gets its account from a launcher, and a library has no launcher. The
+embedder is the only source that the client can trust. Kind: semantic. Confidence: medium.
+
+### LOGIN-SES-011: Secrecy of the access token
+
+- **Behavior:** the client sends the access token only in the body of the join request, to the
+  join URL.
+- **Behavior:** the client does not write the access token to a log, to a packet or to a
+  disconnect reason. It writes it to no other text that a player or an operator can read.
+- **Behavior:** the access token is never a field of a LOGIN packet.
+
+Provenance: `design`. Reason: an access token is a credential for the account of the player. A
+log, a packet or a disconnect reason can reach other people. Kind: semantic. Confidence: high.
+
+---
+
+## 12. Unresolved
 
 - **LQ-02: Handshake decode errors in 26.3** (LOGIN-HS-001). It is not confirmed
   whether a 26.3 server sends any bytes before it closes the connection on an
@@ -1145,3 +1419,7 @@ LOGIN-KEY-002 to LOGIN-KEY-006.
 - **LQ-03: Owner shortcut on a LAN world** (LOGIN-CFG-002). The name check ignores
   case. It is not confirmed that a LAN guest with the owner's name in other case
   gets the owner's profile without encryption.
+- **LQ-04: Text form of an IPv6 address in the has-joined request** (LOGIN-SES-005). It is not
+  decided which text form of an IPv6 address the session server accepts in `ip`. The
+  sources read for this document do not state it. An IPv4 address is four decimal numbers
+  with dots.
