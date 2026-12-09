@@ -131,7 +131,7 @@ pub(crate) fn apply_landings(
         let centre = position + DVec3::Y * f64::from(EntityTypeData::FALLING_BLOCK.height) / 2.0;
         for event in landing.events() {
             let (pos, data) = match event {
-                LandingEvent::BlockBreak => {
+                LandingEvent::BlockBreak | LandingEvent::SilentBlockBreak => {
                     (block_at(centre), i32::from(falling_block.carried.number()))
                 }
                 LandingEvent::AnvilLand | LandingEvent::AnvilDestroy => (*target, 0),

@@ -24,13 +24,17 @@ pub enum Silence {
 pub struct Landing {
     pub outcome: LandingOutcome,
     pub anvil_event: Option<LandingEvent>,
+    pub silence: Silence,
 }
 
 impl Landing {
     #[must_use = "the host sends each event of a landing"]
     pub fn events(&self) -> impl Iterator<Item = LandingEvent> {
         let block_break =
-            matches!(self.outcome, LandingOutcome::Break).then_some(LandingEvent::BlockBreak);
+            matches!(self.outcome, LandingOutcome::Break).then_some(match self.silence {
+                Silence::Audible => LandingEvent::BlockBreak,
+                Silence::Silent => LandingEvent::SilentBlockBreak,
+            });
         block_break.into_iter().chain(self.anvil_event)
     }
 }
@@ -48,6 +52,7 @@ impl Fall {
             return Landing {
                 outcome: LandingOutcome::Wait,
                 anvil_event: None,
+                silence,
             };
         }
         let audible_anvil =
@@ -56,6 +61,7 @@ impl Fall {
             return Landing {
                 outcome: LandingOutcome::Break,
                 anvil_event: audible_anvil.then_some(LandingEvent::AnvilDestroy),
+                silence,
             };
         }
         let rests = !table.is_free(site.below) || site.water_contact == WaterContact::Wet;
@@ -74,6 +80,7 @@ impl Fall {
                     concrete: table.concrete(self.carried).filter(|_| hardens),
                 }),
                 anvil_event: audible_anvil.then_some(LandingEvent::AnvilLand),
+                silence,
             };
         }
         let remains = Remains::of(self.item_drop, entity_drops);
@@ -81,6 +88,7 @@ impl Fall {
             outcome: LandingOutcome::Item(remains),
             anvil_event: (audible_anvil && remains == Remains::Item)
                 .then_some(LandingEvent::AnvilDestroy),
+            silence,
         }
     }
 }
@@ -89,6 +97,7 @@ impl Fall {
 #[non_exhaustive]
 pub enum LandingEvent {
     BlockBreak,
+    SilentBlockBreak,
     AnvilLand,
     AnvilDestroy,
 }
@@ -98,6 +107,7 @@ impl LandingEvent {
     pub fn id(self) -> i32 {
         match self {
             Self::BlockBreak => 2001,
+            Self::SilentBlockBreak => 2014,
             Self::AnvilLand => 1031,
             Self::AnvilDestroy => 1029,
         }

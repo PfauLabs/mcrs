@@ -183,7 +183,7 @@ fn fbk_lnd_005_006_007_the_game_rule_and_the_silence() {
             EntityDrops::Off,
             Silence::Silent,
             LandingOutcome::Break,
-            &[LandingEvent::BlockBreak][..],
+            &[LandingEvent::SilentBlockBreak][..],
         ),
     ];
     for &(falling, below, entity_drops, silence, outcome, event) in cases {
@@ -217,7 +217,7 @@ fn fbk_lnd_005_each_block_with_the_break_flag_sends_the_break_event() {
             Silence::Audible,
             &[LandingEvent::BlockBreak, LandingEvent::AnvilDestroy],
         ),
-        (anvil, Silence::Silent, &[LandingEvent::BlockBreak]),
+        (anvil, Silence::Silent, &[LandingEvent::SilentBlockBreak]),
     ];
     for &(falling, silence, events) in cases {
         let block = Fall {
