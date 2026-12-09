@@ -1,12 +1,12 @@
+use alloc::string::String;
 use alloc::vec::Vec;
 
-use crate::caption_layout::{self, CaptionLayout};
+use crate::caption_layout::{self, CaptionLayout, INACTIVE_CAPTION, WHITE};
 use crate::gui_extent::GuiExtent;
 use crate::gui_point::GuiPoint;
 use crate::gui_rect::GuiRect;
 use crate::navigation::TabDirection;
 use crate::saturate;
-use crate::tab::Tab;
 
 const BAR_HEIGHT: i32 = 24;
 const MAX_BAR_WIDTH: i32 = 400;
@@ -17,6 +17,19 @@ const BACKGROUND_INSET: i32 = 2;
 const LINE_ABOVE_BOTTOM: i32 = 2;
 const SEPARATOR_HEIGHT: i32 = 2;
 const CONTENT_TOP_SHARE: i32 = 6;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tab {
+    pub label: String,
+    pub active: bool,
+}
+
+impl Tab {
+    #[must_use]
+    pub const fn label_color(&self) -> u32 {
+        if self.active { WHITE } else { INACTIVE_CAPTION }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TabBar {

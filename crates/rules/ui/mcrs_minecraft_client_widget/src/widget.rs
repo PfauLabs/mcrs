@@ -1,6 +1,5 @@
 use alloc::string::String;
 
-use crate::area_slot::AreaSlot;
 use crate::caption_layout::{self, CaptionLayout, INACTIVE_CAPTION, WHITE};
 use crate::gui_point::GuiPoint;
 use crate::gui_rect::GuiRect;
@@ -10,7 +9,6 @@ use crate::overflow::Overflow;
 use crate::saturate;
 use crate::scrollbar::Scrollbar;
 use crate::standard_sizes::{BUTTON_LABEL_MARGIN, LINE_HEIGHT};
-use crate::tooltip_delay::TooltipDelay;
 use crate::widget_id::WidgetId;
 use crate::widget_kind::WidgetKind;
 use crate::widget_value::WidgetValue;
@@ -251,4 +249,15 @@ impl Widget {
             rect.height,
         )
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct AreaSlot {
+    pub area: WidgetId,
+    pub row: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct TooltipDelay {
+    pub delay_ms: u32,
 }
