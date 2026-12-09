@@ -859,7 +859,7 @@ fn set_up(world: &mut LocalWorld, row: &Row) {
     let cleared: Vec<Entry> = (9..=45).map(stacks::empty).collect();
     world.give(&cleared);
     world.give(row.given);
-    test_support::round_trip(&mut world.app);
+    test_support::round_trip(&mut world.app).unwrap();
     world
         .app
         .world_mut()

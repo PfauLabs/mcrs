@@ -339,7 +339,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
     for row in ROWS {
         world.switch_game_mode(row.game_mode);
         *world.app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
-        received_creative_slots(world.app.world_mut());
+        received_creative_slots(world.app.world_mut()).unwrap();
         for action in row.actions {
             let input = MenuInput {
                 viewer,
@@ -348,7 +348,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
             world.app.world_mut().write_message(input);
         }
         world.app.update();
-        round_trip(&mut world.app);
+        round_trip(&mut world.app).unwrap();
 
         assert_eq!(
             *world.app.world().resource::<ServerAnswers>(),
@@ -357,6 +357,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
             row.name
         );
         let received: Vec<Sent> = received_creative_slots(world.app.world_mut())
+            .unwrap()
             .into_iter()
             .map(|received| Sent {
                 slot: received.slot,
@@ -372,7 +373,7 @@ fn each_creative_action_leaves_the_client_and_the_server_with_the_same_stacks() 
             expected[usize::from(entry.entry - ENTRIES.start())] = entry.stack;
         }
         let entries: Vec<Option<Stack>> = ENTRIES
-            .map(|entry| stack_at(world.app.world(), viewer, player_slot(entry)))
+            .map(|entry| stack_at(world.app.world(), viewer, player_slot(entry).unwrap()))
             .collect();
         assert_eq!(entries, expected, "{}: the entries 9 to 45", row.name);
         assert_eq!(
@@ -407,7 +408,7 @@ fn assert_server_holds(world: &mut LocalWorld, row: &Row) {
         }
     }
     world.app.update();
-    round_trip(&mut world.app);
+    round_trip(&mut world.app).unwrap();
     assert_eq!(
         *world.app.world().resource::<ServerAnswers>(),
         AGREED,

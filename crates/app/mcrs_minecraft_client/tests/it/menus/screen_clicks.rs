@@ -663,7 +663,7 @@ fn set_up(world: &mut LocalWorld, row: &Row) {
         world.give(&[stacks::empty(SCRATCH_ENTRY)]);
     }
     world.give(row.given);
-    test_support::round_trip(&mut world.app);
+    test_support::round_trip(&mut world.app).unwrap();
     world.switch_game_mode(row.game_mode);
 }
 

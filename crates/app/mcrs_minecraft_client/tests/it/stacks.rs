@@ -88,7 +88,7 @@ pub(crate) fn item_name(item: Item) -> &'static str {
 }
 
 pub(crate) fn kind(world: &World, item: Item) -> Kind {
-    item_kind(world, item_name(item))
+    item_kind(world, item_name(item)).unwrap()
 }
 
 pub(crate) fn value(world: &World, stack: Option<Stack>) -> Option<ItemStack> {

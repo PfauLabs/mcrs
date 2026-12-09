@@ -44,18 +44,21 @@ fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
     update_until(&mut app, |app| {
         creative_player(app.world_mut()).is_some() && has_state_id(app.world_mut())
     });
-    round_trip(&mut app);
+    round_trip(&mut app).unwrap();
     let viewer = creative_player(app.world_mut()).unwrap();
-    let stone = ItemStack::new(item_kind(app.world(), STONE), Count::new(10).unwrap());
-    give(app.world_mut(), viewer, FIRST_HOTBAR_ENTRY, Some(stone));
-    round_trip(&mut app);
+    let stone = ItemStack::new(
+        item_kind(app.world(), STONE).unwrap(),
+        Count::new(10).unwrap(),
+    );
+    give(app.world_mut(), viewer, FIRST_HOTBAR_ENTRY, Some(stone)).unwrap();
+    round_trip(&mut app).unwrap();
 
     *app.world_mut().resource_mut::<ServerAnswers>() = ServerAnswers::default();
     app.world_mut().init_resource::<ClickScript>();
     update_until(&mut app, |app| {
         app.world().resource::<ClickScript>().is_done()
     });
-    round_trip(&mut app);
+    round_trip(&mut app).unwrap();
 
     assert_eq!(
         *app.world().resource::<ServerAnswers>(),
@@ -63,7 +66,7 @@ fn the_bot_script_ends_with_the_expected_slots_and_no_correction() {
         "the server sends no slot after a click that the client predicted"
     );
     let entries: Vec<(u16, u8)> = ENTRIES
-        .filter_map(|entry| Some((entry, stone_at(app.world(), viewer, player_slot(entry))?)))
+        .filter_map(|entry| Some((entry, stone_at(app.world(), viewer, player_slot(entry)?)?)))
         .collect();
     assert_eq!(
         entries,
@@ -122,7 +125,7 @@ fn stone_at(world: &World, holder: Entity, index: u16) -> Option<u8> {
     let stack = world.entity(world.get::<Slots>(holder)?.get(usize::from(index))?);
     assert_eq!(
         *stack.get::<Kind>()?,
-        item_kind(world, STONE),
+        item_kind(world, STONE)?,
         "the test gives only stone"
     );
     Some(stack.get::<Count>()?.get())

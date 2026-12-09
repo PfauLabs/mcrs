@@ -98,7 +98,7 @@ pub fn record_creative_slots(app: &mut App) {
         .insert_resource(CreativeSlotReceiver(SyncCell::new(receiver)));
 }
 
-pub fn received_creative_slots(world: &mut World) -> Vec<ReceivedCreativeSlot> {
+pub fn received_creative_slots(world: &mut World) -> Option<Vec<ReceivedCreativeSlot>> {
     let packets: Vec<ServerboundSetCreativeModeSlot> = world
         .resource_mut::<CreativeSlotReceiver>()
         .0
@@ -111,10 +111,12 @@ pub fn received_creative_slots(world: &mut World) -> Vec<ReceivedCreativeSlot> {
     );
     packets
         .into_iter()
-        .map(|packet| ReceivedCreativeSlot {
-            slot: packet.slot,
-            stack: (packet.item.read(&names).unwrap())
-                .map(|stack| ItemStack::normalize(stack, &names)),
+        .map(|packet| {
+            Some(ReceivedCreativeSlot {
+                slot: packet.slot,
+                stack: (packet.item.read(&names).ok()?)
+                    .map(|stack| ItemStack::normalize(stack, &names)),
+            })
         })
         .collect()
 }
@@ -171,60 +173,64 @@ pub fn creative_player(world: &mut World) -> Option<Entity> {
         .map(|(player, _)| player)
 }
 
-pub fn round_trip(app: &mut App) {
+pub fn round_trip(app: &mut App) -> Option<()> {
     for _ in 0..2 {
         let seen = app.world().resource::<ChatFeedback>().0;
-        connection(app.world_mut()).write_packet(&ServerboundChatCommand {
+        connection(app.world_mut())?.write_packet(&ServerboundChatCommand {
             command: Bounded("time query gametime"),
         });
         update_until(app, |app| app.world().resource::<ChatFeedback>().0 > seen);
     }
+    Some(())
 }
 
-pub fn connection(world: &mut World) -> Mut<'_, ClientConnection> {
+pub fn connection(world: &mut World) -> Option<Mut<'_, ClientConnection>> {
     world
         .query::<&mut ClientConnection>()
         .single_mut(world)
-        .expect("one connection")
+        .ok()
 }
 
 #[must_use]
-pub fn player_slot(entry: u16) -> u16 {
+pub fn player_slot(entry: u16) -> Option<u16> {
     match entry {
-        9..=35 => entry,
-        36..=44 => entry - 36,
-        45 => 40,
-        _ => panic!("only the entries 9 to 45 show a player slot"),
+        9..=35 => Some(entry),
+        36..=44 => Some(entry - 36),
+        45 => Some(40),
+        _ => None,
     }
 }
 
 #[must_use]
-pub fn item_kind(world: &World, name: &str) -> Kind {
-    let location = ResourceLocation::read(name).unwrap();
-    Kind(
-        world
-            .resource::<ItemTable>()
-            .id(NameTable::Item, location)
-            .unwrap(),
-    )
+pub fn item_kind(world: &World, name: &str) -> Option<Kind> {
+    let location = ResourceLocation::read(name).ok()?;
+    world
+        .resource::<ItemTable>()
+        .id(NameTable::Item, location)
+        .map(Kind)
 }
 
-pub fn give(world: &mut World, viewer: Entity, entry: u16, value: Option<ItemStack>) {
+pub fn give(world: &mut World, viewer: Entity, entry: u16, value: Option<ItemStack>) -> Option<()> {
     let names = RegistryNames::new(
         world.resource::<CurrentRegistries>(),
         world.resource::<ItemTable>(),
     );
     let item =
-        WireStackWithLength::write(value.as_ref().map(ItemStack::as_template), &names).unwrap();
-    connection(world).write_packet(&ServerboundSetCreativeModeSlot {
-        slot: i16::try_from(entry).unwrap(),
+        WireStackWithLength::write(value.as_ref().map(ItemStack::as_template), &names).ok()?;
+    connection(world)?.write_packet(&ServerboundSetCreativeModeSlot {
+        slot: i16::try_from(entry).ok()?,
         item,
     });
-    put_local(world, viewer, entry, value);
+    put_local(world, viewer, entry, value)
 }
 
-pub fn put_local(world: &mut World, viewer: Entity, entry: u16, value: Option<ItemStack>) {
-    let index = player_slot(entry);
+pub fn put_local(
+    world: &mut World,
+    viewer: Entity,
+    entry: u16,
+    value: Option<ItemStack>,
+) -> Option<()> {
+    let index = player_slot(entry)?;
     let occupant = world
         .get::<Slots>(viewer)
         .and_then(|slots| slots.get(usize::from(index)));
@@ -236,4 +242,5 @@ pub fn put_local(world: &mut World, viewer: Entity, entry: u16, value: Option<It
         commands.spawn_stack(value).put_at(viewer, index);
     }
     world.flush();
+    Some(())
 }

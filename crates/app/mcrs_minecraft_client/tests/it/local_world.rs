@@ -123,7 +123,7 @@ impl LocalWorld {
             app.world().resource::<ServerAnswers>().contents > 0
                 && test_support::creative_player(app.world_mut()).is_some()
         });
-        test_support::round_trip(&mut app);
+        test_support::round_trip(&mut app).unwrap();
         let viewer = test_support::creative_player(app.world_mut()).unwrap();
         Self {
             app,
@@ -136,7 +136,7 @@ impl LocalWorld {
     pub(crate) fn give(&mut self, entries: &[Entry]) {
         for given in entries {
             let value = stacks::value(self.app.world(), given.stack);
-            test_support::give(self.app.world_mut(), self.viewer, given.entry, value);
+            test_support::give(self.app.world_mut(), self.viewer, given.entry, value).unwrap();
             self.expect(*given);
         }
     }
@@ -144,7 +144,7 @@ impl LocalWorld {
     pub(crate) fn put_local(&mut self, entries: &[Entry]) {
         for local in entries {
             let value = stacks::value(self.app.world(), local.stack);
-            test_support::put_local(self.app.world_mut(), self.viewer, local.entry, value);
+            test_support::put_local(self.app.world_mut(), self.viewer, local.entry, value).unwrap();
         }
     }
 
@@ -153,16 +153,18 @@ impl LocalWorld {
         if app.world().get::<PlayerGameMode>(viewer) == Some(&PlayerGameMode(game_mode)) {
             return;
         }
-        test_support::round_trip(app);
+        test_support::round_trip(app).unwrap();
         let command = match game_mode {
             GameMode::Survival => "gamemode survival",
             GameMode::Creative => "gamemode creative",
             GameMode::Adventure => "gamemode adventure",
             GameMode::Spectator => "gamemode spectator",
         };
-        test_support::connection(app.world_mut()).write_packet(&ServerboundChatCommand {
-            command: Bounded(command),
-        });
+        test_support::connection(app.world_mut())
+            .unwrap()
+            .write_packet(&ServerboundChatCommand {
+                command: Bounded(command),
+            });
         let creative = game_mode == GameMode::Creative;
         test_support::update_until(app, |app| {
             let world = app.world();
@@ -184,7 +186,7 @@ impl LocalWorld {
         entries: &[Entry],
         carried: Option<Stack>,
     ) {
-        test_support::round_trip(&mut self.app);
+        test_support::round_trip(&mut self.app).unwrap();
         for entry in entries {
             self.expect(*entry);
         }
@@ -197,7 +199,13 @@ impl LocalWorld {
             );
         }
         let found: Vec<Option<Stack>> = ENTRIES
-            .map(|entry| stacks::stack_at(world, self.viewer, test_support::player_slot(entry)))
+            .map(|entry| {
+                stacks::stack_at(
+                    world,
+                    self.viewer,
+                    test_support::player_slot(entry).unwrap(),
+                )
+            })
             .collect();
         assert_eq!(found, self.expected, "{name}: the entries 9 to 45");
         assert_eq!(

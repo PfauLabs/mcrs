@@ -124,7 +124,7 @@ fn a_server_container_menu_is_held_clicked_and_closed_by_the_client() {
     let viewer = local_world.viewer;
     local_world.give(&[holding(GIVEN_ENTRY, Some(GIVEN))]);
     let app = &mut local_world.app;
-    round_trip(app);
+    round_trip(app).unwrap();
 
     let menu = open_chest(app, viewer, 1);
     let world = app.world();
@@ -157,7 +157,7 @@ fn a_server_container_menu_is_held_clicked_and_closed_by_the_client() {
             action: MenuAction::Click(row.click),
         });
         app.update();
-        round_trip(app);
+        round_trip(app).unwrap();
 
         assert_eq!(
             *app.world().resource::<ServerAnswers>(),
@@ -193,7 +193,7 @@ fn close_with_a_cursor_stack(app: &mut App, viewer: Entity) {
         action: MenuAction::Close,
     });
     app.update();
-    round_trip(app);
+    round_trip(app).unwrap();
     let world = app.world();
     let menus: Vec<Option<i32>> = world
         .get::<Menus>(viewer)
@@ -211,7 +211,7 @@ fn close_with_a_cursor_stack(app: &mut App, viewer: Entity) {
         })
         .collect();
     let held_after_close: Vec<Option<Stack>> = (9..=45)
-        .map(|entry| stack_at(world, viewer, player_slot(entry)))
+        .map(|entry| stack_at(world, viewer, player_slot(entry).unwrap()))
         .collect();
     assert_eq!(
         held_after_close, inventory,
@@ -247,13 +247,15 @@ fn replace_the_open_menu(app: &mut App, viewer: Entity) {
 }
 
 pub(crate) fn open_chest(app: &mut App, viewer: Entity, container_id: i32) -> Entity {
-    connection(app.world_mut()).write_packet(&ServerboundChatCommand {
-        command: Bounded(OPEN_CHEST),
-    });
+    connection(app.world_mut())
+        .unwrap()
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded(OPEN_CHEST),
+        });
     update_until(app, |app| {
         open_container_id(app.world(), viewer) == Some(container_id)
     });
-    round_trip(app);
+    round_trip(app).unwrap();
     let menu = app
         .world()
         .get::<Menus>(viewer)
@@ -335,7 +337,9 @@ fn open_chest_for_player(
 }
 
 pub(crate) fn close_on_server(app: &mut App) {
-    connection(app.world_mut()).write_packet(&ServerboundChatCommand {
-        command: Bounded(CLOSE_MENU),
-    });
+    connection(app.world_mut())
+        .unwrap()
+        .write_packet(&ServerboundChatCommand {
+            command: Bounded(CLOSE_MENU),
+        });
 }
