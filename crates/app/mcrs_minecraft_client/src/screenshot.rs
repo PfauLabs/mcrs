@@ -16,8 +16,8 @@ use bevy::time::common_conditions::on_timer;
 use mcrs_minecraft_gui_render::GuiCamera;
 use mcrs_minecraft_render_probe::probe::{self, CpuTimings, GpuTimings};
 
-use crate::Unsettled;
 use crate::settle::Settle;
+use mcrs_minecraft_client_light::Unsettled;
 
 const TRIGGER: &str = "capture";
 

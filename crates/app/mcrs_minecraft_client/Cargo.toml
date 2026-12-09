@@ -33,7 +33,6 @@ mcrs_minecraft_volume.workspace = true
 mcrs_minecraft_render.workspace = true
 mcrs_minecraft_fog.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_light_render.workspace = true
 mcrs_minecraft_render_probe.workspace = true
 mcrs_minecraft_registries = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_registry_load.workspace = true
@@ -41,19 +40,17 @@ mcrs_minecraft_biome.workspace = true
 mcrs_minecraft_biome_file.workspace = true
 mcrs_minecraft_dimension_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_block = { workspace = true, features = ["bevy"] }
-mcrs_minecraft_block_key.workspace = true
 mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_environment_attribute.workspace = true
 mcrs_minecraft_assets.workspace = true
 mcrs_minecraft_datapack.workspace = true
-mcrs_minecraft_light_engine.workspace = true
-mcrs_minecraft_light_color = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_client_jar.workspace = true
 mcrs_minecraft_client_world.workspace = true
 mcrs_minecraft_engine_registries.workspace = true
 mcrs_minecraft_client_entity.workspace = true
 mcrs_minecraft_client_headless.workspace = true
 mcrs_minecraft_client_camera.workspace = true
+mcrs_minecraft_client_light.workspace = true
 mcrs_minecraft_entity_library.workspace = true
 mcrs_minecraft_entity_render.workspace = true
 mcrs_minecraft_entity_view.workspace = true

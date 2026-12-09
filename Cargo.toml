@@ -334,6 +334,7 @@ mcrs_minecraft_gui_debug = { path = "crates/app/gui/mcrs_minecraft_gui_debug" }
 mcrs_minecraft_gui_figure = { path = "crates/app/gui/mcrs_minecraft_gui_figure" }
 mcrs_minecraft_client_headless = { path = "crates/app/client/mcrs_minecraft_client_headless" }
 mcrs_minecraft_client_camera = { path = "crates/app/client/mcrs_minecraft_client_camera" }
+mcrs_minecraft_client_light = { path = "crates/app/client/mcrs_minecraft_client_light" }
 mcrs_minecraft_client_options = { path = "crates/rules/ui/mcrs_minecraft_client_options" }
 mcrs_minecraft_client_widget = { path = "crates/rules/ui/mcrs_minecraft_client_widget" }
 mcrs_minecraft_gui_geometry = { path = "crates/rules/ui/mcrs_minecraft_gui_geometry" }

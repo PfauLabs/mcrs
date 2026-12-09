@@ -21,13 +21,15 @@ use mcrs_minecraft_light_render::{
 use mcrs_minecraft_render::CameraOrigin;
 use mcrs_voxel::{ColumnPos, SectionPos};
 
-use crate::Unsettled;
 use mcrs_minecraft_client_world::client_terrain_set::ClientTerrainSet;
 use mcrs_minecraft_client_world::column::Column;
 use mcrs_minecraft_client_world::column_change::ColumnChange;
 use mcrs_minecraft_client_world::column_store::ColumnStore;
 use mcrs_minecraft_client_world::columns::Columns;
 use mcrs_minecraft_client_world::extent::Extent;
+
+#[derive(Message)]
+pub struct Unsettled;
 
 pub struct LightVolumePlugin {
     pub radius: u8,

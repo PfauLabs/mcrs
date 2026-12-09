@@ -52,8 +52,6 @@ pub mod game_directory;
 mod glyph_page;
 pub mod hand_keys_plugin;
 pub mod input;
-pub mod light_color_plugin;
-pub mod light_volume;
 mod loader;
 pub mod local_player_body;
 #[cfg(all(feature = "singleplayer", not(target_family = "wasm")))]
@@ -102,9 +100,6 @@ pub mod world_list;
 pub use block_catalog::load_gui_atlas;
 pub use client_terrain_plugin::ClientTerrainPlugin;
 pub use show_world::show_world;
-
-#[derive(Message)]
-pub struct Unsettled;
 
 pub struct ClientPlugins(pub config::Knobs);
 

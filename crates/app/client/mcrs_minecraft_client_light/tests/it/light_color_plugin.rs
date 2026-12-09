@@ -1,6 +1,6 @@
 use bevy::app::{App, TaskPoolPlugin};
 use bevy::asset::AssetPlugin;
-use mcrs_minecraft_client::light_color_plugin::{HeldItemLights, LightColorPlugin};
+use mcrs_minecraft_client_light::{HeldItemLights, LightColorPlugin};
 use mcrs_minecraft_light_color::colors::LightColors;
 use mcrs_minecraft_registries::CurrentRegistries;
 use mcrs_minecraft_registry_fixtures::{test_corpus, test_registries};
