@@ -1086,18 +1086,98 @@ holds it as bytes, as it holds 78 types today.
    `skip_value.rs` and `shape_skip.rs` end. A test compares the bounds of each recorded stack
    with the bounds of the typed decode. The crate reads the samples file in a test over a
    table, with the columns of the walk that its code reaches. The spike crate is not merged.
-   The step has the shape, the table, the check and the wire read and write into the value
-   form. The cursor, `View`, `ValueWriter`, `Typed`, `Holds` and `Values` come in step 7, with
+   The merged step has the shape, the table and the check. The wire read and write into the
+   value form did not merge; step 4b adds them. The cursor, `View`, `ValueWriter`, `Typed`, `Holds` and `Values` come in step 7, with
    their first readers. The read of the 1686 item definitions through their shapes (section
    "Where the set is closed", item 2) moves to step 6, because it needs the saved read.
-5. The saved write by shape. A test compares it with `saved_form.rs` for each recorded stack and
-   each item definition. `saved_form.rs` ends. The hash uses the new write.
-6. The saved read by shape. `saved.rs` ends, and the bake of `item_table` reads through the
-   seed.
+4a. **The table gets its defaults and its word names.** Type `feat`, crate group `item`, about
+    400 hand lines and the generated files.
+    - Files: `shape.rs` of `item_shape`, and `shape_file.rs` and `shapes_file.rs` of
+      `tools/mcrs_minecraft_keys_generator`. The generator writes the table, not
+      `mcrs_minecraft_update`.
+    - `FieldDefault::Constant` holds the value form of the default as bytes. The shape file has
+      compound defaults: a record, a list of records and a choice with a word tag. Thus an enum
+      of scalar constants does not hold each default. No default holds a registry entry, so the
+      generator needs no dense id.
+    - `Shape::Word` holds each word as a pair of its id and its name. Two word nodes have ids
+      that are not `0..n`, so a list of names alone does not hold them. `Tag::Word` keeps its
+      form.
+    - The generator writes the default bytes through the value writer of the generator, not by
+      hand. It refuses a default that the shape of its field does not accept.
+    - The check stops to count the level of a field that the saved writer omits as its default.
+      This closes the exception at the top of section "The decisions of step 4".
+    - Checks: the check `long-file` of `deslop-please` passes for each generated file. When
+      `shapes.rs` passes 2000 lines, the generator writes the defaults and the names into a
+      second file of `item_shape`. That file is the 15th entry, so the crate table of this RFD
+      then drops `holds` into `typed`.
+    - Tests: one table over the samples file. Each field at its default in a sample reads back
+      to the bytes of the table.
+    - Stop: a default whose value form depends on a registry, or a word list that the shape
+      file does not give. Each is a question to the specification author.
+4b. **The NBT reader that starts at a level.** Type `feat`, crate group `nbt`, about 150
+    lines. Decision 3 needs it for the exact count of `Nbt` and `TypedNbt`.
+    - Files: the reader of a network NBT in `mcrs_minecraft_nbt`. The reader takes the level of
+      its first tag and refuses a tree whose last level is above 512 (TXT-NBT-005).
+    - Tests: the rows of the boundary table of STK-TPL-010 that hold an NBT, at the start
+      levels 0 and 511.
+    - Stop: a change of the public reader of today. The new reader is a second entry point, and
+      the reader of today calls it with the level 0.
+4c. **The wire read and write into the value form.** Type `feat`, crate groups `item`, about
+    900 lines. It merges after 4a and 4b.
+    - Files in `item_shape`: `name_lookup.rs` moves from `item_stack`, and its callers change
+      their imports. `name_table.rs`, the read `ShapeTable::read_wire` and the write
+      `ShapeTable::write_wire`, each kind in a small function (decision 10).
+    - The read writes the value form into a buffer that the caller owns. It applies the ten
+      rules of section "The value" except `SavedNbt`. The two flags of that section come from
+      the generator in this step.
+    - Production caller: the 78 types that the patch holds as `PatchEntry::UndecodedWire`.
+      `wire_read.rs` reads them through `read_wire`, and `wire_write.rs` writes them through
+      `write_wire`. The 44 types of `Builtin` keep the typed codec.
+    - The 4 roots with `SavedNbt` among the 78 keep the check and the copy of their network NBT.
+      Their value form needs the saved read by shape, which is step 6.
+    - Tests: one table over the samples file. For each sample of the 78 types, the wire read
+      and the wire write give the bytes of the sample. For each recorded stack, the frame of
+      the check and the frame of the read have the same bounds. Each case of
+      `item-component-wire-reads.json` gives its error. A counting allocator shows zero
+      allocations per read into a buffer with capacity.
+    - Stop: a value form of a sample that the ten rules do not give. It is a question to the
+      specification author, not a rule in the code.
+5. **The saved write by shape.** Type `feat`, crate group `item`, about 700 lines.
+   - Files: `Saved<'_, L>` in `item_shape`, a walk of the value bytes by the shape. `saved_form.rs`
+     and `hashed_stack.rs` of `item_stack` call it for an entry that the patch holds as bytes.
+   - Behaviour: a stack with one of the 74 byte types that have a value form gets a saved form
+     and a hash. Today `Fault::WireValueOnly` and `HashError::UndecodedComponent` refuse it. Those
+     two errors end for these types.
+   - `saved_form.rs` stays, as the saved write of the 44 types of `Builtin`. It is a part of the
+     typed codec, which is the first of the three open old paths. It ends in step 8.
+   - Tests: one table over the samples file for the 74 types, in the saved NBT, the saved JSON
+     and the hash. One test over each recorded stack and each item definition: the typed write
+     of today and the walk of the value bytes give the same tree. The test gets the value bytes
+     through the wire write and `read_wire`, and no production code does that.
+   - Bench: `benches/codecs.rs` of `item_stack` gets the row `saved_write_by_shape`. The row
+     walks the value bytes of each recorded stack, and it prepares them outside the timed loop.
+   - Stop: a difference between the two writers that no rule of `item-stack.md` decides.
+
+6. **The saved read by shape.** Type `feat`, crate group `item`, about 900 lines.
+   - Files: `SavedSeed<'_, L>` in `item_shape`. It writes the value bytes and applies each
+     range and each `min` of the saved form (decision 2 of step 4).
+   - The 4 roots with `SavedNbt` among the byte types get their value form: the wire read is
+     the saved read from the network NBT, and the wire write is the walk of step 5 into an NBT
+     tree. The read of `intangible_projectile` follows decision 4.
+   - The patch map of the saved read and the bake of `item_table` call the seed for a byte
+     type, and `saved.rs` for a type of `Builtin`. `saved.rs` keeps only the 44 types, and it
+     ends in step 8.
+   - The read of the 1686 item definitions through their shapes (section "Where the set is
+     closed", item 2) is a test of this step.
+   - Tests: the samples file, read in each saved form, gives the bytes of the sample. The
+     rows of STK-NET-009 refuse a value out of range.
+   - Stop: a saved form that the seed reads and the typed read refuses, or the reverse.
 7. The typed views and `Holds`. One series for each crate group moves its readers from
    `StackView::get` to a view. `item_equipment` starts here, and `swing` and `enchantment` get
    their views.
-8. The patch holds each value as bytes. `wire_read.rs`, `wire_write.rs`, `Builtin`,
+8. The patch holds each value as bytes. `map_decorations` and `container_loot` read and write
+   the wire through the seed and the walk, as the 4 other roots with `SavedNbt` do from step 6.
+   `wire_read.rs`, `wire_write.rs`, `saved_form.rs`, the typed reads of `saved.rs`, `Builtin`,
    `BuiltinKey`, `for_each_builtin!`, `ItemComponent`, `ItemTemplate` and the six variants of
    `PatchEntry` end. `item_component` ends.
 9. Cut `item_stack` into `item_stack`, `item_stack_saved` and `item_stack_hash`.
@@ -1105,9 +1185,70 @@ holds it as bytes, as it holds 78 types today.
 11. `predicate`, `loot_condition` and `loot_table` read an item predicate as a value, through
     the saved read and the cursor. The serde decoder of the 15 predicate types in `item` ends.
 
-Steps 5 and 6 change no behaviour for the 44 types. They add a saved form for the other 78
-types, so they are not a `refactor`. At most three old paths are open at one time: the typed
-codec, `StackView::get` and the decoder of the predicate types.
+Steps 4c, 5 and 6 change no behaviour for the 44 types. They add a wire check, a saved form
+and a hash for the other 78 types, so they are not a `refactor`. At most three old paths are
+open at one time: the typed codec, `StackView::get` and the decoder of the predicate types. The
+typed codec is `wire_read.rs`, `wire_write.rs`, `saved_form.rs` and the typed reads of
+`saved.rs`, and each of them ends in step 8.
+
+### The decisions of the split of step 4
+
+**1. The saved writer walks the value form, not the wire bytes.** Section "The four codecs"
+defines the saved write as a walk of the value. A walk of the wire bytes repeats the ten rules of
+section "The value" in the saved write, the hash, the equality and the saved read. Step 4c writes
+the rules one time, in the wire read.
+
+**2. The typed codec keeps its saved write and its saved read until step 8.** The wire codec of
+`map_decorations` and `container_loot` calls the saved write and the saved read of today. A
+saved write by shape for a type of `Builtin` needs the value bytes of that type. The only path
+to them is the typed wire write, and for these two types that write is the saved write. Thus
+`saved_form.rs` cannot end before the two types leave `Builtin`. They cannot leave it before
+step 7: `component_holder.rs` of `predicate` tests their presence and their equality, and a
+map needs the equality of section "The value", not a compare of bytes. In step 8 the seed and
+the walk give the two types their wire codec, so no cycle remains.
+
+**3. A default is value bytes.** Step 4a gives the reason.
+
+**4. A word holds its id and its name.** Step 4a gives the reason.
+
+**5. The thresholds.** The maintainer sets them (section "Costs", item 4). This RFD proposes
+these, each against a row of the typed codec in the same run of `benches/codecs.rs`:
+
+| Row | Threshold | Reason |
+|---|---|---|
+| Wire read, by shape (step 8) | at most the typed wire read | The scratch check and copy took 72 to 74 ns against 101 to 102 ns, so the value form has about 25 % of room |
+| `saved_write_by_shape` (step 5) | at most 1.5 times the typed saved write | The walk matches a kind for each node, and no number exists. A larger cost blocks step 8, not step 5 |
+| Hash (step 5, then step 8) | at most 1.25 times the hash of today | A click hashes each stack that it changes, so the hash is on the path of each click |
+| Allocations | zero for each read of a value into a buffer with capacity; per stack, at most the typed codec | Section "Ownership" of `AGENTS.md` |
+
+A miss of the allocation row stops a step. A miss of a time row goes to the maintainer with the
+numbers, before step 8 starts.
+
+### The lines of `.deslop-please.allow` of the item chain
+
+Eight lines of the file are `wide-directory` lines of the item chain. The table gives the
+entries of today and the step that removes each line.
+
+| Directory | Entries | The step that removes the line |
+|---|---|---|
+| `item_component/src/` | 74 | Step 8 of this RFD: the crate ends |
+| `item_stack/src/` | 50 | Step 9 of this RFD: the cut into three crates of 14, 6 and 7 entries |
+| `item/src/component/` | 27 | Step 11 of this RFD ends the decoder of the predicate types. No section gives the count after it |
+| `item/src/` | 17 | No step of this RFD states a count |
+| `predicate/src/` | 35 | Step 6 of RFD 44, after its steps 2, 3 and 5. Its step 5 waits for step 11 of this RFD |
+| `loot_condition/src/` | 41 | No design. Determination 7 of RFD 44 |
+| `loot_table/src/` | 18 | No design. Determination 7 of RFD 44 |
+| `engine_item/src/` | 59 | No design. Section "The edits to the specification" leaves it to its own RFD |
+
+The shortest path is 4a and 4b in parallel, then 4c, 5, 6, 7, 8, 9, 10 and 11, then steps 5
+and 6 of RFD 44. It removes 2 lines for certain and the line of `item/src/component/` if step
+11 leaves 15 entries or fewer. With RFD 44 it removes 1 more line. The other 4
+lines need a design that no RFD has.
+
+RFD 44 waits for step 11 of this RFD, not for step 7: its steps 5 and 6 and the line of
+`predicate` wait for step 11, and its step 2 merges before step 8 starts. Step 7 is only a
+conflict of its step 1. The split of step 4 keeps the numbers 5 to 11, so each of those
+references stays correct.
 
 ### The changes to the shape file
 
@@ -1139,9 +1280,9 @@ An implementer does not make them.
 |---|---|---|
 | STK-SHP-065 | Replace the sentence that a default "states nothing about a writer" with the rule of decision 1. State `write: always` as its one exception. | step 5 |
 | STK-SHP-071 and Q12 | The writer of the sign text is a case of the default rule. Remove the words "exception to STK-SHP-001" when the rule covers them, and close Q12. | step 5 |
-| STK-SHP-070 | State the two causes of decision 2 in place of the sentence about `lock`: each compound in a network NBT, and each map of the wire form. Name `container_loot`, `map_decorations` and the value of an entry of `predicates` as examples. | step 4 |
+| STK-SHP-070 | State the two causes of decision 2 in place of the sentence about `lock`: each compound in a network NBT, and each map of the wire form. Name `container_loot`, `map_decorations` and the value of an entry of `predicates` as examples. | step 4c |
 | STK-TYP-002, section 6.1 | State decision 3: the saved writer of a stack skips a patch entry of a type that is not a saved type. Record one sample of a stack with such an entry: its wire form and its saved form. | step 5 |
-| STK-SHP-034, STK-SHP-065 | Add one sample with the amplifier 300 on the wire and one with -1 to `item-component-samples.json`, with the value that the reader gives. The file `item-component-wire-reads.json` holds only cases that expect a decode error. If the maintainer takes the deviation, the two cases go to that file, and `{"byte": {"wire": "clamp"}}` leaves the shape file. | step 4 |
+| STK-SHP-034, STK-SHP-065 | Add one sample with the amplifier 300 on the wire and one with -1 to `item-component-samples.json`, with the value that the reader gives. The file `item-component-wire-reads.json` holds only cases that expect a decode error. If the maintainer takes the deviation, the two cases go to that file, and `{"byte": {"wire": "clamp"}}` leaves the shape file. | step 4c |
 | the samples | List each field with a default that no sample holds at its default value, and add a sample for each. A sample that fails gives the field `write: always`. | step 5 |
 | the shape file | No change for decisions 1 to 3. The file has each attribute that they use. | |
 
