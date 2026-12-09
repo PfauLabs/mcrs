@@ -135,7 +135,7 @@ impl Attack {
         mode: GameMode,
         world: &mut W,
     ) -> bool {
-        if self.miss_cooldown > 0 || mode == GameMode::Spectator {
+        if self.miss_cooldown > 0 || mode == GameMode::Spectator || world.uses_item() {
             return false;
         }
         if world.holds_piercing_weapon() {
@@ -404,6 +404,7 @@ mod tests {
         solid: HashSet<BlockPos>,
         stays: bool,
         piercing: bool,
+        using_item: bool,
         sequence: i32,
         sent: Vec<Outgoing>,
     }
@@ -427,6 +428,10 @@ mod tests {
 
         fn holds_piercing_weapon(&self) -> bool {
             self.piercing
+        }
+
+        fn uses_item(&self) -> bool {
+            self.using_item
         }
     }
 
@@ -492,6 +497,21 @@ mod tests {
             }
         }
         ticks
+    }
+
+    #[test]
+    fn cbk_inp_003_a_press_and_a_hold_do_nothing_while_the_player_uses_an_item() {
+        for (input, mode) in [
+            (press(), GameMode::Survival),
+            (press(), GameMode::Creative),
+            (hold(), GameMode::Creative),
+        ] {
+            let mut world = Fake::with(&[STONE], false);
+            world.using_item = true;
+            Attack::default().tick(input, hit(STONE), mode, &mut world);
+            assert_eq!(world.take(), [], "{input:?} in {mode:?}");
+            assert!(world.solid.contains(&STONE));
+        }
     }
 
     #[test]

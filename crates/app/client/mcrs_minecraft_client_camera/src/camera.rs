@@ -1,4 +1,4 @@
-use crate::camera_distance::{self, ThirdPerson, View, VisualShapes};
+use crate::camera_distance::{self, NEAR_PLANE, ThirdPerson, View, VisualShapes};
 use bevy::camera::CameraUpdateSystems;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::input::common_conditions::input_just_pressed;
@@ -7,11 +7,9 @@ use bevy::prelude::*;
 use bevy::render::render_resource::TextureUsages;
 use bevy::render::view::Msaa;
 use mcrs_minecraft_block::definition::Blocks;
-use mcrs_minecraft_damage::Vitals;
-use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_client_options::{ClientOptions, VIEW_DISTANCE_DEFAULT};
 use mcrs_minecraft_client_player::{
-    LocalMotion, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
+    LocalMotion, LocalPlayerBody, LocalPlayerTick, PreviousPosition, Sprint, eye_height,
 };
 use mcrs_minecraft_client_session::{
     ChunkCacheRadius, Player, RequestedViewDistance, look_direction,
@@ -19,7 +17,9 @@ use mcrs_minecraft_client_session::{
 use mcrs_minecraft_engine_entity::Transform as PhysicsTransform;
 use mcrs_minecraft_engine_entity_visual::CameraMode;
 use mcrs_minecraft_entity_attribute::AttributeInstances;
+use mcrs_minecraft_entity_visual::{Living, SyncedData};
 use mcrs_minecraft_game_mode::Abilities;
+use mcrs_minecraft_numeric::lerp;
 use mcrs_minecraft_render_frame::CameraOrigin;
 use mcrs_minecraft_render_terrain::RenderDistance;
 
@@ -31,7 +31,6 @@ const MAX_MOVEMENT_SPEED: f64 = 1024.0;
 const FLYING_MODIFIER: f32 = 1.1;
 const MIN_ZOOM: f32 = 0.1;
 const MAX_ZOOM: f32 = 1.5;
-const NEAR_PLANE: f32 = 0.05;
 const DEATH_ZOOM_TICKS: f32 = 20.0;
 const BLOCKS_PER_CHUNK_OF_RENDER_DISTANCE: f32 = 64.0;
 const CLOUD_RANGE: u8 = 128;
@@ -201,15 +200,22 @@ fn field_of_view(
     options: FovOptions,
     zoom: Smoothed,
     partial_tick: f32,
-    death_time: Option<u8>,
+    death_time: Option<u32>,
 ) -> f32 {
     let mut fov = f32::from(options.fov) * zoom.at(partial_tick);
     if let Some(death_time) = death_time {
-        let ticks = (f32::from(death_time) + partial_tick).min(DEATH_ZOOM_TICKS);
+        let elapsed = u16::try_from(death_time).unwrap_or(u16::MAX);
+        let ticks = (f32::from(elapsed) + partial_tick).min(DEATH_ZOOM_TICKS);
         let zoom_out = (1.0 - 500.0 / (ticks + 500.0)) * 2.0 + 1.0;
         fov /= lerp(options.effect_scale, 1.0, zoom_out);
     }
     fov
+}
+
+#[must_use]
+fn death_time(body: &Query<(&Living, &SyncedData), With<LocalPlayerBody>>) -> Option<u32> {
+    let (living, data) = body.single().ok()?;
+    data.is_dying().then_some(living.death_time)
 }
 
 #[must_use]
@@ -348,19 +354,19 @@ fn place_camera(
             Option<&Abilities>,
             &Sprint,
             Option<&AttributeInstances>,
-            Option<&Vitals>,
             &mut Transform,
         ),
         With<Player>,
     >,
     third_person: ThirdPerson,
+    body: Query<(&Living, &SyncedData), With<LocalPlayerBody>>,
     camera: Single<
         (&mut CameraFilters, &mut Transform, &mut Projection),
         (With<PlayerCamera>, Without<Player>),
     >,
     origin: Option<ResMut<CameraOrigin>>,
 ) {
-    let (current, previous, motion, abilities, sprint, instances, vitals, mut body) =
+    let (current, previous, motion, abilities, sprint, instances, mut body_transform) =
         player.into_inner();
     let (mut filters, mut camera, mut projection) = camera.into_inner();
     let flight = Motion {
@@ -375,12 +381,7 @@ fn place_camera(
 
     let frame_position = previous.lerp(current.translation, time.overstep_fraction_f64());
     let eye = frame_position + DVec3::Y * f64::from(filters.eye.at(partial_tick));
-    let fov_degrees = field_of_view(
-        *options,
-        filters.zoom,
-        partial_tick,
-        vitals.and_then(|vitals| vitals.death_time),
-    );
+    let fov_degrees = field_of_view(*options, filters.zoom, partial_tick, death_time(&body));
     let mode = third_person.mode();
     let (yaw, pitch) =
         camera_distance::view_angles(mode, current.rotation.yaw(), current.rotation.pitch());
@@ -406,7 +407,7 @@ fn place_camera(
         ..Transform::IDENTITY
     };
     camera.set_if_neq(placed);
-    body.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
+    body_transform.set_if_neq(Transform::from_translation(frame_position.as_vec3()));
     if let Some(mut origin) = origin {
         origin.set_if_neq(CameraOrigin::of(position));
     }

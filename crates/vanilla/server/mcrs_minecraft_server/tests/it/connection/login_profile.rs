@@ -332,6 +332,29 @@ fn a_hello_under_a_name_the_game_refuses_is_disconnected_with_its_reason() {
 }
 
 #[test]
+fn login_err_002_a_login_acknowledged_before_login_finished_is_disconnected() {
+    let mut app = server(None);
+    let mut client = connect(&mut app);
+    send(&mut app, &client, &ServerboundLoginAcknowledged);
+
+    assert!(!connected(&app, &client));
+    let received = client.received(&mut app);
+    let [frame] = received.as_slice() else {
+        panic!("{received:?}");
+    };
+    assert_eq!(frame.id, ClientboundLoginDisconnect::ID);
+    let packet = ClientboundLoginDisconnect::decode(&mut &frame.body[..]).unwrap();
+    let reason: serde_json::Value = serde_json::from_str(packet.reason.0).unwrap();
+    assert_eq!(
+        reason,
+        serde_json::json!({
+            "translate": "disconnect.genericReason",
+            "with": ["Internal Exception: unexpected login_acknowledged"],
+        })
+    );
+}
+
+#[test]
 fn a_hello_under_an_empty_name_is_accepted_as_in_the_game() {
     let mut app = server(None);
     assert_eq!(hello(&mut app, "", Uuid::new_v4()).username, "");

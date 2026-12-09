@@ -306,15 +306,6 @@ impl MobTracker {
                     velocity: LpVec3(sent.velocity),
                 },
             )?;
-            if self.kind.is_living() {
-                write_record(
-                    bytes,
-                    &ClientboundRotateHead {
-                        entity_id: id,
-                        y_head_rot: sent.head_yaw,
-                    },
-                )?;
-            }
             write_record(
                 bytes,
                 &ClientboundSetEntityData {
@@ -580,7 +571,10 @@ mod tests {
                 on_ground: true,
             })
             .unwrap();
-            let has = |needle: &Bytes| out.windows(needle.len()).any(|window| window == &needle[..]);
+            let has = |needle: &Bytes| {
+                out.windows(needle.len())
+                    .any(|window| window == &needle[..])
+            };
             if has(&sync_head) {
                 found = true;
                 assert!(!has(&rotate), "the sync already carries the head yaw");

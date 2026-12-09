@@ -29,7 +29,6 @@ use mcrs_minecraft_gui_container::menu_item_tooltip::{
 use mcrs_minecraft_gui_container::menu_screen_kind::{MenuScreenKind, MenuScreens};
 use mcrs_minecraft_gui_primitives::Tooltip;
 use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 
@@ -55,7 +54,7 @@ pub(crate) fn request_creative_item_tooltip(
     creative: Res<CreativeScreenState>,
     content: Res<CreativeTabContent>,
     (size, pointer, screens): (Res<GuiSize>, Res<GuiPointer>, MenuScreens),
-    mut layer: Single<(&mut Tooltip, &mut GuiLayer), With<CreativeLayer>>,
+    mut request: Single<&mut Tooltip, With<CreativeLayer>>,
     mut tooltip: Local<MenuItemTooltip>,
 ) {
     let (
@@ -147,8 +146,7 @@ pub(crate) fn request_creative_item_tooltip(
     tooltip.follow(hovered, style, &mut stacks, &sources, |stack, parts| {
         push_added_parts(stack, added, &content, search_text, parts);
     });
-    let (request, _) = &mut *layer;
-    tooltip.request(hovered, pointer, *size, request);
+    tooltip.request(hovered, pointer, *size, &mut request);
 }
 
 fn added_parts(

@@ -13,7 +13,7 @@ use mcrs_minecraft_voxel_shape::Aabb;
 use mcrs_voxel::BlockPos;
 
 const MIN_CORNER_OFFSET: f32 = 0.1;
-const NEAR_PLANE: f32 = 0.05;
+pub(crate) const NEAR_PLANE: f32 = 0.05;
 const DEFAULT_SCALE: f32 = 1.0;
 const DEFAULT_CAMERA_DISTANCE: f32 = 4.0;
 const FULL: &[Aabb] = &[Aabb {
@@ -153,8 +153,8 @@ pub(crate) fn corner_offset(field_of_view: f32, option_fov: u8, aspect_ratio: f3
     let widest = field_of_view.max(f32::from(option_fov));
     let half_height = NEAR_PLANE * (widest.to_radians() / 2.0).tan();
     let half_width = half_height * aspect_ratio;
-    let length = (NEAR_PLANE * NEAR_PLANE + half_height * half_height + half_width * half_width)
-        .sqrt();
+    let length =
+        (NEAR_PLANE * NEAR_PLANE + half_height * half_height + half_width * half_width).sqrt();
     f64::from(length.max(MIN_CORNER_OFFSET))
 }
 
@@ -217,13 +217,7 @@ mod tests {
                 4.0,
                 wall_distance,
             ),
-            (
-                "eye inside a block",
-                DVec3::Z,
-                Solid::Everywhere,
-                4.0,
-                0.0,
-            ),
+            ("eye inside a block", DVec3::Z, Solid::Everywhere, 4.0, 0.0),
             ("short limit", DVec3::Z, Solid::Layer(-2), 1.0, 1.0),
             ("attribute distance 8", DVec3::Z, Solid::Nowhere, 8.0, 8.0),
             (
@@ -254,7 +248,10 @@ mod tests {
         let cases = [(70.0, 70, 16.0 / 9.0, 0.1), (110.0, 70, 16.0 / 9.0, 0.154)];
         for (field_of_view, option, aspect, expected) in cases {
             let offset = corner_offset(field_of_view, option, aspect);
-            assert!((offset - expected).abs() < 1e-3, "{field_of_view}: {offset}");
+            assert!(
+                (offset - expected).abs() < 1e-3,
+                "{field_of_view}: {offset}"
+            );
         }
         let option_wins = corner_offset(40.0, 110, 16.0 / 9.0);
         assert!((option_wins - 0.154).abs() < 1e-3, "{option_wins}");

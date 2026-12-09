@@ -27,7 +27,6 @@ use mcrs_minecraft_font::{ClientLanguage, Font, Span, Wrap, text_spans, wrap};
 use mcrs_minecraft_gui_atlas::GuiAtlasLayout;
 use mcrs_minecraft_gui_primitives::{LineGap, Tooltip};
 use mcrs_minecraft_gui_scene::GuiConfig;
-use mcrs_minecraft_gui_scene::GuiLayer;
 use mcrs_minecraft_gui_scene::GuiPointer;
 use mcrs_minecraft_gui_scene::GuiSize;
 use mcrs_minecraft_gui_scene::WHITE;
@@ -293,7 +292,7 @@ pub(crate) fn request_menu_item_tooltip(
     screens: MenuScreens,
     size: Res<GuiSize>,
     pointer: Res<GuiPointer>,
-    mut container: Single<(&mut Tooltip, &mut GuiLayer), With<ContainerLayer>>,
+    mut request: Single<&mut Tooltip, With<ContainerLayer>>,
     mut tooltip: Local<MenuItemTooltip>,
 ) {
     let shown = (player.single().ok()).and_then(|(_, menus, _)| screens.on_top(menus));
@@ -344,8 +343,7 @@ pub(crate) fn request_menu_item_tooltip(
         font: &font,
     };
     tooltip.follow(hovered, style, &mut stacks, &sources, |_, _| {});
-    let (request, _) = &mut *container;
-    tooltip.request(hovered, pointer, *size, request);
+    tooltip.request(hovered, pointer, *size, &mut request);
 }
 
 #[cfg(test)]

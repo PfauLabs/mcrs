@@ -14,7 +14,7 @@ mod sleeping_beds;
 
 pub use entities::ClientEntityRenderPlugin;
 pub use glyph_page::TextAssetsPlugin;
-pub use local_player_body::{LocalPlayerBody, LocalPlayerBodyPlugin};
+pub use local_player_body::LocalPlayerBodyPlugin;
 pub use name_tag::NameTagPlugin;
 pub use name_tag_visibility::NameTagVisibility;
 pub use player_skins::{PlayerSkinsPlugin, ProfileSkins};

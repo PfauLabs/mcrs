@@ -121,25 +121,16 @@ impl DeltaBase {
     }
 
     pub(crate) fn keyframe(&self, id: VarInt, bytes: &mut BytesMut) -> Result<()> {
-        all_or_nothing(bytes, |bytes| {
-            write_record(
-                bytes,
-                &ClientboundEntityPositionSync {
-                    entity_id: id,
-                    position: PositionPath::Linear(self.position),
-                    look: self.look,
-                    head_yaw: self.look.yaw,
-                    on_ground: true,
-                },
-            )?;
-            write_record(
-                bytes,
-                &ClientboundRotateHead {
-                    entity_id: id,
-                    y_head_rot: self.yaw,
-                },
-            )
-        })
+        write_record(
+            bytes,
+            &ClientboundEntityPositionSync {
+                entity_id: id,
+                position: PositionPath::Linear(self.position),
+                look: self.look,
+                head_yaw: self.look.yaw,
+                on_ground: true,
+            },
+        )
     }
 
     fn write_head(&self, id: VarInt, head_yaw: ByteAngle, bytes: &mut BytesMut) -> Result<()> {
