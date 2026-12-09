@@ -277,8 +277,7 @@
           "shape": {
             "keyed_map": {
               "keys": ["data_component_type", "data_component_predicate_type"],
-              "value": "predicate",
-              "max": 64
+              "value": "predicate"
             }
           },
           "default": {}
@@ -879,7 +878,7 @@
       ]
     },
     "minecraft:debug_stick_state": {
-      "saved_nbt": {"map": {"key": {"entry": "block"}, "value": {"string": {"max": 32767}}}}
+      "saved_nbt": {"map": {"key": {"entry": "block"}, "value": {"string": {}}}}
     },
     "minecraft:entity_data": {"typed_nbt": "entity_type"},
     "minecraft:bucket_entity_data": "nbt",

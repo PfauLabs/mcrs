@@ -108,6 +108,7 @@ section 8. The shape file of STK-SHP-065 states the shape of each component type
 - `tools/item-component-samples/defaults.json`: the cases of experiment E37.
 - `tools/item-component-samples/read-samples.json`: the cases of experiment E38.
 - `tools/item-component-samples/limits.json`: the cases of experiment E39.
+- `tools/item-component-samples/quota.json`: the cases of experiment E40.
 - `assets/mcrs/reports/names.json`: the entry names of each registry, in a list for each registry.
 
 ### 0.4 ID prefixes
@@ -1321,8 +1322,7 @@ game. Its saved form is a string, a map or a list. `text-component.md` states
 the text component, its canonical form, its equality and its hash. The rules of this section put no limit on the length of a
 text. The writer writes a plain text without style as one string. The wire form is one network
 NBT. Its reader gives a decode error for an NBT that is deeper than 512 levels. It also gives a
-decode error for an NBT that is larger than a quota of 2097152 bytes. The exact measure of the
-size is not specified. Two texts are equal when their content, their style and their children are
+decode error for an NBT with a charge larger than the quota of STK-SHP-076. Two texts are equal when their content, their style and their children are
 equal (STK-PAT-007).
 
 **STK-SHP-005** (`source_suggested_black_box_confirmed`, wire). A server must not send a
@@ -3007,12 +3007,10 @@ For three binary `max` values, statement 3 is deviation D17: `author` of
 a block predicate. Deviation D6 of STK-SHP-025 applies to the map form of the properties of a
 profile.
 
-No reader applies a `max` in NBT. The shape file has two: `predicates` of an item predicate, and
-the value of `minecraft:debug_stick_state`. Each of the two is a defect of the file (STK-SHP-065).
-An item predicate occurs only in `minecraft:lock` and in the value of a predicate type, and the wire
-form of each is a network NBT. Thus a lock with 65 entries of `predicates` is valid in each format.
-The value of `minecraft:debug_stick_state` must be the name of a property of its block. Each such
-name is shorter than the `max`.
+The shape file gives no `max` in NBT. An item predicate occurs only in `minecraft:lock` and in the
+value of a predicate type, and the wire form of each is a network NBT. Thus no reader limits the
+number of entries of `predicates` of an item predicate. A lock with 65 entries of `predicates` is
+valid in each format. STK-SHP-074 and STK-SHP-075 state the limit of a string without a `max`.
 
 The `max` 2147483647 of `pages` of `minecraft:written_book_content` is the largest number that a
 VarInt holds. Thus it is no limit, as STK-SHP-072 states.
@@ -3024,10 +3022,85 @@ VarInt holds. Thus it is no limit, as STK-SHP-072 states.
 | `slots` | `minecraft:container` 256 | applies | applies |
 | `multimap` | the properties of a profile 16 | applies | applies (D6 for the map form) |
 | `keyed_map` | `predicates` of a block predicate 64 | applies | applies (D17) |
-| `keyed_map` | `predicates` of an item predicate 64 | no limit | no limit |
 | `string` | a player name 16; `name` 64, `value` 32767 and `signature` 1024 of a property; a page of `minecraft:writable_book_content` 1024; `title` of `minecraft:written_book_content` 32 | applies | applies (D6 for the map form of the properties) |
 | `string` | `author` of `minecraft:written_book_content` 32767; each string of `state` of a block predicate 32767 | applies | applies (D17) |
-| `string` | the value of `minecraft:debug_stick_state` 32767 | no limit | no limit |
+
+**STK-SHP-074** (`source_suggested_black_box_confirmed`, wire). A string without a `max` in the
+shape file has the limit of its wire form. When the wire form of the string is String (32767) of
+`login.md`, section 0.2, the string has the `max` 32767. Statements 1 to 4 of STK-SHP-073 apply to
+it, as to a binary `max`. Statement 3 is deviation D17. These strings are examples:
+
+- the identifier of `minecraft:item_model`, `minecraft:tooltip_style` and
+  `minecraft:note_block_sound`;
+- each element of `strings` of `minecraft:custom_model_data`;
+- `custom_name` of `minecraft:potion_contents`;
+- each key and each value of `minecraft:block_state`;
+- the identifier of a tag in a set of entries (STK-SHP-030).
+
+The limit applies to the string that the writer of the wire form writes, not to the input. The
+reader of an identifier adds the namespace `minecraft` to a string without a namespace
+(STK-SHP-002). Thus the saved form `"aaa…"` of `minecraft:item_model` with 32758 code units gives
+an identifier of 32768 code units, and the reader of the saved form refuses it. With 32757 code
+units, the identifier has 32767 code units and is valid.
+
+**STK-SHP-075** (`source_suggested`, wire). A string below a node `nbt`, `saved_nbt` or
+`typed_nbt` of the shape file is part of one network NBT. The same applies to each string of a
+text (STK-SHP-004) and of the value of an entry of `predicates` of a block predicate. The wire form
+of such a string is a String tag. A String tag holds at most 65535 bytes of modified UTF-8
+(`text-component.md`, TXT-NBT-006). The limit is a number of bytes, not of code units. One UTF-16
+code unit takes 1 to 3 bytes. These statements apply to such a string in a component of a stack:
+
+1. The wire form and the saved form in NBT cannot hold a longer string, because the length of a
+   String tag is an unsigned 16-bit number.
+2. The reader of the saved form in JSON refuses a value with a longer string. This is deviation
+   D17.
+3. A writer must not write a longer string.
+
+For example, a key of `minecraft:map_decorations` with 21846 code units `U+30A2` has 65538 bytes,
+and the reader of the saved form refuses it. TXT-NBT-006 applies outside a stack, for example to a
+text in a data pack file: JSON has no limit there.
+
+**STK-SHP-076** (`source_suggested_black_box_confirmed`, wire). The reader of the wire form gives
+each network NBT of a component a quota of 2097152. The network NBT can be the whole component, a
+text, or the value of an entry of `predicates` of a block predicate. The charge of a network NBT
+is the sum of the charges of its parts in this table:
+
+| Part | Charge |
+|------|--------|
+| a Byte tag | 9 |
+| a Short tag | 10 |
+| an Int tag, a Float tag | 12 |
+| a Long tag, a Double tag | 16 |
+| a String tag with `L` UTF-16 code units | `36 + 2 × L` |
+| a Byte array with `N` elements | `24 + N` |
+| an Int array with `N` elements | `24 + 4 × N` |
+| a Long array with `N` elements | `24 + 8 × N` |
+| a List tag with `N` elements | `36 + 4 × N`, and the charge of each element |
+| a Compound tag | 48, and the charge of each entry |
+| an entry of a Compound tag, with a name of `K` UTF-16 code units | `28 + 2 × K + 36`, and the charge of its value |
+
+`L` and `K` count code units, not bytes. The charge of a network NBT starts at 0. It does not
+include the charge of another network NBT of the same stack. These statements apply:
+
+1. The reader of the wire form gives a decode error for a network NBT with a charge larger than
+   2097152. A charge equal to 2097152 is valid.
+2. The reader of the saved form of a stack calculates the charge of each network NBT that the
+   writer of the wire form writes for the stack. The reader refuses the stack when one charge is
+   larger than 2097152, in NBT and in JSON. This is deviation D17.
+3. A writer must not write a network NBT with a charge larger than 2097152.
+
+For example, the wire form of `minecraft:custom_data` is one network NBT. The value
+`{aaaaaaaaaaaaaaaaaaaaaaaaaa:[{},{},…]}` has a name of 26 code units and a list of 40326 empty
+Compound tags. Its charge is `48 + (28 + 52 + 36) + (36 + 4 × 40326) + 48 × 40326 = 2097152`, and
+the value is valid. With a name of 27 code units, the charge is 2097154, and each reader refuses
+it.
+
+The budget of `nbt-quota.md` does not apply to the reader of the saved form. The budget is an input
+of the receiver of a decode unit (NBQ-CFG-001), not a limit of the wire form, and the vanilla client
+has no budget. With the defaults of NBQ-CFG-001, the quota of one network NBT always fails before
+the budget. Only the sum of the network NBT of a decode unit can exceed the budget first. A stack
+with such a sum has a wire form. The server refuses it only when it reads it in a serverbound
+packet (NBQ-UNIT-001).
 
 ## 9. Intentional deviations
 
@@ -3258,19 +3331,28 @@ VarInt holds. Thus it is no limit, as STK-SHP-072 states.
 
 **D17.**
 
-- **Rule**: STK-SHP-073.
-- **Reference**: the reference reader of the saved form has no limit for three values: `author` of
-  `minecraft:written_book_content`, each string of `state` of a block predicate, and the number of
-  entries of `predicates` of a block predicate. The reference reader of the wire form applies the
-  limits 32767, 32767 and 64. Thus a value above a limit is a valid saved form, and the reference
-  writer of the wire form gives an error for it.
-- **mcrs**: the reader of the saved form of `minecraft:written_book_content`,
-  `minecraft:can_place_on` and `minecraft:can_break` refuses a value above the limit. Reason: a
-  stack with a valid saved form must have a wire form, as STK-NET-009 states for the other
-  direction. The rule is for these component types only. A block predicate in a data pack file,
-  for example in a loot condition, has no wire form, and its own document states its limits.
-- **Visible to the client**: no. The vanilla server cannot send such a value, and the vanilla client
-  cannot read it.
+- **Rule**: STK-SHP-073, STK-SHP-074, STK-SHP-075 and STK-SHP-076.
+- **Reference**: the reference reader of the saved form has no limit for these values:
+  - `author` of `minecraft:written_book_content`, each string of `state` of a block predicate, and
+    the number of entries of `predicates` of a block predicate. The reference reader of the wire
+    form applies the limits 32767, 32767 and 64.
+  - each string with the wire form String (32767) and without a `max` in the shape file
+    (STK-SHP-074).
+  - in JSON, each string of a network NBT (STK-SHP-075).
+  - each network NBT with a charge larger than the quota (STK-SHP-076).
+
+  Thus a value above a limit is a valid saved form. For a value of the first three kinds, the
+  reference writer of the wire form gives an error. For a string of a network NBT, the reference
+  writer of the saved form in NBT also gives an error. For a network NBT above the quota, the
+  reference writer of the wire form writes it, and the reference reader of the wire form gives a
+  decode error.
+- **mcrs**: the reader of the saved form of a stack refuses each value above a limit. Thus the
+  reader refuses each value that has no wire form. Reason: a stack with a valid saved form must have
+  a wire form, as STK-NET-009 states for the other direction. A block predicate or a text in a data
+  pack file, for example in a loot condition, has no wire form. Its own document states its limits.
+- **Visible to the client**: no. The vanilla client cannot read such a value. The vanilla server
+  cannot send a value of the first three kinds. It can send a network NBT above the quota, and the
+  vanilla client then gives a decode error.
 - **Bug reference**: none.
 - **Test**: each case of the key `no_wire_form` of `docs/spec/fixtures/item-component-samples.json`
   is an error of the reader of the saved form. A differential test does not compare such a saved
@@ -3312,11 +3394,6 @@ VarInt holds. Thus it is no limit, as STK-SHP-072 states.
   the offer and sends it in the `merchant_offers` packet. The writer of the saved form of that
   offer reports an error (STK-CNT-004). Does the document of trades limit the count, or does the
   merchant get no such offer?
-- **U7**: STK-SHP-073 and D17. A string without a `max` in the shape file can have the wire form
-  String (32767), for example the identifier of `minecraft:item_model` (STK-SHP-012) or an element
-  of `strings` of `minecraft:custom_model_data`. The reader of the saved form of the reference has
-  no limit for such a string. Thus a longer string has a valid saved form and no wire form. Does
-  the reader of the saved form apply 32767 to each such string, as D17 does for three values?
 
 ## 11. Experiments
 
@@ -3904,7 +3981,7 @@ Results:
 - The stack decodes. Its saved form has the 4 value entries and the removal entry, and no key for
   `minecraft:creative_slot_lock`. The game reports no error.
 
-**E39.** Rules: STK-SHP-073, STK-SHP-005 and D17.
+**E39.** Rules: STK-SHP-073, STK-SHP-074, STK-SHP-075, STK-SHP-005 and D17.
 
 Steps:
 
@@ -3942,6 +4019,8 @@ The cases:
 | `string` | `written_book_content` | error | a `title` of 33 code units | STK-SHP-073 |
 | `string` | `written_book_content` | no wire form | an `author` of 32768 code units | D17 |
 | `string` | `can_place_on` | no wire form | a value of `state` of 32768 code units | D17 |
+| `string` | `item_model` | no wire form | 32758 code units `a`, without a namespace | STK-SHP-074 |
+| `string` | `map_decorations` | no wire form | a key of 21846 code units `U+30A2` | STK-SHP-075 |
 
 Results:
 
@@ -3951,6 +4030,32 @@ Results:
   number of elements or of code units and the limit. For the container, the error is the number of
   elements and not a slot number.
 - The game reads each saved form of step 5. Its writer of the wire form then gives an error for
-  the number above the limit.
+  the number above the limit. For `item_model`, the error states 32768 code units and the limit
+  32767. The same input with 32757 code units gives a value.
+- For `map_decorations`, the writer of the saved form in NBT gives the error first. The error
+  states 65538 bytes.
 - The game accepts the lock with 65 entries of `predicates` in each format. Its wire form is one
   network NBT.
+
+**E40.** Rules: STK-SHP-076 and D17.
+
+Steps:
+
+1. Give the fields `decodes` and `decode_errors` of `tools/item-component-samples/quota.json` to
+   `tools/vanilla-oracle`, with the golden `item_plain`. Each case is a wire form of
+   `minecraft:custom_data`.
+2. For the case of `decodes`, read the value.
+3. For the case of `decode_errors`, read the decode error.
+
+The cases:
+
+| Kind | Wire form | Charge |
+|------|-----------|--------|
+| decode | a Compound tag with one entry: a name of 26 code units `a`, and a List tag of 40326 empty Compound tags | 2097152 |
+| decode error | the same with a name of 27 code units `a` | 2097154 |
+
+Results:
+
+- The game reads the first case. Its value is a map with 40326 empty maps in the list.
+- The second case is a decode error. The error states the quota 2097152 and a total of 2097118
+  before the last charge of 36. That charge is the charge of the entry, after the value.
