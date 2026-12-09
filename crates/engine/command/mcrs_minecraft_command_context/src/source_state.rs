@@ -11,10 +11,10 @@ pub fn level_of(op_level: PlayerOpLevel) -> CommandLevel {
     CommandLevel::from(op_level.clamped())
 }
 
-pub(crate) type PlayerLevels<'w, 's> =
+pub type PlayerLevels<'w, 's> =
     Query<'w, 's, (&'static PlayerOpLevel, &'static PlayerGameMode), With<Player>>;
 
-pub(crate) fn player_source(
+pub fn player_source(
     targets: &CommandTargets,
     levels: &PlayerLevels,
     player: PlayerSession,

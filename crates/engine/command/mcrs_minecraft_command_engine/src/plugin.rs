@@ -1,20 +1,19 @@
 use crate::command_limits::CommandLimits;
-use crate::command_outbox::CommandOutbox;
 use crate::command_queue::{
     CommandQueue, queue_command_line, queue_suggestion_request, reject_illegal_command_line,
 };
-use crate::command_set::CommandSet;
-use crate::command_targets::CommandTargets;
-use crate::command_tree::{
-    CommandTree, CommandTreeBuilder, CommandTreePackets, SetGraph, send_command_tree,
-};
-use crate::handlers::{CommandHandlers, ModifierHandlers};
 use crate::pass::{PassBuffers, commands_pending, run_commands};
-use crate::running_command::RunningCommand;
 use bevy_app::{App, FixedPreUpdate, Plugin, Update};
+use bevy_ecs::message::{MessageReader, MessageWriter};
 use bevy_ecs::schedule::IntoScheduleConfigs;
 use bevy_ecs::schedule::common_conditions::on_message;
-use mcrs_command_graph::{GraphBuilder, NodeId};
+use bevy_ecs::system::Res;
+use mcrs_minecraft_command_context::{
+    CommandHandlers, CommandSet, CommandTargets, CommandTree, CommandTreeBuilder,
+    CommandTreePackets, ModifierHandlers, RunningCommand, SetGraph,
+};
+use mcrs_minecraft_command_effects::CommandOutbox;
+use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
 use mcrs_minecraft_engine_channel::CommandHandoff;
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use mcrs_minecraft_engine_player::InboundDispatch;
@@ -38,10 +37,7 @@ impl<S> Default for CommandPlugin<S> {
 
 impl<S: CommandSet> Plugin for CommandPlugin<S> {
     fn build(&self, app: &mut App) {
-        app.insert_resource(CommandTreeBuilder::<S> {
-            builder: GraphBuilder::new(),
-            next: 0,
-        });
+        app.insert_resource(CommandTreeBuilder::<S>::default());
         app.init_resource::<CommandLimits>();
         app.add_observer(reject_illegal_command_line);
     }
@@ -50,11 +46,7 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
         let Some(tree) = app.world_mut().remove_resource::<CommandTreeBuilder<S>>() else {
             return;
         };
-        let mut builder = tree.builder;
-        let graph = match builder
-            .order_children(NodeId::ROOT, S::ROOT_ORDER)
-            .and_then(|()| builder.freeze())
-        {
+        let graph = match tree.freeze() {
             Ok(graph) => graph,
             Err(error) => {
                 tracing::error!("the command tree does not freeze: {error}");
@@ -68,9 +60,7 @@ impl<S: CommandSet> Plugin for CommandPlugin<S> {
             .unwrap_or_default();
         match CommandTreePackets::new::<S>(&graph) {
             Ok(packets) => {
-                app.insert_resource(CommandTree::<S> {
-                    graph: graph.clone(),
-                });
+                app.insert_resource(CommandTree::<S>::new(graph.clone()));
                 app.add_dimension_plugin(DimCommandPlugin::<S> {
                     packets,
                     graph,
@@ -101,9 +91,7 @@ impl<S: CommandSet> Clone for DimCommandPlugin<S> {
 impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
     fn build(&self, app: &mut App) {
         app.insert_resource(self.packets.clone());
-        app.insert_resource(CommandTree::<S> {
-            graph: self.graph.clone(),
-        });
+        app.insert_resource(CommandTree::<S>::new(self.graph.clone()));
         app.insert_resource(self.limits);
         app.init_resource::<CommandHandlers>();
         app.init_resource::<ModifierHandlers>();
@@ -130,5 +118,17 @@ impl<S: CommandSet> Plugin for DimCommandPlugin<S> {
                 .after(InboundDispatch)
                 .after(drain_inbound_player_despawn),
         );
+    }
+}
+
+fn send_command_tree(
+    mut announced: MessageReader<OpLevelAnnounced>,
+    packets: Res<CommandTreePackets>,
+    mut packet_writer: MessageWriter<OutboundPlayerPacket>,
+) {
+    for announced in announced.read() {
+        if let Some(packet) = packets.to_player(announced.session, announced.level) {
+            packet_writer.write(packet);
+        }
     }
 }

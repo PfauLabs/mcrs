@@ -9,6 +9,14 @@ pub struct Invocation {
 }
 
 impl Invocation {
+    pub fn new(output: PlayerSession, source: SourceState, stage: usize) -> Self {
+        Self {
+            output,
+            source,
+            stage,
+        }
+    }
+
     #[must_use]
     pub fn stage(&self) -> usize {
         self.stage

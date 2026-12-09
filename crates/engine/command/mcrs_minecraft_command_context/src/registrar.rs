@@ -1,5 +1,8 @@
 use crate::command_set::CommandSet;
-use crate::handlers::HandlerKey;
+use crate::handlers::{HandlerKey, Handlers};
+use crate::invocation::Invocation;
+use bevy_ecs::prelude::In;
+use bevy_ecs::system::SystemId;
 use mcrs_command_graph::{ArgumentHandle, BuildError, ForkMode, GraphBuilder, NodeId};
 use mcrs_minecraft_command::PermissionCheck;
 
@@ -7,7 +10,20 @@ use mcrs_minecraft_command::PermissionCheck;
 pub struct Handler {
     pub(crate) key: HandlerKey,
     pub(crate) branch: u16,
-    pub(crate) world: HandlerWorld,
+    world: HandlerWorld,
+}
+
+impl Handler {
+    pub fn runs_in_any_world(&self) -> bool {
+        self.world == HandlerWorld::Any
+    }
+
+    pub fn system_in<O: Send + Sync + 'static>(
+        &self,
+        handlers: &Handlers<O>,
+    ) -> Option<SystemId<In<Invocation>, O>> {
+        handlers.get(self.key, self.branch)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -59,10 +75,84 @@ pub(crate) struct BranchUse<B> {
 }
 
 pub struct CommandRegistrar<'a, S: CommandSet, B> {
-    pub(crate) builder: &'a mut Builder<S>,
-    pub(crate) key: HandlerKey,
-    pub(crate) branches: Vec<BranchUse<B>>,
-    pub(crate) overflowed: bool,
+    builder: &'a mut Builder<S>,
+    key: HandlerKey,
+    branches: Vec<BranchUse<B>>,
+    overflowed: bool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum RegistrationError {
+    #[error("the command tree does not take the command: {0}")]
+    Tree(#[from] BuildError),
+    #[error("commands are added after CommandPlugin and before the app finishes")]
+    NoTree,
+    #[error("the command tree holds as many handlers as a handler key can count")]
+    TooManyCommands,
+    #[error("the command has more branches than a branch index can count")]
+    TooManyBranches,
+    #[error("a branch of the command has a modifier and the command has no modifier handler")]
+    UnhandledModifier,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Modifiers {
+    Unhandled,
+    Handled,
+}
+
+pub struct Registration<B, C> {
+    pub handles: C,
+    pub key: HandlerKey,
+    pub runs: Vec<Option<B>>,
+    pub modifies: Vec<Option<B>>,
+}
+
+impl<'a, S: CommandSet, B> CommandRegistrar<'a, S, B> {
+    pub(crate) fn new(builder: &'a mut Builder<S>, key: HandlerKey) -> Self {
+        Self {
+            builder,
+            key,
+            branches: Vec::new(),
+            overflowed: false,
+        }
+    }
+
+    pub(crate) fn finish<C>(
+        self,
+        modifiers: Modifiers,
+        built: Result<C, BuildError>,
+    ) -> Result<Option<Registration<B, C>>, RegistrationError>
+    where
+        B: Copy,
+    {
+        if self.overflowed {
+            return Err(RegistrationError::TooManyBranches);
+        }
+        if modifiers == Modifiers::Unhandled
+            && self.branches.iter().any(|used| used.tables.modifies())
+        {
+            return Err(RegistrationError::UnhandledModifier);
+        }
+        let handles = built?;
+        if self.branches.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(Registration {
+            handles,
+            key: self.key,
+            runs: self
+                .branches
+                .iter()
+                .map(|used| used.tables.runs().then_some(used.branch))
+                .collect(),
+            modifies: self
+                .branches
+                .iter()
+                .map(|used| used.tables.modifies().then_some(used.branch))
+                .collect(),
+        }))
+    }
 }
 
 impl<'a, S: CommandSet, B: Copy + PartialEq> CommandRegistrar<'a, S, B> {

@@ -47,7 +47,7 @@ impl CommandTargets {
         self.dimensions.get(index).map(|entry| entry.label)
     }
 
-    pub(crate) fn key_of(&self, index: usize) -> Option<&ResourceKeyBuf<Dimension>> {
+    pub fn key_of(&self, index: usize) -> Option<&ResourceKeyBuf<Dimension>> {
         self.dimensions.get(index).map(|entry| &entry.key)
     }
 
@@ -65,11 +65,11 @@ impl CommandTargets {
         self.players.get(*self.by_session.get(&session)?)
     }
 
-    pub(crate) fn player_mut(&mut self, session: PlayerSession) -> Option<&mut PlayerEntry> {
+    pub fn player_mut(&mut self, session: PlayerSession) -> Option<&mut PlayerEntry> {
         self.players.get_mut(*self.by_session.get(&session)?)
     }
 
-    pub(crate) fn rebuild(
+    pub fn rebuild(
         &mut self,
         dimensions: impl IntoIterator<Item = DimensionEntry>,
         players: impl IntoIterator<Item = PlayerEntry>,
@@ -89,7 +89,7 @@ impl CommandTargets {
     }
 }
 
-pub(crate) fn dimension_position(entries: &[DimensionEntry], label: Entity) -> Option<usize> {
+pub fn dimension_position(entries: &[DimensionEntry], label: Entity) -> Option<usize> {
     entries.iter().position(|entry| entry.label == label)
 }
 

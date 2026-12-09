@@ -1,5 +1,5 @@
-use crate::invocation::Invocation;
 use bevy_ecs::prelude::In;
+use mcrs_minecraft_command_context::Invocation;
 
 #[derive(Clone)]
 pub struct Call<B, C> {

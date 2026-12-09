@@ -20,6 +20,8 @@ mcrs_minecraft_pose = { workspace = true, features = ["bevy"] }
 glam.workspace = true
 mcrs_minecraft_chat_server.workspace = true
 mcrs_minecraft_collision_table.workspace = true
+mcrs_minecraft_command_context.workspace = true
+mcrs_minecraft_command_effects.workspace = true
 mcrs_minecraft_command_engine.workspace = true
 mcrs_minecraft_vanilla_command.workspace = true
 mcrs_minecraft_vanilla_command_set.workspace = true

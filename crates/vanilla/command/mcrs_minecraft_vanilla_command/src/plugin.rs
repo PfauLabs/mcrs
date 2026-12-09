@@ -5,7 +5,7 @@ use crate::{
 };
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
-use mcrs_minecraft_command_engine::{AppCommandsExt, Worlds};
+use mcrs_minecraft_command_effects::{AppCommandsExt, Worlds};
 use mcrs_minecraft_engine_world::DimensionBuilders;
 
 pub struct VanillaCommandsPlugin;

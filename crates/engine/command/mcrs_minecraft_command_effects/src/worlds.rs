@@ -1,5 +1,5 @@
-use crate::command_targets::CommandTargets;
 use bevy_ecs::world::World;
+use mcrs_minecraft_command_context::CommandTargets;
 use mcrs_minecraft_engine_bus::EditClock;
 use mcrs_minecraft_engine_channel::DimMail;
 use mcrs_minecraft_engine_player::{Arrival, DimensionChangeError};
@@ -18,11 +18,15 @@ pub enum PlayerChangeError {
 }
 
 pub struct Worlds<'w> {
-    pub(crate) world: &'w mut World,
-    pub(crate) targets: &'w mut CommandTargets,
+    world: &'w mut World,
+    targets: &'w mut CommandTargets,
 }
 
-impl Worlds<'_> {
+impl<'w> Worlds<'w> {
+    pub fn new(world: &'w mut World, targets: &'w mut CommandTargets) -> Self {
+        Self { world, targets }
+    }
+
     pub fn targets(&self) -> &CommandTargets {
         self.targets
     }

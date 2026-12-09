@@ -380,6 +380,29 @@ on `command_context`.
 **`command_engine`** keeps the pass and its plugin: `plugin`, `pass`, `executor`, `parse_line`,
 `command_queue`, `command_event`, `command_limits`, `answer_suggestion`. It depends on both.
 
+The system `send_command_tree` leaves `command_tree.rs` for `plugin.rs` of `command_engine`. Only
+that plugin registers the system, and the crate that registers a system owns it.
+
+A type that another crate builds gets a constructor or a method in its own crate. These items
+become public in the cut:
+
+| Crate | Item | Kind |
+|---|---|---|
+| `command_context` | `CommandTree::new`, `CommandTreePackets::new`, `Invocation::new` | constructor |
+| `command_context` | `CommandTreeBuilder` with `Default`, `freeze` and `register` | type, methods |
+| `command_context` | `Registration` (`handles`, `key`, `runs`, `modifies`), `Modifiers`, `RegistrationError` | plain data, enum, error |
+| `command_context` | `HandlerKey`, `Handlers` with `insert`, `CommandHandlers`, `ModifierHandlers` | type, method, aliases |
+| `command_context` | `Handler::runs_in_any_world`, `Handler::system_in`, `CommandFailure::text` | method |
+| `command_context` | `CommandContext::source_of`, `CommandContext::graph` | method |
+| `command_context` | `CommandTargets::key_of`, `player_mut`, `rebuild`; `dimension_position` | method, function |
+| `command_context` | `PlayerLevels`, `player_source` | alias, function |
+| `command_context` | `RunningCommand` (`line`, `chain`) | plain data |
+| `command_effects` | `Worlds::new` | constructor |
+| `command_effects` | `CommandOutbox` (`effects`, `packets`, `broadcasts`, `forked`), `ApplyNext` | plain data, alias |
+
+`RegistrationError` moves from `app_commands.rs` to `registrar.rs`, because
+`CommandTreeBuilder::register` returns it.
+
 | Pair | Witness |
 |---|---|
 | `command_context` below `command_effects` | `vanilla_command_set` names `CommandContext`, `CommandSet`, `CommandTargets`, `CommandFailure` only |

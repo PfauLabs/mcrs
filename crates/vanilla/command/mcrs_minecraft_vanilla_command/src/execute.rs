@@ -11,13 +11,14 @@ use mcrs_minecraft_command_argument::{
     DimensionArgument, EntityAnchorArgument, HeightmapArgument, ResourceOrTag,
 };
 use mcrs_minecraft_command_argument_vanilla::{BlockPredicateArgument, EntityArgument};
+use mcrs_minecraft_command_context::{
+    CommandFailure, CommandRegistrar, CommandResult, CommandTargets, DimensionEntry, Modified,
+    ModifyResult, SourceState,
+};
 use mcrs_minecraft_command_coordinate::{
     BlockPosArgument, RotationArgument, SwizzleArgument, Vec3Argument,
 };
-use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, CommandTargets,
-    DimensionEntry, Feedback, Modified, ModifyResult, SourceState,
-};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, Feedback};
 use mcrs_minecraft_core::LookAnchor;
 use mcrs_minecraft_core::heightmap::HeightmapName;
 use mcrs_minecraft_text::Text;

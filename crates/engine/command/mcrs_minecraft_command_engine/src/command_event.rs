@@ -1,6 +1,6 @@
-use crate::source_state::SourceState;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::event::Event;
+use mcrs_minecraft_command_context::SourceState;
 
 #[derive(Event, Debug)]
 pub struct CommandEvent {

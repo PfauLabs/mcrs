@@ -23,7 +23,7 @@ impl CommandFailure {
         Self::translate("command.failed", vec![])
     }
 
-    pub(crate) fn text(self) -> Text {
+    pub fn text(self) -> Text {
         self.0.color(Color::RED)
     }
 }

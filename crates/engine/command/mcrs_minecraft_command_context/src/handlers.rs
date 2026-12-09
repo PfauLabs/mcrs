@@ -6,10 +6,10 @@ use bevy_ecs::resource::Resource;
 use bevy_ecs::system::SystemId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) struct HandlerKey(pub(crate) u16);
+pub struct HandlerKey(pub(crate) u16);
 
 #[derive(Resource)]
-pub(crate) struct Handlers<O: Send + Sync + 'static>(
+pub struct Handlers<O: Send + Sync + 'static>(
     pub(crate) Vec<Option<Vec<Option<SystemId<In<Invocation>, O>>>>>,
 );
 
@@ -20,11 +20,7 @@ impl<O: Send + Sync + 'static> Default for Handlers<O> {
 }
 
 impl<O: Send + Sync + 'static> Handlers<O> {
-    pub(crate) fn insert(
-        &mut self,
-        key: HandlerKey,
-        branches: Vec<Option<SystemId<In<Invocation>, O>>>,
-    ) {
+    pub fn insert(&mut self, key: HandlerKey, branches: Vec<Option<SystemId<In<Invocation>, O>>>) {
         let index = usize::from(key.0);
         if self.0.len() <= index {
             self.0.resize_with(index + 1, || None);
@@ -40,8 +36,8 @@ impl<O: Send + Sync + 'static> Handlers<O> {
     }
 }
 
-pub(crate) type CommandHandlers = Handlers<CommandResult>;
-pub(crate) type ModifierHandlers = Handlers<ModifyResult>;
+pub type CommandHandlers = Handlers<CommandResult>;
+pub type ModifierHandlers = Handlers<ModifyResult>;
 
 #[cfg(test)]
 mod tests {

@@ -9,6 +9,7 @@ mod column_request;
 mod column_version;
 mod outbound;
 mod player_view;
+mod system_message;
 
 pub use block_action_ack::BlockActionAck;
 pub use clock::{EditClock, GameTime};
@@ -20,3 +21,4 @@ pub use outbound::{
     to_target,
 };
 pub use player_view::{PlayerView, ViewerPosition};
+pub use system_message::{system_chat, system_message};

@@ -3,7 +3,7 @@ use bevy_app::{App, Plugin};
 use bevy_ecs::resource::Resource;
 use std::collections::VecDeque;
 
-pub(crate) type ApplyNext = fn(&mut Worlds<'_>);
+pub type ApplyNext = fn(&mut Worlds<'_>);
 
 #[derive(Resource)]
 pub struct EffectQueue<E: Send + Sync + 'static> {

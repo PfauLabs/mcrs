@@ -1,20 +1,15 @@
-use crate::command_failure::{CommandFailure, CommandResult};
-use crate::command_outbox::CommandOutbox;
-use crate::command_targets::CommandTargets;
-use crate::handlers::{CommandHandlers, ModifierHandlers};
-use crate::invocation::Invocation;
-use crate::modified::{Modified, ModifyResult};
-use crate::registrar::{Handler, HandlerWorld};
-use crate::source_state::SourceState;
-use crate::system_message::system_message;
-use crate::worlds::Worlds;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::message::Messages;
 use bevy_ecs::prelude::In;
 use bevy_ecs::system::SystemId;
 use bevy_ecs::world::World;
 use mcrs_command::{Executor, Failure};
-use mcrs_minecraft_engine_bus::OutboundPlayerPacket;
+use mcrs_minecraft_command_context::{
+    CommandFailure, CommandHandlers, CommandResult, CommandTargets, Handler, Invocation, Modified,
+    ModifierHandlers, ModifyResult, SourceState,
+};
+use mcrs_minecraft_command_effects::{CommandOutbox, Worlds};
+use mcrs_minecraft_engine_bus::{OutboundPlayerPacket, system_message};
 use mcrs_minecraft_engine_column_lifecycle::{OwnedColumns, owns};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_text::Text;
@@ -49,7 +44,7 @@ impl DimExecutor<'_> {
         if !runs {
             return Err(CommandFailure::failed());
         }
-        if handler.world == HandlerWorld::Any {
+        if handler.runs_in_any_world() {
             return Ok(Place::Here);
         }
         let owned = self.world.get_resource::<OwnedColumns>();
@@ -75,11 +70,7 @@ impl DimExecutor<'_> {
     }
 
     fn invocation(&self, stage: usize, source: &SourceState) -> Invocation {
-        Invocation {
-            output: self.output,
-            source: source.clone(),
-            stage,
-        }
+        Invocation::new(self.output, source.clone(), stage)
     }
 
     fn call<O: 'static>(
@@ -106,10 +97,7 @@ pub(crate) fn settle(world: &mut World) {
     if !effects.is_empty()
         && let Some(mut targets) = world.remove_resource::<CommandTargets>()
     {
-        let mut worlds = Worlds {
-            world,
-            targets: &mut targets,
-        };
+        let mut worlds = Worlds::new(world, &mut targets);
         for apply in effects {
             apply(&mut worlds);
         }
@@ -143,9 +131,9 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             return Ok(());
         }
         let invocation = self.invocation(stage, source);
-        let (key, branch) = (modifier.key, modifier.branch);
+        let modifier = *modifier;
         let modified: Option<ModifyResult> = self.call(invocation, |world| {
-            world.get_resource::<ModifierHandlers>()?.get(key, branch)
+            modifier.system_in(world.get_resource::<ModifierHandlers>()?)
         });
         let mut outbox = self.world.get_resource_mut::<CommandOutbox>();
         let result = match modified.unwrap_or_else(|| Err(CommandFailure::failed())) {
@@ -179,10 +167,10 @@ impl Executor<SourceState, Handler> for DimExecutor<'_> {
             return Ok(0);
         }
         let invocation = self.invocation(stage, source);
-        let (key, branch) = (command.key, command.branch);
+        let command = *command;
         let result: CommandResult = self
             .call(invocation, |world| {
-                world.get_resource::<CommandHandlers>()?.get(key, branch)
+                command.system_in(world.get_resource::<CommandHandlers>()?)
             })
             .ok_or_else(CommandFailure::failed)?;
         result

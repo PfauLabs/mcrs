@@ -1,31 +1,15 @@
 use crate::call::{Call, to_call};
-use crate::command_failure::CommandResult;
-use crate::command_set::CommandSet;
-use crate::command_tree::CommandTreeBuilder;
 use crate::effect_queue::EffectPlugin;
-use crate::handlers::{HandlerKey, Handlers};
-use crate::modified::ModifyResult;
-use crate::registrar::{BranchUse, CommandRegistrar};
 use crate::worlds::Worlds;
 use bevy_app::{App, Plugin};
 use bevy_ecs::prelude::*;
 use mcrs_command_graph::BuildError;
+use mcrs_minecraft_command_context::{
+    CommandRegistrar, CommandResult, CommandSet, CommandTreeBuilder, HandlerKey, Handlers,
+    Modifiers, ModifyResult, Registration, RegistrationError,
+};
 use mcrs_minecraft_engine_dimension::AddDimensionPlugins;
 use std::marker::PhantomData;
-
-#[derive(Debug, thiserror::Error)]
-pub enum RegistrationError {
-    #[error("the command tree does not take the command: {0}")]
-    Tree(#[from] BuildError),
-    #[error("commands are added after CommandPlugin and before the app finishes")]
-    NoTree,
-    #[error("the command tree holds as many handlers as a handler key can count")]
-    TooManyCommands,
-    #[error("the command has more branches than a branch index can count")]
-    TooManyBranches,
-    #[error("a branch of the command has a modifier and the command has no modifier handler")]
-    UnhandledModifier,
-}
 
 pub trait AppCommandsExt {
     fn add_command<A, B, C, S, M>(
@@ -61,18 +45,6 @@ pub trait AppCommandsExt {
     ) -> &mut Self;
 }
 
-struct Registration<B, C> {
-    handles: C,
-    key: HandlerKey,
-    branches: Vec<BranchUse<B>>,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Modifiers {
-    Unhandled,
-    Handled,
-}
-
 fn register<A, B, C>(
     app: &mut App,
     modifiers: Modifiers,
@@ -82,51 +54,10 @@ where
     A: CommandSet,
     B: Copy + PartialEq,
 {
-    let mut tree = app
-        .world_mut()
+    app.world_mut()
         .get_resource_mut::<CommandTreeBuilder<A>>()
-        .ok_or(RegistrationError::NoTree)?;
-    let tree = &mut *tree;
-    let key = HandlerKey(tree.next);
-    let next = tree
-        .next
-        .checked_add(1)
-        .ok_or(RegistrationError::TooManyCommands)?;
-    let before = tree.builder.clone();
-    let mut registrar = CommandRegistrar {
-        builder: &mut tree.builder,
-        key,
-        branches: Vec::new(),
-        overflowed: false,
-    };
-    let built = build(&mut registrar);
-    if registrar.overflowed {
-        tree.builder = before;
-        return Err(RegistrationError::TooManyBranches);
-    }
-    if modifiers == Modifiers::Unhandled
-        && registrar.branches.iter().any(|used| used.tables.modifies())
-    {
-        tree.builder = before;
-        return Err(RegistrationError::UnhandledModifier);
-    }
-    let handles = match built {
-        Ok(handles) => handles,
-        Err(error) => {
-            tree.builder = before;
-            return Err(error.into());
-        }
-    };
-    let branches = registrar.branches;
-    tree.next = next;
-    if branches.is_empty() {
-        return Ok(None);
-    }
-    Ok(Some(Registration {
-        handles,
-        key,
-        branches,
-    }))
+        .ok_or(RegistrationError::NoTree)?
+        .register(modifiers, build)
 }
 
 impl AppCommandsExt for App {
@@ -143,9 +74,7 @@ impl AppCommandsExt for App {
         M: 'static,
     {
         let Some(Registration {
-            handles,
-            key,
-            branches,
+            handles, key, runs, ..
         }) = register(self, Modifiers::Unhandled, build)?
         else {
             return Ok(self);
@@ -153,10 +82,7 @@ impl AppCommandsExt for App {
         Ok(self.add_dimension_plugin(HandlerPlugin {
             handles,
             key,
-            branches: branches
-                .iter()
-                .map(|used| used.tables.runs().then_some(used.branch))
-                .collect(),
+            branches: runs,
             system: handler,
             marker: PhantomData::<fn() -> (M, CommandResult)>,
         }))
@@ -180,7 +106,8 @@ impl AppCommandsExt for App {
         let Some(Registration {
             handles,
             key,
-            branches,
+            runs,
+            modifies,
         }) = register(self, Modifiers::Handled, build)?
         else {
             return Ok(self);
@@ -188,20 +115,14 @@ impl AppCommandsExt for App {
         self.add_dimension_plugin(HandlerPlugin {
             handles,
             key,
-            branches: branches
-                .iter()
-                .map(|used| used.tables.runs().then_some(used.branch))
-                .collect(),
+            branches: runs,
             system: handler,
             marker: PhantomData::<fn() -> (M, CommandResult)>,
         });
         Ok(self.add_dimension_plugin(HandlerPlugin {
             handles,
             key,
-            branches: branches
-                .iter()
-                .map(|used| used.tables.modifies().then_some(used.branch))
-                .collect(),
+            branches: modifies,
             system: modify,
             marker: PhantomData::<fn() -> (N, ModifyResult)>,
         }))

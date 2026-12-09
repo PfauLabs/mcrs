@@ -335,6 +335,12 @@ Use the crate that owns the item. Do not write a second copy.
 - `mcrs_minecraft_client_entity`: The packet side of the client entities that the server adds: the packets that add, move and change an entity, and the network id of each entity
 - `mcrs_minecraft_client_world`: The world state of a Minecraft client without a window or a renderer: session registries, columns, the local player, game mode and chat
 
+### command
+
+- `mcrs_minecraft_command_context`: What the definition of a command names: the command set and its tree, the registrar, the handlers, the command context with its targets and source state, the invocation and the command failure
+- `mcrs_minecraft_command_effects`: What a command handler does to the server: the command registration on the app, the call, the command output and outbox, the effect queue, the operator broadcast and the world access of a handler
+- `mcrs_minecraft_command_engine`: The command pass and its plugin: the queue of the command lines of the players, their parse, their run inside the tick of each dimension world, and the answers to suggestion requests
+
 ### engine
 
 - `mcrs_engine_cell`: Worlds that tick in lockstep: owned input in, owned output out, each world placed inline or on a thread of its own
@@ -397,7 +403,6 @@ Use the crate that owns the item. Do not write a second copy.
 
 - `mcrs_minecraft_assets`: Data pack loading: JSON loaders, the registry access and the load state
 - `mcrs_minecraft_chat_server`: The chat handling of the server as a plugin that a user can replace
-- `mcrs_minecraft_command_engine`: The command tree, the registration of commands and the run of the command lines of the players inside the tick of each dimension world
 - `mcrs_minecraft_player_holders`: The holders of a player, their vanilla slot policy and the restore of their stacks
 - `mcrs_minecraft_region_disk`: The region disk layer: a column of the data layer as the anvil files under one dimension, with quarantine of damaged regions
 

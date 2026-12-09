@@ -1,6 +1,6 @@
 use bevy_app::{App, Plugin};
 use core::fmt::Display;
-use mcrs_minecraft_command_engine::AppCommandsExt;
+use mcrs_minecraft_command_effects::AppCommandsExt;
 use mcrs_minecraft_engine_access::{BanList, Whitelist};
 
 use crate::ban_list_host_plugin::BanListHostPlugin;

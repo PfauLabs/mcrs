@@ -8,10 +8,8 @@ use mcrs_minecraft_attribute_key::attribute_keys::Attribute;
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument::ResourceArgument;
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
-use mcrs_minecraft_command_engine::{
-    Call, CommandFailure, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
-    Worlds,
-};
+use mcrs_minecraft_command_context::{CommandFailure, CommandRegistrar, CommandResult};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback, Worlds};
 use mcrs_minecraft_engine_mob_attributes::{AttributeEdit, MobAttributes};
 use mcrs_minecraft_entity_attribute::{AttributeInstances, AttributeSet, InstanceEdit};
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;

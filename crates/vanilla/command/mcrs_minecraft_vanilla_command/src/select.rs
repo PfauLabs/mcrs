@@ -2,7 +2,7 @@ use crate::entity_view::EntityView;
 use mcrs_command_graph::ArgumentHandle;
 use mcrs_minecraft_command::ErrorText;
 use mcrs_minecraft_command_argument_vanilla::{EntityArgument, SelectorKind, Target};
-use mcrs_minecraft_command_engine::{CommandFailure, Invocation, PlayerEntry};
+use mcrs_minecraft_command_context::{CommandFailure, Invocation, PlayerEntry};
 use mcrs_minecraft_engine_session::PlayerSession;
 use mcrs_minecraft_vanilla_command_set::MobView;
 use mcrs_minecraft_vanilla_command_set::VanillaContext;

@@ -4,9 +4,8 @@ use bevy_ecs::prelude::*;
 use mcrs_command_graph::{ArgumentHandle, BuildError, NodeId};
 use mcrs_minecraft_command::{CommandLevel, PermissionCheck};
 use mcrs_minecraft_command_argument_vanilla::EntityArgument;
-use mcrs_minecraft_command_engine::{
-    Call, CommandOutput, CommandRegistrar, CommandResult, EffectQueue, Feedback,
-};
+use mcrs_minecraft_command_context::{CommandRegistrar, CommandResult};
+use mcrs_minecraft_command_effects::{Call, CommandOutput, EffectQueue, Feedback};
 use mcrs_minecraft_damage::{DamageSource, Hit};
 use mcrs_minecraft_resource::rl;
 use mcrs_minecraft_text::Text;

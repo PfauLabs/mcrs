@@ -28,7 +28,7 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
         self.source_of(&call.source)
     }
 
-    pub(crate) fn source_of(
+    pub fn source_of(
         &self,
         state: &SourceState,
     ) -> Result<Source<'_, SetLookup<'w, 's, S>>, CommandFailure> {
@@ -57,7 +57,7 @@ impl<'w, 's, S: CommandSet> CommandContext<'w, 's, S> {
         &self.lookup
     }
 
-    pub(crate) fn graph(&self) -> &SetGraph<S> {
+    pub fn graph(&self) -> &SetGraph<S> {
         self.tree.graph()
     }
 
