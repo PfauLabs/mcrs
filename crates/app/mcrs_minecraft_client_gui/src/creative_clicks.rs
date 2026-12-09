@@ -2,7 +2,7 @@ use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use mcrs_minecraft_container_click::{Click, Clicked, StackPresence};
 use mcrs_minecraft_container_gesture::GestureHit;
-use mcrs_minecraft_inventory_client::{CreativeArea, CreativeClick, MenuAction};
+use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction};
 use mcrs_minecraft_menu_geometry::CreativeHit;
 
 use crate::creative_grid::CreativeGrid;

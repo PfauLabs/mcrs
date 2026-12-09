@@ -29,6 +29,8 @@ mcrs_minecraft_engine_inventory_menu.workspace = true
 mcrs_minecraft_engine_item.workspace = true
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_inventory_client.workspace = true
+mcrs_minecraft_inventory_input.workspace = true
+mcrs_minecraft_inventory_predict.workspace = true
 mcrs_minecraft_inventory_menu.workspace = true
 mcrs_minecraft_network = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_player_holders.workspace = true

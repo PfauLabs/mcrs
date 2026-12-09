@@ -8,8 +8,8 @@ use mcrs_minecraft_container_gesture::{
 };
 use mcrs_minecraft_engine_inventory_click::MenuTargetView;
 use mcrs_minecraft_engine_item::Stacks;
-use mcrs_minecraft_inventory_client::{CreativeClick, MenuAction, MenuInput};
 use mcrs_minecraft_inventory_drag::{DragEntry, DragKind, DragSplit};
+use mcrs_minecraft_inventory_input::{CreativeClick, MenuAction, MenuInput};
 use mcrs_minecraft_item_stack::ItemStack;
 
 use crate::creative_clicks;

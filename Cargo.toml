@@ -278,6 +278,8 @@ mcrs_minecraft_inventory_file = { path = "crates/rules/inventory/mcrs_minecraft_
 mcrs_minecraft_inventory_player = { path = "crates/rules/inventory/mcrs_minecraft_inventory_player" }
 mcrs_minecraft_inventory_client_view = { path = "crates/rules/inventory/mcrs_minecraft_inventory_client_view" }
 mcrs_minecraft_inventory_client = { path = "crates/engine/client/mcrs_minecraft_inventory_client" }
+mcrs_minecraft_inventory_input = { path = "crates/engine/client/mcrs_minecraft_inventory_input" }
+mcrs_minecraft_inventory_predict = { path = "crates/engine/client/mcrs_minecraft_inventory_predict" }
 mcrs_minecraft_inventory_click = { path = "crates/rules/inventory/mcrs_minecraft_inventory_click" }
 mcrs_minecraft_inventory_drag = { path = "crates/rules/inventory/mcrs_minecraft_inventory_drag" }
 mcrs_minecraft_creative_report = { path = "crates/rules/ui/mcrs_minecraft_creative_report" }

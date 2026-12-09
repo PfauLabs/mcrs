@@ -17,7 +17,7 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundOpenScreen;
 
 use crate::RemoteMenu;
-use crate::clear_first_slot::clear_first_slot;
+use crate::clear_first_slot;
 
 pub(crate) fn open_screen(
     received: On<Received<ClientboundOpenScreen<'static>>>,

@@ -4,8 +4,8 @@ use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundContainerSetContent;
 
+use crate::StackNames;
 use crate::local_inventory::LocalInventory;
-use crate::local_inventory::StackNames;
 
 pub(crate) fn container_set_content(
     received: On<Received<ClientboundContainerSetContent>>,

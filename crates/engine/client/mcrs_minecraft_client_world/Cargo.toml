@@ -45,6 +45,7 @@ mcrs_minecraft_environment = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_mode = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_game_registries.workspace = true
 mcrs_minecraft_inventory_client.workspace = true
+mcrs_minecraft_inventory_input.workspace = true
 mcrs_minecraft_inventory_file.workspace = true
 mcrs_minecraft_item = { workspace = true, features = ["bevy"] }
 mcrs_minecraft_item_table = { workspace = true, features = ["bevy"] }

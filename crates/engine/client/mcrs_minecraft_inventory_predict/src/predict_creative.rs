@@ -30,6 +30,10 @@ use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_game_mode::Abilities;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_click::ClickPlayer;
+use mcrs_minecraft_inventory_client::StackNames;
+use mcrs_minecraft_inventory_client::shows_inventory_menu;
+use mcrs_minecraft_inventory_input::CreativeArea;
+use mcrs_minecraft_inventory_input::CreativeClick;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
@@ -44,13 +48,9 @@ use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundSetCreativeModeSlot;
 
-use crate::CreativeArea;
-use crate::CreativeClick;
 use crate::click_purpose::ClickPurpose;
 use crate::click_source::ClickSource;
 use crate::creative_drop_counter::CreativeDropCounter;
-use crate::local_inventory::StackNames;
-use crate::local_inventory::shows_inventory_menu;
 use crate::outbox::Outbox;
 use crate::outgoing::Outgoing;
 

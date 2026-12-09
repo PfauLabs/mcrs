@@ -10,8 +10,8 @@ use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundRespawn;
 
 use crate::RemoteMenu;
-use crate::leave_container_menu::leave_container_menu;
-use crate::local_inventory::shows_inventory_menu;
+use crate::leave_container_menu;
+use crate::shows_inventory_menu;
 
 pub(crate) fn respawn(
     _: On<Received<ClientboundRespawn>>,

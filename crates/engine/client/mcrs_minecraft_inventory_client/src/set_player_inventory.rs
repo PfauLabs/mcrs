@@ -4,8 +4,8 @@ use mcrs_minecraft_engine_item::SlotRef;
 use mcrs_minecraft_network::event::Received;
 use mcrs_minecraft_protocol_game::clientbound::ClientboundSetPlayerInventory;
 
+use crate::StackNames;
 use crate::local_inventory::LocalInventory;
-use crate::local_inventory::StackNames;
 
 pub(crate) fn set_player_inventory(
     received: On<Received<ClientboundSetPlayerInventory>>,

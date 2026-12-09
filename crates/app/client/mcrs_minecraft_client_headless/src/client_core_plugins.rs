@@ -12,6 +12,7 @@ use mcrs_minecraft_client_world::hotbar_sync::HotbarSyncPlugin;
 use mcrs_minecraft_client_world::local_player;
 use mcrs_minecraft_client_world::local_player_plugin::LocalPlayerPlugin;
 use mcrs_minecraft_client_world::registries::ClientRegistriesPlugin;
+use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::client::ClientNetworkPlugin;
 use mcrs_minecraft_network::client::JoinRequest;
 
@@ -27,6 +28,7 @@ impl PluginGroup for ClientCorePlugins {
                 play: Some(GAME_CLIENTBOUND),
             })
             .add(ClientRegistriesPlugin::default())
+            .add(InventoryPredictPlugin)
             .add(ColumnCachePlugin::default())
             .add(GameModePlugin)
             .add(ClientEntityPlugin)

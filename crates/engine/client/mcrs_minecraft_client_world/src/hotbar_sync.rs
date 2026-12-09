@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 use mcrs_minecraft_engine_item::Selected;
-use mcrs_minecraft_inventory_client::InventoryClientSet;
+use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item::LAST_HOTBAR_SLOT;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::ClientConnection;

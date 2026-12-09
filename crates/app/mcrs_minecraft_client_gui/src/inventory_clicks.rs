@@ -10,7 +10,7 @@ use mcrs_minecraft_engine_inventory_click::MenuTargets;
 use mcrs_minecraft_engine_inventory_menu::{MenuTitle, Menus};
 use mcrs_minecraft_engine_item::Stacks;
 use mcrs_minecraft_game_mode::Abilities;
-use mcrs_minecraft_inventory_client::InventoryClientSet;
+use mcrs_minecraft_inventory_input::InventoryClientSet;
 use mcrs_minecraft_item_table::ItemTable;
 use mcrs_minecraft_network::client::ClientNetworkSystems;
 
@@ -252,7 +252,7 @@ mod tests {
     use mcrs_minecraft_game_mode::GameMode;
     use mcrs_minecraft_gui_scene::GuiPointer;
     use mcrs_minecraft_gui_screen::{EscapeRule, GuiScreenPlugin, ScreenEntry, ScreenReplace};
-    use mcrs_minecraft_inventory_client::MenuInput;
+    use mcrs_minecraft_inventory_input::MenuInput;
     use mcrs_minecraft_player_holders::PlayerHolders;
 
     use super::*;

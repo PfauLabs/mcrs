@@ -5,14 +5,14 @@ use bevy_ecs::system::Query;
 use bevy_ecs::system::ResMut;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_inventory_client::RemoteMenu;
+use mcrs_minecraft_inventory_client::clear_first_slot;
+use mcrs_minecraft_inventory_client::leave_container_menu;
+use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_player_holders::PlayerHolders;
 use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClose;
 
-use crate::RemoteMenu;
-use crate::clear_first_slot::clear_first_slot;
-use crate::leave_container_menu::leave_container_menu;
-use crate::local_inventory::shows_inventory_menu;
 use crate::outbox::Outbox;
 use crate::outgoing::Outgoing;
 

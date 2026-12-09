@@ -43,7 +43,7 @@ pub(crate) struct LocalInventory<'w, 's> {
 }
 
 #[derive(SystemParam)]
-pub(crate) struct StackNames<'w> {
+pub struct StackNames<'w> {
     table: Option<Res<'w, ItemTable>>,
     registries: Option<Res<'w, CurrentRegistries>>,
 }
@@ -56,7 +56,7 @@ pub fn shows_inventory_menu(menus: &Menus) -> bool {
 }
 
 impl StackNames<'_> {
-    pub(crate) fn names(&self) -> Option<RegistryNames<'_>> {
+    pub fn names(&self) -> Option<RegistryNames<'_>> {
         Some(RegistryNames::new(
             self.registries.as_deref()?,
             self.table.as_deref()?,

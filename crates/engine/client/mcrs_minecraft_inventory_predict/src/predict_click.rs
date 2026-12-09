@@ -26,6 +26,8 @@ use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_game_mode::PlayerGameMode;
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_click::ClickPlayer;
+use mcrs_minecraft_inventory_client::RemoteMenu;
+use mcrs_minecraft_inventory_client::StackNames;
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_inventory_player::PlayerMode;
 use mcrs_minecraft_inventory_transaction::Op;
@@ -43,10 +45,8 @@ use mcrs_minecraft_protocol::VarInt;
 use mcrs_minecraft_protocol_game::serverbound::ServerboundContainerClick;
 use mcrs_minecraft_resource::rl;
 
-use crate::RemoteMenu;
 use crate::click_purpose::ClickPurpose;
 use crate::click_source::ClickSource;
-use crate::local_inventory::StackNames;
 use crate::outbox::Outbox;
 use crate::outgoing::Outgoing;
 

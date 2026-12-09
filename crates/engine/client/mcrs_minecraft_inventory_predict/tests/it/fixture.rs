@@ -11,6 +11,7 @@ use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_inventory_client::InventoryClientPlugin;
 use mcrs_minecraft_inventory_client::RemoteMenu;
 use mcrs_minecraft_inventory_file::PlayerItems;
+use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_item_component::Count;
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
@@ -77,6 +78,7 @@ pub(crate) fn client_with_player() -> (App, Entity) {
             ItemPlugin::default(),
             PlayerHoldersPlugin,
             InventoryClientPlugin,
+            InventoryPredictPlugin,
         ));
     let world = app.world_mut();
     let player = world.spawn_empty().id();

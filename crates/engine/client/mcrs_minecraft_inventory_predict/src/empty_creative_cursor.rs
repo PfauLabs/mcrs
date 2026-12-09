@@ -5,10 +5,9 @@ use bevy_ecs::system::Query;
 use mcrs_minecraft_engine_inventory_menu::MenuOf;
 use mcrs_minecraft_engine_inventory_menu::Menus;
 use mcrs_minecraft_engine_item::Slots;
+use mcrs_minecraft_inventory_client::CreativeScreen;
+use mcrs_minecraft_inventory_client::shows_inventory_menu;
 use mcrs_minecraft_player_holders::PlayerHolders;
-
-use crate::CreativeScreen;
-use crate::local_inventory;
 
 pub(crate) fn empty_creative_cursor(
     closed: On<Remove<CreativeScreen>>,
@@ -23,7 +22,7 @@ pub(crate) fn empty_creative_cursor(
     let Ok((player_holders, menus)) = viewers.get(*viewer) else {
         return;
     };
-    if !local_inventory::shows_inventory_menu(menus) {
+    if !shows_inventory_menu(menus) {
         return;
     }
     let carried = (holders.get(player_holders.cursor).ok()).and_then(|slots| slots.get(0));

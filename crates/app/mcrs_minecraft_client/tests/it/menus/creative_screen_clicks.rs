@@ -18,7 +18,7 @@ use mcrs_minecraft_game_mode::{Abilities, GameMode};
 use mcrs_minecraft_game_registries::registry_names::RegistryNames;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::GuiScreenPlugin;
-use mcrs_minecraft_inventory_client::{CreativeArea, CreativeClick, MenuAction, MenuInput};
+use mcrs_minecraft_inventory_input::{CreativeArea, CreativeClick, MenuAction, MenuInput};
 use mcrs_minecraft_item_component::Kind;
 use mcrs_minecraft_item_stack::ItemStack;
 use mcrs_minecraft_item_stack::{NameLookup, NameTable, write_wire};

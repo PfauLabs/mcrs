@@ -9,6 +9,7 @@ use mcrs_minecraft_dimension_environment::dimension_type::DimensionTypeFile;
 use mcrs_minecraft_dimension_environment::environment::DimensionAttributes;
 use mcrs_minecraft_dimension_key::registry_keys::Dimension;
 use mcrs_minecraft_game_registries::registry_load::{sent_by, test_packs, test_registries};
+use mcrs_minecraft_inventory_predict::InventoryPredictPlugin;
 use mcrs_minecraft_network::ConnectionState;
 use mcrs_minecraft_network::client::RegistriesReceived;
 use mcrs_minecraft_network::join::Configuration;
@@ -45,10 +46,13 @@ pub fn boot(extra: impl FnOnce(&mut App)) -> App {
         watch_for_changes_override: Some(false),
         ..default()
     })
-    .add_plugins(ClientRegistriesPlugin {
-        local_corpus: Some(test_packs()),
-        ..default()
-    });
+    .add_plugins((
+        ClientRegistriesPlugin {
+            local_corpus: Some(test_packs()),
+            ..default()
+        },
+        InventoryPredictPlugin,
+    ));
     extra(&mut app);
     app.finish();
     app.cleanup();

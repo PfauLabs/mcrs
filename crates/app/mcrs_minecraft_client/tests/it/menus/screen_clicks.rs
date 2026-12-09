@@ -14,7 +14,7 @@ use mcrs_minecraft_container_click::{Click, ClickKind, Clicked};
 use mcrs_minecraft_game_mode::GameMode;
 use mcrs_minecraft_gui_scene::{GuiConfig, GuiPointerPlugin};
 use mcrs_minecraft_gui_screen::{GuiScreenPlugin, ScreenStack};
-use mcrs_minecraft_inventory_client::{HandInput, MenuAction, MenuInput};
+use mcrs_minecraft_inventory_input::{HandInput, MenuAction, MenuInput};
 use mcrs_minecraft_inventory_menu::MenuLayout;
 use mcrs_minecraft_menu_geometry::MenuGeometry;
 use mcrs_minecraft_menu_key::menu_keys::MenuType;

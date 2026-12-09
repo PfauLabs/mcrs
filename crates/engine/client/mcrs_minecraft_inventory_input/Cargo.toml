@@ -1,0 +1,17 @@
+[package]
+name = "mcrs_minecraft_inventory_input"
+description = "The inventory input of a client: the menu clicks, the creative clicks and the hand actions that a screen or a bot asks for"
+version.workspace = true
+edition.workspace = true
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy_ecs.workspace = true
+mcrs_minecraft_container_click.workspace = true
+mcrs_minecraft_item_stack.workspace = true
+mcrs_minecraft_player_holders.workspace = true

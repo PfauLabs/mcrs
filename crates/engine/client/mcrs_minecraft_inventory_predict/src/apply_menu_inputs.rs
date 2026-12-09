@@ -1,9 +1,9 @@
 use bevy_ecs::message::MessageReader;
 use bevy_ecs::system::Commands;
 use bevy_ecs::world::World;
+use mcrs_minecraft_inventory_input::MenuAction;
+use mcrs_minecraft_inventory_input::MenuInput;
 
-use crate::MenuAction;
-use crate::MenuInput;
 use crate::close_menu::close_menu;
 use crate::predict_click::predict_click;
 use crate::predict_creative::predict_creative;
@@ -24,6 +24,7 @@ pub(crate) fn apply_menu_inputs(mut inputs: MessageReader<MenuInput>, mut comman
                     world.run_system_cached_with(close_menu, viewer).ok();
                 });
             }
+            _ => {}
         }
     }
 }

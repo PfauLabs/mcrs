@@ -367,7 +367,9 @@ Use the crate that owns the item. Do not write a second copy.
 
 ### inventory
 
-- `mcrs_minecraft_inventory_client`: The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player, and the clicks of the local player predicted and sent
+- `mcrs_minecraft_inventory_client`: The client edge of the player inventory: the inventory packets of the server applied to the item holders of the local player
+- `mcrs_minecraft_inventory_input`: The inventory input of a client: the menu clicks, the creative clicks and the hand actions that a screen or a bot asks for
+- `mcrs_minecraft_inventory_predict`: The clicks and the hand actions of the local player, predicted on the item holders of the client and sent to the server
 - `mcrs_minecraft_inventory_server`: The packet edge of the player inventory: packet decode, clicks to requests, and the sync of the inventory menu
 
 ### Other

@@ -297,9 +297,11 @@ const ENTITY_RENDER_FORBIDDEN: [&str; 7] = [
     "mcrs_minecraft_engine_server",
 ];
 
-const CLIENT_USABLE_PACKAGES: [&str; 3] = [
+const CLIENT_USABLE_PACKAGES: [&str; 5] = [
     "mcrs_minecraft_engine_item",
     "mcrs_minecraft_inventory_client",
+    "mcrs_minecraft_inventory_input",
+    "mcrs_minecraft_inventory_predict",
     "mcrs_minecraft_player_holders",
 ];
 
@@ -309,11 +311,12 @@ const SERVER_ONLY_PACKAGES: [&str; 3] = [
     "mcrs_minecraft_server",
 ];
 
-const INVENTORY_EDGE_PREFIXES: [&str; 5] = [
+const INVENTORY_EDGE_PREFIXES: [&str; 6] = [
     "mcrs_minecraft_network",
     "mcrs_minecraft_protocol",
     "mcrs_minecraft_inventory_click",
     "mcrs_minecraft_inventory_client",
+    "mcrs_minecraft_inventory_predict",
     "mcrs_minecraft_inventory_server",
 ];
 

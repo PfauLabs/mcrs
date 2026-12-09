@@ -1,5 +1,5 @@
 use mcrs_minecraft_container_click::Clicked;
-use mcrs_minecraft_inventory_client::CreativeArea;
+use mcrs_minecraft_inventory_input::CreativeArea;
 
 pub(crate) struct CreativeTarget {
     pub(crate) clicked: Clicked,
