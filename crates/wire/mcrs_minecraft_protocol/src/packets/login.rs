@@ -49,6 +49,11 @@ pub mod clientbound {
         _pad: u8,
     }
 
+    #[derive(Copy, Clone, Debug, Encode, Decode)]
+    pub struct ClientboundApplyOptions {
+        pub options: OptionFlags,
+    }
+
     #[derive(Copy, Clone, Debug, Encode, Decode, Into)]
     pub struct LoginCompression {
         pub threshold: VarInt,
@@ -88,6 +93,9 @@ pub mod serverbound {
 
     #[derive(Copy, Clone, Debug, Encode, Decode)]
     pub struct ServerboundLoginAcknowledged;
+
+    #[derive(Copy, Clone, Debug, Encode, Decode)]
+    pub struct ServerboundOptionsApplied;
 
     #[derive(Clone, Debug, Encode, Decode)]
     pub struct ServerboundCookieResponse<'a>(CookieResponse<'a>);

@@ -71,7 +71,7 @@ macro_rules! for_each_packet_table {
                 "setup_compression" => LoginCompression,
                 "custom_query" => CustomQuery<'a>,
                 "cookie_request",
-                "apply_options",
+                "apply_options" => ClientboundApplyOptions,
             }
             login_serverbound: ServerboundLoginPacket<'a>, Login, Serverbound in ($crate::packets::login::serverbound) {
                 "hello" => ServerboundHello<'a>,
@@ -79,7 +79,7 @@ macro_rules! for_each_packet_table {
                 "custom_query_answer" => ServerboundCustomQueryAnswer<'a>,
                 "login_acknowledged" => ServerboundLoginAcknowledged,
                 "cookie_response" => ServerboundCookieResponse<'a>,
-                "options_applied",
+                "options_applied" => ServerboundOptionsApplied,
             }
             configuration_clientbound: ClientboundConfigurationPacket<'a>, Configuration, Clientbound in ($crate::packets::configuration::clientbound) {
                 "cookie_request",
