@@ -27,8 +27,9 @@ pub fn bake_loot_tables(
         problem: LootProblem::Condition(issue.problem),
     }));
     let names = RegistryNames::new(registries, items);
-    let tables =
-        baker::bake(definitions, registries, &names, &entries, &mut issues)?.into_boxed_slice();
+    let baked = baker::bake(definitions, registries, &names, &entries, &mut issues)?;
+    let tables = baked.tables.into_boxed_slice();
+    let reads = baked.reads.into_boxed_slice();
     let named = files.len();
     let by_block = (0..definitions.loot_table_count())
         .map(|number| {
@@ -48,7 +49,7 @@ pub fn bake_loot_tables(
         })
         .collect();
     Ok((
-        LootTables::new(tables, named, entries, by_block, rules),
+        LootTables::new(tables, named, reads, entries, by_block, rules),
         issues,
     ))
 }

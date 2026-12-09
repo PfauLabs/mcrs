@@ -48,7 +48,7 @@ pub(crate) fn check(
     tables: &mut [Table],
     names: &[ResourceLocationBuf],
     issues: &mut Vec<LootIssue>,
-) {
+) -> Vec<ContextParams> {
     let mut marks = vec![Mark::New; links.len()];
     let mut reads = vec![ContextParams::EMPTY; links.len()];
     let mut depths = vec![0; links.len()];
@@ -133,6 +133,7 @@ pub(crate) fn check(
     for edge in deep {
         cut(tables, edge.node, edge.slot);
     }
+    reads
 }
 
 fn check_chains(

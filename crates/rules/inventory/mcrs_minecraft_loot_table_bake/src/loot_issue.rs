@@ -2,7 +2,7 @@ use core::fmt;
 
 use mcrs_minecraft_item_stack::SavedError;
 use mcrs_minecraft_loot_condition::ParamNotAllowed;
-use mcrs_minecraft_loot_condition_bake::ConditionProblem;
+use mcrs_minecraft_loot_condition_bake::{ConditionProblem, LootRegistriesMissing};
 use mcrs_minecraft_resource::ResourceLocationBuf;
 
 use crate::issue_owner::IssueOwner;
@@ -36,6 +36,32 @@ pub enum LootProblem {
     BadComponentValue(SavedError),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum LootRejection {
+    RegistriesMissing(LootRegistriesMissing),
+    Unresolved {
+        path: String,
+        problem: LootProblem,
+    },
+    NotAllowed {
+        path: String,
+        problem: ParamNotAllowed,
+    },
+}
+
+impl fmt::Display for LootRejection {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            LootRejection::RegistriesMissing(missing) => write!(f, "{missing}"),
+            LootRejection::NotAllowed { path, problem } => write!(f, "{path}: {problem}"),
+            LootRejection::Unresolved { path, problem } => write!(f, "{path}: {problem}"),
+        }
+    }
+}
+
+impl core::error::Error for LootRejection {}
+
 impl fmt::Display for LootIssue {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = &self.name;
@@ -49,7 +75,13 @@ impl fmt::Display for LootIssue {
         } else {
             write!(f, "{name} at {}: ", self.path)?;
         }
-        match &self.problem {
+        write!(f, "{}", self.problem)
+    }
+}
+
+impl fmt::Display for LootProblem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
             LootProblem::MissingTable => f.write_str("the loot table is not loaded"),
             LootProblem::UnknownItem(name) => write!(f, "no item {name}"),
             LootProblem::UnknownEnchantment(name) => write!(f, "no enchantment {name}"),

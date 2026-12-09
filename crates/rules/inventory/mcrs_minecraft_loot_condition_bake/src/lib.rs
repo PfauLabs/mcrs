@@ -14,7 +14,7 @@ pub use condition_baker::{BakeReport, ConditionBaker, Reported, equipment_slots}
 pub use condition_file::{
     ConditionFile, FloatProviderFile, IntProviderFile, KeyedEntry, KeyedFile, SetFile, TagName,
 };
-pub use condition_problem::ConditionProblem;
+pub use condition_problem::{ConditionProblem, ConditionRejection};
 pub use loot_registries_missing::LootRegistriesMissing;
 pub use member_kind::MemberKind;
 pub use named_bake::{NamedIssue, bake_named_entries};

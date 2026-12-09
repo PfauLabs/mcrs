@@ -15,7 +15,9 @@ use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{
     Condition, ConditionEvaluation, ContextParam, LootContext, LootInputs, ParamNotAllowed, Tool,
 };
-use mcrs_minecraft_loot_condition_bake::{ConditionBaker, ConditionFile};
+use mcrs_minecraft_loot_condition_bake::{
+    ConditionBaker, ConditionFile, ConditionProblem, ConditionRejection,
+};
 use mcrs_minecraft_nbt::nbt_tag::NbtCompound;
 use mcrs_minecraft_nbt::nbt_tag::NbtTag;
 use mcrs_minecraft_predicate::{DamageSource, PredicateScratch};
@@ -114,6 +116,49 @@ fn loot_ctx_013_a_condition_reads_only_allowed_parameters() {
         let reads = condition(json).reads();
         let expected = refused.map_or(Ok(()), |param| Err(ParamNotAllowed { param, key_set }));
         assert_eq!(reads.check(key_set), expected, "{json}");
+    }
+}
+
+#[test]
+fn a_condition_is_validated_against_the_key_set_of_the_node() {
+    let cases = [
+        (
+            r#"{"type": "minecraft:entity_properties", "entity": "this"}"#,
+            Ok(()),
+        ),
+        (
+            r#"{"type": "minecraft:entity_properties", "entity": "attacker"}"#,
+            Err(ConditionRejection::NotAllowed(ParamNotAllowed {
+                param: ContextParam::AttackingEntity,
+                key_set: ContextKeySet::CommandPredicate,
+            })),
+        ),
+        (
+            r#"{"type": "minecraft:killed_by_player"}"#,
+            Err(ConditionRejection::NotAllowed(ParamNotAllowed {
+                param: ContextParam::LastDamagePlayer,
+                key_set: ContextKeySet::CommandPredicate,
+            })),
+        ),
+        (
+            r#"{"type": "minecraft:inverted", "term": "t:nope"}"#,
+            Err(ConditionRejection::Unresolved(
+                ConditionProblem::UnknownPredicate("t:nope".to_owned()),
+            )),
+        ),
+    ];
+    let items = test_item_table();
+    let names = RegistryNames::new(loot_registries(), &items);
+    for (json, expected) in cases {
+        let mut baker =
+            ConditionBaker::new(&test_corpus().0.0, loot_registries(), &names, &VANILLA)
+                .expect("the loot registries are declared");
+        let file: ConditionFile = serde_json::from_str(json).expect(json);
+        assert_eq!(
+            baker.validate(&file, ContextKeySet::CommandPredicate),
+            expected,
+            "{json}"
+        );
     }
 }
 

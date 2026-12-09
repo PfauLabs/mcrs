@@ -1,11 +1,13 @@
 use std::sync::LazyLock;
 
+use mcrs_minecraft_item_registries::registry_names::RegistryNames;
 use mcrs_minecraft_location_predicate::BlockHost;
 use mcrs_minecraft_loot::context_key_set_keys::ContextKeySet;
 use mcrs_minecraft_loot_condition::{ContextParam, LootContext, ParamNotAllowed};
 use mcrs_minecraft_loot_table::{LootScratch, LootTables, RollError};
 use mcrs_minecraft_loot_table_bake::{
-    LootIssue, LootProblem, LootTableFile, add_loot_tables, bake_loot_tables,
+    LootIssue, LootProblem, LootRejection, LootTableFile, ModifierFile, add_loot_tables,
+    bake_loot_tables, check_item_modifier, check_loot_table,
 };
 use mcrs_minecraft_random::Random;
 use mcrs_minecraft_random::xoroshiro::XoroshiroRandom;
@@ -650,4 +652,94 @@ fn undeclared_loot_registries_fail_the_bake() {
         .map(|_| ())
         .expect_err("the loot registries are not declared");
     assert_eq!(error.registry.to_string(), "minecraft:loot_table");
+}
+
+fn not_allowed(path: &str, param: ContextParam, key_set: ContextKeySet) -> LootRejection {
+    LootRejection::NotAllowed {
+        path: path.to_owned(),
+        problem: ParamNotAllowed { param, key_set },
+    }
+}
+
+#[test]
+fn a_table_is_checked_against_the_key_set_of_the_node() {
+    let own = r#"{"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item",
+        "name": "minecraft:stick", "condition": {"type": "minecraft:match_tool"}}]}]}"#;
+    let nested = r#"{"pools": [{"rolls": 1, "entries": [{"type": "minecraft:loot_table",
+        "value": "f:reads_tool"}]}]}"#;
+    let unknown_item = r#"{"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item",
+        "name": "t:nope"}]}]}"#;
+    let cases = [
+        (own, ContextKeySet::Block, Ok(())),
+        (
+            own,
+            ContextKeySet::Empty,
+            Err(not_allowed(
+                "pools[0].entries[0].condition",
+                ContextParam::Tool,
+                ContextKeySet::Empty,
+            )),
+        ),
+        (nested, ContextKeySet::Block, Ok(())),
+        (
+            nested,
+            ContextKeySet::Empty,
+            Err(not_allowed(
+                "pools[0].entries[0].value",
+                ContextParam::Tool,
+                ContextKeySet::Empty,
+            )),
+        ),
+        (
+            unknown_item,
+            ContextKeySet::Block,
+            Err(LootRejection::Unresolved {
+                path: "pools[0].entries[0]".to_owned(),
+                problem: LootProblem::UnknownItem("t:nope".to_owned()),
+            }),
+        ),
+    ];
+    let (registries, loot, _) = &*ADDED;
+    let items = test_item_table();
+    let item_names = RegistryNames::new(registries, &items);
+    for (json, key_set, expected) in cases {
+        let file: LootTableFile = serde_json::from_str(json).expect(json);
+        let checked = check_loot_table(loot, blocks(), registries, &item_names, &file, key_set);
+        assert_eq!(checked, expected, "{json} against {key_set:?}");
+    }
+}
+
+#[test]
+fn a_modifier_is_checked_against_the_key_set_of_the_node() {
+    let reads = r#"{"type": "minecraft:set_count", "count": 1,
+        "condition": {"type": "minecraft:match_tool"}}"#;
+    let unknown = r#""t:nope""#;
+    let cases = [
+        (reads, ContextKeySet::Block, Ok(())),
+        (
+            reads,
+            ContextKeySet::Empty,
+            Err(not_allowed(
+                ".condition",
+                ContextParam::Tool,
+                ContextKeySet::Empty,
+            )),
+        ),
+        (
+            unknown,
+            ContextKeySet::Block,
+            Err(LootRejection::Unresolved {
+                path: String::new(),
+                problem: LootProblem::UnknownModifier("t:nope".to_owned()),
+            }),
+        ),
+    ];
+    let (registries, loot, _) = &*ADDED;
+    let items = test_item_table();
+    let item_names = RegistryNames::new(registries, &items);
+    for (json, key_set, expected) in cases {
+        let file: ModifierFile = serde_json::from_str(json).expect(json);
+        let checked = check_item_modifier(loot, blocks(), registries, &item_names, &file, key_set);
+        assert_eq!(checked, expected, "{json} against {key_set:?}");
+    }
 }

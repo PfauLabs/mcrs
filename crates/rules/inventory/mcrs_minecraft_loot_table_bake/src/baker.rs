@@ -33,7 +33,7 @@ use mcrs_minecraft_resource_id::Id;
 
 use crate::element_file::ElementFile;
 use crate::issue_owner::IssueOwner;
-use crate::loot_issue::{LootIssue, LootProblem};
+use crate::loot_issue::{LootIssue, LootProblem, LootRejection};
 use crate::loot_table_file::{
     EntryFile, EntryKind as EntryKindFile, LootTableFile, ModifierFile, ModifierKind,
     ModifierObject, PoolFile,
@@ -49,7 +49,7 @@ pub(crate) fn bake(
     names: &RegistryNames<'_>,
     entries: &NamedEntries,
     issues: &mut Vec<LootIssue>,
-) -> Result<Vec<Table>, LootRegistriesMissing> {
+) -> Result<BakedTables, LootRegistriesMissing> {
     let files = LootRegistriesMissing::require::<LootTableFile>(registries)?;
     let modifier_files = LootRegistriesMissing::require::<ModifierFile>(registries)?;
     let load = Load {
@@ -95,8 +95,112 @@ pub(crate) fn bake(
     } = graph;
     tables.append(&mut inline.tables);
     links.append(&mut inline.links);
-    table_links::check(&links, &mut tables, &names, issues);
-    Ok(tables)
+    let mut reads = table_links::check(&links, &mut tables, &names, issues);
+    reads.truncate(nodes);
+    Ok(BakedTables { tables, reads })
+}
+
+pub(crate) struct BakedTables {
+    pub(crate) tables: Vec<Table>,
+    pub(crate) reads: Vec<ContextParams>,
+}
+
+pub(crate) struct Probe<'a> {
+    pub(crate) definitions: &'a BlockDefinitions,
+    pub(crate) registries: &'a Registries,
+    pub(crate) names: &'a RegistryNames<'a>,
+    pub(crate) entries: &'a NamedEntries,
+    pub(crate) closed: &'a [ContextParams],
+}
+
+impl Probe<'_> {
+    pub(crate) fn table(
+        &self,
+        file: &LootTableFile,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        self.run(key_set, |baker| baker.table(file, ""))
+    }
+
+    pub(crate) fn modifier(
+        &self,
+        file: &ModifierFile,
+        key_set: ContextKeySet,
+    ) -> Result<(), LootRejection> {
+        self.run(key_set, |baker| {
+            let modifiers = baker.modifiers(Some(file), "");
+            mem::take(&mut baker.parts).baked(Box::new([]), modifiers)
+        })
+    }
+
+    fn run(
+        &self,
+        key_set: ContextKeySet,
+        bake: impl FnOnce(&mut Baker<'_, '_>) -> Baked,
+    ) -> Result<(), LootRejection> {
+        let files = LootRegistriesMissing::require::<LootTableFile>(self.registries)
+            .map_err(LootRejection::RegistriesMissing)?;
+        let modifier_files = LootRegistriesMissing::require::<ModifierFile>(self.registries)
+            .map_err(LootRejection::RegistriesMissing)?;
+        let load = Load {
+            definitions: self.definitions,
+            registries: self.registries,
+            names: self.names,
+            entries: self.entries,
+            files,
+            modifier_files,
+            first_modifier: files.len(),
+        };
+        let mut inline = Inline {
+            first: load.first_modifier.saturating_add(modifier_files.len()),
+            tables: Vec::new(),
+            links: Vec::new(),
+        };
+        let mut baker = load
+            .baker(key_set, usize::MAX, IssueOwner::Table, &mut inline)
+            .map_err(LootRejection::RegistriesMissing)?;
+        let baked = bake(&mut baker);
+        let problems = mem::take(&mut baker.problems);
+        reject(problems)?;
+        let own = [(&baked.table, &baked.edges)];
+        let nested = inline
+            .tables
+            .iter()
+            .zip(inline.links.iter().map(|link| &link.edges));
+        for (table, edges) in own.into_iter().chain(nested) {
+            for edge in edges {
+                let target = table
+                    .nested
+                    .get(edge.slot)
+                    .copied()
+                    .flatten()
+                    .and_then(|target| usize::try_from(target).ok());
+                let Some(reads) = target.and_then(|target| self.closed.get(target)) else {
+                    continue;
+                };
+                if let Err(problem) = reads.check(key_set) {
+                    return Err(LootRejection::NotAllowed {
+                        path: edge.path.clone(),
+                        problem,
+                    });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn reject(problems: Vec<(String, LootProblem)>) -> Result<(), LootRejection> {
+    let mut refused = None;
+    for (path, problem) in problems {
+        match problem {
+            LootProblem::ParamNotAllowed(problem) => {
+                refused.get_or_insert(LootRejection::NotAllowed { path, problem });
+            }
+            problem => return Err(LootRejection::Unresolved { path, problem }),
+        }
+    }
+    refused.map_or(Ok(()), Err)
 }
 
 struct Load<'a> {

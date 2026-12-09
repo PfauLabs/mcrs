@@ -19,6 +19,7 @@ use crate::table::{Evaluation, Table};
 pub struct LootTables {
     tables: Box<[Table]>,
     named: usize,
+    reads: Box<[ContextParams]>,
     entries: NamedEntries,
     by_block: Box<[Option<Id<LootTable>>]>,
     rules: ItemRules,
@@ -29,6 +30,7 @@ impl LootTables {
     pub fn new(
         tables: Box<[Table]>,
         named: usize,
+        reads: Box<[ContextParams]>,
         entries: NamedEntries,
         by_block: Box<[Option<Id<LootTable>>]>,
         rules: ItemRules,
@@ -36,10 +38,21 @@ impl LootTables {
         Self {
             tables,
             named,
+            reads,
             entries,
             by_block,
             rules,
         }
+    }
+
+    #[must_use]
+    pub fn entries(&self) -> &NamedEntries {
+        &self.entries
+    }
+
+    #[must_use]
+    pub fn reads(&self) -> &[ContextParams] {
+        &self.reads
     }
 
     #[must_use]
