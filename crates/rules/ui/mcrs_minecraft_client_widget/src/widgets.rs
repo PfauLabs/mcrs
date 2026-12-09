@@ -574,11 +574,7 @@ impl Widgets {
             .filter_map(|widget| {
                 let start = widget.tooltip_start_ms?;
                 let tooltip = widget.tooltip?;
-                Some(
-                    start
-                        .saturating_add(u64::from(tooltip.delay_ms))
-                        .saturating_add(1),
-                )
+                Some(start.saturating_add(u64::from(tooltip.delay_ms)))
             })
             .filter(|&at| at > now_ms)
             .min()
@@ -622,7 +618,7 @@ impl Widgets {
                 continue;
             };
             let start = *widget.tooltip_start_ms.get_or_insert(now_ms);
-            if now_ms.saturating_sub(start) <= u64::from(tooltip.delay_ms) {
+            if now_ms.saturating_sub(start) < u64::from(tooltip.delay_ms) {
                 continue;
             }
             if is_focused || request.is_none() {
