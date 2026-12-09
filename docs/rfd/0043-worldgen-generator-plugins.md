@@ -21,7 +21,7 @@ RFD 38, stage A, leaves four sets above 15 entries.
 | `worldgen_feature_place/src/` | 39, and 8 files of `tree/` |
 | `worldgen_structure/src/hardcoded/` | 16 |
 | `worldgen_structure_place/src/` | 16 |
-| `worldgen_generator/src/` | 32 |
+| `worldgen_generator/src/` | 40 (the first text gave 32) |
 
 RFD 38 names the cause. One plugin crate, `vanilla_worldgen`, takes the whole chain, and one
 enum, `ColumnGenerator`, holds each generator. Thus no crate below the top has a user that
@@ -128,7 +128,7 @@ Each real user of a placer set takes the full dispatch.
 | `feature_compile.rs`, `generator.rs` | each placer |
 | `beta_ores.rs` | `ore_beta` |
 | the structure program, after step A3 | none: it names `worldgen_template_place` |
-| `structures/index.rs`, after step A5 | none: the three items move to `biome` |
+| `structures/index.rs`, after job 1 of step A5 | none: the three items are in `biome` |
 
 `plan.rs` of `worldgen_structure` names each of the 15 families. `structures/place.rs` and
 `compile_structures` name each module of `worldgen_structure_place`. The data pack decides which
@@ -225,7 +225,7 @@ design adds no open codec for it: a settings shape that the engine cannot name n
 object, which `AGENTS.md` forbids. The point is in "Open questions".
 
 **The cell world.** The plugin that needs a resource in the cell world adds a cell builder, as
-today. After step A5 the seed map is that resource. The flat plugin adds none.
+today. After step 5 the seed map is that resource. The flat plugin adds none.
 
 ### The noise pipeline gets two seams
 
@@ -242,7 +242,7 @@ traits, as the section "Ownership, locks, dispatch and allocation" of `AGENTS.md
 - The field of the compiled structures leaves `FeatureProgram`. `CompiledStructure` and
   `compile_structures` move up to the structure program. Thus the edge is one way.
 - The starts of the structures and the terrain adaptation are in `worldgen_seed_map` after step
-  A5. The terrain kernel reads them there, as today.
+  5. The terrain kernel reads them there, as today.
 
 **How the values pass.** The trait `Decoration` has a constructor that takes the plan inputs:
 the registries, the blocks, the seed, the biome source of the dimension and the named
@@ -295,7 +295,7 @@ no crate for one buffer is necessary.
 | Crate | Entries | Files |
 |---|---|---|
 | `vanilla_worldgen_flat` (new) | 4 | `flat_plugin`, `flat_plans` (the plan system and the host builder), `flat_columns` (the system), `lib` |
-| `vanilla_worldgen_noise` (new) | 9 | `generation_stage`, `generation_dispatch`, `generation_input`, `generated_ticks`, `world_generation` (the links only), `plan_dimensions` (the system), `dimension_world`, `noise_plugin`, `lib` |
+| `vanilla_worldgen_noise` (new) | 10 | `generation_stage`, `generation_dispatch`, `generation_input`, `generated_ticks`, `world_generation` (the links only), `plan_dimensions` (the system), `dimension_world`, `locate`, `noise_plugin`, `lib` |
 | `vanilla_worldgen_features` (new) | 6 | `template_asset`, `template_handle`, `worldgen_registries_plugin`, `write_templates` (the system), `feature_plugin`, `lib` |
 | `vanilla_worldgen_structures` (new) | 3 | `saved_monuments`, `structure_plugin`, `lib` |
 | `vanilla_worldgen` | 0 | The crate is deleted in the step that moves its last file. `WorldGenPlugin` is deleted with it. |
@@ -323,7 +323,9 @@ the crate that holds the items they build, and the crate gets the name
 | `worldgen_staging` below `worldgen_decoration` | determination 13 | `vanilla_worldgen_noise` takes the staging and the terrain without the feature program | its stand-alone tree holds no `worldgen_decoration` and no `worldgen_feature_place` |
 | `worldgen_terrain` against `worldgen_decoration`; no edge after `block_state` and the scratch split | determination 14 | the same crate | the same tree |
 | `worldgen_decoration` below `worldgen_structure_program` | determination 13 | `vanilla_worldgen_features` takes the feature program without the structure program | its stand-alone tree holds no `worldgen_structure_place` and no `worldgen_structure_program` |
-| `worldgen_seed_map` below the terrain | determination 13 | `vanilla_command` with the feature `locate`, as in step A5 | the tree of step A5 |
+| `worldgen_seed_map` below the terrain | determination 13 | `worldgen_structure_program` and `vanilla_worldgen_structures`, after step 7. `structures/place.rs` names the index and no terrain file (measured). The structure arm of the plan is an estimate. | the stand-alone tree of `vanilla_worldgen_structures` holds `worldgen_seed_map` and no `worldgen_terrain` |
+| `worldgen_seed_map` below the structure program | determination 13 | `vanilla_worldgen_noise` takes the terrain and the seed map without the feature program | its stand-alone tree holds `worldgen_seed_map` and no `worldgen_feature_place` |
+| `worldgen_seed_map` and `worldgen_staging`; no edge | determination 14 | `worldgen_decoration` and `vanilla_worldgen_features` take the staging without the seed map | the stand-alone tree of `vanilla_worldgen_features` holds no `worldgen_seed_map` |
 | `column_blocks` in `chunk` | step 3 of RFD 26, condition 5 | no new crate | `ls` of `chunk/src` |
 
 The author measured the lower crates of the flat part: the stand-alone trees of `chunk` and
@@ -397,7 +399,8 @@ add a plugin crate for a group. The decision is in "Open questions".
 
 Each step is one pull request and one job for one implementer. Each step changes the root
 `Cargo.toml` and `docs/crates.md`, so two steps do not run at the same time. A step leaves no
-re-export of a moved item. Steps 3 to 7 start after step A5 of RFD 38.
+re-export of a moved item. Steps 3 to 7 start after jobs 1 and 2 of step A5 of RFD 38, which
+are merged. Step 5 holds the cut of job 3.
 
 1. **The specification.** One job for a specification author. Write `docs/spec/` pages for the
    selection of a generator by the dimension file and for the flat generator: the settings, the
@@ -417,29 +420,43 @@ re-export of a moved item. Steps 3 to 7 start after step A5 of RFD 38.
 4. **The flat generator.** Crates: `worldgen_flat` (new), `vanilla_worldgen_flat` (new),
    `chunk` (`column_blocks.rs`), `worldgen_generator`, `vanilla_worldgen`,
    `mcrs_minecraft_server`, `client`. The variant `ColumnGenerator::Flat`, `GeneratorSetup::Flat`
-   and the flat arm of `DimensionPlan` are deleted. Entries: generator 32 to 29; new crates 4
+   and the flat arm of `DimensionPlan` are deleted. Entries: generator 40 to 37; new crates 4
    and 4; `chunk` 11 to 12. Add the row to `crates/profiles.json` and change the row of RFD 26.
    Check: `cargo run -p xtask -- profiles`; a flat world in the server. Run the skill
    `run-client`, because the manifest of `client` changes. Conflict: step 5, by `stages.rs`.
 5. **The staging and the terrain.** Crates: `worldgen_staging` (new), `worldgen_terrain` (new),
    `worldgen_generator`, `vanilla_worldgen_noise` (new), `vanilla_worldgen`. The scheduler gets
    the type parameter of the trait `Decoration`. Until step 6, `vanilla_worldgen` holds the
-   host of the trait. Entries: generator 29 to about 14; new crates 8, 15 and 9. Witness pair:
-   the tree of `vanilla_worldgen_noise` holds no `worldgen_feature_place`. The line of
-   `worldgen_generator/src/` leaves the baseline. Change the `sources` lines of
+   host of the trait. This step also makes `worldgen_seed_map`, as the tables of step A5 of
+   RFD 38 say: `structures/index.rs`, `structures/nearest_biome.rs`, `height_probe.rs`,
+   `probe_lattice.rs`, the items of its first table, and the new `seed_map.rs`. `locate.rs`
+   moves to `vanilla_worldgen_noise`, reads `Option<Res<SeedMap>>`, and names no item of the
+   generator. `LocateCommandPlugin` moves with it. Entries: generator 37 to 22 by the file list: 8 terrain files, 5 staging files and the two
+   probe files leave. New crates: `worldgen_staging` 8, `worldgen_terrain` 15,
+   `vanilla_worldgen_noise` 10, `worldgen_seed_map` 9. Witness pair: the tree of
+   `vanilla_worldgen_noise` holds `worldgen_seed_map` and no `worldgen_feature_place`.
+   The seed map has two more pairs. The pair with the staging gets its witness in step 6. The
+   pair with the terrain gets its witness in step 7: until then `stages.rs`,
+   `dimension_plan.rs` and `generate_area.rs` of the remainder name terrain files. Thus steps
+   5, 6 and 7 go to one integration branch as three pull requests. The branch merges into
+   `main` after step 7. The line of `worldgen_generator/src/` leaves the baseline in the step
+   whose count gives 15 or less. Change the `sources` lines of
    `concepts/layers.mdx` and `crates/use-as-library.mdx`. Conflict: steps 4 and 6.
 6. **The feature program.** Crates: `worldgen_decoration` (new), `vanilla_worldgen_features`
    (new), `worldgen_generator`, `vanilla_worldgen`, `mcrs_minecraft_server`, `client`. The field
    of the compiled structures leaves `FeatureProgram`, and the trait `StructureStage` enters.
    Entries: new crates 12 and 6. Witness pair: the tree of `vanilla_worldgen_features` holds no
-   `worldgen_structure_place`. Change `server/data-packs.mdx`. Run `run-client`. Conflict:
-   step 7.
+   `worldgen_structure_place`; the tree of `vanilla_worldgen_features` holds no
+   `worldgen_seed_map`. Change `server/data-packs.mdx`. Run `run-client`. Conflict: step 7.
 7. **The structure program, and the end of the two old crates.** Crates:
    `worldgen_structure_program` (new), `vanilla_worldgen_structures` (new),
    `mcrs_minecraft_server`, `client`, the example `worldgen_preview`, the benches of the
    generator. Delete `worldgen_generator`, `vanilla_worldgen` and `WorldGenPlugin`. Entries: new
    crates 5 and 3. Change `docs/crates.md`, `docs/structures.md`, `docs/scattering.md`,
    `docs/clean-room.md` and `crates/overview.mdx` in two languages. Run `run-client`.
+   Witness pair of the seed map: the tree of `vanilla_worldgen_structures` holds
+   `worldgen_seed_map` and no `worldgen_terrain`. Stop rule: a file of the structure program
+   that names a terrain item stops the step.
 8. **The placers and the families.** No job until the determination of question 2.
 
 The order is 1, 2, 3, 4, 5, 6, 7. Steps 1 and 2 have no shared file with each other, and step 2
@@ -493,6 +510,10 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up. A
 6. **`engine_generation` in `crates/engine/host`.** RFD 36 makes that directory. Its count after
    RFD 36 is not measured here.
 
+7. **Do steps 5 to 7 merge into `main` together?** Before step 7, the pair of
+   `worldgen_seed_map` and `worldgen_terrain` has no witness. Open question 8 of RFD 38 gives
+   the other choice.
+
 ## What would reopen this
 
 - An item of `lib.rs` or `stages.rs` that the terrain and the feature program both write. Then
@@ -535,3 +556,10 @@ Thus step 4 gives 38 to 35. In step 5 the first five files are terrain files, an
 crate map needs a place for the column biomes and a witness for it before step 5. The author
 of the note did not measure one. `template_names` and the freeze need a place in steps 6 and 7.
 
+2026-12-10, note from job 3 of step A5 of RFD 38: step 6 of RFD 41 moved `locate.rs` into
+`vanilla_worldgen`, so the cut of `worldgen_seed_map` has no witness in stage A. It is a part
+of step 5 now, and the table of the witnesses has three rows for it. `locate.rs` had no place
+in the crate map; it goes to `vanilla_worldgen_noise`, which inserts the resource `SeedMap`.
+The generator enters step 4 with 40 entries, and step 5 leaves 22 by the file list. The seed
+map gets its last witness in step 7, so steps 5 to 7 merge into `main` together. Question 7 is
+new.

@@ -76,6 +76,9 @@ The author read the `use` lines of each user outside test code.
 | `worldgen_builtin` | `blueprint`, `registry_keys`, `Structure`, `StructureSet` | `jigsaw`, `plan`, `site`, `piece`, `piece_nbt`, `hardcoded` |
 | `vanilla_command`, `locate.rs` | `stages::FillContext` (only the field `structures`), `structures::nearest_biome`, `frozen::StructureId` | each other module of the generator |
 
+After step 6 of RFD 41, `locate.rs` is a file of `vanilla_worldgen`, and the feature `locate`
+does not exist. The two tables above give the facts of commit `a8f72dfd5`.
+
 No production crate takes one group of feature placers without the others. The file
 `feature_compile.rs` of the generator names each placer. No production crate takes the layout of
 one structure family without the others: `plan.rs` names each of the 15 families. No production
@@ -336,14 +339,20 @@ data files go to `tests/fixtures`. The longest file is `lib.rs` with about 1600 
 lint gives no `long-file` finding at 1630 lines.
 
 *The count.* `src/` goes from 41 to 40. This step has no cut, and no cut with a witness exists
-inside the tests. `src/` goes down through step A5 (38), step 4 of RFD 43 (35) and step 5 of
+inside the tests. `src/` goes down through step 4 of RFD 43 (37) and step 5 of
 RFD 43. Step 5 gives about 15 only when the five files of the column biomes leave with the
 terrain. RFD 43 holds that point. The unit cases move with their files in those steps.
 
-**A5. `mcrs_minecraft_worldgen_seed_map`, a new rules crate.** It holds what a seed decides
+**A5. `mcrs_minecraft_worldgen_seed_map`, a new rules crate.** Stage A runs jobs 1 and 2 of
+this step. The cut itself runs in step 5 of RFD 43: the section "Why job 3 of A5 waits" gives
+the cause. The tables below stay the specification of the crate. It holds what a seed decides
 before a block exists: the biome at a position, the base height, and the structure starts. The
 first text of this step did not fit the rules. The section "Why the first plan of A5 did not
 fit" gives the cause. This text replaces it.
+
+*The readers.* The tables below name `locate.rs` as a reader below the generator. That was
+true at commit `6e8f8d08c`. After step 6 of RFD 41 the file is in `vanilla_worldgen`, and after
+step 5 of RFD 43 it is in `vanilla_worldgen_noise`.
 
 *The rule of the sort.* An item goes to the lowest crate that holds a reader of it. The unit is
 the item, not the file: a file with readers in two crates is split. An item that only the
@@ -512,21 +521,15 @@ their registries come from the fixtures crate. The generator has 44 `#[test]` at
 `src/` and 116 in `tests/` today. After the step it has 39 and 117, and the new crate has 4.
 The sum and the count of asserts do not change.
 
-*The witness.* `vanilla_command` with the feature `locate` builds with this crate and without
-`worldgen_generator`, `worldgen_feature_place`, `worldgen_structure_place`,
-`worldgen_template_place` and `worldgen_carver`. The check is the stand-alone tree of
-`vanilla_command` with `--features locate`. It has 432 crates today, and 415 without the
-feature. The crate does not exist yet, so the author made the tree after the step from the
-stand-alone trees of 10 dependencies of the new crate. Those trees hold each other dependency
-of it. The result is 428 crates: the five leave, and the new crate enters. None of the 10 trees
-holds one of the five crates. The 10 are `biome`, `biome_file`, `block_predicate`, `heightmap`,
-`value_provider`, `worldgen`, `worldgen_aquifer`, `worldgen_density_router`, `worldgen_feature`
-and `worldgen_structure`.
+*The witness.* The first witness was `vanilla_command` with the feature `locate`. Step 6 of
+RFD 41 moved `locate.rs` into `vanilla_worldgen` and removed the feature. `vanilla_worldgen`
+holds the generator, so that witness does not exist. The section "Why job 3 of A5 waits" gives
+the measurement and the new witnesses. They are crates of step 5 of RFD 43.
 
-*Counts.* `worldgen_generator` 40 to 38: `height_probe.rs` and `probe_lattice.rs` leave.
-`multi_noise_biomes.rs` becomes `preset_biome_tables.rs`, and `end_biome_grid.rs` and
-`structures/` stay. New crate 9. `biome` 8 to 9. `crates/rules/worldgen` 6 to 7.
-`vanilla_worldgen` stays at 14. The first text gave 32 and 13.
+*Counts.* Jobs 1 and 2 are merged: `biome` 8 to 9, and `worldgen_generator` stays at 40. The
+cut of job 3 takes `height_probe.rs` and `probe_lattice.rs` out of `src/`, and the new crate has
+9 entries. That count belongs to step 5 of RFD 43 now. `vanilla_worldgen` has 15 entries after
+step 6 of RFD 41.
 
 **The result of stage A.**
 
@@ -536,7 +539,7 @@ and `worldgen_structure`.
 | `worldgen_structure/src/hardcoded/` | 16 | 16 | stays |
 | `worldgen_feature_place/src/` | 41 | 39 | stays |
 | `worldgen_structure_place/src/` | 16 | 16 | stays |
-| `worldgen_generator/src/` | 41 | 38 | stays |
+| `worldgen_generator/src/` | 41 | 40 | stays |
 
 Stage A removes one of the five lines. The items of each `lib.rs` are not counted here. They
 become files in stage B, when a change touches them.
@@ -588,6 +591,50 @@ The implementer of the first text stopped. The causes are six.
 
 The count of the first text was wrong for cause 1: the step takes 2 entries of `src/`, not 8.
 
+### Why job 3 of A5 waits
+
+The author measured at commit `247826f2e`. Jobs 1 and 2 are merged.
+
+1. **One file reads the seed map from outside the generator.** A search of the `use` lines of
+   each crate outside test code and fixtures gives `locate.rs` only. No other production crate
+   names the structure index, the nearest biome, the base height or the two probes.
+2. **That file is above the generator now.** Step 6 of RFD 41 moved `locate.rs` into
+   `vanilla_worldgen`. The stand-alone tree of `vanilla_worldgen` has 465 crates, and it holds
+   `worldgen_generator`. The stand-alone tree of `vanilla_command` holds one worldgen crate,
+   `worldgen_key`. The users of `vanilla_worldgen` are `mcrs_minecraft_server`, `client` and
+   the binary `mcrs`, and each holds the generator.
+3. **No profile row helps.** The stand-alone tree of the generator has 176 crates, with no
+   `bevy*` and no `tokio*`. Thus the generator holds no cost that a row of the table of RFD 26
+   refuses, and step 4 of RFD 26 does not pass.
+4. **Thus no crate stops paying.** Determinations 13 and 16 of RFD 14 need a production crate
+   that builds with the lower part and without the upper part. None exists today.
+
+The author tested two moves of `locate.rs` that make a witness. The rules refuse each.
+
+| Move | The cost for a user | Why it is refused |
+|---|---|---|
+| A new plugin crate that holds only `locate.rs` and `lib.rs` | The server names one more crate and one more plugin. No user in the workspace builds `locate` without the generator. | Determination 7 of RFD 26 refuses a crate of one file. The crate is its own witness, which is an invented user. |
+| Back to `vanilla_command` | A minigame server pays for the generator and each crate below it, or the file is behind a feature again. | The row of `crates/profiles.json` with the root `vanilla_command` refuses each worldgen crate. A feature that hides the file is the gap that step 6 of RFD 41 closed. |
+
+**The result.** Step 5 of RFD 26 applies: a crate with one user waits for the cut of that user.
+The one user of the generator is `vanilla_worldgen`, and RFD 43 cuts it. The cut of the seed
+map becomes a part of step 5 of RFD 43. Steps 5 to 7 make the crates that are the witnesses.
+
+| Pair | Edge today, by the `use` lines | Witness | When |
+|---|---|---|---|
+| seed map below the terrain | `generation_planner.rs` names the index | `worldgen_structure_program`: `structures/place.rs` names the index, `feature_program.rs` and `generator.rs`, and no terrain file. Before step 7, `stages.rs`, `dimension_plan.rs` and `generate_area.rs` of the remainder name terrain files. | step 7 of RFD 43 |
+| seed map below the remainder of the generator | `structures/place.rs`, `stages.rs`, `dimension_plan.rs` | `vanilla_worldgen_noise` takes the terrain and the seed map without the feature program | step 5 of RFD 43 |
+| seed map and `worldgen_staging` | no edge: no file of the staging names a seed item, and `structures/index.rs` names no staging file | `worldgen_decoration` takes the staging without the seed map: its 7 files name the index 0 times | step 6 of RFD 43 |
+
+- The first pair has no witness before step 7, and the third pair has none before step 6.
+  RFD 43 holds the rule for it: steps 5, 6 and 7 go to one integration branch, and the branch
+  merges into `main` after step 7. Open question 8 asks the maintainer.
+- `locate.rs` gets its place in RFD 43: `vanilla_worldgen_noise`, the crate that inserts the
+  resource `SeedMap`. It is not a witness of a pair.
+- Job 2 stays necessary. The new crate still gets no expectation for a panic.
+- The generator does not need this cut for its count. The cut takes 2 of 40 entries. Steps 4
+  to 7 of RFD 43 take the others, and step 7 deletes the crate.
+
 ### Stage B: the parts that have no witness
 
 Four sets stay above 15, and no production crate takes a part of one of them.
@@ -597,7 +644,7 @@ Four sets stay above 15, and no production crate takes a part of one of them.
 | The feature placers | 39, and 8 files of `tree/` | `feature_compile.rs` of the generator |
 | The layout of the families | 16 | `plan.rs` of `worldgen_structure` |
 | The placement of the families | 16 | `structures/place.rs` of the generator |
-| The fill of the generator | 38 | `stages.rs`, for `vanilla_worldgen` |
+| The fill of the generator | 40 | `stages.rs`, for `vanilla_worldgen` |
 
 **The cause.** Each set is a closed dispatch with one caller. The top of the chain is one plugin
 crate, `vanilla_worldgen`, and one enum, `ColumnGenerator`, that holds three generators: the
@@ -636,10 +683,9 @@ more than one part. A second RFD gives the map, after the determination of the p
 
 ### What a user gets from stage A
 
-- A tool that reads the structure starts or the biome at a position, or the command `locate`,
-  takes `worldgen_seed_map` and builds no placer, no carver and no structure painter. The tool
-  gets the index from a crate that makes it: the freeze of the structure tables stays in the
-  generator.
+- Stage A gives no seed map crate. After step 5 of RFD 43, a crate that reads the structure
+  starts or the biome at a position takes `worldgen_seed_map` and builds no placer and no
+  structure painter.
 - A crate that places a structure template takes `worldgen_template_place` and builds no feature
   placer.
 - A crate that reads the structure files takes `worldgen_structure` without the notation of the
@@ -690,7 +736,7 @@ so two steps do not run at the same time.
    procedure files that name `src/tests/fixtures`. Checks: `cargo nextest run` for the
    generator, the fixtures crate, `vanilla_worldgen` and `mcrs_minecraft_server`; the lint gives no new finding.
    Conflict: step 5, by `lib.rs` of the generator.
-5. **A5, the seed map.** Three jobs, in this order. Each job is one pull request.
+5. **A5, the seed map.** Two jobs run, in this order. Each job is one pull request. Job 3 waits.
    1. **The climate items go down to `biome`.** Type `refactor`. `biome` is a hub, so this job
       runs alone. Crates: `biome`, `worldgen_feature`, `worldgen_feature_place`,
       `worldgen_generator`, `worldgen_generator_fixtures`. Files: the new `biome_climate.rs`;
@@ -711,26 +757,11 @@ so two steps do not run at the same time.
       that removal. The parity tests of the generator pass with no change of an expected value.
       Stop rule: an operation that the table does not hold, or a parity value that changes,
       stops the job.
-   3. **The cut.** Type `refactor`. Crates: `worldgen_seed_map` (new), `worldgen_generator`,
-      `worldgen_generator_fixtures`, `vanilla_worldgen`, `vanilla_command`. Files moved:
-      `structures/index.rs`, `structures/nearest_biome.rs`, `height_probe.rs`,
-      `probe_lattice.rs`; the items of the first table out of `multi_noise_biomes.rs`,
-      `end_biome_grid.rs`, `modern_carvers.rs`, `routers.rs` and `lib.rs`. New file:
-      `seed_map.rs`. Entries: generator 40 to 38, new crate 9. Change the feature `locate` of
-      `vanilla_command`, the manifests of `vanilla_worldgen` and of the fixtures crate, the
-      root `Cargo.toml` with a `profile.dev.package` entry as the generator has, each list of
-      `xtask/src/checks.rs` that names the generator, `docs/crates.md`,
-      and `crates/overview.mdx` of `docs-site` in two languages. No other `sources` line names a
-      file that moves. Witness pair: the stand-alone tree of `vanilla_command` with `--features
-      locate` holds `worldgen_seed_map` and none of the five crates of step A5. Add a row to
-      `crates/profiles.json` only if the determination asks for it. Checks: `ls` of the two
-      `src/` directories; `cargo nextest run` for the five crates and for
-      `mcrs_minecraft_server`; the lint gives no finding for the new crate. Stop rule: a case
-      that needs a private item of the new crate and an item or a fixture of the generator
-      stops the job. A case of the End that cannot build the index from the values of the
-      fixtures crate stops the job. The implementer makes no item public for a case.
-   Conflict: steps 3 and 4; RFD 29, by `locate.rs` and the manifest of `vanilla_command`; each
-   open change of `biome` for job 1.
+   3. **The cut does not run in stage A.** It has no witness: see "Why job 3 of A5 waits".
+      The cut runs in step 5 of RFD 43, in the pull request that makes its witness crates.
+      The tables of step A5 stay the specification of the new crate. Entries: the generator
+      stays at 40 after stage A. No crate and no file changes in this job.
+   Conflict: steps 3 and 4; each open change of `biome` for job 1.
 6. **The RFD of stage B.** It waits for the determination.
 
 The order is 1, 2, 3, 4, 5. Steps 2 and 3 touch different crates and can follow each other
@@ -813,17 +844,25 @@ witness pair; `grep -c '^wide-directory' .deslop-please.allow` does not go up.
    them.
 
 7. **Does the maintainer accept the sort by item of step A5?** The ruling on the resource said
-   14 entries, which is the old list and one file. The sort by item gives 9, leaves the
-   generator at 38, and makes step 5 of RFD 43 stop at about 20 entries for `worldgen_terrain`.
+   14 entries, which is the old list and one file. The sort by item gives 9, takes 2 entries
+   of the generator, and makes step 5 of RFD 43 stop at about 20 entries for `worldgen_terrain`.
    It needs no move that the rules refuse. The old list keeps RFD 43 as it is, but seven sets
    of items are then below the generator with readers only in the generator.
+
+8. **Do steps 5 to 7 of RFD 43 merge into `main` together?** The pair of the seed map and the
+   terrain gets its witness in step 7. The other choice is a plugin crate for `locate.rs`
+   alone, which determination 7 of RFD 26 refuses. With that crate, job 3 runs in stage A.
 
 ## What would reopen this
 
 - A production crate that takes one group of placers or one structure family. Then RFD 14 gives
   a cut without stage B.
 - A dependency from `worldgen_structure_place` to a placer. The pair of A3 then has no witness.
-- A use of `FillContext` or of a fill item in `locate.rs`. The pair of A5 then has no witness.
+- A production crate below `vanilla_worldgen` that reads the structure index, the nearest
+  biome or the base height. Job 3 of A5 then has a witness and runs in stage A.
+- A file of the structure program or of the feature program that names a terrain file, or a
+  file of the feature program that names the structure index. A pair of
+  "Why job 3 of A5 waits" then has no witness.
 - An item of `base_height` or of `structure_index` that needs the chunk lattice or a placer.
   The tree of A5 then holds a crate that the witness refuses.
 - A production crate below the generator that reads the column biomes or the freeze. Those
@@ -876,3 +915,10 @@ crate has 9 entries. The step is three jobs. The author measured at commit `6e8f
 operations that can panic in the items that move, and a tree of `vanilla_command` with `locate`
 that goes from 432 to 428 crates. RFD 43 counts the generator at 32 after this step, and its
 crate map gives no place to five files of the column biomes; a note in RFD 43 holds that point.
+
+2026-12-10, job 3 of step A5 written again: step 6 of RFD 41 moved `locate.rs` into
+`vanilla_worldgen`, so the witness of the cut does not exist. The author measured at commit
+`247826f2e`: `locate.rs` is the only production reader of a seed item, and each crate that
+holds it holds the generator. The cut waits by step 5 of RFD 26 and runs in step 5 of RFD 43. Its last witness comes in
+step 7 of RFD 43, so steps 5 to 7 merge together.
+The generator has 40 entries after stage A, not 38. Open question 8 is new.
